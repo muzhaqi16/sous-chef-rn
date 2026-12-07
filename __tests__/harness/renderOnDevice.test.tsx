@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
+import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
   aPantryItem,
@@ -16,8 +17,13 @@ import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
+import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
+import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { useShoppingListState } from '#store/useAppStore';
+import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {
@@ -106,6 +112,22 @@ describe('a build flag', () => {
     );
 
     expect(result.current).toBe(true);
+  });
+});
+
+describe('the app store', () => {
+  it('keeps what a test selects for that test', () => {
+    const { result } = renderHookOnDevice(useShoppingListState);
+
+    act(() => result.current.setSelectedShoppingListId('list-1'));
+
+    expect(result.current.selectedShoppingListId).toBe('list-1');
+  });
+
+  it('starts the next test with nothing selected', () => {
+    const { result } = renderHookOnDevice(useShoppingListState);
+
+    expect(result.current.selectedShoppingListId).toBeNull();
   });
 });
 
@@ -213,5 +235,107 @@ describe('EdgeServer', () => {
     expect(server.failed.map(request => request.variables)).toEqual([
       { query: 'po', limit: 10 },
     ]);
+  });
+});
+
+describe("on the app's links", () => {
+  /** Stands in for a screen: what a recipe lacks, as the server matched it. */
+  function Missing({ recipeId }: { recipeId: string }) {
+    const missing = useRecipeMissingIngredients(recipeId);
+    return <Text>{missing ? [...missing].join(', ') : 'Not known'}</Text>;
+  }
+
+  const missing = (id: string) => ({
+    recipe: {
+      id: 'r1',
+      missingIngredientsConnection: { edges: [{ node: { id } }] },
+    },
+  });
+
+  // No link before the transport waits on a timer, so a request the device
+  // sends has reached the server once a turn of the event loop has passed.
+  const sendsSettle = () =>
+    act(() => new Promise<void>(resolve => setImmediate(resolve)));
+
+  it('answers a read from what the device holds while the API is unavailable', async () => {
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missing('flour'),
+    );
+    const view = renderOnDevice(<Missing recipeId="r1" />, {
+      link: server.link,
+      realLinks: true,
+    });
+    await server.answered(RecipeMissingIngredientsDocument);
+
+    server.answers(RecipeMissingIngredientsDocument, missing('sugar'));
+    view.rerender(<Text>Away</Text>);
+    useStore.setState({ isOnline: false, apiReachable: false });
+    view.rerender(<Missing recipeId="r1" />);
+    await sendsSettle();
+
+    expect(screen.getByText('flour')).toBeTruthy();
+    expect(server.requestsFor(RecipeMissingIngredientsDocument)).toHaveLength(
+      1,
+    );
+  });
+
+  it('keeps a write the transport lost, and sends it again once the server answers', async () => {
+    const server = new EdgeServer()
+      .answersFrom(OpenPantryItemBatchDocument, () => ({
+        openPantryItemBatch: {
+          __typename: 'OpenPantryItemBatchPayload',
+          pantryItem: { id: 'i1' },
+          pantry: { id: 'p1' },
+        },
+      }))
+      .fails(
+        OpenPantryItemBatchDocument,
+        new NetworkRequestError('Network request failed'),
+      );
+    const { result } = renderHookOnDevice(
+      () => ({
+        batch: usePantryItemBatch('b1'),
+        write: useOpenPantryItemBatch(),
+      }),
+      {
+        seed: [
+          anAccount({ id: 'user-1' }),
+          aPantry({
+            id: 'p1',
+            items: [
+              aPantryItem({
+                id: 'i1',
+                name: 'Rice',
+                batches: [
+                  aPantryItemBatch({ id: 'b1' }),
+                  aPantryItemBatch({ id: 'b2' }),
+                ],
+              }),
+            ],
+          }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+
+    await act(async () => {
+      await result.current.write.openBatch('b1');
+    });
+    expect(result.current.batch?.isOpened).toBe(true);
+
+    server.recovers(OpenPantryItemBatchDocument);
+    await act(async () => {
+      await result.current.write.openBatch('b2');
+    });
+    await server.receives(OpenPantryItemBatchDocument, 3);
+
+    expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual(
+      ['b1', 'b2', 'b1'].map(id => ({
+        input: expect.objectContaining({ id }),
+      })),
+    );
+    expect(server.failed).toHaveLength(1);
   });
 });

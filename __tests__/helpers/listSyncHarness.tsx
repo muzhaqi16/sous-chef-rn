@@ -65,7 +65,7 @@ import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites
 import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
-import { completeAnswer } from './apolloMockProvider';
+import { completeAnswer } from './schemaCompletion';
 import { withDeadline } from './cacheWaits';
 import { operationLog } from './operationLog';
 

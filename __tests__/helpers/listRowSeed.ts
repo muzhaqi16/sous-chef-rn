@@ -184,6 +184,9 @@ const sameEntity = (
   held.__typename === stated.__typename &&
   (!('id' in stated) || held.id === stated.id);
 
+/** The position a seed holds a scope at. */
+export const HELD_CURSOR = 'c1';
+
 /**
  * The feed has read every scope of `kind` the person reaches, `ids`, each in
  * full: what the replica holds of the kind is the whole of it.
@@ -194,7 +197,7 @@ export function holdScopes(kind: string, ids: readonly string[]): void {
     .heldReplica()
     ?.transaction(tx => {
       writeReach(tx, kind, ids);
-      for (const id of ids) writePosition(tx, kind, id, 'c1', 0);
+      for (const id of ids) writePosition(tx, kind, id, HELD_CURSOR, 0);
     });
 }
 

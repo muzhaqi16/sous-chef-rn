@@ -22,9 +22,11 @@ import {
   completeMockedResponse,
   createApolloTestWrapper,
   renderHookWithApollo,
+} from '#/test-utils/apolloMockProvider';
+import {
   throwOnMisrepresentedFixtureValues,
   throwOnUnknownFixtureKeys,
-} from '#/test-utils/apolloMockProvider';
+} from '#/test-utils/schemaCompletion';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
 
 const ECHO_ITEMS = gql`

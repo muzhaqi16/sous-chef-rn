@@ -13,7 +13,6 @@ import {
 } from '#apollo/feed/feed.generated';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import {
-  SyncPageStatus,
   SyncScopeKind,
   type SyncChangesInput,
   type SyncSnapshotInput,
@@ -43,6 +42,7 @@ import {
   RecipeFeedSnapshotDocument,
 } from '#features/recipes/offline/recipeFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
+import { aFeedPage, aFeedScopes, aFeedSnapshot } from './builders/feed';
 
 /**
  * A change feed answered from the schema, for a real client with masking on:
@@ -66,16 +66,8 @@ export const line = (id: string, isPurchased = false, listId = LIST) => ({
   shoppingList: { id: listId },
 });
 
-export const page = (id: string, overrides: Record<string, unknown> = {}) => ({
-  scope: { id },
-  status: SyncPageStatus.Current,
-  cursor: `${id}-next`,
-  hasMore: false,
-  changed: [],
-  removed: [],
-  applied: [],
-  ...overrides,
-});
+/** One scope's page of changes, as `aFeedPage` builds it. */
+export const page = aFeedPage;
 
 export const fault = (code = 'INTERNAL_SERVER_ERROR', extensions = {}) => ({
   errors: [
@@ -104,12 +96,10 @@ export interface Server {
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
-  data: {
-    syncScopes: {
-      edges: scopes.map(scope => ({ node: { kind: KIND, ...scope } })),
-      pageInfo: { hasNextPage, endCursor: hasNextPage ? 'more' : null },
-    },
-  },
+  data: aFeedScopes(
+    scopes.map(scope => ({ kind: KIND, ...scope })),
+    { hasNextPage },
+  ),
 });
 
 export const pulled = (pages: unknown[]) => ({ data: { syncChanges: pages } });
@@ -117,18 +107,7 @@ export const pulled = (pages: unknown[]) => ({ data: { syncChanges: pages } });
 export const wholeList = (
   rows: unknown[],
   overrides: Record<string, unknown> = {},
-) => ({
-  data: {
-    syncSnapshot: {
-      status: SyncPageStatus.Current,
-      cursor: 'snapshot-cursor',
-      endCursor: null,
-      hasMore: false,
-      rows,
-      ...overrides,
-    },
-  },
-});
+) => ({ data: aFeedSnapshot(rows, overrides) });
 
 export const pulls: SyncChangesInput[] = [];
 export const pantryPulls: SyncChangesInput[] = [];
