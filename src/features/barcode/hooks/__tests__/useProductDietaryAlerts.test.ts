@@ -1,44 +1,41 @@
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  aHome,
+  noHomes,
+  type HomeMemberSeed,
+} from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { t } from '#i18n';
-import {
-  Diet,
-  DietaryAlertState,
-  Intolerance,
-  MembershipRole,
-  ReligiousDiet,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { ProductDietaryAlertsDocument } from '../useProductDietaryAlerts.generated';
 import { useProductDietaryAlerts } from '../useProductDietaryAlerts';
 
-let mockHomeId: string | null = 'home-1';
-jest.mock('#store/useAppStore', () => ({
-  useSelectedHomeId: () => mockHomeId,
-  useUser: () => ({ id: 'u-me' }),
-}));
-let mockOffline = false;
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => mockOffline,
-}));
-let mockRestrictionsInPlay: boolean | null = true;
-jest.mock('#features/profile/hooks/useRestrictionsInPlay', () => ({
-  useRestrictionsInPlay: () => mockRestrictionsInPlay,
-}));
+/** The person, signed in, and their home, where Tani and `others` are members. */
+const HOUSEHOLD = (others: readonly HomeMemberSeed[] = []): Seed[] => [
+  anAccount({ id: 'user-1' }),
+  aHome({
+    id: 'home-1',
+    members: [{ userId: 'u-tani', name: 'Tani' }, ...others],
+  }),
+];
+
+/** The viewer's own membership, and Tani's, as `aHome` keys them. */
+const ME = 'member-home-1';
+const TANI = 'member-home-1-u-tani';
 
 const restriction = (
   id: string,
   kind: {
-    diet?: Diet;
-    intolerance?: Intolerance;
-    religiousDiet?: ReligiousDiet;
+    diet?: 'VEGAN';
+    intolerance?: 'PEANUT';
+    religiousDiet?: 'HALAL';
   },
-  severity: RestrictionSeverity,
+  severity: 'ALLERGY' | 'PREFERENCE',
 ) => ({
   id,
   diet: kind.diet ?? null,
@@ -49,108 +46,102 @@ const restriction = (
   severity,
 });
 
-const alertsMock = () =>
-  recordMock(ProductDietaryAlertsDocument, {
-    data: {
-      item: {
-        id: 'granola',
-        dietaryAlerts: [
-          {
-            state: DietaryAlertState.Contains,
-            membership: { id: 'm-tani' },
-            restriction: restriction(
-              'r-peanut',
-              { intolerance: Intolerance.Peanut },
-              RestrictionSeverity.Allergy,
-            ),
-          },
-          {
-            state: DietaryAlertState.MayContain,
-            membership: { id: 'm-me' },
-            restriction: restriction(
-              'r-vegan',
-              { diet: Diet.Vegan },
-              RestrictionSeverity.Preference,
-            ),
-          },
-        ],
-        dietaryAlternatives: [
-          {
-            id: 'oat-granola',
-            name: 'Oat Granola',
-            imageUrl: null,
-            primaryUpc: '012345678905',
-          },
-        ],
-      },
+/** A server that finds the granola meets Tani's peanut allergy and my diets. */
+const alerting = () =>
+  new EdgeServer().answers(ProductDietaryAlertsDocument, {
+    item: {
+      id: 'granola',
+      dietaryAlerts: [
+        {
+          state: 'CONTAINS',
+          membership: { id: TANI },
+          restriction: restriction(
+            'r-peanut',
+            { intolerance: 'PEANUT' },
+            'ALLERGY',
+          ),
+        },
+        {
+          state: 'MAY_CONTAIN',
+          membership: { id: ME },
+          restriction: restriction('r-vegan', { diet: 'VEGAN' }, 'PREFERENCE'),
+        },
+        // Only its owner is ever alerted on a religious diet.
+        {
+          state: 'CONTAINS',
+          membership: { id: ME },
+          restriction: restriction(
+            'r-halal',
+            { religiousDiet: 'HALAL' },
+            'PREFERENCE',
+          ),
+        },
+      ],
+      dietaryAlternatives: [
+        {
+          id: 'oat-granola',
+          name: 'Oat Granola',
+          imageUrl: null,
+          primaryUpc: '012345678905',
+        },
+      ],
     },
   });
 
-const noAlertsMock = () =>
-  recordMock(ProductDietaryAlertsDocument, {
-    data: {
-      item: { id: 'granola', dietaryAlerts: [], dietaryAlternatives: [] },
-    },
+const nothingMet = () =>
+  new EdgeServer().answers(ProductDietaryAlertsDocument, {
+    item: { id: 'granola', dietaryAlerts: [], dietaryAlternatives: [] },
   });
 
+const checking = (server: EdgeServer, seed: Seed[] = HOUSEHOLD()) =>
+  renderHookOnDevice(() => useProductDietaryAlerts('granola'), {
+    link: server.link,
+    seed,
+  });
+
+const goOffline = () => {
+  act(() => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+  });
+};
+
 beforeEach(() => {
-  jest.useFakeTimers();
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+describe("a product's household check", () => {
+  it('words each alert from its restriction, the person as You, with what meets none', async () => {
+    const server = alerting();
+    const { result } = checking(server);
+    await server.answered(ProductDietaryAlertsDocument);
 
-holdListsInReplica();
-
-beforeEach(() => {
-  mockHomeId = 'home-1';
-  mockOffline = false;
-  mockRestrictionsInPlay = true;
-  holdHomes(
-    [
-      {
-        id: 'home-1',
-        name: 'Home',
-        membershipId: 'm-me',
-        members: [
-          {
-            id: 'm-tani',
-            userId: 'u-tani',
-            displayName: 'Tani',
-            role: MembershipRole.Member,
-          },
-        ],
-      },
-    ],
-    'u-me',
-  );
-});
-
-describe('useProductDietaryAlerts', () => {
-  it('words each alert from its restriction, the user as You', async () => {
-    const { result } = renderHookWithApollo(
-      () => useProductDietaryAlerts('granola'),
-      { operationMocks: [alertsMock().mock] },
-    );
-
-    await drainTimers();
+    expect(server.requestsFor(ProductDietaryAlertsDocument)).toEqual([
+      { itemId: 'granola', homeId: 'home-1' },
+    ]);
     expect(result.current.check).toBe('checked');
     expect(result.current.alerts).toEqual([
       {
         id: 'r-peanut',
         memberName: 'Tani',
         what: t('recipes.intolerance.PEANUT'),
-        state: DietaryAlertState.Contains,
-        severity: RestrictionSeverity.Allergy,
+        state: 'CONTAINS',
+        severity: 'ALLERGY',
         isDiet: false,
       },
       {
         id: 'r-vegan',
         memberName: t('homeDetail.youLabel'),
         what: t('labels.vegan'),
-        state: DietaryAlertState.MayContain,
-        severity: RestrictionSeverity.Preference,
+        state: 'MAY_CONTAIN',
+        severity: 'PREFERENCE',
+        isDiet: true,
+      },
+      {
+        id: 'r-halal',
+        memberName: t('homeDetail.youLabel'),
+        what: t('recipes.religiousDiet.HALAL'),
+        state: 'CONTAINS',
+        severity: 'PREFERENCE',
         isDiet: true,
       },
     ]);
@@ -164,150 +155,84 @@ describe('useProductDietaryAlerts', () => {
     ]);
   });
 
-  // Only its owner is ever alerted on a religious diet.
-  it('words a religious diet as a diet the product breaks', async () => {
-    const halalMock = recordMock(ProductDietaryAlertsDocument, {
-      data: {
-        item: {
-          id: 'bacon',
-          dietaryAlerts: [
-            {
-              state: DietaryAlertState.Contains,
-              membership: { id: 'm-me' },
-              restriction: restriction(
-                'r-halal',
-                { religiousDiet: ReligiousDiet.Halal },
-                RestrictionSeverity.Preference,
-              ),
-            },
-          ],
-          dietaryAlternatives: [],
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useProductDietaryAlerts('bacon'),
-      { operationMocks: [halalMock.mock] },
-    );
-
-    await drainTimers();
-    expect(result.current.alerts).toEqual([
-      expect.objectContaining({
-        memberName: t('homeDetail.youLabel'),
-        what: t('recipes.religiousDiet.HALAL'),
-        isDiet: true,
-      }),
-    ]);
-  });
-
   it('marks an earlier answer as possibly out of date once offline', async () => {
-    const { result, rerender } = renderHookWithApollo(
-      () => useProductDietaryAlerts('granola'),
-      { operationMocks: [alertsMock().mock] },
-    );
-    await drainTimers();
-    expect(result.current.check).toBe('checked');
+    const server = alerting();
+    const { result } = checking(server);
+    await server.answered(ProductDietaryAlertsDocument);
 
-    mockOffline = true;
-    rerender({});
+    goOffline();
 
     expect(result.current.check).toBe('stale');
-    expect(result.current.alerts).toHaveLength(2);
+    expect(result.current.alerts).toHaveLength(3);
   });
 
   it('says it could not check, never "nothing found", offline with no answer', () => {
-    mockOffline = true;
-    const { result } = renderHookWithApollo(
-      () => useProductDietaryAlerts('granola'),
-      { operationMocks: [] },
-    );
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const { result } = checking(new EdgeServer());
 
     expect(result.current.check).toBe('unchecked');
     expect(result.current.alerts).toEqual([]);
+    expect(result.current.caveat).toBe(false);
   });
 
   it('says the check failed, not that it needs a connection, online', async () => {
-    const { result } = renderHookWithApollo(
-      () => useProductDietaryAlerts('granola'),
-      {
-        operationMocks: [
-          recordMock(ProductDietaryAlertsDocument, {
-            error: new Error('boom'),
-          }).mock,
-        ],
-      },
+    const server = new EdgeServer().fails(
+      ProductDietaryAlertsDocument,
+      new Error('boom'),
     );
+    const { result } = checking(server);
+    expect(result.current.check).toBe('loading');
+    expect(result.current.caveat).toBe(false);
+    await server.answered(ProductDietaryAlertsDocument);
 
-    await drainTimers();
     expect(result.current.check).toBe('failed');
     expect(result.current.alerts).toEqual([]);
+    expect(result.current.caveat).toBe(false);
   });
 
   it('checks nothing without a home', () => {
-    mockHomeId = null;
-    const { result } = renderHookWithApollo(
-      () => useProductDietaryAlerts('granola'),
-      { operationMocks: [] },
-    );
+    const server = alerting();
+    const { result } = checking(server, [anAccount({ id: 'user-1' }), noHomes]);
 
     expect(result.current.check).toBe('none');
+    expect(server.requestsFor(ProductDietaryAlertsDocument)).toEqual([]);
   });
+});
 
-  describe('the label caveat', () => {
-    const answeredWith = async (
-      mock: ReturnType<typeof recordMock>,
-      inPlay: boolean | null,
-    ) => {
-      mockRestrictionsInPlay = inPlay;
-      const rendered = renderHookWithApollo(
-        () => useProductDietaryAlerts('granola'),
-        { operationMocks: [mock.mock] },
-      );
-      await drainTimers();
-      expect(rendered.result.current.check).toBe('checked');
-      return rendered.result.current;
-    };
-
-    it('shows beside an alert', async () => {
-      expect((await answeredWith(alertsMock(), false)).caveat).toBe(true);
-    });
-
-    it('shows for a product that matched nothing while a restriction is in play', async () => {
-      expect((await answeredWith(noAlertsMock(), true)).caveat).toBe(true);
-    });
-
-    it('shows while it is not yet known whether a restriction is in play', async () => {
-      expect((await answeredWith(noAlertsMock(), null)).caveat).toBe(true);
-    });
-
-    it('is absent when no restriction anywhere can alert', async () => {
-      expect((await answeredWith(noAlertsMock(), false)).caveat).toBe(false);
-    });
-
-    it('is absent while the check is unchecked, failed or loading', async () => {
-      mockOffline = true;
-      const offline = renderHookWithApollo(
-        () => useProductDietaryAlerts('granola'),
-        { operationMocks: [] },
-      );
-      expect(offline.result.current.caveat).toBe(false);
-
-      mockOffline = false;
-      const failing = renderHookWithApollo(
-        () => useProductDietaryAlerts('granola'),
+// The label caveat: the app never calls a product safe.
+describe('the label caveat', () => {
+  it.each<[string, () => EdgeServer, Seed[], boolean]>([
+    ['shows beside an alert', alerting, HOUSEHOLD(), true],
+    [
+      'shows for a product that met nothing while a restriction is in play',
+      nothingMet,
+      HOUSEHOLD([
         {
-          operationMocks: [
-            recordMock(ProductDietaryAlertsDocument, {
-              error: new Error('boom'),
-            }).mock,
-          ],
+          userId: 'u-sam',
+          name: 'Sam',
+          restrictions: [{ id: 'r-dairy', intolerance: 'DAIRY' }],
         },
-      );
-      expect(failing.result.current.check).toBe('loading');
-      expect(failing.result.current.caveat).toBe(false);
-      await drainTimers();
-      expect(failing.result.current.check).toBe('failed');
-      expect(failing.result.current.caveat).toBe(false);
-    });
+      ]),
+      true,
+    ],
+    [
+      'shows while it is not yet known whether a restriction is in play',
+      nothingMet,
+      [anAccount({ id: 'user-1', held: false }), aHome({ id: 'home-1' })],
+      true,
+    ],
+    [
+      'is absent when no restriction anywhere can alert',
+      nothingMet,
+      HOUSEHOLD(),
+      false,
+    ],
+  ])('%s', async (_name, server, seed, shown) => {
+    const answering = server();
+    const { result } = checking(answering, seed);
+    await answering.answered(ProductDietaryAlertsDocument);
+
+    expect(result.current.check).toBe('checked');
+    expect(result.current.caveat).toBe(shown);
   });
 });

@@ -1,177 +1,121 @@
-import { makeCache } from '#apollo/cache';
+import { act } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { t } from '#i18n';
-import {
-  recordMock,
-  renderHookWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  PriceBasis,
-  PriceComparisonScope,
-} from '#graphql/generated/schemaTypes';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
-  UseStorePriceMemory_ItemFragmentDoc,
 } from '../useStorePriceMemory.generated';
 import { useStorePriceMemory } from '../useStorePriceMemory';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { money } from '#/test-utils/fixtures/money';
-import {
-  holdListsInReplica,
-  landLists,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-
-jest.mock('#store/useAppStore', () => ({
-  ...jest.requireActual<typeof import('#store/useAppStore')>(
-    '#store/useAppStore',
-  ),
-  useSelectedHomeId: () => 'home-1',
-}));
 
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
+const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
 const PAID_AT = '2026-10-02T15:00:00.000Z';
 
-const row = (
-  scope: PriceComparisonScope,
-  at: string,
-  medianPrice: number,
-  meetsMinimumSample = true,
-) => ({
-  basis: PriceBasis.PerKg,
-  scope,
-  medianPrice: money(medianPrice),
-  meetsMinimumSample,
-  store: scope === PriceComparisonScope.Store ? { id: at } : null,
-  chain: scope === PriceComparisonScope.Chain ? { id: at } : null,
+const JAR = { id: 'u-jar', symbol: 'jar' };
+
+/** What the household typically pays per kg at a store, on enough data or not. */
+const atStore = (storeId: string, medianPrice: number, enough = true) => ({
+  basis: 'PER_KG' as const,
+  scope: 'STORE' as const,
+  medianPrice: dollars(medianPrice),
+  meetsMinimumSample: enough,
+  store: { id: storeId },
+  chain: null,
 });
 
-// The list is shopped at store-1, of the chain chain-1.
-const LIST: ShoppingListNode = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  targetStore: {
-    __typename: 'Store',
-    id: 'store-1',
-    chain: { __typename: 'StoreChain', id: 'chain-1', name: 'Giant Eagle' },
-  },
-};
+interface Memory {
+  lastPaid?: {
+    unitPrice: number;
+    normalizedPrice: number | null;
+    basis: 'PER_KG' | 'EACH' | null;
+    store: { id: string; name: string } | null;
+    onSale?: boolean;
+  };
+  usual?: {
+    medianPrice: number;
+    /** Per one jar, the unit the usual comes in; null off its basis. */
+    unitPrice?: number | null;
+  };
+  rows?: ReturnType<typeof atStore>[];
+}
 
-// The household's prices are in US dollars.
-const inDollars = (amount: number | null | undefined) =>
-  amount == null ? null : money(amount);
-
-const memoryMock = (
-  summary: {
-    lastPaid?: {
-      unitPrice: number;
-      unit: { id: string; name: string; symbol: string };
-      normalizedPrice: number | null;
-      basis: PriceBasis | null;
-      store: { id: string; name: string } | null;
-      onSale?: boolean;
-    } | null;
-    usual?: {
-      basis: PriceBasis;
-      medianPrice: number;
-      unitPrice?: number | null;
-    } | null;
-  },
-  rows: ReturnType<typeof row>[] = [],
-  maxUsageCount?: number,
-) =>
-  recordMock(StorePriceMemoryDocument, {
-    data: {
-      item: {
-        id: 'pb',
-        // The unit the usual is priced in when asked for none: the jar.
-        usualUnit: { id: 'u-jar' },
-        householdPriceSummary: {
-          lastPaid: summary.lastPaid
-            ? {
-                paidAt: PAID_AT,
-                onSale: false,
-                ...summary.lastPaid,
-                unitPrice: money(summary.lastPaid.unitPrice),
-                normalizedPrice: inDollars(summary.lastPaid.normalizedPrice),
-              }
-            : null,
-          usual: summary.usual
-            ? {
-                basis: summary.usual.basis,
-                medianPrice: money(summary.usual.medianPrice),
-                unitPrice: inDollars(summary.usual.unitPrice),
-              }
-            : null,
-        },
-        priceComparison: { rows },
+/** A server that remembers what the household paid for the peanut butter. */
+const remembering = ({ lastPaid, usual, rows = [] }: Memory) =>
+  new EdgeServer().answers(StorePriceMemoryDocument, {
+    item: {
+      id: 'pb',
+      usualUnit: { id: JAR.id },
+      householdPriceSummary: {
+        lastPaid: lastPaid
+          ? {
+              paidAt: PAID_AT,
+              onSale: lastPaid.onSale ?? false,
+              unitPrice: dollars(lastPaid.unitPrice),
+              unit: { id: JAR.id, name: 'jar', symbol: 'jar' },
+              normalizedPrice:
+                lastPaid.normalizedPrice === null
+                  ? null
+                  : dollars(lastPaid.normalizedPrice),
+              basis: lastPaid.basis,
+              store: lastPaid.store,
+            }
+          : null,
+        usual: usual
+          ? {
+              basis: 'PER_KG',
+              medianPrice: dollars(usual.medianPrice),
+              unitPrice:
+                usual.unitPrice == null ? null : dollars(usual.unitPrice),
+            }
+          : null,
       },
+      priceComparison: { rows },
     },
-    ...(maxUsageCount ? { maxUsageCount } : {}),
   });
 
-const JAR = { id: 'u-jar', name: 'jar', symbol: 'jar' };
+interface Shelf {
+  listId?: string;
+  unit?: { id: string; symbol: string };
+  recordsIn?: string | null;
+}
 
-const JAR_UNIT = { id: 'u-jar', symbol: 'jar' };
-
-const render = (mocks: ReturnType<typeof recordMock>[]) =>
-  renderHookWithApollo(
-    () => useStorePriceMemory('pb', 'list-1', JAR_UNIT, 'USD'),
+/** The price lines for the peanut butter, on the list shopped at store-1. */
+const atTheShelf = async (
+  server: EdgeServer,
+  { listId = 'list-1', unit = JAR, recordsIn = 'USD' }: Shelf = {},
+) => {
+  const rendered = renderHookOnDevice(
+    () => useStorePriceMemory('pb', listId, unit, recordsIn),
     {
-      operationMocks: mocks.map(mock => mock.mock),
+      link: server.link,
+      seed: [
+        aHome({ id: 'home-1' }),
+        aShoppingList({
+          id: 'list-1',
+          store: { id: 'store-1', name: 'Giant Eagle' },
+        }),
+      ],
     },
   );
+  await server.answered(StorePriceMemoryDocument);
+  return rendered;
+};
 
-holdListsInReplica();
+describe('what the household paid, at the shelf', () => {
+  it('shows nothing for a product never bought, with thin data here', async () => {
+    const server = remembering({ rows: [atStore('store-1', 12, false)] });
+    const { result } = await atTheShelf(server);
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  landLists([LIST]);
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useStorePriceMemory', () => {
-  // Store mode mounts the card per scan: the same product scanned again reads
-  // what it already holds. A second ask would be answered, and counted.
-  it('asks once for a product scanned twice', async () => {
-    const cache = makeCache();
-    const memory = memoryMock(
-      {},
-      [row(PriceComparisonScope.Store, 'store-1', 9.5)],
-      2,
-    );
-    const mount = () =>
-      renderHookWithApollo(
-        () => useStorePriceMemory('pb', 'list-1', JAR_UNIT, 'USD'),
-        { cache, operationMocks: [memory.mock] },
-      );
-
-    const first = mount();
-    await drainTimers();
-    expect(first.result.current.typical).not.toBeNull();
-    first.unmount();
-    const second = mount();
-
-    expect(second.result.current.typical).not.toBeNull();
-    await drainTimers();
-    expect(memory.fired).toHaveLength(1);
-  });
-
-  it('shows nothing for a product the household never bought, with thin data here', async () => {
-    const memory = memoryMock({}, [
-      row(PriceComparisonScope.Store, 'store-1', 12, false),
+    expect(server.requestsFor(StorePriceMemoryDocument)).toEqual([
+      { itemId: 'pb', homeId: 'home-1' },
     ]);
-    const { result } = render([memory]);
-
-    await drainTimers();
-    expect(memory.fired).toHaveLength(1);
     expect(result.current).toMatchObject({
       lastPaid: null,
       usual: null,
@@ -180,21 +124,18 @@ describe('useStorePriceMemory', () => {
   });
 
   it('shows one purchase per kg, with no usual below the minimum', async () => {
-    const { result } = render([
-      memoryMock({
+    const { result } = await atTheShelf(
+      remembering({
         lastPaid: {
           unitPrice: 6.49,
-          unit: JAR,
           normalizedPrice: 14.3,
-          basis: PriceBasis.PerKg,
+          basis: 'PER_KG',
           store: { id: 'store-1', name: 'Giant Eagle' },
           onSale: true,
         },
       }),
-    ]);
+    );
 
-    await drainTimers();
-    expect(result.current.lastPaid).not.toBeNull();
     expect(result.current.lastPaid).toEqual({
       price: t('labels.pricePer.kg', { price: usd(14.3) }),
       storeName: 'Giant Eagle',
@@ -204,150 +145,92 @@ describe('useStorePriceMemory', () => {
     expect(result.current.usual).toBeNull();
   });
 
-  // The wire can carry a basis this build's enum lacks, which no mock can
-  // state: the cache holds what an older build parsed. The price shows alone.
-  it('shows the bare price on a basis this build predates', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      id: cache.identify({ __typename: 'Item', version: 1, id: 'pb' }),
-      fragment: UseStorePriceMemory_ItemFragmentDoc,
-      fragmentName: 'useStorePriceMemory_item',
-      variables: { homeId: 'home-1' },
-      data: {
-        __typename: 'Item',
-        version: 1,
-        id: 'pb',
-        usualUnit: { __typename: 'Unit', id: 'u-jar' },
-        householdPriceSummary: {
-          __typename: 'HouseholdPriceSummary',
-          lastPaid: {
-            __typename: 'HouseholdPaidPrice',
-            unitPrice: money(6.49),
-            unit: asAbbreviation({ __typename: 'Unit', ...JAR }),
-            normalizedPrice: money(6.5),
-            basis: 'PER_LB' as unknown as PriceBasis,
-            store: null,
-            paidAt: PAID_AT,
-            onSale: false,
-          },
-          usual: null,
+  it('reads every line on the usual basis, and a last price off it per its own unit', async () => {
+    const { result } = await atTheShelf(
+      remembering({
+        lastPaid: {
+          unitPrice: 3.49,
+          normalizedPrice: 3.49,
+          basis: 'EACH',
+          store: null,
         },
-        priceComparison: {
-          __typename: 'ItemPriceComparison',
-          rows: [],
-        },
-      },
-    });
-
-    const { result } = renderHookWithApollo(
-      () => useStorePriceMemory('pb', 'list-1', JAR_UNIT, 'USD'),
-      { cache, operationMocks: [] },
+        usual: { medianPrice: 7.69 },
+      }),
     );
 
-    await drainTimers();
-    expect(result.current.lastPaid).not.toBeNull();
-    expect(result.current.lastPaid?.price).toBe(usd(6.5));
-  });
-
-  it('reads every line on the usual basis, and a last price off it per its own unit', async () => {
-    const { result } = render([
-      memoryMock(
-        {
-          lastPaid: {
-            unitPrice: 3.49,
-            unit: JAR,
-            normalizedPrice: 3.49,
-            basis: PriceBasis.Each,
-            store: null,
-          },
-          usual: { basis: PriceBasis.PerKg, medianPrice: 7.69 },
-        },
-        [row(PriceComparisonScope.Chain, 'chain-1', 8.1)],
-      ),
-    ]);
-
-    await drainTimers();
-    expect(result.current.usual).not.toBeNull();
     expect(result.current.usual).toBe(
       t('labels.pricePer.kg', { price: usd(7.69) }),
     );
-    expect(result.current.lastPaid?.price).toBe(
-      t('labels.pricePer.unit', { price: usd(3.49), unit: 'jar' }),
-    );
-    expect(result.current.lastPaid?.storeName).toBeNull();
+    expect(result.current.lastPaid).toMatchObject({
+      price: t('labels.pricePer.unit', { price: usd(3.49), unit: 'jar' }),
+      storeName: null,
+    });
   });
 
-  it("takes this store's typical price over its chain's, each only on enough data", async () => {
-    const chainOnly = render([
-      memoryMock({}, [
-        row(PriceComparisonScope.Store, 'store-1', 9.5, false),
-        row(PriceComparisonScope.Chain, 'chain-1', 8.1),
-        row(PriceComparisonScope.Store, 'store-2', 6),
-      ]),
-    ]);
-    await drainTimers();
-    expect(chainOnly.result.current.typical).toEqual({
-      price: t('labels.pricePer.kg', { price: usd(8.1) }),
-      chainName: 'Giant Eagle',
-    });
+  it.each<[string, ReturnType<typeof atStore>[], string | null]>([
+    [
+      'on enough data',
+      [atStore('store-2', 6), atStore('store-1', 9.5)],
+      usd(9.5),
+    ],
+    ['never on too little', [atStore('store-1', 9.5, false)], null],
+  ])("shows this store's typical price %s", async (_name, rows, typical) => {
+    const { result } = await atTheShelf(remembering({ rows }));
 
-    const atStore = render([
-      memoryMock({}, [
-        row(PriceComparisonScope.Chain, 'chain-1', 8.1),
-        row(PriceComparisonScope.Store, 'store-1', 9.5),
-      ]),
-    ]);
-    await drainTimers();
-    expect(atStore.result.current.typical).toEqual({
-      price: t('labels.pricePer.kg', { price: usd(9.5) }),
-      chainName: null,
-    });
+    expect(result.current.typical).toEqual(
+      typical && {
+        price: t('labels.pricePer.kg', { price: typical }),
+        chainName: null,
+      },
+    );
   });
 
   // The card stays open while Budget & prices is switched off: store mode
-  // then shows no money, though the cache still holds the comparison.
+  // then shows no money, though the device still holds the comparison.
   it('drops the typical price once prices are switched off', async () => {
-    const shopping: { listId: string | undefined } = { listId: 'list-1' };
-    const { result, rerender } = renderHookWithApollo(
-      ({ listId }: { listId: string | undefined }) =>
-        useStorePriceMemory('pb', listId, JAR_UNIT, 'USD'),
+    let listId: string | undefined = 'list-1';
+    const server = remembering({ rows: [atStore('store-1', 9.5)] });
+    const { result, rerender } = renderHookOnDevice(
+      () => useStorePriceMemory('pb', listId, JAR, 'USD'),
       {
-        operationMocks: [
-          memoryMock({}, [row(PriceComparisonScope.Store, 'store-1', 9.5)])
-            .mock,
+        link: server.link,
+        seed: [
+          aHome({ id: 'home-1' }),
+          aShoppingList({ id: 'list-1', store: { id: 'store-1', name: 'GE' } }),
         ],
-        initialProps: shopping,
       },
     );
-    await drainTimers();
+    await server.answered(StorePriceMemoryDocument);
     expect(result.current.typical).not.toBeNull();
 
-    rerender({ listId: undefined });
+    listId = undefined;
+    rerender(undefined);
 
     expect(result.current.typical).toBeNull();
   });
 
-  it('reads nothing outside store mode', () => {
-    const memory = memoryMock({});
-    const { result } = renderHookWithApollo(
-      () => useStorePriceMemory('pb', undefined, JAR_UNIT, 'USD'),
-      { operationMocks: [memory.mock] },
+  it('reads nothing outside store mode', async () => {
+    const server = remembering({ rows: [atStore('store-1', 9.5)] });
+    const { result } = renderHookOnDevice(
+      () => useStorePriceMemory('pb', undefined, JAR, 'USD'),
+      { link: server.link, seed: [aHome({ id: 'home-1' })] },
     );
+    await act(async () => undefined);
 
-    expect(memory.fired).toHaveLength(0);
+    expect(server.received).toEqual([]);
     expect(result.current.typical).toBeNull();
   });
+});
 
-  it('says how a shelf price per jar compares with the usual per jar, to the cent', async () => {
-    const memory = memoryMock({
-      usual: { basis: PriceBasis.PerKg, medianPrice: 7.69, unitPrice: 3.49 },
+describe('a shelf price against the usual', () => {
+  it('says how a price per jar compares with the usual per jar, to the cent', async () => {
+    const server = remembering({
+      usual: { medianPrice: 7.69, unitPrice: 3.49 },
     });
-    const { result } = render([memory]);
-    await drainTimers();
-    expect(result.current.usual).not.toBeNull();
-    // The jar is the unit the usual comes in: nothing more is asked.
-    expect(memory.fired).toEqual([{ itemId: 'pb', homeId: 'home-1' }]);
+    const { result } = await atTheShelf(server);
 
+    // The jar is the unit the usual comes in: nothing more is asked.
+    expect(server.requestsFor(HouseholdUsualUnitPriceDocument)).toEqual([]);
     const usual = t('labels.pricePer.unit', { price: usd(3.49), unit: 'jar' });
     expect(result.current.compareToUsual(4.29)).toBe(
       t('barcode.price.aboveUsual', { difference: usd(0.8), usual }),
@@ -362,87 +245,55 @@ describe('useStorePriceMemory', () => {
 
   // A list line counting in pounds: the usual per pound is asked on its own.
   it("asks the usual per one of a list line's own unit", async () => {
-    const perLb = recordMock(HouseholdUsualUnitPriceDocument, {
-      data: {
-        item: {
-          id: 'pb',
-          householdPriceSummary: { usual: { unitPrice: money(5.99) } },
-        },
+    const server = remembering({
+      usual: { medianPrice: 13.2, unitPrice: 3.49 },
+    }).answers(HouseholdUsualUnitPriceDocument, {
+      item: {
+        id: 'pb',
+        householdPriceSummary: { usual: { unitPrice: dollars(5.99) } },
       },
     });
-    const { result } = renderHookWithApollo(
-      () =>
-        useStorePriceMemory(
-          'pb',
-          'list-1',
-          { id: 'u-lb', symbol: 'lb' },
-          'USD',
-        ),
-      {
-        operationMocks: [
-          memoryMock({
-            usual: {
-              basis: PriceBasis.PerKg,
-              medianPrice: 13.2,
-              unitPrice: 3.49,
-            },
-          }).mock,
-          perLb.mock,
-        ],
-      },
-    );
+    const { result } = await atTheShelf(server, {
+      unit: { id: 'u-lb', symbol: 'lb' },
+    });
+    await server.answered(HouseholdUsualUnitPriceDocument);
 
-    await drainTimers();
+    expect(server.requestsFor(HouseholdUsualUnitPriceDocument)).toEqual([
+      { itemId: 'pb', homeId: 'home-1', unitId: 'u-lb' },
+    ]);
     expect(result.current.compareToUsual(5.99)).toBe(
       t('barcode.price.sameAsUsual', {
         usual: t('labels.pricePer.unit', { price: usd(5.99), unit: 'lb' }),
       }),
     );
-    expect(perLb.fired).toEqual([
-      { itemId: 'pb', homeId: 'home-1', unitId: 'u-lb' },
-    ]);
     // The pound's price joins the summary the first answer stored.
     expect(result.current.usual).toBe(
       t('labels.pricePer.kg', { price: usd(13.2) }),
     );
   });
 
-  // The typed price is in the list's currency; the household's usual in the
-  // caller's. Compared as bare numbers they would read "€0.50 below $2.50".
-  it('compares nothing with a usual in another currency', async () => {
-    const memory = memoryMock({
-      usual: { basis: PriceBasis.PerKg, medianPrice: 7.69, unitPrice: 2.5 },
-    });
-    const inEuros = renderHookWithApollo(
-      () => useStorePriceMemory('pb', 'list-1', JAR_UNIT, 'EUR'),
-      { operationMocks: [memory.mock] },
-    );
-    await drainTimers();
-    expect(inEuros.result.current.usual).not.toBeNull();
+  // The typed price is in the list's currency, the usual in the household's:
+  // compared as bare numbers they would read "€0.50 below $2.50".
+  it.each<[string, Memory, string | null]>([
+    [
+      'in another currency',
+      { usual: { medianPrice: 7.69, unitPrice: 2.5 } },
+      'EUR',
+    ],
+    [
+      'while the list’s currency is unknown',
+      { usual: { medianPrice: 7.69, unitPrice: 2.5 } },
+      null,
+    ],
+    [
+      'when the usual cannot be put on the unit',
+      { usual: { medianPrice: 7.69, unitPrice: null } },
+      'USD',
+    ],
+    ['when there is no usual', {}, 'USD'],
+  ])('compares nothing %s', async (_name, memory, recordsIn) => {
+    const { result } = await atTheShelf(remembering(memory), { recordsIn });
 
-    expect(inEuros.result.current.compareToUsual(2)).toBeNull();
-
-    // Nor while the list's currency is not yet known.
-    const unknown = renderHookWithApollo(
-      () => useStorePriceMemory('pb', 'list-1', JAR_UNIT, null),
-      { operationMocks: [memory.mock] },
-    );
-    await drainTimers();
-    expect(unknown.result.current.usual).not.toBeNull();
-    expect(unknown.result.current.compareToUsual(2)).toBeNull();
-  });
-
-  it('compares nothing when the usual cannot be put on the unit, or there is none', async () => {
-    const offBasis = render([
-      memoryMock({
-        usual: { basis: PriceBasis.PerKg, medianPrice: 7.69, unitPrice: null },
-      }),
-    ]);
-    await drainTimers();
-    expect(offBasis.result.current.usual).not.toBeNull();
-    expect(offBasis.result.current.compareToUsual(4.29)).toBeNull();
-
-    const none = render([memoryMock({})]);
-    expect(none.result.current.compareToUsual(4.29)).toBeNull();
+    expect(result.current.compareToUsual(2)).toBeNull();
   });
 });

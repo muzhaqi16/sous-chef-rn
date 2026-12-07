@@ -1,10 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
-import {
-  DietaryAlertState,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { HouseholdAlertsSection } from '../HouseholdAlertsSection';
@@ -13,16 +9,16 @@ const PEANUT: HouseholdAlert = {
   id: 'r-peanut',
   memberName: 'Tani',
   what: 'Peanut',
-  state: DietaryAlertState.Contains,
-  severity: RestrictionSeverity.Allergy,
+  state: 'CONTAINS',
+  severity: 'ALLERGY',
   isDiet: false,
 };
 const VEGAN: HouseholdAlert = {
   id: 'r-vegan',
   memberName: 'You',
   what: 'Vegan',
-  state: DietaryAlertState.MayContain,
-  severity: RestrictionSeverity.Preference,
+  state: 'MAY_CONTAIN',
+  severity: 'PREFERENCE',
   isDiet: true,
 };
 
