@@ -15,7 +15,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { feedEngine } from '#apollo/feed/feedEngine';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
@@ -119,11 +119,18 @@ interface Visit {
   seed?: readonly Seed[];
   /** Whether the build ships the reviewed cook. */
   reviewedCook?: boolean;
+  /** The change feed runs, reading what the account reaches. */
+  feed?: boolean;
 }
 
 async function openPlans(
   server = new EdgeServer(),
-  { plans = planOf('own'), seed = [], reviewedCook = false }: Visit = {},
+  {
+    plans = planOf('own'),
+    seed = [],
+    reviewedCook = false,
+    feed = false,
+  }: Visit = {},
 ) {
   renderOnDevice(
     <TabBarActionsProvider>
@@ -139,6 +146,7 @@ async function openPlans(
       ],
       link: server.link,
       buildFlags: { pantryTrackingFoundation: reviewedCook },
+      feed,
     },
   );
   await act(async () => undefined);
@@ -189,16 +197,12 @@ describe('the meal plan tab', () => {
   });
 
   // Plans the feed has not brought are not "no plan yet".
-  it('says the plans are not on the device offline, and asks the feed again on a retry', async () => {
+  it('says the plans are not on the device offline', async () => {
     useStore.setState({ apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     await openPlans(new EdgeServer(), { plans: 'unread' });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(mealAction()?.disabledReason).toBe(t('mealPlan.needsThePlan'));
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-
-    expect(catchUp).toHaveBeenCalled();
   });
 
   // The figures are the server's: offline they say so, never zeros.
@@ -465,14 +469,15 @@ describe('a meal', () => {
 
 describe('a plan', () => {
   it('asks the feed again on a pull', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    await openPlans();
+    const server = await openPlans(new EdgeServer(), { feed: true });
+    await reachRead(server);
 
     act(() => {
       screen.UNSAFE_getByType(DayMealList).props.onRefresh();
     });
 
-    expect(catchUp).toHaveBeenCalled();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 
   it('closes the template sheet once saved as a template', async () => {

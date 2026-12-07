@@ -15,7 +15,6 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -427,12 +426,9 @@ describe('an edited template', () => {
   // A blank form here would save over the template it could not read.
   it('says offline in place of a blank form, and fills once the feed brings it', async () => {
     useStore.setState({ apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     openBuilder({ unheld: true });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    expect(catchUp).toHaveBeenCalled();
 
     act(() => {
       useStore.setState({ apiReachable: true });

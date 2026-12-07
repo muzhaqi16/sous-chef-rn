@@ -40,7 +40,7 @@ import {
   noShoppingLists,
 } from '#/test-utils/builders/shoppingList';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { feedEngine } from '#apollo/feed/feedEngine';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
@@ -267,6 +267,8 @@ interface Visit {
   stock?: Stock;
   /** The lists the device holds: the weekly list, or none. */
   lists?: 'weekly' | 'none';
+  /** The change feed runs, reading what the account reaches. */
+  feed?: boolean;
 }
 
 let server = new EdgeServer();
@@ -280,6 +282,7 @@ async function openToday({
   homes = 'kitchen',
   stock = STOCKED,
   lists = 'weekly',
+  feed = false,
 }: Visit = {}) {
   const household: Record<NonNullable<Visit['homes']>, readonly Seed[]> = {
     kitchen: [KITCHEN, stocked(stock)],
@@ -309,6 +312,7 @@ async function openToday({
         anAccount(),
       ],
       link: server.link,
+      feed,
     },
   );
   await act(async () => undefined);
@@ -606,16 +610,17 @@ describe('based on your pantry', () => {
 
 describe('pull to refresh', () => {
   it('asks every section again', async () => {
-    await openToday();
+    await openToday({ feed: true });
     await everything();
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    await reachRead(server);
 
     act(() => {
       screen.UNSAFE_getByType(Screen).props.refresh.onRefresh();
     });
     await server.requested(RecipeSuggestionsDocument, 2);
     // The counts and the lists are the feed's.
-    expect(catchUp).toHaveBeenCalled();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 });
 

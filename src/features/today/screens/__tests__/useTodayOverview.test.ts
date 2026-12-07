@@ -29,7 +29,7 @@ import {
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
-import { feedEngine } from '#apollo/feed/feedEngine';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
@@ -163,6 +163,8 @@ interface Visit {
     selectedPantryId?: string | null;
     isHomeSelectionReady?: boolean;
   };
+  /** The change feed runs, reading what the account reaches. */
+  feed?: boolean;
 }
 
 type Overview = ReturnType<typeof useTodayOverview>;
@@ -177,6 +179,7 @@ function renderOverview({
   suggests = 5,
   suggestionsOn = true,
   selection = {},
+  feed = false,
 }: Visit = {}) {
   const server = serving(suggests, suggestionsOn);
   seedDevice(
@@ -202,7 +205,7 @@ function renderOverview({
       });
       return { overview, client };
     },
-    { link: server.link },
+    { link: server.link, feed },
   );
   return { ...view, server };
 }
@@ -307,13 +310,14 @@ it('asks every section again on a pull to refresh, and spins until all answer', 
 
 // The plans, counts and lists are the feed's: it reads them again.
 it('asks the feed again on a meals retry', async () => {
-  const catchUp = jest.spyOn(feedEngine, 'catchUp');
-  const { result } = renderOverview();
+  const { result, server } = renderOverview({ feed: true });
   await shows(result, overview => overview.meals.length > 0);
+  await reachRead(server);
 
   act(() => result.current.overview.retryMeals());
 
-  expect(catchUp).toHaveBeenCalled();
+  await reachRead(server, 2);
+  expect(reachReads(server)).toHaveLength(2);
 });
 
 it('is no first run while the lists are not read yet', async () => {
