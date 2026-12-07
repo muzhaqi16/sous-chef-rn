@@ -1061,11 +1061,6 @@
       "count": 2
     }
   },
-  "src/features/mealPlan/components/PlannedMealCook.tsx": {
-    "sous-chef/no-version-outside-data": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/hooks/__tests__/useGenerateShoppingList.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -1094,11 +1089,6 @@
   "src/features/mealPlan/screens/useActiveMealPlan.ts": {
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/mealPlan/screens/useMealPlanItemHandlers.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 1
     }
   },
   "src/features/notifications/components/NotificationActionHandler.tsx": {

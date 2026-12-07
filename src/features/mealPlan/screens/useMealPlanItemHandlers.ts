@@ -4,7 +4,6 @@ import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets
 import type { PlannedCook } from '#features/mealPlan/components/PlannedMealCook';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
-import { usePlannedMealLock } from '#features/mealPlan/offline/useRowMealPlans';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { toDateKey } from '#utils/dateUtils';
@@ -25,23 +24,13 @@ export function useMealPlanItemHandlers({
   const { toRecipeDetail } = useAppNavigation();
   const { createItem, toggleCompleted, deleteItem } = useMealPlanItemActions();
   // The meal being cooked, kept once its sheet closes: a review follows it.
-  // Held by id, with its lock read from its row as it now stands, so a cook
-  // refused because the meal changed is sent again at the new one.
-  const [cooking, setCooking] = useState<Omit<PlannedCook, 'version'> | null>(
-    null,
-  );
-  const cookingLock = usePlannedMealLock(cooking?.id ?? null);
+  const [pendingCook, setCooking] = useState<PlannedCook | null>(null);
   const recipeIds = meals.flatMap(meal =>
     meal.recipe ? [meal.recipe.id] : [],
   );
   const cards = usePlannedRecipes(recipeIds);
   const cardOf = (recipeId: string) =>
     cards.find(card => card?.id === recipeId) ?? null;
-  const pendingCook: PlannedCook | null =
-    cooking && cookingLock !== null
-      ? { ...cooking, version: cookingLock }
-      : null;
-
   const toggle = (id: string, isCompleted: boolean, hasRecipe: boolean) => {
     const item = meals.find(meal => meal.id === id);
     if (!item) return;

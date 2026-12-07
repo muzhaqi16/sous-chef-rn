@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { readPlanMeals } from '#entities/mealPlan/heldScopes';
 import {
-  MEAL_PLAN_ITEM_TABLE,
   mealPlanItemRows,
   mealPlanRows,
   type MealPlanItemRow,
@@ -16,7 +15,6 @@ import { readTemplate } from '#entities/mealPlan/templateReads';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
-import { useTableRead } from '#replica/useLiveRows';
 
 const NO_PLAN_MEALS: MealPlanItemRow[] = [];
 
@@ -39,20 +37,6 @@ export const heldMealPlan = (id: string): MealPlanRow | null => {
   const store = heldReplica();
   return store ? readPlan(store, id) : null;
 };
-
-/**
- * The lock a planned meal's row holds, live; null when it is not held. Recipes'
- * cook sends it with the meal it completes.
- */
-export function usePlannedMealLock(id: string | null): number | null {
-  return useTableRead(
-    id ? heldReplica() : null,
-    MEAL_PLAN_ITEM_TABLE.name,
-    `lock:${id ?? ''}`,
-    store => (id ? readPlanMeal(store, id)?.version ?? null : null),
-    null,
-  );
-}
 
 /** A plan's meal as the replica holds it now, outside React. */
 export const heldPlanMeal = (id: string): MealPlanItemRow | null => {
