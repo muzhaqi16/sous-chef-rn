@@ -54,6 +54,7 @@ import { appliedPayload } from '#utils/errors/mutationPayload';
 import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
+import { completingMeal } from '#features/recipes/offline/cookReplay';
 
 type MatchAnswer =
   MatchRecipeIngredientsToPantryQuery['matchRecipeIngredientsToPantry'][number];
@@ -73,10 +74,9 @@ export interface CookEntry {
   notes?: string;
 }
 
-/** The planned meal a cook completes with it, at the version last read. */
+/** The planned meal a cook completes with it. */
 interface PlannedMeal {
-  id: string;
-  version: number;
+  readonly id: string;
 }
 
 export interface CookContext {
@@ -84,15 +84,6 @@ export interface CookContext {
   /** Shows the meal as it now stands: changed, or cooked by someone else. */
   onMealChanged?: () => void;
 }
-
-/** A cook's link to its planned meal, sent with the meal's version. */
-export const plannedMealInput = (plannedMeal: PlannedMeal | null | undefined) =>
-  plannedMeal
-    ? {
-        mealPlanItemId: plannedMeal.id,
-        mealPlanItemVersion: plannedMeal.version,
-      }
-    : {};
 
 /**
  * How a planned meal's cook is refused: the meal changed since it was read, or
@@ -607,7 +598,6 @@ export function useRecipeIngredientMatching(
         ingredientsUsed,
         servings: cook?.servings,
         notes: cook?.notes,
-        ...plannedMealInput(plannedMeal),
       },
     };
     const inputs: CookRecipeInputs = {
@@ -615,10 +605,11 @@ export function useRecipeIngredientMatching(
       now: new Date().toISOString(),
       ...(plannedMeal && { meal: { id: plannedMeal.id, cookingLogId } }),
     };
+    const completing = completingMeal(plannedMeal?.id);
     // A send that throws releases the guard too, or every later confirm is lost.
     let settled: Awaited<ReturnType<typeof reviewedCook.send>>;
     try {
-      settled = await reviewedCook.send(variables, inputs);
+      settled = await reviewedCook.send(variables, inputs, completing);
     } catch (error) {
       cooking.current = false;
       errorService.reportError(error, { operation: 'Record reviewed cook' });

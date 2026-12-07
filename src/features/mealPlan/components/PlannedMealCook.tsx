@@ -68,7 +68,7 @@ const ReviewedMealCook: React.FC<
 > = ({ meal, visible, onClose, onMealChanged }) => {
   const cooking = useRecipeCookingActions({
     recipeId: meal?.recipeId,
-    plannedMeal: meal ? { id: meal.id, version: meal.version } : null,
+    plannedMeal: meal ? { id: meal.id } : null,
     onMealChanged,
   });
   return (

@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   aPantry,
   aPantryItem,
@@ -1169,13 +1170,20 @@ describe('a planned meal', () => {
     theRecipe(aLine('ing-eggs', { unit: 'pc' })),
     thePantry(aStack('pi-eggs', { name: 'Eggs', quantity: 12 })),
   ];
-  const MEAL = { id: 'mpi-1', version: 2 };
+  /** The plan holding the meal; landed again, it is the server's newer copy. */
+  const PLAN = aMealPlan({
+    id: 'plan-1',
+    meals: [aPlannedMeal({ id: 'mpi-1' })],
+  });
+  // An edit made elsewhere left the meal at 2 as the device holds it.
+  const HELD = [...EGGS, PLAN, PLAN];
+  const MEAL = { id: 'mpi-1' };
   const eggsFor4 = () =>
     matching({ line: 'ing-eggs', stack: 'pi-eggs', amount: 4, unit: 'pc' });
 
-  async function reviewedCook(context: CookContext = {}) {
+  async function reviewedCook(seed: readonly Seed[], context?: CookContext) {
     const server = taking(eggsFor4());
-    const cooking = cookingOn(server, EGGS, context);
+    const cooking = cookingOn(server, seed, context);
     await review(cooking);
     const proposed = reviewed(cooking).map(line => [
       line.adjustedQuantity,
@@ -1191,9 +1199,9 @@ describe('a planned meal', () => {
     };
   }
 
-  it('proposes and sends the draws the recipe does, naming its meal at the version read', async () => {
-    const fromRecipe = await reviewedCook();
-    const fromMeal = await reviewedCook({ plannedMeal: MEAL });
+  it('proposes and sends the draws the recipe does, naming its meal at the version the device holds', async () => {
+    const fromRecipe = await reviewedCook(EGGS);
+    const fromMeal = await reviewedCook(HELD, { plannedMeal: MEAL });
 
     expect(fromMeal.asked).toEqual(fromRecipe.asked);
     expect(fromRecipe.proposed).toEqual([[4, 'unit-pc', 'pi-eggs']]);
@@ -1209,7 +1217,7 @@ describe('a planned meal', () => {
 
   it('completes the meal in the same write as a quick cook', async () => {
     const server = taking(new EdgeServer());
-    const cooking = cookingOn(server, EGGS, { plannedMeal: MEAL });
+    const cooking = cookingOn(server, HELD, { plannedMeal: MEAL });
 
     await cook(cooking, { deductFromPantry: false });
 
@@ -1223,10 +1231,22 @@ describe('a planned meal', () => {
     ]);
   });
 
+  // With no version to state, the server could not judge the meal's change.
+  it('sends nothing for a meal the device does not hold, and keeps the sheet', async () => {
+    const server = taking(new EdgeServer());
+    const cooking = cookingOn(server, EGGS, { plannedMeal: MEAL });
+
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
+
+    expect(cooksSent(server)).toEqual([]);
+    expect(error).toHaveBeenCalledWith('Failed to mark recipe as cooked');
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it('ends the cook and shows the meal as it stands when another cook already completed it', async () => {
     const onMealChanged = jest.fn();
     const server = conflicting(eggsFor4(), ErrorCode.Conflict);
-    const cooking = cookingOn(server, EGGS, {
+    const cooking = cookingOn(server, HELD, {
       plannedMeal: MEAL,
       onMealChanged,
     });
@@ -1247,7 +1267,7 @@ describe('a planned meal', () => {
 
   it('keeps the review open when the meal changed since it was read', async () => {
     const server = conflicting(eggsFor4(), ErrorCode.VersionConflict);
-    const cooking = cookingOn(server, EGGS, {
+    const cooking = cookingOn(server, HELD, {
       plannedMeal: MEAL,
       onMealChanged: jest.fn(),
     });
@@ -1258,7 +1278,7 @@ describe('a planned meal', () => {
     expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
   });
 
-  it('sends the next confirm at the version the meal has now', async () => {
+  it('sends the next cook at the version the meal has when it is sent', async () => {
     // The meal is at 3 on the server, so a cook sent at 2 is refused.
     const server = new EdgeServer().answersFrom(
       MarkRecipeAsCookedDocument,
@@ -1278,22 +1298,15 @@ describe('a planned meal', () => {
               },
             },
     );
-    let meal = MEAL;
-    const { result, rerender } = renderHookOnDevice(
-      () =>
-        useRecipeCookingActions({
-          recipeId: RECIPE,
-          plannedMeal: meal,
-          onMealChanged: jest.fn(),
-        }),
-      { seed: [HOME, ...EGGS], link: server.link },
-    );
+    const cooking = cookingOn(server, HELD, {
+      plannedMeal: MEAL,
+      onMealChanged: jest.fn(),
+    });
 
-    expect(await cook(result, { deductFromPantry: false })).toBe('retry');
-    // The plan, read again on the conflict, now holds the meal at 3.
-    meal = { id: 'mpi-1', version: 3 };
-    rerender({});
-    expect(await cook(result, { deductFromPantry: false })).toBe('done');
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
+    // The plan, read again on the conflict, brings the meal at 3.
+    act(() => PLAN.land());
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('done');
 
     expect(
       cooksSent(server).map(({ mealPlanItemVersion }) => mealPlanItemVersion),

@@ -1154,7 +1154,7 @@
   },
   "src/features/mealPlan/components/PlannedMealCook.tsx": {
     "sous-chef/no-version-outside-data": {
-      "count": 3
+      "count": 1
     }
   },
   "src/features/mealPlan/hooks/__tests__/useGenerateShoppingList.test.ts": {
@@ -2162,11 +2162,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/recipes/hooks/useRecipeIngredientMatching.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
     }
   },
   "src/features/recipes/hooks/useRecipeSearch.ts": {
