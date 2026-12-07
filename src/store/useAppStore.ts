@@ -289,3 +289,11 @@ export const useGettingStartedRecord = (userId: string | undefined) =>
 /** Shows a home; its pantry, list and plan are picked apart. */
 export const useSetSelectedHomeId = () =>
   useAppStore(state => state.setSelectedHomeId);
+
+/** Leaves a cropped photo for the screen that asked for the crop. */
+export const useSetPendingCroppedImage = () =>
+  useAppStore(state => state.setPendingCroppedImage);
+
+/** The cropped photo left for this screen, once: taking it clears it. */
+export const useTakePendingCroppedImage = () =>
+  useAppStore(state => state.takePendingCroppedImage);

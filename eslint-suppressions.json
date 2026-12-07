@@ -238,21 +238,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/useAccountCurrencySync.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
-  "src/features/profile/hooks/useBudgetAndPricesCarryOver.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/profile/hooks/useCurrencyPreference.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/profile/hooks/useLanguagePreference.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -261,16 +246,6 @@
   "src/features/profile/screens/AppSettingsScreen.tsx": {
     "sous-chef/store-access": {
       "count": 8
-    }
-  },
-  "src/features/profile/screens/ImageCropScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/profile/screens/ProfilePhotoUploadScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/features/receipts/hooks/useReceiptPhotoConsent.ts": {

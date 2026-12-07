@@ -26,7 +26,8 @@ import type { ImageFile } from '#types/media';
 import { errorService } from '#services/errorService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
+import { useSetPendingCroppedImage } from '#store/useAppStore';
+import { profileTestIDs } from '#features/profile/testIDs';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
 import { firstNonBlank } from '#domain/firstNonBlank';
@@ -39,6 +40,7 @@ export const ImageCropScreen: React.FC<
 > = ({ route }) => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
+  const setPendingCroppedImage = useSetPendingCroppedImage();
   const { imageFile } = route.params;
 
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
@@ -296,7 +298,7 @@ export const ImageCropScreen: React.FC<
           type: firstNonBlank(imageFile.type) ?? 'image/jpeg',
         };
 
-        useStore.getState().setPendingCroppedImage(croppedImage);
+        setPendingCroppedImage(croppedImage);
         logger.debug('Stored cropped image in MMKV:', {
           uri: croppedUri,
           fileName: croppedImage.fileName,
@@ -387,6 +389,7 @@ export const ImageCropScreen: React.FC<
                   uri={imageFile.uri}
                   style={styles.imageFallback}
                   onLoad={handleImageLoad}
+                  testID={profileTestIDs.cropSourceImage}
                 />
                 <View style={styles.loadingIconContainer}>
                   <Icon tone="textSecondary" name="image-outline" size="xl" />

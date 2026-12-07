@@ -99,3 +99,10 @@ export const takePantryScrollToTop = (): boolean => {
   store.setPendingPantryScrollToTop(false);
   return true;
 };
+
+/** Each currency's decimal places, as the server states them, for money shown here. */
+export const recordCurrencyDecimals = (
+  decimals: Record<string, number>,
+): void => {
+  useStore.getState().setCurrencyDecimals(decimals);
+};

@@ -3,7 +3,8 @@ import { useDataState } from '#hooks/app/useDataState';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
-import { useAppStore, useUpdateUser } from '#store/useAppStore';
+import { useUpdateUser } from '#store/useAppStore';
+import { setPreferredCurrency } from '#store/preferenceAccessors';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
@@ -22,7 +23,6 @@ export interface CurrencyOption {
 export function useCurrencyPreference() {
   const { t } = useTranslation();
   const preferredCurrency = usePreferredCurrency();
-  const setPreferredCurrency = useAppStore(state => state.setPreferredCurrency);
   const { data, loading, error, refetch } = useQuery(GetCurrenciesDocument, {
     fetchPolicy: 'cache-first',
   });

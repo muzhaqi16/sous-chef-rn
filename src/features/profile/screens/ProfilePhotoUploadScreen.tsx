@@ -12,7 +12,7 @@ import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import type { ImageFile } from '#types/media';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
+import { useTakePendingCroppedImage } from '#store/useAppStore';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
 import { useProfilePhotoUpload } from '#features/profile/hooks/useProfilePhotoUpload';
@@ -24,6 +24,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
   const { t } = useTranslation();
   const { goBack, toImageCrop } = useAppNavigation();
   const { uploadProfilePhoto } = useProfilePhotoUpload();
+  const takePendingCroppedImage = useTakePendingCroppedImage();
 
   const [selectedImage, setSelectedImage] = useState<ImageFile | null>(null);
   const [croppedImage, setCroppedImage] = useState<ImageFile | null>(null);
@@ -31,7 +32,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
   // Collect whatever the crop screen left, once.
   useFocusEffect(() => {
-    const pending = useStore.getState().takePendingCroppedImage();
+    const pending = takePendingCroppedImage();
     if (pending) {
       setCroppedImage(pending);
     }

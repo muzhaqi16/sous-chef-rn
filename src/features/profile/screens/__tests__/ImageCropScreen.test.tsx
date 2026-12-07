@@ -2,9 +2,18 @@
 
 import React from 'react';
 import type { ComponentProps } from 'react';
-import { render, userEvent, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  userEvent,
+  screen,
+} from '@testing-library/react-native';
 import { Image } from 'react-native';
+import ImageEditor from '@react-native-community/image-editor';
 import { kitTestIDs } from '#components/testIDs';
+import { profileTestIDs } from '#features/profile/testIDs';
+import { useStore } from '#store';
 import { ImageCropScreen } from '../ImageCropScreen';
 
 type ImageCropScreenProps = ComponentProps<typeof ImageCropScreen>;
@@ -78,5 +87,28 @@ describe('ImageCropScreen', () => {
     expect(screen.queryByTestId(kitTestIDs.headerBackButton)).toBeNull();
     await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
     expect(mockGoBack).toHaveBeenCalled();
+  });
+
+  it('leaves the cropped photo for the upload screen, then goes back', async () => {
+    const user = userEvent.setup();
+    render(<ImageCropScreen {...defaultProps} />);
+    fireEvent(screen.getByTestId(profileTestIDs.cropSourceImage), 'load');
+
+    const cropButton = screen.getAllByText('Crop Photo').at(-1);
+    if (!cropButton) throw new Error('no crop button');
+    await user.press(cropButton);
+    const crop = jest.mocked(ImageEditor.cropImage).mock.results.at(-1);
+    await act(async () => {
+      await crop?.value;
+    });
+    expect(mockGoBack).toHaveBeenCalled();
+
+    expect(useStore.getState().takePendingCroppedImage()).toEqual(
+      expect.objectContaining({
+        uri: 'cropped-uri',
+        fileName: 'cropped_test.jpg',
+        type: 'image/jpeg',
+      }),
+    );
   });
 });
