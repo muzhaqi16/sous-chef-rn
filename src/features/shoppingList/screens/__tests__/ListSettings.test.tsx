@@ -6,6 +6,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
@@ -13,7 +14,6 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { memoryIntents } from '#/test-utils/memoryPlatform';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -613,10 +613,16 @@ describe('a list someone else owns', () => {
 });
 
 describe('while the list is unknown', () => {
-  const openUnknown = () =>
+  /** Settings for a list the device does not hold; with `feed`, the person's feed runs. */
+  const openUnknown = ({ feed = false } = {}) => {
+    const server = new EdgeServer();
     renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
       seed: [anAccount({ id: USER_ID })],
+      link: server.link,
+      feed,
     });
+    return server;
+  };
 
   it('waits, rather than show the viewer screen', () => {
     openUnknown();
@@ -627,16 +633,25 @@ describe('while the list is unknown', () => {
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
-  it('says the list cannot be read offline, and asks the feed again on a retry', () => {
+  it('says the list cannot be read offline, and asks nothing on a retry', () => {
     useStore.setState({ apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    openUnknown();
-    catchUp.mockClear();
+    const server = openUnknown({ feed: true });
 
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    expect(catchUp).toHaveBeenCalled();
-    catchUp.mockRestore();
+    expect(reachReads(server)).toEqual([]);
+  });
+
+  it('asks the feed again on a retry once the reach leaves the list out', async () => {
+    const server = openUnknown({ feed: true });
+    await reachRead(server);
+
+    expect(screen.getByTestId('state-error')).toBeTruthy();
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 });
 
