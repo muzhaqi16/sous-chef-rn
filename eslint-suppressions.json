@@ -859,29 +859,9 @@
       "count": 2
     }
   },
-  "src/hooks/app/useNetworkStatusSync.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/hooks/app/useOnlineQueueSync.ts": {
     "sous-chef/store-access": {
       "count": 6
-    }
-  },
-  "src/hooks/auth/useAuthPreferences.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/auth/useEmailVerification.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/auth/useIsLoggedOut.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/hooks/data/useDataPreloading.ts": {
@@ -914,32 +894,7 @@
       "count": 10
     }
   },
-  "src/hooks/settings/useUserPreferences.ts": {
-    "sous-chef/store-access": {
-      "count": 6
-    }
-  },
-  "src/hooks/ui/tutorialSession.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
   "src/hooks/ui/useAppearance.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/ui/useOfflineStatus.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/ui/useTutorialResetSignal.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/ui/useTutorialSequence.ts": {
     "sous-chef/store-access": {
       "count": 2
     }

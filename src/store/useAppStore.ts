@@ -2,7 +2,8 @@ import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useShallow } from 'zustand/react/shallow';
 import type { RootState } from './index';
 import { storeApi } from './index';
-import { isSignedIn } from './slices/authSlice';
+import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
+import type { UserPreferences } from './slices/preferencesSlice';
 import { isApiUnavailable } from './slices/networkSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 
@@ -46,6 +47,13 @@ const selectIsPantryQueryComplete = (state: RootState) =>
 const selectSetHomeAndPantry = (state: RootState) => state.setHomeAndPantry;
 
 const selectIsOnline = (state: RootState) => state.isOnline;
+const selectSetNetworkStatus = (state: RootState) => state.setNetworkStatus;
+const selectOfflineBannerCause = (state: RootState) => state.offlineBannerCause;
+const selectTutorialResetGeneration = (state: RootState) =>
+  state.tutorialResetGeneration;
+const selectSetUserPreference = (state: RootState) => state.setUserPreference;
+const selectResetUserPreferences = (state: RootState) =>
+  state.resetUserPreferences;
 const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectCachedUnits = (state: RootState) => state.cachedUnits;
@@ -211,3 +219,38 @@ export const useNavigationUtils = () =>
   useAppStore(useShallow(selectNavigationUtils));
 export const useThemePreferences = () =>
   useAppStore(useShallow(selectThemePreferences));
+
+/** The device holds a session's tokens, whether or not its user is known yet. */
+export const useHoldsSessionTokens = () => useAppStore(holdsSessionTokens);
+/** Feeds the host's connectivity in. */
+export const useSetNetworkStatus = () => useAppStore(selectSetNetworkStatus);
+/** Why the offline banner shows, held for its minimum-visible window. */
+export const useOfflineBannerCause = () =>
+  useAppStore(selectOfflineBannerCause);
+/** Moves on each "Replay tips". */
+export const useTutorialResetGeneration = () =>
+  useAppStore(selectTutorialResetGeneration);
+/** The account met its tours on another device before its first sign-in here. */
+export const useToursMetElsewhere = (userId: string | undefined) =>
+  useAppStore(state =>
+    userId ? state.toursMetElsewhere[userId] === true : false,
+  );
+/** When the account's last unasked prompt showed, on any session. */
+export const useLastUnpromptedTipAt = (userId: string | undefined) =>
+  useAppStore(state =>
+    userId ? state.lastUnpromptedTipAt[userId] : undefined,
+  );
+/** The account's own preferences; undefined until it sets one. */
+export const useStoredUserPreferences = (userId: string | undefined) =>
+  useAppStore(state => (userId ? state.userPreferences[userId] : undefined));
+/** One of the account's preferences, re-rendering only when it changes. */
+export const useStoredUserPreference = <K extends keyof UserPreferences>(
+  userId: string | undefined,
+  key: K,
+) =>
+  useAppStore(state =>
+    userId ? state.userPreferences[userId]?.[key] : undefined,
+  );
+export const useSetUserPreference = () => useAppStore(selectSetUserPreference);
+export const useResetUserPreferences = () =>
+  useAppStore(selectResetUserPreferences);

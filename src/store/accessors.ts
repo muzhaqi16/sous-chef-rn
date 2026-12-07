@@ -39,3 +39,8 @@ export const replaceSelectedHome = (homeId: string | null): void => {
   store.setSelectedShoppingListId(null);
   store.setSelectedMealPlanId(null);
 };
+
+/** The account's unasked prompt showed at `at`: no other shows this session. */
+export const recordUnpromptedTip = (userId: string, at: number): void => {
+  useStore.getState().recordUnpromptedTip(userId, at);
+};

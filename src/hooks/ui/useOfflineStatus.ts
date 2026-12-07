@@ -1,5 +1,5 @@
 import { useTranslation } from '#i18n';
-import { useAppStore } from '#store/useAppStore';
+import { useOfflineBannerCause } from '#store/useAppStore';
 import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
@@ -24,7 +24,7 @@ export interface OfflineStatus {
  */
 export const useOfflineStatus = (): OfflineStatus => {
   const { t } = useTranslation();
-  const cause = useAppStore(state => state.offlineBannerCause);
+  const cause = useOfflineBannerCause();
   const pendingCount = usePendingMutationCount();
 
   const title =

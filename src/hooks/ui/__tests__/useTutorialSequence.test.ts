@@ -20,10 +20,9 @@ const hints = () => useStore.getState().featureHintsShown;
 let mockTutorialsOn = true;
 let mockUserId = 'user-1';
 jest.mock('#store/useAppStore', () => ({
+  ...jest.requireActual('#store/useAppStore'),
   useUserId: () => mockUserId,
   useShowTutorials: () => mockTutorialsOn,
-  useAppStore: (select: (state: unknown) => unknown) =>
-    select(jest.requireActual('#store').useStore.getState()),
 }));
 
 let mockOverlayOpen = false;

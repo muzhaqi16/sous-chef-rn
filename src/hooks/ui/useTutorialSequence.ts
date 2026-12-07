@@ -6,7 +6,11 @@ import {
   useRef,
 } from 'react';
 import { useKeyboardState } from 'react-native-keyboard-controller';
-import { useAppStore, useShowTutorials, useUserId } from '#store/useAppStore';
+import {
+  useShowTutorials,
+  useToursMetElsewhere,
+  useUserId,
+} from '#store/useAppStore';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTutorialResetSignal } from '#hooks/ui/useTutorialResetSignal';
@@ -131,9 +135,7 @@ export const useTutorialSequence = ({
   const slot = useUnpromptedSlot(tour);
   // Set up on another device before its first sign-in here: it met its tours
   // there, so none shows here unasked.
-  const toursMetElsewhere = useAppStore(state =>
-    userId ? state.toursMetElsewhere[userId] === true : false,
-  );
+  const toursMetElsewhere = useToursMetElsewhere(userId);
   // Started here, or from the Getting started card for this tour.
   const startedByUser = startedHere || session.startedGuides.has(tour);
   const startDelay = startedByUser

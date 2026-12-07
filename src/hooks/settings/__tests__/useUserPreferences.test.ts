@@ -3,38 +3,25 @@ import {
   useUserPreferences,
   useShowShoppingListImages,
 } from '../useUserPreferences';
+import { useStore } from '#store';
 import {
   defaultUserPreferences,
   type UserPreferences,
 } from '#store/slices/preferencesSlice';
-import type { RootState } from '#store/index';
 
-const mockSetUserPreference = jest.fn();
-const mockResetUserPreferences = jest.fn();
+const signIn = (id: string | null) =>
+  useStore.setState({
+    user: id ? { id, email: null, emailVerified: true, onBoarded: true } : null,
+  });
 
-let mockUserId: string | undefined = 'u1';
-let mockUserPreferencesMap: Record<string, UserPreferences> = {};
+const holdPreferences = (map: Record<string, UserPreferences>) =>
+  useStore.setState({ userPreferences: map });
 
-jest.mock('#store/useAppStore', () => {
-  const getState = () =>
-    ({
-      user: mockUserId ? { id: mockUserId } : null,
-      userPreferences: mockUserPreferencesMap,
-      setUserPreference: mockSetUserPreference,
-      resetUserPreferences: mockResetUserPreferences,
-    } as Partial<RootState> as RootState);
-  return {
-    useAppStore: <T>(selector: (state: RootState) => T): T =>
-      selector(getState()),
-    useUser: () => getState().user,
-    useUserId: () => getState().user?.id,
-  };
-});
+const stored = () => useStore.getState().userPreferences;
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockUserId = 'u1';
-  mockUserPreferencesMap = {};
+  signIn('u1');
+  holdPreferences({});
 });
 
 describe('useUserPreferences (settings)', () => {
@@ -44,9 +31,7 @@ describe('useUserPreferences (settings)', () => {
   });
 
   it('returns stored preferences for the current user', () => {
-    mockUserPreferencesMap = {
-      u1: { showShoppingListImages: false },
-    };
+    holdPreferences({ u1: { showShoppingListImages: false } });
     const { result } = renderHook(() => useUserPreferences());
     expect(result.current.preferences).toEqual({
       showShoppingListImages: false,
@@ -54,87 +39,89 @@ describe('useUserPreferences (settings)', () => {
   });
 
   it('returns default preferences when no user is logged in', () => {
-    mockUserId = undefined;
+    signIn(null);
     const { result } = renderHook(() => useUserPreferences());
     expect(result.current.preferences).toEqual(defaultUserPreferences);
   });
 
   describe('updatePreference', () => {
-    it('calls setUserPreference with userId and partial prefs', () => {
+    it("stores the partial prefs under the user's id", () => {
       const { result } = renderHook(() => useUserPreferences());
 
       act(() => {
         result.current.updatePreference({ showShoppingListImages: false });
       });
 
-      expect(mockSetUserPreference).toHaveBeenCalledWith('u1', {
+      // A first write fills the rest from the defaults.
+      const saved = {
+        ...defaultUserPreferences,
         showShoppingListImages: false,
-      });
+      };
+      expect(stored()).toEqual({ u1: saved });
+      expect(result.current.preferences).toEqual(saved);
     });
 
     it('does nothing when no user is logged in', () => {
-      mockUserId = undefined;
+      signIn(null);
       const { result } = renderHook(() => useUserPreferences());
 
       act(() => {
         result.current.updatePreference({ showShoppingListImages: false });
       });
 
-      expect(mockSetUserPreference).not.toHaveBeenCalled();
+      expect(stored()).toEqual({});
     });
   });
 
   describe('resetPreferences', () => {
-    it('calls resetUserPreferences with current userId', () => {
+    it("puts the current user's preferences back to the defaults", () => {
+      holdPreferences({ u1: { showShoppingListImages: false } });
       const { result } = renderHook(() => useUserPreferences());
 
       act(() => {
         result.current.resetPreferences();
       });
 
-      expect(mockResetUserPreferences).toHaveBeenCalledWith('u1');
+      expect(stored()).toEqual({ u1: defaultUserPreferences });
     });
 
     it('does nothing when no user is logged in', () => {
-      mockUserId = undefined;
+      signIn(null);
       const { result } = renderHook(() => useUserPreferences());
 
       act(() => {
         result.current.resetPreferences();
       });
 
-      expect(mockResetUserPreferences).not.toHaveBeenCalled();
+      expect(stored()).toEqual({});
     });
   });
 });
 
 describe('useShowShoppingListImages', () => {
   it('returns default value when no user is logged in', () => {
-    mockUserId = undefined;
+    signIn(null);
     const { result } = renderHook(() => useShowShoppingListImages());
     expect(result.current).toBe(defaultUserPreferences.showShoppingListImages);
   });
 
   it('returns default value when no preferences set for user', () => {
-    mockUserPreferencesMap = {};
     const { result } = renderHook(() => useShowShoppingListImages());
     expect(result.current).toBe(defaultUserPreferences.showShoppingListImages);
   });
 
   it('returns stored showShoppingListImages value', () => {
-    mockUserPreferencesMap = {
-      u1: { showShoppingListImages: false },
-    };
+    holdPreferences({ u1: { showShoppingListImages: false } });
     const { result } = renderHook(() => useShowShoppingListImages());
     expect(result.current).toBe(false);
   });
 
   it('returns value for the correct user', () => {
-    mockUserId = 'u2';
-    mockUserPreferencesMap = {
+    signIn('u2');
+    holdPreferences({
       u1: { showShoppingListImages: false },
       u2: { showShoppingListImages: true },
-    };
+    });
     const { result } = renderHook(() => useShowShoppingListImages());
     expect(result.current).toBe(true);
   });
