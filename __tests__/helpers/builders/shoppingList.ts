@@ -3,11 +3,12 @@
  * it turns on: a list is active, in no home, owned and shared by nobody named
  * (so it grants the person nothing), not the default, not repeating, with no
  * reminder, budget or store, priced in the account's currency and asking what
- * a line cost; a line is to buy, with no unit, amount or price. Every other
- * field is the server's, completed from the SDL.
+ * a line cost, its counts those of its lines; a line is to buy, with no unit,
+ * amount or price. Every other field is the server's, completed from the SDL.
  */
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
+import { completionRateOf } from '#entities/shoppingList/completionRate';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import {
   SyncScopeKind,
@@ -246,6 +247,8 @@ export const aShoppingList = ({
   readInFull = true,
 }: ShoppingListSeed): Seed => ({
   land() {
+    const totalItems = lines.length;
+    const completedItems = lines.filter(line => line.bought).length;
     const row = {
       ...ownShoppingList(id, name),
       ...(status !== undefined && { status }),
@@ -266,6 +269,10 @@ export const aShoppingList = ({
       targetStore: store ?? null,
       currency,
       priceTracking: tracksPrices,
+      totalItems,
+      completedItems,
+      remainingItems: totalItems - completedItems,
+      completionRate: completionRateOf(completedItems, totalItems),
       ...(version !== undefined && { version }),
     };
     if (readInFull) {
@@ -279,3 +286,10 @@ export const aShoppingList = ({
     landLines(id, lines.map(lineRow));
   },
 });
+
+/** The device holds every list the person reaches, and there are none. */
+export const noShoppingLists: Seed = {
+  land() {
+    landLists([]);
+  },
+};
