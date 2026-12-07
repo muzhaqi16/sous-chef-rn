@@ -1,52 +1,56 @@
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import {
+  FeatureFlagName,
   StoreDepartment,
   StoreRouteSource,
 } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { shoppingListRowItem } from '#/test-utils/fixtures/shoppingListRowItem';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { useAisleView } from '../useAisleView';
-
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
 
 const ROWS = [
   shoppingListRowItem('milk', { storeDepartment: StoreDepartment.DairyEggs }),
   shoppingListRowItem('apples', { storeDepartment: StoreDepartment.Produce }),
 ];
 
-const routeAnswer = (
-  source: StoreRouteSource,
-): MockDataFor<typeof AisleViewRouteDocument> => ({
-  shoppingList: {
-    id: 'list-1',
-    storeRoute: {
-      departments: [StoreDepartment.DairyEggs, StoreDepartment.Produce],
-      source,
-      store:
-        source === StoreRouteSource.Default
-          ? null
-          : { id: 'store-1', name: 'Costco' },
-    },
-  },
-});
-
-function renderAisles(source: StoreRouteSource = StoreRouteSource.Household) {
-  const route = recordMock(AisleViewRouteDocument, {
-    data: routeAnswer(source),
-  });
-  const hook = renderHookWithApollo(
+/** The aisles of the signed-in person's `list-1` at its store, walked as `source` taught. */
+function renderAisles(
+  source: StoreRouteSource = StoreRouteSource.Household,
+  learnedRoutes = true,
+) {
+  const server = new EdgeServer()
+    .answers(MyFeatureFlagsDocument, {
+      me: {
+        id: 'user-1',
+        featureFlags: [
+          { flag: FeatureFlagName.StoreRoutes, enabled: learnedRoutes },
+        ],
+      },
+    })
+    .answers(AisleViewRouteDocument, {
+      shoppingList: {
+        id: 'list-1',
+        storeRoute: {
+          departments: [StoreDepartment.DairyEggs, StoreDepartment.Produce],
+          source,
+          store:
+            source === StoreRouteSource.Default
+              ? null
+              : { id: 'store-1', name: 'Costco' },
+        },
+      },
+    });
+  const hook = renderHookOnDevice(
     () => useAisleView('list-1', 'store-1', ROWS),
-    { operationMocks: [route.mock] },
+    { seed: [anAccount({ id: 'user-1' })], link: server.link },
   );
-  return { ...hook, route };
+  return { ...hook, server };
 }
 
 beforeEach(() => {
@@ -59,7 +63,7 @@ afterEach(() => {
 
 describe('useAisleView', () => {
   it("groups the lines in the walking order of the list's store", async () => {
-    const { result, route } = renderAisles();
+    const { result, server } = renderAisles();
 
     await drainTimers();
     expect(result.current.aisleEntries.map(entry => entry.id)).toEqual([
@@ -68,7 +72,9 @@ describe('useAisleView', () => {
       'aisle:PRODUCE',
       'apples',
     ]);
-    expect(route.fired).toEqual([{ id: 'list-1', storeId: 'store-1' }]);
+    expect(server.requestsFor(AisleViewRouteDocument)).toEqual([
+      { id: 'list-1', storeId: 'store-1' },
+    ]);
   });
 
   it('says whose trips taught the order', async () => {
@@ -91,8 +97,7 @@ describe('useAisleView', () => {
 
   // Without the flag the API still answers, with the default order.
   it('says nothing while learned routes are off for this user', async () => {
-    jest.mocked(useFeatureFlag).mockReturnValue(false);
-    const { result } = renderAisles(StoreRouteSource.Store);
+    const { result } = renderAisles(StoreRouteSource.Store, false);
 
     await drainTimers();
     expect(result.current.aisleEntries[0]?.id).toBe('aisle:DAIRY_EGGS');
