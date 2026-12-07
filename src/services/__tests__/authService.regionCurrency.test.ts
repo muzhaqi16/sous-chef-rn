@@ -25,6 +25,7 @@ jest.mock('#native/storage/keychain', () => ({
 
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import { withDeadline } from '#/test-utils/cacheWaits';
 import { heldAccountRow } from '#entities/user/accountRow';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { LoginDocument } from '#operations/auth/auth.generated';
@@ -37,18 +38,19 @@ const USER_ID = 'u1';
 type State = ReturnType<typeof useStore.getState>;
 
 /** Resolves once `holds` is true of the store, now or at a later change. */
-const untilStore = (holds: (state: State) => boolean): Promise<void> =>
-  new Promise(resolve => {
-    if (holds(useStore.getState())) {
-      resolve();
-      return;
-    }
-    const stop = useStore.subscribe(state => {
-      if (!holds(state)) return;
-      stop();
-      resolve();
-    });
-  });
+const untilStore = (
+  holds: (state: State) => boolean,
+  what: string,
+): Promise<void> =>
+  withDeadline(
+    done => {
+      if (holds(useStore.getState())) done();
+      return useStore.subscribe(state => {
+        if (holds(state)) done();
+      });
+    },
+    () => `the store never came to ${what}`,
+  );
 
 const applied = (state: State) =>
   state.getUserNavigationState(USER_ID)?.currencyDefaultApplied === true;
@@ -126,7 +128,7 @@ describe('the region currency default', () => {
     server.answers(UpdateUserPreferencesDocument, ACCEPTED);
 
     await signIn(null);
-    await untilStore(applied);
+    await untilStore(applied, 'hold the default applied');
 
     expect(useStore.getState().preferredCurrency).toBe('EUR');
     // The settings' own currency, sent raw: never queued behind a currency
@@ -142,7 +144,7 @@ describe('the region currency default', () => {
     server.answers(UpdateUserPreferencesDocument, ACCEPTED);
 
     await signIn(null);
-    await untilStore(applied);
+    await untilStore(applied, 'hold the default applied');
 
     expect(heldAccountRow(USER_ID)?.settings?.preferredCurrency).toBe('EUR');
   });
@@ -167,7 +169,10 @@ describe('the region currency default', () => {
 
     await signIn(null);
     await server.answered(UpdateUserPreferencesDocument);
-    await untilStore(state => state.preferredCurrency === 'USD');
+    await untilStore(
+      state => state.preferredCurrency === 'USD',
+      'hold USD again',
+    );
 
     expect(settingsWrites()).toHaveLength(1);
     expect(applied(useStore.getState())).toBe(false);
@@ -184,7 +189,10 @@ describe('the region currency default', () => {
 
     await signIn(null);
     await server.answered(UpdateUserPreferencesDocument);
-    await untilStore(state => state.preferredCurrency === 'USD');
+    await untilStore(
+      state => state.preferredCurrency === 'USD',
+      'hold USD again',
+    );
 
     expect(settingsWrites()).toHaveLength(1);
     expect(applied(useStore.getState())).toBe(false);
