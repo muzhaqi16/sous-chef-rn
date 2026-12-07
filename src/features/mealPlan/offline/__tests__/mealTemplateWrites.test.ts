@@ -19,7 +19,7 @@ import {
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
+import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import {
   useTemplateMealWrites,
   useUpdateMealTemplate,

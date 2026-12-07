@@ -18,7 +18,6 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
 import { isRecord } from '#utils/isRecord';
 import { useMealPlanItemActions } from '../useMealPlanItemActions';
 
@@ -197,7 +196,7 @@ describe('createItem', () => {
     // `CONFLICT` is a state refusal, never "changed somewhere else".
     expect(toastService.error).toHaveBeenCalledTimes(1);
     expect(toastService.error).not.toHaveBeenCalledWith(
-      getVersionConflictMessage(),
+      t('errors.codes.versionConflict'),
     );
     expect(toastService.error).not.toHaveBeenCalledWith('Conflict');
     expect(days(plan)).toEqual([['mpi-1', '2026-09-22']]);

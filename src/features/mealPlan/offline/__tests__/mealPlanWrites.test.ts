@@ -16,7 +16,7 @@ import {
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
+import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import { usePlannedMealCompletion, useUpdateMealPlan } from '../mealPlanWrites';
 
 const plan = () => aMealPlan({ id: 'plan-1' });

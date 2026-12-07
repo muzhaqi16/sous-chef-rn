@@ -18,7 +18,7 @@ import {
 import {
   getVersionConflictMessage,
   isVersionConflictCode,
-} from '#utils/errors/versionConflict';
+} from '#apollo/utils/versionConflict';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { presentFailure } from '#utils/errors/presentFailure';
 import {
@@ -385,11 +385,12 @@ function fail(
   if (isVersionConflictCode(failure.code)) options.onVersionConflict?.();
 
   const described = describe(failure, error, options);
-  if (options.present === 'toast') toastService.error(described.body);
-  else if (options.present !== 'none') presentFailure(described, options);
-  return failure.refusal
+  const settled = failure.refusal
     ? { ...described, refusal: failure.refusal }
     : described;
+  if (options.present === 'toast') toastService.error(settled.body);
+  else if (options.present !== 'none') presentFailure(settled, options);
+  return settled;
 }
 
 export async function settleMutation<TData>(

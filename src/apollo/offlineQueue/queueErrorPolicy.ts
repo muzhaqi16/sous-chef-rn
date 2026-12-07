@@ -11,7 +11,7 @@ import {
 import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {

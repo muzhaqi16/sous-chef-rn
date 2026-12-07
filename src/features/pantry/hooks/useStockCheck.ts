@@ -3,9 +3,9 @@ import type {
   StockConfidence,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
+import type { RefusalKind } from '#domain/refusal';
 import type { Seen } from '#domain/seen';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
@@ -66,10 +66,11 @@ export interface StockCheckAnswered {
 
 /** Why the server refused one row, in the app's words. */
 const refusalOf = (
-  code: string | null | undefined,
+  kind: RefusalKind,
+  code: string | null,
   t: ReturnType<typeof useTranslation>['t'],
 ): string => {
-  if (isVersionConflictCode(code)) return t('pantryScreen.stockCheckStale');
+  if (kind === 'versionConflict') return t('pantryScreen.stockCheckStale');
   return errorService.messageForCode(
     code ?? '',
     t,
@@ -156,9 +157,9 @@ export function useStockCheckAnswer() {
     );
     return {
       unsent: sent ? [] : answers.map(({ row }) => row.id),
-      refused: refused.map(({ pantryItemId, code, field }) => ({
+      refused: refused.map(({ pantryItemId, kind, code, field }) => ({
         pantryItemId,
-        why: refusalOf(code, t),
+        why: refusalOf(kind, code, t),
         field,
       })),
     };

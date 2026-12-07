@@ -23,7 +23,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 
 type PreviewAnswer =
   PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];

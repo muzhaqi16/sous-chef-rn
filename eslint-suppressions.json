@@ -307,9 +307,6 @@
     }
   },
   "src/features/catalog/hooks/useSuggestItemEdit.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
     }
@@ -1299,11 +1296,6 @@
   "src/store/slices/appSlice.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
-    }
-  },
-  "src/utils/errors/versionConflict.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
     }
   }
 }

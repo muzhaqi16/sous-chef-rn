@@ -83,7 +83,12 @@ describe('a stock check', () => {
     expect(recorded).toEqual({
       sent: true,
       refused: [
-        { pantryItemId: 'eggs', code: 'VERSION_CONFLICT', field: null },
+        {
+          pantryItemId: 'eggs',
+          kind: 'versionConflict',
+          code: 'VERSION_CONFLICT',
+          field: null,
+        },
       ],
     });
   });

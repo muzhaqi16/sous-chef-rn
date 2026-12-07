@@ -13,7 +13,7 @@ import {
   RESOURCE_ACCESS_LOST_CODES,
 } from '#apollo/utils/graphqlErrors';
 import { getRateLimitDetails } from '#apollo/utils/rateLimit';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 
 // Widened to `string`: a code is read off an untyped channel.
 const GONE: string = ErrorCode.NotFound;

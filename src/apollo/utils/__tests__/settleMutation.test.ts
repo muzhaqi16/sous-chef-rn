@@ -11,7 +11,7 @@ import {
   TopLevelErrorCode,
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
+import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import {
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,

@@ -20,7 +20,7 @@ import {
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 import { presentFailure } from '#utils/errors/presentFailure';
 
 export type ItemEditResult =

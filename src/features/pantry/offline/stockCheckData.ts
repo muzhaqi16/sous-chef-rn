@@ -9,6 +9,7 @@ import {
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import { refusalOfMember } from '#apollo/utils/refusal';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import {
   PANTRY_ITEM_TABLE,
@@ -19,6 +20,7 @@ import type {
   StackToCheck,
   StockCheckChoice,
 } from '#features/pantry/domain/stockCheck';
+import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { useRows } from '#replica/useRow';
@@ -92,9 +94,10 @@ const heldAfter = (choice: StockCheckChoice): number | null => {
 /** What became of one pantry's check: `sent` is false when nothing of it went. */
 export interface RecordedCheck {
   readonly sent: boolean;
-  /** The rows the server refused, with its code and the input it names. */
+  /** The rows the server refused, with why, its code and the input it names. */
   readonly refused: readonly {
     readonly pantryItemId: string;
+    readonly kind: RefusalKind;
     readonly code: string | null;
     readonly field: string | null;
   }[];
@@ -173,16 +176,19 @@ export function useRecordStockCheck() {
       inputs,
     );
     const refused = (appliedPayload(settled.data)?.results ?? []).flatMap(
-      result =>
-        result.success
-          ? []
-          : [
-              {
-                pantryItemId: result.pantryItemId,
-                code: result.failure?.code ?? null,
-                field: result.failure?.issues[0]?.path ?? null,
-              },
-            ],
+      result => {
+        if (result.success) return [];
+        const code = result.failure?.code ?? null;
+        const field = result.failure?.issues[0]?.path ?? null;
+        return [
+          {
+            pantryItemId: result.pantryItemId,
+            kind: refusalOfMember(code, field).kind,
+            code,
+            field,
+          },
+        ];
+      },
     );
     return { sent: settled.status !== 'failed', refused };
   };

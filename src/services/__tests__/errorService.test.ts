@@ -7,11 +7,6 @@ jest.mock('#utils/errors/queryComplexity', () => ({
   describeQueryComplexity: jest.fn(),
 }));
 
-jest.mock('#utils/errors/versionConflict', () => ({
-  isVersionConflictError: jest.fn(),
-  getVersionConflictMessage: jest.fn(),
-}));
-
 import { errorService, localizedErrorMessage } from '../errorService';
 import { GraphQLNetworkError } from '#apollo/utils/graphqlErrors';
 import { Telemetry } from '#services/telemetry';
@@ -21,10 +16,6 @@ import {
   isQueryComplexityError,
   describeQueryComplexity,
 } from '#utils/errors/queryComplexity';
-import {
-  isVersionConflictError,
-  getVersionConflictMessage,
-} from '#utils/errors/versionConflict';
 import {
   CombinedGraphQLErrors,
   ServerError,
@@ -181,7 +172,6 @@ describe('errorService', () => {
 
     it('labels a fault with its code', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       errorService.reportError(new Error('broke'), { operation: 'FaultOp' });
 
@@ -236,12 +226,10 @@ describe('errorService', () => {
     });
 
     it('detects version conflict errors', () => {
-      const error = new Error('conflict');
+      const error = Object.assign(new Error('conflict'), {
+        extensions: { code: 'VERSION_CONFLICT' },
+      });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(true);
-      (getVersionConflictMessage as jest.Mock).mockReturnValue(
-        'Version conflict occurred',
-      );
 
       const result = errorService.classifyError(error);
 
@@ -251,7 +239,6 @@ describe('errorService', () => {
     it('handles CombinedGraphQLErrors with extensions code', () => {
       const error = refused('Not authorized', { code: 'FORBIDDEN' });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -267,7 +254,6 @@ describe('errorService', () => {
         validationErrors: { name: 'Name is required' },
       });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -280,7 +266,6 @@ describe('errorService', () => {
     it('defaults to GRAPHQL_ERROR when no extensions code', () => {
       const error = refused('Something went wrong', {});
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -300,7 +285,6 @@ describe('errorService', () => {
       (statusCode, expectedCode) => {
         const error = httpStatus(statusCode, `Error ${statusCode}`);
         (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-        (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
         const result = errorService.classifyError(error);
 
@@ -311,7 +295,6 @@ describe('errorService', () => {
     it('uses fallback message for ServerError when message is empty', () => {
       const error = httpStatus(502, '');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -324,7 +307,6 @@ describe('errorService', () => {
         bodyText: '<html>',
       });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -337,7 +319,6 @@ describe('errorService', () => {
     it('handles CombinedProtocolErrors as NETWORK_ERROR', () => {
       const error = new CombinedProtocolErrors([{ message: 'protocol error' }]);
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -347,7 +328,6 @@ describe('errorService', () => {
     it('handles plain Error instances', () => {
       const error = new Error('Something unexpected');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -358,7 +338,6 @@ describe('errorService', () => {
 
     it('handles string errors', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError('a string error');
 
@@ -369,7 +348,6 @@ describe('errorService', () => {
     it('respects customMessage in config', () => {
       const error = new Error('original');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.classifyError(error, {
         customMessage: 'Custom user message',
@@ -382,7 +360,6 @@ describe('errorService', () => {
     it('records nothing while classifying', () => {
       const error = new Error('quiet');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       errorService.classifyError(error);
 
@@ -414,7 +391,6 @@ describe('errorService', () => {
   describe('handleApolloError', () => {
     it('returns a flat ApolloErrorResult', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
 
       const result = errorService.handleApolloError(new Error('flat error'));
 
@@ -433,7 +409,6 @@ describe('localizedErrorMessage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-    (isVersionConflictError as jest.Mock).mockReturnValue(false);
   });
 
   it("never returns the server's own message", () => {

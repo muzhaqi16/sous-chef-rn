@@ -20,7 +20,6 @@ import type { StatedUse } from '#features/pantry/types';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
 import { t } from '#i18n';
 import { changeLanguage } from '#i18n/config';
 import { usePantryItemActions } from '../usePantryItemActions';
@@ -788,7 +787,7 @@ describe('a refused write', () => {
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalledWith(
       expect.anything(),
-      getVersionConflictMessage(),
+      t('errors.codes.versionConflict'),
     );
     expect(alertService.alert).not.toHaveBeenCalledWith(
       expect.anything(),
@@ -807,7 +806,7 @@ describe('a refused write', () => {
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Changed Elsewhere',
-      getVersionConflictMessage(),
+      t('errors.codes.versionConflict'),
     );
   });
 
@@ -832,7 +831,7 @@ describe('a refused write', () => {
   });
 
   describe('in a language other than English', () => {
-    const englishConflictCopy = getVersionConflictMessage();
+    const englishConflictCopy = t('errors.codes.versionConflict');
     const englishFallback = t('errors.recordUsageFailedRetry');
 
     beforeEach(async () => {
@@ -856,8 +855,8 @@ describe('a refused write', () => {
       await consume(result);
 
       const copy = shownCopy();
-      expect(getVersionConflictMessage()).not.toBe(englishConflictCopy);
-      expect(copy).toContain(getVersionConflictMessage());
+      expect(t('errors.codes.versionConflict')).not.toBe(englishConflictCopy);
+      expect(copy).toContain(t('errors.codes.versionConflict'));
       expect(copy).not.toContain('updated by another device');
     });
 

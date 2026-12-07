@@ -23,7 +23,7 @@ import {
   isQueryComplexityError,
   describeQueryComplexity,
 } from '#utils/errors/queryComplexity';
-import { isVersionConflictError } from '#utils/errors/versionConflict';
+import { isVersionConflictError } from '#apollo/utils/versionConflict';
 import { Telemetry } from '#services/telemetry';
 import { t, type KeyUnder } from '#i18n';
 import type { Translate } from '#i18n/types';
