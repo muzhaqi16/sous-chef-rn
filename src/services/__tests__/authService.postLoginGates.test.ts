@@ -227,4 +227,25 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
     expect(state().hasStoredCredentials).toBe(true);
     expect(state().navigationState).toBe('main_app');
   });
+
+  it('is kept, and not asked about, when the link drops as the sign-in lands', async () => {
+    // The sign-in's answer is the first proof the API is reachable; the
+    // device reports its link gone the moment that proof lands.
+    useStore.setState({ apiReachable: null });
+    const unsubscribe = useStore.subscribe(({ apiReachable }) => {
+      if (apiReachable !== true) return;
+      unsubscribe();
+      useStore.getState().setNetworkStatus({
+        isOnline: false,
+        isInternetReachable: false,
+        networkType: 'none',
+      });
+    });
+
+    await signIn(listing());
+
+    expect(server.requestsFor(MyDeviceCredentialsDocument)).toEqual([]);
+    expect(memoryKeychain.slotOf(INPUT.email)).toBe('dc1:secret');
+    expect(state().navigationState).toBe('main_app');
+  });
 });
