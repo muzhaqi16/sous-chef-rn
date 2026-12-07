@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { ensureDeviceId } from '#services/auth/deviceId';
-import { startInstallReferral } from '#domain/acquisition';
+import { startInstallReferral } from '#services/telemetry/installReferral';
 import { Telemetry } from '#services/telemetry';
 import { useAppStore, useIsHydrated } from '#store/useAppStore';
 import { scheduleIdle } from '#utils/scheduleIdle';

@@ -2,24 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { hydrateWhenStarted } from '#store/persistedStores';
-import type { DeepLinkAction } from '#store/slices/navigationSlice';
-
-/**
- * Where an install came from, as its store link's campaign tags said: the
- * registration input with every tag stated and the source always named.
- */
-export interface Acquisition {
-  source: string;
-  medium: string | null;
-  campaign: string | null;
-}
-
-/** A join an invite link carried through the store, for when the app shows. */
-export interface InstallJoin {
-  type: DeepLinkAction['type'];
-  code: string;
-  landingListId?: string;
-}
+import type { Acquisition, InstallJoin } from '#domain/acquisition';
 
 /**
  * What this INSTALL was referred by. Kept across a session end on purpose: a

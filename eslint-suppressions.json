@@ -232,14 +232,6 @@
       "count": 1
     }
   },
-  "src/domain/acquisition.ts": {
-    "sous-chef/domain-imports": {
-      "count": 6
-    },
-    "sous-chef/store-access": {
-      "count": 9
-    }
-  },
   "src/domain/dietary.ts": {
     "sous-chef/domain-imports": {
       "count": 2

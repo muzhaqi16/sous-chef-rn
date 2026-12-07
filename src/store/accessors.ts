@@ -9,6 +9,10 @@ import { useStore } from './index';
 export const signedInUserId = (): string | null =>
   useStore.getState().user?.id ?? null;
 
+/** The person declined usage data; null (not asked yet) is no refusal. */
+export const isUsageDataDeclined = (): boolean =>
+  useStore.getState().userConsent === false;
+
 /** The account's settings as the store mirrors them. */
 export const mirroredSettings = (): MirroredSettings => {
   const { showTutorials, storeMode, budgetAndPrices } = useStore.getState();

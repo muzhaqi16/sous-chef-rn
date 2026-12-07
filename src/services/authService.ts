@@ -23,10 +23,8 @@ import {
 } from '#apollo/utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
 import { trackFunnelStep } from '#services/telemetry/growthEvents';
-import {
-  attributeInstallTo,
-  registrationAcquisition,
-} from '#domain/acquisition';
+import { registrationAcquisition } from '#services/telemetry/installReferral';
+import { attributeInstallTo } from '#store/installReferralAccessors';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
