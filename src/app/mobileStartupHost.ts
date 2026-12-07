@@ -15,10 +15,8 @@ import type {
   PantrySortDirection,
   PantrySortOption,
 } from '#store/slices/preferenceTypes';
-import {
-  replayTipsFor,
-  suppressFeatureHintsForE2E,
-} from '#hooks/settings/useFeatureHint';
+import { replayTipsFor } from '#store/tipAccessors';
+import { suppressFeatureHintsForE2E } from '#hooks/settings/useFeatureHint';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { HapticService } from '#services/haptic/HapticService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';

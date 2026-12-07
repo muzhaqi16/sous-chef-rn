@@ -14,10 +14,8 @@ import {
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTutorialResetSignal } from '#hooks/ui/useTutorialResetSignal';
-import {
-  hasFeatureHintBeenShown,
-  markFeatureHintShown,
-} from '#hooks/settings/useFeatureHint';
+import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
+import { markFeatureHintShown } from '#store/tipAccessors';
 import { Telemetry } from '#services/telemetry';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {

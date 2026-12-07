@@ -30,7 +30,7 @@ import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
-import { markFeatureHintShown } from '#hooks/settings/useFeatureHint';
+import { markFeatureHintShown } from '#store/tipAccessors';
 import {
   startTutorialSession,
   tutorialSession,

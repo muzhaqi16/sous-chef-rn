@@ -40,7 +40,7 @@ import {
   isDeadCredentialCode,
   isStaleSignInTokenCode,
 } from '#apollo/utils/authErrorCodes';
-import { recordSignIn } from '#hooks/settings/useFeatureHint';
+import { recordSignIn } from '#store/tipAccessors';
 import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import { registrationAcquisition } from '#services/telemetry/installReferral';
 import { attributeInstallTo } from '#store/installReferralAccessors';

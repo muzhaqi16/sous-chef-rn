@@ -18,7 +18,7 @@ import { Telemetry } from '#services/telemetry';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
-import { markFeatureHintShown } from '#hooks/settings/useFeatureHint';
+import { markFeatureHintShown } from '#store/tipAccessors';
 import {
   startTutorialSession,
   tutorialSession,

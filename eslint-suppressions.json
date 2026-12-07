@@ -114,21 +114,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/screens/PantryMain.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/profile/hooks/useLanguagePreference.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/profile/screens/AppSettingsScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 8
-    }
-  },
   "src/features/recipes/components/ActiveFilterChipsRow.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -501,11 +486,6 @@
   "src/hooks/navigation/useTabBarAddMenu.ts": {
     "sous-chef/store-access": {
       "count": 5
-    }
-  },
-  "src/hooks/settings/useFeatureHint.ts": {
-    "sous-chef/store-access": {
-      "count": 10
     }
   }
 }

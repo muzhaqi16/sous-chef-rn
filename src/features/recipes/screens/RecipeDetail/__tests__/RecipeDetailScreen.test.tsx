@@ -43,7 +43,7 @@ import {
   ExternalSyncStatus,
   RecipeStatus,
 } from '#graphql/generated/schemaTypes';
-import { hasTipFact } from '#hooks/settings/useFeatureHint';
+import { hasTipFact } from '#store/tipAccessors';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {

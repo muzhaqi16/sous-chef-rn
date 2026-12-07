@@ -118,3 +118,13 @@ export const storedAppearance = (): AppearanceSettings => {
     highContrast: state.highContrast,
   };
 };
+
+/** Shows or hides the tab bar's labels. */
+export const setNavigationLabelsShown = (shown: boolean): void => {
+  useStore.getState().setShowNavigationLabels(shown);
+};
+
+/** Records whether the person shares usage data. */
+export const recordUsageDataConsent = (consent: boolean): void => {
+  useStore.getState().setUserConsent(consent);
+};

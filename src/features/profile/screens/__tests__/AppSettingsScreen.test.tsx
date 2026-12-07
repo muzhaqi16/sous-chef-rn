@@ -14,6 +14,7 @@ import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
+import { Telemetry } from '#services/telemetry';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useReceiptPhotoConsentStore } from '#features/receipts/store/receiptPhotoConsentStore';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -127,6 +128,9 @@ describe('app settings', () => {
     expect(state.hapticFeedbackEnabled).toBe(false);
     expect(state.showNavigationLabels).toBe(false);
     expect(state.userConsent).toBe(false);
+    expect(Telemetry.updateConfig).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
     expect(useReceiptPhotoConsentStore.getState().consent).toBe('declined');
     expect(
       screen.getByTestId(profileTestIDs.settingsShowShoppingListImagesSwitch)

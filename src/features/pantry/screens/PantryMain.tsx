@@ -33,9 +33,9 @@ import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushA
 import { Telemetry } from '#services/telemetry';
 import { takePantryScrollToTop } from '#store/accessors';
 import {
-  useAppStore,
   useIsApiUnavailable,
   useSetSelectedHomeId,
+  useTipFactNoted,
 } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
@@ -296,10 +296,7 @@ function PantryMainContent({
   );
   const offline = useIsApiUnavailable();
   // Dated food is the other half of a new account's activation, noted once.
-  const datedItemNoted = useAppStore(state => {
-    const userId = state.user?.id;
-    return !!userId && (state.tipFacts[userId] ?? []).includes('datedItem');
-  });
+  const datedItemNoted = useTipFactNoted('datedItem');
   // The first dated food here, onboarding's staples or a receipt's, brings the
   // one ask to turn notifications on.
   const datedItemName = useExpiryPushAsk({

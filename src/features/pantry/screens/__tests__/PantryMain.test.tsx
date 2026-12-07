@@ -13,6 +13,9 @@ import {
 import type { LaidOut } from '#/test-utils/builders/layout';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
+import { hasTipFact } from '#store/tipAccessors';
+import { addDaysToKey } from '#domain/dateKey';
+import { todayKey } from '#utils/dateUtils';
 import {
   PantrySortDirection,
   PantrySortOption,
@@ -150,6 +153,7 @@ beforeEach(() => {
     pendingPantryScrollToTop: false,
     pantrySortOption: PantrySortOption.RECENT,
     pantrySortDirection: PantrySortDirection.DESC,
+    tipFacts: {},
   });
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
@@ -305,6 +309,25 @@ describe('the list', () => {
       .getAllByText(/^(Rice|Beans)$/)
       .map(node => node.props.children);
     expect(names).toEqual(['Beans', 'Rice']);
+  });
+
+  it("notes the account's first dated food", () => {
+    renderPantryTab({
+      pantries: [
+        {
+          ...kitchen,
+          items: [
+            aPantryItem({
+              id: 'i3',
+              name: 'Milk',
+              expiresOn: addDaysToKey(todayKey(), 2),
+            }),
+          ],
+        },
+      ],
+    });
+
+    expect(hasTipFact('datedItem', useStore.getState().user?.id)).toBe(true);
   });
 
   it('narrows the held stacks to a search as it is typed', async () => {

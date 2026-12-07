@@ -6,6 +6,7 @@ import { selectUnitsFetchedAt } from './slices/appSlice';
 import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { isApiUnavailable } from './slices/networkSlice';
+import type { TipFact } from './slices/tutorialSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 
 /** Core store hook. Prefer the named hooks below; use this for one-offs. */
@@ -324,3 +325,18 @@ export const usePendingDeepLinkAction = () =>
 /** The held join link opened, or went stale. */
 export const useClearPendingDeepLinkAction = () =>
   useAppStore(state => state.clearPendingDeepLinkAction);
+
+/** The signed-in account has done `fact`. */
+export const useTipFactNoted = (fact: TipFact) =>
+  useAppStore(state => {
+    const userId = state.user?.id;
+    return !!userId && (state.tipFacts[userId] ?? []).includes(fact);
+  });
+
+/** The person keeps haptic feedback on. */
+export const useHapticFeedbackOn = () =>
+  useAppStore(state => state.hapticFeedbackEnabled);
+
+/** Whether the person shares usage data; null until asked. */
+export const useUsageDataConsent = () =>
+  useAppStore(state => state.userConsent);

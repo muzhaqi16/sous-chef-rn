@@ -1,7 +1,8 @@
 import { act } from '@testing-library/react-native';
 import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
-import { hasTipFact, noteTipFact } from '../useFeatureHint';
+import { hasTipFact } from '#store/tipAccessors';
+import { noteTipFact } from '../useFeatureHint';
 
 const signIn = (createdAt: string) =>
   act(() => {

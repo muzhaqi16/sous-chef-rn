@@ -14,12 +14,18 @@ import type { UnitSystem } from '#entities/user/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { AppPressable } from '#components/atoms/AppPressable';
 import {
-  useAppStore,
+  useHapticFeedbackOn,
   useShowNavigationLabels,
+  useUsageDataConsent,
   useUserId,
 } from '#store/useAppStore';
-import { useStore } from '#store';
-import { replayTipsFor } from '#hooks/settings/useFeatureHint';
+import {
+  recordUsageDataConsent,
+  setNavigationLabelsShown,
+} from '#store/accessors';
+import { setHapticFeedbackOn } from '#store/preferenceAccessors';
+import { telemetryConfig } from '#store/telemetryAccessors';
+import { replayTipsFor } from '#store/tipAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { useUserPreferences } from '#hooks/settings/useUserPreferences';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
@@ -54,17 +60,8 @@ export const AppSettingsScreen: React.FC = () => {
     isEmpty: false,
   });
 
-  // PERFORMANCE: Use selective selectors instead of inline functions
-  const hapticFeedbackEnabled = useAppStore(
-    state => state.hapticFeedbackEnabled,
-  );
-  const setHapticFeedbackEnabled = useAppStore(
-    state => state.setHapticFeedbackEnabled,
-  );
+  const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
-  const setShowNavigationLabels = useAppStore(
-    state => state.setShowNavigationLabels,
-  );
 
   // Per-user preferences
   const {
@@ -79,14 +76,12 @@ export const AppSettingsScreen: React.FC = () => {
     useReceiptPhotoConsent();
 
   // Telemetry consent
-  const userConsent = useAppStore(state => state.userConsent);
-  const setUserConsent = useAppStore(state => state.setUserConsent);
+  const userConsent = useUsageDataConsent();
 
   const handleConsentChange = (consent: boolean) => {
-    setUserConsent(consent);
+    recordUsageDataConsent(consent);
     // Immediately update running telemetry service to respect new consent
-    const config = useStore.getState().getTelemetryConfig();
-    Telemetry.updateConfig(config);
+    Telemetry.updateConfig(telemetryConfig());
   };
 
   /**
@@ -246,14 +241,14 @@ export const AppSettingsScreen: React.FC = () => {
           title={t('settings.hapticFeedback')}
           description={t('settings.hapticFeedbackDesc')}
           value={hapticFeedbackEnabled}
-          onValueChange={setHapticFeedbackEnabled}
+          onValueChange={setHapticFeedbackOn}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsNavigationLabelsSwitch}
           title={t('settings.navigationLabels')}
           description={t('settings.navigationLabelsDesc')}
           value={showNavigationLabels}
-          onValueChange={setShowNavigationLabels}
+          onValueChange={setNavigationLabelsShown}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsShowShoppingListImagesSwitch}

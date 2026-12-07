@@ -31,7 +31,7 @@ import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { GUIDE_TOURS } from '#domain/guides';
-import { hasTipFact } from '#hooks/settings/useFeatureHint';
+import { hasTipFact } from '#store/tipAccessors';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
