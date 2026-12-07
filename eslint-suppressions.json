@@ -1230,11 +1230,6 @@
       "count": 3
     }
   },
-  "src/features/home/screens/__tests__/HomeDietaryNeedsScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/home/screens/__tests__/HomeManagement.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 10
