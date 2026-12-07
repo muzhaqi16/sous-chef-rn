@@ -8,7 +8,6 @@ import {
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useFeatureFlag, useServerFeatureFlagsRead } from '../useFeatureFlag';
 
 const USER = 'user-1';
@@ -96,10 +95,12 @@ describe('useFeatureFlag', () => {
     await server.answered(MyFeatureFlagsDocument);
     expect(result.current).toBe(true);
 
-    server.fails(
-      MyFeatureFlagsDocument,
-      new NetworkRequestError('Network request failed'),
-    );
+    // An error answer: a transport failure is retried, and the query keeps
+    // its data while it waits.
+    server.fails(MyFeatureFlagsDocument, {
+      message: 'Internal server error',
+      extensions: { code: 'INTERNAL_SERVER_ERROR' },
+    });
     act(() => {
       memoryLifecycle().moveTo('background');
       memoryLifecycle().moveTo('active');
