@@ -822,11 +822,6 @@
       "count": 1
     }
   },
-  "src/features/notifications/screens/__tests__/useExpiryPushAsk.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/notifications/screens/useExpiryPushAsk.ts": {
     "sous-chef/store-access": {
       "count": 4

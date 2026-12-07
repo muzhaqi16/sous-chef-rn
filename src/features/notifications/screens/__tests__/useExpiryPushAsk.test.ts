@@ -1,202 +1,210 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { PermissionService } from '#services/permissions/PermissionService';
 import type { AlertButton } from '#platform/presenters';
 import { useStore } from '#store';
+import {
+  anAccount,
+  type NotificationPreferencesSeed,
+} from '#/test-utils/builders/account';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
 
-let mockDatedItemName: string | null = null;
-const mockReadOptions: { skip: boolean }[] = [];
-jest.mock('#features/pantry/hooks/useSoonestDatedItem', () => ({
-  useSoonestDatedItem: (
-    _pantryId: string | null | undefined,
-    options: { skip: boolean },
-  ) => {
-    mockReadOptions.push(options);
-    return mockDatedItemName;
+// Registration carries the device's push token, read from the OS.
+jest.mock('#services/device/deviceRegistration');
+
+const DAY = 86_400_000;
+const inDays = (days: number) =>
+  new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+
+/** The pantry the ask watches, holding `items`. */
+const pantryHolding = (...items: Parameters<typeof aPantryItem>[0][]) =>
+  aPantry({ id: 'pantry-1', items: items.map(aPantryItem) });
+
+const MILK = { id: 'milk', name: 'Milk', expiresOn: inDays(2) };
+const RICE = { id: 'rice', name: 'Rice', expiresOn: null };
+
+/** Mid-onboarding: the account exists but has not finished setting up. */
+const onboarding: Seed = {
+  land() {
+    const { user } = useStore.getState();
+    if (user) useStore.setState({ user: { ...user, onBoarded: false } });
   },
-}));
+};
 
-/** Whether the last render read the dated food, or skipped it. */
-const lastReadSkipped = () => mockReadOptions.at(-1)?.skip;
-
-let mockPushEnabled = false;
-jest.mock('#features/notifications/hooks/useNotificationSettings', () => ({
-  useNotificationSettings: () => ({
-    settings: { pushEnabled: mockPushEnabled },
-    hasPreferences: true,
-    updateMultipleSettings: jest.fn(),
-  }),
-}));
-
-let mockHasPermission: boolean | null = false;
-const mockTurnOnPush = jest.fn();
-jest.mock('../useTurnOnPush', () => ({
-  useTurnOnPush: () => ({
-    hasPermission: mockHasPermission,
-    checkPermissions: jest.fn(),
-    turnOnPush: mockTurnOnPush,
-  }),
-}));
+/** The person declined the ask earlier. */
+const answeredBefore: Seed = {
+  land() {
+    useStore.getState().answerPushAsk('u1');
+  },
+};
 
 let buttons: AlertButton[] = [];
-const alert = jest
-  .spyOn(alertService, 'alert')
-  .mockImplementation((_title, _message, given) => {
-    buttons = given ?? [];
-  });
+const asked = () =>
+  jest.mocked(alertService.alert).mock.calls.map(([, message]) => message);
 
 const press = (text: string) =>
   act(() => {
     buttons.find(button => button.text === text)?.onPress?.();
   });
 
-const signIn = (onBoarded = true) =>
-  act(() => {
-    useStore.setState({
-      user: {
-        id: 'u1',
-        email: 'new@example.com',
-        emailVerified: true,
-        onBoarded,
-      },
-      pushAskAnswered: {},
-    });
-  });
+interface Visit {
+  pantry?: Seed;
+  /** The account's push choice; off unless said. */
+  pushEnabled?: boolean;
+  /** Whether the device allows notifications; not yet unless said. */
+  allowed?: boolean;
+  more?: Seed[];
+  nameWanted?: boolean;
+  server?: EdgeServer;
+}
 
-const renderAsk = (datedItemName: string | null, nameWanted = false) => {
-  mockDatedItemName = datedItemName;
-  const rendered = renderHook(
-    ({ name }: { name: string | null }) => {
-      mockDatedItemName = name;
-      return useExpiryPushAsk({
-        pantryId: 'pantry-1',
-        isFocused: true,
-        nameWanted,
-      });
+/** The ask on the Pantry tab, once the OS permission has been read. */
+async function openPantry({
+  pantry = pantryHolding(MILK),
+  pushEnabled = false,
+  allowed = false,
+  more = [],
+  nameWanted = false,
+  server = new EdgeServer(),
+}: Visit = {}) {
+  jest
+    .mocked(PermissionService.check)
+    .mockResolvedValue(allowed ? 'granted' : 'denied');
+  const notifications: NotificationPreferencesSeed = {
+    id: 'prefs-1',
+    pushEnabled,
+  };
+  const view = renderHookOnDevice(
+    () =>
+      useExpiryPushAsk({ pantryId: 'pantry-1', isFocused: true, nameWanted }),
+    {
+      seed: [anAccount({ id: 'u1', notifications }), pantry, ...more],
+      link: server.link,
     },
-    { initialProps: { name: datedItemName } },
   );
-  return rendered;
-};
+  await act(async () => undefined);
+  return view;
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
   buttons = [];
-  mockPushEnabled = false;
-  mockHasPermission = false;
-  mockTurnOnPush.mockResolvedValue(true);
+  useStore.setState({ pushAskAnswered: {} });
+  jest
+    .spyOn(alertService, 'alert')
+    .mockImplementation((_title, _message, given) => {
+      buttons = given ?? [];
+    });
+  jest.spyOn(PermissionService, 'check').mockResolvedValue('denied');
+  jest.spyOn(PermissionService, 'request').mockResolvedValue('granted');
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 describe('useExpiryPushAsk', () => {
-  it('Staples with dates: asks on Pantry, naming the food that expires first', () => {
-    signIn();
+  it('asks on Pantry, naming the food that expires first', async () => {
+    await openPantry({
+      pantry: pantryHolding(
+        { id: 'yogurt', name: 'Yogurt', expiresOn: inDays(4) },
+        MILK,
+      ),
+    });
 
-    renderAsk('Milk');
-
-    expect(alert).toHaveBeenCalledWith(
-      t('notifications.expiryAsk.title'),
+    expect(asked()).toEqual([
       t('notifications.expiryAsk.message', { item: 'Milk' }),
-      expect.any(Array),
+    ]);
+  });
+
+  it('asks once dated food arrives, and not before', async () => {
+    await openPantry({ pantry: pantryHolding(RICE) });
+    expect(asked()).toEqual([]);
+
+    act(() => seedDevice(pantryHolding(RICE, MILK)));
+
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('asks nothing during onboarding', async () => {
+    await openPantry({ more: [onboarding] });
+
+    expect(asked()).toEqual([]);
+  });
+
+  it('turns push and expiry alerts on when the person agrees', async () => {
+    const server = new EdgeServer().answers(
+      UpdateNotificationPreferencesDocument,
+      {
+        updateNotificationPreferences: {
+          __typename: 'UpdateNotificationPreferencesPayload',
+          notificationPreferences: {
+            __typename: 'NotificationPreferences',
+            id: 'prefs-1',
+            pushEnabled: true,
+            expirationNotifications: true,
+          },
+        },
+      },
     );
-  });
-
-  it('Nothing dated yet: no ask', () => {
-    signIn();
-
-    renderAsk(null);
-
-    expect(alert).not.toHaveBeenCalled();
-  });
-
-  it('A receipt adds milk: the ask appears once dated food is there', () => {
-    signIn();
-    const { rerender } = renderAsk(null);
-
-    rerender({ name: 'Milk' });
-
-    expect(alert).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks nothing during onboarding', () => {
-    signIn(false);
-
-    renderAsk('Milk');
-
-    expect(alert).not.toHaveBeenCalled();
-  });
-
-  it('The user agrees: push and expiry alerts go on, through the system prompt', () => {
-    signIn();
-    renderAsk('Milk');
+    await openPantry({ server });
 
     press(t('notifications.expiryAsk.turnOn'));
+    await server.answered(UpdateNotificationPreferencesDocument);
 
-    expect(mockTurnOnPush).toHaveBeenCalledWith({
-      expirationNotifications: true,
-    });
+    expect(PermissionService.request).toHaveBeenCalledWith('notifications');
+    expect(server.requestsFor(UpdateNotificationPreferencesDocument)).toEqual([
+      {
+        input: {
+          channels: { pushEnabled: true },
+          expiration: { expirationNotifications: true },
+        },
+      },
+    ]);
     expect(useStore.getState().pushAskAnswered.u1).toBe(true);
   });
 
-  it('The user declines: no system prompt, and notifications stay off', () => {
-    signIn();
-    renderAsk('Milk');
+  it('asks the OS nothing when the person declines', async () => {
+    await openPantry();
 
     press(t('labels.notNow'));
 
-    expect(mockTurnOnPush).not.toHaveBeenCalled();
+    expect(PermissionService.request).not.toHaveBeenCalled();
     expect(useStore.getState().pushAskAnswered.u1).toBe(true);
   });
 
-  it('Already allowed and on: no ask', () => {
-    signIn();
-    mockHasPermission = true;
-    mockPushEnabled = true;
+  it.each([
+    ['allowed and on: no ask', true, true, 0],
+    ['allowed by the device but off in the app: asks', true, false, 1],
+  ])('%s', async (_, allowed, pushEnabled, asks) => {
+    await openPantry({ allowed, pushEnabled });
 
-    renderAsk('Milk');
-
-    expect(alert).not.toHaveBeenCalled();
+    expect(asked()).toHaveLength(asks);
   });
 
-  it('Allowed by the device but off in the app: asks', () => {
-    signIn();
-    mockHasPermission = true;
+  it('asks no more once answered, and reads the dated food no more', async () => {
+    const { result } = await openPantry({ more: [answeredBefore] });
 
-    renderAsk('Milk');
-
-    expect(alert).toHaveBeenCalledTimes(1);
+    expect(asked()).toEqual([]);
+    expect(result.current).toBeNull();
   });
 
-  it('Declined earlier: no ask when more dated food arrives', () => {
-    signIn();
-    act(() => useStore.getState().answerPushAsk('u1'));
+  it('reads the dated food for a caller that wants its name, with push on', async () => {
+    const { result } = await openPantry({
+      allowed: true,
+      pushEnabled: true,
+      nameWanted: true,
+    });
 
-    renderAsk('Yogurt');
-
-    expect(alert).not.toHaveBeenCalled();
-  });
-
-  it('reads the dated food only while the ask can still show', () => {
-    signIn();
-    renderAsk(null);
-    expect(lastReadSkipped()).toBe(false);
-
-    act(() => useStore.getState().answerPushAsk('u1'));
-
-    expect(lastReadSkipped()).toBe(true);
-  });
-
-  it('reads nothing while push is on, unless the caller wants the name', () => {
-    signIn();
-    mockHasPermission = true;
-    mockPushEnabled = true;
-
-    renderAsk('Milk');
-    expect(lastReadSkipped()).toBe(true);
-
-    const { result } = renderAsk('Milk', true);
-    expect(lastReadSkipped()).toBe(false);
     expect(result.current).toBe('Milk');
-    expect(alert).not.toHaveBeenCalled();
+    expect(asked()).toEqual([]);
   });
 });
