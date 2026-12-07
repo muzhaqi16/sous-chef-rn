@@ -7,6 +7,7 @@ import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { generateEntityId } from '#utils/generateEntityId';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { ParsedReceipt, ReceiptTotalsGap } from '../utils/parsedReceipt';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 
 /** What one receipt line becomes in the pantry. */
 export interface ReceiptLineChoice {
@@ -30,9 +31,9 @@ export interface ReceiptLineChoice {
   notStocked?: boolean;
   /**
    * The purchase, already recorded without a receipt, that this line is the
-   * receipt for, at the version read: picked by the user, never inferred.
+   * receipt for, as the user picked it: never inferred.
    */
-  existingPurchase?: { id: string; version: number };
+  existingPurchase?: PickedPurchase;
 }
 
 /**
@@ -415,7 +416,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
       name: PERSIST_KEY,
       storage: createJSONStorage(() => zustandStorage),
       skipHydration: true,
-      version: 3,
+      version: 4,
       partialize: state => ({ draft: state.draft }),
     },
   ),

@@ -64,6 +64,7 @@ import {
 } from '../../__tests__/helpers/receiptFixtures';
 import {
   checkInAnswer,
+  pickedPurchase,
   sentLinesOf,
   type SentCheckInLine,
 } from '#/test-utils/builders/receipt';
@@ -659,7 +660,7 @@ describe('useReceiptReview', () => {
       1: {
         ...MILK,
         notStocked: true,
-        existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
+        existingPurchase: pickedPurchase('IN-04-existing-purchase', 3),
       },
     });
 
@@ -726,7 +727,7 @@ describe('useReceiptReview', () => {
         current.chooseLine(1, {
           ...MILK,
           notStocked: true,
-          existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
+          existingPurchase: pickedPurchase('IN-04-existing-purchase', 3),
         });
         useReceiptDraftStore.setState(state => ({
           draft: state.draft && {

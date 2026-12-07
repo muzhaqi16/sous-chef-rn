@@ -5,23 +5,10 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { fetchPage } from '#hooks/utils/fetchPage';
 import { useUserId } from '#store/useAppStore';
-import { formatShortDate } from '#utils/formatters/date';
-import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { useReceiptDraft } from '../store/receiptDraftStore';
-import {
-  EarlierPurchasesOfItemDocument,
-  type EarlierPurchasesOfItemQuery,
-} from './useEarlierPurchases.generated';
-
-/** A purchase a receipt line can be the receipt for, as the sheet offers it. */
-export interface EarlierPurchase {
-  id: string;
-  version: number;
-  /** What was bought, "12 pc". */
-  amount: string;
-  /** The day it was bought, as the device shows a short date. */
-  boughtOn: string;
-}
+import type { EarlierPurchase } from '../domain/earlierPurchase';
+import { ownPurchases } from '../offline/earlierPurchases';
+import { EarlierPurchasesOfItemDocument } from './useEarlierPurchases.generated';
 
 /** The purchases offered, and whether they could be read in full. */
 export interface EarlierPurchases {
@@ -105,32 +92,4 @@ export function useEarlierPurchases(itemId: string | null): EarlierPurchases {
     skipped: variables === null,
   });
   return { purchases: state === 'ready' ? own : [], state };
-}
-
-type Connection = NonNullable<
-  NonNullable<EarlierPurchasesOfItemQuery['home']>['purchasesConnection']
->;
-
-function ownPurchases(
-  connection: Connection | undefined,
-  userId: string | null | undefined,
-  start: number | null,
-  end: number | null,
-): EarlierPurchase[] {
-  if (!connection || !userId || start === null || end === null) return [];
-  return connection.edges
-    .map(({ node }) => node)
-    .filter(purchase => {
-      const at = new Date(purchase.purchaseDate).getTime();
-      return purchase.purchasedBy?.id === userId && at >= start && at <= end;
-    })
-    .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
-    .map(purchase => ({
-      id: purchase.id,
-      version: purchase.version,
-      amount: formatQuantityWithUnit(purchase.quantity, {
-        symbol: purchase.unitSymbol,
-      }),
-      boughtOn: formatShortDate(new Date(purchase.purchaseDate)),
-    }));
 }

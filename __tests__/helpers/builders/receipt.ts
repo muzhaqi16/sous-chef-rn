@@ -5,7 +5,12 @@
  */
 import type { OperationVariables } from '@apollo/client';
 import type { Unmasked } from '@apollo/client/masking';
+import { see } from '#apollo/pendingWrites/seen';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type {
+  EarlierPurchase,
+  PickedPurchase,
+} from '#features/receipts/domain/earlierPurchase';
 import type { CreateReceiptCheckInMutation } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import {
   useReceiptDraftStore,
@@ -31,12 +36,38 @@ afterEach(() => {
   useReceiptDraftStore.setState({ draft: null });
 });
 
+/**
+ * An earlier purchase as the line sheet offers it, read at `version` (3 unless
+ * said): 12 pc, bought on 15 November 2026.
+ */
+export const anEarlierPurchase = ({
+  id,
+  version = 3,
+  amount = '12 pc',
+  boughtOn = '11/15/2026',
+}: Partial<Omit<EarlierPurchase, 'seen'>> & {
+  id: string;
+  version?: number;
+}): EarlierPurchase => ({
+  id,
+  seen: see({ id, version }),
+  amount,
+  boughtOn,
+});
+
+/** The earlier purchase a line is the receipt for, picked at `version`. */
+export const pickedPurchase = (id: string, version = 3): PickedPurchase => {
+  const { seen } = anEarlierPurchase({ id, version });
+  return { id, seen };
+};
+
 /** A line as a check-in sends it. */
 export interface SentCheckInLine {
   clientId: string;
   purchaseId: string;
   pantryItemId?: string | null;
   shoppingListItemId?: string | null;
+  existingPurchase?: { id: string; version: number } | null;
   item: { id?: string | null; inline?: { id: string; name: string } | null };
 }
 

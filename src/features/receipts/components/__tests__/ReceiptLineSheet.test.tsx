@@ -1,12 +1,26 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ReceiptLineSheet } from '../ReceiptLineSheet';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { useStore } from '#store';
+import type { UnitType } from '#domain/measure';
+import { catalogTestIDs } from '#features/catalog/testIDs';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aReceipt, pickedPurchase } from '#/test-utils/builders/receipt';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { ReceiptLineSheet } from '../ReceiptLineSheet';
+import { useEarlierPurchases } from '../../hooks/useEarlierPurchases';
+import { EarlierPurchasesOfItemDocument } from '../../hooks/useEarlierPurchases.generated';
 import { receiptsTestIDs } from '../../testIDs';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
+import { checkInLineToSend } from '../../offline/checkInLine';
+import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { seedChoice } from '../../utils/receiptReviewLines';
-import { drainTimers } from '#/test-utils/drainTimers';
-import type { EarlierPurchases } from '../useEarlierPurchases';
 
 // The real slot, so the form's bar renders where the sheet holds it.
 jest.mock('#components/templates/Sheet', () => {
@@ -48,73 +62,6 @@ jest.mock('#components/organisms/Header', () => {
   };
 });
 
-jest.mock('#features/catalog/ui/autocomplete/ItemAutocompleteField', () => ({
-  ItemAutocompleteField: () => null,
-}));
-
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => {
-  const { Text, TextInput, View } = require('react-native');
-  return {
-    UnitAutocompleteField: ({
-      value,
-      onChangeText,
-      error,
-      testID = 'field-unit',
-      reserveDropdownSpace,
-    }: {
-      value?: string;
-      onChangeText?: (text: string) => void;
-      error?: string;
-      testID?: string;
-      reserveDropdownSpace?: boolean;
-    }) => (
-      <View>
-        <TextInput testID={testID} value={value} onChangeText={onChangeText} />
-        {error ? <Text testID={`${testID}-error`}>{error}</Text> : null}
-        {reserveDropdownSpace ? <View testID={`${testID}-reserves`} /> : null}
-      </View>
-    ),
-  };
-});
-
-// The units the device holds: "lb", "fl oz" and "carton" resolve, anything else does not.
-jest.mock('#features/catalog/hooks/useResolveUnit', () => {
-  const { UnitType } = jest.requireActual<
-    typeof import('#graphql/generated/schemaTypes')
-  >('#graphql/generated/schemaTypes');
-  const held = new Map([
-    ['lb', { id: 'unit-lb', type: UnitType.Weight }],
-    ['fl oz', { id: 'unit-floz', type: UnitType.Volume }],
-    ['carton', { id: 'unit-carton', type: UnitType.Count }],
-  ]);
-  return {
-    useResolveUnit: () => ({
-      heldUnitFor: (text: string) => {
-        const unit = held.get(text);
-        return unit ? { ...unit, symbol: text, label: text } : null;
-      },
-      resolveUnitId: async (current: string | null, text: string) =>
-        current ?? held.get(text)?.id ?? null,
-    }),
-  };
-});
-
-// The earlier purchases a line may be the receipt for, read through the API.
-let mockEarlier: EarlierPurchases = { purchases: [], state: 'empty' };
-jest.mock('../useEarlierPurchases', () => ({
-  useEarlierPurchases: () => mockEarlier,
-}));
-
-// The receipt's own currency is read through the API; here, the account's.
-jest.mock('../../hooks/useReceiptCurrency', () => ({
-  useReceiptMoney: () =>
-    jest
-      .requireActual<typeof import('#hooks/settings/useMoney')>(
-        '#hooks/settings/useMoney',
-      )
-      .useMoney(),
-}));
-
 jest.mock('#components/molecules/FractionInput', () => ({
   FractionInput: () => null,
 }));
@@ -146,10 +93,108 @@ jest.mock('#components/atoms/FormInput', () => {
   };
 });
 
+// The units the device holds: "lb", "fl oz" and "carton" resolve; anything
+// else is asked of the API, which knows none.
+const unitNamed = (
+  id: string,
+  name: string,
+  symbol: string,
+  type: UnitType,
+) => ({
+  id,
+  name,
+  symbol,
+  type,
+  localizedSymbolForms: { one: symbol, other: symbol },
+  localizedNameForms: { one: name, other: `${name}s` },
+});
+const HELD_UNITS = [
+  unitNamed('unit-lb', 'pound', 'lb', 'WEIGHT'),
+  unitNamed('unit-floz', 'fluid ounce', 'fl oz', 'VOLUME'),
+  unitNamed('unit-carton', 'carton', 'carton', 'COUNT'),
+];
+
+const ME = 'user-1';
+const EGGS = 'IN-04-existing-purchase';
+
+/**
+ * The buyer's purchases before the receipt's day: the eggs at `version`, 12
+ * unless said, or none.
+ */
+const earlierPurchases = (version?: number, quantity = 12) => ({
+  home: {
+    id: 'home-1',
+    purchasesConnection: {
+      edges: (version === undefined ? [] : [version]).map(read => ({
+        node: {
+          id: EGGS,
+          version: read,
+          purchaseDate: '2026-11-15T15:00:00.000Z',
+          quantity,
+          unitSymbol: 'pc',
+          purchasedBy: { id: ME },
+        },
+      })),
+      pageInfo: { hasNextPage: false, endCursor: null },
+    },
+  },
+});
+
+let server = new EdgeServer();
+
 const TOTAL_NEEDED =
   "Enter what you paid for this line, or leave it empty if the receipt doesn't show it.";
 
 const MILK = { index: 0, printed: 'MILK 2%', price: 2.5 };
+
+type SheetProps = React.ComponentProps<typeof ReceiptLineSheet>;
+
+/** Another read of the household's purchases, landing what it answers. */
+const AnotherRead = () => {
+  useEarlierPurchases('item-bread');
+  return null;
+};
+
+/**
+ * The sheet over a receipt from 15 November its buyer reviews at home;
+ * `alsoRender` mounts something beside it, the sheet staying as it is.
+ */
+const openSheet = (props: Partial<SheetProps> & Pick<SheetProps, 'line'>) => {
+  const onSave = jest.fn<void, [ReceiptLineChoice]>();
+  const onClose = jest.fn();
+  const onRemove = jest.fn();
+  const sheet = (
+    <ReceiptLineSheet
+      visible
+      choice={undefined}
+      candidates={[]}
+      listItemNameFor={() => undefined}
+      onPickItem={jest.fn()}
+      opening={1}
+      onClose={onClose}
+      onSave={onSave}
+      onRemove={onRemove}
+      canLeaveOut
+      {...props}
+    />
+  );
+  const beside = (other: React.ReactNode) => (
+    <>
+      {sheet}
+      {other}
+    </>
+  );
+  const view = renderOnDevice(beside(null), {
+    seed: [
+      anAccount({ id: ME }),
+      aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+      aReceipt({ purchasedOn: '2026-11-15' }),
+    ],
+    link: server.link,
+  });
+  const alsoRender = (other: React.ReactNode) => view.rerender(beside(other));
+  return { onSave, onClose, onRemove, alsoRender };
+};
 
 const renderSheet = (
   line: typeof MILK & { discount?: number } = MILK,
@@ -160,58 +205,54 @@ const renderSheet = (
     choice?: ReturnType<typeof lineChoice>;
     refusal?: { message: string; on?: string };
   } = {},
-) => {
-  const onSave = jest.fn();
-  const onClose = jest.fn();
-  render(
-    <ReceiptLineSheet
-      visible
-      line={line}
-      choice={choice}
-      refusal={refusal}
-      candidates={[]}
-      listItemNameFor={() => undefined}
-      onPickItem={jest.fn()}
-      opening={1}
-      onClose={onClose}
-      onSave={onSave}
-      onRemove={jest.fn()}
-      canLeaveOut
-    />,
-  );
-  return { onSave, onClose };
+) => openSheet({ line, choice, refusal });
+
+const renderUnchosenSheet = (canLeaveOut = true) =>
+  openSheet({ line: MILK, canLeaveOut });
+
+/** The line as the sheet last saved it. */
+const saved = (onSave: jest.Mock<void, [ReceiptLineChoice]>) => {
+  const [choice] = onSave.mock.lastCall ?? [];
+  if (!choice) throw new Error('the sheet saved nothing');
+  return choice;
 };
 
-const renderUnchosenSheet = (canLeaveOut = true) => {
-  const onSave = jest.fn();
-  const onRemove = jest.fn();
-  render(
-    <ReceiptLineSheet
-      visible
-      line={MILK}
-      choice={undefined}
-      candidates={[]}
-      listItemNameFor={() => undefined}
-      onPickItem={jest.fn()}
-      opening={1}
-      onClose={jest.fn()}
-      onSave={onSave}
-      onRemove={onRemove}
-      canLeaveOut={canLeaveOut}
-    />,
-  );
-  return { onSave, onRemove };
+/** The earlier purchase a saved line is sent as the receipt for. */
+const sentAsReceiptFor = (choice: ReceiptLineChoice) => {
+  const built = checkInLineToSend({
+    line: MILK,
+    choice,
+    ids: { purchaseId: 'pur-0', pantryItemId: 'pi-0', newItemId: 'item-0' },
+    heldUnit: null,
+    currencyCode: 'USD',
+  });
+  return 'line' in built ? built.line.input.existingPurchase : built.needs;
 };
 
 const typeTotal = (text: string) =>
   fireEvent.changeText(screen.getByTestId('field-Total paid'), text);
 
+const unitField = () => screen.getByPlaceholderText(t('labels.pcsKgEtc'));
+
 beforeEach(() => {
   jest.useFakeTimers();
+  server = new EdgeServer()
+    .answers(EarlierPurchasesOfItemDocument, earlierPurchases())
+    .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+  useStore.setState({
+    cachedUnits: HELD_UNITS,
+    lastUnitsFetchedAt: Date.now(),
+  });
 });
 
 afterEach(() => {
   jest.useRealTimers();
+  useStore.setState({
+    cachedUnits: [],
+    lastUnitsFetchedAt: null,
+    isOnline: true,
+    apiReachable: null,
+  });
 });
 
 describe('the total paid on a receipt line', () => {
@@ -283,62 +324,95 @@ describe('the total paid on a receipt line', () => {
 });
 
 describe('the receipt for an earlier purchase', () => {
-  const EGGS_BOUGHT = {
-    id: 'IN-04-existing-purchase',
-    version: 3,
-    amount: '12 pc',
-    boughtOn: '11/15/2026',
-  };
-  beforeEach(() => {
-    mockEarlier = { purchases: [EGGS_BOUGHT], state: 'ready' };
-  });
-  afterEach(() => {
-    mockEarlier = { purchases: [], state: 'empty' };
-  });
+  const EGGS_CHIP = receiptsTestIDs.lineEarlierPurchase(EGGS);
 
   // Offering none would read as "you bought none".
   it.each([
-    ['loading', 'receipts.review.earlierLoading'],
-    ['offline', 'receipts.review.earlierOffline'],
-    ['error', 'receipts.review.earlierFailed'],
-  ] as const)('says when it has not checked, %s', (state, copy) => {
-    mockEarlier = { purchases: [], state };
+    [
+      'loading',
+      'receipts.review.earlierLoading',
+      () => {
+        server.holds(EarlierPurchasesOfItemDocument);
+      },
+    ],
+    [
+      'offline',
+      'receipts.review.earlierOffline',
+      () => {
+        useStore.setState({ isOnline: false, apiReachable: null });
+        server.fails(
+          EarlierPurchasesOfItemDocument,
+          new Error('Network request failed'),
+        );
+      },
+    ],
+    [
+      'error',
+      'receipts.review.earlierFailed',
+      () => {
+        server.fails(
+          EarlierPurchasesOfItemDocument,
+          new Error('Network request failed'),
+        );
+      },
+    ],
+  ] as const)('says when it has not checked, %s', async (_, copy, arrange) => {
+    server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
+    arrange();
     renderSheet();
+    await drainTimers();
 
     expect(screen.getByText(t(copy))).toBeOnTheScreen();
-    expect(screen.queryByText('12 pc on 11/15/2026')).toBeNull();
+    expect(screen.queryByTestId(EGGS_CHIP)).toBeNull();
   });
 
   // IN-04: picked, the line fills in that purchase and stocks nothing again.
-  it('saves the line as the receipt for the purchase picked', async () => {
+  it('saves the line as the receipt for the purchase picked, at the version it read', async () => {
+    server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
     const { onSave } = renderSheet();
+    await drainTimers();
 
-    fireEvent.press(screen.getByText('12 pc on 11/15/2026'));
+    fireEvent.press(screen.getByTestId(EGGS_CHIP));
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
-        notStocked: true,
-      }),
+    expect(saved(onSave)).toMatchObject({ notStocked: true });
+    expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 3 });
+  });
+
+  // The pick is the purchase as the person saw it: another read landing it
+  // newer while the sheet is open moves what the chip shows, not what is sent.
+  it('sends the version a purchase was picked at, though it moved while the sheet was open', async () => {
+    let held = { version: 3, quantity: 12 };
+    server.answersFrom(EarlierPurchasesOfItemDocument, () =>
+      earlierPurchases(held.version, held.quantity),
     );
+    const { onSave, alsoRender } = renderSheet();
+    await drainTimers();
+    fireEvent.press(screen.getByTestId(EGGS_CHIP));
+
+    held = { version: 4, quantity: 6 };
+    alsoRender(<AnotherRead />);
+    await drainTimers();
+    expect(screen.getByTestId(EGGS_CHIP)).toHaveTextContent(/^6 pc/);
+    fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+
+    await drainTimers();
+    expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 3 });
   });
 
   // Refused as stale, the purchase it fills is offered as it reads now.
   it('sends a purchase that changed since it was picked as it reads now', async () => {
-    mockEarlier = {
-      purchases: [{ ...EGGS_BOUGHT, version: 4 }],
-      state: 'ready',
-    };
+    server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(4));
     const { onSave } = renderSheet(MILK, {
       choice: lineChoice({
         price: MILK.price,
         notStocked: true,
-        existingPurchase: { id: EGGS_BOUGHT.id, version: 3 },
+        existingPurchase: pickedPurchase(EGGS, 3),
       }),
       refusal: { message: t('receipts.review.purchaseChanged') },
     });
+    await drainTimers();
 
     expect(screen.getByTestId(receiptsTestIDs.lineRefusal)).toHaveTextContent(
       t('receipts.review.purchaseChanged'),
@@ -346,11 +420,7 @@ describe('the receipt for an earlier purchase', () => {
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        existingPurchase: { id: EGGS_BOUGHT.id, version: 4 },
-      }),
-    );
+    expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 4 });
   });
 
   // A conflicting fact fails the line on that field, for review.
@@ -359,7 +429,7 @@ describe('the receipt for an earlier purchase', () => {
       choice: lineChoice({
         price: MILK.price,
         notStocked: true,
-        existingPurchase: { id: EGGS_BOUGHT.id, version: 3 },
+        existingPurchase: pickedPurchase(EGGS, 3),
       }),
       refusal: {
         message: t('receipts.review.purchaseDiffersPaid'),
@@ -376,15 +446,16 @@ describe('the receipt for an earlier purchase', () => {
 
   // A similar purchase may be another one: it is offered, never assumed.
   it('keeps the line a new purchase unless one is picked', async () => {
+    server.answers(EarlierPurchasesOfItemDocument, earlierPurchases(3));
     const { onSave } = renderSheet();
+    await drainTimers();
 
-    expect(screen.getByText('A new purchase')).toBeTruthy();
+    expect(screen.getByTestId(EGGS_CHIP)).toBeOnTheScreen();
+    expect(screen.getByText('A new purchase')).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(onSave).toHaveBeenCalledWith(
-      expect.not.objectContaining({ existingPurchase: expect.anything() }),
-    );
+    expect(saved(onSave)).not.toHaveProperty('existingPurchase');
   });
 });
 
@@ -392,7 +463,7 @@ describe('the unit of a receipt line', () => {
   it('saves a typed unit as the unit it resolves to', async () => {
     const { onSave } = renderSheet();
 
-    fireEvent.changeText(screen.getByTestId('field-unit'), 'lb');
+    fireEvent.changeText(unitField(), 'lb');
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
@@ -404,13 +475,13 @@ describe('the unit of a receipt line', () => {
   it('refuses a unit it cannot resolve on the field, and does not save', async () => {
     const { onSave } = renderSheet();
 
-    fireEvent.changeText(screen.getByTestId('field-unit'), 'tin');
+    fireEvent.changeText(unitField(), 'tin');
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(screen.getByTestId('field-unit-error')).toHaveTextContent(
-      '"tin" isn\'t a unit we recognise. Pick one from the list.',
-    );
+    expect(
+      screen.getByText(t('itemForm.unknownUnit', { unit: 'tin' })),
+    ).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -425,29 +496,15 @@ describe('a receipt line that counts packages', () => {
     packages: { count: 1, size: { quantity: 64, unit: 'fl oz' } },
   };
 
-  const renderCarton = () => {
-    const onSave = jest.fn();
-    render(
-      <ReceiptLineSheet
-        visible
-        line={MILK_CARTON}
-        choice={{
-          ...seedChoice(MILK_CARTON),
-          itemId: 'cat-milk',
-          itemName: 'Whole milk',
-        }}
-        candidates={[]}
-        listItemNameFor={() => undefined}
-        onPickItem={jest.fn()}
-        opening={1}
-        onClose={jest.fn()}
-        onSave={onSave}
-        onRemove={jest.fn()}
-        canLeaveOut
-      />,
-    );
-    return { onSave };
-  };
+  const renderCarton = () =>
+    openSheet({
+      line: MILK_CARTON,
+      choice: {
+        ...seedChoice(MILK_CARTON),
+        itemId: 'cat-milk',
+        itemName: 'Whole milk',
+      },
+    });
 
   it('opens a printed size as one package holding it, and saves it so', async () => {
     const { onSave } = renderCarton();
@@ -473,9 +530,9 @@ describe('a receipt line that counts packages', () => {
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(screen.getByTestId(`${SIZE_UNIT}-error`)).toHaveTextContent(
-      t('itemForm.unknownUnit', { unit: 'tin' }),
-    );
+    expect(
+      screen.getByText(t('itemForm.unknownUnit', { unit: 'tin' })),
+    ).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -486,16 +543,14 @@ describe('a receipt line that counts packages', () => {
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 
     await drainTimers();
-    expect(screen.getByTestId(`${SIZE_UNIT}-error`)).toHaveTextContent(
-      t('packageSize.unitRequired'),
-    );
+    expect(screen.getByText(t('packageSize.unitRequired'))).toBeOnTheScreen();
     expect(onSave).not.toHaveBeenCalled();
   });
 
   it('takes a size only for a count: an amount in a measure holds nothing', async () => {
     const { onSave } = renderCarton();
 
-    fireEvent.changeText(screen.getByTestId('field-unit'), 'fl oz');
+    fireEvent.changeText(unitField(), 'fl oz');
 
     expect(screen.queryByTestId(EACH_HOLDS)).toBeNull();
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
@@ -508,18 +563,25 @@ describe('a receipt line that counts packages', () => {
   it('takes a size for a count in a counted unit', () => {
     renderCarton();
 
-    fireEvent.changeText(screen.getByTestId('field-unit'), 'carton');
+    fireEvent.changeText(unitField(), 'carton');
 
     expect(screen.getByTestId(EACH_HOLDS)).toBeOnTheScreen();
   });
 
   // The sheet sizes to its content: a unit's suggestions get room under the
   // field, or the last ones open past the sheet's bottom edge.
-  it('reserves room for the suggestions under both unit fields', () => {
+  it.each([
+    ['its unit', () => unitField()],
+    ['its size unit', () => screen.getByTestId(SIZE_UNIT)],
+  ])('reserves room for the suggestions under %s', (_, field) => {
     renderCarton();
 
-    expect(screen.getByTestId('field-unit-reserves')).toBeOnTheScreen();
-    expect(screen.getByTestId(`${SIZE_UNIT}-reserves`)).toBeOnTheScreen();
+    fireEvent.changeText(field(), 'l');
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+
+    expect(screen.getByTestId(catalogTestIDs.dropdownSpacer)).toBeOnTheScreen();
   });
 });
 
@@ -577,24 +639,12 @@ describe('a receipt line not for the pantry', () => {
 
 describe('a line whose amount is asked', () => {
   it('opens on what its list line asked for, so one save confirms it', async () => {
-    const onSave = jest.fn();
-    render(
-      <ReceiptLineSheet
-        visible
-        line={MILK}
-        choice={lineChoice({ quantity: 3, price: MILK.price })}
-        asked={{ quantity: 2, unitId: 'unit-bottle', unitText: 'btl' }}
-        candidates={[]}
-        listItemNameFor={() => undefined}
-        onPickItem={jest.fn()}
-        opening={1}
-        onClose={jest.fn()}
-        onSave={onSave}
-        onRemove={jest.fn()}
-        canLeaveOut
-      />,
-    );
-    expect(screen.getByTestId('field-unit')).toHaveProp('value', 'btl');
+    const { onSave } = openSheet({
+      line: MILK,
+      choice: lineChoice({ quantity: 3, price: MILK.price }),
+      asked: { quantity: 2, unitId: 'unit-bottle', unitText: 'btl' },
+    });
+    expect(unitField()).toHaveProp('value', 'btl');
 
     fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
 

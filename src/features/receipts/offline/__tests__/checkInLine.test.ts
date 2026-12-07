@@ -1,6 +1,7 @@
 import { ReceiptMatchMethod, UnitType } from '#graphql/generated/schemaTypes';
 import { checkInLineToSend } from '../checkInLine';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
+import { pickedPurchase } from '#/test-utils/builders/receipt';
 
 /** What a line sends, or what it still needs. */
 const checkInLineOf = (source: Parameters<typeof checkInLineToSend>[0]) => {
@@ -218,7 +219,7 @@ describe('checkInLineOf', () => {
         itemId: 'item-eggs',
         price: 4,
         notStocked: true,
-        existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
+        existingPurchase: pickedPurchase('IN-04-existing-purchase', 3),
       }),
       ids: IDS,
       currencyCode: 'USD',
@@ -236,5 +237,25 @@ describe('checkInLineOf', () => {
     });
     expect(result).not.toHaveProperty('input.pantryItemId');
     expect(result).not.toHaveProperty('input.shoppingListItemId');
+  });
+
+  it('holds back a line whose purchase was not picked as it reads, to pick it again', () => {
+    const result = checkInLineOf({
+      line: { index: 3, printed: 'EGGS LG 12CT' },
+      choice: lineChoice({
+        itemId: 'item-eggs',
+        price: 4,
+        notStocked: true,
+        existingPurchase: {
+          id: 'IN-04-existing-purchase',
+          seen: pickedPurchase('another-purchase').seen,
+        },
+      }),
+      ids: IDS,
+      currencyCode: 'USD',
+      heldUnit: null,
+    });
+
+    expect(result).toEqual({ needs: 'purchase' });
   });
 });

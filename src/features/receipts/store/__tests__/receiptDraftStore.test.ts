@@ -1,4 +1,5 @@
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { pickedPurchase } from '#/test-utils/builders/receipt';
 import { useReceiptDraftStore } from '../receiptDraftStore';
 import {
   parsedReceipt,
@@ -187,10 +188,10 @@ describe('receiptDraftStore', () => {
     });
 
     // REL-01 / IN-04: the purchase a line was picked as the receipt for comes
-    // back with the draft after a cold start, at the version read.
+    // back with the draft after a cold start, as it was picked.
     it('keeps the earlier purchase a line is the receipt for through a restart', async () => {
       seedDraft();
-      const existingPurchase = { id: 'IN-04-existing-purchase', version: 3 };
+      const existingPurchase = pickedPurchase('IN-04-existing-purchase');
       actions().chooseLine(0, {
         itemId: 'item-eggs',
         itemName: 'Eggs',
@@ -204,7 +205,7 @@ describe('receiptDraftStore', () => {
 
       await useReceiptDraftStore.persist.rehydrate();
 
-      expect(draft()?.choices?.[0]).toMatchObject({ existingPurchase });
+      expect(draft()?.choices?.[0]?.existingPurchase).toEqual(existingPurchase);
     });
 
     it('adds a check-in id per send a long receipt needs', () => {

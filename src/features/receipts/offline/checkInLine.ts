@@ -4,26 +4,32 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import type { HeldUnit } from '#domain/stockAmount';
 import type { LocalMoveArgs } from '#entities/shoppingList/localMove';
+import { openSeen } from '#apollo/pendingWrites/seen';
 import { toCents } from '../utils/money';
 import type {
   CheckInLineIds,
   ReceiptLineChoice,
 } from '../store/receiptDraftStore';
 import type { ReceiptCandidate } from '../domain/receiptMatch';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
 import {
   receiptLineAmount,
   type ListLineAmount,
 } from '../utils/receiptLineAmount';
 
-/** What a line still lacks before the API can record it. */
+/**
+ * What a line still lacks before the API can record it; `purchase`, the
+ * earlier purchase it fills picked again.
+ */
 export type CheckInLineNeed =
   | 'item'
   | 'unit'
   | 'sizeUnit'
   | 'amount'
   | 'quantity'
-  | 'price';
+  | 'price'
+  | 'purchase';
 
 type CheckInLine =
   | { input: ReceiptCheckInLineInput }
@@ -70,6 +76,12 @@ const itemOf = (
   return name ? { inline: { id: newItemId, name } } : null;
 };
 
+// Sent at the version it was picked at, so one changed since is refused.
+const filledPurchase = ({ id, seen }: PickedPurchase) => {
+  const lock = openSeen(seen, id);
+  return lock && { id, version: lock.version };
+};
+
 /**
  * The check-in's input for one confirmed line, or what it still needs. The
  * total is what was paid after the line's discounts, which it states apart, so
@@ -95,10 +107,14 @@ function checkInLineOf({
     line.discount !== undefined && toCents(line.discount) > 0
       ? line.discount
       : undefined;
-  const { price } = choice;
+  const { price, existingPurchase } = choice;
   if (price !== null && toCents(price) <= 0 && discount === undefined) {
     return { needs: 'price' };
   }
+  const filled = existingPurchase
+    ? filledPurchase(existingPurchase)
+    : undefined;
+  if (filled === null) return { needs: 'purchase' };
   return {
     input: {
       clientId: String(line.index),
@@ -115,8 +131,8 @@ function checkInLineOf({
         : { discount: { amount: discount, currencyCode } }),
       // The receipt for a purchase already stocked fills it in, and ticks no
       // list line: that purchase already did.
-      ...(choice.existingPurchase
-        ? { existingPurchase: choice.existingPurchase }
+      ...(filled
+        ? { existingPurchase: filled }
         : listLine
         ? { shoppingListItemId: listLine.id }
         : {}),

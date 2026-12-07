@@ -1,4 +1,4 @@
-import { boolean, number, object, string, type ObjectSchema } from 'yup';
+import { boolean, object, string, type ObjectSchema } from 'yup';
 import type { UnitType } from '#domain/measure';
 import { statesContents } from '#domain/stockAmount';
 import {
@@ -17,6 +17,7 @@ import { formatQuantityForInput } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 import {
   seedChoice,
   type ReceiptReviewLine,
@@ -47,7 +48,6 @@ export interface ReceiptLineFormValues {
   notStocked: boolean;
   /** The earlier purchase picked for this line to be the receipt for. */
   existingPurchaseId: string | null;
-  existingPurchaseVersion: number | null;
 }
 
 /** What the schema reads from the line beyond the form (`useForm`'s `context`). */
@@ -105,7 +105,6 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
   offList: boolean().defined(),
   notStocked: boolean().defined(),
   existingPurchaseId: string().nullable().defined(),
-  existingPurchaseVersion: number().nullable().defined(),
 });
 
 /** An amount in a unit the form opens with in place of the printed count. */
@@ -163,13 +162,13 @@ export const receiptLineDefaults = (
     offList: offList ?? false,
     notStocked: notStocked ?? false,
     existingPurchaseId: existingPurchase?.id ?? null,
-    existingPurchaseVersion: existingPurchase?.version ?? null,
   };
 };
 
-/** A valid form as the choice the draft keeps. */
+/** A valid form as the choice the draft keeps, with the purchase it picked. */
 export const toLineChoice = (
   values: ReceiptLineFormValues,
+  picked: PickedPurchase | null,
 ): ReceiptLineChoice => ({
   itemId: values.itemId,
   itemName: values.itemName.trim(),
@@ -189,14 +188,5 @@ export const toLineChoice = (
   ...(values.offList ? { offList: true } : {}),
   ...(values.notStocked ? { notStocked: true } : {}),
   // The receipt for a purchase already stocked adds nothing to the pantry.
-  ...(values.existingPurchaseId !== null &&
-  values.existingPurchaseVersion !== null
-    ? {
-        notStocked: true,
-        existingPurchase: {
-          id: values.existingPurchaseId,
-          version: values.existingPurchaseVersion,
-        },
-      }
-    : {}),
+  ...(picked ? { notStocked: true, existingPurchase: picked } : {}),
 });

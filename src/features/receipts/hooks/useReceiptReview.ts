@@ -114,6 +114,7 @@ const NEED_COPY: Record<Exclude<CheckInLineNeed, 'amount'>, TranslationKey> = {
   sizeUnit: 'packageSize.unitRequired',
   quantity: 'errors.invalidQuantity',
   price: 'receipts.review.totalNeeded',
+  purchase: 'receipts.review.purchaseChanged',
 };
 
 /** An amount the review shows in its list line's unit. */

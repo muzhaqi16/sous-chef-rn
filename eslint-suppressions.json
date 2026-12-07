@@ -1113,40 +1113,6 @@
       "count": 2
     }
   },
-  "src/features/receipts/components/ReceiptLineSheet.tsx": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    }
-  },
-  "src/features/receipts/components/__tests__/ReceiptLineSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 6
-    }
-  },
-  "src/features/receipts/components/__tests__/useEarlierPurchases.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/components/receiptLineFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    }
-  },
-  "src/features/receipts/components/useEarlierPurchases.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 3
-    }
-  },
   "src/features/receipts/hooks/__tests__/useReceiptReview.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 8
