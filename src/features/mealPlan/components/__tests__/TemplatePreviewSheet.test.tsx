@@ -2,11 +2,11 @@
 import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { format } from 'date-fns';
+import { aHome } from '#/test-utils/builders/home';
 import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
 import { aRecipe } from '#/test-utils/builders/recipe';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import type {
   MealTemplate,
   TemplateMeal,
@@ -33,12 +33,7 @@ const WEEKLY_HEALTHY: MealTemplate = {
 const held = (template: MealTemplate, meals: TemplateMeal[] = []) =>
   aMealTemplate({ ...template, meals });
 
-/** `home-1`, as the device holds it. */
-const myHome: Seed = {
-  land() {
-    holdHomes([{ id: 'home-1', name: 'My Home' }]);
-  },
-};
+const myHome = aHome({ id: 'home-1', name: 'My Home' });
 
 /** The servings counter's field, which starts at the template's. */
 const servings = () =>

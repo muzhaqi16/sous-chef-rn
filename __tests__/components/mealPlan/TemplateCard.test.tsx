@@ -1,11 +1,11 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { MealTemplateUsageDocument } from '#features/mealPlan/hooks/useMealTemplateUsage.generated';
 import { TemplateCard } from '#features/mealPlan/components/TemplateCard';
@@ -22,12 +22,7 @@ const template: MealTemplate = {
   tags: [],
 };
 
-/** `home-1`, as the device holds it. */
-const beachHouse: Seed = {
-  land() {
-    holdHomes([{ id: 'home-1', name: 'Beach House' }]);
-  },
-};
+const beachHouse = aHome({ id: 'home-1', name: 'Beach House' });
 
 const renderCard = (
   shown = template,
