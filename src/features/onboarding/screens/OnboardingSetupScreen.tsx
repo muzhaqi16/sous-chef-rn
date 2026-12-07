@@ -45,7 +45,7 @@ const OnboardingSetupScreenComponent = () => {
           {t('labels.pendingInvitations')}
         </Text>
         {invites.map(invite => (
-          <InviteCard key={invite.id} inviteRef={invite} />
+          <InviteCard key={invite.id} invite={invite} />
         ))}
       </View>
       <Button

@@ -1,44 +1,29 @@
 import React from 'react';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Card } from '#components/atoms/Card';
 import { Text } from '#components/atoms/Text';
 import { formatRole } from '#utils/formatters/roleFormatters';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { personName } from '#utils/formatters/memberFormatters';
-import { InviteCard_InviteFragmentDoc } from './InviteCard.generated';
+import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
 
 /** A home invitation waiting for the new account, redeemed by its link. */
-export const InviteCard: React.FC<{
-  inviteRef: FragmentType<typeof InviteCard_InviteFragmentDoc>;
-}> = ({ inviteRef }) => {
+export const InviteCard = ({ invite }: { invite: PendingInvite }) => {
   const { t } = useTranslation();
-  const { data: invite, complete } = useFragment({
-    fragment: InviteCard_InviteFragmentDoc,
-    fragmentName: 'InviteCard_invite',
-    from: inviteRef,
-  });
-
-  if (!complete) return null;
-
-  const inviterName =
-    firstNonBlank(invite.inviterName, personName(invite.inviter)) ??
-    t('labels.someone');
 
   return (
     <Card padding="none" style={styles.card}>
       <Text role="subheading" style={styles.homeName}>
-        {invite.home.name}
+        {invite.homeName}
       </Text>
       <View style={styles.details}>
         <Text role="caption">
           <Text role="bodyStrong" tone="secondary">
             {t('labels.from')}:{' '}
           </Text>
-          <Text role="bodyStrong">{inviterName}</Text>
+          <Text role="bodyStrong">
+            {invite.inviterName ?? t('labels.someone')}
+          </Text>
         </Text>
         <Text role="caption">
           <Text role="bodyStrong" tone="secondary">

@@ -1664,11 +1664,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/components/InviteCard.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 3
-    }
-  },
   "src/features/onboarding/components/StaplesPicker.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1768,11 +1763,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/screens/__tests__/OnboardingSetupScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 6
-    }
-  },
   "src/features/onboarding/screens/__tests__/ReceiptStepScreen.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 7
@@ -1783,11 +1773,6 @@
       "count": 4
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/onboarding/screens/__tests__/useOnboardingInvites.test.ts": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },

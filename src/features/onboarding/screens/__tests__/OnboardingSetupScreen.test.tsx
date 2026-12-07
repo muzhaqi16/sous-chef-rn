@@ -1,82 +1,107 @@
-'use no memo';
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
+import { anAccount } from '#/test-utils/builders/account';
+import { noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { noShoppingLists } from '#/test-utils/builders/shoppingList';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { CreateHomeDocument } from '#operations/home/home.generated';
+import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import type { OnboardingSetupOutcome } from '#features/onboarding/hooks/useOnboardingSetup';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
+import { routesToResume } from '../useOnboardingNavigation';
+import { GetMyPendingInvitesDocument } from '../useOnboardingInvites.generated';
 import { OnboardingSetupScreen } from '../OnboardingSetupScreen';
 
-const mockRun = jest.fn<
-  Promise<OnboardingSetupOutcome>,
-  [{ createMissingHome: boolean }]
->();
-jest.mock('#features/onboarding/hooks/useOnboardingSetup', () => ({
-  ...jest.requireActual('#features/onboarding/hooks/useOnboardingSetup'),
-  useOnboardingSetup: () => ({ run: mockRun }),
-}));
+jest.mock('#hooks/navigation/useAppNavigation');
 
-jest.mock('../useOnboardingInvites', () => ({
-  useOnboardingInvites: () => ({ invites: [{ id: 'invite-1' }] }),
-}));
-jest.mock('#features/onboarding/components/InviteCard', () => ({
-  InviteCard: () => {
-    const { Text } = require('react-native');
-    return <Text>Invite card</Text>;
-  },
-}));
+/** A server holding one invitation, queueing every create setup sends. */
+const invited = () =>
+  new EdgeServer()
+    .answers(GetMyPendingInvitesDocument, {
+      me: {
+        id: 'user-1',
+        pendingHomeInvitesConnection: {
+          edges: [
+            {
+              node: {
+                id: 'invite-1',
+                role: 'ADMIN',
+                inviterName: 'Sam',
+                home: { id: 'home-9', name: "Sam's home" },
+              },
+            },
+          ],
+        },
+      },
+    })
+    .answers(CreateHomeDocument, { createHome: null })
+    .answers(CreatePantryDocument, { createPantry: null })
+    .answers(CreateShoppingListDocument, { createShoppingList: null });
 
-const mockNavigateToNextStep = jest.fn();
-jest.mock('../useOnboardingNavigation', () => ({
-  useOnboardingNavigation: () => ({
-    navigateToNextStep: mockNavigateToNextStep,
-  }),
-}));
+async function arrive() {
+  const server = invited();
+  renderOnDevice(<OnboardingSetupScreen />, {
+    seed: [anAccount({ id: 'user-1' }), noHomes, noShoppingLists],
+    link: server.link,
+  });
+  await server.answered(GetMyPendingInvitesDocument);
+  return server;
+}
 
-jest.mock('#features/onboarding/components/OnboardingStepScaffold', () =>
-  require('#/test-utils/onboardingStepScaffold'),
-);
+/** Waits for the stored progress read the move to the questions waits on. */
+const movedOn = () => act(() => routesToResume('Household'));
 
 beforeEach(() => {
   jest.clearAllMocks();
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
   useOnboardingSetupStore.setState({ setup: { kind: 'reading' } });
-  // Never answers: the questions go on while setup runs.
-  mockRun.mockReturnValue(new Promise(() => {}));
 });
 
 describe('OnboardingSetupScreen', () => {
-  it('shows the pending invitations', () => {
-    render(<OnboardingSetupScreen />);
+  it('shows each pending invitation by its home, sender and role', async () => {
+    const server = await arrive();
 
-    expect(screen.getByText('Invite card')).toBeTruthy();
-    expect(mockRun).not.toHaveBeenCalled();
+    expect(screen.getByText("Sam's home")).toBeTruthy();
+    expect(screen.getByText('Sam')).toBeTruthy();
+    expect(screen.getByText(t('labels.admin'))).toBeTruthy();
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
   });
 
   it('creates a home of their own, then goes on to the questions at once', async () => {
     const user = userEvent.setup();
-    render(<OnboardingSetupScreen />);
+    const server = await arrive();
 
     await user.press(screen.getByTestId(onboardingTestIDs.setupCreateHome));
+    await server.receives(CreateHomeDocument);
+    await movedOn();
 
-    expect(mockRun).toHaveBeenCalledWith({ createMissingHome: true });
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('OnboardingSetup');
-    expect(useOnboardingSetupStore.getState().setup).toEqual({
-      kind: 'running',
-      createMissingHome: true,
-    });
+    expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
+      StackActions.replace('Household'),
+    );
   });
 
   it('skips creating a home when the user chooses to', async () => {
     const user = userEvent.setup();
-    render(<OnboardingSetupScreen />);
+    const server = await arrive();
 
     await user.press(screen.getByTestId(onboardingTestIDs.setupSkipHome));
+    await server.receives(CreateShoppingListDocument);
+    await movedOn();
 
-    expect(mockRun).toHaveBeenCalledWith({ createMissingHome: false });
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('OnboardingSetup');
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
+    expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
+      StackActions.replace('Household'),
+    );
   });
 });
