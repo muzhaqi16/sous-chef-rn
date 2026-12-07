@@ -37,35 +37,7 @@
       "count": 2
     }
   },
-  "src/features/catalog/components/__tests__/ImagePicker.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/components/__tests__/MultiImagePicker.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useEntryPhoto.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useMarkPrimaryItemImage.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/__tests__/useReportItem.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useReportWrongPhoto.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
     }
@@ -137,21 +109,8 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/PhotoCredit.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/ReportItemForm/__tests__/ReportItemForm.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/__tests__/EntryPhotoSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
       "count": 1
     }
   },

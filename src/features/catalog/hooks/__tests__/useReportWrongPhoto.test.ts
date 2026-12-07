@@ -1,142 +1,73 @@
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import type { AlertButton } from '#platform/presenters';
-import { changeLanguage } from '#i18n';
+import { changeLanguage, t } from '#i18n';
 
-const sentReport = () =>
-  recordMock(CreateItemReportDocument, {
-    data: {
-      createItemReport: {
-        __typename: 'CreateItemReportPayload',
-        alreadyReported: false,
-        item: { id: 'item-1' },
-      },
+const takesReports = () =>
+  new EdgeServer().answers(CreateItemReportDocument, {
+    createItemReport: {
+      __typename: 'CreateItemReportPayload',
+      alreadyReported: false,
+      item: { id: 'item-1' },
     },
   });
 
-const confirmButtons = (): AlertButton[] => {
+/** Asks to report the photo over `server` and returns the confirm's buttons. */
+function askToReport(server: EdgeServer, imageId?: string): AlertButton[] {
+  const { result } = renderHookOnDevice(() => useReportWrongPhoto(), {
+    link: server.link,
+  });
+  act(() => {
+    result.current.reportWrongPhoto('item-1', imageId);
+  });
   const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
   return buttons ?? [];
-};
-
-const press = (label: string) =>
-  confirmButtons()
-    .find(button => button.text === label)
-    ?.onPress?.();
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-afterEach(() => {
-  jest.useRealTimers();
+afterEach(async () => {
+  await changeLanguage('en');
 });
 
 describe('useReportWrongPhoto', () => {
-  it('asks before sending anything', () => {
-    const { mock, fired } = sentReport();
-    const { result } = renderHookWithApollo(() => useReportWrongPhoto(), {
-      operationMocks: [mock],
-    });
-
-    result.current.reportWrongPhoto('item-1');
+  it('asks first, and sends nothing when the person cancels', () => {
+    const server = takesReports();
+    const buttons = askToReport(server);
 
     expect(alertService.alert).toHaveBeenCalledWith(
-      'Report this photo?',
-      'An admin will check whether it shows this item.',
+      t('reportItem.wrongPhotoConfirmTitle'),
+      t('reportItem.wrongPhotoConfirmBody'),
       expect.any(Array),
     );
-    expect(fired).toHaveLength(0);
-  });
-
-  it('sends nothing when the user cancels', async () => {
-    const { mock, fired } = sentReport();
-    const { result } = renderHookWithApollo(() => useReportWrongPhoto(), {
-      operationMocks: [mock],
+    act(() => {
+      buttons.find(button => button.style === 'cancel')?.onPress?.();
     });
-
-    result.current.reportWrongPhoto('item-1');
-    press('Cancel');
-
-    await drainTimers();
-    expect(fired).toHaveLength(0);
-  });
-
-  it('flags the item with the wrong-photo reason once confirmed', async () => {
-    const { mock, fired } = sentReport();
-    const { result } = renderHookWithApollo(() => useReportWrongPhoto(), {
-      operationMocks: [mock],
-    });
-
-    result.current.reportWrongPhoto('item-1');
-    press('Report');
-
-    await drainTimers();
-    expect(fired).toEqual([
-      {
-        input: {
-          itemId: 'item-1',
-          reason: 'The photo shows a different product.',
-        },
-      },
-    ]);
-    await drainTimers();
-    expect(toastService.success).toHaveBeenCalledWith(
-      expect.stringContaining('admin'),
-    );
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([]);
   });
 
   // App copy translated for the reporter would reach moderators in four languages.
-  it('sends the same English reason whatever language the app is in', async () => {
+  it('sends the English reason and the photo on screen, whatever the language, then thanks the person', async () => {
     await changeLanguage('sq');
-    const { mock, fired } = sentReport();
-    const { result } = renderHookWithApollo(() => useReportWrongPhoto(), {
-      operationMocks: [mock],
+    const server = takesReports();
+    const buttons = askToReport(server, 'photo-9');
+
+    act(() => {
+      buttons.find(button => button.style !== 'cancel')?.onPress?.();
     });
+    await server.answered(CreateItemReportDocument);
+    await act(async () => undefined);
 
-    result.current.reportWrongPhoto('item-1');
-    confirmButtons()
-      .find(button => button.style !== 'cancel')
-      ?.onPress?.();
-
-    await drainTimers();
-    expect(fired).toEqual([
-      {
-        input: {
-          itemId: 'item-1',
-          reason: 'The photo shows a different product.',
-        },
-      },
-    ]);
-    await changeLanguage('en');
-  });
-
-  it('names the photo on screen when it is given', async () => {
-    const { mock, fired } = sentReport();
-    const { result } = renderHookWithApollo(() => useReportWrongPhoto(), {
-      operationMocks: [mock],
-    });
-
-    result.current.reportWrongPhoto('item-1', 'photo-9');
-    press('Report');
-
-    await drainTimers();
-    expect(fired).toEqual([
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([
       {
         input: {
           itemId: 'item-1',
@@ -145,5 +76,6 @@ describe('useReportWrongPhoto', () => {
         },
       },
     ]);
+    expect(toastService.success).toHaveBeenCalledWith(t('reportItem.sentBody'));
   });
 });

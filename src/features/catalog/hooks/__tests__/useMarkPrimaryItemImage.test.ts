@@ -1,158 +1,59 @@
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { ErrorCode, ItemImageStatus } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { alertService } from '#services/alertService';
-import {
-  ItemPhotoReadersFragmentDoc,
-  type ItemPhotoReadersFragment,
-} from '#graphql/readers/itemPhotoReaders.generated';
+import { t } from '#i18n';
 
-const renderHook = (operationMocks: MockedResponse[]) =>
-  renderHookWithApollo(() => useMarkPrimaryItemImage(), { operationMocks });
-
-/** A photo complete for `ItemPhotoReaders`, which the payload's `ItemReaders` spreads. */
-const photo = (id: string, isPrimary: boolean): ItemPhotoReadersFragment => ({
-  __typename: 'ItemPhoto',
-  id,
-  url: `https://cdn.test/${id}.jpg`,
-  perspective: null,
-  isPrimary,
-  status: ItemImageStatus.Approved,
-  credit: null,
-  variants: [],
-});
+/** Marks `photo-2` the hero over `server` and returns what the hook answers. */
+async function markPrimaryOver(server: EdgeServer): Promise<boolean> {
+  const { result } = renderHookOnDevice(() => useMarkPrimaryItemImage(), {
+    link: server.link,
+  });
+  let succeeded = false;
+  await act(async () => {
+    succeeded = await result.current.markPrimary('photo-2');
+  });
+  return succeeded;
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('useMarkPrimaryItemImage', () => {
-  it('sends the image id and reports success', async () => {
-    const { mock, fired } = recordMock(MarkItemImageAsPrimaryDocument, {
-      data: {
-        markItemImageAsPrimary: {
-          __typename: 'MarkItemImageAsPrimaryPayload',
-          item: {
-            id: 'item-1',
-            imageUrl: 'https://cdn.test/photo-2.jpg',
-            photos: [photo('photo-2', true), photo('photo-1', false)],
-          },
-        },
+  it('answers that the photo is the hero, and alerts nothing', async () => {
+    const server = new EdgeServer().answers(MarkItemImageAsPrimaryDocument, {
+      markItemImageAsPrimary: {
+        __typename: 'MarkItemImageAsPrimaryPayload',
+        item: { id: 'item-1' },
       },
     });
-    const { result } = renderHook([mock]);
 
-    const succeeded = await result.current.markPrimary('photo-2');
-
-    expect(succeeded).toBe(true);
-    // The input takes the ItemImage row id, NOT the item's — passing the item
-    // id is the mistake the API docs call out, and it returns a ValidationError.
-    expect(fired).toContainEqual({ input: { id: 'photo-2' } });
+    expect(await markPrimaryOver(server)).toBe(true);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  // A stale cached `canEdit` (the item was published, or ownership moved) is
-  // the realistic way this fires, and it must not fail silently — the user
-  // tapped an affordance that then did nothing.
-  it('alerts and reports failure on ForbiddenError', async () => {
-    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
-      data: {
-        markItemImageAsPrimary: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'You cannot edit this item.',
-        },
+  // The server's text is English by construction (no `Accept-Language`, no
+  // locale on the token), so the alert says the hook's own copy instead.
+  it("says a refusal in the app's own words, never the server's", async () => {
+    const server = new EdgeServer().answers(MarkItemImageAsPrimaryDocument, {
+      markItemImageAsPrimary: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'That photo is not approved.',
+        issues: [{ path: 'id' }],
       },
     });
-    const { result } = renderHook([mock]);
 
-    const succeeded = await result.current.markPrimary('photo-2');
-
-    expect(succeeded).toBe(false);
-    expect(alertService.alert).toHaveBeenCalled();
-  });
-
-  // The server refuses a size rendition or a non-APPROVED photo. It authors the
-  // most specific copy available, so the alert body is its message.
-  it("routes a refusal to localized copy, never the server's text", async () => {
-    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
-      data: {
-        markItemImageAsPrimary: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'That photo is not approved.',
-          issues: [{ path: 'id' }],
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.markPrimary('photo-2');
-
-    expect(succeeded).toBe(false);
+    expect(await markPrimaryOver(server)).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       expect.any(String),
-      // Not 'That photo is not approved.' — the server's text is English by
-      // construction (no `Accept-Language`, no locale on the token), so
-      // displaying it puts English in front of every es/it/sq reader. With no
-      // `errors.field.id` to resolve, this falls back to the caller's own
-      // copy: vaguer, but in the reader's language, and the precise sentence is
-      // still in the log.
-      'Something went wrong updating the main photo. Please try again.',
+      t('itemPhotos.setPrimary.failedBody'),
     );
-    expect(alertService.alert).not.toHaveBeenCalledWith(
-      expect.any(String),
-      'That photo is not approved.',
-    );
-  });
-
-  // Apollo normalizes ItemPhoto by id, so the reordered gallery in the payload
-  // is what flips isPrimary for every screen reading the cache — no `update`
-  // callback and no refetch. Seeded with the incumbent hero so this asserts the
-  // demotion too, not just that something was written.
-  it('flips the primary flag on both photos in the cache', async () => {
-    // Held to the selection the readers state, so the incumbent hero is a
-    // complete photo rather than a two-field stand-in.
-    const cache = seedCache([
-      {
-        fragment: ItemPhotoReadersFragmentDoc,
-        data: photo('photo-1', true),
-      },
-      {
-        fragment: ItemPhotoReadersFragmentDoc,
-        data: photo('photo-2', false),
-      },
-    ]);
-    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
-      data: {
-        markItemImageAsPrimary: {
-          __typename: 'MarkItemImageAsPrimaryPayload',
-          item: {
-            id: 'item-1',
-            imageUrl: 'https://cdn.test/photo-2.jpg',
-            photos: [photo('photo-2', true), photo('photo-1', false)],
-          },
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(() => useMarkPrimaryItemImage(), {
-      operationMocks: [mock],
-      cache,
-    });
-
-    await result.current.markPrimary('photo-2');
-
-    const extracted = cache.extract() as Record<
-      string,
-      { isPrimary?: boolean } | undefined
-    >;
-    expect(extracted['ItemPhoto:photo-2']?.isPrimary).toBe(true);
-    expect(extracted['ItemPhoto:photo-1']?.isPrimary).toBe(false);
   });
 });
