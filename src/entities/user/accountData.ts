@@ -2,14 +2,24 @@ import { asc } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
+import { heldIn } from '#replica/heldRows';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { serverRowOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
+import { useServerChange } from '#replica/useServerChange';
 import { useUserId } from '#store/useAppStore';
 import type { Account } from './domain/account';
+import type { BrandList } from './domain/brandList';
 import type { DietaryRestriction } from './domain/dietaryRestriction';
 import { useAccountHeld, useAccountRow } from './accountRow';
 import {
+  ACCOUNT_TABLE,
+  BRAND_LIST_ENTRY_TABLE,
+  BRAND_LIST_TABLE,
+  brandListEntryRows,
+  brandListRows,
   DIETARY_RESTRICTION_TABLE,
   dietaryRestrictionRows,
   type AccountRow,
@@ -109,4 +119,84 @@ export function useDietaryRestrictions(): {
     NO_MAPPED_ROWS,
   );
   return { restrictions: values, held: useAccountHeld() };
+}
+
+/** What the server screens suggestions by, as it holds it; null before the account is held. */
+function screeningOf(store: RowStore, userId: string | null): string | null {
+  const account = userId ? serverRowOf(store, ACCOUNT_TABLE, userId) : null;
+  if (!account) return null;
+  // A restriction carries no version, so its whole copy is compared.
+  const restrictions = heldIn(store, [DIETARY_RESTRICTION_TABLE])
+    .map(({ id }) => id)
+    .sort()
+    .flatMap(id => serverRowOf(store, DIETARY_RESTRICTION_TABLE, id) ?? []);
+  return JSON.stringify([
+    account.dietaryProfile?.religiousDiet ?? null,
+    restrictions,
+  ]);
+}
+
+/**
+ * Runs `onChange` once the server's copy of what screens suggestions (the
+ * religious diet and the restrictions) changes, by this device's write or
+ * another's.
+ */
+export function useScreeningChange(onChange: () => void): void {
+  const userId = useUserId() ?? null;
+  const screening = useTableRead(
+    heldReplica(),
+    [ACCOUNT_TABLE.name, DIETARY_RESTRICTION_TABLE.name],
+    `screening:${userId ?? ''}`,
+    open => screeningOf(open, userId),
+    null,
+  );
+  useServerChange(screening, onChange);
+}
+
+const NO_LISTS: readonly BrandList[] = [];
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name);
+
+/** The lists and their brands, by name: neither row carries when it was made. */
+const readBrandLists = (store: RowStore): readonly BrandList[] => {
+  const db = rowDb(store);
+  const entries = db.select().from(brandListEntryRows).all();
+  return db
+    .select()
+    .from(brandListRows)
+    .orderBy(asc(brandListRows.name), asc(brandListRows.id))
+    .all()
+    .map(list => ({
+      id: list.id,
+      name: list.name,
+      enabled: list.enabled,
+      brands: entries
+        .filter(entry => entry.brandListId === list.id)
+        .map(entry => ({
+          entryId: entry.id,
+          brandId: entry.brand.id,
+          name: entry.brand.name,
+          reason: entry.reason,
+        }))
+        .sort(byName),
+    }));
+};
+
+/**
+ * The person's own brand lists, live; `held` once the device holds the
+ * account, so none read is none.
+ */
+export function useHeldBrandLists(): {
+  lists: readonly BrandList[];
+  held: boolean;
+} {
+  const lists = useTableRead(
+    heldReplica(),
+    [BRAND_LIST_TABLE.name, BRAND_LIST_ENTRY_TABLE.name],
+    'brand-lists',
+    readBrandLists,
+    NO_LISTS,
+  );
+  return { lists, held: useAccountHeld() };
 }

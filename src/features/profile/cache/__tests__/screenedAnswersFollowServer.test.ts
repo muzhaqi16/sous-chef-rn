@@ -24,7 +24,7 @@ import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { useScreenedAnswersFollowServer } from '../useScreenedAnswersFollowServer';
+import { useScreenedAnswersFollowServer } from '#features/profile/hooks/useScreenedAnswersFollowServer';
 
 const writes = () => {
   const held = heldReplicaWrites();

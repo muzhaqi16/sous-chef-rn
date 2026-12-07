@@ -1,17 +1,11 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { toastService } from '#services/toastService';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -25,45 +19,31 @@ jest.mock('#utils/generateEntityId', () => ({
   generateEntityId: jest.fn(() => 'minted-1'),
 }));
 
-const BOYCOTT = {
-  __typename: 'BrandList',
-  id: 'list-boycott',
-  name: 'Boycott',
-  enabled: true,
-  version: 2,
-  entries: [
-    {
-      __typename: 'BrandListEntry',
-      id: 'entry-soda',
-      reason: 'parent company',
-      version: 1,
-      brand: { __typename: 'Brand', id: 'brand-soda', name: 'SodaCo' },
-    },
-  ],
-};
-const AVOID = {
-  __typename: 'BrandList',
-  id: 'list-avoid',
-  name: 'Avoid',
-  enabled: false,
-  version: 1,
-  entries: [],
-};
-
-const refused = (field: string) => ({
-  [field]: {
-    __typename: 'NotFoundError',
-    code: ErrorCode.NotFound,
-    message: 'No such list',
-  },
-});
-
-/** The hook over the account's two lists, as its feed lands them. */
-async function renderLists(...writes: ReturnType<typeof recordMock>[]) {
-  landListSeed([BOYCOTT, AVOID]);
-  seedAccount({ id: 'user-1' });
-  const rendered = renderHookWithApollo(() => useBrandLists(), {
-    operationMocks: writes.map(write => write.mock),
+/** The hook over the account's two lists; the server answers as `server` does. */
+async function renderLists(server = new EdgeServer()) {
+  const rendered = renderHookOnDevice(() => useBrandLists(), {
+    seed: [
+      anAccount({
+        id: 'user-1',
+        brandLists: [
+          {
+            id: 'list-boycott',
+            name: 'Boycott',
+            version: 2,
+            brands: [
+              {
+                entryId: 'entry-soda',
+                brandId: 'brand-soda',
+                name: 'SodaCo',
+                reason: 'parent company',
+              },
+            ],
+          },
+          { id: 'list-avoid', name: 'Avoid', enabled: false },
+        ],
+      }),
+    ],
+    link: server.link,
   });
   await drainTimers();
   expect(rendered.result.current.lists).toHaveLength(2);
@@ -75,18 +55,11 @@ const listOf = (lists: ReturnType<typeof useBrandLists>['lists'], id: string) =>
 
 beforeEach(() => {
   jest.useFakeTimers();
-  openReplicaForSeeds();
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
   jest.spyOn(toastService, 'error').mockImplementation();
 });
+
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
@@ -114,9 +87,8 @@ describe('useBrandLists', () => {
   });
 
   it('makes a list at once, switched on, under the id it sends', async () => {
-    const create = recordMock(CreateBrandListDocument, {
-      held: true,
-      data: {
+    const server = new EdgeServer()
+      .answers(CreateBrandListDocument, {
         createBrandList: {
           __typename: 'CreateBrandListPayload',
           brandList: {
@@ -126,9 +98,9 @@ describe('useBrandLists', () => {
             version: 1,
           },
         },
-      },
-    });
-    const { result } = await renderLists(create);
+      })
+      .holds(CreateBrandListDocument);
+    const { result } = await renderLists(server);
 
     let made: Promise<string | null> | undefined;
     act(() => {
@@ -142,16 +114,22 @@ describe('useBrandLists', () => {
       enabled: true,
       brands: [],
     });
-    expect(create.fired).toEqual([
+    expect(server.requestsFor(CreateBrandListDocument)).toEqual([
       { input: { id: 'minted-1', name: 'Snacks', enabled: true } },
     ]);
-    create.release();
+    await server.release(CreateBrandListDocument);
     await drained(() => expect(made).resolves.toBe('minted-1'));
   });
 
   it('takes a refused list back out', async () => {
     const { result } = await renderLists(
-      recordMock(CreateBrandListDocument, { data: refused('createBrandList') }),
+      new EdgeServer().answers(CreateBrandListDocument, {
+        createBrandList: {
+          __typename: 'NotFoundError',
+          code: 'NOT_FOUND',
+          message: 'No such list',
+        },
+      }),
     );
 
     let made: string | null = 'unset';
@@ -163,16 +141,15 @@ describe('useBrandLists', () => {
   });
 
   it('switches a list with no version, so offline toggles replay in order', async () => {
-    const update = recordMock(UpdateBrandListDocument, {
-      data: { updateBrandList: null },
-      partial: true,
+    const server = new EdgeServer().answers(UpdateBrandListDocument, {
+      updateBrandList: null,
     });
-    const { result } = await renderLists(update);
+    const { result } = await renderLists(server);
 
     await drained(() => result.current.setEnabled('list-avoid', true));
 
     expect(listOf(result.current.lists, 'list-avoid')?.enabled).toBe(true);
-    expect(update.fired).toEqual([
+    expect(server.requestsFor(UpdateBrandListDocument)).toEqual([
       {
         input: {
           id: 'list-avoid',
@@ -185,7 +162,13 @@ describe('useBrandLists', () => {
 
   it('puts a refused switch back', async () => {
     const { result } = await renderLists(
-      recordMock(UpdateBrandListDocument, { data: refused('updateBrandList') }),
+      new EdgeServer().answers(UpdateBrandListDocument, {
+        updateBrandList: {
+          __typename: 'NotFoundError',
+          code: 'NOT_FOUND',
+          message: 'No such list',
+        },
+      }),
     );
 
     await drained(() => result.current.setEnabled('list-boycott', false));
@@ -193,11 +176,10 @@ describe('useBrandLists', () => {
   });
 
   it('adds a brand at once under a minted entry id, and only once', async () => {
-    const add = recordMock(AddBrandToListDocument, {
-      data: { addBrandToList: null },
-      partial: true,
+    const server = new EdgeServer().answers(AddBrandToListDocument, {
+      addBrandToList: null,
     });
-    const { result } = await renderLists(add);
+    const { result } = await renderLists(server);
 
     await drained(() =>
       result.current.addBrand(
@@ -215,7 +197,7 @@ describe('useBrandLists', () => {
         reason: 'too salty',
       },
     ]);
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddBrandToListDocument)).toEqual([
       {
         input: {
           id: 'minted-1',
@@ -236,27 +218,34 @@ describe('useBrandLists', () => {
         ),
       ).resolves.toBe(true),
     );
-    expect(add.fired).toHaveLength(1);
+    expect(server.requestsFor(AddBrandToListDocument)).toHaveLength(1);
   });
 
   it('removes a brand at once, naming its entry', async () => {
-    const remove = recordMock(RemoveBrandFromListDocument, {
-      data: { removeBrandFromList: null },
-      partial: true,
+    const server = new EdgeServer().answers(RemoveBrandFromListDocument, {
+      removeBrandFromList: null,
     });
-    const { result } = await renderLists(remove);
+    const { result } = await renderLists(server);
 
     await drained(() =>
       result.current.removeBrand('list-boycott', 'entry-soda'),
     );
 
     expect(listOf(result.current.lists, 'list-boycott')?.brands).toEqual([]);
-    expect(remove.fired).toEqual([{ input: { id: 'entry-soda' } }]);
+    expect(server.requestsFor(RemoveBrandFromListDocument)).toEqual([
+      { input: { id: 'entry-soda' } },
+    ]);
   });
 
   it('deletes a list at once, and puts a refused one back where it was', async () => {
     const { result } = await renderLists(
-      recordMock(DeleteBrandListDocument, { data: refused('deleteBrandList') }),
+      new EdgeServer().answers(DeleteBrandListDocument, {
+        deleteBrandList: {
+          __typename: 'NotFoundError',
+          code: 'NOT_FOUND',
+          message: 'No such list',
+        },
+      }),
     );
 
     await drained(() => result.current.deleteList('list-boycott'));

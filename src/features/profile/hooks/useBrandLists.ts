@@ -1,23 +1,16 @@
-import { asc } from 'drizzle-orm';
 import { useApolloClient } from '@apollo/client/react';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useAccountHeld } from '#entities/user/accountRow';
-import {
-  BRAND_LIST_ENTRY_TABLE,
-  BRAND_LIST_TABLE,
-  brandListEntryRows,
-  brandListRows,
-} from '#entities/user/accountRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
-import { useTableRead } from '#replica/useLiveRows';
+import { useHeldBrandLists } from '#entities/user/accountData';
+import type { BrandList } from '#entities/user/domain/brandList';
 import { generateEntityId } from '#utils/generateEntityId';
-import { heldBrandVersion } from '#features/profile/cache/brandLists';
+import {
+  newBrandEntryRow,
+  newBrandListRow,
+} from '#features/profile/offline/brandListRows';
 import {
   addBrandToListWrite,
   createBrandListWrite,
@@ -27,47 +20,7 @@ import {
 } from '#features/profile/offline/localWrites';
 
 /** One of the user's lists, as the screens and the scan card show it. */
-export interface BrandListView {
-  id: string;
-  name: string;
-  enabled: boolean;
-  brands: {
-    entryId: string;
-    brandId: string;
-    name: string;
-    reason: string | null;
-  }[];
-}
-
-const NO_LISTS: BrandListView[] = [];
-
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name);
-
-/** The lists and their brands, by name: neither row carries when it was made. */
-const readLists = (store: RowStore): BrandListView[] => {
-  const db = rowDb(store);
-  const entries = db.select().from(brandListEntryRows).all();
-  return db
-    .select()
-    .from(brandListRows)
-    .orderBy(asc(brandListRows.name), asc(brandListRows.id))
-    .all()
-    .map(list => ({
-      id: list.id,
-      name: list.name,
-      enabled: list.enabled,
-      brands: entries
-        .filter(entry => entry.brandListId === list.id)
-        .map(entry => ({
-          entryId: entry.id,
-          brandId: entry.brand.id,
-          name: entry.brand.name,
-          reason: entry.reason,
-        }))
-        .sort(byName),
-    }));
-};
+export type BrandListView = BrandList;
 
 const catchUp = async () => {
   feedEngine.catchUp();
@@ -81,14 +34,7 @@ const catchUp = async () => {
 export function useBrandLists() {
   const { t } = useTranslation();
   const client = useApolloClient();
-  const lists = useTableRead(
-    heldReplica(),
-    [BRAND_LIST_TABLE.name, BRAND_LIST_ENTRY_TABLE.name],
-    'brand-lists',
-    readLists,
-    NO_LISTS,
-  );
-  const held = useAccountHeld();
+  const { lists, held } = useHeldBrandLists();
   const offline = useIsApiUnavailable();
   const state = useDataState({
     loading: !held && !offline,
@@ -117,7 +63,7 @@ export function useBrandLists() {
     const id = generateEntityId();
     const settled = await createWrite.send(
       { input: { id, name, enabled: true } },
-      { row: { id, name, enabled: true, version: 0 } },
+      { row: newBrandListRow(id, name) },
     );
     return settled.status === 'failed' ? null : id;
   };
@@ -160,20 +106,7 @@ export function useBrandLists() {
     const id = generateEntityId();
     const settled = await addWrite.send(
       { input: { id, brandListId: listId, brandId: brand.id, reason } },
-      {
-        row: {
-          id,
-          brandListId: listId,
-          reason,
-          version: 0,
-          brand: {
-            __typename: 'Brand',
-            id: brand.id,
-            name: brand.name,
-            version: heldBrandVersion(client.cache, brand.id),
-          },
-        },
-      },
+      { row: newBrandEntryRow(client.cache, { id, listId, brand, reason }) },
     );
     return settled.status !== 'failed';
   };

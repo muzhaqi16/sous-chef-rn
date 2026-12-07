@@ -2226,11 +2226,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/__tests__/useBrandLists.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/profile/hooks/__tests__/useDietarySharing.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2241,22 +2236,9 @@
       "count": 1
     }
   },
-  "src/features/profile/hooks/__tests__/useScreenedAnswersFollowServer.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/profile/hooks/useAccountCurrencySync.ts": {
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/profile/hooks/useBrandLists.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 7
     }
   },
   "src/features/profile/hooks/useBudgetAndPricesCarryOver.ts": {
@@ -2274,11 +2256,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/useScreenedAnswersFollowServer.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 7
-    }
-  },
   "src/features/profile/screens/AppSettingsScreen.tsx": {
     "sous-chef/store-access": {
       "count": 8
@@ -2292,16 +2269,6 @@
   "src/features/profile/screens/ProfilePhotoUploadScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/profile/screens/__tests__/BrandListScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
-  "src/features/profile/screens/__tests__/BrandListsScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/profile/screens/__tests__/ChangePasswordScreen.test.tsx": {
