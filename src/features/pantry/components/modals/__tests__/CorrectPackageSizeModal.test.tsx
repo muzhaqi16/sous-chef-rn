@@ -17,59 +17,11 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { alertService } from '#services/alertService';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
 import { t } from '#i18n';
+import { localizeNumericHint } from '#utils/formatters/number';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
-jest.mock('#features/pantry/ui/PackageContentsFields', () => {
-  const { Pressable, TextInput, View } = require('react-native');
-  const { Text: RnText } = require('react-native');
-  return {
-    PackageContentsFields: ({
-      size,
-      onSizeChange,
-      sizeError,
-      unit,
-      onUnitChange,
-      onUnitSelected,
-      unitError,
-    }: {
-      size: string;
-      onSizeChange: (text: string) => void;
-      sizeError?: string;
-      unit: string;
-      onUnitChange: (text: string) => void;
-      onUnitSelected: (
-        id: string | null,
-        name: string | null,
-        type: string | null,
-      ) => void;
-      unitError?: string;
-    }) => (
-      <View>
-        <TextInput testID="size" value={size} onChangeText={onSizeChange} />
-        {/* As the field does: a keystroke writes the text, then drops the pick. */}
-        <TextInput
-          testID="unit"
-          value={unit}
-          onChangeText={(text: string) => {
-            onUnitChange(text);
-            onUnitSelected(null, null, null);
-          }}
-        />
-        {unitError ? <RnText>{unitError}</RnText> : null}
-        <Pressable
-          testID="pick-can"
-          onPress={() => onUnitSelected('unit-can', 'can', 'COUNT')}
-        />
-        <Pressable
-          testID="pick-lb"
-          onPress={() => onUnitSelected('unit-lb', 'lb', 'WEIGHT')}
-        />
-        {sizeError ? <RnText>{sizeError}</RnText> : null}
-      </View>
-    ),
-  };
-});
 
 /** The stack's screen as far as a correction goes: its control, its sheet. */
 function Correcting() {
@@ -98,11 +50,27 @@ function Correcting() {
   );
 }
 
+/** A unit as the unit search names it. */
+const searched = (symbol: string, name: string, type: 'COUNT' | 'WEIGHT') => ({
+  id: `unit-${symbol}`,
+  name,
+  symbol,
+  type,
+  localizedSymbolForms: { one: symbol, other: symbol },
+  localizedNameForms: { one: name, other: `${name}s` },
+});
+
 /**
  * A case of Diet Coke Minis, 75 fl oz in its one batch, read in imperial: the
- * sheet opened on the batch.
+ * sheet opened on the batch. The unit search finds a pound and a can.
  */
 const open = (server = new EdgeServer(), portionUnit: string | null = null) => {
+  server.answers(SearchUnitsDocument, {
+    searchUnits: [
+      searched('lb', 'pound', 'WEIGHT'),
+      searched('can', 'can', 'COUNT'),
+    ],
+  });
   renderOnDevice(<Correcting />, {
     seed: [
       anAccount({ readsIn: 'IMPERIAL' }),
@@ -138,6 +106,27 @@ const REASON = () => t('correctWeight.reasonPlaceholder');
 const giveReason = (reason: string) =>
   fireEvent.changeText(screen.getByPlaceholderText(REASON()), reason);
 
+const typeSize = (size: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(localizeNumericHint(t('labels.eG145'))),
+    size,
+  );
+
+const typeUnit = (text: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('packageSize.unitPlaceholder')),
+    text,
+  );
+
+/** Types `typed` for the size's unit and picks `name` from the search. */
+const pickUnit = async (server: EdgeServer, typed: string, name: string) => {
+  typeUnit(typed);
+  // The search is sent from the render its debounce schedules.
+  await server.requested(SearchUnitsDocument);
+  await server.answered(SearchUnitsDocument);
+  fireEvent.press(screen.getByText(name));
+};
+
 // Confirming adopts a typed unit, then checks the form: both asynchronously.
 const confirm = () =>
   userEvent.setup().press(screen.getByLabelText(t('correctWeight.correct')));
@@ -171,8 +160,8 @@ describe('CorrectPackageSizeModal', () => {
       }),
     );
 
-    fireEvent.press(screen.getByTestId('pick-lb'));
-    fireEvent.changeText(screen.getByTestId('size'), '5');
+    await pickUnit(server, 'lb', 'pound');
+    typeSize('5');
     giveReason('Label misread');
     await confirm();
     await server.receives(CorrectPantryItemPackageSizeDocument);
@@ -184,8 +173,8 @@ describe('CorrectPackageSizeModal', () => {
   it('defines what the stack is used by with a count, with no reason to give', async () => {
     const server = open();
 
-    fireEvent.press(screen.getByTestId('pick-can'));
-    fireEvent.changeText(screen.getByTestId('size'), '10');
+    await pickUnit(server, 'can', 'can');
+    typeSize('10');
     expect(screen.queryByPlaceholderText(REASON())).toBeNull();
     await confirm();
     await server.receives(UpdatePantryItemDocument);
@@ -206,8 +195,8 @@ describe('CorrectPackageSizeModal', () => {
   it('still asks why when correcting the count a stack already has', async () => {
     const server = open(new EdgeServer(), 'can');
 
-    fireEvent.press(screen.getByTestId('pick-can'));
-    fireEvent.changeText(screen.getByTestId('size'), '12');
+    await pickUnit(server, 'can', 'can');
+    typeSize('12');
     await confirm();
 
     expect(sent(server)).toEqual([]);
@@ -230,8 +219,8 @@ describe('CorrectPackageSizeModal', () => {
     it('sends the unit the text names, never the size’s earlier one', async () => {
       const server = open();
 
-      fireEvent.changeText(screen.getByTestId('unit'), 'oz');
-      fireEvent.changeText(screen.getByTestId('size'), '3');
+      typeUnit('oz');
+      typeSize('3');
       giveReason('Label misread');
       await confirm();
       await server.receives(CorrectPantryItemPackageSizeDocument);
@@ -243,8 +232,8 @@ describe('CorrectPackageSizeModal', () => {
       useStore.setState({ isOnline: false });
       const server = open();
 
-      fireEvent.changeText(screen.getByTestId('unit'), 'flurb');
-      fireEvent.changeText(screen.getByTestId('size'), '3');
+      typeUnit('flurb');
+      typeSize('3');
       giveReason('Label misread');
       await confirm();
 
@@ -265,8 +254,8 @@ describe('CorrectPackageSizeModal', () => {
       }),
     );
 
-    fireEvent.press(screen.getByTestId('pick-lb'));
-    fireEvent.changeText(screen.getByTestId('size'), '3');
+    await pickUnit(server, 'lb', 'pound');
+    typeSize('3');
     giveReason('Label misread');
     await confirm();
     await server.answered(CorrectPantryItemPackageSizeDocument);

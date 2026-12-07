@@ -867,11 +867,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/modals/__tests__/CorrectPackageSizeModal.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/restockFormConfig.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
