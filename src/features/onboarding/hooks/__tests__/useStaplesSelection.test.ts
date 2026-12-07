@@ -1,16 +1,20 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  DietaryAlertState,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { useStore } from '#store';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import {
+  CreatePantryItemDocument,
+  DeletePantryItemDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import {
   initialOnboardingProgress,
   useOnboardingProgressStore,
@@ -18,73 +22,77 @@ import {
 import { GetOnboardingItemsDocument } from '../useOnboardingItems.generated';
 import { useStaplesSelection } from '../useStaplesSelection';
 
-const mockAddItem = jest.fn();
-const mockRemoveItem = jest.fn();
-/** The pantry's rows by catalog id. */
-let mockHeld = new Map<string, string>();
-jest.mock('#features/pantry/hooks/usePantryItemSelection', () => ({
-  usePantryItemSelection: () => ({
-    existingItemMap: mockHeld,
-    existingCatalogIds: new Set(mockHeld.keys()),
-    loading: false,
-    hasLoaded: true,
-    state: 'ready',
-    refetch: jest.fn(),
-    addItem: mockAddItem,
-    removeItem: mockRemoveItem,
-  }),
-}));
+// The viewer's membership of `home-1`, and Sam's, as `aHome` names them.
+const MINE = 'member-home-1';
+const SAMS = 'member-home-1-user-2';
 
-const own = (state: DietaryAlertState) => ({
-  state,
-  membership: { id: 'm-me' },
-});
-const anothers = {
-  state: DietaryAlertState.Contains,
-  membership: { id: 'm-sam' },
-};
+type AlertState = 'CONTAINS' | 'MAY_CONTAIN';
 
 const staple = (
   id: string,
   name: string,
   storageState: StorageState,
-  dietaryAlerts: ReturnType<typeof own>[] = [],
-) => ({ id, name, storageState, imageUrl: null, dietaryAlerts });
+  alerts: [AlertState, string][] = [],
+) => ({
+  id,
+  name,
+  storageState,
+  imageUrl: null,
+  dietaryAlerts: alerts.map(([state, membershipId]) => ({
+    state,
+    membership: { id: membershipId },
+  })),
+});
 
 const STAPLES = [
-  staple('milk', 'Milk', StorageState.Refrigerated),
-  staple('peas', 'Peas', StorageState.Frozen),
-  staple('rice', 'Rice', StorageState.None),
+  staple('milk', 'Milk', 'REFRIGERATED'),
+  staple('peas', 'Peas', 'FROZEN'),
+  staple('rice', 'Rice', 'NONE'),
   // A diet's clash arrives as MAY_CONTAIN on a meat department.
-  staple('bacon', 'Bacon', StorageState.Refrigerated, [
-    own(DietaryAlertState.MayContain),
-  ]),
-  staple('peanuts', 'Peanuts', StorageState.Ambient, [
-    own(DietaryAlertState.Contains),
-  ]),
+  staple('bacon', 'Bacon', 'REFRIGERATED', [['MAY_CONTAIN', MINE]]),
+  staple('peanuts', 'Peanuts', 'AMBIENT', [['CONTAINS', MINE]]),
   // Only another member's restriction: still the user's to keep.
-  staple('shrimp', 'Shrimp', StorageState.Frozen, [anothers]),
+  staple('shrimp', 'Shrimp', 'FROZEN', [['CONTAINS', SAMS]]),
 ];
 
-async function renderStaples() {
-  const staples = recordMock(GetOnboardingItemsDocument, {
-    data: {
+/** A server offering the staples, and taking each pantry write as queued. */
+const offering = () =>
+  new EdgeServer()
+    .answers(GetOnboardingItemsDocument, {
       items: {
         edges: STAPLES.map((node, index) => ({ cursor: `c${index}`, node })),
         pageInfo: { hasNextPage: false, endCursor: null },
       },
-    },
+    })
+    .answers(CreatePantryItemDocument, { createPantryItem: null })
+    .answers(DeletePantryItemDocument, { deletePantryItem: null });
+
+/** The step over a pantry holding `held`, once the staples have answered. */
+async function staplesOver(
+  server: EdgeServer,
+  held: readonly PantryItemSeed[] = [],
+) {
+  const rendered = renderHookOnDevice(() => useStaplesSelection(), {
+    seed: [
+      anAccount({ id: 'user-1' }),
+      aHome({
+        id: 'home-1',
+        pantries: ['p1'],
+        members: [{ userId: 'user-2', name: 'Sam' }],
+      }),
+      aPantry({ id: 'p1', homeId: 'home-1', selected: true, items: held }),
+    ],
+    link: server.link,
   });
-  const log = operationLog();
-  const rendered = renderHookWithApollo(() => useStaplesSelection(), {
-    operationMocks: [staples.mock],
-    links: [log.link],
-  });
-  await act(async () => {
-    await log.answered(GetOnboardingItemsDocument);
-  });
-  return { ...rendered, staples };
+  await server.answered(GetOnboardingItemsDocument);
+  return rendered.result;
 }
+
+const save = async (result: Awaited<ReturnType<typeof staplesOver>>) => {
+  await act(async () => {
+    await result.current.save();
+  });
+};
 
 const namesIn = (
   groups: ReturnType<typeof useStaplesSelection>['groups'],
@@ -93,75 +101,44 @@ const namesIn = (
   groups.find(group => group.state === state)?.items.map(item => item.name) ??
   [];
 
-holdListsInReplica();
+/** Each created stack's catalog item and storage, as the server received them. */
+const created = (server: EdgeServer) =>
+  server.requestsFor(CreatePantryItemDocument).map(({ input }) => input);
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  holdHomes([
-    {
-      id: 'home-1',
-      name: 'Home',
-      membershipId: 'm-me',
-      members: [{ id: 'm-sam', userId: 'user-2', displayName: 'Sam' }],
-    },
-  ]);
-  mockHeld = new Map();
-  mockAddItem.mockResolvedValue({ status: 'added' });
-  mockRemoveItem.mockResolvedValue(true);
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'nora@example.com',
-      emailVerified: false,
-      onBoarded: false,
-    },
-    selectedHomeId: 'home-1',
-    selectedPantryId: 'p1',
-  });
 });
-
-afterEach(() => useStore.setState({ user: null }));
 
 describe('useStaplesSelection', () => {
   it('asks for curated foods only, grouped fridge, freezer and pantry', async () => {
-    const { result, staples } = await renderStaples();
+    const server = offering();
+    const result = await staplesOver(server);
 
-    const [fired] = staples.fired;
-    // The curated path applies only these; any other filter is refused.
-    expect(Object.keys(fired?.filters ?? {}).sort()).toEqual([
-      'curation',
-      'level',
-      'types',
+    // The curated path applies only these filters; any other is refused.
+    expect(server.requestsFor(GetOnboardingItemsDocument)).toEqual([
+      {
+        homeId: 'home-1',
+        first: 50,
+        filters: {
+          curation: { showInOnboarding: true },
+          level: 'CONCEPT',
+          types: ['FOOD', 'FOUNDATION'],
+        },
+      },
     ]);
-    expect(fired?.homeId).toBe('home-1');
     expect(result.current.state).toBe('ready');
-    expect(namesIn(result.current.groups, StorageState.Refrigerated)).toEqual([
-      'Milk',
-    ]);
-    expect(namesIn(result.current.groups, StorageState.Frozen)).toEqual([
+    expect(namesIn(result.current.groups, 'REFRIGERATED')).toEqual(['Milk']);
+    expect(namesIn(result.current.groups, 'FROZEN')).toEqual([
       'Peas',
       'Shrimp',
     ]);
     // A food kept anywhere else is the pantry's.
-    expect(namesIn(result.current.groups, StorageState.Ambient)).toEqual([
-      'Rice',
-    ]);
+    expect(namesIn(result.current.groups, 'AMBIENT')).toEqual(['Rice']);
   });
 
-  it("leaves out a food on any alert for the user's own answers", async () => {
-    const { result } = await renderStaples();
-
-    const offered = result.current.groups.flatMap(group =>
-      group.items.map(item => item.name),
-    );
-    expect(offered).not.toContain('Bacon');
-    expect(offered).not.toContain('Peanuts');
-    expect(offered).toContain('Shrimp');
-  });
-
-  it('adds each pick where it is kept, with no unit, and counts it', async () => {
-    const { result } = await renderStaples();
+  it('adds each pick where it is kept, one in no unit, and counts it', async () => {
+    const server = offering();
+    const result = await staplesOver(server);
     act(() => {
       result.current.toggle('milk');
       result.current.toggle('peas');
@@ -169,65 +146,74 @@ describe('useStaplesSelection', () => {
     expect(result.current.hasChanges).toBe(true);
     expect(result.current.isFirstVisit).toBe(true);
 
-    await act(async () => {
-      await result.current.save();
-    });
+    await save(result);
 
-    expect(mockAddItem).toHaveBeenCalledTimes(2);
-    for (const [, input] of mockAddItem.mock.calls) {
-      // One, in no unit: the server picks the unit the food is tracked in.
-      expect(input.amount).toEqual({ measured: { quantity: 1 } });
-    }
-    expect(
-      mockAddItem.mock.calls.map(([, input]) => input.storage.storageState),
-    ).toEqual([StorageState.Refrigerated, StorageState.Frozen]);
+    expect(created(server)).toEqual([
+      expect.objectContaining({
+        pantryId: 'p1',
+        item: { id: 'milk' },
+        amount: { measured: { quantity: 1 } },
+        storage: { storageState: 'REFRIGERATED', condition: 'GOOD' },
+      }),
+      expect.objectContaining({
+        item: { id: 'peas' },
+        storage: { storageState: 'FROZEN', condition: 'GOOD' },
+      }),
+    ]);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(2);
   });
 
   it('never counts a refused add', async () => {
-    mockAddItem.mockResolvedValue({ status: 'rejected' });
-    const { result } = await renderStaples();
+    const server = offering().answers(CreatePantryItemDocument, {
+      createPantryItem: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        issues: [],
+      },
+    });
+    const result = await staplesOver(server);
     act(() => result.current.toggle('milk'));
 
-    await act(async () => {
-      await result.current.save();
-    });
+    await save(result);
 
+    expect(created(server)).toHaveLength(1);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(0);
   });
 
   it("never takes out what it does not offer: a receipt's items, a food left out", async () => {
-    mockHeld = new Map([
-      ['milk', 'row-milk'],
-      ['receipt-steak', 'row-steak'],
-      ['peanuts', 'row-peanuts'],
+    const server = offering();
+    const result = await staplesOver(server, [
+      aPantryItem({ id: 'row-milk', item: { id: 'milk' } }),
+      aPantryItem({ id: 'row-steak', item: { id: 'receipt-steak' } }),
+      aPantryItem({ id: 'row-peanuts', item: { id: 'peanuts' } }),
     ]);
-    const { result } = await renderStaples();
     expect(result.current.hasChanges).toBe(false);
 
     act(() => result.current.toggle('peas'));
-    await act(async () => {
-      await result.current.save();
-    });
+    await save(result);
 
-    expect(mockRemoveItem).not.toHaveBeenCalled();
-    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([]);
+    expect(created(server)).toEqual([
+      expect.objectContaining({ item: { id: 'peas' } }),
+    ]);
   });
 
   it('starts with what the pantry holds, and takes out one unpicked', async () => {
-    mockHeld = new Map([['milk', 'row-milk']]);
     useOnboardingProgressStore.setState({ stapleItems: 3 });
-    const { result } = await renderStaples();
+    const server = offering();
+    const result = await staplesOver(server, [
+      aPantryItem({ id: 'row-milk', item: { id: 'milk' } }),
+    ]);
     expect(result.current.selectedCount).toBe(1);
     expect(result.current.hasChanges).toBe(false);
 
     act(() => result.current.toggle('milk'));
-    await act(async () => {
-      await result.current.save();
-    });
+    await save(result);
 
-    expect(mockRemoveItem).toHaveBeenCalledWith('row-milk');
-    expect(mockAddItem).not.toHaveBeenCalled();
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: { id: 'row-milk' } },
+    ]);
+    expect(created(server)).toEqual([]);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(2);
   });
 });

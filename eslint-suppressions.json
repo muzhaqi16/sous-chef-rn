@@ -1610,11 +1610,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/components/StaplesPicker.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/components/__tests__/OnboardingReceiptExits.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -1645,22 +1640,9 @@
       "count": 5
     }
   },
-  "src/features/onboarding/hooks/__tests__/useStaplesSelection.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/hooks/useDietaryIntake.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/onboarding/hooks/useOnboardingItems.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
@@ -1671,11 +1653,6 @@
   "src/features/onboarding/hooks/useOnboardingSummary.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/onboarding/hooks/useStaplesSelection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/onboarding/screens/DietaryStepScreen.tsx": {
