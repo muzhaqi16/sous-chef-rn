@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
@@ -17,7 +18,6 @@ import {
   aStorageLocation,
   type StorageLocationSeed,
 } from '#/test-utils/builders/storageLocation';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { kitTestIDs } from '#components/testIDs';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
 import {
@@ -62,12 +62,15 @@ function openLocations({
   homeHeld = true,
   stacked = 0,
   server = new EdgeServer(),
+  feed = false,
 }: {
   held?: readonly StorageLocationSeed[];
   /** Whether the feed has read the home. */
   homeHeld?: boolean;
   stacked?: number;
   server?: EdgeServer;
+  /** Whether the person's change feed runs. */
+  feed?: boolean;
 } = {}) {
   renderOnDevice(
     <StorageLocationsScreen route={{ params: { homeId: HOME_ID } }} />,
@@ -91,6 +94,7 @@ function openLocations({
           : []),
       ],
       link: server.link,
+      feed,
     },
   );
   return server;
@@ -157,15 +161,16 @@ describe('the storage locations', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('ask the feed for what changed on a pull', () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
-    openLocations();
+  it('ask the feed for what changed on a pull', async () => {
+    const server = openLocations({ feed: true });
+    await reachRead(server);
 
     act(() => {
       screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
     });
+    await reachRead(server, 2);
 
-    expect(catchUp).toHaveBeenCalled();
+    expect(reachReads(server)).toHaveLength(2);
   });
 
   it('nest sub-locations in the tree view', async () => {
