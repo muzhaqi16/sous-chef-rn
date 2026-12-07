@@ -81,12 +81,14 @@ describe('usePantryAnalytics', () => {
     );
     await settled(server);
 
+    server.holds(GetPantryUsageAnalyticsDocument);
     visited = 'p1';
     rerender(undefined);
+    await server.receives(GetPantryUsageAnalyticsDocument, 2);
 
     expect(result.current.next.usageData?.totalUsageCount).toBe(42);
     expect(loading(result.current.next)).toBe(false);
-    await settled(server, 2);
+    await server.release(GetPantryUsageAnalyticsDocument);
   });
 
   it.each([undefined, '', '   '])(

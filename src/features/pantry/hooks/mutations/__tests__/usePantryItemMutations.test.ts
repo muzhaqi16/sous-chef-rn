@@ -1,140 +1,92 @@
-'use no memo';
-
 import { act } from '@testing-library/react-native';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { alertService } from '#services/alertService';
 import { usePantryItemMutations } from '../usePantryItemMutations';
-
-jest.mock('#services/errorService');
-
-jest.mock('#utils/generateId', () => ({
-  generateId: () => 'mock-id',
-}));
-
-const defaultOptions = {
-  pantryId: 'pantry-1',
-  refetch: jest.fn().mockResolvedValue(undefined),
-};
-
-holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-function deleteMock() {
-  return recordMock(DeletePantryItemDocument, {
-    data: {
-      deletePantryItem: {
-        __typename: 'DeletePantryItemPayload',
-        pantryItem: { __typename: 'PantryItem', id: 'item-1' },
-      },
+/** Two stacks in the pantry, the ids the device shows, and the removal. */
+const removalOver = (server: EdgeServer, pantryId?: string) =>
+  renderHookOnDevice(
+    () => ({
+      shown: usePantryItemsIn('pantry-1')?.map(({ id }) => id),
+      write: usePantryItemMutations({ pantryId }),
+    }),
+    {
+      seed: [
+        aPantry({
+          id: 'pantry-1',
+          items: [aPantryItem({ id: 'item-1' }), aPantryItem({ id: 'item-2' })],
+        }),
+      ],
+      link: server.link,
     },
-  });
-}
+  );
 
-function convergedDeleteMock() {
-  return recordMock(DeletePantryItemDocument, {
-    data: {
-      deletePantryItem: {
-        __typename: 'DeletePantryItemPayload',
-        converged: true,
-      },
-    },
+const remove = async (result: ReturnType<typeof removalOver>['result']) => {
+  let gone: boolean | undefined;
+  await act(async () => {
+    gone = await result.current.write.removeItem('item-1');
   });
-}
+  return gone;
+};
 
 describe('usePantryItemMutations', () => {
-  it('removeItem does nothing when pantryId is undefined', async () => {
-    const m = deleteMock();
-    const { result } = renderHookWithApollo(
-      () =>
-        usePantryItemMutations({
-          ...defaultOptions,
-          pantryId: undefined,
-        }),
-      { operationMocks: [m.mock] },
-    );
+  it('asks nothing with no pantry', async () => {
+    const server = new EdgeServer();
+    const { result } = removalOver(server);
 
-    await act(async () => {
-      await result.current.removeItem('item-1');
-    });
+    expect(await remove(result)).toBe(false);
 
-    expect(m.fired).toEqual([]);
+    expect(server.received).toEqual([]);
+    expect(result.current.shown).toEqual(['item-1', 'item-2']);
   });
 
-  it('removeItem treats an item already gone as removed, not as a failure', async () => {
-    // Another member deleted it first: the outcome asked for is the outcome
-    // that exists, so there is nothing to restore and nothing to report.
-    const { alertService } = require('#services/alertService');
-    const gone = recordMock(DeletePantryItemDocument, {
-      data: {
-        deletePantryItem: {
-          __typename: 'NotFoundError',
-          code: ErrorCode.NotFound,
-        },
-      },
+  // Another member removing it first leaves the outcome asked for.
+  it.each([
+    ['removed', { pantryItem: { id: 'item-1' } }],
+    ['already gone on another device', { converged: true }],
+  ])('takes the stack away once it is %s', async (_, payload) => {
+    const server = new EdgeServer().answers(DeletePantryItemDocument, {
+      deletePantryItem: { __typename: 'DeletePantryItemPayload', ...payload },
     });
+    const { result } = removalOver(server, 'pantry-1');
 
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [gone.mock] },
-    );
+    expect(await remove(result)).toBe(true);
 
-    let removed: boolean | undefined;
-    await act(async () => {
-      removed = await result.current.removeItem('item-1');
-    });
-
-    expect(removed).toBe(true);
+    expect(result.current.shown).toEqual(['item-2']);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'item-1' }) },
+    ]);
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(defaultOptions.refetch).not.toHaveBeenCalled();
   });
 
-  it('removeItem treats a converged delete as removed, with nothing to restore', async () => {
-    const { alertService } = require('#services/alertService');
-    landPantry({
-      id: 'pantry-1',
-      items: [{ id: 'item-1' }, { id: 'item-2' }],
+  it('counts a stack the server no longer has as removed, saying nothing', async () => {
+    const server = new EdgeServer().answers(DeletePantryItemDocument, {
+      deletePantryItem: { __typename: 'NotFoundError', code: 'NOT_FOUND' },
     });
-    const m = convergedDeleteMock();
+    const { result } = removalOver(server, 'pantry-1');
 
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock] },
-    );
+    expect(await remove(result)).toBe(true);
 
-    let removed: boolean | undefined;
-    await act(async () => {
-      removed = await result.current.removeItem('item-1');
-    });
-
-    expect(removed).toBe(true);
-    expect(heldStacks('pantry-1').map(stack => stack.id)).toEqual(['item-2']);
+    expect(result.current.shown).toEqual(['item-2']);
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(defaultOptions.refetch).not.toHaveBeenCalled();
   });
 
-  it('removeItem leaves the other stacks alone when the row is already gone', async () => {
-    // Another device took the row before the user's delete.
-    landPantry({ id: 'pantry-1', items: [{ id: 'item-2' }] });
-    const m = convergedDeleteMock();
-
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock] },
-    );
-
-    await act(async () => {
-      await result.current.removeItem('item-1');
+  it('says the removal failed when the server refuses it', async () => {
+    const server = new EdgeServer().answers(DeletePantryItemDocument, {
+      deletePantryItem: { __typename: 'ForbiddenError', code: 'FORBIDDEN' },
     });
+    const { result } = removalOver(server, 'pantry-1');
 
-    expect(heldStacks('pantry-1').map(stack => stack.id)).toEqual(['item-2']);
+    expect(await remove(result)).toBe(false);
   });
 });

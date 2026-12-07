@@ -1,81 +1,79 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { StockToConfirmDocument } from '../../hooks/useStockCheck.generated';
 import { useStockCheckEntryStore } from '../../store/stockCheckEntryStore';
 import { useStockCheckEntry } from '../useStockCheckEntry';
 
-let mockToday = '2026-11-29';
-jest.mock('#hooks/app/useToday', () => ({ useToday: () => mockToday }));
-jest.mock('#hooks/settings/useFeatureFlag', () => {
-  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
-  return {
-    useFeatureFlag: (flag: string) =>
-      flag === 'pantryTrackingFoundation' || actual.useFeatureFlag(flag),
-  };
-});
-jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
-  useCurrentPantry: () => ({ pantry: { id: 'P1', name: 'Kitchen' } }),
-}));
-
-holdListsInReplica();
-
-const renderEntry = async () => {
-  const stacks = ['milk', 'eggs'];
-  landListSeed(
-    stacks.map(id => ({
-      __typename: 'PantryItem',
-      id,
-      pantryId: 'P1',
-      itemName: id,
-    })),
-  );
-  const inDoubt = recordMock(StockToConfirmDocument, {
-    data: {
-      pantry: { id: 'P1', stockToConfirm: stacks.map(id => ({ id })) },
-    },
+/** A server that holds two of the pantry's stacks in doubt. */
+const inDoubt = () =>
+  new EdgeServer().answers(StockToConfirmDocument, {
+    pantry: { id: 'P1', stockToConfirm: [{ id: 'milk' }, { id: 'eggs' }] },
   });
-  const view = renderHookWithApollo(() => useStockCheckEntry(), {
-    operationMocks: [inDoubt.mock],
+
+/** The entry over the home's one pantry, its two stacks held. */
+const renderEntry = async (server: EdgeServer, stockChecks = true) => {
+  const view = renderHookOnDevice(() => useStockCheckEntry(), {
+    seed: [
+      anAccount({ id: 'user-1' }),
+      aHome({ id: 'home-1', pantries: ['P1'] }),
+      aPantry({
+        id: 'P1',
+        homeId: 'home-1',
+        selected: true,
+        items: [aPantryItem({ id: 'milk' }), aPantryItem({ id: 'eggs' })],
+      }),
+    ],
+    link: server.link,
+    buildFlags: { pantryTrackingFoundation: stockChecks },
   });
-  await drainTimers();
+  if (stockChecks) await server.answered(StockToConfirmDocument);
   return view;
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  mockToday = '2026-11-29';
   useStockCheckEntryStore.setState({ putAwayOn: null });
 });
-afterEach(() => jest.useRealTimers());
 
-it('offers the stacks in doubt until a round is saved, then not until the next day', async () => {
-  const { result, rerender } = await renderEntry();
+it('offers the stacks in doubt until a round is saved, then not for the day', async () => {
+  const { result } = await renderEntry(inDoubt());
   expect(result.current.count).toBe(2);
 
   act(() => {
     result.current.sheet?.onSaved();
   });
-  await drainTimers();
-  expect(result.current.count).toBe(0);
 
-  mockToday = '2026-11-30';
-  rerender({});
-  await drainTimers();
-  expect(result.current.count).toBe(2);
+  expect(result.current.count).toBe(0);
 });
 
 it('puts the entry away for the day on Not now', async () => {
-  const { result } = await renderEntry();
+  const { result } = await renderEntry(inDoubt());
 
   act(() => {
     result.current.notNow();
   });
-  await drainTimers();
+
   expect(result.current.count).toBe(0);
+});
+
+it('offers them again on a later day', async () => {
+  useStockCheckEntryStore.setState({ putAwayOn: '2020-01-01' });
+
+  const { result } = await renderEntry(inDoubt());
+
+  expect(result.current.count).toBe(2);
+});
+
+it('offers nothing, and asks nothing, with stock checks off', async () => {
+  const server = inDoubt();
+  const { result } = await renderEntry(server, false);
+
+  expect(result.current.count).toBe(0);
+  expect(result.current.sheet).toBeNull();
+  expect(server.requestsFor(StockToConfirmDocument)).toEqual([]);
 });

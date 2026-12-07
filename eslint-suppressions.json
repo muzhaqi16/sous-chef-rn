@@ -1659,14 +1659,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/components/__tests__/useStockCheckEntry.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/components/analyticsTabs/UsageTab.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1753,11 +1745,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/usePantryItemSubmission.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/hooks/__tests__/usePantryQuery.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -1766,22 +1753,12 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/__tests__/usePantryRestock.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
   "src/features/pantry/hooks/__tests__/useStockCheck.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/hooks/mutations/__tests__/usePantryItemMutations.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/pantry/hooks/mutations/useAddToPantry.ts": {

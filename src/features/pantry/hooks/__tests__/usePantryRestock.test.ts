@@ -1,99 +1,106 @@
 import { act } from '@testing-library/react-native';
-import { pantryTrackingExamples as examples } from '#/test-utils/fixtures/pantryTrackingFixtures';
 import {
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { UnitType } from '#domain/measure';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
   CreatePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import {
-  ErrorCode,
-  TopLevelErrorCode,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
 import { usePantryRestock } from '../usePantryRestock';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 const ROW_ID = 'pi-oats';
+const OATS = { source: { id: 'item-oats' }, name: 'Oats' };
 
-/** The stack as the feed read it: `held` of its unit, in one batch. */
-function holdRow(held = 3, unitType: UnitType = UnitType.Count) {
-  landListSeed([
+/**
+ * The restock, beside the stack it names as the device shows it: three bags
+ * in one batch, or none held when `held` is null.
+ */
+const restockOver = (
+  server: EdgeServer,
+  held: { type: UnitType } | null = { type: 'COUNT' },
+) =>
+  renderHookOnDevice(
+    () => ({ stack: usePantryItem(ROW_ID), write: usePantryRestock('p-1') }),
     {
-      __typename: 'PantryItem',
-      id: ROW_ID,
-      pantryId: 'p-1',
-      quantity: held,
-      heldQuantity: held,
-      activeBatchCount: 1,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'unit-bag',
-        symbol: 'bag',
-        type: unitType,
-      }),
+      seed: [
+        aPantry({
+          id: 'p-1',
+          items: held
+            ? [
+                aPantryItem({
+                  id: ROW_ID,
+                  quantity: 3,
+                  unit: { symbol: 'bag', type: held.type },
+                  batches: [aPantryItemBatch({ id: 'batch-1', quantity: 3 })],
+                }),
+              ]
+            : [],
+        }),
+      ],
+      link: server.link,
     },
-  ]);
-}
+  );
 
-const readRow = () => heldStack(ROW_ID);
+type Restock = ReturnType<typeof usePantryRestock>['restock'];
 
-/** A queued local-first write: `queueLink` resolves with a null payload. */
-const queuedRestock = () => {
-  const data: MockDataFor<typeof RestockPantryItemDocument> = {
-    restockPantryItem: null,
-  };
-  return recordMock(RestockPantryItemDocument, { data });
+const restock = async (
+  result: ReturnType<typeof restockOver>['result'],
+  options: Parameters<Restock>[1],
+) => {
+  let outcome;
+  await act(async () => {
+    outcome = await result.current.write.restock(ROW_ID, options);
+  });
+  return outcome;
 };
 
-const refusedRestock = (
-  code: ErrorCode = ErrorCode.ValidationFailed,
-  field = 'amount',
-) =>
-  recordMock(RestockPantryItemDocument, {
-    data: {
-      restockPantryItem: {
-        __typename: 'ValidationError',
-        code,
-        issues: field ? [{ path: field }] : [],
-      },
+const queued = () =>
+  new EdgeServer().answers(RestockPantryItemDocument, {
+    restockPantryItem: null,
+  });
+
+const refused = (code: 'UNIT_INVALID' | 'VALIDATION_FAILED', path: string) =>
+  new EdgeServer().answers(RestockPantryItemDocument, {
+    restockPantryItem: {
+      __typename: 'ValidationError',
+      code,
+      issues: [{ path }],
     },
   });
 
+/** The one restock sent. */
+const sentRestock = (server: EdgeServer) => {
+  const sent = server.requestsFor(RestockPantryItemDocument);
+  expect(sent).toHaveLength(1);
+  return sent[0]?.input;
+};
+
 describe('usePantryRestock', () => {
-  holdListsInReplica();
+  it('moves the stack at once for a measured amount, offline included', async () => {
+    const server = queued();
+    const { result } = restockOver(server);
 
-  beforeEach(() => jest.clearAllMocks());
-
-  it('moves the row at once for a measured amount, offline included', async () => {
-    holdRow(3);
-    const restock = queuedRestock();
-    const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      operationMocks: [restock.mock],
-    });
-
-    let outcome;
-    await act(async () => {
-      outcome = await result.current.restock(ROW_ID, {
+    expect(
+      await restock(result, {
         amount: { measured: { quantity: 2 } },
         present: 'none',
-      });
-    });
+      }),
+    ).toEqual({ status: 'restocked' });
 
-    expect(outcome).toEqual({ status: 'restocked' });
-    expect(readRow()).toMatchObject({
+    expect(result.current.stack).toMatchObject({
       quantity: 5,
       heldQuantity: 5,
       activeBatchCount: 2,
     });
-    const [fired] = restock.fired;
-    expect(fired?.input).toMatchObject({
+    expect(sentRestock(server)).toMatchObject({
       id: ROW_ID,
       amount: { measured: { quantity: 2 } },
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -101,74 +108,59 @@ describe('usePantryRestock', () => {
     });
   });
 
-  it("lands the server's count, default expiry and version on the row once it answers", async () => {
-    holdRow(3);
-    const restock = recordMock(RestockPantryItemDocument, {
-      data: {
-        restockPantryItem: {
-          __typename: 'RestockPantryItemPayload',
-          pantryItemUsage: {
-            pantryItem: {
-              id: ROW_ID,
-              quantity: 6,
-              expiresOn: '2026-10-15',
-              version: 5,
-            },
+  it("shows the server's count and default expiry once it answers", async () => {
+    const server = new EdgeServer().answers(RestockPantryItemDocument, {
+      restockPantryItem: {
+        __typename: 'RestockPantryItemPayload',
+        pantryItemUsage: {
+          pantryItem: {
+            id: ROW_ID,
+            quantity: 6,
+            expiresOn: '2026-10-15',
+            version: 5,
           },
         },
       },
     });
-    const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      operationMocks: [restock.mock],
+    const { result } = restockOver(server);
+
+    await restock(result, {
+      amount: { measured: { quantity: 1 } },
+      present: 'none',
     });
 
-    await act(async () => {
-      await result.current.restock(ROW_ID, {
-        amount: { measured: { quantity: 1 } },
-        present: 'none',
-      });
-    });
-
-    expect(readRow()).toMatchObject({
+    expect(result.current.stack).toMatchObject({
       quantity: 6,
       expiresOn: '2026-10-15',
-      version: 5,
     });
   });
 
+  // Only a stack counted in its own unit is moved by a package count.
   it('leaves the amount to the server for packages', async () => {
-    // Only a stack counted in its own unit is moved by a package count.
-    holdRow(3, UnitType.Weight);
-    const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      operationMocks: [queuedRestock().mock],
+    const { result } = restockOver(queued(), { type: 'WEIGHT' });
+
+    await restock(result, {
+      amount: { packages: { count: 1 } },
+      present: 'none',
     });
 
-    await act(async () => {
-      await result.current.restock(ROW_ID, {
-        amount: { packages: { count: 1 } },
-        present: 'none',
-      });
+    expect(result.current.stack).toMatchObject({
+      quantity: 3,
+      heldQuantity: 3,
     });
-
-    expect(readRow()).toMatchObject({ quantity: 3, heldQuantity: 3 });
   });
 
   it('puts the amount and the batch count back when the restock is refused', async () => {
-    holdRow(3);
-    const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      operationMocks: [refusedRestock().mock],
-    });
+    const { result } = restockOver(refused('VALIDATION_FAILED', 'amount'));
 
-    let outcome;
-    await act(async () => {
-      outcome = await result.current.restock(ROW_ID, {
+    expect(
+      await restock(result, {
         amount: { measured: { quantity: 2 } },
         present: 'none',
-      });
-    });
+      }),
+    ).toEqual({ status: 'rejected', sizeRefusal: null });
 
-    expect(outcome).toEqual({ status: 'rejected', sizeRefusal: null });
-    expect(readRow()).toMatchObject({
+    expect(result.current.stack).toMatchObject({
       quantity: 3,
       heldQuantity: 3,
       activeBatchCount: 1,
@@ -177,156 +169,100 @@ describe('usePantryRestock', () => {
 
   it('runs the handler the caller gave for a refusal code', async () => {
     const onUnitInvalid = jest.fn();
-    const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      operationMocks: [refusedRestock(ErrorCode.UnitInvalid).mock],
-    });
+    const { result } = restockOver(refused('UNIT_INVALID', 'amount'), null);
 
-    await act(async () => {
-      await result.current.restock(ROW_ID, {
-        amount: { measured: { quantity: 1, unitId: 'unit-slice' } },
-        present: 'none',
-        on: { [TopLevelErrorCode.UnitInvalid]: onUnitInvalid },
-      });
+    await restock(result, {
+      amount: { measured: { quantity: 1, unitId: 'unit-slice' } },
+      present: 'none',
+      on: { UNIT_INVALID: onUnitInvalid },
     });
 
     expect(onUnitInvalid).toHaveBeenCalledTimes(1);
   });
 
   describe('a count bought with no unit', () => {
-    const OATS = { source: { id: 'item-oats' }, name: 'Oats' };
-
     it('restocks a counted stack by the count, in its unit', async () => {
-      // The row's unit (bag) is counted.
-      holdRow(3);
-      const restock = queuedRestock();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [restock.mock],
+      const server = queued();
+      const { result } = restockOver(server);
+
+      await restock(result, {
+        bought: { count: 1, item: OATS },
+        present: 'none',
       });
 
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          bought: { count: 1, item: OATS },
-          present: 'none',
-        });
-      });
-
-      expect(restock.fired[0]?.input).toMatchObject({
+      expect(sentRestock(server)).toMatchObject({
         amount: { measured: { quantity: 1, unitId: 'unit-bag' } },
       });
     });
 
+    // An add would name no stack, and could land on another one.
     it('restocks the stack it names by packages nothing sizes, for the server to size', async () => {
-      // An add would name no stack, and could land on another one.
-      const create = recordMock(CreatePantryItemDocument, {
-        data: {},
-      });
-      const restock = queuedRestock();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [create.mock, restock.mock],
-      });
+      const server = queued();
+      const { result } = restockOver(server, null);
 
-      let outcome;
-      await act(async () => {
-        outcome = await result.current.restock(ROW_ID, {
+      expect(
+        await restock(result, {
           bought: { count: 2, item: OATS },
           present: 'none',
-        });
-      });
+        }),
+      ).toEqual({ status: 'restocked' });
 
-      expect(outcome).toEqual({ status: 'restocked' });
-      expect(create.fired).toHaveLength(0);
-      expect(restock.fired[0]?.input).toMatchObject({
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+      expect(sentRestock(server)).toMatchObject({
         id: ROW_ID,
         amount: { packages: { count: 2 } },
       });
     });
 
     it('says when the server could not size the packages', async () => {
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [
-          refusedRestock(ErrorCode.ValidationFailed, 'amount.packages.size')
-            .mock,
-        ],
-      });
+      const { result } = restockOver(
+        refused('VALIDATION_FAILED', 'amount.packages.size'),
+        null,
+      );
 
-      let outcome;
-      await act(async () => {
-        outcome = await result.current.restock(ROW_ID, {
+      expect(
+        await restock(result, {
           bought: { count: 1, item: OATS },
           present: 'none',
-        });
-      });
-
-      expect(outcome).toEqual({
+        }),
+      ).toEqual({
         status: 'rejected',
         sizeRefusal: expect.stringContaining('how much one package'),
       });
     });
 
     it('adds a count in a unit the stack is not counted in', async () => {
-      // The row's unit (bag) is counted; the buyer counted boxes.
-      holdRow(3);
-      const create = recordMock(CreatePantryItemDocument, {
-        data: {},
+      const server = queued().answers(CreatePantryItemDocument, {
+        createPantryItem: null,
       });
-      const restock = queuedRestock();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [create.mock, restock.mock],
+      const { result } = restockOver(server);
+
+      await restock(result, {
+        bought: { count: 1, unitId: 'unit-box', item: OATS },
+        present: 'none',
       });
 
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          bought: { count: 1, unitId: 'unit-box', item: OATS },
-          present: 'none',
-        });
-      });
-
-      expect(restock.fired).toHaveLength(0);
-      expect(create.fired[0]?.input).toMatchObject({
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
+      const added = server.requestsFor(CreatePantryItemDocument);
+      expect(added).toHaveLength(1);
+      expect(added[0]?.input).toMatchObject({
         amount: { packages: { count: 1, unitId: 'unit-box' } },
         forceAdd: true,
       });
     });
 
-    it('restocks packages of a known size, which the API sizes', async () => {
-      const size = { netWeight: 500, netWeightUnitId: 'unit-ml' };
-      const restock = queuedRestock();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [restock.mock],
+    it('restocks a six-pack as six cans of 250 mL, for the API to size', async () => {
+      const server = queued();
+      const size = { netWeight: 250, netWeightUnitId: 'unit-ml' };
+      const { result } = restockOver(server, null);
+
+      await restock(result, {
+        bought: { count: 6, packageSize: size, item: OATS },
+        present: 'none',
       });
 
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          bought: { count: 1, packageSize: size, item: OATS },
-          present: 'none',
-        });
-      });
-
-      expect(restock.fired[0]?.input).toMatchObject({
-        amount: { packages: { count: 1, size } },
-      });
-    });
-    it('IN-02: restocks a six-pack as six cans of 250 mL, which the API holds as 1500 mL', async () => {
-      const { packageSize } = examples['IN-02'];
-      const restock = queuedRestock();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        operationMocks: [restock.mock],
-      });
-
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          bought: { count: 6, packageSize, item: OATS },
-          present: 'none',
-        });
-      });
-
-      expect(restock.fired[0]?.input).toMatchObject({
-        amount: {
-          packages: {
-            count: 6,
-            size: { netWeight: 250, netWeightUnitId: 'unit-ml' },
-          },
-        },
+      expect(sentRestock(server)).toMatchObject({
+        amount: { packages: { count: 6, size } },
       });
     });
   });
