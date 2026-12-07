@@ -20,12 +20,14 @@ import { useUserId } from '#store/useAppStore';
 import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
 import { attachReplicaForSeeds } from '../listRowSeed';
-import { deviceClient, drainQueue } from './deviceClient';
+import { memoryLifecycle } from '../memoryPlatform';
+import { deviceClient, drainQueue, type ResyncHost } from './deviceClient';
 import {
   EdgeServer as PlainEdgeServer,
   type AnswerOf as EdgeAnswerOf,
 } from './edgeServer';
 import { answerHeldReach } from './feed';
+import { laysOut, measuresAt, type LaidOut } from './layout';
 import { seedDevice, type Seed } from './seed';
 
 /**
@@ -67,14 +69,36 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
   feed?: boolean;
   /**
    * The client's resync sources connect, as the host's core start connects
-   * them, over the app's links (`realLinks`). Opt-in.
+   * them, over the app's links (`realLinks`). In a file that runs real
+   * navigation (`jest.unmock('@react-navigation/native')`), whose navigator
+   * binds the app's `navigationRef`, a home tab it does not show waits until
+   * shown (`homeTabOnScreen`). Opt-in.
    */
   resync?: boolean;
+  /**
+   * The device's store opens at launch. False: the launch's first open fails,
+   * as on a device whose store will not open; trying again opens it
+   * (`deviceStore`). Over the app's links (`realLinks`).
+   */
+  storeOpens?: boolean;
+  /**
+   * Where the device lays out each view as it mounts (`onLayout`), and where
+   * it measures one. Unstated, it reports no layout and measures each at a
+   * row's rect.
+   */
+  layout?: LaidOut;
 }
 
 type DeviceSetup = Pick<
   DeviceOptions,
-  'seed' | 'link' | 'buildFlags' | 'realLinks' | 'feed' | 'resync'
+  | 'seed'
+  | 'link'
+  | 'buildFlags'
+  | 'realLinks'
+  | 'feed'
+  | 'resync'
+  | 'storeOpens'
+  | 'layout'
 >;
 
 // Only a test that stated flags resets them, so a test that mocks
@@ -204,6 +228,54 @@ function caughtUp(client: ApolloClient, query: ObservableQuery): Promise<void> {
 }
 
 /**
+ * The person comes back to the app: it moves to the background and to the
+ * foreground, as the app's lifecycle reports it to the resync, and to the
+ * core's lifecycle hook where the test mounts it (`useAppStateLifecycle`).
+ */
+export async function appForegrounded(): Promise<void> {
+  act(() => {
+    memoryLifecycle().moveTo('background');
+    memoryLifecycle().moveTo('active');
+  });
+  await settled();
+}
+
+/**
+ * Resolves once the device has found the API down (its breaker opened, as a
+ * server down with `health('down')` makes it), and what that changes has
+ * rendered.
+ */
+export async function apiFoundDown(): Promise<void> {
+  await act(() =>
+    withDeadline(
+      done => {
+        const check = () => {
+          if (useStore.getState().apiReachable === false) done();
+        };
+        check();
+        return useStore.subscribe(check);
+      },
+      () =>
+        `the device holds the API reachable: ${String(
+          useStore.getState().apiReachable,
+        )}`,
+    ),
+  );
+}
+
+/**
+ * The API, which the device had found down, answers again, as the breaker's
+ * probe reports it to the resync.
+ */
+export async function apiBecameReachable(): Promise<void> {
+  act(() => {
+    useStore.setState({ apiReachable: false });
+    useStore.setState({ apiReachable: true });
+  });
+  await settled();
+}
+
+/**
  * What the device does once the API can be reached again: its queue replays
  * what waits, and what the answers change renders.
  */
@@ -242,6 +314,22 @@ function bareClient(seed: readonly Seed[], link: ApolloLink): ApolloClient {
     link,
   });
 }
+
+// The host's, as its core start hands them over (`App.tsx`). Under
+// `jest.setup.js`'s navigation mock the ref follows no container, so every
+// query counts as shown. Loaded at first use.
+const resyncHost = (): ResyncHost | true => {
+  const { navigationRef } = jest.requireActual<
+    typeof import('#services/NavigationService')
+  >('#services/NavigationService');
+  if (!('addListener' in navigationRef)) return true;
+  return {
+    onNavigation: listener => navigationRef.addListener('state', listener),
+    scopeOnScreen: jest.requireActual<
+      typeof import('#navigation/homeTabOnScreen')
+    >('#navigation/homeTabOnScreen').homeTabOnScreen,
+  };
+};
 
 // Loaded at first use, so a suite whose device runs no feed never loads it.
 const changeFeed = {
@@ -286,15 +374,24 @@ function deviceWrapper({
   realLinks = false,
   feed = false,
   resync = false,
+  storeOpens = true,
+  layout,
 }: DeviceSetup) {
   rendered = true;
+  if (layout) laysOut(layout);
+  else measuresAt();
   if (buildFlags) {
     overrideBuildFlags(buildFlags);
     flagsStated = true;
   }
   const client =
-    realLinks || feed || resync
-      ? deviceClient({ seed, server: { link }, resync })
+    realLinks || feed || resync || !storeOpens
+      ? deviceClient({
+          seed,
+          server: { link },
+          resync: resync && resyncHost(),
+          storeOpens,
+        })
       : bareClient(seed, link);
   deviceClients.push(client);
   if (feed) prepareFeed(link);
@@ -320,12 +417,23 @@ export function renderOnDevice(
     realLinks,
     feed,
     resync,
+    storeOpens,
+    layout,
     ...options
   }: DeviceOptions = {},
 ) {
   return render(ui, {
     ...options,
-    wrapper: deviceWrapper({ seed, link, buildFlags, realLinks, feed, resync }),
+    wrapper: deviceWrapper({
+      seed,
+      link,
+      buildFlags,
+      realLinks,
+      feed,
+      resync,
+      storeOpens,
+      layout,
+    }),
   });
 }
 

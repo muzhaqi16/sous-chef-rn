@@ -1,8 +1,12 @@
-import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import type { ViewInstance } from 'react-native';
+import { View } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { anAccount } from '#/test-utils/builders/account';
+import { deviceStore } from '#/test-utils/builders/deviceClient';
 import {
   aFeedPage,
   answerReach,
@@ -20,6 +24,9 @@ import {
   aPantryItemBatch,
 } from '#/test-utils/builders/pantry';
 import {
+  apiBecameReachable,
+  apiFoundDown,
+  appForegrounded,
   EdgeServer,
   queueDrained,
   renderHookOnDevice,
@@ -45,11 +52,19 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
+import { useAppStateLifecycle } from '#hooks/app/useAppStateLifecycle';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
-import { useShoppingListState } from '#store/useAppStore';
+import { t } from '#i18n';
+import { useIsApiUnavailable, useShoppingListState } from '#store/useAppStore';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+
+/** Stands in for a screen: what a recipe lacks, as the server matched it. */
+function Missing({ recipeId }: { recipeId: string }) {
+  const missing = useRecipeMissingIngredients(recipeId);
+  return <Text>{missing ? [...missing].join(', ') : 'Not known'}</Text>;
+}
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {
@@ -321,12 +336,6 @@ describe('an answer to another document', () => {
 });
 
 describe("on the app's links", () => {
-  /** Stands in for a screen: what a recipe lacks, as the server matched it. */
-  function Missing({ recipeId }: { recipeId: string }) {
-    const missing = useRecipeMissingIngredients(recipeId);
-    return <Text>{missing ? [...missing].join(', ') : 'Not known'}</Text>;
-  }
-
   const missing = (id: string) => ({
     recipe: {
       id: 'r1',
@@ -650,5 +659,175 @@ describe("the device's feed", () => {
 
       expect(reachReads(stuck)).toHaveLength(1);
     });
+  });
+});
+
+describe("the device's layout", () => {
+  /** Stands in for a spotlight's target: where the device laid it out. */
+  function Measured() {
+    const ref = useRef<ViewInstance>(null);
+    const [rect, setRect] = useState('Not measured');
+    useEffect(() => {
+      ref.current?.measureInWindow((x, y, width, height) => {
+        setRect(`${x},${y} ${width}x${height}`);
+      });
+    }, []);
+    return (
+      <View ref={ref}>
+        <Text>{rect}</Text>
+      </View>
+    );
+  }
+
+  /** Stands in for a view sized by its layout. */
+  function Sized() {
+    const [size, setSize] = useState('Not laid out');
+    return (
+      <View
+        onLayout={({ nativeEvent: { layout } }) => {
+          setSize(`${layout.width}x${layout.height}`);
+        }}
+      >
+        <Text>{size}</Text>
+      </View>
+    );
+  }
+
+  it('lays a view out as it mounts, where the test states it', () => {
+    renderOnDevice(<Sized />, {
+      layout: { x: 0, y: 600, width: 390, height: 56 },
+    });
+
+    expect(screen.getByText('390x56')).toBeTruthy();
+  });
+
+  it('reports no layout where the test states none', () => {
+    renderOnDevice(<Sized />);
+
+    expect(screen.getByText('Not laid out')).toBeTruthy();
+  });
+
+  it("answers a view it measures with a row's rect", () => {
+    renderOnDevice(<Measured />);
+
+    expect(screen.getByText('16,120 343x44')).toBeTruthy();
+  });
+
+  it('answers it with the rect the test states', () => {
+    renderOnDevice(<Measured />, {
+      layout: { x: 0, y: 600, width: 390, height: 56 },
+    });
+
+    expect(screen.getByText('0,600 390x56')).toBeTruthy();
+  });
+
+  it('lays out and measures nothing once its test has ended', () => {
+    render(
+      <>
+        <Measured />
+        <Sized />
+      </>,
+    );
+
+    expect(screen.getByText('Not measured')).toBeTruthy();
+    expect(screen.getByText('Not laid out')).toBeTruthy();
+  });
+});
+
+describe("the device's store", () => {
+  const held = (
+    <HeldDataGate header={{ title: 'Homes' }}>
+      <Text>What the device holds</Text>
+    </HeldDataGate>
+  );
+
+  it('opens once the person tries again, after it failed to open at launch', () => {
+    renderOnDevice(held, { storeOpens: false });
+
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    expect(screen.getByText('What the device holds')).toBeTruthy();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 0 });
+  });
+
+  it('opens afresh once the person resets it', () => {
+    renderOnDevice(held, { storeOpens: false });
+
+    fireEvent.press(screen.getByText(t('labels.resetDeviceData')));
+
+    expect(screen.getByText('What the device holds')).toBeTruthy();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 1 });
+  });
+});
+
+describe('a resync', () => {
+  const signedIn = anAccount({ id: 'user-1' });
+  const serving = () =>
+    new EdgeServer().answersFrom(
+      RecipeMissingIngredientsDocument,
+      ({ id }) => ({
+        recipe: { id, missingIngredientsConnection: { edges: [] } },
+      }),
+    );
+  const asked = (server: EdgeServer) =>
+    server.requestsFor(RecipeMissingIngredientsDocument).map(({ id }) => id);
+
+  /** Stands in for the app's root: the core's lifecycle, and the API's reach. */
+  function Reach() {
+    useAppStateLifecycle();
+    return (
+      <Text>{useIsApiUnavailable() ? 'API unavailable' : 'API reachable'}</Text>
+    );
+  }
+
+  it('reads what is shown again once the app comes back to the foreground', async () => {
+    const server = serving();
+    renderOnDevice(<Missing recipeId="r1" />, {
+      seed: [signedIn],
+      link: server.link,
+      resync: true,
+    });
+    await server.answered(RecipeMissingIngredientsDocument);
+
+    await appForegrounded();
+    await server.answered(RecipeMissingIngredientsDocument, 2);
+
+    expect(asked(server)).toEqual(['r1', 'r1']);
+  });
+
+  it('reads what is shown again once the API answers again', async () => {
+    const server = serving();
+    renderOnDevice(<Missing recipeId="r1" />, {
+      seed: [signedIn],
+      link: server.link,
+      resync: true,
+    });
+    await server.answered(RecipeMissingIngredientsDocument);
+
+    await apiBecameReachable();
+    await server.answered(RecipeMissingIngredientsDocument, 2);
+
+    expect(asked(server)).toEqual(['r1', 'r1']);
+  });
+
+  it('finds the API down through its probe, and reads again once a foreground finds it back', async () => {
+    const server = serving().health('down');
+    renderOnDevice(
+      <>
+        <Reach />
+        <Missing recipeId="r1" />
+      </>,
+      { seed: [signedIn], link: server.link, resync: true },
+    );
+    await apiFoundDown();
+    expect(screen.getByText('API unavailable')).toBeTruthy();
+    expect(asked(server)).toEqual([]);
+
+    server.health('up');
+    await appForegrounded();
+    await server.answered(RecipeMissingIngredientsDocument);
+
+    expect(screen.getByText('API reachable')).toBeTruthy();
+    expect(asked(server)).toEqual(['r1']);
   });
 });

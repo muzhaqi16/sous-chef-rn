@@ -62,6 +62,7 @@ import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.
 import { kitTestIDs } from '#components/testIDs';
 import { RecipeMain } from '../RecipeMain';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { laysOut } from '#/test-utils/builders/layout';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: no navigator, so the tab counts as focused.
@@ -72,25 +73,6 @@ jest.mock('@react-navigation/native', () => {
     useFocusEffect: (effect: () => undefined | (() => void)) =>
       useMountEffect(effect, [effect]),
     useIsFocused: () => true,
-  };
-});
-// Jest lays nothing out, so a measured target reports a fixed rect.
-jest.mock('#hooks/ui/useMeasuredRect', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    useMeasuredRect: (
-      onMeasure?: (rect: {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      }) => void,
-    ) => {
-      useMountEffect(() => {
-        onMeasure?.({ x: 16, y: 120, width: 300, height: 40 });
-      }, [onMeasure]);
-      return { ref: { current: null }, measure: () => undefined };
-    },
   };
 });
 
@@ -207,6 +189,8 @@ async function openRecipes({
   profileHeld = false,
 }: Visit = {}) {
   const cache = makeCache();
+  // A spotlight measures where its target lies.
+  laysOut();
   holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }], ME);
   const discovery =
     pantry.length > 0

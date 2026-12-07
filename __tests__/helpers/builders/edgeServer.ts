@@ -7,6 +7,7 @@ import type { Unmasked } from '@apollo/client/masking';
 import { parse, type DocumentNode, type GraphQLFormattedError } from 'graphql';
 import { Observable } from 'rxjs';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
 import { operationCounts } from '../operationCounts';
 import { completeAnswer, type DeepPartial } from '../schemaCompletion';
@@ -252,6 +253,8 @@ export class EdgeServer {
 
   private readonly dialled: EdgeSocket[] = [];
 
+  private down = false;
+
   private readonly socketEnd: SocketServer = {
     dialled: socket => {
       this.dialled.push(socket);
@@ -265,6 +268,14 @@ export class EdgeServer {
   readonly WebSocket = socketTo(this.socketEnd);
 
   readonly link = ApolloLink.from([
+    // Down, a request reaches neither the server nor its count.
+    new ApolloLink((operation, forward) =>
+      this.down
+        ? new Observable(observer => {
+            observer.error(new NetworkRequestError('Network request failed'));
+          })
+        : forward(operation),
+    ),
     this.log.link,
     new ApolloLink(
       operation =>
@@ -374,6 +385,21 @@ export class EdgeServer {
   recovers(document: DocumentNode): this {
     this.refusals.delete(operationNameOf(document));
     return this;
+  }
+
+  /**
+   * The API goes down or comes back. Down, no request reaches it (each fails
+   * as an unreachable host's fetch does), and the `/health` a device client
+   * probes (`deviceClient`) answers 503.
+   */
+  health(state: 'up' | 'down'): this {
+    this.down = state === 'down';
+    return this;
+  }
+
+  /** Whether its `/health` answers that the API is up. */
+  get isUp(): boolean {
+    return !this.down;
   }
 
   /**

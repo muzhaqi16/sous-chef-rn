@@ -10,10 +10,17 @@ import { ApolloLink, type ApolloClient } from '@apollo/client';
 import { Kind, OperationTypeNode } from 'graphql';
 import * as graphqlWs from 'graphql-ws';
 import { Observable } from 'rxjs';
+import type { connectResyncSources } from '#apollo/refetchEvents';
+import type { RowDatabase } from '#platform/ports';
 import { useStore } from '#store';
 import { attachReplicaForSeeds } from '../listRowSeed';
 import { EdgeServer } from './edgeServer';
-import { seedDevice, type Seed } from './seed';
+import { openedByLaunch, seedDevice, type Seed } from './seed';
+
+/** What a host hands its resync sources: how it navigates, and what it shows. */
+export type ResyncHost = NonNullable<
+  Parameters<typeof connectResyncSources>[1]
+>;
 
 export interface DeviceClientOptions {
   /** What the device holds before the test reads it. */
@@ -22,9 +29,16 @@ export interface DeviceClientOptions {
   server?: { readonly link: ApolloLink };
   /**
    * Its resync sources connect, as the host's core start connects them, so an
-   * app foreground or the API coming back re-reads what is shown. Opt-in.
+   * app foreground or the API coming back re-reads what is shown: with the
+   * host's navigation and the scope it shows, where given. Opt-in.
    */
-  resync?: boolean;
+  resync?: boolean | ResyncHost;
+  /**
+   * The device's store opens at launch. False: the launch's first open fails,
+   * as a device whose store will not open, and the seeds hold only what lives
+   * outside it (the session); trying again opens it.
+   */
+  storeOpens?: boolean;
 }
 
 /** A session token that never expires, so no request waits on a refresh. */
@@ -34,6 +48,24 @@ const SESSION_TOKEN = 'e30.eyJleHAiOjQxMDI0NDQ4MDB9.device';
 // app's client and its links.
 const app = () => ({
   ...jest.requireActual<typeof import('#apollo/client')>('#apollo/client'),
+  ...jest.requireActual<typeof import('#apollo/feed/feedRegistry')>(
+    '#apollo/feed/feedRegistry',
+  ),
+  ...jest.requireActual<
+    typeof import('#apollo/pendingWrites/localWriteRegistry')
+  >('#apollo/pendingWrites/localWriteRegistry'),
+  ...jest.requireActual<typeof import('#apollo/pendingWrites/pendingWrites')>(
+    '#apollo/pendingWrites/pendingWrites',
+  ),
+  ...jest.requireActual<typeof import('#platform/install')>(
+    '#platform/install',
+  ),
+  ...jest.requireActual<typeof import('#replica/localReplica')>(
+    '#replica/localReplica',
+  ),
+  ...jest.requireActual<typeof import('#replica/replicaStatus')>(
+    '#replica/replicaStatus',
+  ),
   ...jest.requireActual<typeof import('#apollo/clientRegistry')>(
     '#apollo/clientRegistry',
   ),
@@ -110,6 +142,48 @@ function stopDialling(): void {
   wsClientMock = undefined;
 }
 
+/** The device's store as this test's device opens and removes it. */
+let store: {
+  open: jest.SpiedFunction<RowDatabase['open']>;
+  remove: jest.SpiedFunction<RowDatabase['remove']>;
+} | null = null;
+
+/**
+ * Watches the installed store's opens and removals, the first open of the
+ * replica's failing where it `fails`; the port stays the installed one.
+ */
+function watchStore(fails: boolean): void {
+  if (store) return;
+  const { REPLICA_DATABASE, requirePlatform } = app();
+  const port = requirePlatform('rowDatabase');
+  const open = port.open.bind(port);
+  let failing = fails;
+  store = {
+    open: jest.spyOn(port, 'open').mockImplementation(name => {
+      if (failing && name === REPLICA_DATABASE) {
+        failing = false;
+        throw new Error(`${name} did not open on this device`);
+      }
+      return open(name);
+    }),
+    remove: jest.spyOn(port, 'remove'),
+  };
+}
+
+/**
+ * How often this test's device opened its store and removed it: a launch
+ * opens it once, trying again after a failed open twice, a reset removes it.
+ */
+export function deviceStore(): { opens: number; removed: number } {
+  const { REPLICA_DATABASE } = app();
+  const of = (calls: ReadonlyArray<readonly unknown[]> = []) =>
+    calls.filter(([name]) => name === REPLICA_DATABASE).length;
+  return {
+    opens: of(store?.open.mock.calls),
+    removed: of(store?.remove.mock.calls),
+  };
+}
+
 /** The reads sent and not yet answered, each with what ends it. */
 const unanswered = new Set<() => void>();
 let fetchBefore: typeof globalThis.fetch | undefined;
@@ -120,20 +194,30 @@ const urlOf = (input: Parameters<typeof globalThis.fetch>[0]): string => {
   return input instanceof URL ? input.href : input.url;
 };
 
+/** The servers this test's devices reach; `/health` is up while each is. */
+let healthOf: EdgeServer[] = [];
+
 /**
  * The API's `/health` answers that it is up, so a request the server refuses
- * leaves the breaker closed; any other fetch fails, naming its URL.
+ * leaves the breaker closed, until a server goes down (`health('down')`);
+ * any other fetch fails, naming its URL.
  */
-function answerHealth(healthUrl: string): void {
+function answerHealth(healthUrl: string, edge: EdgeServer | undefined): void {
+  if (edge) healthOf.push(edge);
   if (fetchBefore !== undefined) return;
   fetchBefore = globalThis.fetch;
   globalThis.fetch = input => {
     const url = urlOf(input);
-    return url === healthUrl
-      ? Promise.resolve(new Response('{"status":"ok"}', { status: 200 }))
-      : Promise.reject(
-          new Error(`The device fetched ${url}, which no test answers`),
-        );
+    if (url !== healthUrl) {
+      return Promise.reject(
+        new Error(`The device fetched ${url}, which no test answers`),
+      );
+    }
+    return Promise.resolve(
+      healthOf.every(server => server.isUp)
+        ? new Response('{"status":"ok"}', { status: 200 })
+        : new Response('{"status":"down"}', { status: 503 }),
+    );
   };
 }
 
@@ -197,6 +281,7 @@ export function deviceClient({
   seed = [],
   server = new EdgeServer(),
   resync = false,
+  storeOpens = true,
 }: DeviceClientOptions = {}): ApolloClient {
   const {
     connectResyncSources,
@@ -207,9 +292,15 @@ export function deviceClient({
     setWebSocketTransport,
     wsLink,
   } = app();
-  seedDevice(...seed);
-  answerHealth(getHealthUrl());
+  watchStore(!storeOpens);
+  if (storeOpens) {
+    seedDevice(...seed);
+  } else {
+    // The store is the launch's to open: what lands in it waits for it.
+    for (const each of seed) each.land();
+  }
   const edge = EdgeServer.serving(server.link);
+  answerHealth(getHealthUrl(), edge);
   const requests = endingWithTheTest(server.link);
   if (edge) {
     dialWithGraphqlWs();
@@ -225,7 +316,8 @@ export function deviceClient({
   });
   // The client restores the replica into the first cache a process builds;
   // each test's device is a launch of its own.
-  attachReplicaForSeeds(client.cache);
+  if (storeOpens) attachReplicaForSeeds(client.cache);
+  else launchRestores(client);
   built.push(client);
   const { user, accessToken } = useStore.getState();
   if (user) {
@@ -234,8 +326,26 @@ export function deviceClient({
   }
   // As the core starts: a refused replay is kept for the person.
   registerQueueFailureHandler();
-  if (resync) disconnects.push(connectResyncSources(client));
+  if (resync) {
+    disconnects.push(
+      connectResyncSources(client, resync === true ? undefined : resync),
+    );
+  }
   return client;
+}
+
+/** Launch's restore step, as `createApolloClient` runs it for a process. */
+function launchRestores(client: ApolloClient): void {
+  const {
+    REPLICA_SCOPES,
+    ROW_MUTATORS,
+    replicaStatus,
+    restoreReplica,
+    showReplicaIn,
+  } = app();
+  openedByLaunch();
+  if (replicaStatus() !== 'unopened') return;
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
 }
 
 /**
@@ -271,6 +381,9 @@ afterEach(async () => {
   } = app();
   for (const disconnect of disconnects) disconnect();
   disconnects = [];
+  store?.open.mockRestore();
+  store?.remove.mockRestore();
+  store = null;
   for (const client of ended) client.refetchEventManager?.disconnect();
   for (const end of [...unanswered]) end();
   if (socketSet) {
@@ -301,4 +414,5 @@ afterEach(async () => {
   clearApolloClient();
   if (fetchBefore !== undefined) globalThis.fetch = fetchBefore;
   fetchBefore = undefined;
+  healthOf = [];
 });

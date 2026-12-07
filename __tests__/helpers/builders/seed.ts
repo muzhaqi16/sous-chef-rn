@@ -29,6 +29,14 @@ export function seedDevice(...seeds: readonly Seed[]): void {
   seedsLanded();
 }
 
+/**
+ * The device's replica is the launch's to open (`storeOpens: false`); it
+ * goes after the test, as a seeded one does.
+ */
+export function openedByLaunch(): void {
+  opened = true;
+}
+
 afterEach(() => {
   if (!opened) return;
   opened = false;
