@@ -1,99 +1,54 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { heldAccountRow } from '#entities/user/accountRow';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { CompleteOnboardingDocument } from '#operations/auth/user.generated';
 import { useCompleteOnboarding } from '../useCompleteOnboarding';
 
-/**
- * Onboarding has to finish with no network: the flag is written to the
- * account's row before the mutation fires, and a QUEUED result keeps it.
- */
+// Onboarding has to finish with no network: a queued write is done.
+const queueing = () =>
+  new EdgeServer().answers(CompleteOnboardingDocument, {
+    completeOnboarding: null,
+  });
 
-const USER_ID = 'user-1';
-
-const onBoarded = () => heldAccountRow(USER_ID)?.onBoarded;
-
-beforeEach(() => {
-  openReplicaForSeeds();
-  seedAccount({ id: USER_ID, onBoarded: false });
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-});
+async function complete(server: EdgeServer, userId: string | undefined) {
+  const { result } = renderHookOnDevice(() => useCompleteOnboarding(userId), {
+    seed: [anAccount({ id: 'user-1' })],
+    link: server.link,
+  });
+  let done = false;
+  await act(async () => {
+    done = await result.current.completeOnboarding();
+  });
+  return done;
+}
 
 describe('completing onboarding', () => {
-  it("flips the account's flag and queues the write", async () => {
-    // Queued: the offline queue answers with a null payload.
-    const complete = recordMock(CompleteOnboardingDocument, {
-      data: { completeOnboarding: null },
-    });
-    const { result } = renderHookWithApollo(
-      () => useCompleteOnboarding(USER_ID),
-      { operationMocks: [complete.mock] },
-    );
+  it('is done once the write is queued', async () => {
+    const server = queueing();
 
-    await act(async () => {
-      await result.current.completeOnboarding();
-    });
-
-    expect(complete.fired).toHaveLength(1);
-    // Queued is not refused, so the flag stands and the user reaches the app.
-    expect(onBoarded()).toBe(true);
+    expect(await complete(server, 'user-1')).toBe(true);
+    expect(server.requestsFor(CompleteOnboardingDocument)).toEqual([{}]);
   });
 
-  it('puts the flag back when the server refuses', async () => {
-    const { result } = renderHookWithApollo(
-      () => useCompleteOnboarding(USER_ID),
-      {
-        operationMocks: [
-          {
-            request: {
-              query: CompleteOnboardingDocument,
-              variables: () => true,
-            },
-            result: {
-              data: {
-                completeOnboarding: {
-                  __typename: 'ForbiddenError',
-                  code: 'FORBIDDEN',
-                  message: 'nope',
-                },
-              },
-            },
-          },
-        ],
+  it('is not done when the server refuses', async () => {
+    const server = new EdgeServer().answers(CompleteOnboardingDocument, {
+      completeOnboarding: {
+        __typename: 'ForbiddenError',
+        code: 'FORBIDDEN',
+        message: 'nope',
       },
-    );
-
-    await act(async () => {
-      await result.current.completeOnboarding();
     });
 
-    expect(onBoarded()).toBe(false);
+    expect(await complete(server, 'user-1')).toBe(false);
   });
 
-  it('still fires with no user id to write against', async () => {
-    const complete = recordMock(CompleteOnboardingDocument, {
-      data: { completeOnboarding: null },
-    });
-    const { result } = renderHookWithApollo(
-      () => useCompleteOnboarding(undefined),
-      { operationMocks: [complete.mock] },
-    );
+  it('still sends with no user id to write against', async () => {
+    const server = queueing();
 
-    await act(async () => {
-      await result.current.completeOnboarding();
-    });
-
-    expect(complete.fired).toHaveLength(1);
+    expect(await complete(server, undefined)).toBe(true);
+    expect(server.requestsFor(CompleteOnboardingDocument)).toHaveLength(1);
   });
 });

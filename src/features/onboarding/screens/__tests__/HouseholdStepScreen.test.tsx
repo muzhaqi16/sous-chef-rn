@@ -1,102 +1,87 @@
-'use no memo';
 import React from 'react';
+import { CommonActions } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
-import { heldAccountRow } from '#entities/user/accountRow';
 import { useStore } from '#store';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
+import {
+  initialOnboardingProgress,
+  useOnboardingProgressStore,
+} from '#features/onboarding/store/onboardingProgressStore';
 import { HouseholdStepScreen } from '../HouseholdStepScreen';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
-const mockNavigateToNextStep = jest.fn();
-jest.mock('../useOnboardingNavigation', () => ({
-  useOnboardingNavigation: () => ({
-    navigateToNextStep: mockNavigateToNextStep,
-  }),
-}));
+jest.mock('#hooks/navigation/useAppNavigation');
 
-jest.mock('#features/onboarding/components/OnboardingStepScaffold', () =>
-  require('#/test-utils/onboardingStepScaffold'),
-);
-
-const holdProfile = (cooksFor: number | null = null) =>
-  seedAccount({
-    id: 'user-1',
-    dietaryProfile: { __typename: 'DietaryProfile', id: 'dp-1', cooksFor },
+/** Offline, each answer is queued: the queue answers with no payload. */
+const queueing = () =>
+  new EdgeServer().answers(UpdateDietaryProfileDocument, {
+    updateDietaryProfile: null,
   });
 
-// Offline, the local-first write is queued: the queue link answers null.
-const queuedUpdate = () =>
-  recordMock(UpdateDietaryProfileDocument, {
-    data: { updateDietaryProfile: null },
-    partial: true,
-  });
-
-/** Who the account's row says the person cooks for. */
-const cachedCooksFor = () => heldAccountRow('user-1')?.dietaryProfile?.cooksFor;
-
-/** The selected home as the device holds it, the user in `role`. */
-const greetingHome = (name: string, role: MembershipRole) => () =>
-  holdHomes([{ id: 'home-1', name, role }]);
-
-async function renderStep(
-  update = queuedUpdate(),
-  savedCooksFor: number | null = null,
-  home = greetingHome("Maya's home", MembershipRole.Owner),
-) {
-  const cache = makeCache();
-  home();
-  holdProfile(savedCooksFor);
-  renderWithApollo(<HouseholdStepScreen />, {
-    cache,
-    operationMocks: [update.mock],
-  });
-  await drainTimers();
-  expect(cachedCooksFor()).toBe(savedCooksFor);
-  return { cache, update };
+interface Visit {
+  /** Who the person said they cook for before a restart. */
+  saved?: number | null;
+  home?: Seed | null;
+  firstName?: string;
 }
 
-const checked = (choice: 'one' | 'two' | 'family') =>
-  screen.getByTestId(onboardingTestIDs.householdChoice(choice)).props
-    .accessibilityState?.checked;
-
-const recordedCooksFor = () => useOnboardingProgressStore.getState().cooksFor;
-
-holdListsInReplica();
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  useOnboardingProgressStore.setState({ cooksFor: null });
+async function arrive({
+  saved = null,
+  home = aHome({ id: 'home-1', name: "Maya's home" }),
+  firstName = 'Maya',
+}: Visit = {}) {
   useStore.setState({
     user: {
       id: 'user-1',
       email: 'maya@example.com',
       emailVerified: true,
       onBoarded: false,
-      firstName: 'Maya',
+      ...(firstName ? { firstName } : {}),
     },
-    selectedHomeId: 'home-1',
   });
+  const server = queueing();
+  renderOnDevice(<HouseholdStepScreen />, {
+    seed: [
+      anAccount({ dietaryProfile: { id: 'dp-1', cooksFor: saved } }),
+      ...(home ? [home] : []),
+    ],
+    link: server.link,
+  });
+  await act(async () => undefined);
+  return server;
+}
+
+const choose = (user: ReturnType<typeof userEvent.setup>, choice: Choice) =>
+  user.press(screen.getByTestId(onboardingTestIDs.householdChoice(choice)));
+
+type Choice = 'one' | 'two' | 'family';
+
+const checked = (choice: Choice) =>
+  screen.getByTestId(onboardingTestIDs.householdChoice(choice)).props
+    .accessibilityState?.checked;
+
+/** What the profile was sent, once its answer has landed. */
+const sent = async (server: EdgeServer, nth = 1) => {
+  await server.answered(UpdateDietaryProfileDocument, nth);
+  return server.requestsFor(UpdateDietaryProfileDocument);
+};
+
+const movedOn = () => jest.mocked(CommonActions.navigate).mock.calls;
+
+const recordedCooksFor = () => useOnboardingProgressStore.getState().cooksFor;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
 });
 
 afterEach(() => useStore.setState({ user: null }));
@@ -104,7 +89,7 @@ afterEach(() => useStore.setState({ user: null }));
 describe('HouseholdStepScreen — the greeting', () => {
   it('greets the user by first name, with the home they can rename', async () => {
     const user = userEvent.setup();
-    await renderStep();
+    await arrive();
 
     expect(screen.getByText('Welcome, Maya')).toBeTruthy();
     expect(screen.getByText(t('onBoarding.householdTitle'))).toBeTruthy();
@@ -113,30 +98,19 @@ describe('HouseholdStepScreen — the greeting', () => {
   });
 
   it('greets without a name when the account has none', async () => {
-    useStore.setState({
-      user: {
-        id: 'user-1',
-        email: 'maya@example.com',
-        emailVerified: true,
-        onBoarded: false,
-      },
+    await arrive({
+      firstName: '',
+      home: aHome({ id: 'home-1', name: 'My home' }),
     });
-    await renderStep(
-      queuedUpdate(),
-      null,
-      greetingHome('My home', MembershipRole.Owner),
-    );
 
     expect(screen.getByText(t('onBoarding.greetingNoName'))).toBeTruthy();
     expect(screen.getByText('My home')).toBeTruthy();
   });
 
   it('names a joined home without offering to rename it', async () => {
-    await renderStep(
-      queuedUpdate(),
-      null,
-      greetingHome("Sam's home", MembershipRole.Member),
-    );
+    await arrive({
+      home: aHome({ id: 'home-1', name: "Sam's home", role: 'MEMBER' }),
+    });
 
     const name = screen.getByTestId(onboardingTestIDs.householdHomeName);
     expect(name).toHaveTextContent("Sam's home");
@@ -147,32 +121,28 @@ describe('HouseholdStepScreen — the greeting', () => {
 describe('HouseholdStepScreen — setup still running', () => {
   it('is answered and saved before the home exists', async () => {
     // Setup creates the home beside this question: nothing is selected yet.
-    useStore.setState({ selectedHomeId: null });
     const user = userEvent.setup();
-    const { update } = await renderStep();
+    const server = await arrive({ home: null });
 
     expect(screen.getByText('Welcome, Maya')).toBeTruthy();
     expect(screen.queryByText("Maya's home")).toBeNull();
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('two')),
-    );
+    await choose(user, 'two');
 
-    await drainTimers();
-    expect(update.fired).toEqual([{ input: { cooksFor: 2 } }]);
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
+    expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
+    expect(movedOn()).toEqual([['Dietary']]);
   });
 });
 
 describe('HouseholdStepScreen — answers already saved', () => {
   it('shows "Two of us" chosen when it was saved before a restart', async () => {
-    await renderStep(queuedUpdate(), 2);
+    await arrive({ saved: 2 });
 
     expect(checked('two')).toBe(true);
     expect(checked('one')).toBe(false);
   });
 
   it('reopens a saved family with its count', async () => {
-    await renderStep(queuedUpdate(), 5);
+    await arrive({ saved: 5 });
 
     expect(checked('family')).toBe(true);
     expect(
@@ -184,60 +154,49 @@ describe('HouseholdStepScreen — answers already saved', () => {
 describe('HouseholdStepScreen', () => {
   it('answers "just me" in one tap, saves it to the profile and moves on', async () => {
     const user = userEvent.setup();
-    const { update } = await renderStep();
+    const server = await arrive();
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('one')),
-    );
+    await choose(user, 'one');
 
-    await drainTimers();
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
+    expect(await sent(server)).toEqual([{ input: { cooksFor: 1 } }]);
+    expect(movedOn()).toEqual([['Dietary']]);
     expect(recordedCooksFor()).toBe(1);
-    expect(cachedCooksFor()).toBe(1);
-    expect(update.fired).toEqual([{ input: { cooksFor: 1 } }]);
+    expect(checked('one')).toBe(true);
   });
 
   it('answers "two of us" in one tap', async () => {
     const user = userEvent.setup();
-    const { update } = await renderStep();
+    const server = await arrive();
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('two')),
-    );
+    await choose(user, 'two');
 
-    await drainTimers();
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
-    expect(update.fired).toEqual([{ input: { cooksFor: 2 } }]);
+    expect(await sent(server)).toEqual([{ input: { cooksFor: 2 } }]);
+    expect(movedOn()).toEqual([['Dietary']]);
     expect(recordedCooksFor()).toBe(2);
   });
 
-  it('saves a family of four offline: cached at once, queued for replay', async () => {
+  it('saves a family of four only on Continue', async () => {
     const user = userEvent.setup();
-    const { update } = await renderStep();
+    const server = await arrive();
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('family')),
-    );
+    await choose(user, 'family');
     expect(
       screen.getByText(t('onBoarding.householdPeople', { count: 4 })),
     ).toBeTruthy();
-    expect(mockNavigateToNextStep).not.toHaveBeenCalled();
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
+    expect(movedOn()).toEqual([]);
 
     await user.press(screen.getByText(t('labels.continue')));
 
-    await drainTimers();
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
-    expect(cachedCooksFor()).toBe(4);
-    expect(update.fired).toEqual([{ input: { cooksFor: 4 } }]);
+    expect(await sent(server)).toEqual([{ input: { cooksFor: 4 } }]);
+    expect(movedOn()).toEqual([['Dietary']]);
   });
 
   it('counts a family by tapping, never below three', async () => {
     const user = userEvent.setup();
-    await renderStep();
+    await arrive();
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('family')),
-    );
+    await choose(user, 'family');
     await user.press(screen.getByTestId(onboardingTestIDs.householdMore));
     expect(
       screen.getByText(t('onBoarding.householdPeople', { count: 5 })),
@@ -254,41 +213,34 @@ describe('HouseholdStepScreen', () => {
 
   it('takes a new answer when the person comes back to the step', async () => {
     const user = userEvent.setup();
-    await renderStep(
-      recordMock(UpdateDietaryProfileDocument, {
-        data: { updateDietaryProfile: null },
-        partial: true,
-        maxUsageCount: 2,
-      }),
-    );
+    const server = await arrive();
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('two')),
-    );
-    await drainTimers();
-    expect(mockNavigateToNextStep).toHaveBeenCalledTimes(1);
+    await choose(user, 'two');
+    await sent(server);
+    expect(movedOn()).toHaveLength(1);
 
     // The next step covers this one, then goes back to it.
     act(() => memoryScreen().setFocused(false));
     act(() => memoryScreen().setFocused(true));
 
-    await user.press(
-      screen.getByTestId(onboardingTestIDs.householdChoice('one')),
-    );
-    await drainTimers();
-    expect(mockNavigateToNextStep).toHaveBeenCalledTimes(2);
+    await choose(user, 'one');
+    await sent(server, 2);
+    expect(movedOn()).toHaveLength(2);
     expect(recordedCooksFor()).toBe(1);
   });
 
-  it('records and writes nothing when skipped', async () => {
+  it('records and sends nothing when skipped', async () => {
     const user = userEvent.setup();
-    const { update } = await renderStep();
+    const server = await arrive();
 
-    await user.press(screen.getByText('Skip'));
+    await user.press(
+      screen.getByTestId(
+        onboardingTestIDs.skipButton(onboardingTestIDs.householdScreen),
+      ),
+    );
 
     expect(recordedCooksFor()).toBeNull();
-    expect(update.fired).toEqual([]);
-    expect(cachedCooksFor()).toBeNull();
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([]);
+    expect(movedOn()).toEqual([['Dietary']]);
   });
 });

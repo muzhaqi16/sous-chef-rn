@@ -1615,21 +1615,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/hooks/__tests__/useCompleteOnboarding.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
-  "src/features/onboarding/hooks/__tests__/useHouseholdAnswer.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/onboarding/hooks/__tests__/useHouseholdInvite.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/hooks/__tests__/useOnboardingSetup.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
@@ -1648,14 +1633,6 @@
   "src/features/onboarding/screens/ReceiptStepScreen.tsx": {
     "sous-chef/store-access": {
       "count": 1
-    }
-  },
-  "src/features/onboarding/screens/__tests__/HouseholdStepScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/onboarding/screens/__tests__/OnboardingCompleteScreen.test.tsx": {
