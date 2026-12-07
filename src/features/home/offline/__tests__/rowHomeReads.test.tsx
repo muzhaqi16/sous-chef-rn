@@ -24,14 +24,13 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useHomeCard } from '../../components/useHomeCard';
-import { useMemberRow } from '../../components/useMemberRow';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
 import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface.generated';
 import { useHomeDetailRead } from '../../screens/useHomeDetailRead';
 
 /**
  * With the replica open, one home's readers answer from its rows: the card,
- * the detail, a member, its locations and its dietary needs. Its invites and
+ * the detail, its locations and its dietary needs. Its invites and
  * join code are the online read's, and offline nobody calls them "none".
  */
 
@@ -260,18 +259,6 @@ it('reads a home the reach leaves out as not found', () => {
 
   expect(result.current.home).toBeNull();
   expect(result.current.homeState).toBe('empty');
-});
-
-it("reads a member's card by id from the row, with no email", () => {
-  const { result } = renderHookWithApollo(() => useMemberRow('m-2'), {
-    operationMocks: [],
-  });
-
-  expect(result.current).toMatchObject({
-    id: 'm-2',
-    role: MembershipRole.Member,
-    user: { id: 'user-2', displayName: 'Sam' },
-  });
 });
 
 it("lists a home's locations, counting the stacks held in each", () => {

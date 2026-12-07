@@ -1,10 +1,10 @@
-import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
-import { useRowHomeMembers } from '../offline/useRowHome';
+import type { HomeMember } from '#entities/home/domain/home';
+import { useMembersOf } from '#entities/home/homeData';
 
-/** The memberships of `homeId` the replica holds, by membership id. */
+/** The members of `homeId` the device holds, by membership id. */
 export function useHomeMembers(
   homeId: string | null | undefined,
-): ReadonlyMap<string, HomeMembershipRow> {
-  const members = useRowHomeMembers(homeId ?? null);
+): ReadonlyMap<string, HomeMember> {
+  const members = useMembersOf(homeId ?? null);
   return new Map(members.map(member => [member.id, member]));
 }

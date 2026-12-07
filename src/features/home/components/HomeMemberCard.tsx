@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useMemberRow } from './useMemberRow';
+import { useHomeMember } from '#entities/home/homeData';
 import { useUser } from '#store/useAppStore';
 import { RowCard } from '#components/atoms/RowCard';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { ListItem } from '#components/molecules/ListItem';
 import { formatRole } from '#utils/formatters/roleFormatters';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import type { MembershipPermissionKey } from '#features/home/types';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import {
   canGrantFlag,
   canManageMember,
@@ -15,7 +18,6 @@ import {
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
 import { MemberSettingsSheet } from './MemberSettingsSheet';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
 
 interface HomeMemberCardProps {
   memberId: string;
@@ -27,10 +29,7 @@ interface HomeMemberCardProps {
   onRemove: () => void;
   onTransferOwnership?: () => void;
   transferDisabled?: boolean;
-  onUpdatePermission?: (
-    permission: MembershipPermissionKey,
-    value: boolean,
-  ) => void;
+  onUpdatePermission?: (permission: MemberPermission, value: boolean) => void;
 }
 
 /**
@@ -51,7 +50,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const member = useMemberRow(memberId);
+  const member = useHomeMember(memberId);
   const ownEmail = useUser()?.email ?? null;
 
   if (!member) return null;
@@ -94,7 +93,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
         canGrant={permission => canGrantFlag(viewer, permission)}
         onUpdatePermission={onUpdatePermission}
         onTransferOwnership={
-          viewer.role === MembershipRole.Owner ? onTransferOwnership : undefined
+          viewer.role === 'OWNER' ? onTransferOwnership : undefined
         }
         transferDisabled={transferDisabled}
         onRemove={onRemove}

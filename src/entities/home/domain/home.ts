@@ -1,0 +1,31 @@
+/** A member's standing in a home, from its owner down to a guest. */
+export type MembershipRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'GUEST';
+
+/** What a membership grants in the home beyond its role. */
+export type MemberPermission =
+  | 'canViewPantry'
+  | 'canAddItems'
+  | 'canRemoveItems'
+  | 'canEditPantry'
+  | 'canInviteOthers'
+  | 'canManageHome';
+
+/** A person's membership of a home: their role, what it grants, who they are. */
+export interface HomeMember
+  extends Readonly<Record<MemberPermission, boolean>> {
+  /** The membership's id; `userId` is the person's. */
+  readonly id: string;
+  readonly homeId: string;
+  readonly userId: string;
+  readonly role: MembershipRole;
+  /** The name the home shows for them; null when none is set anywhere. */
+  readonly displayName: string | null;
+  /** Whether the home sees their dietary restrictions. */
+  readonly sharesDietaryNeeds: boolean;
+  readonly user: {
+    readonly id: string;
+    /** Readable by anyone sharing a home with them. */
+    readonly displayName: string | null;
+    readonly profile: { readonly displayName: string | null } | null;
+  };
+}

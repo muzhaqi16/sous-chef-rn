@@ -1,7 +1,9 @@
 import { useUpdateHomeFields } from '#features/home/hooks/useUpdateHomeFields';
 import { useHomeMembership } from '#features/home/hooks/useHomeMembership';
-import type { MembershipPermissionKey } from '#features/home/types';
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import { t } from '#i18n';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { cleanName } from '#utils/validation/common';
@@ -61,7 +63,7 @@ export function useHomeDetailManagement(homeId: string) {
   // takes the server's state from the feed.
   const updateMemberPermission = (
     membershipId: string,
-    permission: MembershipPermissionKey,
+    permission: MemberPermission,
     value: boolean,
   ) => updateMembership(membershipId, { [permission]: value });
 

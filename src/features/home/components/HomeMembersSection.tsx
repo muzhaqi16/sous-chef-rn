@@ -6,11 +6,11 @@ import { Icon } from '#components/atoms/Icon';
 import { HomeMemberCard } from './HomeMemberCard';
 import { HomeInviteCard } from './HomeInviteCard';
 import { Text } from '#components/atoms/Text';
-import {
-  InviteStatus,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
-import type { MembershipPermissionKey } from '#features/home/types';
+import { InviteStatus } from '#graphql/generated/schemaTypes';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import {
   canManageHome,
   type HomeViewer,
@@ -43,7 +43,7 @@ interface HomeMembersSectionProps {
   transferringOwnership?: boolean;
   onUpdatePermission: (
     membershipId: string,
-    permission: MembershipPermissionKey,
+    permission: MemberPermission,
     value: boolean,
   ) => void;
   onRevokeInvite: (inviteId: string, email: string) => void;
