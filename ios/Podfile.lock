@@ -1527,6 +1527,28 @@ PODS:
     - Yoga
   - react-native-launch-arguments (4.1.1):
     - React
+  - react-native-menu (2.4.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - react-native-netinfo (11.5.2):
     - hermes-engine
     - RCTRequired
@@ -2629,6 +2651,7 @@ DEPENDENCIES:
   - "react-native-keep-awake (from `../node_modules/@sayem314/react-native-keep-awake`)"
   - react-native-keyboard-controller (from `../node_modules/react-native-keyboard-controller`)
   - react-native-launch-arguments (from `../node_modules/react-native-launch-arguments`)
+  - "react-native-menu (from `../node_modules/@react-native-menu/menu`)"
   - "react-native-netinfo (from `../node_modules/@react-native-community/netinfo`)"
   - react-native-pager-view (from `../node_modules/react-native-pager-view`)
   - react-native-performance (from `../node_modules/react-native-performance`)
@@ -2819,6 +2842,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-keyboard-controller"
   react-native-launch-arguments:
     :path: "../node_modules/react-native-launch-arguments"
+  react-native-menu:
+    :path: "../node_modules/@react-native-menu/menu"
   react-native-netinfo:
     :path: "../node_modules/@react-native-community/netinfo"
   react-native-pager-view:
@@ -3005,6 +3030,7 @@ SPEC CHECKSUMS:
   react-native-keep-awake: 58d2b385a90c61f0187a9bad6c33506908862f0b
   react-native-keyboard-controller: 84a367945ee9155a576a37f648a79039a8862666
   react-native-launch-arguments: eab68037b01ea7c78a0b3b55da3a5e967e9aaf92
+  react-native-menu: dbb325d4a1626aebd101ff5f7514a38135463773
   react-native-netinfo: ff9845b0f2674d714088f27de4a893d6e8c530b8
   react-native-pager-view: adbc617f95918def534be85bdca1414c53fb7697
   react-native-performance: 9162a30556f13888e709e91ecd8141b5789c63b9
