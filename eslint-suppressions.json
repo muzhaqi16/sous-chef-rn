@@ -1007,11 +1007,6 @@
       "count": 3
     }
   },
-  "src/features/home/hooks/__tests__/useJoinHomeByCode.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/home/hooks/__tests__/useMarkHomeAsDefault.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3

@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { aHome } from '#/test-utils/builders/home';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
   heldDefaultPantryId,
+  holdsHome,
   isOnlyHeldHome,
   pantryInHome,
   useHomeListings,
@@ -191,5 +193,41 @@ describe('home listings', () => {
     expect(pantryInHome('home-1', 'pantry-2')).toBe('valid');
     expect(pantryInHome('home-2', 'pantry-2')).toBe('invalid');
     expect(pantryInHome('home-1', 'pantry-9')).toBe('invalid');
+  });
+});
+
+describe('a joined home', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  // The default-home guard swaps out a selected home the device does not hold.
+  it('is held once the feed reads its row in', async () => {
+    seedDevice();
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockImplementation(() => {
+      seedDevice(aHome({ id: 'home-2' }));
+    });
+
+    await expect(holdsHome('home-2')).resolves.toBe(true);
+    expect(catchUp).toHaveBeenCalled();
+  });
+
+  it('waits for the row of a read still running', async () => {
+    seedDevice();
+    jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    jest
+      .spyOn(feedEngine, 'whenSettled')
+      .mockReturnValue(new Promise<void>(() => {}));
+
+    const held = holdsHome('home-2');
+    seedDevice(aHome({ id: 'home-2' }));
+
+    await expect(held).resolves.toBe(true);
+  });
+
+  it('is not held when the pass ends without it', async () => {
+    seedDevice();
+    jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue();
+
+    await expect(holdsHome('home-2')).resolves.toBe(false);
   });
 });
