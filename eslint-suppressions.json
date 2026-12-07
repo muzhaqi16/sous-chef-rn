@@ -336,11 +336,6 @@
       "count": 2
     }
   },
-  "src/features/catalog/hooks/__tests__/useCreateStorageLocation.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/catalog/hooks/__tests__/useEntryPhoto.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
