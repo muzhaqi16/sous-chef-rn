@@ -20,6 +20,7 @@ const HELD = ['user:user-1:store-1'];
 let harness: ListSyncHarness;
 
 beforeEach(async () => {
+  jest.clearAllMocks();
   harness = new ListSyncHarness({ account: true });
   harness.server.holdsUsualStore('store-1', 'Corner Grocer');
   await harness.boot();

@@ -49,6 +49,10 @@ const bread = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
     ...line,
   });
 
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
 describe('ShoppingListItemDetail', () => {
   const route = { params: { listId: 'sl1', itemId: 'si1' } };
 

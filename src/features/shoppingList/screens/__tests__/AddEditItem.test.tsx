@@ -171,11 +171,13 @@ function sentLine(server: EdgeServer) {
 }
 
 /** Presses `label` on the last alert raised, as the person answers it. */
-function answerAlert(label: string) {
+async function answerAlert(label: string) {
   const [, , buttons] = jest.mocked(alertService.alert).mock.calls.at(-1) ?? [];
-  const button = buttons?.find(candidate => candidate.text === label);
-  if (!button?.onPress) throw new Error(`no ${label} on the last alert`);
-  button.onPress();
+  const onPress = buttons?.find(candidate => candidate.text === label)?.onPress;
+  if (!onPress) throw new Error(`no ${label} on the last alert`);
+  await act(async () => {
+    onPress();
+  });
 }
 
 beforeEach(() => {
@@ -281,7 +283,7 @@ describe('an edit', () => {
     fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
     await save(EDIT);
     await server.answered(UpdateShoppingListItemDocument);
-    answerAlert(t('labels.refresh'));
+    await answerAlert(t('labels.refresh'));
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });

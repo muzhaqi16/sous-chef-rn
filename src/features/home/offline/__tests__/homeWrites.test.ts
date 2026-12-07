@@ -17,6 +17,10 @@ const renderWrite = (server: EdgeServer) =>
     { seed: [aHome({ id: 'home-1', name: 'Old Name' })], link: server.link },
   );
 
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
 describe("a home's settings", () => {
   it('show on its row before the server answers, sent at the version the device holds', async () => {
     const server = new EdgeServer()

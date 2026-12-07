@@ -8,6 +8,10 @@ const TITLE = "You're offline";
 const DETAIL = "Changes will sync when you're back online";
 
 describe('OfflineStatusPill', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('renders nothing while online', () => {
     useStore.setState({ offlineBannerCause: null });
 
