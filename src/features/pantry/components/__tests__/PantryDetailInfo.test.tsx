@@ -1,57 +1,33 @@
-'use no memo';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo as render } from '#/test-utils/apolloMockProvider';
-import { PantryDetailInfo } from '../PantryDetailInfo';
-import {
-  AcquisitionMethod,
-  ItemCondition,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { money } from '#/test-utils/fixtures/money';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Money } from '#domain/money';
+import { PantryDetailInfo } from '../PantryDetailInfo';
 
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(() => true),
-}));
+type Props = React.ComponentProps<typeof PantryDetailInfo>;
+type Item = Props['item'];
+type Shown = Partial<Omit<Props, 'item'>>;
 
-jest.mock('#features/pantry/hooks/usePantryItemTransformation', () => ({
-  ...jest.requireActual('#features/pantry/hooks/usePantryItemTransformation'),
-  // Honours the amount's own currency: a double that always prints `$` makes
-  // the denomination invisible to every assertion.
-  formatCostOrNull: jest.fn((cost: Money | null | undefined) => {
-    if (cost == null || cost.amount <= 0) return null;
-    const symbol = cost.currencyCode === 'EUR' ? '€' : '$';
-    return `${symbol}${cost.amount.toFixed(2)}`;
-  }),
-  formatDate: jest.fn((d: string | null | undefined) => {
-    if (!d) return null;
-    return 'Jan 1, 2024';
-  }),
-}));
+const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
-// Typed against the row fields the component reads, with the real
-// enum/nullability shapes.
-type Item = React.ComponentProps<typeof PantryDetailInfo>['item'];
-
-const baseItem: Item = {
+/** Two litres, bought, added on New Year's Day. */
+const LITRES: Item = {
   quantity: 2,
   heldQuantity: 2,
-  unit: asAbbreviation({
-    __typename: 'Unit',
+  unit: {
     id: 'u1',
     name: 'liters',
     symbol: 'L',
-    type: UnitType.Volume,
+    type: 'VOLUME',
     displayAsFraction: false,
+    localizedSymbolForms: { one: 'L', other: 'L' },
     commonFractions: null,
-  }),
+  },
   storageLocationName: null,
   storeName: null,
-  condition: ItemCondition.Good,
-  acquisitionMethod: AcquisitionMethod.Purchased,
+  condition: 'GOOD',
+  acquisitionMethod: 'PURCHASED',
   costPerUnit: null,
   totalCost: null,
   minQuantity: null,
@@ -60,475 +36,309 @@ const baseItem: Item = {
   lastUsedAt: null,
   storageNotes: null,
   tags: [],
-  createdAt: '2024-01-01',
+  createdAt: '2024-01-01T12:00:00',
 };
 
-/** A stack holding `held`. */
-const holding = (held: number) => ({ heldQuantity: held });
+/** The detail's rows over `item`, for a person who keeps prices unless said. */
+const showDetail = (
+  item: Partial<Item> = {},
+  { pricesOn = true, ...props }: Shown & { pricesOn?: boolean } = {},
+) =>
+  renderOnDevice(
+    <PantryDetailInfo
+      item={{ ...LITRES, ...item }}
+      brandName={null}
+      quantityText="2 L"
+      netWeightText={null}
+      packageBreakdownText={null}
+      shelfLifeDays={null}
+      shelfLifeOpenedDays={null}
+      {...props}
+    />,
+    { seed: [anAccount({ pricesOn })] },
+  );
+
+const shown = (text: string | RegExp) => screen.queryByText(text) !== null;
 
 describe('PantryDetailInfo', () => {
-  const defaultProps = {
-    item: baseItem,
-    brandName: null as string | null,
-    quantityText: '2 L',
-    netWeightText: null as string | null,
-    packageBreakdownText: null as string | null,
-    shelfLifeDays: null as number | null | undefined,
-    shelfLifeOpenedDays: null as number | null | undefined,
-  };
+  it('always shows what is left, how it came, and when it was added', () => {
+    showDetail();
 
-  it('always renders Quantity row', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.getByText('Quantity')).toBeTruthy();
-    expect(screen.getByText('2 L')).toBeTruthy();
+    expect(shown('Quantity')).toBe(true);
+    expect(shown('2 L')).toBe(true);
+    expect(shown('Purchased')).toBe(true);
+    expect(shown('Jan 1, 2024')).toBe(true);
   });
 
   it('shows the total paid on the Purchased row, not the unit price', () => {
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        item={{
-          ...baseItem,
-          quantity: 5,
-          costPerUnit: money(0.59),
-          totalCost: money(2.95),
-          purchase: {
-            purchaseDate: '2026-08-30T00:00:00Z',
-            totalPrice: money(2.95),
-          },
-        }}
-      />,
-    );
-    // Cost/Unit already carries the 0.59; repeating it here read as a bug. A
-    // receipt's day is UTC midnight, which local time reads as the day before
-    // west of UTC.
-    expect(screen.getByText('Aug 30, 2026 · $2.95')).toBeTruthy();
-    expect(screen.getByText('$0.59')).toBeTruthy();
-    expect(screen.getByText('$2.95')).toBeTruthy();
+    showDetail({
+      quantity: 5,
+      costPerUnit: usd(0.59),
+      totalCost: usd(2.95),
+      purchase: { purchaseDate: '2026-08-30T00:00:00Z', totalPrice: usd(2.95) },
+    });
+
+    // A receipt's day is UTC midnight, the day it names in every zone.
+    expect(shown('Aug 30, 2026 · $2.95')).toBe(true);
+    expect(shown('$0.59')).toBe(true);
+    expect(shown('$2.95')).toBe(true);
   });
 
   describe('with budget & prices off', () => {
-    beforeEach(() => {
-      jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-    });
-    afterEach(() => {
-      jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-    });
-
-    it('shows no cost rows, and the purchase day with no total', () => {
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={{
-            ...baseItem,
-            costPerUnit: money(0.74),
-            totalCost: money(5.95),
-          }}
-          pricing={{
+    it('shows no cost rows, and the last purchase day with no total', () => {
+      showDetail(
+        { costPerUnit: usd(0.74), totalCost: usd(5.95) },
+        {
+          pricesOn: false,
+          pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: {
-              date: '2026-08-31T00:00:00Z',
-              totalCost: money(3),
-            },
-          }}
-        />,
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+          },
+        },
       );
 
-      expect(screen.queryByText('Avg Cost/Unit')).toBeNull();
-      expect(screen.queryByText('Cost/Unit')).toBeNull();
-      expect(screen.queryByText('Stock value')).toBeNull();
-      expect(screen.queryByText(/\$/)).toBeNull();
-      expect(screen.getByText('Last purchase')).toBeTruthy();
-      expect(screen.getByText('Aug 31, 2026')).toBeTruthy();
-      expect(screen.getByText('Quantity')).toBeTruthy();
+      expect(shown('Avg Cost/Unit')).toBe(false);
+      expect(shown('Cost/Unit')).toBe(false);
+      expect(shown('Stock value')).toBe(false);
+      expect(shown(/\$/)).toBe(false);
+      expect(shown('Last purchase')).toBe(true);
+      expect(shown('Aug 31, 2026')).toBe(true);
     });
 
     it('shows the first purchase day with no total', () => {
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={{
-            ...baseItem,
-            costPerUnit: money(0.59),
-            totalCost: money(2.95),
-            purchase: {
-              purchaseDate: '2026-08-30T00:00:00Z',
-              totalPrice: money(2.95),
-            },
-          }}
-        />,
+      showDetail(
+        {
+          costPerUnit: usd(0.59),
+          totalCost: usd(2.95),
+          purchase: {
+            purchaseDate: '2026-08-30T00:00:00Z',
+            totalPrice: usd(2.95),
+          },
+        },
+        { pricesOn: false },
       );
 
-      expect(screen.getByText('Aug 30, 2026')).toBeTruthy();
-      expect(screen.queryByText(/\$/)).toBeNull();
+      expect(shown('Aug 30, 2026')).toBe(true);
+      expect(shown(/\$/)).toBe(false);
     });
   });
 
-  it('always renders Added row', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.getByText('Added')).toBeTruthy();
-    expect(screen.getByText('Jan 1, 2024')).toBeTruthy();
+  it.each<[string, Partial<Item>, Shown, string, string]>([
+    ['brand', {}, { brandName: 'Organic Valley' }, 'Brand', 'Organic Valley'],
+    ['place', { storageLocationName: 'Top shelf' }, {}, 'Storage', 'Top shelf'],
+    ['store', { storeName: 'Whole Foods' }, {}, 'Store', 'Whole Foods'],
+    [
+      'condition gone bad',
+      { condition: 'SPOILED' },
+      {},
+      'Condition',
+      'Spoiled',
+    ],
+    ['condition past', { condition: 'EXPIRED' }, {}, 'Condition', 'Expired'],
+    ['notes', { storageNotes: 'Keep cold' }, {}, 'Notes', 'Keep cold'],
+    ['tags', { tags: ['organic', 'dairy'] }, {}, 'Tags', 'dairy'],
+    [
+      'package',
+      {},
+      { packageBreakdownText: '6 x 330ml cans' },
+      'Package',
+      '6 x 330ml cans',
+    ],
+    [
+      'package size',
+      {},
+      { netWeightText: '500g' },
+      'Default package size',
+      '500g',
+    ],
+    ['rate', { costPerUnit: usd(3.5) }, {}, 'Cost/Unit', '$3.50'],
+    ['stock value', { totalCost: usd(7) }, {}, 'Stock value', '$7.00'],
+    [
+      'two-word way it came',
+      { acquisitionMethod: 'SHOPPING_LIST' },
+      {},
+      'Acquired',
+      'Shopping list',
+    ],
+  ])('shows its %s where it has one', (_, item, props, label, value) => {
+    showDetail(item, props);
+
+    expect(shown(label)).toBe(true);
+    expect(shown(value)).toBe(true);
   });
 
-  it('renders Brand row when brandName is provided', () => {
-    render(<PantryDetailInfo {...defaultProps} brandName="Organic Valley" />);
-    expect(screen.getByText('Brand')).toBeTruthy();
-    expect(screen.getByText('Organic Valley')).toBeTruthy();
+  it('shows no row for what it does not have', () => {
+    showDetail();
+
+    for (const label of [
+      'Brand',
+      'Storage',
+      'Store',
+      'Condition',
+      'Notes',
+      'Tags',
+      'Package',
+      'Default package size',
+      'Cost/Unit',
+      'Stock value',
+      'Min Stock',
+      'Restock At',
+      'Last Used',
+      'Shelf Life',
+      'Packages',
+    ]) {
+      expect([label, shown(label)]).toEqual([label, false]);
+    }
   });
 
-  it('does not render Brand row when brandName is null', () => {
-    render(<PantryDetailInfo {...defaultProps} brandName={null} />);
-    expect(screen.queryByText('Brand')).toBeNull();
-  });
-
-  it('renders the default package size row when netWeightText is provided', () => {
-    render(<PantryDetailInfo {...defaultProps} netWeightText="500g" />);
-    expect(screen.getByText('Default package size')).toBeTruthy();
-  });
-
-  it('shows what is left exactly, and the packages when one is partly used', () => {
+  it('shows the packages when one is partly used', () => {
     // 1 1/4 jars held in 2 jars: one full, one a quarter left.
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        item={{ ...baseItem, quantity: 2, ...holding(1.25) }}
-      />,
-    );
-    expect(screen.getByText('Packages')).toBeTruthy();
-  });
+    showDetail({ quantity: 2, heldQuantity: 1.25 });
 
-  it('shows no packages row when every package is whole', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.queryByText('Packages')).toBeNull();
-  });
-
-  it('does not render the default package size row when netWeightText is null', () => {
-    render(<PantryDetailInfo {...defaultProps} netWeightText={null} />);
-    expect(screen.queryByText('Default package size')).toBeNull();
+    expect(shown('Packages')).toBe(true);
   });
 
   it('states what is left once, never again by weight, portions or packages', () => {
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        quantityText="9 cans"
-        netWeightText="75 fl oz"
-      />,
-    );
+    showDetail({}, { quantityText: '9 cans', netWeightText: '75 fl oz' });
 
     expect(screen.getAllByText('9 cans')).toHaveLength(1);
-    expect(screen.queryByText('Remaining Weight')).toBeNull();
-    expect(screen.queryByText('Inventory')).toBeNull();
-    expect(screen.queryByText('Portions')).toBeNull();
-  });
-
-  it('renders Package row when packageBreakdownText is provided', () => {
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        packageBreakdownText="6 x 330ml cans"
-      />,
-    );
-    expect(screen.getByText('Package')).toBeTruthy();
-    expect(screen.getByText('6 x 330ml cans')).toBeTruthy();
-  });
-
-  it('renders Storage row when storageLocation is set', () => {
-    const item: Item = { ...baseItem, storageLocationName: 'Top shelf' };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Storage')).toBeTruthy();
-    expect(screen.getByText('Top shelf')).toBeTruthy();
-  });
-
-  it('renders Store row when store name exists', () => {
-    const item: Item = { ...baseItem, storeName: 'Whole Foods' };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Store')).toBeTruthy();
-    expect(screen.getByText('Whole Foods')).toBeTruthy();
-  });
-
-  it('does not render Condition row when condition is GOOD', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.queryByText('Condition')).toBeNull();
-  });
-
-  it('renders Condition row with error styling for SPOILED', () => {
-    const item = { ...baseItem, condition: ItemCondition.Spoiled };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Condition')).toBeTruthy();
-    expect(screen.getByText('Spoiled')).toBeTruthy();
-  });
-
-  it('renders Condition row for EXPIRED', () => {
-    const item = { ...baseItem, condition: ItemCondition.Expired };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Condition')).toBeTruthy();
-    expect(screen.getByText('Expired')).toBeTruthy();
-  });
-
-  it('renders Acquired row with a multi-word acquisition method', () => {
-    const item = {
-      ...baseItem,
-      acquisitionMethod: AcquisitionMethod.ShoppingList,
-    };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Acquired')).toBeTruthy();
-    expect(screen.getByText('Shopping list')).toBeTruthy();
-  });
-
-  // acquisitionMethod is non-null in the schema, so the row always renders.
-  it('renders Acquired row for the item acquisition method', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.getByText('Acquired')).toBeTruthy();
-    expect(screen.getByText('Purchased')).toBeTruthy();
-  });
-
-  it('renders Cost/Unit row when costPerUnit is positive', () => {
-    const item = { ...baseItem, costPerUnit: money(3.5) };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Cost/Unit')).toBeTruthy();
-    expect(screen.getByText('$3.50')).toBeTruthy();
-  });
-
-  it('renders the stock-value row when totalCost is positive', () => {
-    const item = { ...baseItem, totalCost: money(7.0) };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Stock value')).toBeTruthy();
-    expect(screen.getByText('$7.00')).toBeTruthy();
+    expect(shown('Remaining Weight')).toBe(false);
+    expect(shown('Inventory')).toBe(false);
+    expect(shown('Portions')).toBe(false);
   });
 
   describe('money the server derived from the batches', () => {
     it('says the rate is an average, and names the last purchase', () => {
-      // The server already values the remaining stock; the batches only decide
-      // how to label it.
-      const item = {
-        ...baseItem,
-        costPerUnit: money(0.74),
-        totalCost: money(5.95),
-      };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
+      // The server values the remaining stock; the batches only label it.
+      showDetail(
+        { costPerUnit: usd(0.74), totalCost: usd(5.95) },
+        {
+          pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: {
-              date: '2026-08-31T00:00:00Z',
-              totalCost: money(3),
-            },
-          }}
-        />,
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: usd(3) },
+          },
+        },
       );
 
-      expect(screen.getByText('Avg Cost/Unit')).toBeTruthy();
-      expect(screen.getByText('$0.74')).toBeTruthy();
-      expect(screen.getByText('Stock value')).toBeTruthy();
-      expect(screen.getByText('$5.95')).toBeTruthy();
-      expect(screen.getByText('Last purchase')).toBeTruthy();
-      expect(screen.getByText('Aug 31, 2026 · $3.00')).toBeTruthy();
+      expect(shown('Avg Cost/Unit')).toBe(true);
+      expect(shown('$0.74')).toBe(true);
+      expect(shown('$5.95')).toBe(true);
+      expect(shown('Aug 31, 2026 · $3.00')).toBe(true);
     });
 
     // A batch bought abroad keeps its own currency, whatever the stack's.
     it('denominates the last purchase in the currency that batch was bought in', () => {
-      const item = { ...baseItem, costPerUnit: null, totalCost: null };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
+      showDetail(
+        {},
+        {
+          pricing: {
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: money(12, 'EUR'),
+              totalCost: { amount: 12, currencyCode: 'EUR' },
             },
-          }}
-        />,
+          },
+        },
       );
 
-      expect(screen.getByText(/€12\.00/)).toBeTruthy();
-      expect(screen.queryByText(/\$12\.00/)).toBeNull();
+      expect(shown(/€12\.00/)).toBe(true);
+      expect(shown(/\$12\.00/)).toBe(false);
     });
 
     // The server states no amount it cannot denominate; the day still stands.
     it('shows the last purchase day alone when the batch states no total', () => {
-      const item = { ...baseItem, costPerUnit: null, totalCost: null };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
+      showDetail(
+        {},
+        {
+          pricing: {
             isAveraged: true,
             isRateDiluted: false,
-            lastPurchase: {
-              date: '2026-08-31T00:00:00Z',
-              totalCost: null,
-            },
-          }}
-        />,
+            lastPurchase: { date: '2026-08-31T00:00:00Z', totalCost: null },
+          },
+        },
       );
 
-      expect(screen.getByText('Last purchase')).toBeTruthy();
-      expect(screen.getByText('Aug 31, 2026')).toBeTruthy();
+      expect(shown('Last purchase')).toBe(true);
+      expect(shown('Aug 31, 2026')).toBe(true);
     });
 
     it('keeps the plain labels for a stack with one purchase behind it', () => {
-      const item = {
-        ...baseItem,
-        costPerUnit: money(0.59),
-        totalCost: money(2.95),
-      };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
+      showDetail(
+        { costPerUnit: usd(0.59), totalCost: usd(2.95) },
+        {
+          pricing: {
             isAveraged: false,
             isRateDiluted: false,
             lastPurchase: null,
-          }}
-        />,
+          },
+        },
       );
 
-      expect(screen.getByText('Cost/Unit')).toBeTruthy();
-      expect(screen.queryByText('Avg Cost/Unit')).toBeNull();
-      expect(screen.queryByText('Last purchase')).toBeNull();
+      expect(shown('Cost/Unit')).toBe(true);
+      expect(shown('Avg Cost/Unit')).toBe(false);
+      expect(shown('Last purchase')).toBe(false);
     });
 
     it('hides the rate when unpriced stock dilutes it below any price paid', () => {
-      // totalCost covers only the priced batches; costPerUnit spreads it over
-      // ALL units, so the rate is not a price anyone paid. The value stands.
-      const item = {
-        ...baseItem,
-        costPerUnit: money(0.3),
-        totalCost: money(2.95),
-      };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
+      // The value covers only the priced batches; the rate spreads it over
+      // every unit, so it is no price anyone paid.
+      showDetail(
+        { costPerUnit: usd(0.3), totalCost: usd(2.95) },
+        {
+          pricing: {
             isAveraged: false,
             isRateDiluted: true,
             lastPurchase: null,
-          }}
-        />,
+          },
+        },
       );
 
-      expect(screen.queryByText('Cost/Unit')).toBeNull();
-      expect(screen.queryByText('$0.30')).toBeNull();
-      expect(screen.getByText('Stock value')).toBeTruthy();
-      expect(screen.getByText('$2.95')).toBeTruthy();
-    });
-
-    it('omits both rows when no remaining stock has a known cost', () => {
-      // Null, not zero — rendering $0.00 would claim the stock was free.
-      const item = { ...baseItem, costPerUnit: null, totalCost: null };
-      render(
-        <PantryDetailInfo
-          {...defaultProps}
-          item={item}
-          pricing={{
-            isAveraged: false,
-            isRateDiluted: false,
-            lastPurchase: null,
-          }}
-        />,
-      );
-
-      expect(screen.queryByText('Cost/Unit')).toBeNull();
-      expect(screen.queryByText('Stock value')).toBeNull();
-      expect(screen.queryByText('$0.00')).toBeNull();
+      expect(shown('Cost/Unit')).toBe(false);
+      expect(shown('$0.30')).toBe(false);
+      expect(shown('$2.95')).toBe(true);
     });
   });
 
-  it('formats the Min Stock and Restock At quantities', () => {
-    const item = { ...baseItem, minQuantity: 0.5, restockQuantity: 1.3333334 };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('1/2 L')).toBeTruthy();
-    expect(screen.getByText('1 1/3 L')).toBeTruthy();
+  it('reads its thresholds in cooking fractions of its unit', () => {
+    showDetail({ minQuantity: 0.5, restockQuantity: 1.3333334 });
+
+    expect(shown('Min Stock')).toBe(true);
+    expect(shown('1/2 L')).toBe(true);
+    expect(shown('Restock At')).toBe(true);
+    expect(shown('1 1/3 L')).toBe(true);
   });
 
-  it('renders Min Stock row when minQuantity is set', () => {
-    const item = { ...baseItem, minQuantity: 1 };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Min Stock')).toBeTruthy();
+  it('says when it was last used', () => {
+    showDetail({ lastUsedAt: '2024-06-15T12:00:00' });
+
+    expect(shown('Last Used')).toBe(true);
+    expect(shown('Jun 15, 2024')).toBe(true);
   });
 
-  it('renders Restock At row when restockQuantity is set', () => {
-    const item = { ...baseItem, restockQuantity: 2 };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Restock At')).toBeTruthy();
-  });
-
-  it('renders Last Used row when lastUsedAt is set', () => {
-    const item = { ...baseItem, lastUsedAt: '2024-06-15' };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Last Used')).toBeTruthy();
-  });
-
-  it('renders notes section when storageNotes exists', () => {
-    const item = { ...baseItem, storageNotes: 'Keep refrigerated' };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Notes')).toBeTruthy();
-    expect(screen.getByText('Keep refrigerated')).toBeTruthy();
-  });
-
-  it('renders tags when tags array is non-empty', () => {
-    const item = { ...baseItem, tags: ['organic', 'dairy'] };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.getByText('Tags')).toBeTruthy();
-    expect(screen.getByText('organic')).toBeTruthy();
-    expect(screen.getByText('dairy')).toBeTruthy();
-  });
-
-  it('does not render tags section when tags is empty', () => {
-    const item = { ...baseItem, tags: [] };
-    render(<PantryDetailInfo {...defaultProps} item={item} />);
-    expect(screen.queryByText('Tags')).toBeNull();
-  });
-
-  it('offers the package size correction when the screen passes one', () => {
+  it('offers the package size correction only when the screen passes one', () => {
     const onCorrectPackageSize = jest.fn();
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        netWeightText="500g"
-        onCorrectPackageSize={onCorrectPackageSize}
-      />,
-    );
+    showDetail({}, { netWeightText: '500g', onCorrectPackageSize });
+
     fireEvent.press(screen.getByLabelText('Correct package size'));
     expect(onCorrectPackageSize).toHaveBeenCalled();
   });
 
   it('offers no correction when the screen passes none', () => {
-    render(<PantryDetailInfo {...defaultProps} netWeightText="500g" />);
-    expect(screen.getByText('Default package size')).toBeTruthy();
+    showDetail({}, { netWeightText: '500g' });
+
     expect(screen.queryByLabelText('Correct package size')).toBeNull();
   });
 
-  it('renders Shelf Life row with both unopened and opened days', () => {
-    render(
-      <PantryDetailInfo
-        {...defaultProps}
-        shelfLifeDays={365}
-        shelfLifeOpenedDays={180}
-      />,
-    );
-    expect(screen.getByText('Shelf Life')).toBeTruthy();
-    expect(screen.getByText('365d (180d once opened)')).toBeTruthy();
-  });
+  it.each<[number, number | null, string]>([
+    [365, 180, '365d (180d once opened)'],
+    [365, null, '365 days'],
+  ])('reads a shelf life of %s days, %s once opened', (days, opened, text) => {
+    showDetail({}, { shelfLifeDays: days, shelfLifeOpenedDays: opened });
 
-  it('renders Shelf Life row with only unopened days', () => {
-    render(<PantryDetailInfo {...defaultProps} shelfLifeDays={365} />);
-    expect(screen.getByText('Shelf Life')).toBeTruthy();
-    expect(screen.getByText('365 days')).toBeTruthy();
-  });
-
-  it('does not render Shelf Life row when both are null', () => {
-    render(<PantryDetailInfo {...defaultProps} />);
-    expect(screen.queryByText('Shelf Life')).toBeNull();
+    expect(shown('Shelf Life')).toBe(true);
+    expect(shown(text)).toBe(true);
   });
 });

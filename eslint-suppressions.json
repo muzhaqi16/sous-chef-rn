@@ -873,14 +873,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/__tests__/PantryDetailInfo.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/pantry/components/__tests__/PantryItemCard.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
