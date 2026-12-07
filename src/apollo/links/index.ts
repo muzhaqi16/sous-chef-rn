@@ -20,7 +20,12 @@ import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
  * Create link chain for Apollo client
  * Full-featured configuration with offline support
  */
-export function createLink() {
+export function createLink({
+  transport = createTransportLink(),
+}: {
+  /** The link that sends to the API; a test's fake server stands in for it. */
+  transport?: ApolloLink;
+} = {}) {
   // Console link configuration - only verbose in development
   const consoleLink = createConsoleLink({
     enabled: __DEV__,
@@ -49,7 +54,6 @@ export function createLink() {
   // Order matters: offlineReadLink first, so blocked queries never reach
   // retryLink/errorLink as doomed requests. Deduplication is Apollo's own
   // `queryDeduplication: true`.
-  const transportLink = createTransportLink();
 
   return ApolloLink.from([
     offlineReadLink, // Answer queries from the cache when offline (before telemetry to skip tracking)
@@ -67,6 +71,6 @@ export function createLink() {
     authLink, // Authentication headers (keeps the headers set before it)
     queueLink, // Queue mutations when offline
     consoleLink, // Development logging
-    transportLink, // HTTP/WebSocket transport
+    transport, // HTTP/WebSocket transport
   ]);
 }

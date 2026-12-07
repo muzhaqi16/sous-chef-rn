@@ -1,4 +1,4 @@
-import { ApolloClient } from '@apollo/client';
+import { ApolloClient, type ApolloLink } from '@apollo/client';
 import { logger } from '#utils/environment';
 import { createLink } from './links/index';
 import { proactiveTokenRefresh } from './links/refreshToken';
@@ -87,6 +87,8 @@ export function restorePersistedCache(): void {
 export interface ApolloClientOptions {
   /** The socket subscriptions dial with; the runtime's `WebSocket` when absent. */
   webSocket?: WebSocketTransport;
+  /** The link that sends to the API; HTTP and the socket when absent. */
+  transport?: ApolloLink;
 }
 
 /**
@@ -110,7 +112,7 @@ export function createApolloClient(
   restorePersistedCache();
 
   // Create link chain
-  const link = createLink();
+  const link = createLink({ transport: options.transport });
 
   // Create Apollo Client with defaults
   const client = new ApolloClient({
