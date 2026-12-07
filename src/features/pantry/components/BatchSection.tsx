@@ -63,7 +63,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
           count: activeBatchCount,
         })}
         expanded={expanded}
-        onToggle={() => setExpanded(!expanded)}
+        onToggle={() => setExpanded(shown => !shown)}
         inset
       >
         <View style={styles.content}>

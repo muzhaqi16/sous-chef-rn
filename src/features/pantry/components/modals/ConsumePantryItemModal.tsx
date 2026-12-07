@@ -274,7 +274,7 @@ const ConsumeFields: React.FC<{
             accessibilityRole="button"
             accessibilityLabel={t('consumeItem.optionalDetails')}
             accessibilityState={{ expanded: details }}
-            onPress={() => setDetails(!details)}
+            onPress={() => setDetails(shown => !shown)}
           >
             <Text role="body">{t('consumeItem.optionalDetails')}</Text>
           </AppPressable>

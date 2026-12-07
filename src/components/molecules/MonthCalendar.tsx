@@ -134,8 +134,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
     (!maxKey || monthKey(year, 0) <= maxKey);
 
   const step = (by: number) => {
-    if (pickingYear === null) setShownMonth(shiftMonths(shownMonth, by));
-    else setPickingYear(pickingYear + by);
+    if (pickingYear === null) setShownMonth(month => shiftMonths(month, by));
+    else setPickingYear(year => (year === null ? year : year + by));
   };
   const canStep = (by: number) =>
     pickingYear === null
