@@ -1,15 +1,9 @@
-import type { ItemType } from '#domain/items/createItemMapping';
+import type { ItemType, NetWeightKind } from '#domain/items/createItemMapping';
 import type { Measure } from '#domain/measure';
 import type { ShownNutritionValues } from '#domain/nutrition';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { Unit } from '#entities/unit/domain/unit';
 import type { PhotoCreditValue } from '#types/attribution';
-
-/**
- * What an item's net weight measures: one package (750 mL on a bottle), one
- * serving, or a nutrition basis (100 g). Only a package figure is a pack size.
- */
-export type NetWeightKind = 'PACKAGE' | 'REFERENCE' | 'SERVING';
 
 /** The pieces a package's label states it holds ("6 x 250mL"). */
 export interface PackStatement {

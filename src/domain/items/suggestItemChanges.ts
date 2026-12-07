@@ -1,16 +1,16 @@
-import {
-  NetWeightKind,
-  type BaseDimension,
-  type ItemClassificationInput,
-  type ItemType,
-  type PackageInfoInput,
-  type ProductDetailsInput,
-  type StorageState,
-  type SuggestibleItemChangesInput,
+import type {
+  ItemClassificationInput,
+  PackageInfoInput,
+  ProductDetailsInput,
+  SuggestibleItemChangesInput,
 } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type {
   AddItemFormData,
   AddItemFormInitialData,
+  BaseDimension,
+  ItemType,
+  NetWeightKind,
 } from './createItemMapping';
 import { refByIdOrName } from '#utils/refInput';
 
@@ -161,7 +161,7 @@ export function buildSuggestibleItemChanges(
   // figure was a serving would otherwise keep reading the new one as a serving.
   if (netWeight?.value != null && netWeight.value !== original.netWeight) {
     packageInfo.netWeight = netWeight.value;
-    packageInfo.netWeightKind = NetWeightKind.Package;
+    packageInfo.netWeightKind = 'PACKAGE';
     changedFields.push('packageInfo.netWeight');
   }
   // A free-typed unit leaves `unitId` undefined, so the name goes instead (the
@@ -268,8 +268,7 @@ export function buildInitialDataFromSnapshot(
     netWeights:
       snapshot.netWeight != null &&
       snapshot.displayUnitName &&
-      (snapshot.netWeightKind ?? NetWeightKind.Package) ===
-        NetWeightKind.Package
+      (snapshot.netWeightKind ?? 'PACKAGE') === 'PACKAGE'
         ? [
             {
               value: snapshot.netWeight,

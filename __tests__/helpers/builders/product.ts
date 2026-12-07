@@ -7,8 +7,8 @@
  * the SDL.
  */
 import type { Unmasked } from '@apollo/client/masking';
+import type { NetWeightKind } from '#domain/items/createItemMapping';
 import type { UnitType } from '#domain/measure';
-import type { NetWeightKind } from '#features/barcode/domain/scannedItem';
 import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';

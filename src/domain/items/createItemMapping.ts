@@ -24,6 +24,12 @@ export type ItemType =
 /** How an item is measured at heart: counted, weighed, or poured. */
 export type BaseDimension = 'COUNT' | 'MASS' | 'VOLUME';
 
+/**
+ * What an item's net weight measures: one package (750 mL on a bottle), one
+ * serving, or a nutrition basis (100 g). Only a package figure is a pack size.
+ */
+export type NetWeightKind = 'PACKAGE' | 'REFERENCE' | 'SERVING';
+
 /** A net-weight row as the form collects it: a picked unit's id, or a typed name. */
 export interface NetWeightRow {
   value: number;

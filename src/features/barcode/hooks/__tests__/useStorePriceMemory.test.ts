@@ -20,15 +20,26 @@ const PAID_AT = '2026-10-02T15:00:00.000Z';
 
 const JAR = { id: 'u-jar', symbol: 'jar' };
 
-/** What the household typically pays per kg at a store, on enough data or not. */
-const atStore = (storeId: string, medianPrice: number, enough = true) => ({
+/** What the household typically pays per kg at a store or across a chain. */
+const typicalAt = (
+  scope: 'STORE' | 'CHAIN',
+  id: string,
+  medianPrice: number,
+  enough: boolean,
+) => ({
   basis: 'PER_KG' as const,
-  scope: 'STORE' as const,
+  scope,
   medianPrice: dollars(medianPrice),
   meetsMinimumSample: enough,
-  store: { id: storeId },
-  chain: null,
+  store: scope === 'STORE' ? { id } : null,
+  chain: scope === 'CHAIN' ? { id } : null,
 });
+type Typical = ReturnType<typeof typicalAt>;
+
+const atStore = (storeId: string, medianPrice: number, enough = true) =>
+  typicalAt('STORE', storeId, medianPrice, enough);
+const atChain = (chainId: string, medianPrice: number, enough = true) =>
+  typicalAt('CHAIN', chainId, medianPrice, enough);
 
 interface Memory {
   lastPaid?: {
@@ -43,7 +54,7 @@ interface Memory {
     /** Per one jar, the unit the usual comes in; null off its basis. */
     unitPrice?: number | null;
   };
-  rows?: ReturnType<typeof atStore>[];
+  rows?: Typical[];
 }
 
 /** A server that remembers what the household paid for the peanut butter. */
@@ -86,7 +97,7 @@ interface Shelf {
   recordsIn?: string | null;
 }
 
-/** The price lines for the peanut butter, on the list shopped at store-1. */
+/** The peanut butter's price lines, on the list shopped at store-1 of chain-1. */
 const atTheShelf = async (
   server: EdgeServer,
   { listId = 'list-1', unit = JAR, recordsIn = 'USD' }: Shelf = {},
@@ -99,7 +110,11 @@ const atTheShelf = async (
         aHome({ id: 'home-1' }),
         aShoppingList({
           id: 'list-1',
-          store: { id: 'store-1', name: 'Giant Eagle' },
+          store: {
+            id: 'store-1',
+            name: 'Giant Eagle Shadyside',
+            chain: { id: 'chain-1', name: 'Giant Eagle' },
+          },
         }),
       ],
     },
@@ -167,21 +182,36 @@ describe('what the household paid, at the shelf', () => {
     });
   });
 
-  it.each<[string, ReturnType<typeof atStore>[], string | null]>([
+  it.each<[string, Typical[], number | null, string | null]>([
     [
-      'on enough data',
-      [atStore('store-2', 6), atStore('store-1', 9.5)],
-      usd(9.5),
+      "of this store on enough data, over its chain's",
+      [atStore('store-2', 6), atChain('chain-1', 8.1), atStore('store-1', 9.5)],
+      9.5,
+      null,
     ],
-    ['never on too little', [atStore('store-1', 9.5, false)], null],
-  ])("shows this store's typical price %s", async (_name, rows, typical) => {
+    [
+      'of its chain, named, while this store has too little',
+      [atStore('store-1', 9.5, false), atChain('chain-1', 8.1)],
+      8.1,
+      'Giant Eagle',
+    ],
+    [
+      'never on too little',
+      [atStore('store-1', 9.5, false), atChain('chain-1', 8.1, false)],
+      null,
+      null,
+    ],
+    ['never of another chain', [atChain('chain-2', 7)], null, null],
+  ])('shows the typical price %s', async (_name, rows, typical, chainName) => {
     const { result } = await atTheShelf(remembering({ rows }));
 
     expect(result.current.typical).toEqual(
-      typical && {
-        price: t('labels.pricePer.kg', { price: typical }),
-        chainName: null,
-      },
+      typical === null
+        ? null
+        : {
+            price: t('labels.pricePer.kg', { price: usd(typical) }),
+            chainName,
+          },
     );
   });
 
