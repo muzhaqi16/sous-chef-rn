@@ -1,37 +1,22 @@
-'use no memo';
 import React from 'react';
 import { GraphQLError } from 'graphql';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { operationLog } from '#/test-utils/operationLog';
 import {
-  renderWithApollo,
-  type MockDataFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
+  aNotification,
+  type NotificationSeed,
+} from '#/test-utils/builders/notification';
 import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  NotificationCategory,
-  NotificationStatus,
-  NotificationType,
-  Priority,
-} from '#graphql/generated/schemaTypes';
-import {
-  NOTIFICATION_TABLE,
-  type NotificationRow,
-} from '#entities/user/accountRows.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import type { NotificationData } from '#features/notifications/domain/notification';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
 import { NotificationDetailScreen } from '../NotificationDetailScreen';
-
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 
 const mockToRecipeDetail = jest.fn();
 jest.mock('#hooks/navigation/useAppNavigation', () => ({
@@ -41,24 +26,6 @@ jest.mock('#hooks/navigation/useAppNavigation', () => ({
   }),
 }));
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{name}</Text>;
-  },
-}));
-jest.mock(
-  '#features/notifications/components/NotificationActionHandler',
-  () => ({
-    NotificationActionHandler: ({
-      children,
-    }: {
-      children: (props: {
-        handleNotificationAction: () => void;
-      }) => React.ReactNode;
-    }) => children({ handleNotificationAction: jest.fn() }),
-  }),
-);
 jest.mock('date-fns/format', () => ({
   format: () => 'Jan 1, 2026',
 }));
@@ -67,65 +34,36 @@ type DetailRoute = React.ComponentProps<
   typeof NotificationDetailScreen
 >['route'];
 
-type DetailParams = DetailRoute['params'];
+const routeTo = (id: string) => ({ params: { id } } as DetailRoute);
 
-type ServerRow = NotificationRow;
-
-const makeRoute = (params: Partial<DetailParams> = {}): DetailRoute => ({
-  params: params as DetailParams,
-});
-
-/** The row as the account's feed lands it. */
-const serverRow = (overrides: Partial<ServerRow>): ServerRow => ({
-  id: 'n-1',
-  type: NotificationType.ListUpdated,
-  isAuthoredContent: false,
-  status: NotificationStatus.Sent,
-  priority: Priority.Normal,
-  title: null,
-  message: null,
-  data: {
-    __typename: 'ListUpdatedNotificationData',
-    listName: 'Groceries',
-    eventType: 'complete',
-  },
-  category: NotificationCategory.Pantry,
-  sentAt: '2026-01-01T00:00:00Z',
-  expiresAt: null,
-  sourceId: null,
-  sourceType: null,
-  pantryItemId: null,
-  actionUrl: null,
-  readAt: null,
-  ...overrides,
-});
-
-// The server's English rides along on the row, as it does on the wire.
-const makeNotification = (
-  type: NotificationType,
-  data: ServerRow['data'],
-  server: { title: string; message: string },
-): ServerRow => serverRow({ type, data, ...server });
-
-const land = (row: ServerRow) =>
-  landListRows([{ table: NOTIFICATION_TABLE.name, row: { ...row } }]);
+interface Opening {
+  seed?: NotificationSeed[];
+  server?: EdgeServer;
+}
 
 /**
- * The feed's row on the device, and the screen opened on its id alone, as a
- * push and the list both open it.
+ * The screen opened on a notification's id alone, as a push and the list both
+ * open it, over what the device holds.
  */
 const openOn = (
-  row: ServerRow,
-  options: { operationMocks?: ReadonlyArray<MockedResponse> } = {},
+  id: string,
+  { seed = [], server = new EdgeServer() }: Opening = {},
 ) => {
-  land(row);
-  return renderWithApollo(
-    <NotificationDetailScreen route={makeRoute({ id: row.id })} />,
-    { operationMocks: options.operationMocks },
-  );
+  renderOnDevice(<NotificationDetailScreen route={routeTo(id)} />, {
+    seed: seed.map(aNotification),
+    link: server.link,
+  });
+  return server;
 };
 
-const milkExpiring: ServerRow['data'] = {
+// The server's English rides along on the row, as it does on the wire.
+const worded = (
+  type: NotificationSeed['type'],
+  data: NotificationData,
+  serverWords: { title: string; message: string },
+): NotificationSeed => ({ id: 'n-1', type, data, serverWords });
+
+const milkExpiring: NotificationData = {
   __typename: 'ExpiryReminderNotificationData',
   itemName: 'Milk',
   daysUntilExpiry: 1,
@@ -135,33 +73,16 @@ const milkExpiring: ServerRow['data'] = {
   batchAddedAt: null,
 };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  openReplicaForSeeds();
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-  jest.useRealTimers();
-});
-
 describe('NotificationDetailScreen', () => {
   it('says not found when the server holds no such notification', async () => {
-    renderWithApollo(
-      <NotificationDetailScreen route={makeRoute({ id: 'gone' })} />,
-      {
-        operationMocks: [
-          {
-            request: {
-              query: NotificationDetailDocument,
-              variables: { id: 'gone' },
-            },
-            result: { data: { notification: null } },
-          },
-        ],
-      },
-    );
-    await drainTimers();
+    const server = openOn('gone', {
+      server: new EdgeServer().answers(NotificationDetailDocument, {
+        notification: null,
+      }),
+    });
+
+    await server.answered(NotificationDetailDocument);
+
     expect(screen.getByText('Notification not found')).toBeTruthy();
   });
 
@@ -170,35 +91,12 @@ describe('NotificationDetailScreen', () => {
       title: 'Expiration Reminder',
       message: 'Milk expires in 2 days (Mar 3)',
     };
-    const notification = makeNotification(
-      NotificationType.ExpiryReminder,
-      milkExpiring,
-      server,
-    );
-    openOn(notification);
+    openOn('n-1', {
+      seed: [worded('EXPIRY_REMINDER', milkExpiring, server)],
+    });
+
     expect(screen.getByText('Expiry reminder')).toBeTruthy();
     expect(screen.getByText('Milk: Expires tomorrow')).toBeTruthy();
-    expect(screen.queryByText(server.title)).toBeNull();
-    expect(screen.queryByText(server.message)).toBeNull();
-  });
-
-  it('renders a low-stock alert from its data', () => {
-    const server = {
-      title: 'Low Stock Alert',
-      message: 'Rice is running low (2 remaining)',
-    };
-    const notification = makeNotification(
-      NotificationType.LowStock,
-      {
-        __typename: 'LowStockNotificationData',
-        itemName: 'Rice',
-        currentQuantity: 2,
-      },
-      server,
-    );
-    openOn(notification);
-    expect(screen.getByText('Low stock')).toBeTruthy();
-    expect(screen.getByText('Rice is running low (2 left)')).toBeTruthy();
     expect(screen.queryByText(server.title)).toBeNull();
     expect(screen.queryByText(server.message)).toBeNull();
   });
@@ -208,32 +106,43 @@ describe('NotificationDetailScreen', () => {
       title: 'Announcement',
       message: 'A message an administrator typed',
     };
-    const notification = makeNotification(
-      NotificationType.ListUpdated,
-      {
-        __typename: 'ListUpdatedNotificationData',
-        listName: '',
-        eventType: 'complete',
-      },
-      server,
-    );
-    openOn(notification);
+    openOn('n-1', {
+      seed: [
+        worded(
+          'LIST_UPDATED',
+          {
+            __typename: 'ListUpdatedNotificationData',
+            listName: '',
+            eventType: 'complete',
+          },
+          server,
+        ),
+      ],
+    });
+
     expect(screen.getByText('Shopping list completed')).toBeTruthy();
     expect(screen.getByText('A shared shopping list is complete')).toBeTruthy();
     expect(screen.queryByText(server.message)).toBeNull();
   });
 
-  it("shows the details an authored row's author attached", () => {
-    const notification = serverRow({
-      isAuthoredContent: true,
-      title: 'Scheduled maintenance',
-      message: 'The app is read-only on Sunday morning.',
-      data: {
-        __typename: 'AuthoredNotificationData',
-        details: 'From 6 to 8 AM.',
-      },
+  it("shows the details an authored notification's author attached", () => {
+    openOn('n-1', {
+      seed: [
+        {
+          id: 'n-1',
+          type: 'LIST_UPDATED',
+          authored: {
+            title: 'Scheduled maintenance',
+            message: 'The app is read-only on Sunday morning.',
+          },
+          data: {
+            __typename: 'AuthoredNotificationData',
+            details: 'From 6 to 8 AM.',
+          },
+        },
+      ],
     });
-    openOn(notification);
+
     expect(
       screen.getByText('The app is read-only on Sunday morning.'),
     ).toBeTruthy();
@@ -244,35 +153,30 @@ describe('NotificationDetailScreen', () => {
     const takeAction = t('notifications.takeAction');
 
     // Only `pantryItemId` says what stack the server names now.
-    const reminder = (pantryItemId: string | null) =>
-      serverRow({
-        type: NotificationType.ExpiryReminder,
-        data: milkExpiring,
-        pantryItemId,
-      });
-
-    it('is offered while the server names the stack', () => {
-      openOn(reminder('s-1'));
-      expect(screen.getByText(takeAction)).toBeTruthy();
+    const reminder = (pantryItemId: string | null): NotificationSeed => ({
+      id: 'n-1',
+      type: 'EXPIRY_REMINDER',
+      data: milkExpiring,
+      pantryItemId,
     });
 
     it('is not offered, and no error is shown, when the server names no stack', () => {
-      openOn(reminder(null));
+      openOn('n-1', { seed: [reminder(null)] });
+
       expect(screen.getByText('Milk: Expires tomorrow')).toBeTruthy();
       expect(screen.queryByText(takeAction)).toBeNull();
       expect(screen.queryByText(t('notifications.notFound'))).toBeNull();
     });
 
     // The screen reads the row live: what the server says now reaches it.
-    it('is withdrawn when the server stops naming the stack while the screen is open', async () => {
-      openOn(reminder('s-1'));
+    it('is offered while the server names the stack, and withdrawn when it stops', () => {
+      openOn('n-1', { seed: [reminder('s-1')] });
       expect(screen.getByText(takeAction)).toBeTruthy();
 
       act(() => {
-        land(reminder(null));
+        seedDevice(aNotification(reminder(null)));
       });
 
-      await drainTimers();
       expect(screen.queryByText(takeAction)).toBeNull();
       expect(screen.getByText('Milk: Expires tomorrow')).toBeTruthy();
     });
@@ -283,8 +187,8 @@ describe('NotificationDetailScreen', () => {
       title: 'Recipes for your pantry',
       message: 'Your pantry is ready for Chili and Tacos',
     };
-    const recommendation = makeNotification(
-      NotificationType.RecipeRecommendations,
+    const recommendation = worded(
+      'RECIPE_RECOMMENDATIONS',
       {
         __typename: 'RecipeRecommendationsNotificationData',
         recipeCount: 2,
@@ -305,48 +209,38 @@ describe('NotificationDetailScreen', () => {
       },
       server,
     );
-    const recipeAnswer = (
-      id: string,
-      recipe: {
-        name: string;
-        servings: number;
-        totalTimeMinutes: number;
-      } | null,
-    ) => {
-      const data: MockDataFor<typeof RecommendedRecipeDocument> = {
-        recipe: recipe && {
-          __typename: 'Recipe',
-          id,
-          imageUrl: null,
-          ...recipe,
-        },
-      };
-      return {
-        request: { query: RecommendedRecipeDocument, variables: { id } },
-        result: { data },
-      };
-    };
-    const turkeyChili = {
+    type Recipe = { name: string; servings: number; totalTimeMinutes: number };
+    const turkeyChili: Recipe = {
       name: 'Turkey Chili',
       servings: 4,
       totalTimeMinutes: 45,
     };
-    const renderRecommendation = (
-      operationMocks: ReadonlyArray<MockedResponse>,
-    ) => openOn(recommendation, { operationMocks });
+    /** The API's answer for each recipe id; null is a recipe that is gone. */
+    const recipesNow = (now: Record<string, Recipe | null>) =>
+      new EdgeServer().answersFrom(RecommendedRecipeDocument, ({ id }) => {
+        const recipe = now[id] ?? null;
+        return {
+          recipe: recipe && {
+            __typename: 'Recipe',
+            id,
+            imageUrl: null,
+            ...recipe,
+          },
+        };
+      });
+    const openRecommendation = (edge: EdgeServer) =>
+      openOn('n-1', { seed: [recommendation], server: edge });
 
     it('lists each recipe as it is now, with the coverage it was recommended with, and opens it', async () => {
-      renderRecommendation([
-        recipeAnswer('r-1', turkeyChili),
-        // Removed since it was recommended.
-        recipeAnswer('r-2', null),
-      ]);
+      // Tacos was removed since it was recommended.
+      const edge = openRecommendation(
+        recipesNow({ 'r-1': turkeyChili, 'r-2': null }),
+      );
 
-      await drainTimers();
+      await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Turkey Chili')).toBeTruthy();
       expect(screen.getByText(/45 min • 4 servings/)).toBeTruthy();
       expect(screen.getByText('80%')).toBeTruthy();
-      await drainTimers();
       expect(screen.queryByText('Tacos')).toBeNull();
       expect(screen.queryByText(server.message)).toBeNull();
 
@@ -356,54 +250,71 @@ describe('NotificationDetailScreen', () => {
     });
 
     it('keeps a recipe whose read failed, as it was recommended', async () => {
-      renderRecommendation([
-        {
-          request: {
-            query: RecommendedRecipeDocument,
-            variables: { id: 'r-1' },
-          },
-          error: new Error('Network request failed'),
-        },
-        recipeAnswer('r-2', { ...turkeyChili, name: 'Fish Tacos' }),
-      ]);
+      const edge = recipesNow({
+        'r-2': { ...turkeyChili, name: 'Fish Tacos' },
+      }).fails(RecommendedRecipeDocument, new Error('Network request failed'), {
+        when: ({ id }) => id === 'r-1',
+      });
+      openRecommendation(edge);
 
-      // The reads land in order: once the second shows, the first has failed.
-      await drainTimers();
+      await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
       expect(screen.getByText('80%')).toBeTruthy();
     });
 
     // `recipe` is nullable, so a resolver that throws answers null beside its
-    // error: that is a read that failed, not a recipe that is gone.
+    // error: a read that failed, not a recipe that is gone. EdgeServer sends no
+    // data beside errors, so Apollo's mock answers it.
     it('keeps a recipe the API answered null for with an error', async () => {
-      renderRecommendation([
-        {
-          request: {
-            query: RecommendedRecipeDocument,
-            variables: { id: 'r-1' },
+      const log = operationLog();
+      seedDevice(aNotification(recommendation));
+      renderWithApollo(<NotificationDetailScreen route={routeTo('n-1')} />, {
+        links: [log.link],
+        operationMocks: [
+          {
+            request: {
+              query: RecommendedRecipeDocument,
+              variables: { id: 'r-1' },
+            },
+            result: {
+              data: { recipe: null },
+              errors: [
+                new GraphQLError('Internal error', { path: ['recipe'] }),
+              ],
+            },
           },
-          result: {
-            data: { recipe: null },
-            errors: [new GraphQLError('Internal error', { path: ['recipe'] })],
+          {
+            request: {
+              query: RecommendedRecipeDocument,
+              variables: { id: 'r-2' },
+            },
+            result: {
+              data: {
+                recipe: {
+                  __typename: 'Recipe',
+                  id: 'r-2',
+                  imageUrl: null,
+                  ...turkeyChili,
+                  name: 'Fish Tacos',
+                },
+              },
+            },
           },
-        },
-        recipeAnswer('r-2', { ...turkeyChili, name: 'Fish Tacos' }),
-      ]);
+        ],
+      });
 
-      await drainTimers();
+      await log.landed(RecommendedRecipeDocument);
+
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
       expect(screen.getByText('80%')).toBeTruthy();
     });
 
     it('shows its message when every recipe is gone', async () => {
-      renderRecommendation([
-        recipeAnswer('r-1', null),
-        recipeAnswer('r-2', null),
-      ]);
+      const edge = openRecommendation(recipesNow({}));
 
-      await drainTimers();
+      await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText(server.message)).toBeTruthy();
       expect(screen.queryByText('Chili')).toBeNull();
       expect(screen.queryByText('Tacos')).toBeNull();

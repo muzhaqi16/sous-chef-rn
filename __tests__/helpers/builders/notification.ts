@@ -11,6 +11,9 @@ import type {
   NotificationPriority,
   NotificationType,
 } from '#features/notifications/domain/notification';
+import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
+import { notificationsArrived } from '#entities/user/notificationArrivals';
+import { heldReplica } from '#replica/heldReplica';
 import { landListSeed } from '../apolloMockProvider';
 import type { Seed } from './seed';
 
@@ -26,10 +29,14 @@ export interface NotificationSeed {
   read?: boolean;
   /** The words a person wrote, shown as written. */
   authored?: { title: string; message: string };
+  /** The server's English on one the app words itself; never shown. */
+  serverWords?: { title: string; message: string };
   /** What it is about, for an invite the invite. */
   sourceId?: string | null;
   /** The pantry stack the server names for it. */
   pantryItemId?: string | null;
+  /** Brought by a live pull, so what listens for arrivals hears of it. */
+  arrived?: boolean;
 }
 
 /**
@@ -49,8 +56,10 @@ export const aNotification = ({
   sentAt = SENT_AT,
   read = false,
   authored,
+  serverWords,
   sourceId = null,
   pantryItemId = null,
+  arrived = false,
 }: NotificationSeed): Seed => ({
   land() {
     landListSeed({
@@ -64,12 +73,16 @@ export const aNotification = ({
       status: read ? 'READ' : 'SENT',
       readAt: read ? sentAt : null,
       isAuthoredContent: !!authored,
-      title: authored?.title ?? null,
-      message: authored?.message ?? null,
+      title: authored?.title ?? serverWords?.title ?? null,
+      message: authored?.message ?? serverWords?.message ?? null,
       sourceId,
       pantryItemId,
       expiresAt: null,
       actionUrl: null,
     });
+    const store = heldReplica();
+    if (arrived && store) {
+      notificationsArrived(store, [{ table: NOTIFICATION_TABLE.name, id }]);
+    }
   },
 });

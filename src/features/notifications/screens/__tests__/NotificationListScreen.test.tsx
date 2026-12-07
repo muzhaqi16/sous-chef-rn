@@ -3,24 +3,18 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
+  aNotification,
+  type NotificationSeed,
+} from '#/test-utils/builders/notification';
 import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import {
-  NotificationCategory,
-  NotificationStatus,
-  NotificationType,
-  Priority,
-} from '#graphql/generated/schemaTypes';
+import type { NotificationCategory } from '#features/notifications/domain/notification';
 import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
@@ -29,10 +23,6 @@ import {
   BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
-import {
-  NOTIFICATION_TABLE,
-  type NotificationRow,
-} from '#entities/user/accountRows.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { NotificationListScreen } from '../NotificationListScreen';
 
@@ -43,58 +33,41 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const ME = 'user-1';
+type More = Omit<NotificationSeed, 'id'>;
 
-let log = operationLog();
+/** A monthly report, sent now. */
+const report = (more: More = {}) =>
+  aNotification({
+    id: 'report',
+    type: 'MONTHLY_REPORT',
+    category: 'SYSTEM',
+    data: {
+      __typename: 'MonthlyReportNotificationData',
+      purchaseCount: 12,
+      recipesCooked: 4,
+      wastedItemCount: 1,
+    },
+    sentAt: new Date().toISOString(),
+    ...more,
+  });
 
-type Row = NotificationRow;
-
-/** A notification as the account's feed lands it, sent now unless it says when. */
-const row = (overrides: Partial<Row> & Pick<Row, 'id'>): Row => ({
-  type: NotificationType.MonthlyReport,
-  isAuthoredContent: false,
-  status: NotificationStatus.Sent,
-  priority: Priority.Normal,
-  title: null,
-  message: null,
-  data: {
-    __typename: 'MonthlyReportNotificationData',
-    purchaseCount: 12,
-    recipesCooked: 4,
-    wastedItemCount: 1,
-  },
-  category: NotificationCategory.System,
-  sentAt: new Date().toISOString(),
-  expiresAt: null,
-  sourceId: null,
-  sourceType: null,
-  pantryItemId: null,
-  actionUrl: null,
-  readAt: null,
-  ...overrides,
-});
-
-const report = (overrides: Partial<Row> = {}) =>
-  row({ id: 'report', ...overrides });
-
-const lowStock = (overrides: Partial<Row> = {}) =>
-  row({
+const lowStock = (more: More = {}) =>
+  aNotification({
     id: 'low',
-    type: NotificationType.LowStock,
-    category: NotificationCategory.Pantry,
     data: {
       __typename: 'LowStockNotificationData',
       itemName: 'Milk',
       currentQuantity: 1,
     },
-    ...overrides,
+    sentAt: new Date().toISOString(),
+    ...more,
   });
 
-const invitation = (overrides: Partial<Row> = {}) =>
-  row({
+const invitation = () =>
+  aNotification({
     id: 'invite',
-    type: NotificationType.HomeInvitation,
-    category: NotificationCategory.Home,
+    type: 'HOME_INVITATION',
+    category: 'HOME',
     data: {
       __typename: 'HomeInvitationNotificationData',
       homeName: 'Beach house',
@@ -102,52 +75,7 @@ const invitation = (overrides: Partial<Row> = {}) =>
       inviteId: 'invite-1',
       token: 'token-1',
     },
-    ...overrides,
-  });
-
-const markedRead = (id: string, { held = false } = {}) =>
-  recordMock(MarkNotificationAsReadDocument, {
-    held,
-    data: {
-      markNotificationAsRead: {
-        __typename: 'MarkNotificationAsReadPayload',
-        notification: {
-          __typename: 'Notification',
-          id,
-          status: NotificationStatus.Read,
-        },
-      },
-    },
-  });
-
-const deleted = () =>
-  recordMock(DeleteNotificationDocument, {
-    data: {
-      deleteNotification: {
-        __typename: 'DeleteNotificationPayload',
-        converged: false,
-      },
-    },
-  });
-
-const deletedMany = () =>
-  recordMock(BulkDeleteNotificationsDocument, {
-    data: {
-      bulkDeleteNotifications: {
-        __typename: 'BulkDeleteNotificationsPayload',
-        summary: { __typename: 'BulkSummary', total: 1 },
-      },
-    },
-  });
-
-const allMarkedRead = () =>
-  recordMock(MarkAllNotificationsAsReadDocument, {
-    data: {
-      markAllNotificationsAsRead: {
-        __typename: 'MarkAllNotificationsAsReadPayload',
-        summary: { __typename: 'BulkSummary', total: 1 },
-      },
-    },
+    sentAt: new Date().toISOString(),
   });
 
 /**
@@ -155,19 +83,26 @@ const allMarkedRead = () =>
  * account whose feed has not read them whole yet.
  */
 function openList(
-  rows: Row[],
-  answers: ReturnType<typeof recordMock>[] = [],
+  notifications: Seed[],
+  server = new EdgeServer(),
   { held = true }: { held?: boolean } = {},
 ) {
-  landListRows(
-    rows.map(each => ({ table: NOTIFICATION_TABLE.name, row: { ...each } })),
-  );
-  seedAccount({ id: ME }, { held });
-  renderWithApollo(<NotificationListScreen />, {
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
+  renderOnDevice(<NotificationListScreen />, {
+    seed: [anAccount({ id: 'user-1', held }), ...notifications],
+    link: server.link,
   });
+  return server;
 }
+
+const answeringReads = () =>
+  new EdgeServer()
+    .answers(MarkNotificationAsReadDocument, {
+      markNotificationAsRead: {
+        __typename: 'MarkNotificationAsReadPayload',
+        notification: { __typename: 'Notification', id: 'report' },
+      },
+    })
+    .holds(MarkNotificationAsReadDocument);
 
 /** Resolves once `fn` is called, failing with `what` if it never is. */
 const calledOnce = (fn: jest.Mock, what: string) =>
@@ -191,24 +126,12 @@ const pickCategory = (category: NotificationCategory) =>
     ),
   );
 
-afterEach(() => {
-  dropReplicaForSeeds();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  log = operationLog();
-  useStore.setState({
-    user: {
-      id: ME,
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    isOnline: true,
-    apiReachable: null,
-  });
+});
+
+afterEach(() => {
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('the feed', () => {
@@ -222,7 +145,7 @@ describe('the feed', () => {
   });
 
   it('counts the unread urgent ones above the list', () => {
-    openList([report({ priority: Priority.Urgent })]);
+    openList([report({ priority: 'URGENT' })]);
 
     expect(
       screen.getByText(t('notifications.urgentUnread', { count: 1 })),
@@ -237,7 +160,7 @@ describe('the feed', () => {
   });
 
   it('says it is loading while the feed is not read whole, not that there are none', () => {
-    openList([], [], { held: false });
+    openList([], new EdgeServer(), { held: false });
 
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
     expect(screen.queryByText(t('empty.noNotifications'))).toBeNull();
@@ -245,7 +168,7 @@ describe('the feed', () => {
 
   it('says it is offline when the feed is not read whole, not that there are none', () => {
     goOffline();
-    openList([], [], { held: false });
+    openList([], new EdgeServer(), { held: false });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(screen.queryByText(t('empty.noNotifications'))).toBeNull();
@@ -253,10 +176,11 @@ describe('the feed', () => {
 });
 
 describe('a category', () => {
-  it('narrows what the device holds', () => {
+  it('narrows what the device holds, offline too', () => {
     openList([report(), lowStock()]);
+    goOffline();
 
-    pickCategory(NotificationCategory.Pantry);
+    pickCategory('PANTRY');
 
     expect(
       screen.getByText(t('notifications.copy.title.LOW_STOCK')),
@@ -265,35 +189,11 @@ describe('a category', () => {
       screen.queryByText(t('notifications.copy.title.MONTHLY_REPORT')),
     ).toBeNull();
   });
-
-  it('narrows what the device holds offline too', () => {
-    openList([report(), lowStock()]);
-    goOffline();
-
-    pickCategory(NotificationCategory.Pantry);
-
-    expect(
-      screen.getByText(t('notifications.copy.title.LOW_STOCK')),
-    ).toBeTruthy();
-  });
 });
 
 describe('pressing a notification', () => {
-  it('marks it read', async () => {
-    const read = markedRead('report');
-    openList([report()], [read]);
-
-    fireEvent.press(
-      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
-    );
-    await act(() => log.landed(MarkNotificationAsReadDocument));
-
-    expect(read.fired).toEqual([{ input: { id: 'report' } }]);
-  });
-
-  it('opens its detail at once, before the server answers the read', async () => {
-    const read = markedRead('report', { held: true });
-    openList([report()], [read]);
+  it('opens its detail at once and marks it read', async () => {
+    const server = openList([report()], answeringReads());
     const opened = calledOnce(
       mockNav.toNotificationDestination,
       'opening the detail',
@@ -308,13 +208,15 @@ describe('pressing a notification', () => {
       kind: 'detail',
       id: 'report',
     });
-    read.release();
-    await act(() => log.landed(MarkNotificationAsReadDocument));
+    await server.release();
+    expect(server.requestsFor(MarkNotificationAsReadDocument)).toEqual([
+      { input: { id: 'report' } },
+    ]);
   });
 
   // As tapping its push does: a feature's notification opens that feature.
   it('opens the pantry for a pantry notification, not its detail', async () => {
-    openList([lowStock({ status: NotificationStatus.Read })]);
+    openList([lowStock({ read: true })]);
     const opened = calledOnce(
       mockNav.toNotificationDestination,
       'opening the pantry',
@@ -331,8 +233,7 @@ describe('pressing a notification', () => {
   });
 
   it('offers to answer an invitation at once', async () => {
-    const read = markedRead('invite', { held: true });
-    openList([invitation()], [read]);
+    const server = openList([invitation()], answeringReads());
 
     fireEvent.press(
       screen.getByText(t('notifications.copy.title.HOME_INVITATION')),
@@ -342,49 +243,69 @@ describe('pressing a notification', () => {
       screen.getByText(t('labels.invitedBy', { name: 'Sam' })),
     ).toBeVisible();
     expect(mockNav.toNotificationDestination).not.toHaveBeenCalled();
-    read.release();
-    await act(() => log.landed(MarkNotificationAsReadDocument));
+    await server.release();
   });
 });
 
 describe('the list actions', () => {
   it('dismiss one notification', async () => {
-    const dismissed = deleted();
-    openList([report()], [dismissed]);
+    const server = openList(
+      [report()],
+      new EdgeServer().answers(DeleteNotificationDocument, {
+        deleteNotification: {
+          __typename: 'DeleteNotificationPayload',
+          converged: false,
+        },
+      }),
+    );
 
     fireEvent.press(screen.getByLabelText(t('notifications.dismissA11y')));
-    await act(() => log.landed(DeleteNotificationDocument));
+    await server.answered(DeleteNotificationDocument);
 
-    expect(dismissed.fired).toEqual([{ input: { id: 'report' } }]);
+    expect(server.requestsFor(DeleteNotificationDocument)).toEqual([
+      { input: { id: 'report' } },
+    ]);
   });
 
   it('mark them all read', async () => {
-    const markAll = allMarkedRead();
-    openList([report()], [markAll]);
+    const server = openList(
+      [report()],
+      new EdgeServer().answers(MarkAllNotificationsAsReadDocument, {
+        markAllNotificationsAsRead: {
+          __typename: 'MarkAllNotificationsAsReadPayload',
+          summary: { __typename: 'BulkSummary', total: 1 },
+        },
+      }),
+    );
 
     fireEvent.press(screen.getByText(t('notifications.markAllRead')));
-    await act(() => log.landed(MarkAllNotificationsAsReadDocument));
+    await server.answered(MarkAllNotificationsAsReadDocument);
 
-    expect(markAll.fired).toHaveLength(1);
+    expect(server.requestsFor(MarkAllNotificationsAsReadDocument)).toHaveLength(
+      1,
+    );
   });
 
   it('clear only the read ones', async () => {
-    const cleared = deletedMany();
-    openList(
-      [
-        lowStock({ status: NotificationStatus.Read }),
-        report({ status: NotificationStatus.Sent }),
-      ],
-      [cleared],
+    const server = openList(
+      [lowStock({ read: true }), report()],
+      new EdgeServer().answers(BulkDeleteNotificationsDocument, {
+        bulkDeleteNotifications: {
+          __typename: 'BulkDeleteNotificationsPayload',
+          summary: { __typename: 'BulkSummary', total: 1 },
+        },
+      }),
     );
 
     fireEvent.press(screen.getByText(t('labels.clearRead')));
-    await act(() => log.landed(BulkDeleteNotificationsDocument));
+    await server.answered(BulkDeleteNotificationsDocument);
 
-    expect(cleared.fired).toEqual([{ input: { ids: ['low'] } }]);
+    expect(server.requestsFor(BulkDeleteNotificationsDocument)).toEqual([
+      { input: { ids: ['low'] } },
+    ]);
   });
 
-  it('open the settings', async () => {
+  it('open the settings', () => {
     openList([]);
 
     fireEvent.press(screen.getByLabelText(t('a11y.notificationSettings')));
