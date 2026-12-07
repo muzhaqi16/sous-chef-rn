@@ -439,15 +439,15 @@ export const isReceiptSaved = (): boolean =>
   !!useReceiptDraftStore.getState().draft;
 
 /**
- * Settles check-in `checkInId` on the saved receipt, if it holds it. Returns
- * the receipt the settle ended, so its lookups can go; null while one stays.
+ * Settles check-in `checkInId` on the saved receipt; one it does not hold
+ * changes nothing. Returns the receipt the settle ended, so its lookups can
+ * go; null while one stays.
  */
 export const settleSavedCheckIn = (
   checkInId: string,
   outcomes: readonly CheckInLineOutcome[],
 ): ReceiptDraft | null => {
   const { draft, settleCheckIn } = useReceiptDraftStore.getState();
-  if (!draft?.checkIn?.ids.includes(checkInId)) return null;
   settleCheckIn(checkInId, outcomes);
   return useReceiptDraftStore.getState().draft ? null : draft;
 };
