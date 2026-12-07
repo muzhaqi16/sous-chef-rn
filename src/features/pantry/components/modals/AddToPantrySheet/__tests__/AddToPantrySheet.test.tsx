@@ -7,7 +7,10 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { usePantryItems } from '#entities/pantryItem/pantryItemData';
+import {
+  usePantryItems,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import {
@@ -150,6 +153,17 @@ function HeldMilk() {
   return <Text testID="held-milk">{milk?.quantity}</Text>;
 }
 
+/** Every stack the pantry shows, with its amount. */
+function HeldStacks() {
+  const stacks = usePantryItemsIn(PANTRY_ID) ?? [];
+  return (
+    <Text testID="held-stacks">
+      {stacks.map(({ name, quantity }) => `${name} ${quantity}`).join(', ')}
+    </Text>
+  );
+}
+const heldStacks = () => screen.getByTestId('held-stacks').props.children;
+
 /** The sheet as the pantry opens it, with its suggestions in. */
 async function openSheet({
   props = {},
@@ -186,6 +200,7 @@ async function openSheet({
         {...props}
       />
       <HeldMilk />
+      <HeldStacks />
     </>,
     {
       seed: [
@@ -562,12 +577,15 @@ describe('a search result', () => {
     await search(server, 'Eg');
     fireEvent.press(result('Eggs'));
     await server.requested(CreatePantryItemDocument);
+    const added = heldStacks();
 
     await search(server, 'Egg');
     fireEvent.press(result('Eggs'));
 
     expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(CreatePantryItemDocument)).toHaveLength(1);
+    // Nor joined onto the stack its first add made.
+    expect(heldStacks()).toBe(added);
   });
 
   it('restocks a stack the pantry holds in the unit it would be added in', async () => {
