@@ -2503,11 +2503,6 @@
       "count": 2
     }
   },
-  "src/hooks/utils/__tests__/usePagination.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/hooks/utils/usePagination.ts": {
     "sous-chef/store-access": {
       "count": 2

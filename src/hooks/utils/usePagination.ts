@@ -1,7 +1,7 @@
 import { useRef, useEffect, useEffectEvent, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
+import { refusalOf } from '#apollo/utils/refusal';
 import { errorService } from '#services/errorService';
-import { isDeadCursorError } from '#utils/errors/graphqlErrors';
 import { logger } from '#utils/environment';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { fetchPage, type PagedQuery } from '#hooks/utils/fetchPage';
@@ -30,8 +30,8 @@ export interface PaginationConfig {
   cursorVariableName?: string;
   /**
    * Re-read the collection from its FIRST page. Called when the server refuses
-   * the stored cursor, which strands the list otherwise — see
-   * {@link isDeadCursorError}. Without one the refusal is only reported.
+   * the stored cursor (a `staleCursor` refusal), which strands the list
+   * otherwise. Without one the refusal is only reported.
    */
   restart?: () => Promise<unknown>;
 }
@@ -152,7 +152,11 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
     // A refused cursor cannot be retried — the same value is all this hook has,
     // and re-presenting it loops. Re-read from page one instead and show the
     // reader nothing: the list keeps working, and the refusal is in the log.
-    if (failed && restart && isDeadCursorError(failure, endCursor)) {
+    if (
+      failed &&
+      restart &&
+      refusalOf(failure, endCursor)?.kind === 'staleCursor'
+    ) {
       try {
         result = await restart();
       } catch (restartError) {

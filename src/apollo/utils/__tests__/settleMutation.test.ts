@@ -107,6 +107,28 @@ describe('settleMutation', () => {
     expect(settled.status).toBe('applied');
   });
 
+  it("states what the server refused in the app's terms, on either channel", async () => {
+    const member = await settleMutation(
+      create({ __typename: 'ConflictError', code: ErrorCode.VersionConflict }),
+      { ...options, present: 'none' },
+    );
+    const thrown = await settleMutation(
+      throwing(graphQLError(TopLevelErrorCode.NotFound)),
+      { ...options, present: 'none' },
+    );
+    const unanswered = await settleMutation(
+      throwing(new TypeError('Network request failed')),
+      { ...options, present: 'none' },
+    );
+
+    expect(member.failure?.refusal).toMatchObject({
+      kind: 'versionConflict',
+      standing: true,
+    });
+    expect(thrown.failure?.refusal?.kind).toBe('notFound');
+    expect(unanswered.failure?.refusal).toBeUndefined();
+  });
+
   it('counts removing a row that is already gone as applied', async () => {
     const settled = await settleMutation(
       remove({ __typename: 'NotFoundError', code: ErrorCode.NotFound }),
@@ -731,6 +753,13 @@ describe('settleMutation', () => {
         field: 'quantity',
         title: t('labels.error'),
         body: t('errors.field.quantity', { defaultValue: FALLBACK }),
+        refusal: {
+          kind: 'invalid',
+          code: ErrorCode.ValidationFailed,
+          field: 'quantity',
+          retryAfter: null,
+          standing: true,
+        },
       });
     });
 

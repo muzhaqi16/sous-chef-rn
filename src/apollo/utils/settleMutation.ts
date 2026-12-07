@@ -7,6 +7,7 @@ import {
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
 import { errorService, isTransportFailure } from '#services/errorService';
+import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import {
@@ -27,6 +28,7 @@ import {
 import { getRateLimitMessage, isRateLimitError } from '#utils/errors/rateLimit';
 import { Telemetry } from '#services/telemetry';
 import { operationNameOf } from './documentOperation';
+import { refusalOf, refusalOfMember } from './refusal';
 import { toastService } from '#services/toastService';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
@@ -47,6 +49,8 @@ export interface SettledFailure {
   field: string | null;
   title: string;
   body: string;
+  /** What the server refused; absent when no answer from it arrived. */
+  refusal?: Refusal;
 }
 
 export interface Settled<TData> {
@@ -98,6 +102,7 @@ interface Failure {
   /** `InsufficientQuantityError`: what the stack holds, in the unit asked. */
   available: number | null;
   availableUnitSymbol: string | null;
+  refusal: Refusal | null;
 }
 
 type MutationResult<TData> = { data?: TData | null; error?: unknown };
@@ -141,6 +146,7 @@ function failureFromError(error: unknown): Failure {
     denial: null,
     available: null,
     availableUnitSymbol: null,
+    refusal: refusalOf(error),
   };
 }
 
@@ -159,10 +165,11 @@ function failureFromPayload(payload: object): Failure {
   const available = 'available' in payload ? payload.available : undefined;
   const availableUnitSymbol =
     'availableUnitSymbol' in payload ? payload.availableUnitSymbol : undefined;
+  const refusedField = fieldName(stringOrNull(field));
   return {
     code: stringOrNull(code),
     disposition: asDisposition(disposition),
-    field: fieldName(stringOrNull(field)),
+    field: refusedField,
     fieldPath: fieldPathKey(stringOrNull(field)),
     resource: stringOrNull(resource),
     validUnits: Array.isArray(validUnits)
@@ -171,6 +178,7 @@ function failureFromPayload(payload: object): Failure {
     denial: stringOrNull(denial),
     available: typeof available === 'number' ? available : null,
     availableUnitSymbol: stringOrNull(availableUnitSymbol),
+    refusal: refusalOfMember(stringOrNull(code), refusedField),
   };
 }
 
@@ -379,7 +387,9 @@ function fail(
   const described = describe(failure, error, options);
   if (options.present === 'toast') toastService.error(described.body);
   else if (options.present !== 'none') presentFailure(described, options);
-  return described;
+  return failure.refusal
+    ? { ...described, refusal: failure.refusal }
+    : described;
 }
 
 export async function settleMutation<TData>(
