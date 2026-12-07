@@ -3,22 +3,27 @@ import { errorService } from '#services/errorService';
 import { t } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
-  formatAmountWithUnit,
+  formatQuantityWithUnit,
   isUnchangedQuantity,
+  resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
-import { useUpdatePantryItemQuantity } from '#features/pantry/hooks/mutations/useUpdatePantryItemQuantity';
-import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
+import {
+  editedAmount,
+  type EditedStack,
+} from '#entities/pantryItem/domain/editedAmount';
+import {
+  useUpdatePantryItem,
+  useUpdatePantryItemQuantity,
+} from '#features/pantry/offline/pantryData';
 import {
   pantryItemChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
   type UnitSelection,
 } from './pantryItemFormConfig';
-import { editedAmount } from './editedAmount';
 import {
   runUnitChange,
   type UnitChangeDeps,
@@ -28,7 +33,7 @@ import {
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
-  existingPantryItem: PantryItemRow | null;
+  existingPantryItem: EditedStack | null;
   dirtyFields: PantryItemFormDirty;
   trackingUnit: UnitSelection;
   netWeightUnitId: string | null;
@@ -129,7 +134,9 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
                 ? typedQuantity
                 : edited.quantity,
             packageSize: packageSizeOf(values),
-            shownBefore: formatAmountWithUnit(currentItem.displayAmount),
+            shownBefore: formatQuantityWithUnit(edited.quantity, edited.unit, {
+              notation: resolveQuantityNotation(edited.unit.displayAsFraction),
+            }),
           },
         );
         if (!changed) return;
@@ -138,13 +145,11 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
         // rewrite the stock, so the stored value goes instead.
         const keepsStored =
           !statedInShown && isUnchangedQuantity(typedQuantity, edited.quantity);
-        const stands = await updateQuantity({
-          itemId,
-          quantityInput: keepsStored
+        const stands = await updateQuantity(itemId, {
+          quantity: keepsStored
             ? formatNumberForInput(edited.quantity)
             : values.quantityInput ?? typedQuantity.toString(),
-          quantityValue: keepsStored ? edited.quantity : typedQuantity,
-          statedIn: statedInShown ? shownIn : edited.statedIn,
+          inShownUnit: statedInShown || edited.statedIn !== null,
         });
         if (!stands) return;
       }

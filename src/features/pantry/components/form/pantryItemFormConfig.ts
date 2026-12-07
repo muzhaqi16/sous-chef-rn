@@ -1,16 +1,20 @@
 import type { FieldNamesMarkedBoolean } from 'react-hook-form';
 import { object, string } from 'yup';
 import type { UnitType } from '#domain/measure';
+import { editedAmount } from '#entities/pantryItem/domain/editedAmount';
 import {
   STORAGE_STATES,
   type ItemCondition,
+  type PantryItem,
   type PantryItemChanges,
   type PickedName,
   type StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import { ITEM_CONDITION_OPTIONS } from '#features/pantry/utils/itemEnumLabels';
-import { toDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#utils/dateUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
+import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
+import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   lazyMessage,
@@ -148,6 +152,59 @@ export const editItemSchema = object({
   notes: string(),
   brand: string(),
 });
+
+/** What the form opens on: the stack as the device holds it. */
+type FilledFrom = Pick<
+  PantryItem,
+  | 'name'
+  | 'quantity'
+  | 'unit'
+  | 'displayAmount'
+  | 'displayUnit'
+  | 'minQuantity'
+  | 'restockQuantity'
+  | 'brandName'
+  | 'netWeight'
+  | 'netWeightUnit'
+  | 'storageState'
+  | 'condition'
+  | 'storageLocationName'
+  | 'expiresOn'
+  | 'storageNotes'
+  | 'tags'
+>;
+
+// A `decimal-pad` field: its keypad has no `/`, so it is seeded without one.
+const decimalQuantityInput = (value: number | null): string =>
+  formatQuantityForInput(value, { notation: 'decimal' });
+
+/**
+ * The form as it opens on a stack: the amount as the stack reads (1 doz), and
+ * the size as stored, never as a reading rounds it, so a save that leaves it
+ * untouched leaves it as it was.
+ */
+export function pantryItemFormValues(item: FilledFrom): PantryItemFormValues {
+  const edited = editedAmount(item);
+  return {
+    itemName: item.name,
+    quantityInput: formatQuantityForInput(edited.quantity) || '1',
+    unit: unitLabel(edited.unit),
+    minQuantity: decimalQuantityInput(item.minQuantity),
+    restockQuantity: decimalQuantityInput(item.restockQuantity),
+    brand: item.brandName ?? '',
+    brandId: '',
+    netWeight: formatNumberForInput(item.netWeight),
+    netWeightUnit: unitLabel(item.netWeightUnit),
+    netWeightUnitId: item.netWeightUnit?.id ?? '',
+    storageState: item.storageState,
+    condition: item.condition,
+    location: item.storageLocationName ?? '',
+    locationId: '',
+    expirationDate: item.expiresOn ? fromDateKey(item.expiresOn) : undefined,
+    notes: item.storageNotes ?? '',
+    tags: [...item.tags],
+  };
+}
 
 const amountOrNull = (text: string | undefined) =>
   text ? parseDecimalInput(text) : null;

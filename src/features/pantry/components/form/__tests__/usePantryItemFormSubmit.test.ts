@@ -14,6 +14,7 @@ import {
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { t } from '#i18n';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import {
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
@@ -23,7 +24,6 @@ import type {
   PreviewOutcome,
   UnitChangePreview,
 } from '#features/pantry/hooks/usePantryUnitChange';
-import { useStackRow } from '../../useStackRow';
 import type {
   PantryItemFormValues,
   UnitSelection,
@@ -154,7 +154,7 @@ function renderSave({
       usePantryItemFormSubmit({
         itemId: 'milk',
         currentPantryId: 'p1',
-        existingPantryItem: useStackRow('milk'),
+        existingPantryItem: usePantryItem('milk'),
         dirtyFields: {},
         trackingUnit: selection(LITRE),
         netWeightUnitId: null,

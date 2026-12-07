@@ -24,6 +24,7 @@ import {
   CorrectPantryItemPackageSizeDocument,
   UpdatePantryDocument,
   UpdatePantryItemDocument,
+  UpdatePantryItemQuantityDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
@@ -36,6 +37,7 @@ import {
   useMovePantryItem,
   useSavePantry,
   useUpdatePantryItem,
+  useUpdatePantryItemQuantity,
 } from '../pantryData';
 
 /** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
@@ -65,6 +67,7 @@ function onDevice(server = new EdgeServer(), seed = [held()]) {
       ...useMovePantryItem(),
       ...useSavePantry(),
       ...useUpdatePantryItem(),
+      ...useUpdatePantryItemQuantity(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
@@ -146,6 +149,13 @@ describe('a latest write', () => {
         batchesFirst: 100,
       },
     },
+    {
+      write: 'an amount',
+      document: UpdatePantryItemQuantityDocument,
+      send: (writes: Writes) =>
+        writes.updateQuantity('jars', { quantity: '3' }),
+      sent: { input: { id: 'jars', quantity: '3', version: 4 } },
+    },
   ])(
     'sends $write at the version the device holds as it sends',
     async ({ document, send, sent }) => {
@@ -197,6 +207,14 @@ describe('a latest write', () => {
       title: () => t('labels.error'),
       body: () => t('errors.updateItemFailed'),
     },
+    {
+      write: 'amount',
+      send: (writes: Writes) =>
+        writes.updateQuantity('jars', { quantity: '3' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.updateItemFailed'),
+    },
   ])(
     'sends no $write of a stack the device does not hold, and says it failed',
     async ({ send, failed, title, body }) => {
@@ -226,6 +244,57 @@ describe('a latest write', () => {
     expect(refused).toBe(t('errors.correctWeightFailed'));
     expect(server.received).toEqual([]);
     expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('an amount set', () => {
+  it('shows and sends nothing for an amount no parser can read', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await writes.current.updateQuantity('jars', { quantity: 'abc' });
+    });
+
+    expect(stands).toBe(false);
+    expect(writes.current.stack?.quantity).toBe(2);
+    expect(server.received).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('stated in the dozen a stack is shown in, holds the pieces it stands for', async () => {
+    const eggs = aPantryItem({
+      id: 'eggs',
+      quantity: 12,
+      unit: { symbol: 'pc' },
+      displayUnit: { symbol: 'doz', of: 'pc', factor: 12 },
+      displayAmount: { value: 1, unit: 'doz' },
+    });
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({
+        ...useUpdatePantryItemQuantity(),
+        stack: usePantryItem('eggs'),
+      }),
+      { seed: [aPantry({ id: 'p1', items: [eggs] })], link: server.link },
+    );
+
+    act(() => {
+      void result.current.updateQuantity('eggs', {
+        quantity: '2',
+        inShownUnit: true,
+      });
+    });
+    await server.receives(UpdatePantryItemQuantityDocument);
+
+    expect(result.current.stack).toMatchObject({
+      heldQuantity: 24,
+      displayAmount: { quantity: 2, unitId: 'unit-doz' },
+    });
+    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
+      { input: { id: 'eggs', quantity: '2', unitId: 'unit-doz', version: 1 } },
+    ]);
   });
 });
 

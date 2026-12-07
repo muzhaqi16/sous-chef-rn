@@ -20,6 +20,7 @@ import { generateEntityId } from '#utils/generateEntityId';
 
 const toPantryItem = (row: PantryItemRow): PantryItem => ({
   id: row.id,
+  pantryId: row.pantryId,
   name: row.itemName,
   quantity: row.quantity,
   unit: row.unit,

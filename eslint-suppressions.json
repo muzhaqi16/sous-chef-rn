@@ -2465,11 +2465,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/form/PantryItemForm.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/form/__tests__/PantryItemForm.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 7
@@ -2493,14 +2488,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/form/editedAmount.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/form/unitChangeFlow.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
@@ -2514,14 +2501,6 @@
   },
   "src/features/pantry/components/form/usePantryItemFormData.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/form/usePantryItemFormSubmit.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
       "count": 1
     }
   },
@@ -2664,14 +2643,6 @@
   "src/features/pantry/components/usePantryImagePreload.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    }
-  },
-  "src/features/pantry/components/useStackRow.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
     }
   },
   "src/features/pantry/components/useStockCheckEntry.ts": {
@@ -2828,11 +2799,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/hooks/mutations/__tests__/useUpdatePantryItemQuantity.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/hooks/mutations/__tests__/useWastePantryItemBatch.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2852,17 +2818,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/pantry/hooks/mutations/useUpdatePantryItemQuantity.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 3
     }
   },
   "src/features/pantry/hooks/mutations/useWastePantryItemBatch.ts": {

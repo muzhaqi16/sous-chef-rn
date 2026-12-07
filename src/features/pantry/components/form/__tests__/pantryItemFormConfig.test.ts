@@ -1,8 +1,11 @@
+import { aUnit } from '#/test-utils/builders/pantry';
 import type { PantryItemChanges } from '#entities/pantryItem/domain/pantryItem';
 import { t } from '#i18n';
+import { fromDateKey } from '#utils/dateUtils';
 import {
   editItemSchema,
   pantryItemChanges,
+  pantryItemFormValues,
   type PantryItemFormDirty,
   type PantryItemFormValues,
 } from '../pantryItemFormConfig';
@@ -221,5 +224,146 @@ describe('pantryItemChanges', () => {
     },
   ])('reads $what', ({ values, dirty, changes }) => {
     expect(pantryItemChanges({ ...MILK, ...values }, dirty)).toEqual(changes);
+  });
+});
+
+type OpenedOn = Parameters<typeof pantryItemFormValues>[0];
+
+const KG = {
+  ...aUnit({ symbol: 'kg', type: 'WEIGHT' }),
+  commonFractions: null,
+};
+const PIECE = { ...aUnit({ symbol: 'pc' }), commonFractions: null };
+const DOZEN = {
+  ...aUnit({ symbol: 'doz' }),
+  baseUnitId: 'unit-pc',
+  conversionFactor: 12,
+  hasStandardCountFactor: true,
+  commonFractions: null,
+};
+
+/** 5 kg of flour, and nothing more said of it. */
+const FLOUR: OpenedOn = {
+  name: 'Flour',
+  quantity: 5,
+  unit: KG,
+  displayAmount: { quantity: 5, unitId: 'unit-kg' },
+  displayUnit: null,
+  minQuantity: null,
+  restockQuantity: null,
+  brandName: null,
+  netWeight: null,
+  netWeightUnit: null,
+  storageState: 'AMBIENT',
+  condition: 'GOOD',
+  storageLocationName: null,
+  expiresOn: null,
+  storageNotes: null,
+  tags: [],
+};
+
+describe('pantryItemFormValues', () => {
+  it.each<{
+    what: string;
+    stack?: Partial<OpenedOn>;
+    opens: Partial<PantryItemFormValues>;
+  }>([
+    {
+      what: 'its name and amount, every other field blank',
+      opens: {
+        itemName: 'Flour',
+        quantityInput: '5',
+        unit: 'kg',
+        minQuantity: '',
+        restockQuantity: '',
+        brand: '',
+        netWeight: '',
+        netWeightUnit: '',
+        netWeightUnitId: '',
+        location: '',
+        notes: '',
+        tags: [],
+      },
+    },
+    {
+      what: 'its brand',
+      stack: { brandName: 'Acme' },
+      opens: { brand: 'Acme' },
+    },
+    // The amount takes a cooking fraction; the decimal-pad fields have no `/`.
+    {
+      what: 'its amounts as each field reads them',
+      stack: {
+        quantity: 1.33333334,
+        displayAmount: { quantity: 1.33333334, unitId: 'unit-kg' },
+        minQuantity: 0.33333334,
+        restockQuantity: 177.4412,
+      },
+      opens: {
+        quantityInput: '1 1/3',
+        minQuantity: '0.333',
+        restockQuantity: '177.441',
+      },
+    },
+    {
+      what: 'the 0 of an empty stack',
+      stack: { quantity: 0, displayAmount: { quantity: 0, unitId: 'unit-kg' } },
+      opens: { quantityInput: '0' },
+    },
+    {
+      what: 'where and how it is kept, and when it expires',
+      stack: {
+        storageState: 'FROZEN',
+        condition: 'FAIR',
+        storageLocationName: 'Chest freezer',
+        expiresOn: '2026-12-01',
+        storageNotes: 'Double-bagged',
+        tags: ['baking'],
+      },
+      opens: {
+        storageState: 'FROZEN',
+        condition: 'FAIR',
+        location: 'Chest freezer',
+        expirationDate: fromDateKey('2026-12-01'),
+        notes: 'Double-bagged',
+        tags: ['baking'],
+      },
+    },
+    {
+      what: 'its size as stored, never as a reading rounds it',
+      stack: {
+        netWeight: 1360.78,
+        netWeightUnit: aUnit({ symbol: 'g', type: 'WEIGHT' }),
+      },
+      opens: {
+        netWeight: '1360.78',
+        netWeightUnit: 'g',
+        netWeightUnitId: 'unit-g',
+      },
+    },
+    // 12 pc reads "1 doz", so the form edits dozens.
+    {
+      what: 'pieces shown in dozens, in dozens',
+      stack: {
+        quantity: 12,
+        unit: PIECE,
+        displayUnit: DOZEN,
+        displayAmount: { quantity: 1, unitId: 'unit-doz' },
+      },
+      opens: { quantityInput: '1', unit: 'doz' },
+    },
+    // 11 pc reads "11 pc": the dozen it may be shown in is not what it shows.
+    {
+      what: 'pieces shown in pieces, in pieces',
+      stack: {
+        quantity: 11,
+        unit: PIECE,
+        displayUnit: DOZEN,
+        displayAmount: { quantity: 11, unitId: 'unit-pc' },
+      },
+      opens: { quantityInput: '11', unit: 'pc' },
+    },
+  ])('opens on $what', ({ stack, opens }) => {
+    expect(pantryItemFormValues({ ...FLOUR, ...stack })).toMatchObject(opens);
   });
 });

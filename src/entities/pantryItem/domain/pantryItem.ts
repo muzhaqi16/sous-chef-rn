@@ -28,6 +28,7 @@ export interface StackUnit extends Unit {
 /** A stack in a pantry: one food, held in its own unit. */
 export interface PantryItem {
   readonly id: string;
+  readonly pantryId: string;
   readonly name: string;
   readonly quantity: number;
   readonly unit: StackUnit;

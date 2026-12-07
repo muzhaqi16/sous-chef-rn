@@ -46,10 +46,14 @@ import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
+import { statedAmount } from '#utils/formatQuantity';
+import { parseFractionalInput } from '#utils/fractionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
+import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import {
   adjustPantryItemQuantityWrite,
   correctPantryItemPackageSizeWrite,
+  updatePantryItemQuantityWrite,
   updatePantryItemWrite,
   updatePantryWrite,
   type SetStockInputs,
@@ -340,6 +344,72 @@ export function useUpdatePantryItem() {
   };
 
   return { updatePantryItem };
+}
+
+/** An amount as typed ("1 1/4"), in the stack's own unit unless said. */
+interface TypedQuantity {
+  readonly quantity: string;
+  /** Stated in the count multiple the stack is shown in: a dozen. */
+  readonly inShownUnit?: boolean;
+}
+
+/** Sets what a stack holds; its unit changes through a unit change. */
+export function useUpdatePantryItemQuantity() {
+  const { t } = useTranslation();
+  const settle: WriteSettle = {
+    fallback: t('errors.updateItemFailed'),
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
+  };
+  const setQuantity = useLocalWrite(updatePantryItemQuantityWrite, settle);
+
+  /** Resolves whether the amount stands or waits to be sent. */
+  const updateQuantity = async (
+    id: string,
+    { quantity, inShownUnit = false }: TypedQuantity,
+  ): Promise<boolean> => {
+    const typed = parseFractionalInput(quantity);
+    if (typed === null) return false;
+    const stack = heldRow(PANTRY_ITEM_TABLE, id);
+    if (!stack) {
+      await unread({
+        ...settle,
+        document: updatePantryItemQuantityWrite.document,
+      });
+      return false;
+    }
+    const statedIn = inShownUnit ? stack.displayUnit : null;
+    // A dozen counts in pieces, the unit its factor is stated against.
+    const inputs: SetStockInputs = {
+      held: statedIn ? typed * statedIn.conversionFactor : typed,
+      now: new Date().toISOString(),
+      ...(statedIn && {
+        shown: {
+          __typename: 'DisplayAmount',
+          quantity: typed,
+          ...statedAmount(typed, statedIn, statedIn.displayAsFraction),
+          unit: statedIn,
+        },
+      }),
+    };
+    const settled = await setQuantity.send(
+      {
+        input: {
+          id,
+          // Fraction kept, separators normalized: the server parses the text
+          // and refuses a comma decimal.
+          quantity: normalizeNumericTextForApi(quantity),
+          ...(statedIn && { unitId: statedIn.id }),
+          version: stack.version,
+        },
+      },
+      inputs,
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { updateQuantity };
 }
 
 /**

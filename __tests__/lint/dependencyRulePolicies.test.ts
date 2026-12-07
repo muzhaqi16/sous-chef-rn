@@ -17,7 +17,8 @@ type Case = {
 const DOMAIN_FILE = 'src/domain/money.ts';
 const DOMAIN = 'sous-chef/domain-imports';
 const COMPONENT_FILE = 'src/features/pantry/components/BatchListItem.tsx';
-const HOOK_BESIDE_COMPONENT = 'src/features/pantry/components/useStackRow.ts';
+const HOOK_BESIDE_COMPONENT =
+  'src/features/pantry/components/modals/usePantryActionItem.ts';
 const PRESENTATION = 'sous-chef/presentation-imports';
 const VIEW_MODEL = 'sous-chef/view-model-imports';
 const VERSION = 'sous-chef/no-version-outside-data';

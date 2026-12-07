@@ -25,13 +25,17 @@ import { QuantitySection } from './QuantitySection';
 import { StorageDetailsSection } from './StorageDetailsSection';
 import { NetWeightSection } from './NetWeightSection';
 import { usePantryItemFormSubmit } from './usePantryItemFormSubmit';
-import { editedAmount } from './editedAmount';
+import {
+  editedAmount,
+  type EditedStack,
+} from '#entities/pantryItem/domain/editedAmount';
 import { usePantryUnitChange } from '#features/pantry/hooks/usePantryUnitChange';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   TAB_FIELDS,
   editItemSchema,
   emptyUnitSelection,
+  pantryItemFormValues,
   type EditItemContext,
   type PantryItemFormValues,
   type UnitSelection,
@@ -41,23 +45,15 @@ import {
   PAGE_LABEL_KEYS,
   type PageName,
 } from '#features/catalog/ui/AddItemForm/fields';
-import { formatNumberForInput } from '#utils/formatters/number';
-import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
-import { fromDateKey } from '#utils/dateUtils';
 
 interface PantryItemFormProps {
   /** The pantry item being edited. This form is edit-only. */
   itemId: string;
   onSuccess?: () => void;
 }
-
-// A `decimal-pad` field: its keypad has no `/`, so it is seeded without one.
-const decimalQuantityInput = (value: number | null | undefined): string =>
-  formatQuantityForInput(value, { notation: 'decimal' });
 
 // Shown by no one: the form renders a spinner until the item is cached.
 const EMPTY_FORM_VALUES: PantryItemFormValues = {
@@ -78,41 +74,10 @@ const EMPTY_FORM_VALUES: PantryItemFormValues = {
   notes: '',
 };
 
-const trackingUnitOf = (item: PantryItemRow): UnitSelection => {
+const trackingUnitOf = (item: EditedStack): UnitSelection => {
   const { unit } = editedAmount(item);
   return { id: unit.id, name: unit.name, symbol: unit.symbol, type: unit.type };
 };
-
-// The size opens as stored, not as a reading rounds it, so a form saved with
-// the size untouched leaves it as it was.
-const packageSizeFields = (
-  item: PantryItemRow,
-): Pick<
-  PantryItemFormValues,
-  'netWeight' | 'netWeightUnit' | 'netWeightUnitId'
-> => ({
-  netWeight: formatNumberForInput(item.netWeight),
-  netWeightUnit: unitLabel(item.netWeightUnit),
-  netWeightUnitId: item.netWeightUnit?.id ?? '',
-});
-
-const formValuesFromItem = (item: PantryItemRow): PantryItemFormValues => ({
-  itemName: item.itemName,
-  quantityInput: formatQuantityForInput(editedAmount(item).quantity) || '1',
-  unit: unitLabel(editedAmount(item).unit),
-  minQuantity: decimalQuantityInput(item.minQuantity),
-  restockQuantity: decimalQuantityInput(item.restockQuantity),
-  brand: item.brand?.name ?? '',
-  brandId: '',
-  ...packageSizeFields(item),
-  storageState: item.storageState,
-  condition: item.condition,
-  location: item.storageLocation?.name ?? '',
-  locationId: '',
-  expirationDate: item.expiresOn ? fromDateKey(item.expiresOn) : undefined,
-  notes: item.storageNotes ?? '',
-  tags: item.tags,
-});
 
 /**
  * Edits an existing pantry item. Edit-only, deliberately: adding goes through
@@ -146,7 +111,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
   const { resolveUnitId } = useResolveUnit();
 
   const seeded = existingPantryItem
-    ? formValuesFromItem(existingPantryItem)
+    ? pantryItemFormValues(existingPantryItem)
     : undefined;
   const {
     control,

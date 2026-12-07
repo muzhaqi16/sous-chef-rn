@@ -17,7 +17,7 @@ The app's types from a feature's or entity's `domain/` (`PantryItem`, `PantryIte
 
 ## Why
 
-`presentation-imports`, `view-model-imports` and `support-imports` see only imports. A hook that returns a stored row hands its type to every component that renders it with no import in sight (`ReturnType<typeof useStackRow>`), and a component whose props name a fragment's shape is coupled to the transport the same way. This rule reads the types at the boundary instead. Its own rule ID: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+`presentation-imports`, `view-model-imports` and `support-imports` see only imports. A hook that returns a stored row hands its type to every component that renders it with no import in sight (`ReturnType<typeof useHook>`), and a component whose props name a fragment's shape is coupled to the transport the same way. This rule reads the types at the boundary instead. Its own rule ID: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
 
 ## Options
 
