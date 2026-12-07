@@ -10,7 +10,17 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
       node {
         version
         id
-        ...AvoidFoodRow_item
+        name
+        imageUrl
+        categories {
+          id
+          isPrimary
+          category {
+            version
+            id
+            name
+          }
+        }
       }
     }
   }
@@ -24,7 +34,17 @@ query CommonlyAvoidedFoods($first: Int!) {
       node {
         version
         id
-        ...AvoidFoodRow_item
+        name
+        imageUrl
+        categories {
+          id
+          isPrimary
+          category {
+            version
+            id
+            name
+          }
+        }
       }
     }
   }

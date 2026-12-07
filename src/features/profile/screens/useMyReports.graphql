@@ -5,8 +5,67 @@ query MyReviewSubmissions($first: Int!, $after: String) {
     reviewSubmissionsConnection(first: $first, after: $after) {
       edges {
         node {
+          __typename
           id
-          ...MyReportRow_submission
+          sentAt
+          status
+          senderNote
+          reviewNote
+          ... on UserReportSubmission {
+            report {
+              id
+              type
+              contentType
+            }
+            reportedUser {
+              id
+              displayName
+            }
+            recipe {
+              version
+              id
+              name
+            }
+          }
+          ... on ItemReportSubmission {
+            item {
+              version
+              id
+              name
+            }
+            photo {
+              id
+              url
+              variants {
+                id
+                kind
+                url
+              }
+            }
+          }
+          ... on ItemSuggestionSubmission {
+            item {
+              version
+              id
+              name
+            }
+          }
+          ... on ItemPhotoSubmission {
+            item {
+              version
+              id
+              name
+            }
+            photo {
+              id
+              url
+              variants {
+                id
+                kind
+                url
+              }
+            }
+          }
         }
       }
       pageInfo {

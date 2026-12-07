@@ -1,24 +1,13 @@
 import React from 'react';
 import { FlashList } from '@shopify/flash-list';
 import { act, screen, within } from '@testing-library/react-native';
+import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  ModerationContentType,
-  ReportType,
-  ReviewSubmissionStatus,
-  SyncScopeKind,
-} from '#graphql/generated/schemaTypes';
-import {
-  dropReplicaForSeeds,
-  holdScopes,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import { formatShortDate } from '#utils/formatters/date';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
@@ -38,80 +27,41 @@ jest.mock('#hooks/performance/useFlashListPerformance', () => {
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-type Page = MockDataFor<typeof MyReviewSubmissionsDocument>;
-type Submission = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<Page['me']>['reviewSubmissionsConnection']>['edges']
-  >[number]
->['node'];
-
 const SENT_AT = '2026-10-03T09:00:00.000Z';
-
-const page = (
-  submissions: Submission[],
-  endCursor: string | null = null,
-): Page => ({
-  me: {
-    id: 'user-1',
-    reviewSubmissionsConnection: {
-      edges: submissions.map(node => ({
-        node: { sentAt: SENT_AT, senderNote: null, reviewNote: null, ...node },
-      })),
-      pageInfo: { hasNextPage: endCursor !== null, endCursor },
-    },
-  },
-});
-
-const SUBMISSIONS: Submission[] = [
-  {
-    __typename: 'UserReportSubmission',
-    id: 'recipe-report',
-    status: ReviewSubmissionStatus.Pending,
-    report: {
-      type: ReportType.Spam,
-      contentType: ModerationContentType.Recipe,
-    },
-    reportedUser: { displayName: 'Sam' },
-    recipe: { name: 'Easy Fruit Pie' },
-  },
-  {
-    __typename: 'UserReportSubmission',
-    id: 'profile-report',
-    status: ReviewSubmissionStatus.Accepted,
-    report: {
-      type: ReportType.Impersonation,
-      contentType: ModerationContentType.Profile,
-    },
-    reportedUser: { displayName: 'Sam' },
-    recipe: null,
-  },
-  {
-    __typename: 'ItemSuggestionSubmission',
-    id: 'edit',
-    status: ReviewSubmissionStatus.Declined,
-    senderNote: 'The net weight on the label is 16 oz',
-    reviewNote: 'The label we hold says 10 oz',
-    item: { name: 'Roasted Garlic Hummus' },
-  },
-  {
-    __typename: 'ItemPhotoSubmission',
-    id: 'photo',
-    status: ReviewSubmissionStatus.InReview,
-    item: { name: 'Deviled Egg Sandwich' },
-    photo: { url: 'https://cdn.test/photo.jpg', variants: [] },
-  },
-  {
-    __typename: 'ItemReportSubmission',
-    id: 'item-report',
-    status: ReviewSubmissionStatus.Declined,
-    senderNote: 'Wrong brand',
-    item: { name: 'Whole Milk' },
-    photo: null,
-  },
-];
 
 const row = (id: string) =>
   within(screen.getByTestId(profileTestIDs.reportRow(id)));
+
+/** The person's list of reports, over what `server` answers. */
+async function openReports(server: EdgeServer, ...seed: Seed[]) {
+  renderOnDevice(<MyReportsScreen />, { seed, link: server.link });
+  await drainTimers();
+  return server;
+}
+
+/** A server answering one report of the recipe `recipeId`, by Sam. */
+const reportingRecipe = (recipeId: string) =>
+  new EdgeServer().answers(MyReviewSubmissionsDocument, {
+    me: {
+      id: 'user-1',
+      reviewSubmissionsConnection: {
+        edges: [
+          {
+            node: {
+              __typename: 'UserReportSubmission',
+              id: 'recipe-report',
+              sentAt: SENT_AT,
+              status: 'PENDING',
+              report: { type: 'SPAM', contentType: 'RECIPE' },
+              reportedUser: { displayName: 'Sam' },
+              recipe: { id: recipeId, name: 'Easy Fruit Pie' },
+            },
+          },
+        ],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    },
+  });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -123,17 +73,80 @@ afterEach(() => {
 
 describe('MyReportsScreen', () => {
   it('shows each thing sent for review: what, why, when, and where it stands', async () => {
-    renderWithApollo(<MyReportsScreen />, {
-      operationMocks: [
-        recordMock(MyReviewSubmissionsDocument, { data: page(SUBMISSIONS) })
-          .mock,
-      ],
-    });
+    await openReports(
+      new EdgeServer().answers(MyReviewSubmissionsDocument, {
+        me: {
+          id: 'user-1',
+          reviewSubmissionsConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'UserReportSubmission',
+                  id: 'recipe-report',
+                  sentAt: SENT_AT,
+                  status: 'PENDING',
+                  senderNote: null,
+                  reviewNote: null,
+                  report: { type: 'SPAM', contentType: 'RECIPE' },
+                  reportedUser: { displayName: 'Sam' },
+                  recipe: { id: 'r-1', name: 'Easy Fruit Pie' },
+                },
+              },
+              {
+                node: {
+                  __typename: 'UserReportSubmission',
+                  id: 'profile-report',
+                  sentAt: SENT_AT,
+                  status: 'ACCEPTED',
+                  senderNote: null,
+                  reviewNote: null,
+                  report: { type: 'IMPERSONATION', contentType: 'PROFILE' },
+                  reportedUser: { displayName: 'Sam' },
+                  recipe: null,
+                },
+              },
+              {
+                node: {
+                  __typename: 'ItemSuggestionSubmission',
+                  id: 'edit',
+                  sentAt: SENT_AT,
+                  status: 'DECLINED',
+                  senderNote: 'The net weight on the label is 16 oz',
+                  reviewNote: 'The label we hold says 10 oz',
+                  item: { name: 'Roasted Garlic Hummus' },
+                },
+              },
+              {
+                node: {
+                  __typename: 'ItemPhotoSubmission',
+                  id: 'photo',
+                  sentAt: SENT_AT,
+                  status: 'IN_REVIEW',
+                  senderNote: null,
+                  reviewNote: null,
+                  item: { name: 'Deviled Egg Sandwich' },
+                  photo: { url: 'https://cdn.test/photo.jpg', variants: [] },
+                },
+              },
+              {
+                node: {
+                  __typename: 'ItemReportSubmission',
+                  id: 'item-report',
+                  sentAt: SENT_AT,
+                  status: 'DECLINED',
+                  senderNote: 'Wrong brand',
+                  reviewNote: null,
+                  item: { name: 'Whole Milk' },
+                  photo: null,
+                },
+              },
+            ],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      }),
+    );
 
-    await drainTimers();
-    expect(
-      screen.getByTestId(profileTestIDs.reportRow('recipe-report')),
-    ).toBeTruthy();
     const sent = `Sent ${formatShortDate(new Date(SENT_AT))}`;
     const expected: Array<[string, ...string[]]> = [
       [
@@ -162,77 +175,72 @@ describe('MyReportsScreen', () => {
   });
 
   it('says nothing was sent rather than showing an empty list', async () => {
-    renderWithApollo(<MyReportsScreen />, {
-      operationMocks: [
-        recordMock(MyReviewSubmissionsDocument, { data: page([]) }).mock,
-      ],
-    });
+    await openReports(
+      new EdgeServer().answers(MyReviewSubmissionsDocument, {
+        me: {
+          id: 'user-1',
+          reviewSubmissionsConnection: {
+            edges: [],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      }),
+    );
 
-    await drainTimers();
     expect(screen.getByText('Nothing sent for review yet')).toBeTruthy();
   });
 
   it('loads the next page when the list reaches its end', async () => {
-    const [newer, ...older] = SUBMISSIONS;
-    const mock = recordMock(MyReviewSubmissionsDocument, {
-      dataFor: vars =>
-        vars.after === 'cursor-1'
-          ? page(older)
-          : page(newer ? [newer] : [], 'cursor-1'),
-    });
-    renderWithApollo(<MyReportsScreen />, { operationMocks: [mock.mock] });
-    await drainTimers();
-    expect(
-      screen.getByTestId(profileTestIDs.reportRow('recipe-report')),
-    ).toBeTruthy();
-    expect(
-      screen.queryByTestId(profileTestIDs.reportRow('item-report')),
-    ).toBeNull();
+    const server = await openReports(
+      new EdgeServer().answersFrom(MyReviewSubmissionsDocument, variables => ({
+        me: {
+          id: 'user-1',
+          reviewSubmissionsConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'ItemSuggestionSubmission',
+                  id: variables.after === 'cursor-1' ? 'older' : 'newer',
+                },
+              },
+            ],
+            pageInfo:
+              variables.after === 'cursor-1'
+                ? { hasNextPage: false, endCursor: null }
+                : { hasNextPage: true, endCursor: 'cursor-1' },
+          },
+        },
+      })),
+    );
+    expect(screen.getByTestId(profileTestIDs.reportRow('newer'))).toBeTruthy();
+    expect(screen.queryByTestId(profileTestIDs.reportRow('older'))).toBeNull();
 
     act(() => {
       screen.UNSAFE_getByType(FlashList).props.onEndReached();
     });
 
     await drainTimers();
-    expect(
-      screen.getByTestId(profileTestIDs.reportRow('item-report')),
-    ).toBeTruthy();
-    expect(mock.fired).toContainEqual({ first: 20, after: 'cursor-1' });
-  });
-});
-
-describe('MyReportsScreen over a recipe the device holds', () => {
-  beforeEach(() => openReplicaForSeeds());
-  afterEach(() => dropReplicaForSeeds());
-
-  const [recipeReport] = SUBMISSIONS;
-  const reportOf = (recipeId: string) =>
-    recordMock(MyReviewSubmissionsDocument, {
-      data: page([
-        { ...recipeReport, recipe: { id: recipeId, name: 'Easy Fruit Pie' } },
-      ]),
-    }).mock;
-
-  it('names a reported recipe by its held row', async () => {
-    landRecipes([recipeRow({ id: 'r-1', name: 'Easy Fruit Pie, less sugar' })]);
-    renderWithApollo(<MyReportsScreen />, {
-      operationMocks: [reportOf('r-1')],
+    expect(screen.getByTestId(profileTestIDs.reportRow('older'))).toBeTruthy();
+    expect(server.requestsFor(MyReviewSubmissionsDocument)).toContainEqual({
+      first: 20,
+      after: 'cursor-1',
     });
+  });
 
-    await drainTimers();
+  it('names a reported recipe by the row the device holds', async () => {
+    await openReports(
+      reportingRecipe('r-1'),
+      aRecipe({ id: 'r-1', name: 'Easy Fruit Pie, less sugar' }),
+    );
+
     expect(
       row('recipe-report').getByText('Easy Fruit Pie, less sugar'),
     ).toBeTruthy();
   });
 
   it('names no recipe whose delete is waiting to be sent', async () => {
-    // Its scope is held and its row gone: the delete is the device's own.
-    holdScopes(SyncScopeKind.Recipe, ['r-1']);
-    renderWithApollo(<MyReportsScreen />, {
-      operationMocks: [reportOf('r-1')],
-    });
+    await openReports(reportingRecipe('r-1'), aRemovedRecipe('r-1'));
 
-    await drainTimers();
     expect(row('recipe-report').queryByText('Easy Fruit Pie')).toBeNull();
     expect(row('recipe-report').getByText('Sam')).toBeTruthy();
   });
