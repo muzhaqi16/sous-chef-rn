@@ -104,10 +104,6 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-afterEach(() => {
-  useStore.setState({ selectedShoppingListId: null, apiReachable: true });
-});
-
 describe('a list made from a template', () => {
   it('carries its home and every line in one create, shown in its order', async () => {
     const { result, server } = holding([aShoppingList(STAPLES)]);

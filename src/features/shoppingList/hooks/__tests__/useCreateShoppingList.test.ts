@@ -79,10 +79,6 @@ function linesSent(server: EdgeServer): unknown {
   return isRecord(input) ? input.items : undefined;
 }
 
-afterEach(() => {
-  useStore.setState({ selectedShoppingListId: null });
-});
-
 describe('useCreateShoppingList', () => {
   // With no one signed in nothing shows ahead of the answer, so the list
   // returned is the one the server made.

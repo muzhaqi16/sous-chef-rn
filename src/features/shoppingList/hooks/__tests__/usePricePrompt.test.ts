@@ -50,7 +50,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useStore.setState({ selectedShoppingListId: null });
   jest.useRealTimers();
 });
 
