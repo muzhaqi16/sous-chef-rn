@@ -1433,11 +1433,6 @@
       "count": 6
     }
   },
-  "src/hooks/ui/__tests__/useOfflineStatus.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/hooks/ui/tutorialSession.ts": {
     "sous-chef/store-access": {
       "count": 4
