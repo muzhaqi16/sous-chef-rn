@@ -1,5 +1,5 @@
-import type { ImageRendition } from '#domain/image';
-import type { UnitType } from '#domain/measure';
+import type { ImageRendition, ImageSource } from '#domain/image';
+import type { Measure, UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { Aisle } from './aisle';
 
@@ -91,6 +91,8 @@ export interface ListedLine {
   /** The unit as typed, for a line naming none of the catalog's. */
   readonly unitName: string | null;
   readonly unit: LineUnit | null;
+  /** Its amount's readings in both systems. */
+  readonly amount: Measure | null;
   readonly sortOrder: string;
   readonly storeDepartment: Aisle;
   /** The aisle the person moved it to, over the item's own. */
@@ -102,6 +104,8 @@ export interface ListedLine {
     readonly price: Money;
     readonly substitute: boolean;
   } | null;
+  /** The line's own photo, shown over its item's. */
+  readonly image: { readonly url: string; readonly source: ImageSource } | null;
   readonly item: {
     readonly id: string;
     readonly imageUrl: string | null;

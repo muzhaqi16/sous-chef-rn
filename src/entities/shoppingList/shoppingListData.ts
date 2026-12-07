@@ -6,7 +6,7 @@ import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
-import type { ShoppingListLine } from './domain/listLine';
+import type { ListedLine, ShoppingListLine } from './domain/listLine';
 import type { ShoppingList } from './domain/shoppingList';
 import {
   SHOPPING_LIST_ITEM_TABLE,
@@ -16,6 +16,7 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from './listRows.generated';
+import { toListedLine } from './listedLine';
 
 const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   id: row.id,
@@ -36,6 +37,12 @@ const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 export function useShoppingList(id: string | null): ShoppingList | null {
   const row = useRow(SHOPPING_LIST_TABLE, id);
   return row ? toShoppingList(row) : null;
+}
+
+/** One line the device holds, live, as its cell shows it; null until it holds all of it. */
+export function useListedLine(id: string | null): ListedLine | null {
+  const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
+  return row ? toListedLine(row) : null;
 }
 
 /** The lists of `ids` the device holds whole, live, in that order. */

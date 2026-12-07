@@ -6,35 +6,14 @@ import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
+import { toListedLine } from '#entities/shoppingList/listedLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
   shoppingListItemRows,
   shoppingListRows,
-  type ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-
-/** A line as the list's own read selects it. */
-const listNodeOf = (line: ShoppingListItemRow): ListedLine => ({
-  id: line.id,
-  itemName: line.itemName,
-  quantity: line.quantity,
-  quantityInput: line.quantityInput,
-  updatedAt: line.updatedAt,
-  category: line.category,
-  notes: line.notes,
-  unitName: line.unitName,
-  sortOrder: line.sortOrder,
-  storeDepartment: line.storeDepartment,
-  storeDepartmentOverride: line.storeDepartmentOverride,
-  shoppingList: line.shoppingList,
-  purchaseInfo: line.purchaseInfo,
-  unit: line.unit,
-  priceEstimate: line.priceEstimate,
-  suggestedPrice: line.suggestedPrice,
-  item: line.item,
-});
 
 interface KeptNode {
   version: number;
@@ -74,7 +53,7 @@ const readEveryLine = (store: RowStore, listId: string, bought: boolean) => {
     .orderBy(...IN_ORDER)
     .all()
     .map(line => {
-      const node = listNodeOf(line);
+      const node = toListedLine(line);
       kept.set(line.id, { version: versionOf(store, line.id), node });
       return node;
     });
@@ -110,7 +89,7 @@ const readChangedLines = (
           .from(shoppingListItemRows)
           .where(inArray(shoppingListItemRows.id, changed))
           .all()
-    ).map(line => [line.id, listNodeOf(line)]),
+    ).map(line => [line.id, toListedLine(line)]),
   );
   const kept = new Map<string, KeptNode>();
   const lines: ListedLine[] = [];

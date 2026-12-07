@@ -1997,19 +1997,9 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/ShoppingListMainContent.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/components/ShoppingListTabs/__tests__/ShoppingTab.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 5
-    }
-  },
-  "src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/components/SortableShoppingList/__tests__/SortableItem.test.tsx": {
@@ -2099,11 +2089,6 @@
       "count": 5
     }
   },
-  "src/features/shoppingList/hooks/listSettings/useListDetailsSection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/mutations/__tests__/useAddShoppingItem.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2128,9 +2113,6 @@
     }
   },
   "src/features/shoppingList/hooks/useListSettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 2
     }
@@ -2153,11 +2135,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/useShoppingListDetails.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useShoppingListItemForm.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -2174,29 +2151,9 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/useShoppingListItemsQuery.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/useShoppingListManagement.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useShoppingListSuggestions.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useShoppingListsLite.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/useStoreModeCart.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/shoppingList/offline/listRowFeed.ts": {
@@ -2290,16 +2247,6 @@
     }
   },
   "src/features/shoppingList/screens/useShoppingListItemDetail.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/useShoppingListScreen.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/useStoreMode.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     }

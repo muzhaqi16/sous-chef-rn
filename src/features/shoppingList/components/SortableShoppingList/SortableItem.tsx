@@ -38,7 +38,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#features/shoppingList/utils/suggestedLineCost';
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useListLine } from '#features/shoppingList/offline/useListLine';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
 /**
  * The row subscribes to its own line's row and derives display data inline —
@@ -52,7 +52,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 }) => {
   // Per-row subscription: this cell re-renders only for its own line's row.
   // A recycled cell's undefined item is dropped by the list's `renderItem`.
-  const line = useListLine(rowItem.id);
+  const line = useListedLine(rowItem.id);
 
   // One list-level useUnistyles, rather than a theme subscription per row.
   const themeColors = useSortableListTheme();
@@ -152,7 +152,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     : firstNonBlank(line?.unitName, unitLabel(line?.unit, shownAs));
   const shownQuantityInput = shownReading ? null : quantityInput;
   // `resolveImageUrl` takes a structural { item?: { images, imageUrl } }, so the
-  // row feeds it directly.
+  // line feeds it directly.
   const imageUrl = resolveImageUrl(line);
 
   const firstToBuy = index === 0 && !isPurchased;
