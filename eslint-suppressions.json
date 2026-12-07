@@ -1659,11 +1659,6 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/components/__tests__/GenerateShoppingListSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/mealPlan/components/__tests__/MealPlanSettingsSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -1724,7 +1719,7 @@
   },
   "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
     "sous-chef/view-model-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/mealPlan/hooks/useMealPlanActions.ts": {

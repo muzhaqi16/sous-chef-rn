@@ -1,9 +1,5 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { rowFirstNow } from '#entities/recipe/heldRecipes';
-import type {
-  RecipeIngredientRow,
-  RecipeRow,
-} from '#entities/recipe/recipeRows.generated';
 import {
   heldMealPlan,
   heldPlanMeals,
@@ -43,23 +39,29 @@ interface PlannedRecipe {
   overLimit: boolean;
 }
 
-const plannedFromRows = (
-  recipe: RecipeRow,
-  lines: readonly RecipeIngredientRow[],
-): PlannedRecipe => ({
-  id: recipe.id,
-  name: recipe.name,
-  servings: recipe.servings,
-  ingredients: lines.map(line => ({
-    id: line.id,
-    name: line.name,
-    quantity: line.quantity,
-    isOptional: line.isOptional,
-    unitId: line.unit?.id,
-    itemId: line.item?.id,
-  })),
-  overLimit: lines.length > MAX_RECIPE_INGREDIENTS,
-});
+/**
+ * A recipe's lines as the device holds them: null where it removed the
+ * recipe, undefined before the feed has read it.
+ */
+const plannedRecipe = (id: string) =>
+  rowFirstNow(
+    id,
+    (recipe, lines): PlannedRecipe => ({
+      id: recipe.id,
+      name: recipe.name,
+      servings: recipe.servings,
+      ingredients: lines.map(line => ({
+        id: line.id,
+        name: line.name,
+        quantity: line.quantity,
+        isOptional: line.isOptional,
+        unitId: line.unit?.id,
+        itemId: line.item?.id,
+      })),
+      overLimit: lines.length > MAX_RECIPE_INGREDIENTS,
+    }),
+    () => undefined,
+  );
 
 /** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {
@@ -89,13 +91,6 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   const { addRows, adding } = useAddShoppingRows();
 
   const apiUnavailable = useIsApiUnavailable();
-
-  /**
-   * A recipe's lines as the device holds them: null where it removed the
-   * recipe, undefined before the feed has read it.
-   */
-  const plannedRecipe = (id: string) =>
-    rowFirstNow(id, plannedFromRows, () => undefined);
 
   // A recipe planned a moment ago joins the planner's reach once the server
   // takes the plan: with the API up, the feed reads it before the derive asks.

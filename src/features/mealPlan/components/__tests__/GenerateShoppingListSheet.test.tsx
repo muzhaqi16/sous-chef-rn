@@ -6,65 +6,30 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import {
-  holdListsInReplica,
-  landLists,
-  ownShoppingList,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
 
 type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 
-/** The feed has read the account's two lists. */
-const holdLists = () =>
-  landLists([
-    ownShoppingList('sl-1', 'Weekly Groceries'),
-    ownShoppingList('sl-2', 'Party Supplies'),
-  ]);
-
-holdListsInReplica();
-
-let log = operationLog();
+/** The account's two lists, as the feed holds them. */
+const TWO_LISTS = [
+  aShoppingList({ id: 'sl-1', name: 'Weekly Groceries' }),
+  aShoppingList({ id: 'sl-2', name: 'Party Supplies' }),
+];
 
 const sheet = (props: Partial<SheetProps> = {}) => (
   <GenerateShoppingListSheet {...defaultProps} {...props} />
 );
 
-function renderSheet(props: Partial<SheetProps> = {}) {
-  holdLists();
-  return renderWithApollo(sheet(props), {
-    operationMocks: [],
-    links: [log.link],
-  });
-}
+const renderSheet = (props: Partial<SheetProps> = {}) =>
+  renderOnDevice(sheet(props), { seed: TWO_LISTS });
 
 const generateButton = () =>
   screen.getByRole('button', { name: t('generateShoppingList.generate') });
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('#components/atoms/BaseSwitch', () => ({
-  BaseSwitch: ({
-    value,
-    onValueChange,
-  }: {
-    value: boolean;
-    onValueChange: (value: boolean) => void;
-  }) => {
-    const { Pressable, Text } = require('react-native');
-    return (
-      <Pressable testID="base-switch" onPress={() => onValueChange(!value)}>
-        <Text>{value ? 'ON' : 'OFF'}</Text>
-      </Pressable>
-    );
-  },
-}));
 
 const defaultProps = {
   visible: true,
@@ -76,7 +41,6 @@ const defaultProps = {
 describe('GenerateShoppingListSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    log = operationLog();
   });
 
   it('renders the generate action', () => {
@@ -141,13 +105,13 @@ describe('GenerateShoppingListSheet', () => {
   it('says the lists cannot be read offline, never that there are none', async () => {
     useStore.setState({ apiReachable: false, isOnline: false });
     const user = userEvent.setup();
-    renderWithApollo(sheet(), { operationMocks: [], links: [log.link] });
+    renderOnDevice(sheet());
     await user.press(screen.getByText('Existing List'));
     expect(screen.queryByText(t('generateShoppingList.noLists'))).toBeNull();
 
     act(() => {
       useStore.setState({ apiReachable: true, isOnline: true });
-      holdLists();
+      seedDevice(...TWO_LISTS);
     });
     expect(screen.getByText('Weekly Groceries')).toBeTruthy();
   });
@@ -166,7 +130,13 @@ describe('GenerateShoppingListSheet', () => {
   it('names the new list as typed, trimmed, without the pantry check', async () => {
     const user = userEvent.setup();
     renderSheet();
-    await user.press(screen.getByTestId('base-switch'));
+    fireEvent(
+      screen.getByRole('switch', {
+        name: t('generateShoppingList.checkPantry'),
+      }),
+      'valueChange',
+      false,
+    );
     fireEvent.changeText(
       screen.getByPlaceholderText(
         t('generateShoppingList.listNamePlaceholder'),
