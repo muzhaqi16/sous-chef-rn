@@ -16,6 +16,7 @@ import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import { errorService } from '#services/errorService';
 import { LOCAL_WRITES, REFUSED_WRITES } from './localWriteRegistry';
+import { lockedOn, type SeenLock } from './seen';
 import { UnshownWrites } from './unshownWrites';
 import type { LocalEffects } from '#replica/pendingWrite';
 import { replicaNow } from '#replica/replicaClock';
@@ -137,11 +138,16 @@ export class PendingWrites {
     return this.answeredVersions.get(rowId);
   }
 
-  /** Shows the write at once where the replica binds it. */
+  /**
+   * Shows the write at once where the replica binds it. A write judged from
+   * what the person saw is sent at `seen`'s version and compared with its
+   * baseline, whatever its input or its capture states.
+   */
   begin(
     document: DocumentNode,
     variables: OperationVariables,
     given: LocalInputs = {},
+    seen?: SeenLock,
   ): PendingWrite {
     const operationName = operationNameOf(document);
     const local = this.table[operationName];
@@ -149,17 +155,19 @@ export class PendingWrites {
       throw new Error(`No local write is registered for ${operationName}`);
     }
     const effects = this.effectsFor(operationName);
+    const sent = seen ? lockedOn(variables, seen.version) : variables;
     const write: PendingWrite = {
       id: generateId(),
       operationName,
       document,
-      variables: local.keyed ? withIdempotencyKey(variables) : variables,
+      variables: local.keyed ? withIdempotencyKey(sent) : sent,
       inputs: {
         ...given,
-        ...effects.capture(operationName, variables, {
+        ...effects.capture(operationName, sent, {
           given,
           cache: this.cache,
         }),
+        ...(seen && { baseline: seen.baseline }),
       },
     };
     effects.begin(write);
@@ -174,14 +182,16 @@ export class PendingWrites {
    * create's failure is reported; one naming other rows too goes without it.
    * `settle` runs the mutation and reads its outcome. Queued, the write stays
    * pending and the queue carries it. `given` is what only the caller knows,
-   * such as a new row's display. The rows it mints read as unconfirmed until it
-   * answers, so nothing asks the server for them first.
+   * such as a new row's display; `seen`, what the person looked at. The rows
+   * it mints read as unconfirmed until it answers, so nothing asks the server
+   * for them first.
    */
   async send<TData, TVariables extends OperationVariables>(
     document: DocumentNode,
     variables: TVariables,
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
     given?: LocalInputs,
+    seen?: SeenLock,
   ): Promise<Settled<TData>> {
     const { subjectIds, mintedIds } = queuedSubject({
       mutation: document,
@@ -193,7 +203,7 @@ export class PendingWrites {
         document,
         variables,
         settle,
-        given,
+        { given, seen },
         subjectIds,
         mintedIds,
       );
@@ -206,11 +216,11 @@ export class PendingWrites {
     document: DocumentNode,
     variables: TVariables,
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
-    given: LocalInputs | undefined,
+    { given, seen }: { given?: LocalInputs; seen?: SeenLock },
     subjectIds: string[],
     mintedIds: string[],
   ): Promise<Settled<TData>> {
-    const write = this.begin(document, variables, given);
+    const write = this.begin(document, variables, given, seen);
     const orderedBy = this.orderOf(write);
     const sentAs = orderedBy ? [...subjectIds, orderedBy] : subjectIds;
     const named = new Set([

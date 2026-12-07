@@ -1,9 +1,11 @@
-import { lazy, mixed, number, object, string, type InferType } from 'yup';
+import { lazy, mixed, object, string, type InferType } from 'yup';
 import {
   STOCK_CHECK_ANSWERS,
   type StockCheckAnswer,
 } from '#entities/pantryItem/domain/stockCheck';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
+import type { Seen } from '#domain/seen';
+import type { StockCheckChoice } from '#features/pantry/domain/stockCheck';
 import {
   DEFAULT_WASTE_REASON,
   WASTE_REASON_OPTIONS,
@@ -14,10 +16,7 @@ import {
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import type {
-  StockCheckChoice,
-  StockCheckRow,
-} from '#features/pantry/hooks/useStockCheck';
+import type { StockCheckRow } from '#features/pantry/hooks/useStockCheck';
 
 const readsAsAmount = (value: string | undefined): boolean => {
   const parsed = parseFractionalInput(value ?? '');
@@ -27,12 +26,12 @@ const readsAsAmount = (value: string | undefined): boolean => {
 const isSomeLeft = (answer: StockCheckAnswer | undefined) =>
   answer === 'SOME_LEFT';
 
-// A row nobody answered has no `answer`. `seen` is the version the row showed
-// when answered, so a change that lands while the sheet is open is refused,
-// never counted over.
+// A row nobody answered has no `answer`. `seen` is the row as it showed when
+// answered, so a change that lands while the sheet is open is refused, never
+// counted over.
 const rowSchema = object({
   answer: mixed<StockCheckAnswer>().oneOf(STOCK_CHECK_ANSWERS).optional(),
-  seen: number().optional(),
+  seen: mixed<Seen>().optional(),
   left: string()
     .optional()
     .when('answer', {

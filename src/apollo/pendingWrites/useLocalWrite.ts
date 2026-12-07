@@ -6,6 +6,7 @@ import {
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
 import { pendingWritesOf, type LocalWriteSend } from './pendingWrites';
+import type { SeenLock } from './seen';
 import type { LocalWriteBinding } from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
 
@@ -39,11 +40,16 @@ export interface LocalWriteOptions<
     write: LocalWriteSend<TVariables>,
     amend: (inputs: LocalInputs) => void,
   ) => Promise<LocalWriteSend<TVariables> | null>;
+  /**
+   * What the person looked at (`openSeen`), for a write judged from it: sent
+   * at its version, and a stale one compared with its baseline.
+   */
+  seen?: SeenLock;
 }
 
 type SendSteps<TData, TVariables extends OperationVariables> = Pick<
   LocalWriteOptions<TData, TVariables>,
-  'run' | 'ready'
+  'run' | 'ready' | 'seen'
 >;
 
 /**
@@ -68,7 +74,7 @@ function sendBound<
   mutate: Mutate<TData, TVariables>,
   settle: WriteSettle,
   inputs: TInputs | undefined,
-  { run, ready }: SendSteps<TData, TVariables>,
+  { run, ready, seen }: SendSteps<TData, TVariables>,
 ): Promise<Settled<TData>> {
   const writes = pendingWritesOf(cache);
   return writes.send(
@@ -87,6 +93,7 @@ function sendBound<
       });
     },
     inputs,
+    seen,
   );
 }
 

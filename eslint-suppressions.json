@@ -1544,11 +1544,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/usePantryItemDetailActions.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 3
-    }
-  },
   "src/features/pantry/hooks/usePantryItemSelection.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1595,14 +1590,6 @@
   "src/features/pantry/hooks/useQuantityFeedback.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    }
-  },
-  "src/features/pantry/hooks/useStockCheck.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 4
-    },
-    "sous-chef/view-model-imports": {
-      "count": 3
     }
   },
   "src/features/pantry/offline/pantryRowFeed.ts": {
@@ -1673,11 +1660,6 @@
     },
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/pantry/ui/StockCheckSheet.tsx": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
     }
   },
   "src/features/pantry/ui/__tests__/StockCheckSheet.test.tsx": {

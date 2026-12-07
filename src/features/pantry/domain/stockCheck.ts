@@ -1,0 +1,50 @@
+import type { ExpiryKind, StillGoodMove } from '#domain/expiry';
+import type { Measure } from '#domain/measure';
+import type { Seen } from '#domain/seen';
+import type { WasteReason } from '#entities/pantryItem/domain/usage';
+
+/**
+ * One row's answer. "Some left" states what is there, in the stack's unit;
+ * with `contents`, the packages found and what they hold, as a recount does.
+ */
+export type StockCheckChoice =
+  | { answer: 'STILL_HAVE' }
+  | { answer: 'STILL_GOOD' }
+  | {
+      answer: 'SOME_LEFT';
+      quantity: number;
+      contents?: { amount: number; unitId: string };
+    }
+  | { answer: 'USED_UP' }
+  | { answer: 'THREW_OUT'; reason: WasteReason };
+
+/** A held stack as a stock check asks about it, and what the person sees of it. */
+export interface StackToCheck {
+  readonly id: string;
+  /** The pantry its answer is recorded in. */
+  readonly pantryId: string;
+  readonly name: string;
+  readonly amountLeft: Measure;
+  /** The stack's own unit, which "Some left" is counted in. */
+  readonly unitSymbol: string;
+  /** The unit what a package holds is counted in: "Some left" can count it too. */
+  readonly contents: {
+    readonly unitId: string;
+    readonly unitSymbol: string;
+  } | null;
+  readonly expiresOn: string | null;
+  readonly stillGoodStepDays: number | null;
+  readonly stillGoodKind: ExpiryKind | null;
+  readonly seen: Seen;
+}
+
+/** One stack's answer, judged from what the person saw of it. */
+export interface StackAnswer {
+  readonly id: string;
+  /** What a refusal names the row by. */
+  readonly name: string;
+  readonly seen: Seen;
+  /** Where Still good moves its date, once the date has come. */
+  readonly stillGood: StillGoodMove | null;
+  readonly choice: StockCheckChoice;
+}

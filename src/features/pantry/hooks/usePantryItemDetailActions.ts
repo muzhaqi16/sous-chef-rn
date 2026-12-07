@@ -13,6 +13,7 @@ import {
 } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
+import { useStacksToCheck } from '#features/pantry/offline/stockCheckData';
 import { readExpiry, stillGoodMove } from '#domain/expiry';
 import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
@@ -41,9 +42,6 @@ type PantryItemForActions =
        * here before it resolves.
        */
       pantryId?: string | null;
-      // `PantryItem.version` is `Int!`, and the server now requires it on every
-      // update — a mutation sent without one overwrites concurrent edits.
-      version: number;
       quantity?: number | null;
       unit?: {
         id: string;
@@ -56,8 +54,6 @@ type PantryItemForActions =
       activeBatchCount?: number | null;
       expiresOn?: string | null;
       expiryKind?: ExpiryKind | null;
-      stillGoodStepDays?: number | null;
-      stillGoodKind?: ExpiryKind | null;
     }
   | null
   | undefined;
@@ -169,6 +165,8 @@ export function usePantryItemDetailActions({
   const { recordUsage } = useRecordPantryUsage();
   const { updatePantryItem } = useUpdatePantryItem();
   const answerStockCheck = useStockCheckAnswer();
+  // Still good answers the stack as a stock check reads it, from the same row the screen shows.
+  const [shown] = useStacksToCheck([itemId]);
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
 
@@ -306,15 +304,15 @@ export function usePantryItemDetailActions({
   };
 
   const confirmStillGood = async () => {
-    const move = item ? stillGoodMove(item, today) : null;
-    if (!item || !move || !resolvedPantryId) return;
+    const move = shown ? stillGoodMove(shown, today) : null;
+    if (!shown || !move) return;
     const { refused } = await answerStockCheck([
       {
         row: {
-          id: item.id,
-          pantryId: resolvedPantryId,
-          version: item.version,
-          name: item.itemName ?? '',
+          id: shown.id,
+          pantryId: shown.pantryId,
+          seen: shown.seen,
+          name: shown.name,
           stillGood: move,
         },
         choice: { answer: 'STILL_GOOD' },

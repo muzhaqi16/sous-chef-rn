@@ -221,7 +221,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 
   const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
     setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
-    setValue(`rows.${row.id}.seen`, row.version);
+    setValue(`rows.${row.id}.seen`, row.seen);
     clearErrors('root.noneAnswered');
     clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
   };
@@ -242,9 +242,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       const choice = stockCheckChoice(row, values.rows[row.id]);
       if (!choice) return [];
       const seen = values.rows[row.id]?.seen;
-      return [
-        { row: seen === undefined ? row : { ...row, version: seen }, choice },
-      ];
+      return [{ row: seen === undefined ? row : { ...row, seen }, choice }];
     });
     if (answered.length === 0) {
       setError('root.noneAnswered', {
