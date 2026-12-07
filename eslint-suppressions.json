@@ -27,24 +27,6 @@
       "count": 3
     }
   },
-  "src/features/catalog/components/__tests__/BottomSheetAutocompleteInput.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useReportItem.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useSuggestItemEdit.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/__tests__/useSuggestionDismissal.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 9
@@ -74,11 +56,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 2
-    }
-  },
-  "src/features/catalog/ui/ReportItemForm/__tests__/ReportItemForm.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
     }
   },
   "src/features/recipes/components/ActiveFilterChipsRow.tsx": {

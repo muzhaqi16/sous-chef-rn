@@ -1,8 +1,9 @@
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useReportItem } from '#features/catalog/hooks/useReportItem';
@@ -12,8 +13,34 @@ import { errorService } from '#services/errorService';
 
 const REASON = 'The photo shows a completely different product.';
 
-const renderHook = (operationMocks: MockedResponse[]) =>
-  renderHookWithApollo(() => useReportItem(), { operationMocks });
+const answering = (alreadyReported = false) =>
+  new EdgeServer().answers(CreateItemReportDocument, {
+    createItemReport: {
+      __typename: 'CreateItemReportPayload',
+      alreadyReported,
+      item: { id: 'item-1' },
+    },
+  });
+
+/** A server answering the report with `refusal`, a member of its union. */
+const refusing = (
+  refusal: AnswerOf<typeof CreateItemReportDocument>['createItemReport'],
+) =>
+  new EdgeServer().answers(CreateItemReportDocument, {
+    createItemReport: refusal,
+  });
+
+/** Reports item-1 over `server`, as the person sends it; what it settled. */
+async function report(server: EdgeServer, reason: string, imageId?: string) {
+  const { result } = renderHookOnDevice(() => useReportItem(), {
+    link: server.link,
+  });
+  let succeeded: boolean | undefined;
+  await act(async () => {
+    succeeded = await result.current.reportItem('item-1', reason, imageId);
+  });
+  return succeeded;
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -21,63 +48,33 @@ beforeEach(() => {
 
 describe('useReportItem', () => {
   it('sends the trimmed reason and reports success', async () => {
-    const { mock, fired } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'CreateItemReportPayload',
-          alreadyReported: false,
-          item: { id: 'item-1' },
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
+    const server = answering();
 
-    const succeeded = await result.current.reportItem('item-1', `  ${REASON} `);
+    const succeeded = await report(server, `  ${REASON} `);
 
     expect(succeeded).toBe(true);
-    expect(fired).toContainEqual({
-      input: { itemId: 'item-1', reason: REASON },
-    });
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([
+      { input: { itemId: 'item-1', reason: REASON } },
+    ]);
     expect(toastService.success).toHaveBeenCalledWith(
       expect.stringContaining('admin'),
     );
   });
 
   it('names the photo the report is about', async () => {
-    const { mock, fired } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'CreateItemReportPayload',
-          alreadyReported: false,
-          item: { id: 'item-1' },
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
+    const server = answering();
 
-    await result.current.reportItem('item-1', REASON, 'photo-9');
+    await report(server, REASON, 'photo-9');
 
-    expect(fired).toContainEqual({
-      input: { itemId: 'item-1', reason: REASON, imageId: 'photo-9' },
-    });
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([
+      { input: { itemId: 'item-1', reason: REASON, imageId: 'photo-9' } },
+    ]);
   });
 
   // The caller's own report is still open, so the server recorded nothing new.
-  // Nothing went wrong and a retry can't improve on it, so this counts as sent;
-  // reporting a failure would invite re-sending something that already landed.
+  // A retry can't improve on it, so this counts as sent.
   it('says a repeat was already reported, and counts it as sent', async () => {
-    const { mock } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'CreateItemReportPayload',
-          alreadyReported: true,
-          item: { id: 'item-1' },
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(answering(true), REASON);
 
     expect(succeeded).toBe(true);
     expect(toastService.info).toHaveBeenCalledWith(
@@ -88,18 +85,14 @@ describe('useReportItem', () => {
 
   // A server without `alreadyReported` answers a repeat with a Conflict.
   it('treats an already-flagged item as sent rather than failed', async () => {
-    const { mock } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'ConflictError',
-          code: ErrorCode.Conflict,
-          message: 'Item already flagged',
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(
+      refusing({
+        __typename: 'ConflictError',
+        code: ErrorCode.Conflict,
+        message: 'Item already flagged',
+      }),
+      REASON,
+    );
 
     expect(succeeded).toBe(true);
     expect(toastService.info).toHaveBeenCalledWith(
@@ -107,30 +100,22 @@ describe('useReportItem', () => {
     );
   });
 
+  // The server's text is English by construction, so the reader sees the
+  // caller's own copy in their language; the server's sentence stays in the log.
   it("routes a refusal to localized copy, never the server's text", async () => {
-    const { mock } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'Reason is too long',
-          issues: [{ path: 'reason' }],
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(
+      refusing({
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'Reason is too long',
+        issues: [{ path: 'reason' }],
+      }),
+      REASON,
+    );
 
     expect(succeeded).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       "Couldn't send that",
-      // Not 'Reason is too long' — the server's text is English by
-      // construction (no `Accept-Language`, no locale on the token), so
-      // displaying it puts English in front of every es/it/sq reader. With no
-      // `errors.field.reason` to resolve, this falls back to the caller's own
-      // copy: vaguer, but in the reader's language, and the precise sentence is
-      // still in the log.
       'Something went wrong sending your report. Please try again.',
     );
     expect(alertService.alert).not.toHaveBeenCalledWith(
@@ -140,18 +125,14 @@ describe('useReportItem', () => {
   });
 
   it('distinguishes a missing item from a generic failure', async () => {
-    const { mock } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'NotFoundError',
-          code: ErrorCode.NotFound,
-          message: 'No such item',
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(
+      refusing({
+        __typename: 'NotFoundError',
+        code: ErrorCode.NotFound,
+        message: 'No such item',
+      }),
+      REASON,
+    );
 
     expect(succeeded).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -161,24 +142,14 @@ describe('useReportItem', () => {
   });
 
   // Per-operation limits arrive as a top-level GraphQL error, not a union
-  // member — without the isRateLimitError branch this falls through to the
-  // generic copy and loses the retryAfter the server sent.
+  // member, carrying the retryAfter the copy states.
   it('recognises the rate limit even though it is not a union member', async () => {
-    const { result } = renderHook([
-      {
-        request: { query: CreateItemReportDocument, variables: () => true },
-        error: Object.assign(new Error('rate limited'), {
-          errors: [
-            {
-              message: 'Too many requests',
-              extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-            },
-          ],
-        }),
-      },
-    ]);
+    const server = new EdgeServer().fails(CreateItemReportDocument, {
+      message: 'Too many requests',
+      extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+    });
 
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(server, REASON);
 
     expect(succeeded).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -188,18 +159,14 @@ describe('useReportItem', () => {
   });
 
   it("shows an unexpected member's code copy, never its text", async () => {
-    const { mock } = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'Not allowed',
-        },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const succeeded = await result.current.reportItem('item-1', REASON);
+    const succeeded = await report(
+      refusing({
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        message: 'Not allowed',
+      }),
+      REASON,
+    );
 
     expect(succeeded).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
