@@ -1,4 +1,4 @@
-import { StorageState } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 
 export type BuiltInLocationFilter =
   | 'all'
@@ -13,7 +13,7 @@ export type LocationFilter = BuiltInLocationFilter | string;
 /** The stacks a location tab shows; the tab's badge counts the same. */
 export function filterByLocation<
   T extends {
-    storageState?: string | null;
+    storageState?: StorageState | null;
     storageLocation?: { id: string } | null;
   },
 >(items: T[], locationFilter: LocationFilter): T[] {
@@ -22,15 +22,15 @@ export function filterByLocation<
   return items.filter(item => {
     switch (locationFilter) {
       case 'fridge':
-        return item.storageState === StorageState.Refrigerated;
+        return item.storageState === 'REFRIGERATED';
       case 'freezer':
-        return item.storageState === StorageState.Frozen;
+        return item.storageState === 'FROZEN';
       case 'pantry':
         // Strictly AMBIENT: the badge counts `storageStateCounts.ambient`, and
         // an unset state counted as Pantry made the tab disagree with it.
-        return item.storageState === StorageState.Ambient;
+        return item.storageState === 'AMBIENT';
       case 'unassigned':
-        return item.storageState === StorageState.None;
+        return item.storageState === 'NONE';
       default:
         return item.storageLocation?.id === locationFilter;
     }

@@ -1,15 +1,21 @@
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import { filterByLocation } from '../pantryFilters';
-import { StorageState } from '#graphql/generated/schemaTypes';
+
+interface Stack {
+  id: string;
+  storageState: StorageState | null;
+  storageLocation: { id: string } | null;
+}
 
 describe('filterByLocation', () => {
-  const items = [
-    { id: '1', storageState: StorageState.Refrigerated, storageLocation: null },
-    { id: '2', storageState: StorageState.Frozen, storageLocation: null },
-    { id: '3', storageState: StorageState.Ambient, storageLocation: null },
+  const items: Stack[] = [
+    { id: '1', storageState: 'REFRIGERATED', storageLocation: null },
+    { id: '2', storageState: 'FROZEN', storageLocation: null },
+    { id: '3', storageState: 'AMBIENT', storageLocation: null },
     { id: '4', storageState: null, storageLocation: null },
     {
       id: '5',
-      storageState: StorageState.Refrigerated,
+      storageState: 'REFRIGERATED',
       storageLocation: { id: 'loc-1' },
     },
   ];
@@ -37,16 +43,16 @@ describe('filterByLocation', () => {
     // Item 4 has no state. It is not a location, so it belongs under "All"
     // only — the same treatment fridge and freezer already give it. Counting it
     // as Pantry put 7 rows under a badge that read 2.
-    for (const filter of ['fridge', 'freezer', 'pantry'] as const) {
+    for (const filter of ['fridge', 'freezer', 'pantry']) {
       expect(filterByLocation(items, filter).map(i => i.id)).not.toContain('4');
     }
     expect(filterByLocation(items, 'all').map(i => i.id)).toContain('4');
   });
 
   it('filters by unassigned (NONE), which has its own tab now', () => {
-    const withNone = [
+    const withNone: Stack[] = [
       ...items,
-      { id: '6', storageState: StorageState.None, storageLocation: null },
+      { id: '6', storageState: 'NONE', storageLocation: null },
     ];
     expect(filterByLocation(withNone, 'unassigned').map(i => i.id)).toEqual([
       '6',

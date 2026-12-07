@@ -1,4 +1,4 @@
-import { StorageState } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { LocationCounts } from './pantryDataTypes';
 
 /** Minimal pantry-item shape this hook reads when counting client-side. */
@@ -74,18 +74,18 @@ export function usePantryStats(options: UsePantryStatsOptions): {
 
     for (const item of pantryItems) {
       switch (item.storageState) {
-        case StorageState.Refrigerated:
+        case 'REFRIGERATED':
           fridge++;
           break;
-        case StorageState.Frozen:
+        case 'FROZEN':
           freezer++;
           break;
-        case StorageState.Ambient:
+        case 'AMBIENT':
           pantryCount++;
           break;
         // Mirrors `filterByLocation`: `pantry` is strictly AMBIENT, so an
         // unassigned item is its own bucket rather than swelling that count.
-        case StorageState.None:
+        case 'NONE':
         case null:
         case undefined:
         default:

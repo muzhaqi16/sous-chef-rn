@@ -1537,11 +1537,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/utils/pantryFilters.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/__tests__/useDietarySharing.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
