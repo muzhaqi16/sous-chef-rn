@@ -1,4 +1,4 @@
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   holdListsInReplica,
   landLines,

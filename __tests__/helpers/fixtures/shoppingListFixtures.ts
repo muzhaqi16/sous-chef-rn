@@ -20,7 +20,8 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 import { decodeRow } from '#replica/rowTables';
 import { writePosition, writeReach } from '#replica/localReplica';
-import { landListSeed, type MockPart } from '../apolloMockProvider';
+import type { MockPart } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import { dropReplicaForSeeds, openReplicaForSeeds } from '../listRowSeed';
 
 /** A collaborator as its row holds it. */

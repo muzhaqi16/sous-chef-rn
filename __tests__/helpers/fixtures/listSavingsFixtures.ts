@@ -1,4 +1,4 @@
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { money } from './money';

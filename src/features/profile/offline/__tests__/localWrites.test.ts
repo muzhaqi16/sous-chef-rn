@@ -4,7 +4,7 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
-import { completeSeed, landListSeed } from '#/test-utils/apolloMockProvider';
+import { completeSeed, landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,

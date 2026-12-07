@@ -3,7 +3,7 @@
  * production selections hold them. Shared by the action sheets' tests.
  */
 import type { MockPart } from '#/test-utils/apolloMockProvider';
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { makeCache } from '#apollo/cache';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import type { UnitType } from '#graphql/generated/schemaTypes';

@@ -14,12 +14,14 @@ import { heldReplicaWrites } from '#replica/heldReplica';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { useStore } from '#store';
 import {
-  completeSeed,
-  landListSeed,
   renderHookWithApollo,
-  seedAccount,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import {
+  completeSeed,
+  landListSeed,
+  seedAccount,
+} from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,

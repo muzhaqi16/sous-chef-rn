@@ -1,6 +1,6 @@
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   landPlans,
   planRow,

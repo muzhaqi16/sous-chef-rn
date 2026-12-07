@@ -15,7 +15,7 @@ import { CreateHomeDocument } from '#operations/home/home.generated';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { completeSeed, seedAccount } from '#/test-utils/apolloMockProvider';
+import { completeSeed, seedAccount } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,

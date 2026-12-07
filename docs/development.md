@@ -265,6 +265,15 @@ and the write path are the app's own.
 - **A fake API over the SDL**, one that keeps state and answers writes, is
   built only when a converted feature's sending is under test and neither
   `EdgeServer` nor `ListServer` can serve it.
+- **Real navigation** (a home tab the resync leaves until shown): the file
+  calls `jest.unmock('@react-navigation/native')`, mocks
+  `react-native-safe-area-context` with the library's own
+  `react-native-safe-area-context/jest/mock` (react-navigation's
+  `SafeAreaProviderCompat` calls `use()`, which takes only a real context),
+  wraps `HomeTabs` in `TabBarActionsProvider` for its tab bar, and binds the
+  app's `navigationRef`. A tab asks once its navigator has committed, so its
+  first request is awaited with `server.requested` outside `act`
+  (`__tests__/harness/resyncOnScreen.test.tsx`).
 
 ### Apollo testing patterns
 

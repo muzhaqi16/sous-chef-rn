@@ -18,7 +18,7 @@ import type {
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import type { Unit } from '#entities/unit/domain/unit';
 import { useStore } from '#store';
-import { landListSeed } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
 import type { Seed } from './seed';

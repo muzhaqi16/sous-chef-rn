@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { drained, drainTimers } from '#/test-utils/drainTimers';

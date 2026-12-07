@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { anAccount } from '#/test-utils/builders/account';
 import { aNotification } from '#/test-utils/builders/notification';
 import { seedDevice } from '#/test-utils/builders/seed';

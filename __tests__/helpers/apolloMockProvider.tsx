@@ -103,18 +103,8 @@ import {
   transformLikeTheClient,
   type DeepPartial,
 } from './schemaCompletion';
-import {
-  attachReplicaForSeeds,
-  holdScopes,
-  landSeededRows,
-  type CompleteRow,
-  type SeedScope,
-} from './listRowSeed';
-import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
-import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
-import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
-import { UserFeedChangesDocument } from '#features/profile/offline/userFeed.generated';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { attachReplicaForSeeds, landSeededRows } from './listRowSeed';
+import { completeRow, completeSeed } from './scopeRowSeed';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -874,50 +864,6 @@ export function inputOf(
   return vars.input;
 }
 
-type SeedVariables = OperationVariables | undefined;
-
-/** `data` as the server would state it, completed from the SDL. */
-export const completeSeed = (
-  document: DocumentNode,
-  variables: SeedVariables,
-  data: unknown,
-): unknown => completeFromSchema(document, variables ?? {}, data, false, false);
-
-const FEED_OF: Record<SeedScope, DocumentNode> = {
-  list: ListFeedChangesDocument,
-  pantry: PantryReplicaChangesDocument,
-  home: HomeReplicaChangesDocument,
-  account: UserFeedChangesDocument,
-};
-
-/**
- * A scope row a seed lands in the row store, completed as one row of its
- * feed's page, so it holds every field the feed's selection, and so its
- * table, has.
- */
-const completeRow: CompleteRow = (scope, row) => {
-  const answer = completeSeed(
-    FEED_OF[scope],
-    { input: { scopes: [] } },
-    { syncChanges: [{ changed: [row] }] },
-  );
-  const [page]: unknown[] =
-    isRecord(answer) && Array.isArray(answer.syncChanges)
-      ? answer.syncChanges
-      : [];
-  const [completed]: unknown[] =
-    isRecord(page) && Array.isArray(page.changed) ? page.changed : [];
-  // A failed completion hands the seed back as it was: say so, never land it.
-  if (!isRecord(completed) || completed === row) {
-    throw new Error(
-      `completeRow: the ${scope} feed does not complete a ${String(
-        row.__typename,
-      )} row`,
-    );
-  }
-  return completed;
-};
-
 /** A query whose only selection is the fragment, on its type's seed root. */
 function fragmentAsQuery(
   fragment: DocumentNode,
@@ -984,28 +930,6 @@ export function seedFragment<
   const data: unknown = row ?? options.data;
   cache.writeFragment({ ...options, data });
   landSeededRows(data, completeRow);
-}
-
-/**
- * Scope rows land in the open replica as the feed lands them: a new row is
- * completed for its feed's selection, a held one takes what `data` states.
- */
-export function landListSeed(data: unknown): void {
-  landSeededRows(data, completeRow);
-}
-
-/**
- * The signed-in account's row as its feed lands it, completed from the SDL, so
- * a seed states only what its test reads; `held` also marks the account read
- * whole, as its feed's first snapshot does. Its restrictions and brand lists
- * land the same way through {@link landListSeed}.
- */
-export function seedAccount(
-  user: Record<string, unknown> & { id: string },
-  { held = true }: { held?: boolean } = {},
-): void {
-  landSeededRows({ __typename: 'User', ...user }, completeRow);
-  if (held) holdScopes(SyncScopeKind.User, [user.id]);
 }
 
 /**

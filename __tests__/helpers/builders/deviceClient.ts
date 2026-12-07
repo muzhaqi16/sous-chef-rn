@@ -3,8 +3,9 @@
  * answer ordering, held field, queue, auth, error, retry) in front of an
  * `EdgeServer`'s link, registered as the app's client, its replica holding the
  * seeds. Its subscriptions ride the app's socket link, dialling the server's
- * `WebSocket`. It loads in node with nothing React Native installed, and after
- * each test it undoes what it started.
+ * `WebSocket`. A relaunch opens the app again over what the device stored. It
+ * loads in node with nothing React Native installed, and after each test it
+ * undoes what it started.
  */
 import { ApolloLink, type ApolloClient } from '@apollo/client';
 import { Kind, OperationTypeNode } from 'graphql';
@@ -14,6 +15,7 @@ import type { connectResyncSources } from '#apollo/refetchEvents';
 import type { RowDatabase } from '#platform/ports';
 import { useStore } from '#store';
 import { attachReplicaForSeeds } from '../listRowSeed';
+import { memoryLifecycle } from '../memoryPlatform';
 import { EdgeServer } from './edgeServer';
 import { openedByLaunch, seedDevice, type Seed } from './seed';
 
@@ -66,6 +68,9 @@ const app = () => ({
   ...jest.requireActual<typeof import('#replica/replicaStatus')>(
     '#replica/replicaStatus',
   ),
+  ...jest.requireActual<typeof import('#replica/feedPositions')>(
+    '#replica/feedPositions',
+  ),
   ...jest.requireActual<typeof import('#apollo/clientRegistry')>(
     '#apollo/clientRegistry',
   ),
@@ -110,6 +115,11 @@ type DeviceState = Pick<
 >;
 
 let built: ApolloClient[] = [];
+/** What this test's launch was given, for a relaunch to open the same app. */
+let launched: {
+  server: { readonly link: ApolloLink };
+  resync: boolean | ResyncHost;
+} | null = null;
 let disconnects: Array<() => void> = [];
 /** Whether a test's client dials the server's socket, set back after it. */
 let socketSet = false;
@@ -283,6 +293,92 @@ export function deviceClient({
   resync = false,
   storeOpens = true,
 }: DeviceClientOptions = {}): ApolloClient {
+  watchStore(!storeOpens);
+  if (storeOpens) {
+    seedDevice(...seed);
+  } else {
+    // The store is the launch's to open: what lands in it waits for it.
+    for (const each of seed) each.land();
+  }
+  // The client restores the replica into the first cache a process builds;
+  // each test's device is a launch of its own.
+  return launch(server, resync, client => {
+    if (storeOpens) attachReplicaForSeeds(client.cache);
+    else launchRestores(client);
+  });
+}
+
+/**
+ * The app is killed and opened again: only what the device stored is left,
+ * its saved cache, its replica's file and its queue. A cache save still owed
+ * is lost, as a kill loses it (a move to the background writes it). The app's
+ * store keeps its state, as a launch reads a session back. Returns the client
+ * the new launch builds, sending to the same server.
+ */
+export async function relaunch(): Promise<ApolloClient> {
+  if (!launched) {
+    throw new Error('A relaunch follows a launch: build a deviceClient first');
+  }
+  const { server, resync } = launched;
+  await endProcess();
+  if (memoryLifecycle().current() !== 'active') {
+    memoryLifecycle().moveTo('active');
+  }
+  return launch(server, resync, client => {
+    openedByLaunch();
+    app().restoreLaunch(client.cache);
+  });
+}
+
+/** The process ends: what it held in memory goes, what it stored stays. */
+async function endProcess(): Promise<void> {
+  const {
+    apiReachabilityBreaker,
+    apolloCachePersistence,
+    cancelProactiveRefresh,
+    clearApolloClient,
+    clearPositions,
+    disposeWebSocket,
+    enableAutoReconnect,
+    endReplicaProcess,
+    feedEngine,
+    pendingWritesOf,
+    queueManager,
+    queueStore,
+  } = app();
+  apolloCachePersistence.cancel();
+  for (const disconnect of disconnects) disconnect();
+  disconnects = [];
+  for (const client of built) client.refetchEventManager?.disconnect();
+  for (const end of [...unanswered]) end();
+  if (socketSet) {
+    disposeWebSocket();
+    enableAutoReconnect();
+  }
+  feedEngine.stop();
+  queueManager.cancelPendingDrain();
+  await queueManager.whenIdle();
+  queueManager.releaseDrainHold();
+  queueManager.forgetSessionState();
+  queueStore.invalidateCache();
+  // Let go while the replica they show is still open.
+  for (const client of built) pendingWritesOf(client.cache).setReplica(null);
+  clearPositions();
+  endReplicaProcess();
+  apiReachabilityBreaker.reset();
+  cancelProactiveRefresh();
+  clearApolloClient();
+}
+
+/**
+ * Builds the app's client as its host does, sending to `server`, restored by
+ * `restores`; a person signed in has a session whose queue is theirs.
+ */
+function launch(
+  server: { readonly link: ApolloLink },
+  resync: boolean | ResyncHost,
+  restores: (client: ApolloClient) => void,
+): ApolloClient {
   const {
     connectResyncSources,
     createApolloClient,
@@ -292,13 +388,7 @@ export function deviceClient({
     setWebSocketTransport,
     wsLink,
   } = app();
-  watchStore(!storeOpens);
-  if (storeOpens) {
-    seedDevice(...seed);
-  } else {
-    // The store is the launch's to open: what lands in it waits for it.
-    for (const each of seed) each.land();
-  }
+  launched = { server, resync };
   const edge = EdgeServer.serving(server.link);
   answerHealth(getHealthUrl(), edge);
   const requests = endingWithTheTest(server.link);
@@ -314,10 +404,7 @@ export function deviceClient({
       ? ApolloLink.split(isSubscription, wsLink, requests)
       : requests,
   });
-  // The client restores the replica into the first cache a process builds;
-  // each test's device is a launch of its own.
-  if (storeOpens) attachReplicaForSeeds(client.cache);
-  else launchRestores(client);
+  restores(client);
   built.push(client);
   const { user, accessToken } = useStore.getState();
   if (user) {
@@ -362,6 +449,7 @@ beforeEach(() => {
 // Its own hooks run after the seeds' (they load first), so nothing here reads
 // the replica: with the session's token gone, no drain replays into it.
 afterEach(async () => {
+  launched = null;
   if (built.length === 0 || !atStart) return;
   const ended = built;
   built = [];

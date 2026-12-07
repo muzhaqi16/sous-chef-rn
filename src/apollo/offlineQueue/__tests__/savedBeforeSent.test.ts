@@ -15,10 +15,10 @@ import { toastService } from '#services/toastService';
 import { storage } from '#store/deviceStorage';
 import {
   completeMockedResponse,
-  landListSeed,
   recordMock,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';

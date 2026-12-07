@@ -12,7 +12,7 @@ import type {
   UnitSystem,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { landListSeed } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import {
   writeUserSettings,
   type DietaryProfileRowSeed,

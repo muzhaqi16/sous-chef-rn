@@ -14,7 +14,7 @@ import type {
 import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
 import { notificationsArrived } from '#entities/user/notificationArrivals';
 import { heldReplica } from '#replica/heldReplica';
-import { landListSeed } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import type { Seed } from './seed';
 
 const SENT_AT = '2026-01-05T12:00:00.000Z';

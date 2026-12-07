@@ -21,7 +21,12 @@ import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
 import { attachReplicaForSeeds } from '../listRowSeed';
 import { memoryLifecycle } from '../memoryPlatform';
-import { deviceClient, drainQueue, type ResyncHost } from './deviceClient';
+import {
+  deviceClient,
+  drainQueue,
+  relaunch,
+  type ResyncHost,
+} from './deviceClient';
 import {
   EdgeServer as PlainEdgeServer,
   type AnswerOf as EdgeAnswerOf,
@@ -366,8 +371,8 @@ function prepareFeed(link: ApolloLink): void {
   answerHeldReach(server);
 }
 
-/** The device's providers over `link`, its replica holding `seed`. */
-function deviceWrapper({
+/** The device's client over `link`, its replica holding `seed`. */
+function deviceSetUp({
   seed = [],
   link = new EdgeServer().link,
   buildFlags,
@@ -384,23 +389,33 @@ function deviceWrapper({
     overrideBuildFlags(buildFlags);
     flagsStated = true;
   }
-  const client =
-    realLinks || feed || resync || !storeOpens
-      ? deviceClient({
-          seed,
-          server: { link },
-          resync: resync && resyncHost(),
-          storeOpens,
-        })
-      : bareClient(seed, link);
+  const appClient = realLinks || feed || resync || !storeOpens;
+  const client = appClient
+    ? deviceClient({
+        seed,
+        server: { link },
+        resync: resync && resyncHost(),
+        storeOpens,
+      })
+    : bareClient(seed, link);
   deviceClients.push(client);
   if (feed) prepareFeed(link);
+  return { client, appClient, wrapper: providersOver(client, feed) };
+}
+
+/** The device's providers over `client`, with its feed where it runs one. */
+function providersOver(client: ApolloClient, feed: boolean) {
   return ({ children }: { children: ReactNode }) => (
     <ApolloProvider client={client}>
       {feed ? <SignedInFeed /> : null}
       {children}
     </ApolloProvider>
   );
+}
+
+/** The device's providers over `link`, its replica holding `seed`. */
+function deviceWrapper(setup: DeviceSetup) {
+  return deviceSetUp(setup).wrapper;
 }
 
 /**
@@ -415,25 +430,45 @@ export function renderOnDevice(
     link,
     buildFlags,
     realLinks,
-    feed,
+    feed = false,
     resync,
     storeOpens,
     layout,
     ...options
   }: DeviceOptions = {},
 ) {
-  return render(ui, {
-    ...options,
-    wrapper: deviceWrapper({
-      seed,
-      link,
-      buildFlags,
-      realLinks,
-      feed,
-      resync,
-      storeOpens,
-      layout,
-    }),
+  const device = deviceSetUp({
+    seed,
+    link,
+    buildFlags,
+    realLinks,
+    feed,
+    resync,
+    storeOpens,
+    layout,
+  });
+  const view = render(ui, { ...options, wrapper: device.wrapper });
+  return Object.assign(view, {
+    /**
+     * The app is killed and opened again (`relaunch`): `ui` renders anew
+     * over the new launch's client, read through `screen`, with nothing seeded.
+     */
+    relaunch: async (): Promise<void> => {
+      if (!device.appClient) {
+        throw new Error(
+          "A relaunch rebuilds the app's client: render with `realLinks`",
+        );
+      }
+      view.unmount();
+      const client = await act(() => relaunch());
+      deviceClients = [
+        ...deviceClients.filter(each => each !== device.client),
+        client,
+      ];
+      device.client = client;
+      render(ui, { ...options, wrapper: providersOver(client, feed) });
+      await settled();
+    },
   });
 }
 

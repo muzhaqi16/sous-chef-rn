@@ -30,7 +30,7 @@ import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/s
 import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
 import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
-import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,

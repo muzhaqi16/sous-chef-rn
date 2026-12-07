@@ -12,9 +12,10 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { operationLog } from '#/test-utils/operationLog';
 import {
   landRecipes,
@@ -327,14 +328,7 @@ describe('cooking it', () => {
     const review = recordMock(MatchRecipeIngredientsToPantryDocument, {
       data: { matchRecipeIngredientsToPantry: [] },
     });
-    seedAccount({
-      id: ME,
-      dietaryProfile: {
-        __typename: 'DietaryProfile',
-        id: 'profile-1',
-        cooksFor: 2,
-      },
-    });
+    seedDevice(anAccount({ dietaryProfile: { id: 'profile-1', cooksFor: 2 } }));
     await openRecipe({ answers: [cooked, review] });
     const user = userEvent.setup();
 

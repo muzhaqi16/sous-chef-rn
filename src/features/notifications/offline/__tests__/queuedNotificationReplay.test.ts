@@ -5,10 +5,8 @@ import type { OperationVariables } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import {
-  completeMockedResponse,
-  landListSeed,
-} from '#/test-utils/apolloMockProvider';
+import { completeMockedResponse } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   attachReplicaForSeeds,
   dropReplicaForSeeds,

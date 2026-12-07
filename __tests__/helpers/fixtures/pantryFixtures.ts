@@ -19,7 +19,7 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import { decodeRow } from '#replica/rowTables';
-import { landListSeed } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import { holdScopes } from '../listRowSeed';
 import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
 

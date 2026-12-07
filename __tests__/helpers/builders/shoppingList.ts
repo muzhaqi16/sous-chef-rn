@@ -33,7 +33,7 @@ import {
   type ListLine,
   type ShoppingListNode,
 } from '../fixtures/shoppingListFixtures';
-import { landListSeed } from '../apolloMockProvider';
+import { landListSeed } from '../scopeRowSeed';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
 import type { FigureSeed, MeasureSeed } from './pantry';
 import type { Seed } from './seed';

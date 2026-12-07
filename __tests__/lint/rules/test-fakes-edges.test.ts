@@ -106,6 +106,7 @@ testRule('test-fakes-edges', {
       "import { landListRows } from '#/test-utils/listRowSeed';",
       "import { createNodeRowDatabase } from '#/test-utils/nodeRowDatabase';",
       "import { makeQueuedMutation } from './__tests__/helpers/queuedMutation';",
+      "import { seedAccount } from '#/test-utils/scopeRowSeed';",
       "jest.mock('#/test-utils/listRowSeed');",
       "const seed = require('#/test-utils/listRowSeed');",
     ].map(code => ({ code, options, errors: ['rowHelper'] })),

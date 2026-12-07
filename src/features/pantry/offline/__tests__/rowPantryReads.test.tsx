@@ -14,10 +14,8 @@ import {
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import {
-  completeSeed,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { completeSeed } from '#/test-utils/scopeRowSeed';
 import { isRecord } from '#utils/isRecord';
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import { PantryReplicaChangesDocument } from '../pantryReplica.generated';

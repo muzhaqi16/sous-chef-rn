@@ -33,6 +33,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useHomeListings } from '#entities/home/homeData';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
@@ -369,6 +370,78 @@ describe("on the app's links", () => {
     expect(server.requestsFor(RecipeMissingIngredientsDocument)).toHaveLength(
       1,
     );
+  });
+
+  /** Stands in for the app's root: the core's lifecycle, and a screen. */
+  function Launched() {
+    useAppStateLifecycle();
+    return <Missing recipeId="r1" />;
+  }
+
+  it('shows after a relaunch what it showed before the app went to the background, with no answer', async () => {
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missing('flour'),
+    );
+    const view = renderOnDevice(<Launched />, {
+      link: server.link,
+      realLinks: true,
+    });
+    await server.answered(RecipeMissingIngredientsDocument);
+    act(() => {
+      memoryLifecycle().moveTo('background');
+    });
+    server.holds(RecipeMissingIngredientsDocument);
+
+    await view.relaunch();
+
+    expect(screen.getByText('flour')).toBeTruthy();
+  });
+
+  it('loses at a relaunch an answer it had not saved, as a kill in the foreground does', async () => {
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missing('flour'),
+    );
+    const view = renderOnDevice(<Launched />, {
+      link: server.link,
+      realLinks: true,
+    });
+    await server.answered(RecipeMissingIngredientsDocument);
+    server.holds(RecipeMissingIngredientsDocument);
+
+    await view.relaunch();
+
+    expect(screen.getByText('Not known')).toBeTruthy();
+  });
+
+  it('holds its rows through a relaunch', async () => {
+    const view = renderOnDevice(<OpenBatch id="b1" />, {
+      seed: [pantry],
+      realLinks: true,
+    });
+
+    await view.relaunch();
+
+    expect(screen.getByText('Sealed')).toBeTruthy();
+  });
+
+  it('shows through a relaunch a write the server has not received', async () => {
+    const server = new EdgeServer().fails(
+      OpenPantryItemBatchDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    const view = renderOnDevice(<OpenBatch id="b1" />, {
+      seed: [anAccount({ id: 'user-1' }), pantry],
+      link: server.link,
+      realLinks: true,
+    });
+    fireEvent.press(screen.getByText('Sealed'));
+    await server.receives(OpenPantryItemBatchDocument);
+
+    await view.relaunch();
+
+    expect(screen.getByText('Opened')).toBeTruthy();
   });
 
   it('keeps a write the transport lost, and sends it again once the server answers', async () => {

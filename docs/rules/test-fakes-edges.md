@@ -29,7 +29,7 @@ Off unless the config sets it.
 - `cacheAndRows`: also refuses what lets a test build, seed or read Apollo's cache or stored rows by hand.
 
   - A value import of `@apollo/client` (and its `core`, `cache`, `masking`, `local-state` and `react` entry points), `src/apollo` or the app's client (`#app/apolloClient`). A type, and the edge a test answers at (`ApolloLink`, `Observable`, `gql`, `ApolloClient`, an error class), stay allowed.
-  - The helpers that land stored rows or queued mutations: `listRowSeed`, `nodeRowDatabase`, `queuedMutation`.
+  - The helpers that land stored rows or queued mutations: `listRowSeed`, `nodeRowDatabase`, `queuedMutation`, `scopeRowSeed`.
   - `cacheShows` and `screenShows` from `cacheWaits`, which assert on the cache; `withDeadline` stays allowed.
 
   `apolloReactMock`, `rawCacheSeed` and `bareInMemoryCache` (`restricted-syntax.md`) point at helpers only a data-layer test may import, so where this option is set they apply to data-layer tests only.

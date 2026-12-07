@@ -1,4 +1,8 @@
-import { ApolloClient, type ApolloLink } from '@apollo/client';
+import {
+  ApolloClient,
+  type ApolloCache,
+  type ApolloLink,
+} from '@apollo/client';
 import { logger } from '#utils/environment';
 import { createLink } from './links/index';
 import { proactiveTokenRefresh } from './links/refreshToken';
@@ -56,31 +60,41 @@ export function restorePersistedCache(): void {
 
   launchStage('restore_start');
   const restoreT0 = performance.now();
-  const persistedCache = apolloCachePersistence.load();
-
-  if (persistedCache) {
-    logger.info(
-      `📦 Apollo: Restoring ${
-        Object.keys(persistedCache).length
-      } entities from storage`,
-    );
-    cacheInstance.restore(persistedCache);
-  }
-  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cacheInstance));
-  // From the queue, not the cache: losing the cache costs a refetch, never a change.
-  pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
+  const restored = restoreLaunch(cacheInstance);
 
   // Reported on BOTH paths, carrying the outcome. `logger` is console-only and
   // console is stripped in release, so this histogram is the only evidence on a
   // real device of whether the persisted cache is restored at all — an `empty`
   // majority means every cold start refetches.
   emitHistogram('app_apollo_restore_ms', performance.now() - restoreT0, {
-    outcome: persistedCache ? 'restored' : 'empty',
+    outcome: restored ? 'restored' : 'empty',
   });
   launchStage('restore_end');
   // On Apollo's path held data is ready with the restore; the local store
   // reports it earlier, from inside the restore, and this repeat is a no-op.
   launchStage('held_data_ready');
+}
+
+/**
+ * A launch's restore into `cache` of what the device stored: the saved cache,
+ * the replica, then the queue's pending writes. True when a saved cache was
+ * there.
+ * @internal The harness's relaunch runs it, so both restore the same way.
+ */
+export function restoreLaunch(cache: ApolloCache): boolean {
+  const persistedCache = apolloCachePersistence.load();
+  if (persistedCache) {
+    logger.info(
+      `📦 Apollo: Restoring ${
+        Object.keys(persistedCache).length
+      } entities from storage`,
+    );
+    cache.restore(persistedCache);
+  }
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache));
+  // From the queue, not the cache: losing the cache costs a refetch, never a change.
+  pendingWritesOf(cache).restore(queueStore.getPendingWrites());
+  return persistedCache !== null;
 }
 
 /** What differs between hosts when building the client. */

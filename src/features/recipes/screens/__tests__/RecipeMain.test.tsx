@@ -11,12 +11,12 @@ import { FlashList } from '@shopify/flash-list';
 import { makeCache } from '#apollo/cache';
 import { isRecord } from '#utils/isRecord';
 import {
-  landListSeed,
   recordMock,
   renderWithApollo,
-  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { operationLog } from '#/test-utils/operationLog';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
@@ -213,35 +213,22 @@ async function openRecipes({
       itemName,
     })),
   });
-  // The account's feed lands its row and its restrictions' rows, each added
-  // a second after the one before it.
   const accountLands = () => {
-    landListSeed(
-      [
-        ...(profile.diets ?? []).map(diet => ({
-          id: `diet-${diet}`,
-          diet,
-          intolerance: null,
-        })),
-        ...(profile.intolerances ?? []).map(intolerance => ({
-          id: `intolerance-${intolerance}`,
-          diet: null,
-          intolerance,
-        })),
-      ].map((restriction, index) => ({
-        __typename: 'DietaryRestriction',
-        ...restriction,
-        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
-      })),
+    seedDevice(
+      anAccount({
+        dietaryProfile: {
+          id: 'profile-1',
+          maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
+        },
+        restrictions: [
+          ...(profile.diets ?? []).map(diet => ({ id: `diet-${diet}`, diet })),
+          ...(profile.intolerances ?? []).map(intolerance => ({
+            id: `intolerance-${intolerance}`,
+            intolerance,
+          })),
+        ],
+      }),
     );
-    seedAccount({
-      id: ME,
-      dietaryProfile: {
-        __typename: 'DietaryProfile',
-        id: 'profile-1',
-        maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
-      },
-    });
   };
   if (!profileHeld) accountLands();
   const profileRead = { release: () => act(() => accountLands()) };

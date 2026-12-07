@@ -2,10 +2,8 @@ import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
 import type { Unmasked } from '@apollo/client/masking';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import {
-  completeMockedResponse,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
+import { completeMockedResponse } from '#/test-utils/apolloMockProvider';
+import { seedAccount } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,

@@ -40,9 +40,9 @@ const BANS = [
     option: 'cacheAndRows',
     messageId: 'rowHelper',
     target:
-      /^__tests__\/helpers\/(?:listRowSeed|nodeRowDatabase|queuedMutation)(?:\.tsx?)?$/,
+      /^__tests__\/helpers\/(?:listRowSeed|nodeRowDatabase|queuedMutation|scopeRowSeed)(?:\.tsx?)?$/,
     message:
-      'Seed what the device holds through the builders (`#/test-utils/builders/*`), not a helper that lands stored rows or queued mutations (`listRowSeed`, `nodeRowDatabase`, `queuedMutation`): a storage change then rewrites the builders, not the test.',
+      'Seed what the device holds through the builders (`#/test-utils/builders/*`), not a helper that lands stored rows or queued mutations (`listRowSeed`, `nodeRowDatabase`, `queuedMutation`, `scopeRowSeed`): a storage change then rewrites the builders, not the test.',
   },
   {
     option: 'cacheAndRows',
