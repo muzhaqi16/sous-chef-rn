@@ -6,7 +6,7 @@ import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  type MockedResponse,
+  type MockFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { RecommendedRecipeDocument } from '../recommendedRecipe.generated';
@@ -46,7 +46,7 @@ function answerDelivered() {
 }
 
 // `recipe` is nullable, so a resolver that throws answers null beside its error.
-const nullBesideError: MockedResponse = {
+const nullBesideError: MockFor<typeof RecommendedRecipeDocument> = {
   request: { query: RecommendedRecipeDocument, variables: { id: 'r-1' } },
   result: {
     data: { recipe: null },

@@ -224,12 +224,18 @@ export function useCatalogIdeas(
       ? random.data?.randomCatalogRecipes
       : undefined;
   const active = mode === 'pantry' ? byIngredients : random;
+  const error =
+    mode === 'pantry'
+      ? byIngredients.error
+      : mode === 'random'
+      ? random.error
+      : undefined;
 
   return {
     page: answer ? pageOf(answer) : undefined,
     /** Asked, and nothing to show yet. */
     waiting: mode !== 'none' && active.loading && !active.data,
-    failed: mode !== 'none' && active.error !== undefined,
+    failed: error !== undefined,
     refetch: async (): Promise<void> => {
       await active.refetch();
     },
