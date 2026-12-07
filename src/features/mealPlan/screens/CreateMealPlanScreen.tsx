@@ -25,24 +25,22 @@ import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplate
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
 import { useSelectedHomeId } from '#store/useAppStore';
-import { addDays, addWeeks, addMonths } from 'date-fns';
-import { MealPlanType } from '#graphql/generated/schemaTypes';
+import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { Text } from '#components/atoms/Text';
 import type { Translate } from '#i18n/types';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   createMealPlanDefaults,
-  DEFAULT_PLAN_SERVINGS,
   createMealPlanSchema,
+  newMealPlan,
   PERSONAL_VALUE,
   type CreateMealPlanFormValues,
 } from './createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-import { toDateKey } from '#utils/dateUtils';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
-const PLAN_TYPES = [MealPlanType.Weekly, MealPlanType.Monthly];
+const PLAN_TYPES: readonly MealPlanType[] = ['WEEKLY', 'MONTHLY'];
 
 /** The fields that render their own validation message. */
 const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
@@ -52,18 +50,6 @@ const FIELDS_WITH_MESSAGES: ReadonlyArray<keyof CreateMealPlanFormValues> = [
 
 function getPlanTypeFormatter(t: Translate) {
   return (value: MealPlanType): string => t(MEAL_PLAN_TYPE_LABEL_KEYS[value]);
-}
-
-function computeEndDate(startDate: Date, planType: MealPlanType): Date {
-  switch (planType) {
-    case MealPlanType.Weekly:
-      return addDays(startDate, 6);
-    case MealPlanType.Monthly:
-      return addDays(addMonths(startDate, 1), -1);
-    case MealPlanType.Custom:
-    case MealPlanType.Daily:
-      return addWeeks(startDate, 1);
-  }
 }
 
 export const CreateMealPlanScreen: React.FC = () => {
@@ -131,48 +117,16 @@ export const CreateMealPlanScreen: React.FC = () => {
     }
   };
 
-  const onValid = async ({
-    name,
-    description,
-    planType,
-    startDate,
-    servings,
-    budget,
-    trackNutrition,
-    homeSelection,
-  }: CreateMealPlanFormValues) => {
-    if (!startDate) return;
-    const endDate = computeEndDate(startDate, planType);
-    const homeId = homeSelection !== PERSONAL_VALUE ? homeSelection : undefined;
-    const descriptionValue = description.trim() || undefined;
-    const servingsValue = parseInt(servings) || DEFAULT_PLAN_SERVINGS;
-    // Empty clears the budget; ignore a non-numeric entry rather than send NaN.
-    const parsedBudget = budget.trim() === '' ? undefined : Number(budget);
-    const budgetValue =
-      parsedBudget !== undefined && !Number.isNaN(parsedBudget)
-        ? parsedBudget
-        : undefined;
+  const onValid = async (values: CreateMealPlanFormValues) => {
+    const plan = newMealPlan(values, {
+      currencyCode: currency,
+      dietaryProfileId: dietaryProfile?.id ?? null,
+    });
+    if (!plan) return;
 
     let outcome;
-    const createMealPlanOptions = {
-      name: name.trim(),
-      description: descriptionValue,
-      planType,
-      startDate: toDateKey(startDate),
-      endDate: toDateKey(endDate),
-      servings: servingsValue,
-      budget:
-        budgetValue === undefined
-          ? undefined
-          : { amount: budgetValue, currencyCode: currency },
-      dietaryProfileId:
-        trackNutrition && dietaryProfile ? dietaryProfile.id : undefined,
-      homeId,
-    };
     try {
-      outcome = await createMealPlan(createMealPlanOptions, {
-        present: 'none',
-      });
+      outcome = await createMealPlan(plan, { present: 'none' });
     } catch (error) {
       alertService.alert(
         t('labels.error'),

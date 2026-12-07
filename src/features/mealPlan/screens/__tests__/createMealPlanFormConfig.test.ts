@@ -1,10 +1,12 @@
 import { ValidationError } from 'yup';
+import type { NewMealPlan } from '#entities/mealPlan/domain/mealPlan';
 import {
   createMealPlanDefaults,
   createMealPlanSchema,
+  newMealPlan,
   PERSONAL_VALUE,
+  type CreateMealPlanFormValues,
 } from '../createMealPlanFormConfig';
-import { MealPlanType } from '#graphql/generated/schemaTypes';
 
 /**
  * A field the person can fix is reported ON the field: an alert covers the form
@@ -43,6 +45,69 @@ describe('the create-meal-plan schema', () => {
   it('defaults to the selected home, and to personal without one', () => {
     expect(createMealPlanDefaults('home-1').homeSelection).toBe('home-1');
     expect(createMealPlanDefaults(null).homeSelection).toBe(PERSONAL_VALUE);
-    expect(createMealPlanDefaults(null).planType).toBe(MealPlanType.Weekly);
+    expect(createMealPlanDefaults(null).planType).toBe('WEEKLY');
+  });
+});
+
+describe('the plan the form states', () => {
+  const filled: CreateMealPlanFormValues = {
+    ...createMealPlanDefaults(null),
+    name: ' Week one ',
+    startDate: new Date(2026, 2, 2),
+  };
+  const beside = { currencyCode: 'EUR', dietaryProfileId: 'profile-1' };
+
+  it('is none before a start day is picked', () => {
+    expect(newMealPlan({ ...filled, startDate: null }, beside)).toBeNull();
+  });
+
+  it("is a week of the person's own, with a blank description and unread servings left to defaults", () => {
+    expect(
+      newMealPlan({ ...filled, description: '  ', servings: 'x' }, beside),
+    ).toEqual({
+      name: 'Week one',
+      planType: 'WEEKLY',
+      startDate: '2026-03-02',
+      endDate: '2026-03-08',
+      servings: 2,
+    });
+  });
+
+  it.each<
+    [
+      string,
+      Partial<CreateMealPlanFormValues>,
+      string | null,
+      Partial<NewMealPlan>,
+    ]
+  >([
+    [
+      "a budget, in the account's currency",
+      { budget: '12.5' },
+      'profile-1',
+      { budget: { amount: 12.5, currencyCode: 'EUR' } },
+    ],
+    [
+      'no nutrition tracked unasked',
+      {},
+      'profile-1',
+      { dietaryProfileId: undefined },
+    ],
+    [
+      'no nutrition tracked without a profile',
+      { trackNutrition: true },
+      null,
+      { dietaryProfileId: undefined },
+    ],
+    [
+      'the home it is shared with',
+      { homeSelection: 'home-1' },
+      null,
+      { homeId: 'home-1' },
+    ],
+  ])('states %s', (_what, values, dietaryProfileId, stated) => {
+    expect(
+      newMealPlan({ ...filled, ...values }, { ...beside, dietaryProfileId }),
+    ).toMatchObject(stated);
   });
 });

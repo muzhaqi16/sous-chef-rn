@@ -1640,11 +1640,6 @@
       "count": 3
     }
   },
-  "src/features/mealPlan/screens/CreateMealPlanScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/screens/MealPlanMain.tsx": {
     "sous-chef/store-access": {
       "count": 2
@@ -1657,7 +1652,7 @@
   },
   "src/features/mealPlan/screens/__tests__/CreateMealPlanScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 5
+      "count": 1
     }
   },
   "src/features/mealPlan/screens/__tests__/MealPlanMain.test.tsx": {
@@ -1671,14 +1666,6 @@
   "src/features/mealPlan/screens/__tests__/MealTemplateBuilderScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6
-    }
-  },
-  "src/features/mealPlan/screens/createMealPlanFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/mealPlan/screens/mealTemplateBuilderFormConfig.ts": {

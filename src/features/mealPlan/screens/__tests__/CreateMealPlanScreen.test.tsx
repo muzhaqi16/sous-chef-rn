@@ -2,28 +2,24 @@ import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { Calendar } from 'react-native-calendars';
 import { addDays, addMonths } from 'date-fns';
-import { makeCache } from '#apollo/cache';
+import { seedAccount } from '#/test-utils/apolloMockProvider';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toDateKey } from '#utils/dateUtils';
+import { isRecord } from '#utils/isRecord';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import type { AccountFields } from '#entities/user/accountRows.generated';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -32,60 +28,62 @@ const mockNav = jest
   .useAppNavigation();
 
 const ME = 'user-1';
-const HOME = {
-  id: 'h1',
-  name: 'Home',
-  pantries: [{ id: 'p1', name: 'Kitchen', isDefault: true }],
-};
+const HOME = aHome({ id: 'h1', name: 'Home' });
 
-let log = operationLog();
+/** The account's row, with the dietary profile the person cooks from. */
+const account = (cooksFor: number | null, profile: boolean): Seed => ({
+  land() {
+    seedAccount({
+      id: ME,
+      dietaryProfile: profile
+        ? { __typename: 'DietaryProfile', id: 'profile-1', cooksFor }
+        : null,
+    });
+  },
+});
 
-holdListsInReplica();
+/** The id the device minted for what it sent, as the server reads it. */
+const mintedIdOf = ({ input }: { input?: unknown }) =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
+
+/** A server that makes each plan it is sent. */
+const creating = () =>
+  new EdgeServer().answersFrom(CreateMealPlanDocument, variables => ({
+    createMealPlan: {
+      __typename: 'CreateMealPlanPayload',
+      mealPlan: { id: mintedIdOf(variables) },
+    },
+  }));
 
 function openCreate({
   homes = [HOME],
   cooksFor = 4,
   profile = true,
   profileHeld = false,
-  answers = [],
+  server = creating(),
 }: {
-  homes?: (typeof HOME)[];
+  homes?: readonly Seed[];
   cooksFor?: number | null;
   /** Whether the person has a dietary profile. */
   profile?: boolean;
   /** Whether the account's row lands only when the test says. */
   profileHeld?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
 } = {}) {
-  const cache = makeCache();
-  holdHomes(
-    homes.map(({ id, name }) => ({ id, name: name ?? id })),
-    ME,
-  );
-  const dietaryProfile: Partial<
-    NonNullable<AccountFields['dietaryProfile']>
-  > | null = profile
-    ? { __typename: 'DietaryProfile', id: 'profile-1', cooksFor }
-    : null;
-  const accountLands = () => seedAccount({ id: ME, dietaryProfile });
-  if (!profileHeld) accountLands();
-  renderWithApollo(<CreateMealPlanScreen />, {
-    cache,
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
+  const held = account(cooksFor, profile);
+  renderOnDevice(<CreateMealPlanScreen />, {
+    seed: [...homes, ...(profileHeld ? [] : [held])],
+    link: server.link,
   });
-  return { accountLands: () => act(() => accountLands()) };
+  return {
+    server,
+    accountLands: () => {
+      act(() => {
+        seedDevice(held);
+      });
+    },
+  };
 }
-
-const created = () =>
-  recordMock(CreateMealPlanDocument, {
-    dataFor: (variables): MockDataFor<typeof CreateMealPlanDocument> => ({
-      createMealPlan: {
-        __typename: 'CreateMealPlanPayload',
-        mealPlan: { id: String(inputOf(variables).id) },
-      },
-    }),
-  });
 
 /** A week from now: inside the picker's range on any day the test runs. */
 const START = addDays(new Date(), 7);
@@ -112,15 +110,15 @@ const save = (user: ReturnType<typeof userEvent.setup>) =>
   user.press(screen.getByLabelText(t('labels.save')));
 
 /** The input of the plan the form sent. */
-const sentPlan = (write: ReturnType<typeof recordMock>) => {
-  const [first] = write.fired;
-  if (!first) throw new Error('no plan was sent');
-  return inputOf(first);
+const sentPlan = (server: EdgeServer): Record<string, unknown> => {
+  const [first] = server.requestsFor(CreateMealPlanDocument);
+  const input = first?.input;
+  if (!isRecord(input)) throw new Error('no plan was sent');
+  return input;
 };
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
     user: {
       id: ME,
@@ -136,16 +134,15 @@ beforeEach(() => {
 
 describe('a new meal plan', () => {
   it('sends a week from the picked day, for its home and who the person cooks for, then leaves', async () => {
-    const plan = created();
-    openCreate({ answers: [plan] });
+    const { server } = openCreate();
     const user = userEvent.setup();
     await fill(user);
 
     await save(user);
-    await log.landed(CreateMealPlanDocument);
+    await server.answered(CreateMealPlanDocument);
     await act(async () => undefined);
 
-    const sent = sentPlan(plan);
+    const sent = sentPlan(server);
     expect(sent).toMatchObject({
       name: 'Week one',
       startDate: toDateKey(START),
@@ -158,8 +155,7 @@ describe('a new meal plan', () => {
   });
 
   it('runs a month to the day before the same day next month', async () => {
-    const plan = created();
-    openCreate({ answers: [plan] });
+    const { server } = openCreate();
     const user = userEvent.setup();
     await fill(user);
     // The form's own, ahead of the template sheets'.
@@ -168,16 +164,15 @@ describe('a new meal plan', () => {
     await user.press(monthly);
 
     await save(user);
-    await log.requested(CreateMealPlanDocument);
+    await server.requested(CreateMealPlanDocument);
 
-    expect(sentPlan(plan)).toMatchObject({
+    expect(sentPlan(server)).toMatchObject({
       endDate: toDateKey(addDays(addMonths(START, 1), -1)),
     });
   });
 
   it('sends a budget, and no budget that is not a number', async () => {
-    const plan = created();
-    openCreate({ answers: [plan] });
+    const { server } = openCreate();
     const user = userEvent.setup();
     await fill(user);
     await user.type(
@@ -186,22 +181,21 @@ describe('a new meal plan', () => {
     );
 
     await save(user);
-    await log.requested(CreateMealPlanDocument);
+    await server.requested(CreateMealPlanDocument);
 
-    expect(sentPlan(plan).budgetAmount).toBeUndefined();
+    expect(sentPlan(server).budgetAmount).toBeUndefined();
   });
 
   it('tracks nutrition only on request, and only with a profile', async () => {
-    const plan = created();
-    openCreate({ answers: [plan] });
+    const { server } = openCreate();
     const user = userEvent.setup();
     await fill(user);
     await user.press(screen.getByText(t('labels.trackNutritionGoals')));
 
     await save(user);
-    await log.requested(CreateMealPlanDocument);
+    await server.requested(CreateMealPlanDocument);
 
-    expect(sentPlan(plan)).toMatchObject({ dietaryProfileId: 'profile-1' });
+    expect(sentPlan(server)).toMatchObject({ dietaryProfileId: 'profile-1' });
   });
 
   it('offers no nutrition tracking without a profile', async () => {
@@ -249,30 +243,23 @@ describe('its servings', () => {
 });
 
 describe('a refused plan', () => {
-  const refusing = (
-    payload: NonNullable<
-      MockDataFor<typeof CreateMealPlanDocument>['createMealPlan']
-    >,
-  ) =>
-    recordMock(CreateMealPlanDocument, { data: { createMealPlan: payload } });
-
   it('says why on the field it names', async () => {
-    openCreate({
-      answers: [
-        refusing({
+    const { server } = openCreate({
+      server: new EdgeServer().answers(CreateMealPlanDocument, {
+        createMealPlan: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           disposition: ErrorDisposition.Fail,
           message: 'Too long',
           issues: [{ path: 'input.name' }],
-        }),
-      ],
+        },
+      }),
     });
     const user = userEvent.setup();
     await fill(user);
 
     await save(user);
-    await log.landed(CreateMealPlanDocument);
+    await server.answered(CreateMealPlanDocument);
     await act(async () => undefined);
 
     expect(screen.getByText(t('mealPlan.failedToCreate'))).toBeTruthy();
@@ -281,21 +268,21 @@ describe('a refused plan', () => {
   });
 
   it('says why in an alert when it names no field', async () => {
-    openCreate({
-      answers: [
-        refusing({
+    const { server } = openCreate({
+      server: new EdgeServer().answers(CreateMealPlanDocument, {
+        createMealPlan: {
           __typename: 'ForbiddenError',
           code: ErrorCode.Forbidden,
           disposition: ErrorDisposition.Fail,
           message: 'No',
-        }),
-      ],
+        },
+      }),
     });
     const user = userEvent.setup();
     await fill(user);
 
     await save(user);
-    await log.landed(CreateMealPlanDocument);
+    await server.answered(CreateMealPlanDocument);
     await act(async () => undefined);
 
     expect(alertService.alert).toHaveBeenCalled();
