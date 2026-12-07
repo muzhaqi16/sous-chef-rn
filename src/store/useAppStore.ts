@@ -2,6 +2,7 @@ import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useShallow } from 'zustand/react/shallow';
 import type { RootState } from './index';
 import { storeApi } from './index';
+import { selectUnitsFetchedAt } from './slices/appSlice';
 import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { isApiUnavailable } from './slices/networkSlice';
@@ -60,6 +61,7 @@ const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectCachedUnits = (state: RootState) => state.cachedUnits;
 const selectCachedCategories = (state: RootState) => state.cachedCategories;
+const selectCachedBrands = (state: RootState) => state.cachedBrands;
 const selectCachedItemSuggestions = (state: RootState) =>
   state.cachedItemSuggestions;
 const selectAddCachedItemSuggestions = (state: RootState) =>
@@ -182,7 +184,11 @@ export const useIsClientUpgradeRequired = () =>
   useAppStore(selectClientUpgradeRequired);
 /** The units held on the device for offline autocomplete and lookups. */
 export const useCachedUnits = () => useAppStore(selectCachedUnits);
+/** When the held units were fetched; null when they are due again. */
+export const useUnitsFetchedAt = () => useAppStore(selectUnitsFetchedAt);
 export const useCachedCategories = () => useAppStore(selectCachedCategories);
+/** The brands held on the device for offline autocomplete. */
+export const useCachedBrands = () => useAppStore(selectCachedBrands);
 export const useCachedItemSuggestions = () =>
   useAppStore(selectCachedItemSuggestions);
 export const useAddCachedItemSuggestions = () =>

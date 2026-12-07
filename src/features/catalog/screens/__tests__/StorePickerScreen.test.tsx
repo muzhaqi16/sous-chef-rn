@@ -649,6 +649,18 @@ describe('StorePickerScreen', () => {
       expect(useStorePickerStore.getState().lastZip).toBe('15220');
     });
 
+    it('lists the stores near the zip it remembered, as it opens', async () => {
+      useStorePickerStore.setState({ lastZip: '15220' });
+      const server = renderPicker(
+        near([heldAt({ id: 's-near', name: 'Corner Market' })]),
+      );
+
+      await server.answered(StorePlacesDocument);
+
+      expect(screen.getByDisplayValue('15220')).toBeTruthy();
+      expect(screen.getByText('Corner Market')).toBeTruthy();
+    });
+
     it('says a missing store can be added by typing its name', async () => {
       const server = renderPicker(
         near([heldAt({ id: 's-near', name: 'Corner Market' })]),

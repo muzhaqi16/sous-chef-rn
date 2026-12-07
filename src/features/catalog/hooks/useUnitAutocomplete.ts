@@ -5,12 +5,13 @@ import {
   SearchUnitsDocument,
   GetCommonUnitsDocument,
 } from '#operations/item/unit.generated';
-import { useAppStore } from '#store/useAppStore';
+import { useCachedUnits, useUnitsFetchedAt } from '#store/useAppStore';
+import { keepCachedUnits } from '#store/unitCacheAccessors';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { fromServer } from '#apollo/utils/fromServer';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import { filterByTerm, type Accessor } from '#hooks/search/useLocalSearch';
-import { selectUnitsFetchedAt, type CachedUnit } from '#store/slices/appSlice';
+import type { CachedUnit } from '#store/slices/appSlice';
 import { scheduleIdle } from '#utils/scheduleIdle';
 
 export type UnitItem = CachedUnit;
@@ -31,15 +32,11 @@ const UNITS_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 export function useUnitAutocomplete() {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const cachedUnits = useAppStore(state => state.cachedUnits);
-  const setCachedUnits = useAppStore(state => state.setCachedUnits);
-  const lastUnitsFetchedAt = useAppStore(selectUnitsFetchedAt);
-  const setLastUnitsFetchedAt = useAppStore(
-    state => state.setLastUnitsFetchedAt,
-  );
+  const cachedUnits = useCachedUnits();
+  const lastUnitsFetchedAt = useUnitsFetchedAt();
 
   // Lazy preload: fetch common units on first mount (when AddItemSheet opens)
-  // and cache in Zustand for local-first autocomplete on subsequent uses
+  // and keep them on the device for local-first autocomplete on later uses
   const hasPreloadedRef = useRef(false);
   const client = useApolloClient();
 
@@ -62,20 +59,11 @@ export function useUnitAutocomplete() {
         }),
       )
         .then(data => {
-          if (data && data.units.length > 0) {
-            setCachedUnits(data.units);
-            setLastUnitsFetchedAt(Date.now());
-          }
+          if (data && data.units.length > 0) keepCachedUnits(data.units);
         })
         .catch(error => logger.warn('Common units preload failed', error));
     });
-  }, [
-    cachedUnits.length,
-    lastUnitsFetchedAt,
-    client,
-    setCachedUnits,
-    setLastUnitsFetchedAt,
-  ]);
+  }, [cachedUnits.length, lastUnitsFetchedAt, client]);
 
   // Gated by `skipToken` (not lazy)
   const {

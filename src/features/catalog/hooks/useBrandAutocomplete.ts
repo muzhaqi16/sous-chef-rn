@@ -2,7 +2,7 @@ import { logger } from '#utils/environment';
 import { useLazyQuery } from '@apollo/client/react';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import { useAppStore } from '#store/useAppStore';
+import { useCachedBrands } from '#store/useAppStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { dedupeById } from '#utils/dedupeById';
 import { onFailedRead } from '#utils/onFailedRead';
@@ -33,7 +33,7 @@ export function useBrandAutocomplete(
 
   // Caller-supplied suggestions plus the warmed reference cache
   // (useDataPreloading), deduped by id, give offline-capable local fallback.
-  const cachedBrands = useAppStore(state => state.cachedBrands);
+  const cachedBrands = useCachedBrands();
   const fallbackItems: BrandItem[] = dedupeById([
     ...suggestedBrands,
     ...cachedBrands,

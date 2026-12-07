@@ -1,6 +1,14 @@
 import { useStore } from './index';
+import type { CachedUnit } from './slices/appSlice';
 
 // The device's copy of the common units OUTSIDE React, by name.
+
+/** Keeps `units` as the copy, read now. */
+export const keepCachedUnits = (units: CachedUnit[]): void => {
+  const store = useStore.getState();
+  store.setCachedUnits(units);
+  store.setLastUnitsFetchedAt(Date.now());
+};
 
 /** Forgets the copy and when it was read, so the next lookup goes to the network. */
 export const forgetCachedUnits = (): void => {

@@ -35,7 +35,7 @@ import {
   useStorePicks,
   type Tapped,
 } from '#features/catalog/hooks/useStorePicks';
-import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
+import { useLastZip } from '#features/catalog/store/storePickerStore';
 import { StoreList } from '#features/catalog/ui/StoreList';
 import { StoreRow } from '#features/catalog/ui/StoreRow';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -59,8 +59,7 @@ export const StorePickerScreen: React.FC<
   const { homeId, several = false } = route.params;
   const { goBack } = useAppNavigation();
   const readingSystem = useReadingSystem();
-  const lastZip = useStorePickerStore(state => state.lastZip);
-  const setLastZip = useStorePickerStore(state => state.setLastZip);
+  const { lastZip, setLastZip } = useLastZip();
   // Null until typed: the stored zip fills the field, hydrated or not yet.
   const [typedZip, setTypedZip] = useState<string | null>(null);
   const zip = typedZip ?? lastZip ?? '';
