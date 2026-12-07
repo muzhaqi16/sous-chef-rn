@@ -134,6 +134,21 @@ export interface PantryItemSeed {
   stillGoodStepDays?: number | null;
   stillGoodKind?: ExpiryKind | null;
   image?: Partial<ImageSet>;
+  /** The catalog photo its own image is, by id; none (its own upload) unless said. */
+  entryPhotoId?: string | null;
+  /** The catalog item's approved photos, by id, each at `https://cdn.test/<id>.jpg`. */
+  photos?: readonly string[];
+  /** The catalog item's category, by name. */
+  category?: string | null;
+  /** Whether the person may suggest a change to the catalog item. */
+  canSuggest?: boolean;
+  /** The nutrition shown for it: its own, or a concept's typical values. */
+  nutrition?: NutritionSeed | null;
+  /** What its stock left is worth, by unit and in all, as the server values it. */
+  costPerUnit?: Money | null;
+  totalCost?: Money | null;
+  /** The soonest date among its active batches. */
+  earliestBatchExpiresOn?: string | null;
   /** The name of the location it is kept in. */
   storageLocation?: string | null;
   /** The name of its brand. */
@@ -145,6 +160,13 @@ export interface PantryItemSeed {
   minQuantity?: number | null;
   restockQuantity?: number | null;
   batches?: readonly PantryItemBatchSeed[];
+}
+
+/** Nutrition per serving: calories alone, the rest unknown. */
+export interface NutritionSeed {
+  calories: number;
+  /** The concept whose typical values these are, by name. */
+  typicalOf?: string;
 }
 
 export interface PantrySeed {
@@ -266,13 +288,94 @@ const rankedRow = (
 });
 
 /** The catalog item it is a stack of, and the entry's own image. */
-const itemFields = ({ id, item, image = {} }: PantryItemSeed) => {
+const shownNutrition = (
+  itemId: string,
+  { calories, typicalOf }: NutritionSeed,
+) => ({
+  __typename: 'ShownNutrition',
+  facts: {
+    __typename: 'NutritionFacts',
+    id: `facts-${itemId}`,
+    calories,
+    totalFat: null,
+    saturatedFat: null,
+    transFat: null,
+    cholesterol: null,
+    sodium: null,
+    totalCarbs: null,
+    dietaryFiber: null,
+    totalSugars: null,
+    addedSugars: null,
+    protein: null,
+    vitaminD: null,
+    calcium: null,
+    iron: null,
+    potassium: null,
+    servingSize: null,
+    servingUnit: null,
+  },
+  typicalOf: typicalOf
+    ? {
+        __typename: 'Item',
+        id: `item-${typicalOf}`,
+        name: typicalOf,
+        version: 1,
+      }
+    : null,
+});
+
+/** The catalog item's own facts, where the test says. */
+const catalogFields = (
+  itemId: string,
+  { photos, category, canSuggest, nutrition }: PantryItemSeed,
+) => ({
+  ...(photos && {
+    photos: photos.map(photoId => ({
+      __typename: 'ItemPhoto',
+      id: photoId,
+      url: `https://cdn.test/${photoId}.jpg`,
+      perspective: null,
+      isPrimary: false,
+      status: 'APPROVED',
+      credit: null,
+      variants: [],
+    })),
+  }),
+  ...(category !== undefined && {
+    categories: category
+      ? [
+          {
+            __typename: 'ItemCategory',
+            id: `item-category-${itemId}`,
+            isPrimary: true,
+            category: {
+              __typename: 'Category',
+              id: `category-${category}`,
+              name: category,
+              version: 1,
+            },
+          },
+        ]
+      : [],
+  }),
+  ...(canSuggest !== undefined && { canSuggest }),
+  ...(nutrition !== undefined && {
+    shownNutrition: nutrition && shownNutrition(itemId, nutrition),
+  }),
+});
+
+const itemFields = (stack: PantryItemSeed) => {
+  const { id, item, image = {}, entryPhotoId = null } = stack;
   const { entryImage, renditions = [], originalUrl = null } = image;
   const itemId = item?.id ?? `item-${id}`;
   return {
     itemId,
     image: entryImage
-      ? { __typename: 'EntryImage', catalogImageId: null, ...entryImage }
+      ? {
+          __typename: 'EntryImage',
+          catalogImageId: entryPhotoId,
+          ...entryImage,
+        }
       : null,
     item: {
       __typename: 'Item',
@@ -284,6 +387,7 @@ const itemFields = ({ id, item, image = {} }: PantryItemSeed) => {
         id: `image-${id}-${index}`,
         ...rendition,
       })),
+      ...catalogFields(itemId, stack),
     },
   };
 };
@@ -297,6 +401,9 @@ const keptFields = ({
   tags,
   minQuantity,
   restockQuantity,
+  costPerUnit,
+  totalCost,
+  earliestBatchExpiresOn,
 }: PantryItemSeed) => ({
   ...(brand !== undefined && {
     brand: brand && {
@@ -311,6 +418,9 @@ const keptFields = ({
   ...(tags && { tags: [...tags] }),
   ...(minQuantity !== undefined && { minQuantity }),
   ...(restockQuantity !== undefined && { restockQuantity }),
+  ...(costPerUnit !== undefined && { costPerUnit: moneyRow(costPerUnit) }),
+  ...(totalCost !== undefined && { totalCost: moneyRow(totalCost) }),
+  ...(earliestBatchExpiresOn !== undefined && { earliestBatchExpiresOn }),
 });
 
 /** The stack's own columns beyond what the pantry fixture states. */
