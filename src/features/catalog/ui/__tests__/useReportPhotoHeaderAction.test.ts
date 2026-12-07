@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { t } from '#i18n';
 import {
   EdgeServer,
@@ -57,9 +58,9 @@ const actions = (item: Args[0], image: Args[1], gallery?: Args[2]) =>
   renderAction(item, image, gallery).current.actions;
 
 /** Presses `action` and confirms the report it asks about: what the server received. */
-async function reportsSent(action: { onPress: () => void } | undefined) {
+async function reportsSent(action: HeaderAction | undefined) {
   expect(action).toBeDefined();
-  action?.onPress();
+  action?.onPress?.();
   const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
   act(() => {
     buttons
@@ -139,7 +140,7 @@ describe('useReportPhotoHeaderAction', () => {
         mark: 'time-outline',
         accessibilityLabel: t('itemPhotos.pendingReviewAction'),
       });
-      flag?.onPress();
+      flag?.onPress?.();
       expect(toastService.info).toHaveBeenCalledWith(
         t('itemPhotos.pendingReviewBody'),
       );
