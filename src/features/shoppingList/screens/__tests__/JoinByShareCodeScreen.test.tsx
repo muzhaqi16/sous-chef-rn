@@ -11,6 +11,7 @@ import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/grap
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { toastService } from '#services/toastService';
+import { useStore } from '#store';
 import { JoinByShareCodeScreen } from '../JoinByShareCodeScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -107,6 +108,7 @@ describe('JoinByShareCodeScreen', () => {
       }),
     );
 
+    expect(useStore.getState().selectedShoppingListId).toBe('list-9');
     expect(navigation.toShoppingListMain).toHaveBeenCalled();
     expect(navigation.goBack).toHaveBeenCalled();
     expect(toastService.error).not.toHaveBeenCalled();

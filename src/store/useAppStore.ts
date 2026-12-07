@@ -28,6 +28,8 @@ const selectSelectedHomeId = (state: RootState) => state.selectedHomeId;
 const selectSelectedPantryId = (state: RootState) => state.selectedPantryId;
 const selectSelectedShoppingListId = (state: RootState) =>
   state.selectedShoppingListId;
+const selectSetSelectedShoppingListId = (state: RootState) =>
+  state.setSelectedShoppingListId;
 const selectSetSelectedPantryId = (state: RootState) =>
   state.setSelectedPantryId;
 const selectSetPendingTabAdd = (state: RootState) => state.setPendingTabAdd;
@@ -160,6 +162,9 @@ export const useSetPendingPantryScrollToTop = () =>
 export const usePendingTabAdd = () => useAppStore(selectPendingTabAdd);
 export const useSelectedShoppingListId = () =>
   useAppStore(selectSelectedShoppingListId);
+/** Shows a list in the Shopping tab; null lets the default list show. */
+export const useSetSelectedShoppingListId = () =>
+  useAppStore(selectSetSelectedShoppingListId);
 export const useIsHydrated = () => useAppStore(selectHydrated);
 export const useIsOnline = () => useAppStore(selectIsOnline);
 /** True when the server cannot be reached: the device is offline or the

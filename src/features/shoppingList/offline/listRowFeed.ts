@@ -1,7 +1,7 @@
 import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
 import { heldUnder } from '#replica/heldRows';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { selectedShoppingListId } from '#store/accessors';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_COLLABORATOR_TABLE,
@@ -24,7 +24,7 @@ const LIST_ROWS: RowFeedSpec = {
     ...heldUnder(store, SHOPPING_LIST_ITEM_TABLE.name, 'listId', [id]),
     ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
   ],
-  isOnScreen: id => useStore.getState().selectedShoppingListId === id,
+  isOnScreen: id => selectedShoppingListId() === id,
 };
 
 /** The list feed, which only the replica holds. */

@@ -49,3 +49,7 @@ export const recordUnpromptedTip = (userId: string, at: number): void => {
 export const answerPushAsk = (userId: string): void => {
   useStore.getState().answerPushAsk(userId);
 };
+
+/** The list the Shopping tab shows; null before one is picked. */
+export const selectedShoppingListId = (): string | null =>
+  useStore.getState().selectedShoppingListId;

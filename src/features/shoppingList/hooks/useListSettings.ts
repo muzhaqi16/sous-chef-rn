@@ -6,7 +6,7 @@ import { useDataState } from '#hooks/app/useDataState';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
-import { useAppStore, useUser } from '#store/useAppStore';
+import { useSetSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { useListArchiveSection } from './listSettings/useListArchiveSection';
@@ -23,9 +23,7 @@ import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 export const useListSettings = (listId: string | undefined) => {
   const { t } = useTranslation();
   const { goBack } = useNavigationIntents();
-  const setSelectedShoppingListId = useAppStore(
-    state => state.setSelectedShoppingListId,
-  );
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const user = useUser();
 
   const listDetails = useShoppingListDetails(listId);

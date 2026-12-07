@@ -761,41 +761,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/useShoppingListSelectorModal.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
-  "src/features/shoppingList/hooks/useListSettings.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/usePricePrompt.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/offline/listRowFeed.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/JoinByShareCodeScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/ShoppingListMain.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/screens/__tests__/ShoppingListMain.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 5

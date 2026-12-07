@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAccount } from '#entities/user/accountData';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useStore } from '#store';
+import { mirroredSettings } from '#store/accessors';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
@@ -35,7 +35,7 @@ export function usePricePrompt(): void {
   const due = unanswered && enough;
   useEffect(() => {
     // A carry-over in this same commit may have answered already.
-    if (!due || asked.current || useStore.getState().budgetAndPrices !== null) {
+    if (!due || asked.current || mirroredSettings().budgetAndPrices !== null) {
       return;
     }
     asked.current = true;

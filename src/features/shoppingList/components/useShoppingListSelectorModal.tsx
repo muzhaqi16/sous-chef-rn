@@ -11,7 +11,6 @@ import { PendingListInvites } from '#features/shoppingList/components/PendingLis
 import { SelectorSectionHeader } from '#features/shoppingList/components/SelectorSectionHeader';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import type {
@@ -348,7 +347,7 @@ export function useShoppingListSelectorModal({
   // Reached only from a list's own row: a header takes no press, and in delete
   // mode a row toggles its pick instead.
   const onSelect = (id: string) => {
-    useStore.getState().setSelectedShoppingListId(id);
+    setSelectedShoppingListId(id);
     selectorRef.current?.close();
   };
 

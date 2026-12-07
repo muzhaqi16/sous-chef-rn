@@ -8,7 +8,7 @@ import { ShoppingListErrorBoundary } from '#components/providers/ScreenErrorBoun
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { ShoppingListSkeleton } from '#features/shoppingList/components/skeletons/ShoppingListSkeleton';
 
-import { useStore } from '#store';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
@@ -32,11 +32,12 @@ const ShoppingListMainInner: React.FC = () => {
   const route = useRoute();
   const deepLinkedListId = (route.params as { listId?: string } | undefined)
     ?.listId;
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
   useEffect(() => {
     if (deepLinkedListId) {
-      useStore.getState().setSelectedShoppingListId(deepLinkedListId);
+      setSelectedShoppingListId(deepLinkedListId);
     }
-  }, [deepLinkedListId]);
+  }, [deepLinkedListId, setSelectedShoppingListId]);
 
   // --- Screen Data Hook ---
   const screenData = useShoppingListScreen();

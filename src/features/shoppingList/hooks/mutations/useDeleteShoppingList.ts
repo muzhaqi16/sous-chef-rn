@@ -5,11 +5,13 @@
 
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
-import { useStore } from '#store';
+import { selectedShoppingListId } from '#store/accessors';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { deleteShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 
 export function useDeleteShoppingList() {
   const { t } = useTranslation();
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   // Toasted rather than alerted: the list simply reappears where it was.
   const remove = useLocalWrite(deleteShoppingListWrite, {
@@ -22,10 +24,10 @@ export function useDeleteShoppingList() {
   const deleteShoppingList = async (id: string): Promise<boolean> => {
     // The removal shows at once and the List moves off the list with it; a
     // refusal brings the list back, so the person goes back to it too.
-    const wasShown = useStore.getState().selectedShoppingListId === id;
+    const wasShown = selectedShoppingListId() === id;
     const settled = await remove.send({ input: { id } });
     if (settled.status !== 'failed') return true;
-    if (wasShown) useStore.getState().setSelectedShoppingListId(id);
+    if (wasShown) setSelectedShoppingListId(id);
     return false;
   };
 

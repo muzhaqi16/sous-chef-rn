@@ -11,7 +11,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
 import { trackJoined } from '#services/telemetry/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useStore } from '#store';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
@@ -30,6 +30,7 @@ export const JoinByShareCodeScreen: React.FC<
   const isLoggedOut = useJoinLinkAuthGate('join_list', initialCode);
 
   const [joining, setJoining] = useState(false);
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { joinByShareCode } = useJoinShoppingListByShareCode();
@@ -51,7 +52,7 @@ export const JoinByShareCodeScreen: React.FC<
         'list',
         initialCode && code === initialCode ? 'link' : 'code',
       );
-      useStore.getState().setSelectedShoppingListId(joined.shoppingList.id);
+      setSelectedShoppingListId(joined.shoppingList.id);
       goBack();
       toShoppingListMain();
       toastService.success(
