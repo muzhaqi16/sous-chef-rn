@@ -134,6 +134,23 @@ describe('useExpiryPushAsk', () => {
     expect(asked()).toHaveLength(1);
   });
 
+  it('asks once per visit, though sooner food arrives while it shows', async () => {
+    await openPantry();
+
+    act(() =>
+      seedDevice(
+        pantryHolding(
+          { id: 'cream', name: 'Cream', expiresOn: inDays(1) },
+          MILK,
+        ),
+      ),
+    );
+
+    expect(asked()).toEqual([
+      t('notifications.expiryAsk.message', { item: 'Milk' }),
+    ]);
+  });
+
   it('asks nothing during onboarding', async () => {
     await openPantry({ more: [onboarding] });
 
