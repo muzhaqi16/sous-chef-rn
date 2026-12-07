@@ -1,8 +1,9 @@
 import React from 'react';
-import { ScrollView, type ViewInstance } from 'react-native';
+import { ScrollView } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { measuresAt } from '#/test-utils/builders/layout';
 import { ModeTabs } from '../ModeTabs';
 
 const renderTabs = (onChange = jest.fn()) =>
@@ -78,17 +79,8 @@ describe('ModeTabs', () => {
         onTabLayout={receiver}
       />
     );
-    type MeasureCallback = Parameters<ViewInstance['measure']>[0];
+    measuresAt({ x: 10, y: 100, width: 80, height: 40 });
     render(tabs());
-    // The preset's mocked View: each tab's wrapper is a class instance.
-    for (const { instance } of screen.UNSAFE_getAllByProps({
-      collapsable: false,
-    })) {
-      if (instance) {
-        (instance as ViewInstance).measure = (callback: MeasureCallback) =>
-          callback(0, 0, 80, 40, 10, 100);
-      }
-    }
 
     screen.rerender(tabs(onTabLayout));
 

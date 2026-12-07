@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { kitTestIDs } from '#components/testIDs';
 import { requirePlatform } from '#platform/install';
+import { domRect } from '#/test-utils/builders/layout';
 import { SpotlightCoachMark, type TargetRect } from '../SpotlightCoachMark';
 import { DEMO_REPEATS } from '../spotlightConstants';
 
@@ -74,11 +75,8 @@ const layOutOverlay = async () => {
     node => typeof node.props.onLayout === 'function',
   )[0]!;
   jest
-    .spyOn(overlay.instance, 'measure')
-    .mockImplementation((...args: unknown[]) => {
-      const [done] = args;
-      if (typeof done === 'function') done(0, 0, 390, 700, 0, 100);
-    });
+    .spyOn(overlay.instance, 'getBoundingClientRect')
+    .mockReturnValue(domRect({ x: 0, y: 100, width: 390, height: 700 }));
   await act(async () => {
     overlay.props.onLayout();
     await new Promise(requestAnimationFrame);

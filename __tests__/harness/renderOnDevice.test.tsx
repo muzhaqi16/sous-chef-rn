@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { ViewInstance } from 'react-native';
 import { View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -740,10 +740,10 @@ describe("the device's layout", () => {
   function Measured() {
     const ref = useRef<ViewInstance>(null);
     const [rect, setRect] = useState('Not measured');
-    useEffect(() => {
-      ref.current?.measureInWindow((x, y, width, height) => {
-        setRect(`${x},${y} ${width}x${height}`);
-      });
+    useLayoutEffect(() => {
+      const read = ref.current?.getBoundingClientRect();
+      if (!read || read.width === 0) return;
+      setRect(`${read.x},${read.y} ${read.width}x${read.height}`);
     }, []);
     return (
       <View ref={ref}>

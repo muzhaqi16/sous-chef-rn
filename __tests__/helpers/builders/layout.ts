@@ -1,11 +1,12 @@
 /**
  * Where the device lays out a view. Jest lays nothing out, and React Native's
  * preset reports no layout and answers no `measure`. On a device a host view
- * (a `View`, a `TextInput`) answers `measure`, `measureInWindow` and
- * `measureLayout` with the rect `measuresAt` states; after `laysOut`, each
- * `View` also reports it as it mounts (`onLayout`). Both end with the test.
- * Probe: the harness's layout cases (`renderOnDevice.test.tsx`).
+ * (a `View`, a `TextInput`) answers `getBoundingClientRect`, `measure`,
+ * `measureInWindow` and `measureLayout` with the rect `measuresAt` states;
+ * after `laysOut`, each `View` also reports it as it mounts (`onLayout`). Both
+ * end with the test. Probe: the harness's layout cases (`renderOnDevice.test.tsx`).
  */
+import type { ViewInstance } from 'react-native';
 
 /** A view's rect on the screen, in points. */
 export interface LaidOut {
@@ -30,6 +31,36 @@ const MEASURES: readonly Measures[] = [
   'measureInWindow',
   'measureLayout',
 ];
+
+/** What a host view's `getBoundingClientRect` answers for `rect`. */
+export function domRect({
+  x,
+  y,
+  width,
+  height,
+}: LaidOut): ReturnType<ViewInstance['getBoundingClientRect']> {
+  const edges = { top: y, right: x + width, bottom: y + height, left: x };
+  return {
+    x,
+    y,
+    width,
+    height,
+    ...edges,
+    toJSON: () => ({ x, y, width, height, ...edges }),
+  };
+}
+
+type RectRead = ViewInstance['getBoundingClientRect'];
+
+// The View and TextInput the preset mocks, whose `getBoundingClientRect` the
+// setup gives (`__tests__/setup/mocks/react-native-host-views.js`).
+const hostPrototypes = () =>
+  (['View', 'TextInput'] as const).map(
+    host =>
+      jest.requireActual<{
+        default: { prototype: { getBoundingClientRect: RectRead } };
+      }>(`@react-native/jest-preset/jest/mocks/${host}`).default.prototype,
+  );
 
 // Mock functions on the prototype of every View and TextInput the preset mocks.
 const hostMethods = () =>
@@ -61,6 +92,7 @@ let before: Map<
   Measures,
   ReturnType<jest.Mock['getMockImplementation']>
 > | null = null;
+let rectsBefore: RectRead[] | null = null;
 let mountedBefore: {
   had: boolean;
   was: HostView['prototype']['componentDidMount'];
@@ -72,6 +104,10 @@ export function measuresAt(rect: LaidOut = DEFAULT_LAYOUT): void {
   before ??= new Map(
     MEASURES.map(name => [name, methods[name].getMockImplementation()]),
   );
+  const prototypes = hostPrototypes();
+  rectsBefore ??= prototypes.map(host => host.getBoundingClientRect);
+  for (const host of prototypes)
+    host.getBoundingClientRect = () => domRect(rect);
   const { x, y, width, height } = rect;
   methods.measure.mockImplementation(
     (
@@ -122,6 +158,14 @@ afterEach(() => {
     if (mountedBefore.had) view.componentDidMount = mountedBefore.was;
     else delete view.componentDidMount;
     mountedBefore = null;
+  }
+  if (rectsBefore) {
+    const reads = rectsBefore;
+    hostPrototypes().forEach((host, index) => {
+      const read = reads[index];
+      if (read) host.getBoundingClientRect = read;
+    });
+    rectsBefore = null;
   }
   if (!before) return;
   const methods = hostMethods();
