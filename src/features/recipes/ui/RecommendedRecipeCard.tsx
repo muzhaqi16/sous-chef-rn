@@ -5,12 +5,12 @@ import { ItemCard } from '#components/organisms/ItemCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { recipeCardBasics } from '#features/recipes/utils/recipeCardText';
 import { coverageBadge } from './coverageBadge';
-import type { RecommendedRecipe } from './useRecommendedRecipes';
+import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 
 interface RecommendedRecipeCardProps {
   recipeId: string;
   /** The recipe as it is now; until it is read, the recommendation's name. */
-  recipe: RecommendedRecipe | undefined;
+  recipe: RecipeSummary | undefined;
   /** What the recommendation named it. */
   name: string;
   /** Its coverage when it was recommended, 0–100. */

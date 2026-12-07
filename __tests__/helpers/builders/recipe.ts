@@ -15,7 +15,9 @@ import type {
   GetRecipeQuery,
   GetRecipeReviewsQuery,
 } from '#features/recipes/graphql/recipe.generated';
+import type { SearchRecipesQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
 import {
+  ExternalSource,
   SyncScopeKind,
   type Diet,
   type Intolerance,
@@ -454,5 +456,79 @@ export const aReviewsAnswer = (
         node: reviewOf({ ...review, recipeId }),
       })),
     },
+  },
+});
+
+/**
+ * A catalog recipe the API does not hold, by its provider's id: Spoonacular's,
+ * for four, untimed, unliked, with no diet or photo unless said.
+ */
+export interface CatalogHitSeed {
+  id: string;
+  name?: string;
+  provider?: ExternalSource;
+  photo?: string | null;
+  servings?: number;
+  totalTimeMinutes?: number | null;
+  diets?: readonly Diet[];
+  freeOf?: readonly Intolerance[];
+  likes?: number | null;
+}
+
+/** What a search lists: a recipe the API holds, or a catalog hit. */
+export type SearchResultSeed = { recipe: RecipeSeed } | { hit: CatalogHitSeed };
+
+type SearchAnswer = MockPart<Unmasked<SearchRecipesQuery>>;
+
+type SearchNode = NonNullable<
+  NonNullable<NonNullable<SearchAnswer['searchRecipes']>['edges']>[number]
+>['node'];
+
+const searchNodeOf = (result: SearchResultSeed): SearchNode => {
+  if ('recipe' in result) {
+    const { recipe } = result;
+    return {
+      __typename: 'Recipe',
+      id: recipe.id,
+      name: recipe.name ?? 'Recipe',
+      imageUrl: recipe.photo ?? null,
+      servings: recipe.servings ?? 4,
+      totalTimeMinutes: recipe.totalTimeMinutes ?? null,
+      diets: [...(recipe.diets ?? [])],
+      freeOf: [...(recipe.freeOf ?? [])],
+    };
+  }
+  const { hit } = result;
+  return {
+    __typename: 'CatalogRecipeHit',
+    provider: hit.provider ?? ExternalSource.Spoonacular,
+    providerRecipeId: hit.id,
+    name: hit.name ?? 'Recipe',
+    imageUrl: hit.photo ?? null,
+    servings: hit.servings ?? 4,
+    totalTimeMinutes: hit.totalTimeMinutes ?? null,
+    diets: [...(hit.diets ?? [])],
+    freeOf: [...(hit.freeOf ?? [])],
+    likes: hit.likes ?? null,
+  };
+};
+
+/**
+ * One page of the server's answer to `SearchRecipes`, listing `results` in
+ * order: the last unless `more`, `after` its end cursor, the catalog asked
+ * unless `catalogAvailable` is false.
+ */
+export const aSearchAnswer = (
+  results: readonly SearchResultSeed[],
+  {
+    after = null,
+    more = false,
+    catalogAvailable = true,
+  }: { after?: string | null; more?: boolean; catalogAvailable?: boolean } = {},
+): SearchAnswer => ({
+  searchRecipes: {
+    edges: results.map(result => ({ node: searchNodeOf(result) })),
+    pageInfo: { endCursor: after, hasNextPage: more },
+    catalogAvailable,
   },
 });

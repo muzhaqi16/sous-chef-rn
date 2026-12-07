@@ -13,7 +13,7 @@ import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import { useServerRecipeSuggestions } from '#features/recipes/hooks/useServerRecipeSuggestions';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
-import { useSavedRecipeIds } from '#entities/recipe/heldRecipes';
+import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';

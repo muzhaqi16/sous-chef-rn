@@ -1,28 +1,24 @@
 import { useRef, useState } from 'react';
-import type { ApolloClient } from '@apollo/client';
-import { useApolloClient } from '@apollo/client/react';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import { errorService } from '#services/errorService';
 import { isDeadCursorError } from '#utils/errors/graphqlErrors';
 import { isRateLimitError } from '#utils/errors/rateLimit';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import type { RecipeFilters as RecipeFiltersInput } from '#graphql/generated/schemaTypes';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
-import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import {
-  foundRow,
-  rowKey,
-  type FoundRecipe,
-  type FoundRow,
-  type RecipeRow,
-} from '#features/recipes/utils/recipeRows';
-import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
-import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
-import { SearchRecipesDocument } from './useRecipeSearch.generated';
-import { CatalogRecipesByIngredientsDocument } from './useCatalogDiscovery.generated';
-
-const SEARCH_PAGE_SIZE = 25;
+  resultKey,
+  type RecipeResult,
+} from '#features/recipes/domain/discovery';
+import {
+  sameFilters,
+  useRecipeSearchPages,
+  useRowFirstFound,
+  type FetchedPage,
+  type SearchCursor,
+  type SearchPage,
+} from '#features/recipes/offline/recipeSearchData';
+import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 
 /** Why a search showed nothing; the caller says it in its own words. */
 export type SearchFailure = 'offline' | 'rateLimited' | 'failed';
@@ -36,31 +32,18 @@ export type SearchOutcome =
 
 const SUPERSEDED: SearchOutcome = { status: 'superseded' };
 
+type TextPage = ReturnType<typeof useRecipeSearchPages>['textPage'];
+
 /** What a search asked for, so a pull can ask it again. */
 type LastSearch =
   | { kind: 'text'; query: string }
   | { kind: 'ingredients'; names: string[] };
 
-/** Where a text search's next page starts; null when it has none. */
-interface NextPage {
-  query: string;
-  filters: RecipeFilters;
-  after: string;
-}
-
-interface SearchPage<TRow extends RecipeRow = RecipeRow> {
-  rows: TRow[];
-  next: NextPage | null;
-  /** Where a page the catalog could not finish goes on once it can. */
-  resume: NextPage | null;
-  partial: boolean;
-}
-
 /** The rows shown and where they go on: ONE atom, so a page commits whole. */
 interface Results {
-  rows: RecipeRow[];
-  next: NextPage | null;
-  resume: NextPage | null;
+  rows: RecipeResult[];
+  next: SearchCursor | null;
+  resume: SearchCursor | null;
 }
 
 const NO_RESULTS: Results = { rows: [], next: null, resume: null };
@@ -71,18 +54,14 @@ const NO_RESULTS: Results = { rows: [], next: null, resume: null };
  * earlier page listed.
  */
 function withPage(shown: Results, page: SearchPage): Results {
-  const listed = new Set(shown.rows.map(rowKey));
-  const added = page.rows.filter(row => !listed.has(rowKey(row)));
+  const listed = new Set(shown.rows.map(resultKey));
+  const added = page.results.filter(row => !listed.has(resultKey(row)));
   return {
     rows: [...shown.rows, ...added],
     next: page.next,
     resume: page.resume,
   };
 }
-
-type Fetched<TRow extends RecipeRow = RecipeRow> =
-  | { page: SearchPage<TRow> }
-  | { error: unknown };
 
 function failedSearch(error: unknown): SearchOutcome {
   errorService.reportError(error, { operation: 'searchRecipes' });
@@ -97,93 +76,12 @@ function failedSearch(error: unknown): SearchOutcome {
   return { status: 'failed', failure: 'failed' };
 }
 
-const filtersInput = (filters: RecipeFilters): RecipeFiltersInput => ({
-  ...(filters.diet.length > 0 && { diets: filters.diet }),
-  ...(filters.intolerances.length > 0 && {
-    intolerances: filters.intolerances,
-  }),
-  ...(filters.mealType && { category: filters.mealType }),
-  ...(filters.maxReadyTime && { maxReadyTime: filters.maxReadyTime }),
-});
-
-/** One page of a text search; the error, not a throw, when it fails. */
-export async function fetchTextPage(
-  client: ApolloClient,
-  query: string,
-  filters: RecipeFilters,
-  after: string | null,
-): Promise<Fetched<FoundRow>> {
-  try {
-    const result = await client.query({
-      query: SearchRecipesDocument,
-      variables: {
-        query,
-        filters: filtersInput(filters),
-        first: SEARCH_PAGE_SIZE,
-        after,
-      },
-      // Nothing reads a search back from the cache, so it is never written.
-      fetchPolicy: 'no-cache',
-    });
-    const found = result.data?.searchRecipes;
-    if (!found) return { error: result.error };
-    const { hasNextPage, endCursor } = found.pageInfo;
-    const from = endCursor ? { query, filters, after: endCursor } : null;
-    return {
-      page: {
-        rows: found.edges.map(edge => foundRow(edge.node)),
-        next: hasNextPage ? from : null,
-        // `hasNextPage` is false while the catalog is out; its cursor resumes it.
-        resume: found.catalogAvailable ? null : from,
-        partial: !found.catalogAvailable,
-      },
-    };
-  } catch (error) {
-    return { error };
-  }
-}
-
-const sameFilters = (a: RecipeFilters, b: RecipeFilters): boolean =>
-  JSON.stringify(filtersInput(a)) === JSON.stringify(filtersInput(b));
-
-async function fetchIngredientPage(
-  client: ApolloClient,
-  ingredients: string[],
-): Promise<Fetched> {
-  try {
-    const result = await client.query({
-      query: CatalogRecipesByIngredientsDocument,
-      variables: { ingredients, first: SEARCH_PAGE_SIZE },
-      fetchPolicy: 'no-cache',
-    });
-    const found = result.data?.catalogRecipesByIngredients;
-    if (!found) return { error: result.error };
-    return {
-      page: {
-        rows: found.matches.map(
-          (match): RecipeRow => ({ source: 'pantry', match }),
-        ),
-        next: null,
-        resume: null,
-        partial: !found.catalogAvailable,
-      },
-    };
-  } catch (error) {
-    return { error };
-  }
-}
-
 /** The next page of a text search; null after a failure it has reported. */
 async function fetchNextPage(
-  client: ApolloClient,
-  next: NextPage,
+  textPage: TextPage,
+  next: SearchCursor,
 ): Promise<SearchPage | null> {
-  const fetched = await fetchTextPage(
-    client,
-    next.query,
-    next.filters,
-    next.after,
-  );
+  const fetched = await textPage(next.query, next.filters, next.after);
   if ('page' in fetched) return fetched.page;
   // Shown results stay on screen; the list just stops growing.
   errorService.reportError(fetched.error, {
@@ -192,55 +90,13 @@ async function fetchNextPage(
   return null;
 }
 
-const foundRecipeOf = ({
-  id,
-  version,
-  name,
-  imageUrl,
-  servings,
-  totalTimeMinutes,
-  diets,
-  freeOf,
-}: HeldRecipe): FoundRecipe => ({
-  id,
-  version,
-  name,
-  imageUrl,
-  servings,
-  totalTimeMinutes,
-  diets,
-  freeOf,
-});
-
-type FoundRecipeRow = Extract<RecipeRow, { source: 'recipe' }>;
-
-/**
- * Search's rows with each recipe the device holds as its row: an edit made
- * offline shows, and a recipe it removed shows nowhere.
- */
-export function useRowFirstFound<TRow extends RecipeRow>(
-  rows: readonly TRow[],
-): (TRow | FoundRecipeRow)[] {
-  const held = new Map(
-    useRowFirstRecipes<FoundRecipe>(
-      rows.flatMap(row => (row.source === 'recipe' ? [row.recipe] : [])),
-      foundRecipeOf,
-    ).map(recipe => [recipe.id, recipe]),
-  );
-  return rows.flatMap((row): (TRow | FoundRecipeRow)[] => {
-    if (row.source !== 'recipe') return [row];
-    const recipe = held.get(row.recipe.id);
-    return recipe ? [{ source: 'recipe', recipe }] : [];
-  });
-}
-
 /**
  * Recipe search through the API: the recipes it holds, best match first, then
  * the catalog's, one cursor for both. The caller presents each search's
  * outcome itself.
  */
 export function useRecipeSearch() {
-  const client = useApolloClient();
+  const { textPage, ingredientPage } = useRecipeSearchPages();
   // Each search captures it and commits only while it is still current, so a
   // newer search or a clear supersedes one in flight.
   const generationRef = useRef(0);
@@ -262,7 +118,7 @@ export function useRecipeSearch() {
 
   const run = async (
     searched: LastSearch,
-    fetchPage: () => Promise<Fetched>,
+    fetchPage: () => Promise<FetchedPage>,
   ): Promise<SearchOutcome> => {
     const isCurrent = supersede();
     setLoading(true);
@@ -284,22 +140,18 @@ export function useRecipeSearch() {
       }
       return outcome;
     }
-    const { rows, next, resume } = fetched.page;
+    const { results: rows, next, resume } = fetched.page;
     setResults({ rows, next, resume });
     return { status: 'shown', partial: fetched.page.partial };
   };
 
   const search = (text: string, filters: RecipeFilters) =>
-    run({ kind: 'text', query: text }, () =>
-      fetchTextPage(client, text, filters, null),
-    );
+    run({ kind: 'text', query: text }, () => textPage(text, filters, null));
 
   // One page, with no filters: the API ranks by the ingredients alone.
   const searchByIngredients = (ingredients: readonly string[]) => {
     const names = catalogIngredientNames(ingredients);
-    return run({ kind: 'ingredients', names }, () =>
-      fetchIngredientPage(client, names),
-    );
+    return run({ kind: 'ingredients', names }, () => ingredientPage(names));
   };
 
   // The last search again; filters apply to a text search only.
@@ -317,7 +169,7 @@ export function useRecipeSearch() {
     const generation = generationRef.current;
     let outcome: SearchOutcome = SUPERSEDED;
     await executeWithLoadingState(async () => {
-      const page = await fetchNextPage(client, next);
+      const page = await fetchNextPage(textPage, next);
       // A new search or clear mid-flight replaced `next`; this page belongs to
       // the old query.
       if (!page || generation !== generationRef.current) return;
@@ -340,12 +192,7 @@ export function useRecipeSearch() {
     const generation = generationRef.current;
     setLoadingMore(true);
     // Never throws: a failure comes back as `{ error }`.
-    const fetched = await fetchTextPage(
-      client,
-      resume.query,
-      resume.filters,
-      resume.after,
-    );
+    const fetched = await textPage(resume.query, resume.filters, resume.after);
     setLoadingMore(false);
     if (generation !== generationRef.current) return SUPERSEDED;
     if ('error' in fetched) {

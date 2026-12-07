@@ -54,7 +54,7 @@ export const readReviews = (
     .orderBy(desc(recipeReviewRows.createdAt), asc(recipeReviewRows.id))
     .all();
 
-const readSaves = (store: RowStore): SavedRecipeRow[] =>
+export const readSaves = (store: RowStore): SavedRecipeRow[] =>
   rowDb(store)
     .select()
     .from(savedRecipeRows)
@@ -266,16 +266,6 @@ export const useSaveOf = (recipeId: string | null): SavedRecipeRow | null =>
     `save-of:${recipeId ?? ''}`,
     open => (recipeId ? readSaveOf(open, recipeId) : null),
     null,
-  );
-
-/** The ids of the recipes the person saved. */
-export const useSavedRecipeIds = (): ReadonlySet<string> =>
-  useTableRead(
-    heldReplica(),
-    SAVED_RECIPE_TABLE.name,
-    'saved-ids',
-    open => new Set(readSaves(open).map(save => save.recipeId)),
-    new Set<string>(),
   );
 
 /** A recipe as the device holds it now, outside React. */

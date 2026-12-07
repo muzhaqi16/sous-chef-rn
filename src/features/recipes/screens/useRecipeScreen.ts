@@ -17,7 +17,7 @@ import type { IconName } from '#components/atoms/Icon';
 import type { Intolerance } from '#graphql/generated/schemaTypes';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import { oneDietPerGroup } from '#domain/dietary';
-import { useSavedRecipeIds } from '#entities/recipe/heldRecipes';
+import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import {
   MAX_CATALOG_INGREDIENTS,
   acceptedIngredientNames,

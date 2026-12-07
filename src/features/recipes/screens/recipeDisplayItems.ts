@@ -5,14 +5,13 @@ import {
   type RecipeTarget,
 } from '#features/recipes/hooks/useOpenCatalogRecipe';
 import {
-  rowKey,
-  type FoundHit,
+  resultKey,
+  type CatalogMatch,
+  type CatalogRecipe,
   type FoundRecipe,
-  type IngredientMatch,
-  type RandomHit,
-  type RecipeRow,
+  type RecipeResult,
   type RecipeSuggestion,
-} from '#features/recipes/utils/recipeRows';
+} from '#features/recipes/domain/discovery';
 import {
   recipeCardBasics,
   timeAndServings,
@@ -53,7 +52,7 @@ const recipeDisplayItem = (
 
 /** A catalog recipe from search, its popularity as the badge. */
 const catalogDisplayItem = (
-  hit: FoundHit,
+  hit: CatalogRecipe,
   translate: Translate,
 ): CardContent => ({
   ...recipeCardBasics(hit, translate),
@@ -64,7 +63,10 @@ const catalogDisplayItem = (
   target: { catalog: catalogHintOf(hit) },
 });
 
-function randomDisplayItem(hit: RandomHit, translate: Translate): CardContent {
+function randomDisplayItem(
+  hit: CatalogRecipe,
+  translate: Translate,
+): CardContent {
   return {
     ...recipeCardBasics(hit, translate),
     badge: { text: translate('labels.suggested') },
@@ -74,7 +76,7 @@ function randomDisplayItem(hit: RandomHit, translate: Translate): CardContent {
 
 /** What the pantry can make, its badge how much of it the pantry holds. */
 function pantryDisplayItem(
-  match: IngredientMatch,
+  match: CatalogMatch,
   translate: Translate,
 ): CardContent {
   const { recipe: hit, usedIngredientCount, missedIngredientCount } = match;
@@ -120,19 +122,23 @@ function pantryDisplayItem(
  */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
-  expiringNames: readonly string[],
   translate: Translate,
 ): CardContent {
-  const { recipe, coverage, missingIngredientCount, usedIngredients } =
-    suggestion;
+  const {
+    recipe,
+    coverage,
+    missingIngredientCount,
+    usedIngredientCount,
+    firstUsedItemName: usedName,
+  } = suggestion;
   const tier = suggestionTier({
     coverage,
     missingIngredientCount,
-    usedIngredientCount: usedIngredients.length,
+    usedIngredientCount,
   });
   // One name per item: two stacks of milk are still "Uses milk".
   const named = new Set<string>();
-  const expiring = expiringNames
+  const expiring = suggestion.expiringItemNames
     .map(name => name.trim())
     .filter(name => {
       const key = name.toLocaleLowerCase();
@@ -141,8 +147,6 @@ function suggestionDisplayItem(
       return true;
     });
   const subtitleParts: string[] = [];
-  const [firstUsed] = usedIngredients;
-  const usedName = firstUsed?.item?.name;
   if (tier === 'ready') {
     subtitleParts.push(translate('recipes.readyToCook'));
   } else if (tier === 'almost') {
@@ -184,7 +188,7 @@ function suggestionDisplayItem(
 }
 
 function cardContent(
-  row: RecipeRow,
+  row: RecipeResult,
   translate: Translate,
   saved: ReadonlySet<string>,
 ): CardContent {
@@ -198,7 +202,7 @@ function cardContent(
     case 'pantry':
       return pantryDisplayItem(row.match, translate);
     case 'suggestion':
-      return suggestionDisplayItem(row.suggestion, row.expiring, translate);
+      return suggestionDisplayItem(row.suggestion, translate);
   }
 }
 
@@ -207,8 +211,11 @@ function cardContent(
  * `saved` holds the recipes the person saved.
  */
 export const toDisplayItems = (
-  rows: readonly RecipeRow[],
+  rows: readonly RecipeResult[],
   translate: Translate,
   saved: ReadonlySet<string>,
 ): DisplayItem[] =>
-  rows.map(row => ({ id: rowKey(row), ...cardContent(row, translate, saved) }));
+  rows.map(row => ({
+    id: resultKey(row),
+    ...cardContent(row, translate, saved),
+  }));

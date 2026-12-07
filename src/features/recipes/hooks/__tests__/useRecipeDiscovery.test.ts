@@ -1,145 +1,128 @@
-import { renderHook } from '@testing-library/react-native';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { RecipeResult } from '#features/recipes/domain/discovery';
 import {
   Diet,
   ExternalSource,
-  Intolerance,
+  FeatureFlagName,
 } from '#graphql/generated/schemaTypes';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useRecipeDiscovery } from '../useRecipeDiscovery';
-import { useServerRecipeSuggestions } from '../useServerRecipeSuggestions';
-import {
-  useCatalogDiscovery,
-  type CatalogDiscoveryResult,
-  type DiscoveryDiet,
-} from '../useCatalogDiscovery';
+import { RandomCatalogRecipesDocument } from '../useCatalogDiscovery.generated';
+import { RecipeSuggestionsDocument } from '../useServerRecipeSuggestions.generated';
 
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
-jest.mock('../useServerRecipeSuggestions', () => ({
-  useServerRecipeSuggestions: jest.fn(),
-}));
-jest.mock('../useCatalogDiscovery', () => ({
-  useCatalogDiscovery: jest.fn(),
-}));
+/** The API with `pantrySuggestions` as stated, and one catalog idea. */
+const api = (pantrySuggestions: boolean) =>
+  new EdgeServer()
+    .answers(MyFeatureFlagsDocument, {
+      me: {
+        id: 'user-1',
+        featureFlags: [
+          {
+            flag: FeatureFlagName.PantrySuggestions,
+            enabled: pantrySuggestions,
+          },
+        ],
+      },
+    })
+    .answers(RandomCatalogRecipesDocument, {
+      randomCatalogRecipes: {
+        recipes: [
+          {
+            provider: ExternalSource.Spoonacular,
+            providerRecipeId: '7',
+            name: 'Catalog stew',
+          },
+        ],
+        catalogAvailable: true,
+      },
+    });
 
-const DIET: DiscoveryDiet = {
-  diets: [Diet.Vegan],
-  intolerances: [Intolerance.Peanut],
-};
-
-const randomRow = (providerRecipeId: string, name: string): RecipeRow => ({
-  source: 'random',
-  hit: {
-    __typename: 'CatalogRecipeHit',
-    provider: ExternalSource.Spoonacular,
-    providerRecipeId,
-    name,
-    imageUrl: null,
-    servings: 4,
-    totalTimeMinutes: null,
-    likes: null,
-  },
+const ranked = (coverage: number) => ({
+  recipeSuggestions: [
+    {
+      coverage,
+      expiringStacks: [],
+      usedIngredients: [],
+      recipe: { id: 'r-1', name: 'Server stew' },
+    },
+  ],
 });
 
-const catalog: CatalogDiscoveryResult = {
-  mode: 'random',
-  rows: [randomRow('7', 'Catalog stew')],
-  loading: false,
-  refreshing: false,
-  failed: false,
-  refresh: jest.fn(),
-  pantryItems: [],
-  hasPantryItems: false,
-  discoveryHasMore: true,
-  loadMoreDiscovery: jest.fn(),
-};
+const renderDiscovery = (server: EdgeServer) =>
+  renderHookOnDevice(
+    () => useRecipeDiscovery({ diets: [Diet.Vegan], intolerances: [] }),
+    {
+      link: server.link,
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+      ],
+    },
+  );
 
-const server = (
-  overrides: Partial<ReturnType<typeof useServerRecipeSuggestions>> = {},
-): ReturnType<typeof useServerRecipeSuggestions> => ({
-  rows: [],
-  loading: false,
-  fromPantry: false,
-  refreshing: false,
-  unanswered: false,
-  refresh: jest.fn(),
-  ...overrides,
-});
-
-beforeEach(() => {
-  jest.mocked(useFeatureFlag).mockReturnValue(true);
-  jest.mocked(useCatalogDiscovery).mockReturnValue(catalog);
-  jest.mocked(useServerRecipeSuggestions).mockReturnValue(server());
-});
+const names = (rows: readonly RecipeResult[]) =>
+  rows.map(row => {
+    switch (row.source) {
+      case 'suggestion':
+        return row.suggestion.recipe.name;
+      case 'random':
+        return row.hit.name;
+      default:
+        return row.source;
+    }
+  });
 
 describe('useRecipeDiscovery', () => {
-  it('is the catalog discovery, untouched, with pantry suggestions switched off', () => {
-    jest.mocked(useFeatureFlag).mockReturnValue(false);
+  it.each([
+    { coverage: 60, mode: 'pantry' },
+    // Ranked with nothing the pantry holds (an empty pantry): ideas to try.
+    { coverage: 0, mode: 'random' },
+  ])(
+    "shows the server's ranking, one page, with pantry suggestions on (coverage $coverage)",
+    async ({ coverage, mode }) => {
+      const server = api(true).answers(
+        RecipeSuggestionsDocument,
+        ranked(coverage),
+      );
+      const { result } = renderDiscovery(server);
 
-    const { result } = renderHook(() => useRecipeDiscovery(DIET));
+      await server.answered(RecipeSuggestionsDocument);
 
-    expect(result.current).toBe(catalog);
-    expect(useServerRecipeSuggestions).toHaveBeenLastCalledWith(false);
-    expect(useCatalogDiscovery).toHaveBeenLastCalledWith(DIET, {
-      enabled: true,
+      expect(names(result.current.rows)).toEqual(['Server stew']);
+      expect(result.current).toMatchObject({
+        mode,
+        failed: false,
+        discoveryHasMore: false,
+      });
+    },
+  );
+
+  it('lets the catalog fill in when the server has nothing to suggest', async () => {
+    const server = api(true).answers(RecipeSuggestionsDocument, {
+      recipeSuggestions: [],
     });
-  });
+    const { result } = renderDiscovery(server);
 
-  it("shows the server's ranking, one page, and keeps the catalog idle", () => {
-    const ranked = server({
-      rows: [randomRow('1', 'Curry')],
-      fromPantry: true,
-    });
-    jest.mocked(useServerRecipeSuggestions).mockReturnValue(ranked);
+    await server.answered(RecipeSuggestionsDocument);
+    await server.answered(RandomCatalogRecipesDocument);
 
-    const { result } = renderHook(() => useRecipeDiscovery(DIET));
-
-    expect(useCatalogDiscovery).toHaveBeenLastCalledWith(DIET, {
-      enabled: false,
-    });
-    expect(result.current).toMatchObject({
-      mode: 'pantry',
-      rows: ranked.rows,
-      discoveryHasMore: false,
-      refresh: ranked.refresh,
-    });
-  });
-
-  // An empty pantry is ranked too, with nothing of it held: ideas, not "based on your pantry".
-  it('calls a ranking that uses nothing the pantry holds ideas to try', () => {
-    jest
-      .mocked(useServerRecipeSuggestions)
-      .mockReturnValue(server({ rows: [randomRow('1', 'Curry')] }));
-
-    const { result } = renderHook(() => useRecipeDiscovery(DIET));
-
-    expect(result.current.mode).toBe('random');
-    expect(result.current.rows).toHaveLength(1);
-  });
-
-  it('lets the catalog fill in when the server has nothing to suggest', () => {
-    jest
-      .mocked(useServerRecipeSuggestions)
-      .mockReturnValue(server({ unanswered: true }));
-
-    const { result } = renderHook(() => useRecipeDiscovery(DIET));
-
-    expect(useCatalogDiscovery).toHaveBeenLastCalledWith(DIET, {
-      enabled: true,
-    });
-    expect(result.current.rows).toBe(catalog.rows);
+    expect(names(result.current.rows)).toEqual(['Catalog stew']);
     expect(result.current.mode).toBe('random');
   });
 
-  it('is loading while the server has not answered', () => {
-    jest
-      .mocked(useServerRecipeSuggestions)
-      .mockReturnValue(server({ loading: true }));
+  it('is the catalog discovery, and asks the server for nothing, with pantry suggestions off', async () => {
+    const server = api(false);
+    const { result } = renderDiscovery(server);
 
-    const { result } = renderHook(() => useRecipeDiscovery(DIET));
+    await server.answered(MyFeatureFlagsDocument);
+    await server.answered(RandomCatalogRecipesDocument);
 
-    expect(result.current.loading).toBe(true);
+    expect(names(result.current.rows)).toEqual(['Catalog stew']);
+    expect(server.requestsFor(RecipeSuggestionsDocument)).toEqual([]);
   });
 });

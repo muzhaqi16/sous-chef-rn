@@ -86,6 +86,12 @@ export interface Recipe {
 /** What a list shows of a recipe. */
 export type RecipeListing = Pick<Recipe, 'name' | 'imageUrl'>;
 
+/** A recipe by its name, photo, servings and time: what names it where it is planned or suggested. */
+export type RecipeSummary = Pick<
+  Recipe,
+  'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
+>;
+
 /** What a recipe's card shows, and a search over cards matches. */
 export type RecipeCard = Pick<
   Recipe,

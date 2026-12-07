@@ -25,7 +25,7 @@ import {
   type NotificationRow,
 } from '#entities/user/accountRows.generated';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
-import { RecommendedRecipeDocument } from '#features/recipes/ui/useRecommendedRecipes.generated';
+import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
 import { NotificationDetailScreen } from '../NotificationDetailScreen';
 
 // Its midnight timer re-arms itself, so a mounted watch never drains.

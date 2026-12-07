@@ -1,388 +1,314 @@
+import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { Observable } from 'rxjs';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedQuery,
-  type MockDataFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { operationLog } from '#/test-utils/operationLog';
+import type { RecipeResult } from '#features/recipes/domain/discovery';
+import { useStore } from '#store';
+import { todayKey } from '#utils/dateUtils';
 import { useServerRecipeSuggestions } from '../useServerRecipeSuggestions';
 import { RecipeSuggestionsDocument } from '../useServerRecipeSuggestions.generated';
-import { getI18n } from '#i18n/config';
-import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
-import { useStore } from '#store';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
 
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => '2026-10-14',
-}));
+// `expiringStacks` and `usedIngredients` are stated even when empty: left out,
+// the SDL fills entries.
+interface SuggestionSeed {
+  /** The stacks about to expire that it uses, by id. */
+  expiring?: string[];
+  /** The items its held ingredients name. */
+  uses?: string[];
+  missing?: number;
+}
 
-// The cards as the list shows them, in the copy of en.json.
-const shown = (rows: RecipeRow[]) =>
-  toDisplayItems(rows, getI18n().t, new Set());
-
-type Suggestion = NonNullable<
-  NonNullable<
-    MockDataFor<typeof RecipeSuggestionsDocument>['recipeSuggestions']
-  >[number]
->;
-
-const stackId = (recipeId: string, index: number) =>
-  `stack-${recipeId}-${index}`;
-
-// `expiringStacks` is stated even when empty: left out, the SDL fills entries.
-// Each is named by the pantry's row, which the suite holds.
 const suggestion = (
   id: string,
   coverage: number,
-  expiring: string[] = [],
-): Suggestion => {
-  if (expiring.length > 0) {
-    landPantry({
-      id: 'pantry-1',
-      items: expiring.map((itemName, index) => ({
-        id: stackId(id, index),
-        itemName,
-      })),
-    });
-  }
+  { expiring = [], uses = [], missing = 0 }: SuggestionSeed = {},
+) => ({
+  coverage,
+  missingIngredientCount: missing,
+  usedIngredients: uses.map((name, index) => ({
+    id: `line-${id}-${index}`,
+    item: { id: `item-${name}`, name },
+  })),
+  expiringStacks: expiring.map(stackId => ({ id: stackId })),
+  recipe: { id, name: `Recipe ${id}` },
+});
+
+type Ranked = ReturnType<typeof suggestion>[];
+
+/**
+ * The API ranking with `answerFor` for the variables asked, or failing with
+ * the error it returns; a home a test names is held until released.
+ */
+function ranking(
+  answerFor: (variables: Record<string, unknown>) => Ranked | Error,
+  holds: (variables: Record<string, unknown>) => boolean = () => false,
+) {
+  const server = new EdgeServer();
+  const log = operationLog();
+  const waiting: Array<() => void> = [];
+  const ahead = new ApolloLink(
+    (operation, forward) =>
+      new Observable(observer => {
+        const send = () => {
+          const answer = answerFor(operation.variables);
+          if (answer instanceof Error) {
+            observer.error(answer);
+            return;
+          }
+          server.answers(RecipeSuggestionsDocument, {
+            recipeSuggestions: answer,
+          });
+          forward(operation).subscribe(observer);
+        };
+        if (holds(operation.variables)) waiting.push(send);
+        else send();
+      }),
+  );
   return {
-    coverage,
-    expiringStacks: expiring.map((_, index) => ({ id: stackId(id, index) })),
-    recipe: { id },
+    server,
+    link: ApolloLink.from([log.link, ahead, server.link]),
+    /** Resolves once the nth ask is sent, a held one included. */
+    requested: (nth: number) => log.requested(RecipeSuggestionsDocument, nth),
+    /** Waits for the nth answer, a failure included, to render. */
+    answered: async (nth = 1) => {
+      await act(async () => {
+        await log.answered(RecipeSuggestionsDocument, nth);
+      });
+    },
+    release: () => {
+      for (const send of waiting.splice(0)) send();
+    },
   };
-};
+}
 
-const suggestionsMock = (ranked: Suggestion[]) =>
-  recordMock(RecipeSuggestionsDocument, {
-    data: { recipeSuggestions: ranked },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-  });
-
-const renderSuggestions = (operationMocks: MockedResponse[], enabled = true) =>
-  renderHookWithApollo(() => useServerRecipeSuggestions(enabled), {
-    operationMocks,
-  });
-
-/** A ranking the server gives for one home only. */
-const homeRanking = (
-  homeId: string,
-  ranked: Suggestion[],
-  options: { held?: boolean } = {},
+const renderSuggestions = (
+  link: ApolloLink,
+  { enabled = true, seed = [] }: { enabled?: boolean; seed?: Seed[] } = {},
 ) =>
-  recordMock(RecipeSuggestionsDocument, {
-    data: { recipeSuggestions: ranked },
-    match: vars => vars.homeId === homeId,
-    maxUsageCount: Number.POSITIVE_INFINITY,
-    ...options,
+  renderHookOnDevice(() => useServerRecipeSuggestions(enabled), {
+    link,
+    seed,
   });
 
-const ids = (rows: RecipeRow[]) => shown(rows).map(item => item.id);
+const listed = (rows: readonly RecipeResult[]) =>
+  rows.map(row =>
+    row.source === 'suggestion' ? row.suggestion.recipe.id : row.source,
+  );
 
-holdListsInReplica();
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+const selectHome = (homeId: string | null) => {
+  act(() => {
+    useStore.setState({ selectedHomeId: homeId });
+  });
+};
 
 beforeEach(() => {
   useStore.setState({ selectedHomeId: null });
 });
 
-describe('useServerRecipeSuggestions per home', () => {
-  it("asks for the selected home's ranking", async () => {
-    useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
-    const { result } = renderSuggestions([homeA.mock]);
+describe('useServerRecipeSuggestions', () => {
+  it("lists the server's suggestions in its order, as it ranked them", async () => {
+    const api = ranking(() => [
+      suggestion('r-own', 80, { uses: ['Rice', 'Beans'], missing: 2 }),
+      suggestion('r-pub', 0),
+    ]);
+    const { result } = renderSuggestions(api.link);
+    expect(result.current.loading).toBe(true);
 
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
+    await api.answered();
 
-    expect(homeA.fired[0]).toEqual({
-      first: 20,
-      today: '2026-10-14',
-      homeId: 'home-a',
-      excludeDietaryConflicts: true,
+    expect(listed(result.current.rows)).toEqual(['r-own', 'r-pub']);
+    const [first] = result.current.rows;
+    expect(first?.source === 'suggestion' && first.suggestion).toEqual({
+      recipe: {
+        id: 'r-own',
+        name: 'Recipe r-own',
+        imageUrl: expect.anything(),
+        servings: expect.any(Number),
+        totalTimeMinutes: expect.anything(),
+      },
+      coverage: 80,
+      missingIngredientCount: 2,
+      usedIngredientCount: 2,
+      firstUsedItemName: 'Rice',
+      expiringItemNames: [],
+    });
+    expect(result.current).toMatchObject({
+      loading: false,
+      fromPantry: true,
+      unanswered: false,
     });
   });
 
-  it('asks for every pantry the user may view when no home is selected', async () => {
-    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
-    const { result } = renderSuggestions([suggestions.mock]);
+  it.each([
+    { home: null, homeId: undefined },
+    { home: 'home-a', homeId: 'home-a' },
+  ])(
+    "asks for one page on the device's date, for home $home",
+    async ({ home, homeId }) => {
+      selectHome(home);
+      const api = ranking(() => [suggestion('r-1', 50)]);
+      renderSuggestions(api.link);
 
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
+      await api.answered();
 
-    expect(suggestions.fired[0]?.homeId).toBeUndefined();
+      // Every surface asks for screening, so members' shared restrictions count.
+      expect(api.server.requestsFor(RecipeSuggestionsDocument)).toEqual([
+        {
+          first: 20,
+          today: todayKey(),
+          homeId,
+          excludeDietaryConflicts: true,
+        },
+      ]);
+    },
+  );
+
+  it('names the stock about to expire that a suggestion uses, by its pantry row', async () => {
+    const api = ranking(() => [
+      suggestion('r-1', 70, { expiring: ['stack-1', 'stack-2', 'stack-gone'] }),
+    ]);
+    const { result } = renderSuggestions(api.link, {
+      seed: [
+        aPantry({
+          id: 'pantry-1',
+          items: [
+            aPantryItem({ id: 'stack-1', name: 'Spinach' }),
+            aPantryItem({ id: 'stack-2', name: 'Milk' }),
+          ],
+        }),
+      ],
+    });
+
+    await api.answered();
+
+    const [row] = result.current.rows;
+    expect(
+      row?.source === 'suggestion' && row.suggestion.expiringItemNames,
+    ).toEqual(['Spinach', 'Milk']);
+  });
+
+  it('lists a recipe the device holds as its row, and one it removed nowhere', async () => {
+    const api = ranking(() => [
+      suggestion('r-1', 70),
+      suggestion('r-2', 60),
+      suggestion('r-3', 50),
+    ]);
+    const { result } = renderSuggestions(api.link, {
+      seed: [
+        aRecipe({ id: 'r-1', name: 'Dal, milder' }),
+        aRemovedRecipe('r-2'),
+      ],
+    });
+
+    await api.answered();
+
+    expect(
+      result.current.rows.map(row =>
+        row.source === 'suggestion' ? row.suggestion.recipe.name : row.source,
+      ),
+    ).toEqual(['Dal, milder', 'Recipe r-3']);
   });
 
   it("shows the new home's ranking after a switch, never the old one's meanwhile", async () => {
-    useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
-    const homeB = homeRanking('home-b', [suggestion('r-b', 40)], {
-      held: true,
-    });
-    const { result } = renderSuggestions([homeA.mock, homeB.mock]);
-    await drainTimers();
-    expect(ids(result.current.rows)).toEqual(['recipe-r-a']);
+    selectHome('home-a');
+    const api = ranking(
+      variables => [suggestion(`r-${String(variables.homeId)}`, 40)],
+      variables => variables.homeId === 'home-b',
+    );
+    const { result } = renderSuggestions(api.link);
+    await api.answered();
+    expect(listed(result.current.rows)).toEqual(['r-home-a']);
 
-    act(() => {
-      useStore.setState({ selectedHomeId: 'home-b' });
-    });
+    selectHome('home-b');
+    await api.requested(2);
 
-    await drainTimers();
-    expect(homeB.fired).toHaveLength(1);
     expect(result.current.rows).toEqual([]);
     expect(result.current.loading).toBe(true);
 
-    act(() => {
-      homeB.release();
-    });
-
-    await drainTimers();
-    expect(ids(result.current.rows)).toEqual(['recipe-r-b']);
-  });
-
-  it("shows a home's own cached ranking when switching back offline", async () => {
-    useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = recordMock(RecipeSuggestionsDocument, {
-      data: { recipeSuggestions: [suggestion('r-a', 90)] },
-      match: vars => vars.homeId === 'home-a',
-      maxUsageCount: 1,
-    });
-    const homeAOffline = recordMock(RecipeSuggestionsDocument, {
-      error: new Error('network down'),
-      match: vars => vars.homeId === 'home-a',
-      maxUsageCount: Number.POSITIVE_INFINITY,
-    });
-    const homeB = homeRanking('home-b', [suggestion('r-b', 40)]);
-    const { result } = renderSuggestions([
-      homeA.mock,
-      homeAOffline.mock,
-      homeB.mock,
-    ]);
-    await drainTimers();
-    expect(ids(result.current.rows)).toEqual(['recipe-r-a']);
-    act(() => {
-      useStore.setState({ selectedHomeId: 'home-b' });
-    });
-    await drainTimers();
-    expect(ids(result.current.rows)).toEqual(['recipe-r-b']);
-
-    act(() => {
-      useStore.setState({ selectedHomeId: 'home-a' });
-    });
-
-    await drainTimers();
-    expect(ids(result.current.rows)).toEqual(['recipe-r-a']);
-    expect(result.current.unanswered).toBe(false);
+    api.release();
+    await api.answered(2);
+    expect(listed(result.current.rows)).toEqual(['r-home-b']);
   });
 
   it("keeps no other home's answer when the new home's ask fails", async () => {
-    useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
-    const refused = recordMock(RecipeSuggestionsDocument, {
-      error: new Error('not a member of this home'),
-      match: vars => vars.homeId === 'home-gone',
-    });
-    const { result } = renderSuggestions([homeA.mock, refused.mock]);
-    await drainTimers();
+    selectHome('home-a');
+    const api = ranking(variables =>
+      variables.homeId === 'home-gone'
+        ? new Error('not a member of this home')
+        : [suggestion('r-a', 90)],
+    );
+    const { result } = renderSuggestions(api.link);
+    await api.answered();
     expect(result.current.rows).toHaveLength(1);
 
-    act(() => {
-      useStore.setState({ selectedHomeId: 'home-gone' });
-    });
+    selectHome('home-gone');
+    await api.answered(2);
 
-    await drainTimers();
-    expect(result.current.unanswered).toBe(true);
-    expect(result.current.rows).toEqual([]);
-  });
-});
-
-describe("yesterday's ranking on a new day", () => {
-  const cacheHolding = (homeId?: string) => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: RecipeSuggestionsDocument,
-      variables: {
-        first: 20,
-        today: '2026-10-13',
-        homeId,
-        excludeDietaryConflicts: true,
-      },
-      data: { recipeSuggestions: [suggestion('r-yesterday', 50)] },
-    });
-    return cache;
-  };
-
-  it('shows at once, and one request replaces it', async () => {
-    const suggestions = suggestionsMock([suggestion('r-today', 80)]);
-    const { result } = renderHookWithApollo(
-      () => useServerRecipeSuggestions(true),
-      { cache: cacheHolding(), operationMocks: [suggestions.mock] },
-    );
-
-    expect(ids(result.current.rows)).toEqual(['recipe-r-yesterday']);
-
-    await drainTimers();
-
-    expect(ids(result.current.rows)).toEqual(['recipe-r-today']);
-    expect(suggestions.fired).toEqual([
-      { first: 20, today: '2026-10-14', excludeDietaryConflicts: true },
-    ]);
-  });
-
-  it('stands when the server cannot answer', async () => {
-    const failing = recordMock(RecipeSuggestionsDocument, {
-      error: new Error('Network request failed'),
-    });
-    const { result } = renderHookWithApollo(
-      () => useServerRecipeSuggestions(true),
-      { cache: cacheHolding(), operationMocks: [failing.mock] },
-    );
-
-    await drainTimers();
-
-    expect(ids(result.current.rows)).toEqual(['recipe-r-yesterday']);
-    expect(result.current.unanswered).toBe(false);
-  });
-
-  it("never answers for a home it isn't", async () => {
-    useStore.setState({ selectedHomeId: 'home-b' });
-    const homeB = homeRanking('home-b', [suggestion('r-b', 40)], {
-      held: true,
-    });
-    const { result } = renderHookWithApollo(
-      () => useServerRecipeSuggestions(true),
-      { cache: cacheHolding('home-a'), operationMocks: [homeB.mock] },
-    );
-
-    expect(result.current.rows).toEqual([]);
-  });
-});
-
-describe('useServerRecipeSuggestions', () => {
-  it("lists the server's suggestions in its order, each opening its recipe", async () => {
-    const { result } = renderSuggestions([
-      suggestionsMock([suggestion('r-own', 80), suggestion('r-pub', 60)]).mock,
-    ]);
-
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(2);
-
-    expect(shown(result.current.rows).map(item => item.id)).toEqual([
-      'recipe-r-own',
-      'recipe-r-pub',
-    ]);
-    expect(shown(result.current.rows)[0]?.badge?.text).toBe(
-      '80% of its ingredients in your pantry',
-    );
-    expect(result.current.unanswered).toBe(false);
-  });
-
-  it("asks for one page, with the device's date", async () => {
-    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
-    const { result } = renderSuggestions([suggestions.mock]);
-
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
-
-    // Every surface asks for screening, so members' shared restrictions count.
-    expect(suggestions.fired[0]).toEqual({
-      first: 20,
-      today: '2026-10-14',
-      excludeDietaryConflicts: true,
-    });
-  });
-
-  it.each([
-    {
-      name: 'names the stock about to expire that a suggestion uses',
-      expiring: ['Spinach'],
-      uses: 'Uses Spinach before it expires',
-    },
-    {
-      name: 'names an item once however many of its stacks are expiring',
-      expiring: ['milk', 'Milk ', 'eggs'],
-      uses: 'Uses milk, eggs before they expire',
-    },
-  ])('$name', async ({ expiring, uses }) => {
-    const { result } = renderSuggestions([
-      suggestionsMock([suggestion('r-1', 70, expiring)]).mock,
-    ]);
-
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
-
-    expect(shown(result.current.rows)[0]?.subtitle).toContain(uses);
-  });
-
-  it('asks the server again on refresh', async () => {
-    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
-    const { result } = renderSuggestions([suggestions.mock]);
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
-
-    await drained(() => result.current.refresh());
-
-    expect(suggestions.fired).toHaveLength(2);
-  });
-
-  it.each([
-    {
-      name: 'is unanswered when the server suggests nothing',
-      answer: () => suggestionsMock([]).mock,
-    },
-    {
-      name: 'is unanswered when the server cannot answer',
-      answer: () =>
-        recordMock(RecipeSuggestionsDocument, {
-          error: new Error('network down'),
-        }).mock,
-    },
-  ])('$name', async ({ answer }) => {
-    const { result } = renderSuggestions([answer()]);
-
-    await drainTimers();
     expect(result.current.unanswered).toBe(true);
     expect(result.current.rows).toEqual([]);
   });
 
-  it('keeps its last answer when a later ask fails', async () => {
-    const answered = recordMock(RecipeSuggestionsDocument, {
-      data: { recipeSuggestions: [suggestion('r-1', 50)] },
-      maxUsageCount: 1,
-    });
-    const failed = recordMock(RecipeSuggestionsDocument, {
-      error: new Error('network down'),
-    });
-    const { result } = renderSuggestions([answered.mock, failed.mock]);
-    await drainTimers();
-    expect(result.current.rows).toHaveLength(1);
+  it.each([
+    { name: 'suggests nothing', answer: (): Ranked | Error => [] },
+    {
+      name: 'cannot answer',
+      answer: (): Ranked | Error => new Error('network down'),
+    },
+  ])('is unanswered when the server $name', async ({ answer }) => {
+    const api = ranking(answer);
+    const { result } = renderSuggestions(api.link);
 
-    await drained(() => result.current.refresh());
+    await api.answered();
 
-    expect(failed.fired).toHaveLength(1);
-    expect(result.current.rows).toHaveLength(1);
-    expect(result.current.unanswered).toBe(false);
-  });
-
-  it('asks for nothing when switched off', () => {
-    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
-    const { result } = renderSuggestions([suggestions.mock], false);
-
-    expect(suggestions.fired).toEqual([]);
     expect(result.current).toMatchObject({
       rows: [],
       loading: false,
+      fromPantry: false,
+      unanswered: true,
+    });
+  });
+
+  it('asks again on refresh, and keeps its last answer when that ask fails', async () => {
+    let asked = 0;
+    const api = ranking(() => {
+      asked += 1;
+      return asked === 1 ? [suggestion('r-1', 50)] : new Error('network down');
+    });
+    const { result } = renderSuggestions(api.link);
+    await api.answered();
+    expect(result.current.rows).toHaveLength(1);
+
+    let refreshed: Promise<void> = Promise.resolve();
+    act(() => {
+      refreshed = result.current.refresh();
+    });
+    expect(result.current.refreshing).toBe(true);
+    await act(() => refreshed);
+
+    expect(asked).toBe(2);
+    expect(listed(result.current.rows)).toEqual(['r-1']);
+    expect(result.current.refreshing).toBe(false);
+    expect(result.current.unanswered).toBe(false);
+  });
+
+  it('asks for nothing when switched off', async () => {
+    const api = ranking(() => [suggestion('r-1', 50)]);
+    const { result } = renderSuggestions(api.link, { enabled: false });
+
+    await act(() => result.current.refresh());
+
+    expect(api.server.received).toEqual([]);
+    expect(result.current).toMatchObject({
+      rows: [],
+      loading: false,
+      refreshing: false,
       unanswered: false,
     });
   });

@@ -1,136 +1,152 @@
+import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { CombinedGraphQLErrors } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
+import type { GraphQLFormattedError } from 'graphql';
+import { Observable } from 'rxjs';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { alertService } from '#services/alertService';
-import { useStore } from '#store';
+  aRecipe,
+  aRemovedRecipe,
+  aSearchAnswer,
+  type SearchResultSeed,
+} from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type { RecipeResult } from '#features/recipes/domain/discovery';
+import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import {
   Diet,
-  ExternalSource,
   Intolerance,
   RecipeCategory,
-  SyncScopeKind,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
-import {
-  dropReplicaForSeeds,
-  holdScopes,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import { useStore } from '#store';
 import { useRecipeSearch, type SearchOutcome } from '../useRecipeSearch';
-import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 import { CatalogRecipesByIngredientsDocument } from '../useCatalogDiscovery.generated';
+import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 
-type Found = NonNullable<
-  MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
->;
-type FoundEdge = NonNullable<NonNullable<Found['edges']>[number]>;
+type Variables = Record<string, unknown>;
 
-const held = (id: string, name: string): FoundEdge => ({
-  cursor: `c-${id}`,
-  node: { __typename: 'Recipe', id, name },
+const held = (id: string, name: string): SearchResultSeed => ({
+  recipe: { id, name },
 });
 
-const hit = (providerRecipeId: string, name: string): FoundEdge => ({
-  cursor: `c-${providerRecipeId}`,
-  node: {
-    __typename: 'CatalogRecipeHit',
-    provider: ExternalSource.Spoonacular,
-    providerRecipeId,
-    name,
-  },
+const hit = (id: string, name: string): SearchResultSeed => ({
+  hit: { id, name },
 });
 
-const page = (
-  edges: FoundEdge[],
-  {
-    endCursor = null,
-    hasNextPage = false,
-    catalogAvailable = true,
-  }: {
-    endCursor?: string | null;
-    hasNextPage?: boolean;
-    catalogAvailable?: boolean;
-  } = {},
-): MockDataFor<typeof SearchRecipesDocument> => ({
-  searchRecipes: {
-    edges,
-    pageInfo: { endCursor, hasNextPage },
-    catalogAvailable,
-  },
-});
-
-const renderSearch = (operationMocks: MockedResponse[], cache = makeCache()) =>
-  renderHookWithApollo(() => useRecipeSearch(), { operationMocks, cache });
-
-const ingredientPage = (providerRecipeId: string, name: string) => ({
-  catalogRecipesByIngredients: {
-    matches: [
-      {
-        usedIngredientCount: 2,
-        missedIngredientCount: 1,
-        recipe: { providerRecipeId, name },
-      },
-    ],
-    catalogAvailable: true,
-  },
-});
-
-const refusedCursor = () =>
-  new CombinedGraphQLErrors({
-    errors: [
-      {
-        message: 'bad cursor',
-        extensions: { code: TopLevelErrorCode.ValidationFailed },
-      },
-    ],
-  });
+const page = aSearchAnswer;
 
 /** Three pages of "stew", the third cut short by the catalog. */
-const threePagesCutShort = (vars: Record<string, unknown>) => {
-  switch (vars.after) {
+const threePagesCutShort = (after: unknown) => {
+  switch (after) {
     case 'cursor-1':
-      return page([hit('2', 'Second')], {
-        endCursor: 'cursor-2',
-        hasNextPage: true,
-      });
+      return page([hit('2', 'Second')], { after: 'cursor-2', more: true });
     case 'cursor-2':
       return page([hit('3', 'Third')], {
-        endCursor: 'cursor-3',
+        after: 'cursor-3',
         catalogAvailable: false,
       });
     case 'cursor-3':
       return page([hit('3', 'Third'), hit('4', 'Fourth')]);
     default:
-      return page([held('r-1', 'First')], {
-        endCursor: 'cursor-1',
-        hasNextPage: true,
-      });
+      return page([held('r-1', 'First')], { after: 'cursor-1', more: true });
   }
 };
 
-const ids = (rows: RecipeRow[]) =>
-  rows.map(row =>
-    row.source === 'catalog' ? row.hit.providerRecipeId : row.source,
+/**
+ * The API, with the requests a test names held until released, failed as
+ * offline does, or refused with an error code. A search's answer is the page
+ * for its cursor; `searched` is every search sent, a refused one included.
+ */
+function network(pageFor: (after: unknown) => ReturnType<typeof page>) {
+  const server = new EdgeServer();
+  const searched: Variables[] = [];
+  const waiting: Array<() => void> = [];
+  const plan: {
+    holds: (variables: Variables) => boolean;
+    fails: (variables: Variables) => Error | GraphQLFormattedError | null;
+  } = { holds: () => false, fails: () => null };
+  const ahead = new ApolloLink(
+    (operation, forward) =>
+      new Observable(observer => {
+        // A text search names its query; an ingredient search does not.
+        const isSearch = typeof operation.variables.query === 'string';
+        const send = () => {
+          if (isSearch) searched.push(operation.variables);
+          const failure = plan.fails(operation.variables);
+          if (failure instanceof Error) {
+            observer.error(failure);
+          } else if (failure) {
+            observer.next({ errors: [failure] });
+            observer.complete();
+          } else {
+            if (isSearch) {
+              server.answers(
+                SearchRecipesDocument,
+                pageFor(operation.variables.after),
+              );
+            }
+            forward(operation).subscribe(observer);
+          }
+        };
+        if (plan.holds(operation.variables)) waiting.push(send);
+        else send();
+      }),
   );
+  return {
+    server,
+    searched,
+    plan,
+    link: ApolloLink.from([ahead, server.link]),
+    release: () => {
+      for (const send of waiting.splice(0)) send();
+    },
+  };
+}
 
-const rateLimited = () =>
-  new CombinedGraphQLErrors({
-    errors: [
-      {
-        message: 'limited',
-        extensions: { code: TopLevelErrorCode.RateLimitExceeded },
-      },
-    ],
+const refusal = (code: TopLevelErrorCode): GraphQLFormattedError => ({
+  message: 'refused',
+  extensions: { code },
+});
+
+const renderSearch = (link: ApolloLink, seed: Seed[] = []) =>
+  renderHookOnDevice(() => useRecipeSearch(), { link, seed });
+
+/** The results as their source and id, in the order listed. */
+const listed = (results: readonly RecipeResult[]) =>
+  results.map(result => {
+    switch (result.source) {
+      case 'recipe':
+        return `recipe ${result.recipe.id}`;
+      case 'catalog':
+        return `catalog ${result.hit.providerRecipeId}`;
+      case 'pantry':
+        return `pantry ${result.match.recipe.providerRecipeId}`;
+      default:
+        return result.source;
+    }
   });
+
+type Search = ReturnType<typeof renderSearch>['result'];
+
+async function settled(
+  started: () => Promise<SearchOutcome>,
+): Promise<SearchOutcome | undefined> {
+  let outcome: SearchOutcome | undefined;
+  await act(async () => {
+    outcome = await started();
+  });
+  return outcome;
+}
+
+/** "stew" read to the page the catalog cut short. */
+async function stewToItsThirdPage(result: Search) {
+  await settled(() => result.current.search('stew', DEFAULT_FILTERS));
+  await settled(() => result.current.loadMore());
+  await settled(() => result.current.loadMore());
+}
 
 beforeEach(() => {
   useStore.setState({ isOnline: true, apiReachable: true });
@@ -138,53 +154,50 @@ beforeEach(() => {
 
 describe('useRecipeSearch', () => {
   it('lists held recipes and catalog hits in the order the API gives them', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([
+    const { searched, link } = network(() =>
+      page([
         held('r-1', 'Lentil stew'),
         hit('716429', 'Lentil soup'),
         held('r-2', 'Red lentil dal'),
-        hit('8001', 'Lentil salad'),
       ]),
-    });
-    const { result } = renderSearch([search.mock]);
+    );
+    const { result } = renderSearch(link);
 
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.search('lentil', DEFAULT_FILTERS);
-    });
+    const outcome = await settled(() =>
+      result.current.search('lentil', DEFAULT_FILTERS),
+    );
+
     expect(outcome).toEqual({ status: 'shown', partial: false });
-    expect(search.fired).toEqual([
+    expect(searched).toEqual([
       { query: 'lentil', filters: {}, first: 25, after: null },
     ]);
-    expect(
-      result.current.rows.map(row =>
-        row.source === 'recipe'
-          ? `recipe ${row.recipe.id}`
-          : row.source === 'catalog'
-          ? `catalog ${row.hit.providerRecipeId}`
-          : row.source,
-      ),
-    ).toEqual(['recipe r-1', 'catalog 716429', 'recipe r-2', 'catalog 8001']);
-    expect(result.current.query).toBe('lentil');
-    expect(result.current.performed).toBe(true);
-    expect(result.current.loading).toBe(false);
-    expect(result.current.hasMore).toBe(false);
+    expect(listed(result.current.rows)).toEqual([
+      'recipe r-1',
+      'catalog 716429',
+      'recipe r-2',
+    ]);
+    expect(result.current).toMatchObject({
+      query: 'lentil',
+      performed: true,
+      loading: false,
+      hasMore: false,
+    });
   });
 
   it("sends the filters as the API's RecipeFilters", async () => {
-    const search = recordMock(SearchRecipesDocument, { data: page([]) });
-    const { result } = renderSearch([search.mock]);
+    const { searched, link } = network(() => page([]));
+    const { result } = renderSearch(link);
 
-    await act(async () => {
-      await result.current.search('stew', {
+    await settled(() =>
+      result.current.search('stew', {
         diet: [Diet.Vegan],
         intolerances: [Intolerance.Peanut],
         mealType: RecipeCategory.Dinner,
         maxReadyTime: 30,
-      });
-    });
+      }),
+    );
 
-    expect(search.fired[0]?.filters).toEqual({
+    expect(searched[0]?.filters).toEqual({
       diets: [Diet.Vegan],
       intolerances: [Intolerance.Peanut],
       category: RecipeCategory.Dinner,
@@ -192,491 +205,317 @@ describe('useRecipeSearch', () => {
     });
   });
 
-  it('appends the next page from the cursor, and stops where the API does', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: vars =>
-        vars.after === 'cursor-1'
-          ? page([hit('2', 'Second')])
-          : page([held('r-1', 'First')], {
-              endCursor: 'cursor-1',
-              hasNextPage: true,
-            }),
-    });
-    const { result } = renderSearch([search.mock]);
-
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
+  it('appends the next page from its cursor, a hit listed before once, and stops where the API does', async () => {
+    const { searched, link } = network(after =>
+      after === 'cursor-1'
+        ? page([hit('716429', 'Lentil soup'), hit('8001', 'Lentil salad')])
+        : page([held('r-1', 'Lentil stew'), hit('716429', 'Lentil soup')], {
+            after: 'cursor-1',
+            more: true,
+          }),
+    );
+    const { result } = renderSearch(link);
+    await settled(() => result.current.search('lentil', DEFAULT_FILTERS));
     expect(result.current.hasMore).toBe(true);
 
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    await settled(() => result.current.loadMore());
 
-    expect(search.fired[1]).toEqual({
-      query: 'stew',
+    expect(searched[1]).toEqual({
+      query: 'lentil',
       filters: {},
       first: 25,
       after: 'cursor-1',
     });
-    expect(result.current.rows.map(row => row.source)).toEqual([
-      'recipe',
-      'catalog',
+    expect(listed(result.current.rows)).toEqual([
+      'recipe r-1',
+      'catalog 716429',
+      'catalog 8001',
     ]);
     expect(result.current.hasMore).toBe(false);
     expect(result.current.loadingMore).toBe(false);
   });
 
-  it('lists a hit a later page repeats once', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: vars =>
-        vars.after === 'cursor-1'
-          ? page([hit('716429', 'Lentil soup'), hit('8001', 'Lentil salad')])
-          : page([held('r-1', 'Lentil stew'), hit('716429', 'Lentil soup')], {
-              endCursor: 'cursor-1',
-              hasNextPage: true,
-            }),
-    });
-    const { result } = renderSearch([search.mock]);
-
-    await act(async () => {
-      await result.current.search('lentil', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
-
-    expect(
-      result.current.rows.map(row =>
-        row.source === 'catalog' ? row.hit.providerRecipeId : row.source,
-      ),
-    ).toEqual(['recipe', '716429', '8001']);
-  });
-
   it('says a later page the catalog could not answer is partial', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: vars =>
-        vars.after === 'cursor-1'
-          ? page([held('r-2', 'Second')], { catalogAvailable: false })
-          : page([held('r-1', 'First')], {
-              endCursor: 'cursor-1',
-              hasNextPage: true,
-            }),
-    });
-    const { result } = renderSearch([search.mock]);
+    const { link } = network(after =>
+      after === 'cursor-1'
+        ? page([held('r-2', 'Second')], { catalogAvailable: false })
+        : page([held('r-1', 'First')], { after: 'cursor-1', more: true }),
+    );
+    const { result } = renderSearch(link);
+    await settled(() => result.current.search('stew', DEFAULT_FILTERS));
 
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.loadMore();
-    });
+    const outcome = await settled(() => result.current.loadMore());
 
     expect(outcome).toEqual({ status: 'shown', partial: true });
-    expect(result.current.rows).toHaveLength(2);
+    expect(listed(result.current.rows)).toEqual(['recipe r-1', 'recipe r-2']);
     expect(result.current.hasMore).toBe(false);
   });
 
-  it('has nothing to say for a later page that belongs to a replaced search', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'First')], {
-        endCursor: 'cursor-1',
-        hasNextPage: true,
-      }),
-      match: vars => vars.after !== 'cursor-1',
-    });
-    const later = recordMock(SearchRecipesDocument, {
-      data: page([held('r-2', 'Second')], { catalogAvailable: false }),
-      match: vars => vars.after === 'cursor-1',
-      held: true,
-    });
-    const { result } = renderSearch([search.mock, later.mock]);
-
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    let pending: Promise<SearchOutcome> | undefined;
-    act(() => {
-      pending = result.current.loadMore();
-    });
-    act(() => {
-      result.current.clear();
-    });
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      later.release();
-      outcome = await pending;
-    });
-
-    expect(outcome).toEqual({ status: 'superseded' });
-    expect(result.current.rows).toEqual([]);
-  });
-
-  it('keeps no search in the cache', async () => {
-    const cache = makeCache();
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew')]),
-    });
-    const byIngredients = recordMock(CatalogRecipesByIngredientsDocument, {
-      data: ingredientPage('42', 'Tomato pasta'),
-    });
-    const { result } = renderSearch([search.mock, byIngredients.mock], cache);
-
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.searchByIngredients(['tomato']);
-    });
-
-    expect(result.current.rows).toHaveLength(1);
-    expect(Object.keys(cache.extract().ROOT_QUERY ?? {})).not.toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/^(searchRecipes|catalogRecipesByIngredients)/),
-      ]),
-    );
-  });
-
-  it('reports a page the catalog could not answer as partial', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew')], { catalogAvailable: false }),
-    });
-    const { result } = renderSearch([search.mock]);
-
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.search('stew', DEFAULT_FILTERS);
-    });
-
-    expect(outcome).toEqual({ status: 'shown', partial: true });
-    expect(result.current.rows).toHaveLength(1);
-  });
-
   it('lets a newer search win over one still in flight', async () => {
-    const older = recordMock(SearchRecipesDocument, {
-      data: page([held('r-old', 'Old')]),
-      match: vars => vars.query === 'old',
-      held: true,
-    });
-    const newer = recordMock(SearchRecipesDocument, {
-      data: page([held('r-new', 'New')]),
-      match: vars => vars.query === 'new',
-    });
-    const { result } = renderSearch([older.mock, newer.mock]);
+    const { link, plan, release } = network(() => page([held('r-new', 'New')]));
+    plan.holds = variables => variables.query === 'old';
+    const { result } = renderSearch(link);
 
-    let first: Promise<SearchOutcome> | undefined;
+    let older: Promise<SearchOutcome> = Promise.resolve({
+      status: 'superseded',
+    });
     act(() => {
-      first = result.current.search('old', DEFAULT_FILTERS);
+      older = result.current.search('old', DEFAULT_FILTERS);
     });
-    await act(async () => {
-      await result.current.search('new', DEFAULT_FILTERS);
-    });
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      older.release();
-      outcome = await first;
+    await settled(() => result.current.search('new', DEFAULT_FILTERS));
+    const outcome = await settled(() => {
+      release();
+      return older;
     });
 
     expect(outcome).toEqual({ status: 'superseded' });
     expect(result.current.query).toBe('new');
-    expect(
-      result.current.rows.map(row =>
-        row.source === 'recipe' ? row.recipe.id : row.source,
-      ),
-    ).toEqual(['r-new']);
+    expect(listed(result.current.rows)).toEqual(['recipe r-new']);
     expect(result.current.loading).toBe(false);
   });
 
-  it('keeps the rows shown when a later search cannot reach the API, and waits', async () => {
-    const found = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Tomato soup')]),
-      maxUsageCount: 1,
+  it.each([
+    {
+      name: 'a first page',
+      start: async () => undefined,
+      pending: (result: Search) =>
+        result.current.search('stew', DEFAULT_FILTERS),
+    },
+    {
+      name: 'a later page',
+      start: async (result: Search) => {
+        await settled(() => result.current.search('stew', DEFAULT_FILTERS));
+      },
+      pending: (result: Search) => result.current.loadMore(),
+    },
+  ])('drops $name that answers after a clear', async ({ start, pending }) => {
+    const { link, plan, release } = network(after =>
+      after === 'cursor-1'
+        ? page([held('r-2', 'Second')])
+        : page([held('r-1', 'First')], { after: 'cursor-1', more: true }),
+    );
+    const { result } = renderSearch(link);
+    await start(result);
+    plan.holds = () => true;
+
+    let inFlight: Promise<SearchOutcome> = Promise.resolve({
+      status: 'superseded',
     });
-    const failing = recordMock(SearchRecipesDocument, {
-      error: new Error('Network request failed'),
+    act(() => {
+      inFlight = pending(result);
     });
-    const { result } = renderSearch([found.mock, failing.mock]);
-    await act(async () => {
-      await result.current.search('soup', DEFAULT_FILTERS);
+    act(() => {
+      result.current.clear();
     });
+    const outcome = await settled(() => {
+      release();
+      return inFlight;
+    });
+
+    expect(outcome).toEqual({ status: 'superseded' });
+    expect(result.current).toMatchObject({
+      rows: [],
+      performed: false,
+      loading: false,
+      query: '',
+    });
+  });
+
+  it('keeps the rows shown when a later search cannot reach the API, and waits for it', async () => {
+    const { link, plan } = network(() => page([held('r-1', 'Tomato soup')]));
+    const { result } = renderSearch(link);
+    await settled(() => result.current.search('soup', DEFAULT_FILTERS));
 
     useStore.setState({ isOnline: true, apiReachable: false });
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
+    plan.fails = () => new Error('Network request failed');
+    const outcome = await settled(() =>
+      result.current.search('stew', DEFAULT_FILTERS),
+    );
 
-    expect(result.current.rows).toHaveLength(1);
+    expect(outcome).toEqual({ status: 'failed', failure: 'offline' });
+    expect(listed(result.current.rows)).toEqual(['recipe r-1']);
     expect(result.current.hasMore).toBe(false);
     expect(result.current.waitingForApi).toBe(true);
   });
 
-  it('says offline, not failed, when the API cannot be reached', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      error: new Error('Network request failed'),
-    });
-    useStore.setState({ isOnline: true, apiReachable: false });
-    const { result } = renderSearch([search.mock]);
+  it.each([
+    {
+      failure: 'rateLimited',
+      error: refusal(TopLevelErrorCode.RateLimitExceeded),
+    },
+    { failure: 'failed', error: new Error('boom') },
+  ])(
+    'says $failure and shows nothing when a search fails so',
+    async ({ failure, error }) => {
+      const { link, plan } = network(() => page([held('r-1', 'Tomato soup')]));
+      const { result } = renderSearch(link);
+      await settled(() => result.current.search('soup', DEFAULT_FILTERS));
+      plan.fails = () => error;
 
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.search('stew', DEFAULT_FILTERS);
-    });
+      const outcome = await settled(() =>
+        result.current.search('stew', DEFAULT_FILTERS),
+      );
 
-    expect(outcome).toEqual({ status: 'failed', failure: 'offline' });
-    expect(result.current.rows).toEqual([]);
-    expect(result.current.loading).toBe(false);
-    expect(alertService.alert).not.toHaveBeenCalled();
-  });
-
-  it('tells a rate limit apart from any other failure', async () => {
-    const search = recordMock(SearchRecipesDocument, { error: rateLimited() });
-    const { result } = renderSearch([search.mock]);
-
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.search('stew', DEFAULT_FILTERS);
-    });
-
-    expect(outcome).toEqual({ status: 'failed', failure: 'rateLimited' });
-  });
-
-  it('reports any other failure as failed', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      error: new Error('boom'),
-    });
-    const { result } = renderSearch([search.mock]);
-
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.search('stew', DEFAULT_FILTERS);
-    });
-
-    expect(outcome).toEqual({ status: 'failed', failure: 'failed' });
-  });
+      expect(outcome).toEqual({ status: 'failed', failure });
+      expect(result.current.rows).toEqual([]);
+      expect(result.current.waitingForApi).toBe(false);
+    },
+  );
 
   it('keeps the rows it shows when a later page fails', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: () =>
-        page([held('r-1', 'First')], {
-          endCursor: 'cursor-1',
-          hasNextPage: true,
-        }),
-      match: vars => vars.after !== 'cursor-1',
-    });
-    const failing = recordMock(SearchRecipesDocument, {
-      error: new Error('boom'),
-      match: vars => vars.after === 'cursor-1',
-    });
-    const { result } = renderSearch([search.mock, failing.mock]);
+    const { searched, link, plan } = network(() =>
+      page([held('r-1', 'First')], { after: 'cursor-1', more: true }),
+    );
+    plan.fails = variables =>
+      variables.after === 'cursor-1' ? new Error('boom') : null;
+    const { result } = renderSearch(link);
+    await settled(() => result.current.search('stew', DEFAULT_FILTERS));
 
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    await settled(() => result.current.loadMore());
 
-    expect(failing.fired).toHaveLength(1);
-    expect(result.current.rows).toHaveLength(1);
+    expect(searched).toHaveLength(2);
+    expect(listed(result.current.rows)).toEqual(['recipe r-1']);
     expect(result.current.loadingMore).toBe(false);
   });
 
-  it('searches by ingredients: one page of what they can make, no filters', async () => {
-    const byIngredients = recordMock(CatalogRecipesByIngredientsDocument, {
-      data: ingredientPage('42', 'Tomato pasta'),
+  it('searches by ingredients: one page of what they make, named as the API counts them', async () => {
+    const { server, link } = network(() => page([]));
+    server.answers(CatalogRecipesByIngredientsDocument, {
+      catalogRecipesByIngredients: {
+        matches: [
+          {
+            usedIngredientCount: 2,
+            missedIngredientCount: 1,
+            recipe: { providerRecipeId: '42', name: 'Tomato pasta' },
+          },
+        ],
+        catalogAvailable: true,
+      },
     });
-    const { result } = renderSearch([byIngredients.mock]);
-    const names = Array.from({ length: 25 }, (_, i) => `item-${i}`);
+    const { result } = renderSearch(link);
+    const names = [
+      'Beans, black',
+      ...Array.from({ length: 24 }, (_, i) => `item-${i}`),
+    ];
 
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.searchByIngredients(names);
-    });
+    const outcome = await settled(() =>
+      result.current.searchByIngredients(names),
+    );
 
     expect(outcome).toEqual({ status: 'shown', partial: false });
-    expect(byIngredients.fired).toEqual([
-      { ingredients: names.slice(0, 20).sort(), first: 25 },
-    ]);
-    const [row] = result.current.rows;
-    expect(row?.source === 'pantry' && row.match.usedIngredientCount).toBe(2);
+    const [sent] = server.requestsFor(CatalogRecipesByIngredientsDocument);
+    expect(sent).toEqual({
+      ingredients: [
+        'beans',
+        'black',
+        ...Array.from({ length: 18 }, (_, i) => `item-${i}`),
+      ].sort(),
+      first: 25,
+    });
+    const [match] = result.current.rows;
+    expect(match?.source === 'pantry' && match.match).toMatchObject({
+      usedIngredientCount: 2,
+      missedIngredientCount: 1,
+      recipe: { providerRecipeId: '42', name: 'Tomato pasta' },
+    });
     expect(result.current.query).toBe('');
     expect(result.current.hasMore).toBe(false);
-  });
-
-  it('names ingredients the way the API counts them', async () => {
-    const byIngredients = recordMock(CatalogRecipesByIngredientsDocument, {
-      data: ingredientPage('42', 'Bean chili'),
-    });
-    const { result } = renderSearch([byIngredients.mock]);
-
-    await act(async () => {
-      await result.current.searchByIngredients(['Beans, black', 'Onion']);
-    });
-
-    expect(byIngredients.fired).toEqual([
-      { ingredients: ['beans', 'black', 'onion'], first: 25 },
-    ]);
   });
 
   it('asks for no more on scroll after a page the catalog cut short', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: threePagesCutShort,
-    });
-    const { result } = renderSearch([search.mock]);
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    const { searched, link } = network(threePagesCutShort);
+    const { result } = renderSearch(link);
+    await stewToItsThirdPage(result);
     expect(result.current.hasMore).toBe(false);
 
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    await settled(() => result.current.loadMore());
 
-    expect(search.fired).toHaveLength(3);
+    expect(searched).toHaveLength(3);
   });
 
   it('goes on from where the catalog stopped on a pull, keeping the rows shown', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      dataFor: threePagesCutShort,
-    });
-    const { result } = renderSearch([search.mock]);
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    const { searched, link } = network(threePagesCutShort);
+    const { result } = renderSearch(link);
+    await stewToItsThirdPage(result);
 
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      outcome = await result.current.retry(DEFAULT_FILTERS);
-    });
+    const outcome = await settled(() => result.current.retry(DEFAULT_FILTERS));
 
-    expect(search.fired[3]).toMatchObject({ query: 'stew', after: 'cursor-3' });
+    expect(searched[3]).toMatchObject({
+      query: 'stew',
+      after: 'cursor-3',
+    });
     expect(outcome).toEqual({ status: 'shown', partial: false });
-    expect(ids(result.current.rows)).toEqual(['recipe', '2', '3', '4']);
+    expect(listed(result.current.rows)).toEqual([
+      'recipe r-1',
+      'catalog 2',
+      'catalog 3',
+      'catalog 4',
+    ]);
   });
 
   it('runs the search again from its first page, once, when the API refuses where it stopped', async () => {
-    const answers = recordMock(SearchRecipesDocument, {
-      dataFor: threePagesCutShort,
-      match: vars => vars.after !== 'cursor-3',
-    });
-    const refused = recordMock(SearchRecipesDocument, {
-      error: refusedCursor(),
-      match: vars => vars.after === 'cursor-3',
-    });
-    const { result } = renderSearch([answers.mock, refused.mock]);
-    await act(async () => {
-      await result.current.search('stew', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
-    await act(async () => {
-      await result.current.loadMore();
-    });
+    const { searched, link, plan } = network(threePagesCutShort);
+    const { result } = renderSearch(link);
+    await stewToItsThirdPage(result);
+    plan.fails = variables =>
+      variables.after === 'cursor-3'
+        ? refusal(TopLevelErrorCode.ValidationFailed)
+        : null;
 
-    await act(async () => {
-      await result.current.retry(DEFAULT_FILTERS);
-    });
+    await settled(() => result.current.retry(DEFAULT_FILTERS));
 
-    expect(refused.fired).toHaveLength(1);
-    expect(answers.fired.map(vars => vars.after)).toEqual([
+    expect(searched.map(sent => sent.after)).toEqual([
       null,
       'cursor-1',
       'cursor-2',
+      'cursor-3',
       null,
     ]);
-    expect(ids(result.current.rows)).toEqual(['recipe']);
+    expect(listed(result.current.rows)).toEqual(['recipe r-1']);
   });
 
-  it('runs the last search again on a pull, an ingredient search included', async () => {
-    const byIngredients = recordMock(CatalogRecipesByIngredientsDocument, {
-      data: ingredientPage('42', 'Tomato pasta'),
+  it('asks the API again for the last search on a pull, an ingredient search included', async () => {
+    const { server, searched, link } = network(() =>
+      page([held('r-1', 'Lentil stew')]),
+    );
+    server.answers(CatalogRecipesByIngredientsDocument, {
+      catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
     });
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew')]),
-    });
-    const { result } = renderSearch([byIngredients.mock, search.mock]);
+    const { result } = renderSearch(link);
 
-    await act(async () => {
-      await result.current.searchByIngredients(['Tomato']);
-    });
-    await act(async () => {
-      await result.current.retry(DEFAULT_FILTERS);
-    });
-    expect(byIngredients.fired).toEqual([
+    await settled(() => result.current.searchByIngredients(['Tomato']));
+    await settled(() => result.current.retry(DEFAULT_FILTERS));
+    expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
       { ingredients: ['tomato'], first: 25 },
       { ingredients: ['tomato'], first: 25 },
     ]);
 
-    await act(async () => {
-      await result.current.search('lentil', DEFAULT_FILTERS);
-    });
-    await act(async () => {
-      await result.current.retry({ ...DEFAULT_FILTERS, diet: [Diet.Vegan] });
-    });
-    expect(search.fired[1]).toMatchObject({
-      query: 'lentil',
-      filters: { diets: [Diet.Vegan] },
-    });
-  });
-
-  it('drops a search cleared while in flight', async () => {
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew')]),
-      held: true,
-    });
-    const { result } = renderSearch([search.mock]);
-
-    let pending: Promise<SearchOutcome> | undefined;
-    act(() => {
-      pending = result.current.search('stew', DEFAULT_FILTERS);
-    });
-    expect(result.current.loading).toBe(true);
-
-    act(() => {
-      result.current.clear();
-    });
-    let outcome: SearchOutcome | undefined;
-    await act(async () => {
-      search.release();
-      outcome = await pending;
-    });
-
-    expect(outcome).toEqual({ status: 'superseded' });
-    expect(result.current.rows).toEqual([]);
-    expect(result.current.performed).toBe(false);
-    expect(result.current.loading).toBe(false);
-    expect(result.current.query).toBe('');
+    await settled(() => result.current.search('lentil', DEFAULT_FILTERS));
+    await settled(() =>
+      result.current.retry({ ...DEFAULT_FILTERS, diet: [Diet.Vegan] }),
+    );
+    expect(searched).toEqual([
+      { query: 'lentil', filters: {}, first: 25, after: null },
+      {
+        query: 'lentil',
+        filters: { diets: [Diet.Vegan] },
+        first: 25,
+        after: null,
+      },
+    ]);
   });
 });
 
 describe('useRecipeSearch over the recipes the device holds', () => {
-  beforeEach(() => openReplicaForSeeds());
-  afterEach(() => dropReplicaForSeeds());
-
   it('lists a held recipe as its row, an edit made offline included', async () => {
-    landRecipes([recipeRow({ id: 'r-1', name: 'Lentil stew, spicier' })]);
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew'), held('r-2', 'Red lentil dal')]),
-    });
-    const { result } = renderSearch([search.mock]);
+    const { link } = network(() =>
+      page([held('r-1', 'Lentil stew'), held('r-2', 'Red lentil dal')]),
+    );
+    const { result } = renderSearch(link, [
+      aRecipe({ id: 'r-1', name: 'Lentil stew, spicier' }),
+    ]);
 
-    await act(async () => {
-      await result.current.search('lentil', DEFAULT_FILTERS);
-    });
+    await settled(() => result.current.search('lentil', DEFAULT_FILTERS));
 
     expect(
       result.current.rows.map(row =>
@@ -686,17 +525,13 @@ describe('useRecipeSearch over the recipes the device holds', () => {
   });
 
   it('lists nowhere a recipe whose delete is waiting to be sent', async () => {
-    // Its scope is held and its row gone: the delete is the device's own.
-    holdScopes(SyncScopeKind.Recipe, ['r-1']);
-    const search = recordMock(SearchRecipesDocument, {
-      data: page([held('r-1', 'Lentil stew'), hit('716429', 'Lentil soup')]),
-    });
-    const { result } = renderSearch([search.mock]);
+    const { link } = network(() =>
+      page([held('r-1', 'Lentil stew'), hit('716429', 'Lentil soup')]),
+    );
+    const { result } = renderSearch(link, [aRemovedRecipe('r-1')]);
 
-    await act(async () => {
-      await result.current.search('lentil', DEFAULT_FILTERS);
-    });
+    await settled(() => result.current.search('lentil', DEFAULT_FILTERS));
 
-    expect(ids(result.current.rows)).toEqual(['716429']);
+    expect(listed(result.current.rows)).toEqual(['catalog 716429']);
   });
 });

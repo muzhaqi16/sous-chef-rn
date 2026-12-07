@@ -1,124 +1,35 @@
 import { useState } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
-import { useToday } from '#hooks/app/useToday';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
-import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import type {
-  RecipeRow,
-  SuggestedRecipe,
-} from '#features/recipes/utils/recipeRows';
-import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
-import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
-import { useSelectedHomeId } from '#store/useAppStore';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRows } from '#replica/useRow';
-import { RecipeSuggestionsDocument } from './useServerRecipeSuggestions.generated';
-
-const suggestedRecipeOf = ({
-  id,
-  name,
-  imageUrl,
-  servings,
-  totalTimeMinutes,
-}: HeldRecipe): SuggestedRecipe => ({
-  id,
-  name,
-  imageUrl,
-  servings,
-  totalTimeMinutes,
-});
-
-/** The server ranks one page; there is no later one to ask for. */
-const SUGGESTION_COUNT = 20;
+import type { RecipeResult } from '#features/recipes/domain/discovery';
+import { useSuggestionsRead } from '#features/recipes/offline/discoveryData';
 
 /**
  * The server's suggestions from what the selected home holds (every pantry the
  * user may view when none is selected), in its order. Not `enabled`, it asks
- * for nothing. The server screens the user's own restrictions on its own;
- * `excludeDietaryConflicts` adds the ones the home's members share, so every
- * surface asks for it.
+ * for nothing.
  */
 export function useServerRecipeSuggestions(
   enabled: boolean,
   { fetchPolicy }: Pick<StandDownOptions, 'fetchPolicy'> = {},
 ) {
-  const today = useToday();
-  const homeId = useSelectedHomeId() ?? undefined;
-  const dayRead = useDayConfirmedRead(
-    enabled ? `${today}:${homeId ?? ''}` : null,
-    fetchPolicy,
-  );
-  const { data, loading, error, refetch, variables } = useQuery(
-    RecipeSuggestionsDocument,
-    enabled
-      ? {
-          variables: {
-            first: SUGGESTION_COUNT,
-            today,
-            homeId,
-            excludeDietaryConflicts: true,
-          },
-          ...dayRead.policy,
-        }
-      : skipToken,
-  );
-  dayRead.markAnswered(
-    data && !loading && !error
-      ? `${variables.today}:${variables.homeId ?? ''}`
-      : null,
-  );
-  // A failed ask answers `undefined`: the last answer for this day and home
-  // stands until a new one, and never stands in for another home's.
-  const suggestions = usePreservedQueryData(
-    data?.recipeSuggestions,
-    undefined,
-    `${today}:${homeId ?? ''}`,
-  );
+  const read = useSuggestionsRead(enabled, { fetchPolicy });
   // Set by `refresh` only: a resync refetches the same page unseen.
   const [refreshing, setRefreshing] = useState(false);
-  const stacks = useRows(
-    PANTRY_ITEM_TABLE,
-    (suggestions ?? []).flatMap(suggestion =>
-      suggestion.expiringStacks.map(stack => stack.id),
-    ),
-  );
-  const nameOf = new Map(
-    stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
-  );
-  // A recipe the device holds shows as its row; one it removed, nowhere.
-  const recipes = new Map(
-    useRowFirstRecipes<SuggestedRecipe>(
-      (suggestions ?? []).map(suggestion => suggestion.recipe),
-      suggestedRecipeOf,
-    ).map(recipe => [recipe.id, recipe]),
-  );
 
   return {
-    rows: (suggestions ?? []).flatMap((suggestion): RecipeRow[] => {
-      const recipe = recipes.get(suggestion.recipe.id);
-      if (!recipe) return [];
-      return [
-        {
-          source: 'suggestion',
-          suggestion: { ...suggestion, recipe },
-          expiring: suggestion.expiringStacks.flatMap(
-            stack => nameOf.get(stack.id) ?? [],
-          ),
-        },
-      ];
-    }),
-    loading: enabled && loading && !data,
+    rows: read.suggestions.map(
+      (suggestion): RecipeResult => ({ source: 'suggestion', suggestion }),
+    ),
+    loading: read.loading,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
-    fromPantry: (suggestions ?? []).some(suggestion => suggestion.coverage > 0),
+    fromPantry: read.fromPantry,
     refreshing: enabled && refreshing,
     /** It answered with nothing, or could not answer: someone else may fill in. */
-    unanswered:
-      enabled && (suggestions?.length === 0 || (!!error && !suggestions)),
+    unanswered: read.unanswered,
     refresh: async () => {
       if (!enabled) return;
-      await executeRefreshWithFinally(refetch, setRefreshing);
+      await executeRefreshWithFinally(read.refetch, setRefreshing);
     },
   };
 }

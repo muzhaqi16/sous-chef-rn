@@ -1,61 +1,85 @@
 import { t } from '#i18n';
+import type {
+  CatalogRecipe,
+  RecipeResult,
+} from '#features/recipes/domain/discovery';
 import { toDisplayItems } from '../recipeDisplayItems';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
+
+const frittata = {
+  id: 'r1',
+  name: 'Frittata',
+  imageUrl: null,
+  servings: 2,
+  totalTimeMinutes: null,
+};
 
 const suggestion = (
   coverage: number,
   missingIngredientCount: number,
   used: string[],
-): RecipeRow => ({
+  expiringItemNames: string[] = [],
+): RecipeResult => ({
   source: 'suggestion',
   suggestion: {
-    __typename: 'RecipeSuggestion',
+    recipe: frittata,
     coverage,
     missingIngredientCount,
-    usedIngredients: used.map(name => ({
-      __typename: 'RecipeIngredient',
-      id: `ing-${name}`,
-      item: { __typename: 'Item', version: 1, id: `item-${name}`, name },
-    })),
-    expiringStacks: [],
-    recipe: {
-      id: 'r1',
-      name: 'Frittata',
-      imageUrl: null,
-      servings: 2,
-      totalTimeMinutes: null,
-    },
+    usedIngredientCount: used.length,
+    firstUsedItemName: used[0] ?? null,
+    expiringItemNames,
   },
-  expiring: [],
 });
 
-const card = (row: RecipeRow, saved: ReadonlySet<string> = new Set()) =>
+const stew: CatalogRecipe = {
+  provider: 'SPOONACULAR',
+  providerRecipeId: '7',
+  name: 'Catalog stew',
+  imageUrl: null,
+  servings: 4,
+  totalTimeMinutes: null,
+  likes: null,
+};
+
+const card = (row: RecipeResult, saved: ReadonlySet<string> = new Set()) =>
   toDisplayItems([row], t, saved)[0];
 
-describe('a suggestion card for a new pantry', () => {
-  it('says what it uses and how much is left to buy, with no percentage', () => {
-    const item = card(suggestion(18, 3, ['eggs']));
+describe('a suggestion card', () => {
+  it.each([
+    {
+      name: 'says what a new pantry uses and how much is left to buy, with no percentage',
+      row: suggestion(18, 3, ['eggs']),
+      says: t('recipes.usesYourMoreToBuy', { item: 'eggs', count: 3 }),
+      badge: undefined,
+    },
+    {
+      name: 'calls a recipe half held ready to cook, with the share held',
+      row: suggestion(60, 3, ['eggs', 'cheddar']),
+      says: t('recipes.readyToCook'),
+      badge: t('recipes.pantryCoverage', { percent: 60 }),
+    },
+    {
+      name: 'calls a recipe two short ready to cook, with no share under half',
+      row: suggestion(33, 2, ['lemon']),
+      says: t('recipes.readyToCook'),
+      badge: undefined,
+    },
+    {
+      name: 'names the stock about to expire that it uses',
+      row: suggestion(70, 4, ['spinach'], ['Spinach']),
+      says: 'Uses Spinach before it expires',
+      badge: t('recipes.pantryCoverage', { percent: 70 }),
+    },
+    {
+      name: 'names an item once however many of its stacks are expiring',
+      row: suggestion(70, 4, ['milk'], ['milk', 'Milk ', 'eggs']),
+      says: 'Uses milk, eggs before they expire',
+      badge: t('recipes.pantryCoverage', { percent: 70 }),
+    },
+  ])('$name', ({ row, says, badge }) => {
+    const item = card(row);
 
-    expect(item?.subtitle).toContain(
-      t('recipes.usesYourMoreToBuy', { item: 'eggs', count: 3 }),
-    );
-    expect(item?.badge).toBeUndefined();
-  });
-
-  it('calls a recipe half held ready to cook, with the share held', () => {
-    const item = card(suggestion(60, 3, ['eggs', 'cheddar']));
-
-    expect(item?.subtitle).toContain(t('recipes.readyToCook'));
-    expect(item?.badge?.text).toBe(
-      t('recipes.pantryCoverage', { percent: 60 }),
-    );
-  });
-
-  it('calls a recipe two short ready to cook, with no share under half', () => {
-    const item = card(suggestion(33, 2, ['lemon']));
-
-    expect(item?.subtitle).toContain(t('recipes.readyToCook'));
-    expect(item?.badge).toBeUndefined();
+    expect(item?.subtitle).toContain(says);
+    expect(item?.badge?.text).toBe(badge);
   });
 
   it('names no tier for a recipe that uses nothing held', () => {
@@ -63,31 +87,57 @@ describe('a suggestion card for a new pantry', () => {
 
     expect(item?.subtitle).not.toContain(t('recipes.readyToCook'));
     expect(item?.badge).toBeUndefined();
+    expect(item?.target).toMatchObject({ recipeId: 'r1' });
   });
 });
 
 describe('a recipe search lists', () => {
-  const found: RecipeRow = {
+  const found: RecipeResult = {
     source: 'recipe',
     recipe: {
-      version: 1,
-      id: 'r1',
-      name: 'Frittata',
-      imageUrl: null,
-      servings: 2,
-      totalTimeMinutes: null,
-      diets: [],
-      freeOf: [],
+      ...frittata,
+      isVegetarian: false,
+      isVegan: false,
+      isGlutenFree: false,
+      isDairyFree: false,
     },
   };
 
-  it('marks one the person saved', () => {
-    expect(card(found, new Set(['r1']))?.badge?.text).toBe(
-      t('recipes.savedBadge'),
-    );
+  it.each([
+    { saved: ['r1'], badge: t('recipes.savedBadge') },
+    { saved: ['r2'], badge: undefined },
+  ])(
+    'marks it saved only when the person saved it ($saved)',
+    ({ saved, badge }) => {
+      expect(card(found, new Set(saved))?.badge?.text).toBe(badge);
+    },
+  );
+});
+
+describe('a catalog idea', () => {
+  it('suggests a random one, opened through the API by its provider and id', () => {
+    expect(card({ source: 'random', hit: stew })).toMatchObject({
+      id: 'catalog-SPOONACULAR-7',
+      title: 'Catalog stew',
+      badge: { text: t('labels.suggested') },
+      target: {
+        catalog: {
+          provider: 'SPOONACULAR',
+          externalId: '7',
+          name: 'Catalog stew',
+        },
+      },
+    });
   });
 
-  it('marks none the person has not saved', () => {
-    expect(card(found, new Set(['r2']))?.badge).toBeUndefined();
+  it('counts what the pantry holds of one it can make', () => {
+    const item = card({
+      source: 'pantry',
+      match: { recipe: stew, usedIngredientCount: 2, missedIngredientCount: 1 },
+    });
+
+    expect(item?.badge?.text).toBe(
+      t('recipes.pantryMatchLabel', { used: 2, count: 3, missing: 1 }),
+    );
   });
 });

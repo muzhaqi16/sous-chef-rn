@@ -1,5 +1,5 @@
 import React from 'react';
-import type { NotificationRecommendedRecipe } from '#graphql/generated/schemaTypes';
+import type { Recommendation } from '#features/recipes/domain/discovery';
 import { RecommendedRecipeCard } from './RecommendedRecipeCard';
 import {
   RECOMMENDED_RECIPES_SHOWN,
@@ -8,10 +8,7 @@ import {
 import { RowGroup } from '#components/atoms/RowGroup';
 
 interface RecommendedRecipeListProps {
-  recipes: readonly Pick<
-    NotificationRecommendedRecipe,
-    'recipeId' | 'name' | 'matchPercentage'
-  >[];
+  recipes: readonly Recommendation[];
   /** Shown instead when every recipe is gone. */
   fallback: React.ReactNode;
 }
