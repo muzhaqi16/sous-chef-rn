@@ -3579,11 +3579,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/QuantityEditSheet/__tests__/QuantityEditSheetRender.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/ShareInviteSection.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -3620,22 +3615,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/__tests__/ShareCodeSection.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/__tests__/ShareInviteSection.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/__tests__/useShoppingListSelectorModal.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -3646,16 +3625,6 @@
   },
   "src/features/shoppingList/components/collaboratorRoles.ts": {
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/listBudget/CostSummary.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/listBudget/__tests__/CostSummary.test.tsx": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },
@@ -3779,11 +3748,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/__tests__/usePurchaseAmountModal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/hooks/__tests__/useShoppingListItemForm.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -3888,14 +3852,6 @@
   "src/features/shoppingList/hooks/useItemPurchaseHistory.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useListCostToGo.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 6
     }
   },
   "src/features/shoppingList/hooks/useListSavings.ts": {
@@ -4047,11 +4003,6 @@
   "src/features/shoppingList/screens/ShoppingListMain.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/__tests__/AcceptInvite.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/AddEditItem.test.tsx": {
