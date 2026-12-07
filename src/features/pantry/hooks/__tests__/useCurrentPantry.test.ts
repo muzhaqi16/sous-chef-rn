@@ -6,27 +6,38 @@ import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { useCurrentPantry } from '../useCurrentPantry';
 
+/** The pantry each render resolved to, so a frame showing none is seen. */
+let resolved: (string | null)[] = [];
+
 /** The current pantry over a home holding these pantries, or over no home. */
 function renderCurrent(
   pantries: readonly PantrySeed[] | null,
   homeName = 'Home',
 ) {
-  return renderHookOnDevice(() => useCurrentPantry(), {
-    seed: pantries
-      ? [
-          anAccount(),
-          aHome({
-            id: 'home-1',
-            name: homeName,
-            pantries: pantries.map(({ id }) => id),
-          }),
-          ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'home-1' })),
-        ]
-      : [anAccount()],
-  });
+  return renderHookOnDevice(
+    () => {
+      const current = useCurrentPantry();
+      resolved.push(current.pantry?.id ?? null);
+      return current;
+    },
+    {
+      seed: pantries
+        ? [
+            anAccount(),
+            aHome({
+              id: 'home-1',
+              name: homeName,
+              pantries: pantries.map(({ id }) => id),
+            }),
+            ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'home-1' })),
+          ]
+        : [anAccount()],
+    },
+  );
 }
 
 beforeEach(() => {
+  resolved = [];
   useStore.setState({
     selectedHomeId: null,
     selectedPantryId: null,
@@ -57,15 +68,17 @@ describe('useCurrentPantry', () => {
     );
   });
 
-  it('falls back to the default pantry when the selected one is not held', () => {
+  it('falls back to the default pantry when the selected one is not held, from the first frame', () => {
     useStore.setState({ selectedPantryId: 'nonexistent' });
     const { result } = renderCurrent([
-      { id: 'pantry-1', name: 'Default', isDefault: true },
+      { id: 'pantry-1', name: 'Garage' },
+      { id: 'pantry-2', name: 'Default', isDefault: true },
     ]);
 
     expect(result.current.pantry).toEqual(
-      expect.objectContaining({ id: 'pantry-1', name: 'Default' }),
+      expect.objectContaining({ id: 'pantry-2', name: 'Default' }),
     );
+    expect(resolved).not.toContain(null);
   });
 
   it('falls back to the first pantry when none is the default', () => {
