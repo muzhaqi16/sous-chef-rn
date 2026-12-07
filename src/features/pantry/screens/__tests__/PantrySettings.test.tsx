@@ -48,6 +48,8 @@ interface Opening {
   /** The signed-in person's role in the home; its owner unless said. */
   role?: MembershipRole;
   name?: string;
+  /** Whether it is its home's default pantry; not unless said. */
+  isDefault?: boolean;
 }
 
 /** The edit screen over Kitchen Pantry, which holds two stacks. */
@@ -55,6 +57,7 @@ function openSettings({
   server = new EdgeServer(),
   role,
   name = 'Kitchen Pantry',
+  isDefault,
 }: Opening = {}) {
   renderOnDevice(
     <>
@@ -70,6 +73,7 @@ function openSettings({
           homeId: 'h1',
           name,
           description: 'Main pantry',
+          isDefault,
           items: [aPantryItem({ id: 'i1' }), aPantryItem({ id: 'i2' })],
           selected: true,
         }),
@@ -195,6 +199,15 @@ describe('editing a pantry', () => {
     expect(screen.getByText('Pantry name cannot be empty')).toBeTruthy();
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(UpdatePantryDocument)).toEqual([]);
+  });
+
+  it.each([
+    ["on for its home's default pantry", true],
+    ['off for another', false],
+  ])('shows the Default switch %s', (_, isDefault) => {
+    openSettings({ isDefault });
+
+    expect(screen.getByLabelText('Default Pantry').props.value).toBe(isDefault);
   });
 
   it('puts the Default switch back when the server refuses it', async () => {
