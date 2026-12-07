@@ -1,11 +1,8 @@
-import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
-import { useRows } from '#replica/useRow';
+import { useShoppingLists } from '#entities/shoppingList/shoppingListData';
 
-/** The lists a plan generated that the device holds, by their rows' names. */
+/** The lists a plan generated that the device holds, by name. */
 export function useGeneratedListNames(
   listIds: readonly string[],
 ): { id: string; name: string }[] {
-  return useRows(SHOPPING_LIST_TABLE, listIds).flatMap(list =>
-    list ? [{ id: list.id, name: list.name }] : [],
-  );
+  return useShoppingLists(listIds).map(({ id, name }) => ({ id, name }));
 }

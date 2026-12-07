@@ -9,16 +9,10 @@ import {
   type PlannedMeal,
   type PantryHolding,
 } from '#features/mealPlan/utils/deriveShoppingListFromMealPlan';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
+import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
-import { createLocalShoppingListItem } from '#entities/shoppingList/items';
-import {
-  useCreateShoppingList,
-  type StartingLines,
-} from '#features/shoppingList/hooks/useCreateShoppingList';
-import type {
-  BatchAddShoppingListItemInput,
-  CreateShoppingListInput,
-} from '#graphql/generated/schemaTypes';
+import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { usePantryQuery } from '#features/pantry/hooks/usePantryQuery';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
@@ -87,7 +81,7 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
     t('generateShoppingList.generateFailed'),
   );
 
-  const { addRows, adding } = useAddShoppingRows();
+  const { addLines, adding } = useAddShoppingRows();
 
   const apiUnavailable = useIsApiUnavailable();
 
@@ -155,48 +149,34 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       })),
     };
 
-    const { inputs, displayNames, skipped, pantryCheck } =
-      deriveShoppingListFromMealPlan(meals, {
+    const { lines, skipped, pantryCheck } = deriveShoppingListFromMealPlan(
+      meals,
+      {
         mealPlanId,
         checkPantry: options.checkPantry ?? true,
         pantry: pantryHeld,
-      });
+      },
+    );
 
-    if (inputs.length === 0) {
+    if (lines.length === 0) {
       toastService.info(t('generateShoppingList.nothingToAdd'));
       return null;
     }
 
     const listName =
       firstNonBlank(options.name)?.trim() ?? defaultListName(plan.name);
-    const target = await targetList(
+    const listId = await addTo(
       options.shoppingListId,
       { name: listName, homeId: plan.homeId, mealPlanId },
-      {
-        items: inputs,
-        rowOf: (line, listId) => rowOf(line, listId, displayNames),
-      },
+      lines,
     );
-    if (!target) return null;
-    const { listId } = target;
-
-    const addFailure = await addRows(
-      listId,
-      target.unsent,
-      line => rowOf(line, listId, displayNames),
-      t('generateShoppingList.generateFailed'),
-    );
-
-    if (addFailure) {
-      toastService.error(addFailure.body);
-      return null;
-    }
+    if (!listId) return null;
 
     report({
       list: options.shoppingListId
         ? { made: false, name: options.shoppingListName }
         : { made: true, name: listName },
-      added: inputs.length,
+      added: lines.length,
       skipped: skipped.length,
       pantryCheck,
       checkPantry: options.checkPantry,
@@ -205,42 +185,39 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       meal_plan_id: mealPlanId,
       check_pantry: options.checkPantry ?? true,
       added_to_existing: !!options.shoppingListId,
-      derived_lines: inputs.length,
+      derived_lines: lines.length,
       skipped_sources: skipped.length,
     });
-    return { shoppingListId: listId, lineCount: inputs.length };
+    return { shoppingListId: listId, lineCount: lines.length };
   };
 
   /**
-   * Where the lines go and which are still to send, or null once a refused
-   * create is presented. A new list is made with its lines and names its plan,
-   * so one write does what a create, an add and a link did.
+   * The list the lines went to, or null once a refusal is presented. A new
+   * list is made with its lines and names its plan, so one write does what a
+   * create, an add and a link did; lines past what it carries follow as adds.
    */
-  async function targetList(
+  async function addTo(
     existingId: string | undefined,
-    create: CreateShoppingListInput,
-    lines: StartingLines<BatchAddShoppingListItemInput>,
-  ) {
-    if (existingId) return { listId: existingId, unsent: lines.items };
-    const created = await createShoppingList(create, lines);
-    if (created.status === 'created') {
-      return { listId: created.shoppingList.id, unsent: created.unsent };
+    list: NewShoppingList,
+    lines: readonly NewListLine[],
+  ): Promise<string | null> {
+    const fallback = t('generateShoppingList.generateFailed');
+    if (existingId) {
+      const refused = await addLines(existingId, lines, fallback);
+      if (!refused) return existingId;
+      toastService.error(refused.body);
+      return null;
     }
-    toastService.error(created.body);
-    return null;
-  }
-
-  function rowOf(
-    line: { id?: string | null; item: { itemId?: string | null } },
-    listId: string,
-    names: Map<string, string>,
-  ) {
-    if (!line.id) return null;
-    return createLocalShoppingListItem(line.id, {
-      shoppingListId: listId,
-      itemName: names.get(line.id) ?? t('labels.item'),
-      itemId: line.item.itemId,
-    });
+    const created = await createShoppingList(list, lines);
+    if (created.status === 'failed') {
+      toastService.error(created.body);
+      return null;
+    }
+    if (created.refusedLines) {
+      toastService.error(created.refusedLines);
+      return null;
+    }
+    return created.shoppingList.id;
   }
 
   return {

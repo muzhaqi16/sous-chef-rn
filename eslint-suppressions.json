@@ -1496,18 +1496,8 @@
       "count": 3
     }
   },
-  "src/features/mealPlan/components/useGeneratedListNames.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
   "src/features/mealPlan/hooks/__tests__/useGenerateShoppingList.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 9
-    }
-  },
-  "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
-    "sous-chef/view-model-imports": {
       "count": 1
     }
   },
@@ -1541,11 +1531,6 @@
   },
   "src/features/mealPlan/screens/useMealPlanItemHandlers.ts": {
     "sous-chef/no-version-outside-data": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/deriveShoppingListFromMealPlan.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },
