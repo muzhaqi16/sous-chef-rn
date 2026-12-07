@@ -3299,11 +3299,6 @@
       "count": 2
     }
   },
-  "src/native/__tests__/generatedEnv.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/native/__tests__/webSocketTransport.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -3355,11 +3350,6 @@
   "src/services/__tests__/authService.register.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    }
-  },
-  "src/services/__tests__/errorService.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
     }
   },
   "src/services/auth/refreshTokenRevocation.ts": {
@@ -3501,11 +3491,6 @@
   "src/utils/authErrorCodes.ts": {
     "sous-chef/support-imports": {
       "count": 1
-    }
-  },
-  "src/utils/errors/__tests__/libraryErrorMessages.library.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
     }
   },
   "src/utils/errors/graphqlErrors.ts": {
