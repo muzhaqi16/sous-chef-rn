@@ -2,7 +2,7 @@ import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
 import { MEAL_PLAN_ROW_TABLES } from '#entities/mealPlan/mealPlanRows.generated';
 import { MEAL_TEMPLATE_ROW_TABLES } from '#entities/mealPlan/mealTemplateRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { selectedMealPlanId, unselectMealPlan } from '#store/accessors';
 import {
   MealPlanFeedChangesDocument,
   MealPlanFeedSnapshotDocument,
@@ -20,11 +20,8 @@ export const MEAL_PLAN_ROWS: RowFeedSpec = {
   changes: MealPlanFeedChangesDocument,
   snapshot: MealPlanFeedSnapshotDocument,
   rowsOf: rowsOfMealPlan,
-  isOnScreen: id => useStore.getState().selectedMealPlanId === id,
-  evicted: id => {
-    const store = useStore.getState();
-    if (store.selectedMealPlanId === id) store.setSelectedMealPlanId(null);
-  },
+  isOnScreen: id => selectedMealPlanId() === id,
+  evicted: unselectMealPlan,
 };
 
 /** The templates over the replica: a template and its meals. */

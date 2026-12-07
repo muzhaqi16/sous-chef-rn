@@ -263,3 +263,12 @@ export const useResetUserPreferences = () =>
 /** The account answered the ask to turn on expiry pushes, either way. */
 export const usePushAskAnswered = (userId: string | undefined) =>
   useAppStore(state => (userId ? state.pushAskAnswered[userId] : undefined));
+
+/** The plan the Plan tab shows; null lets the current plan show. */
+export const useSelectedMealPlanId = () =>
+  useAppStore(state => state.selectedMealPlanId);
+export const useSetSelectedMealPlanId = () =>
+  useAppStore(state => state.setSelectedMealPlanId);
+/** What the account's Getting started card holds on this device. */
+export const useGettingStartedRecord = (userId: string | undefined) =>
+  useAppStore(state => (userId ? state.gettingStarted[userId] : undefined));

@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { useAppStore } from '#store/useAppStore';
+import {
+  useSelectedMealPlanId,
+  useSetSelectedMealPlanId,
+} from '#store/useAppStore';
 import { useMealPlan } from './useMealPlan';
 
 interface UseActiveMealPlanArgs {
@@ -18,8 +21,8 @@ export function useActiveMealPlan({
   currentPlanId,
   planIds,
 }: UseActiveMealPlanArgs) {
-  const selectedMealPlanId = useAppStore(s => s.selectedMealPlanId);
-  const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
+  const selectedMealPlanId = useSelectedMealPlanId();
+  const setSelectedMealPlanId = useSetSelectedMealPlanId();
 
   const [unavailablePlanIds, setUnavailablePlanIds] = useState<
     ReadonlySet<string>

@@ -53,3 +53,31 @@ export const answerPushAsk = (userId: string): void => {
 /** The list the Shopping tab shows; null before one is picked. */
 export const selectedShoppingListId = (): string | null =>
   useStore.getState().selectedShoppingListId;
+
+/** The plan the Plan tab shows; null before one is picked. */
+export const selectedMealPlanId = (): string | null =>
+  useStore.getState().selectedMealPlanId;
+
+/** The plan left the device: if it was the one shown, the current plan shows. */
+export const unselectMealPlan = (planId: string): void => {
+  const store = useStore.getState();
+  if (store.selectedMealPlanId === planId) store.setSelectedMealPlanId(null);
+};
+
+/** These Getting started items are done for the account; none comes undone. */
+export const markGettingStartedDone = (
+  userId: string,
+  items: string[],
+): void => {
+  useStore.getState().markGettingStartedDone(userId, items);
+};
+
+/** Every Getting started item is done and said so: the card retires. */
+export const retireGettingStarted = (userId: string): void => {
+  useStore.getState().retireGettingStarted(userId);
+};
+
+/** The account put the Getting started card away on this device until Replay tips. */
+export const hideGettingStarted = (userId: string): void => {
+  useStore.getState().hideGettingStarted(userId);
+};

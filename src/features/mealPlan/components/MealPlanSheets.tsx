@@ -18,7 +18,7 @@ import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplate
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
-import { useAppStore } from '#store/useAppStore';
+import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
@@ -47,7 +47,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   items,
 }) => {
   const { t } = useTranslation();
-  const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
+  const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const { activePlanId, mealPlan } = plan;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const { createTemplateFromPlan, creatingTemplate } = useMealTemplateActions();

@@ -33,7 +33,7 @@ import {
 import { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { MealPlanSkeleton } from '#features/mealPlan/components/skeletons/MealPlanSkeleton';
-import { useAppStore } from '#store/useAppStore';
+import { useSetSelectedMealPlanId } from '#store/useAppStore';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -87,7 +87,7 @@ const MealPlanMainInner: React.FC = () => {
   const { setOverlayOpen } = useTabBarSetters();
 
   // Plan selector state
-  const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
+  const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const selectorRef = useRef<ItemSelectorRef>(null);
 
   const { handleOpenSelector, handleOverlayOpen, handleOverlayClose } =

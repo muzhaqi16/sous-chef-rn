@@ -259,26 +259,6 @@
       "count": 3
     }
   },
-  "src/features/mealPlan/components/MealPlanSheets.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/mealPlan/offline/mealPlanRowFeed.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
-  "src/features/mealPlan/screens/MealPlanMain.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/mealPlan/screens/useActiveMealPlan.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
     "sous-chef/store-access": {
       "count": 6
@@ -767,11 +747,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/today/hooks/useGettingStarted.ts": {
-    "sous-chef/store-access": {
-      "count": 7
     }
   },
   "src/features/today/screens/__tests__/TodayMain.test.tsx": {

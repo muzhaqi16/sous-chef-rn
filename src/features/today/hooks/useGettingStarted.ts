@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { storeApi } from '#store';
-import { useAppStore, useSelectedHomeId, useUser } from '#store/useAppStore';
+import {
+  hideGettingStarted,
+  markGettingStartedDone,
+  retireGettingStarted,
+} from '#store/accessors';
+import {
+  useGettingStartedRecord,
+  useSelectedHomeId,
+  useUser,
+} from '#store/useAppStore';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
@@ -46,9 +54,7 @@ export function useGettingStarted({
   const user = useUser();
   const userId = user?.id;
   const flagOn = useFeatureFlag('gettingStarted');
-  const record = useAppStore(state =>
-    userId ? state.gettingStarted[userId] : undefined,
-  );
+  const record = useGettingStartedRecord(userId);
   const homeId = useSelectedHomeId();
   const isFocused = useIsScreenFocused();
   const { canAddItems } = usePantryPermissions();
@@ -96,7 +102,7 @@ export function useGettingStarted({
   useEffect(() => {
     if (!userId || newlyDone === '') return;
     const done = newlyDone.split(',');
-    storeApi.getState().markGettingStartedDone(userId, done);
+    markGettingStartedDone(userId, done);
     for (const item of done) {
       Telemetry.trackEvent('getting_started_item_done', { item });
     }
@@ -107,7 +113,7 @@ export function useGettingStarted({
     if (!userId || !eligible) return;
     return onTutorialEvent(event => {
       if (event === 'list.movedToPantry') {
-        storeApi.getState().markGettingStartedDone(userId, ['shop']);
+        markGettingStartedDone(userId, ['shop']);
       }
     });
   }, [userId, eligible]);
@@ -120,7 +126,7 @@ export function useGettingStarted({
   if (acknowledging && !isFocused) setAcknowledging(false);
   useEffect(() => {
     if (acknowledging && userId) {
-      storeApi.getState().retireGettingStarted(userId);
+      retireGettingStarted(userId);
     }
   }, [acknowledging, userId]);
 
@@ -134,7 +140,7 @@ export function useGettingStarted({
       : null,
     /** Hidden on this device until Replay tips. */
     hide: () => {
-      if (userId) storeApi.getState().hideGettingStarted(userId);
+      if (userId) hideGettingStarted(userId);
     },
   };
 }
