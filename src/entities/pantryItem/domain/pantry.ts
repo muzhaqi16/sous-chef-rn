@@ -6,6 +6,11 @@ export interface Pantry {
   readonly isDefault: boolean;
 }
 
+/** A pantry as its settings show it, with the note kept on it. */
+export interface PantryDetails extends Pantry {
+  readonly description: string | null;
+}
+
 /** What a new pantry starts with; its create mints the id. */
 export interface NewPantry {
   readonly homeId: string;

@@ -12,6 +12,7 @@ import {
   markPantryAsDefaultWrite,
 } from '#features/pantry/offline/localWrites';
 import { useSavePantry } from '#features/pantry/offline/pantryData';
+import type { PantryDetails } from '#entities/pantryItem/domain/pantry';
 
 interface UsePantrySettingsArgs {
   pantryId: string | undefined;
@@ -75,8 +76,18 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
       : { status: 'ok' };
   };
 
+  const details: PantryDetails | null = pantry
+    ? {
+        id: pantry.id,
+        homeId: pantry.homeId,
+        name: pantry.name,
+        isDefault: pantry.isDefault,
+        description: pantry.description,
+      }
+    : null;
+
   return {
-    pantry,
+    pantry: details,
     pantryItemCount: pantry?.stats.totalItems ?? 0,
     loadingPantry,
     setDefault,

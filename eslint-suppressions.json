@@ -1303,11 +1303,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/usePantrySettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/usePendingUses.ts": {
     "sous-chef/store-access": {
       "count": 2
