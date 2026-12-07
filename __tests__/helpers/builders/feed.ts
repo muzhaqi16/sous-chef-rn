@@ -116,9 +116,12 @@ export function subscribeToPokes(client: ApolloClient): () => void {
   };
 }
 
-/** Waits until the device listens for the server's pokes, over its socket. */
-export const listensForPokes = (server: EdgeServer): Promise<void> =>
-  server.receives(FeedPokesDocument);
+/**
+ * Waits until the device listens for the server's pokes over its socket, the
+ * `nth` time it has: each dial subscribes again.
+ */
+export const listensForPokes = (server: EdgeServer, nth = 1): Promise<void> =>
+  server.receives(FeedPokesDocument, nth);
 
 /**
  * Another device changed what the account reaches: once the device listens,
