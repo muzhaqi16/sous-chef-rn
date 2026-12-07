@@ -92,11 +92,6 @@ jest.mock('#screens/NotFoundScreen', () => ({
   NotFoundScreen: () => null,
 }));
 
-// Mock the post-login biometric screen (rendered only in the biometric_setup group)
-jest.mock('#features/auth/screens/PostLoginBiometricScreen', () => ({
-  PostLoginBiometricScreen: () => null,
-}));
-
 // Mock all navigation stacks
 jest.mock('../stacks/AuthStack', () => ({ AuthStack: () => null }));
 jest.mock('../stacks/OnboardingStack', () => ({ OnboardingStack: () => null }));
@@ -104,53 +99,6 @@ jest.mock('../stacks/HomeTabs', () => ({ HomeTabs: () => null }));
 jest.mock('../stacks/BarcodeStack', () => ({ BarcodeStack: () => null }));
 jest.mock('../stacks/NotificationStack', () => ({
   NotificationStack: () => null,
-}));
-
-// Feature-owned screen groups spread into the root config. One mock per
-// feature stands in for every screen in the group, and keeps the real
-// (heavy) screen modules out of this suite. The linking-intent
-// invariant for the screens inside each group is asserted against the real
-// module in the feature's own test — see
-// features/pantry/screens/__tests__/registration.test.ts.
-jest.mock('#features/pantry/screens/registration', () => ({
-  pantryDetailScreens: {},
-}));
-jest.mock('#features/shoppingList/screens/registration', () => ({
-  shoppingListDetailScreens: {},
-}));
-jest.mock('#features/recipes/screens/registration', () => ({
-  recipeDetailScreens: {},
-}));
-jest.mock('#features/mealPlan/screens/registration', () => ({
-  mealPlanDetailScreens: {},
-}));
-jest.mock('#features/profile/screens/registration', () => ({
-  profileScreens: {},
-}));
-jest.mock('#features/home/screens/registration', () => ({
-  homeManagementScreens: {},
-}));
-
-// Mock screen imports — only what RootNavigator.tsx itself still imports
-// directly.
-jest.mock('#features/auth/screens/CodeVerificationScreen', () => ({
-  CodeVerificationScreen: () => null,
-}));
-jest.mock('#features/auth/screens/EmailVerificationDeepLinkScreen', () => ({
-  EmailVerificationDeepLinkScreen: () => null,
-}));
-jest.mock('#features/auth/screens/ResetPasswordScreen', () => ({
-  ResetPasswordScreen: () => null,
-}));
-jest.mock('#features/shoppingList/screens/AcceptInvite', () => ({
-  AcceptInvite: () => null,
-}));
-
-// Mock the feature registry so stacks don't load real screen modules
-jest.mock('#features/registry', () => ({
-  TAB_FEATURES: [],
-  FEATURE_DEEP_LINK_SCREENS: [],
-  FEATURE_REGISTRY: [],
 }));
 
 import { Navigation } from '../RootNavigator';

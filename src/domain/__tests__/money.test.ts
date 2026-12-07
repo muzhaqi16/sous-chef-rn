@@ -5,7 +5,6 @@ import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { DEFAULT_CURRENCY, UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { money } from '#/test-utils/fixtures/money';
 
 describe('resolveCurrency', () => {
   it('prefers the currency the API named for the figure', () => {
@@ -57,8 +56,12 @@ describe('the account currency', () => {
   it('formats an amount in its own currency over any code passed beside it', () => {
     useStore.getState().setPreferredCurrency('JPY');
     const { result } = renderHook(() => useMoney());
-    expect(result.current(money(1234, 'EUR'))).toBe('€1,234.00');
-    expect(result.current(money(1234, 'EUR'), 'GBP')).toBe('€1,234.00');
+    expect(result.current({ amount: 1234, currencyCode: 'EUR' })).toBe(
+      '€1,234.00',
+    );
+    expect(result.current({ amount: 1234, currencyCode: 'EUR' }, 'GBP')).toBe(
+      '€1,234.00',
+    );
   });
 
   it('reads an absent amount as unknown whatever the currency', () => {

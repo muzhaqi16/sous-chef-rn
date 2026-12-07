@@ -1,14 +1,9 @@
 import { renderHook } from '@testing-library/react-native';
+import { useStore } from '#store';
 import { useOfflineAwareError } from '../useOfflineAwareError';
 
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
-
-const mocked = jest.requireMock('#hooks/app/useIsApiUnavailable');
-
 const setNetworkBlocked = (blocked: boolean) =>
-  mocked.useIsApiUnavailable.mockReturnValue(blocked);
+  useStore.setState({ isOnline: true, apiReachable: !blocked });
 
 const failure = new Error('boom');
 

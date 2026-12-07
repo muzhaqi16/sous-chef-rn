@@ -3,13 +3,10 @@ import { ActivityIndicator, View } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { Text } from '#components/atoms/Text';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useStore } from '#store';
 
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
-
-const withheld = jest.mocked(useIsApiUnavailable);
+const reachable = (apiReachable: boolean) =>
+  useStore.setState({ isOnline: true, apiReachable });
 
 const MockSkeleton: React.FC<{ animated?: boolean }> = ({ animated }) => (
   <View testID="skeleton-item">
@@ -18,11 +15,11 @@ const MockSkeleton: React.FC<{ animated?: boolean }> = ({ animated }) => (
 );
 
 describe('PaginationFooter', () => {
-  beforeEach(() => withheld.mockReturnValue(false));
+  beforeEach(() => reachable(true));
 
   describe('with the network withheld', () => {
     it('says why the list stops instead of spinning', () => {
-      withheld.mockReturnValue(true);
+      reachable(false);
       const { getByText, UNSAFE_queryByType } = render(
         <PaginationFooter hasMore={true} itemCount={10} />,
       );
@@ -31,7 +28,7 @@ describe('PaginationFooter', () => {
     });
 
     it('stays silent when there is no further page', () => {
-      withheld.mockReturnValue(true);
+      reachable(false);
       const { toJSON } = render(
         <PaginationFooter hasMore={false} itemCount={10} />,
       );

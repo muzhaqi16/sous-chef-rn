@@ -1,19 +1,12 @@
 import React from 'react';
+import type { ViewInstance } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import type { BarAction } from '#components/molecules/BarActions';
 
 const RECT = { x: 16, y: 60, width: 140, height: 28 };
-
-// The test renderer has no layout to measure; this reports a fixed rect so the
-// wiring is what is under test.
-jest.mock('#hooks/ui/useMeasuredRect', () => ({
-  useMeasuredRect: (onMeasure?: (rect: typeof RECT) => void) => ({
-    ref: { current: null },
-    measure: () => onMeasure?.({ x: 16, y: 60, width: 140, height: 28 }),
-  }),
-}));
+type MeasureCallback = Parameters<ViewInstance['measure']>[0];
 
 const action = (key: string): BarAction => ({
   icon: 'add',
@@ -70,6 +63,12 @@ describe('TabScreenHeader', () => {
   });
 
   it('reports where a switchable title sits, for a spotlight', () => {
+    const frame = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation(callback => {
+        callback(0);
+        return 0;
+      });
     const onMeasure = jest.fn();
     render(
       <TabScreenHeader
@@ -77,11 +76,21 @@ describe('TabScreenHeader', () => {
         switchable={{ onPress: jest.fn(), testID: 'title-switch', onMeasure }}
       />,
     );
+    // The preset's mocked View has no layout: the title row reports RECT.
+    for (const { instance } of screen.UNSAFE_getAllByProps({
+      collapsable: false,
+    })) {
+      if (instance) {
+        (instance as ViewInstance).measure = (callback: MeasureCallback) =>
+          callback(0, 0, RECT.width, RECT.height, RECT.x, RECT.y);
+      }
+    }
 
     const [titleRow] = screen.getByTestId('title-switch').children;
     if (!titleRow || typeof titleRow === 'string') throw new Error('no title');
     fireEvent(titleRow, 'layout');
 
     expect(onMeasure).toHaveBeenCalledWith(RECT);
+    frame.mockRestore();
   });
 });

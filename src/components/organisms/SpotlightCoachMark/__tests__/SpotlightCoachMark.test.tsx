@@ -9,13 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { kitTestIDs } from '#components/testIDs';
 import { requirePlatform } from '#platform/install';
-import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
 import { SpotlightCoachMark, type TargetRect } from '../SpotlightCoachMark';
 import { DEMO_REPEATS } from '../spotlightConstants';
 
-jest.mock('#hooks/animations/useMotionEnabled', () => ({
-  useMotionEnabled: jest.fn(() => true),
-}));
+// The OS "reduce motion" setting, as Reanimated reports it.
+const { useReducedMotion } = jest.requireMock<{
+  useReducedMotion: jest.Mock<boolean, []>;
+}>('react-native-reanimated');
+const reduceMotion = (on: boolean) => useReducedMotion.mockReturnValue(on);
 
 const usePanGestureMock = usePanGesture as unknown as jest.Mock;
 const scheduleOnRNMock = scheduleOnRN as unknown as jest.Mock;
@@ -87,7 +88,7 @@ const layOutOverlay = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   insetsMock.mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 });
-  (useMotionEnabled as jest.Mock).mockReturnValue(true);
+  reduceMotion(false);
 });
 
 describe('SpotlightCoachMark swipe-to-advance gesture', () => {
@@ -318,7 +319,7 @@ describe('A gesture tip shows the gesture', () => {
   });
 
   it('Reduce Motion: the gesture shows without movement', () => {
-    (useMotionEnabled as jest.Mock).mockReturnValue(false);
+    reduceMotion(true);
     renderMark({ demo: 'swipe' });
 
     expect(handStyle()).not.toHaveProperty('animationName');

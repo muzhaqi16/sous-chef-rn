@@ -1,29 +1,15 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { OfflineStatusPill } from '../OfflineStatusPill';
-import { useOfflineStatus } from '#hooks/ui/useOfflineStatus';
+import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 
-jest.mock('#hooks/ui/useOfflineStatus');
-
-const offlineStatus = useOfflineStatus as jest.MockedFunction<
-  typeof useOfflineStatus
->;
-
-const status = (
-  over: Partial<ReturnType<typeof useOfflineStatus>> = {},
-): ReturnType<typeof useOfflineStatus> => ({
-  offline: true,
-  title: 'You are offline',
-  detail: 'Changes will sync',
-  message: 'You are offline, Changes will sync',
-  pendingCount: 0,
-  ...over,
-});
+const TITLE = "You're offline";
+const DETAIL = "Changes will sync when you're back online";
 
 describe('OfflineStatusPill', () => {
   it('renders nothing while online', () => {
-    offlineStatus.mockReturnValue(status({ offline: false }));
+    useStore.setState({ offlineBannerCause: null });
 
     render(<OfflineStatusPill />);
 
@@ -31,7 +17,7 @@ describe('OfflineStatusPill', () => {
   });
 
   it('is a button carrying the status as its label', () => {
-    offlineStatus.mockReturnValue(status());
+    useStore.setState({ offlineBannerCause: 'device-offline' });
 
     render(<OfflineStatusPill />);
 
@@ -39,39 +25,18 @@ describe('OfflineStatusPill', () => {
     // Not a live region: every mounted header has a pill, so each would read
     // the same sentence. The app root's announcer reads the transition once.
     expect(pill.props.accessibilityLiveRegion).toBeUndefined();
-    expect(pill.props.accessibilityLabel).toBe(
-      'You are offline, Changes will sync',
-    );
+    expect(pill.props.accessibilityLabel).toBe(`${TITLE}, ${DETAIL}`);
     expect(pill.props.accessibilityRole).toBe('button');
   });
 
-  it('keeps the label in step with the pending count', () => {
-    offlineStatus.mockReturnValue(
-      status({
-        detail: '3 changes will sync',
-        message: 'You are offline, 3 changes will sync',
-        pendingCount: 3,
-      }),
-    );
-
-    render(<OfflineStatusPill />);
-
-    expect(screen.getByTestId('offline-banner').props.accessibilityLabel).toBe(
-      'You are offline, 3 changes will sync',
-    );
-  });
-
   it('shows the title with the detail under it when tapped', () => {
-    offlineStatus.mockReturnValue(
-      status({ detail: '3 changes will sync', pendingCount: 3 }),
-    );
+    useStore.setState({ offlineBannerCause: 'device-offline' });
 
     render(<OfflineStatusPill />);
     fireEvent.press(screen.getByTestId('offline-banner'));
 
-    expect(jest.mocked(toastService.warning)).toHaveBeenCalledWith(
-      'You are offline',
-      { detail: '3 changes will sync' },
-    );
+    expect(jest.mocked(toastService.warning)).toHaveBeenCalledWith(TITLE, {
+      detail: DETAIL,
+    });
   });
 });

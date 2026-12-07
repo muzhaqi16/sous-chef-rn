@@ -30,11 +30,6 @@
       "count": 1
     }
   },
-  "__tests__/components/molecules/DynamicFormFields.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 5
-    }
-  },
   "__tests__/components/organisms/SortableShoppingList/SortableList.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -258,16 +253,6 @@
       "count": 1
     }
   },
-  "src/components/atoms/__tests__/OfflineTransitionAnnouncer.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/atoms/__tests__/PaginationFooter.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/components/atoms/__tests__/themedTextInputs.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -278,43 +263,8 @@
       "count": 1
     }
   },
-  "src/components/molecules/__tests__/MonthCalendar.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/molecules/__tests__/OfflineStatusPill.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/molecules/__tests__/TabScreenHeader.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/organisms/SpotlightCoachMark/__tests__/SpotlightCoachMark.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/organisms/__tests__/BarcodeMask.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/components/organisms/__tests__/CollaboratorPermissionsBottomSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/components/organisms/__tests__/ItemCard.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/components/templates/ActionTray/__tests__/ActionTray.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
       "count": 1
     }
   },
@@ -333,17 +283,7 @@
       "count": 6
     }
   },
-  "src/domain/__tests__/intakeDraft.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/domain/__tests__/invitationRefusal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/domain/__tests__/money.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
     }
@@ -3168,11 +3108,6 @@
       "count": 3
     }
   },
-  "src/hooks/animations/__tests__/useRowReflow.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/hooks/apollo/useApolloErrorLogger.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -3186,11 +3121,6 @@
   "src/hooks/app/__tests__/useAppStateLifecycle.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/hooks/app/__tests__/useOfflineAwareError.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/hooks/app/__tests__/useOnlineQueueSync.test.ts": {
@@ -3273,11 +3203,6 @@
       "count": 1
     }
   },
-  "src/hooks/settings/__tests__/useBudgetAndPricesEnabled.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/hooks/settings/__tests__/useFeatureFlag.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -3339,16 +3264,6 @@
       "count": 1
     }
   },
-  "src/hooks/ui/__tests__/useStandardBottomSheet.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
-  "src/hooks/ui/__tests__/useTutorialSequence.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/hooks/ui/tutorialSession.ts": {
     "sous-chef/store-access": {
       "count": 4
@@ -3392,11 +3307,6 @@
   "src/native/__tests__/webSocketTransport.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "src/navigation/__tests__/RootNavigator.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 12
     }
   },
   "src/navigation/stacks/HomeTabs.tsx": {

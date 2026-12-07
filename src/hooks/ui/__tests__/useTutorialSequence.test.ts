@@ -31,10 +31,6 @@ jest.mock('#components/providers/OverlayBackdropProvider', () => ({
   useOverlayOpen: () => mockOverlayOpen,
 }));
 
-jest.mock('#hooks/ui/useTutorialResetSignal', () => ({
-  useTutorialResetSignal: () => false,
-}));
-
 const rect: TargetRect = { x: 0, y: 0, width: 10, height: 10 };
 const steps: TutorialStep[] = [
   { featureId: 'step_a', title: 'A', subtitle: 'a', rectKey: 'a' },

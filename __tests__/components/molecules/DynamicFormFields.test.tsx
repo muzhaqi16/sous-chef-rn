@@ -6,27 +6,6 @@ import { useForm } from 'react-hook-form';
 import type { FieldDef } from '../../../src/components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '../../../src/components/molecules/DynamicFormFields';
 
-jest.mock('#features/catalog/ui/autocomplete/ItemAutocompleteField', () => ({
-  ItemAutocompleteField: () => null,
-}));
-jest.mock('#features/catalog/ui/autocomplete/BrandAutocompleteField', () => ({
-  BrandAutocompleteField: () => null,
-}));
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => ({
-  UnitAutocompleteField: () => null,
-}));
-jest.mock(
-  '#features/catalog/ui/autocomplete/CategoryAutocompleteField',
-  () => ({
-    CategoryAutocompleteField: () => null,
-  }),
-);
-jest.mock(
-  '#features/catalog/ui/autocomplete/StorageLocationAutocompleteField',
-  () => ({
-    StorageLocationAutocompleteField: () => null,
-  }),
-);
 jest.mock('../../../src/components/atoms/FormInput', () => ({
   FormInput: (props: { label: string }) => {
     const { Text } = require('react-native');
