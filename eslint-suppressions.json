@@ -334,14 +334,6 @@
       "count": 3
     }
   },
-  "src/features/barcode/components/__tests__/SuggestEditForm.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/barcode/hooks/useBarcodeScanner.ts": {
     "sous-chef/store-access": {
       "count": 1
@@ -350,11 +342,6 @@
   "src/features/barcode/hooks/useSearchResults.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/barcode/screens/__tests__/BarcodeScannerScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/catalog/components/__tests__/BottomSheetAutocompleteInput.test.tsx": {

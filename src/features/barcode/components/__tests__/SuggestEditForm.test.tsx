@@ -1,241 +1,137 @@
-'use no memo';
-
 import React from 'react';
-import { screen, fireEvent } from '@testing-library/react-native';
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
-  renderWithApollo,
-  recordMock,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { SuggestEditForm } from '../SuggestEditForm';
-import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
-import {
-  ItemType,
-  NetWeightKind,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { InFormSheet } from '#/test-utils/inFormSheet';
+import { t } from '#i18n';
+import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
+import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
+import { catalogTestIDs } from '#features/catalog/testIDs';
+import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
+import { SuggestEditForm } from '../SuggestEditForm';
 
-// AddItemForm drags in the whole form stack (react-hook-form, autocompletes,
-// image picker). This suite is about what SuggestEditForm renders *around* it.
-jest.mock('#features/catalog/ui/AddItemForm/AddItemForm', () => ({
-  __esModule: true,
-  default: ({
-    mode,
-    initialData,
-  }: {
-    mode: string;
-    initialData?: { netWeights?: Array<{ value: number; unitName: string }> };
-  }) => {
-    const { Text } = jest.requireActual('react-native');
-    const [weight] = initialData?.netWeights ?? [];
-    return (
-      <>
-        <Text testID="add-item-form">{mode}</Text>
-        <Text testID="prefilled-size">
-          {weight ? `${weight.value} ${weight.unitName}` : 'none'}
-        </Text>
-      </>
-    );
-  },
-}));
+interface Rights {
+  canEdit?: boolean;
+  canSuggest?: boolean;
+}
 
-jest.mock('#hooks/data/useImageUpload', () => ({
-  useImageUpload: () => ({ uploadItemImages: jest.fn(), uploading: false }),
-}));
-
-// Defaults to the common target: a public catalog item this user may propose
-// edits to but not write through.
-const itemData = ({ canEdit = false, canSuggest = true } = {}): MockDataFor<
-  typeof GetItemForEditDocument
-> => ({
+/** A 1 kg item; by default a public one the person may suggest edits to. */
+const milk = ({ canEdit = false, canSuggest = true }: Rights = {}) => ({
   item: {
-    __typename: 'Item',
     id: 'item-1',
     name: 'Whole Milk',
     description: null,
-    type: ItemType.Food,
-    storageState: StorageState.Ambient,
+    type: 'FOOD' as const,
+    storageState: 'AMBIENT' as const,
     tags: [],
     primaryUpc: null,
     shelfLifeDays: null,
     shelfLifeOpenedDays: null,
     netWeight: 1000,
-    netWeightKind: NetWeightKind.Package,
+    netWeightKind: 'PACKAGE' as const,
     baseDimension: null,
     imageUrl: null,
     canEdit,
     canSuggest,
-    displayUnit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'unit-g',
-      name: 'g',
-      symbol: 'g',
-    }),
+    displayUnit: { id: 'unit-g', name: 'g', symbol: 'g' },
     brands: [],
   },
 });
 
-// The pack a barcode lookup reported: a 500 g jar of a 1 kg catalog item.
+const answering = (rights?: Rights) =>
+  new EdgeServer().answers(GetItemForEditDocument, milk(rights));
+
+/** The pack a barcode lookup reported: a 500 g jar of the 1 kg item. */
 const SCANNED_PACK = {
   netWeight: 500,
-  netWeightKind: NetWeightKind.Package,
+  netWeightKind: 'PACKAGE',
   displayUnit: { id: 'unit-g', name: 'g' },
+} as const;
+
+const openEdit = async (server: EdgeServer, scan?: typeof SCANNED_PACK) => {
+  renderOnDevice(
+    <FieldRendererProvider renderers={catalogFieldRenderers}>
+      <InFormSheet>
+        <SuggestEditForm itemId="item-1" scan={scan} onClose={jest.fn()} />
+      </InFormSheet>
+    </FieldRendererProvider>,
+    { link: server.link },
+  );
+  await server.answered(GetItemForEditDocument);
+  await act(async () => undefined);
 };
 
-const renderForm = (operationMocks: MockedResponse[]) =>
-  renderWithApollo(
-    <InFormSheet>
-      <SuggestEditForm itemId="item-1" onClose={jest.fn()} />
-    </InFormSheet>,
-    {
-      operationMocks,
-    },
-  );
+const subtitle = () => screen.getByTestId(catalogTestIDs.addItemFormSubtitle);
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** Whether the form opens on `weight` as the size, on its Inventory page. */
+const opensOnSize = (weight: string) => {
+  fireEvent.press(screen.getByText(t('labels.inventory')));
+  return screen.queryByDisplayValue(weight) !== null;
+};
 
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('SuggestEditForm', () => {
-  it('renders the form once the snapshot loads', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData(),
-    });
-    renderForm([mock]);
-
-    await drainTimers();
-    expect(screen.getByTestId('add-item-form')).toBeOnTheScreen();
-  });
-
-  // Without the snapshot there is nothing to diff against, so a failed load has
-  // to say so rather than sit on a spinner that never resolves.
-  it('offers a retry when the item cannot be loaded', async () => {
-    renderForm([
-      {
-        request: { query: GetItemForEditDocument, variables: { id: 'item-1' } },
-        error: new Error('offline'),
-      },
-    ]);
-
-    await drainTimers();
-    expect(screen.getByText("Couldn't load this item")).toBeOnTheScreen();
-    expect(screen.getByText('Try again')).toBeOnTheScreen();
-    expect(screen.queryByTestId('add-item-form')).not.toBeOnTheScreen();
-  });
-
-  it('recovers when the retry succeeds', async () => {
-    renderForm([
-      {
-        request: { query: GetItemForEditDocument, variables: { id: 'item-1' } },
-        error: new Error('offline'),
-      },
-      {
-        request: { query: GetItemForEditDocument, variables: { id: 'item-1' } },
-        result: { data: itemData() },
-      },
-    ]);
-
-    await drainTimers();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-
-    await drainTimers();
-    expect(screen.getByTestId('add-item-form')).toBeOnTheScreen();
-  });
-
-  it('words the form as a direct edit for the user’s own private item', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData({ canEdit: true, canSuggest: false }),
-    });
-    renderForm([mock]);
-
-    await drainTimers();
-    expect(screen.getByTestId('add-item-form')).toHaveTextContent('directEdit');
-  });
-
-  // An admin holds both rights on a public item; the app uses none of them.
-  it('words a public item as a suggestion, even for an admin', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData({ canEdit: true, canSuggest: true }),
-    });
-    renderForm([mock]);
-
-    await drainTimers();
-    expect(screen.getByTestId('add-item-form')).toHaveTextContent('edit');
-    expect(screen.getByTestId('add-item-form')).not.toHaveTextContent(
+describe('editing a scanned item', () => {
+  it.each<[string, Rights, 'edit' | 'directEdit']>([
+    ['a public item as a suggestion', {}, 'edit'],
+    [
+      "the person's own private item as a direct edit",
+      { canEdit: true, canSuggest: false },
       'directEdit',
+    ],
+    // An admin holds both rights on a public item; the app uses none of them.
+    [
+      'a public item as a suggestion, even for an admin',
+      { canEdit: true, canSuggest: true },
+      'edit',
+    ],
+  ])('words %s', async (_name, rights, mode) => {
+    await openEdit(answering(rights));
+
+    expect(subtitle()).toHaveTextContent(
+      t(`addItemForm.modes.${mode}.subtitle`),
     );
   });
 
-  it('words the form as a suggestion when the user may not', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData({ canEdit: false }),
-    });
-    renderForm([mock]);
+  // A private item the person doesn't own: a form could only be refused on
+  // submit. A cached scan carries no rights, so only this read can tell.
+  it('says the item is read-only when neither write is open', async () => {
+    await openEdit(answering({ canEdit: false, canSuggest: false }));
 
-    await drainTimers();
-    expect(screen.getByTestId('add-item-form')).toHaveTextContent('edit');
+    expect(screen.getByText(t('suggestItemEdit.readOnlyTitle'))).toBeTruthy();
+    expect(screen.queryByTestId(catalogTestIDs.addItemFormSubtitle)).toBeNull();
   });
 
-  // Both paths closed — a PRIVATE item the user doesn't own. Rendering the form
-  // would invite an edit that could only be refused on submit, so the sheet says
-  // so instead. Reachable even though the card hides its edit action for such an
-  // item: a cached scan carries no flags, and only this snapshot is authoritative.
-  // A suggestion from a scan corrects that barcode's pack, so it opens on the
-  // pack the scan showed rather than on the item's own figure.
-  it('opens a suggestion on the scanned pack', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, { data: itemData() });
-    renderWithApollo(
-      <InFormSheet>
-        <SuggestEditForm
-          itemId="item-1"
-          scan={SCANNED_PACK}
-          onClose={jest.fn()}
-        />
-      </InFormSheet>,
-      { operationMocks: [mock] },
+  it('says the item could not be loaded, and opens the form on a retry', async () => {
+    const server = answering().fails(
+      GetItemForEditDocument,
+      new Error('offline'),
+      { times: 1 },
     );
+    await openEdit(server);
 
-    await drainTimers();
-    expect(screen.getByTestId('prefilled-size')).toHaveTextContent('500 g');
+    expect(screen.getByText(t('suggestItemEdit.loadFailedTitle'))).toBeTruthy();
+    expect(screen.queryByTestId(catalogTestIDs.addItemFormSubtitle)).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: t('labels.tryAgain') }));
+    await server.answered(GetItemForEditDocument, 2);
+    await act(async () => undefined);
+
+    expect(subtitle()).toBeTruthy();
   });
 
-  // A direct edit writes the item, so it stays on the item's own figure.
-  it("opens a direct edit on the item's own size", async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData({ canEdit: true, canSuggest: false }),
-    });
-    renderWithApollo(
-      <InFormSheet>
-        <SuggestEditForm
-          itemId="item-1"
-          scan={SCANNED_PACK}
-          onClose={jest.fn()}
-        />
-      </InFormSheet>,
-      { operationMocks: [mock] },
-    );
+  // A suggestion from a scan corrects that barcode's pack; a direct edit writes
+  // the item, so it stays on the item's own figure.
+  it.each<[string, Rights, string]>([
+    ['a suggestion on the scanned pack', {}, '500'],
+    [
+      "a direct edit on the item's own size",
+      { canEdit: true, canSuggest: false },
+      '1000',
+    ],
+  ])('opens %s', async (_name, rights, weight) => {
+    await openEdit(answering(rights), SCANNED_PACK);
 
-    await drainTimers();
-    expect(screen.getByTestId('prefilled-size')).toHaveTextContent('1000 g');
-  });
-
-  it('states the item is read-only when neither write path is open', async () => {
-    const { mock } = recordMock(GetItemForEditDocument, {
-      data: itemData({ canEdit: false, canSuggest: false }),
-    });
-    renderForm([mock]);
-
-    await drainTimers();
-    expect(screen.getByText("This item can't be edited")).toBeOnTheScreen();
-    expect(screen.queryByTestId('add-item-form')).not.toBeOnTheScreen();
+    expect(opensOnSize(weight)).toBe(true);
   });
 });
