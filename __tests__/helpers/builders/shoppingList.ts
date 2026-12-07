@@ -25,6 +25,7 @@ import {
   listLine,
   listOwner,
   ownShoppingList,
+  type ShoppingListNode,
 } from '../fixtures/shoppingListFixtures';
 import { landListSeed } from '../apolloMockProvider';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
@@ -88,6 +89,25 @@ export interface ListRepeatSeed {
   next?: string;
 }
 
+/** A store a list is planned for. */
+export interface ListStoreSeed {
+  id: string;
+  name: string;
+  chain?: { id: string; name: string };
+}
+
+/** The store as the feed holds it on the list. */
+const targetStoreRow = ({
+  id,
+  name,
+  chain,
+}: ListStoreSeed): ShoppingListNode['targetStore'] => ({
+  __typename: 'Store',
+  id,
+  name,
+  chain: chain ? { __typename: 'StoreChain', ...chain } : null,
+});
+
 export interface ShoppingListSeed {
   id: string;
   name?: string;
@@ -105,8 +125,8 @@ export interface ShoppingListSeed {
   budget?: Money;
   /** What its lines cost, as the server sums them. */
   totalCost?: Money;
-  /** The store it is planned for. */
-  store?: { id: string; name: string };
+  /** The store it is planned for, and the chain the store is one of. */
+  store?: ListStoreSeed;
   currency?: string | null;
   tracksPrices?: boolean;
   lines?: readonly ShoppingListLineSeed[];
@@ -266,7 +286,7 @@ export const aShoppingList = ({
       reminderDate: remindsAt ?? null,
       budgetAmount: budget ?? null,
       totalCost: totalCost ?? null,
-      targetStore: store ?? null,
+      targetStore: store ? targetStoreRow(store) : null,
       currency,
       priceTracking: tracksPrices,
       totalItems,
