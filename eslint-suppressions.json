@@ -2133,11 +2133,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/useShoppingListSuggestions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/offline/listRowFeed.ts": {
     "sous-chef/store-access": {
       "count": 2

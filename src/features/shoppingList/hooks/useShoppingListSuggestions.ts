@@ -1,9 +1,7 @@
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import {
-  GetShoppingListSuggestionsDocument,
-  type GetShoppingListSuggestionsQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { GetShoppingListSuggestionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { requirePlatform } from '#platform/install';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -24,10 +22,6 @@ import { SuggestionSurface } from '#graphql/generated/schemaTypes';
  */
 export const SHOPPING_SUGGESTIONS_LIMIT = 20;
 
-export type ShoppingListSuggestionItem = NonNullable<
-  GetShoppingListSuggestionsQuery['shoppingList']
->['suggestions']['popular'][number];
-
 interface UseShoppingListSuggestionsOptions {
   shoppingListId: string | undefined;
   limit?: number;
@@ -42,7 +36,7 @@ export function useShoppingListSuggestions({
   shoppingListId,
   limit = SHOPPING_SUGGESTIONS_LIMIT,
   skip = false,
-}: UseShoppingListSuggestionsOptions): SuggestionsHookResult<ShoppingListSuggestionItem> &
+}: UseShoppingListSuggestionsOptions): SuggestionsHookResult<ListSuggestion> &
   SuggestionActions {
   const skipped = skip || !shoppingListId;
 

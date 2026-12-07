@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { useTranslation } from '#i18n';
-import type { ShoppingListSuggestionItem } from '#features/shoppingList/hooks/useShoppingListSuggestions';
+import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
 import {
   useShoppingListSuggestions,
   SHOPPING_SUGGESTIONS_LIMIT,
@@ -108,7 +108,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
     onItemAdded?.();
   };
 
-  const handleQuickAddSuggestion = (shoppingItem: ShoppingListSuggestionItem) =>
+  const handleQuickAddSuggestion = (shoppingItem: ListSuggestion) =>
     quickAdd({
       itemId: shoppingItem.itemId,
       name: shoppingItem.name,
@@ -116,7 +116,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
       unitId: shoppingItem.defaultUnitId ?? undefined,
     });
 
-  const handleDismissSuggestion = (item: ShoppingListSuggestionItem) => {
+  const handleDismissSuggestion = (item: ListSuggestion) => {
     dismissSuggestion({ itemId: item.itemId, name: item.name });
   };
 
