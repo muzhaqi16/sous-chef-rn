@@ -2403,21 +2403,11 @@
       "count": 1
     }
   },
-  "src/features/recipes/components/IngredientMatchRow.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/recipes/components/RecipeFilterSheet.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/__tests__/IngredientMatchRow.test.tsx": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },
@@ -2450,16 +2440,6 @@
   "src/features/recipes/components/capture/__tests__/useCapturePhotos.test.ts": {
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/recipes/components/modals/IngredientMatchingContext.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/recipes/components/modals/IngredientMatchingSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/recipes/components/modals/SaveRecipeSheet/__tests__/SaveRecipeSheet.test.tsx": {
@@ -2577,11 +2557,6 @@
       "count": 1
     }
   },
-  "src/features/recipes/hooks/__tests__/useRecipeCookingActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/recipes/hooks/__tests__/useRecipeDietaryAlerts.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2678,14 +2653,8 @@
     }
   },
   "src/features/recipes/hooks/useRecipeIngredientMatching.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 6
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 3
     }
   },
   "src/features/recipes/hooks/useRecipeSearch.ts": {
@@ -2796,18 +2765,8 @@
       "count": 1
     }
   },
-  "src/features/recipes/utils/__tests__/cookOutcome.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/recipes/utils/__tests__/pastedIngredients.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/utils/cookOutcome.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },

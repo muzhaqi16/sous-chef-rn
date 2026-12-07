@@ -10,6 +10,20 @@ import type {
   IngredientMatch,
   RecipeIngredient,
 } from '#entities/recipe/domain/recipe';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  holdsPantryItem,
+  useInTrackingUnit,
+  usePantryItems,
+} from '#entities/pantryItem/pantryItemData';
+import {
+  getAvailabilityStatus,
+  matchSummaryOf,
+  type CookSubstitute,
+  type CookUsage,
+  type EditableMatch,
+  type MatchUpdate,
+} from '#features/recipes/domain/cookReview';
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
@@ -30,13 +44,6 @@ import {
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { inTrackingUnit } from '#entities/pantryItem/stock';
-import {
-  PANTRY_ITEM_TABLE,
-  type PantryItemRow,
-} from '#entities/pantryItem/pantryRows.generated';
-import { heldRow } from '#replica/useRow';
-import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   CookDrawInputs,
   CookRecipeInputs,
@@ -121,88 +128,120 @@ export const refusalEndsCook = (
   plannedMeal: PlannedMeal | null | undefined,
 ): boolean => !!plannedMeal && failure.code === MEAL_ALREADY_COOKED;
 
-export type PantryStackOption = PantryItemRow;
-
-/** A stack an answer names, as the pantry's row holds it; null while not held. */
-const heldStack = (
-  stackId: string | null | undefined,
-): PantryStackOption | null =>
-  stackId ? heldRow(PANTRY_ITEM_TABLE, stackId) : null;
-
 type SubstituteOptionData = NonNullable<
   RecipeSubstitutesQuery['recipe']
 >['ingredientsConnection']['edges'][number]['node']['substitutes'][number];
 
-/** A swap the cook can use instead of a missing ingredient. */
-export interface CookSubstitute {
+/** A swap as the answer offers it, each part by the stack it is drawn from. */
+interface OfferedSwap {
   id: string;
-  /** Its parts, worded for the chip. */
   label: string;
-  /** The parts the pantry holds, each drawn from the stack named. */
   parts: {
     key: string;
     text: string;
-    stack: PantryStackOption;
+    stackId: string | null;
     quantity: number;
     unitId: string;
   }[];
 }
 
-export interface EditableMatch {
+/**
+ * A line under review: the server's match, and what the cook made of it. A
+ * choice left null is the default the line's stacks give, as they stand now.
+ */
+interface ReviewLine {
   match: IngredientMatch;
-  /** The recipe's line the match is for, the held row first. */
   ingredient: RecipeIngredient;
-  /** The server's pick, as the pantry's row holds it. */
-  matchedStack: PantryStackOption | null;
-  /** Every stack that could serve the ingredient, the server's pick first. */
-  stackOptions: PantryStackOption[];
-  /** The stack the deduction draws on: the server's pick until the user picks. */
-  selectedStack: PantryStackOption | null;
-  /** Null while the recipe states no amount and the cook has stated none. */
+  selectedStackId: string | null;
   adjustedQuantity: number | null;
   adjustedUnitId: string | null;
-  isIncluded: boolean;
-  /** Swaps for an ingredient the pantry does not cover, parts held first. */
-  substitutes: CookSubstitute[];
-  /** The swap the cook picked; its parts are drawn and the ingredient is not. */
-  selectedSubstitute: CookSubstitute | null;
-  /** `isIncluded` before a swap was picked, restored when it is unpicked. */
-  includedBeforeSubstitute: boolean;
+  included: boolean | null;
+  swaps: OfferedSwap[];
+  selectedSwapId: string | null;
+  includedBeforeSwap: boolean | null;
 }
 
-export type MatchUpdate = Partial<
-  Pick<
-    EditableMatch,
-    | 'adjustedQuantity'
-    | 'isIncluded'
-    | 'selectedStack'
-    | 'selectedSubstitute'
-    | 'includedBeforeSubstitute'
-  >
->;
+/** The stacks a review names: each line's picks and its swaps' parts. */
+const stacksNamed = (review: readonly ReviewLine[]): string[] => [
+  ...new Set(
+    review.flatMap(({ match, swaps }) => [
+      ...(match.matchedStackId === null ? [] : [match.matchedStackId]),
+      ...match.alternativeStackIds,
+      ...swaps.flatMap(swap => swap.parts.flatMap(part => part.stackId ?? [])),
+    ]),
+  ),
+];
 
-export interface MatchSummary {
-  total: number;
-  available: number;
-  partial: number;
-  missing: number;
-  included: number;
-}
+/**
+ * A swap's parts the pantry holds, each on its stack; null with none, since a
+ * swap the pantry holds none of has nothing to draw.
+ */
+const heldSwap = (
+  swap: OfferedSwap,
+  stackOf: (id: string | null) => PantryItem | null,
+): CookSubstitute | null => {
+  const parts = swap.parts.flatMap(({ stackId, ...part }) => {
+    const stack = stackOf(stackId);
+    return stack ? [{ ...part, stack }] : [];
+  });
+  return parts.length === 0 ? null : { id: swap.id, label: swap.label, parts };
+};
 
-type AvailabilityStatus = 'available' | 'partial' | 'missing';
+/** A line as the review shows it, on the stacks the pantry holds now. */
+const editableOf = (
+  line: ReviewLine,
+  stackOf: (id: string | null) => PantryItem | null,
+): EditableMatch => {
+  const { match, ingredient } = line;
+  const matchedStack = stackOf(match.matchedStackId);
+  const status = getAvailabilityStatus({ match, matchedStack });
+  // An empty stack would only fail the deduction; picking another stack
+  // includes the line. One stating no amount has nothing to deduct until the
+  // cook states it.
+  const isIncluded =
+    line.included ??
+    (match.suggestedQuantity !== null &&
+      !ingredient.isOptional &&
+      (status === 'available' || status === 'partial'));
+  const substitutes = line.swaps.flatMap(swap => heldSwap(swap, stackOf) ?? []);
+  return {
+    match,
+    ingredient,
+    matchedStack,
+    stackOptions: matchedStack
+      ? [
+          matchedStack,
+          ...match.alternativeStackIds.flatMap(id => stackOf(id) ?? []),
+        ]
+      : [],
+    selectedStack: stackOf(line.selectedStackId),
+    adjustedQuantity: line.adjustedQuantity,
+    adjustedUnitId: line.adjustedUnitId,
+    isIncluded,
+    substitutes,
+    selectedSubstitute:
+      substitutes.find(swap => swap.id === line.selectedSwapId) ?? null,
+    includedBeforeSubstitute: line.includedBeforeSwap ?? isIncluded,
+  };
+};
 
-/** `missing` is no stack held, or an empty one. */
-export function getAvailabilityStatus({
-  match,
-  matchedStack,
-}: Pick<EditableMatch, 'match' | 'matchedStack'>): AvailabilityStatus {
-  if (!matchedStack) return 'missing';
-  if (match.isAvailable) return 'available';
-  // `availableQuantity` is null when the recipe's unit cannot express the
-  // stack (a loaf against a pound), so what the stack holds decides these two.
-  if (matchedStack.amountLeft.value > 0) return 'partial';
-  return 'missing';
-}
+/** A line with the cook's change: a stack or a swap is kept by its id. */
+const updatedLine = (line: ReviewLine, update: MatchUpdate): ReviewLine => ({
+  ...line,
+  ...(update.adjustedQuantity !== undefined && {
+    adjustedQuantity: update.adjustedQuantity,
+  }),
+  ...(update.isIncluded !== undefined && { included: update.isIncluded }),
+  ...(update.selectedStack !== undefined && {
+    selectedStackId: update.selectedStack?.id ?? null,
+  }),
+  ...(update.selectedSubstitute !== undefined && {
+    selectedSwapId: update.selectedSubstitute?.id ?? null,
+  }),
+  ...(update.includedBeforeSubstitute !== undefined && {
+    includedBeforeSwap: update.includedBeforeSubstitute,
+  }),
+});
 
 /** A cook row as the answer and the page read state it. */
 interface CookedUseRow {
@@ -212,7 +251,10 @@ interface CookedUseRow {
   pantryItem: { id: string; quantity?: number } | null;
 }
 
-const recordedUses = (rows: readonly { node: CookedUseRow }[]) =>
+const recordedUses = (
+  rows: readonly { node: CookedUseRow }[],
+  reviewed: ReadonlyMap<string, number>,
+) =>
   rows.flatMap(({ node }): RecordedUse[] =>
     node.pantryItem
       ? [
@@ -220,11 +262,10 @@ const recordedUses = (rows: readonly { node: CookedUseRow }[]) =>
             pantryItemId: node.pantryItem.id,
             quantityUsed: node.quantityUsed,
             unit: node.usageUnit,
-            // A stack the device does not hold was emptied.
+            // A later page names its stack by key alone: as the review read
+            // it, which is what the device holds until the feed brings the cook.
             stackLeft:
-              node.pantryItem.quantity ??
-              heldStack(node.pantryItem.id)?.quantity ??
-              0,
+              node.pantryItem.quantity ?? reviewed.get(node.pantryItem.id) ?? 0,
           },
         ]
       : [],
@@ -243,8 +284,15 @@ export function useRecipeIngredientMatching(
   const client = useApolloClient();
   // The answers name lines by id: the recipe's own, as its page shows them.
   const { recipe, lines } = useRecipeRead(recipeId);
-  const [editableMatches, setEditableMatches] = useState<EditableMatch[]>([]);
+  const [review, setReview] = useState<ReviewLine[]>([]);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
+  // The stacks the review names, live: what each holds as the cook decides.
+  const stacks = usePantryItems(stacksNamed(review));
+  const toStackUnit = useInTrackingUnit();
+  const stackById = new Map(stacks.map(stack => [stack.id, stack]));
+  const stackOf = (id: string | null): PantryItem | null =>
+    id === null ? null : stackById.get(id) ?? null;
+  const editableMatches = review.map(line => editableOf(line, stackOf));
 
   const [loadMatchesQuery] = useLazyQuery(
     MatchRecipeIngredientsToPantryDocument,
@@ -266,49 +314,39 @@ export function useRecipeIngredientMatching(
   const substitutesRead = useRef(0);
 
   /** A swap at the amount cooked: scaled parts are for the recipe as written. */
-  const toCookSubstitute = (
+  const offeredSwap = (
     option: SubstituteOptionData,
     servingsRatio: number,
-  ): CookSubstitute | null => {
+  ): OfferedSwap => {
     const ratio = option.scaled ? servingsRatio : 1;
-    const parts = option.parts.map(part => ({
-      ...part,
-      quantity: part.quantity * ratio,
-    }));
-    const texts = parts.map(part =>
-      t('recipes.substitutes.part', {
-        amount: formatQuantityWithUnit(part.quantity, part.unit),
-        name: part.item.name,
-      }),
-    );
-    const held = parts.flatMap((part, index) => {
-      const stack = heldStack(part.pantryItem?.id);
-      return stack
-        ? [
-            {
-              key: part.item.id,
-              text: texts[index] ?? part.item.name,
-              stack,
-              quantity: part.quantity,
-              unitId: part.unit.id,
-            },
-          ]
-        : [];
+    const parts = option.parts.map(part => {
+      const quantity = part.quantity * ratio;
+      return {
+        key: part.item.id,
+        text: t('recipes.substitutes.part', {
+          amount: formatQuantityWithUnit(quantity, part.unit),
+          name: part.item.name,
+        }),
+        stackId: part.pantryItem?.id ?? null,
+        quantity,
+        unitId: part.unit.id,
+      };
     });
-    // A swap the pantry holds none of has nothing to draw.
-    if (held.length === 0) return null;
     return {
       id: option.substitute.id,
-      label: texts.join(', '),
-      parts: held,
+      label: parts.map(part => part.text).join(', '),
+      parts,
     };
   };
 
   /**
-   * Offers swaps on the rows the pantry does not cover, once the review is
-   * open: a failed read leaves the rows as they are.
+   * Offers swaps on the rows the server says the pantry does not cover, once
+   * the review is open: a failed read leaves the rows as they are.
    */
-  const loadSubstitutes = async (uncovered: Set<string>, servings: number) => {
+  const loadSubstitutes = async (
+    uncovered: ReadonlySet<string>,
+    servings: number,
+  ) => {
     substitutesRead.current += 1;
     const read = substitutesRead.current;
     if (!recipeId || !homeId || !pantryId || uncovered.size === 0) return;
@@ -332,19 +370,19 @@ export function useRecipeIngredientMatching(
     // As the cook scales every amount: servings / Recipe.servings.
     const written = recipe?.servings ?? 0;
     const ratio = written > 0 ? servings / written : 1;
-    const swaps = new Map<string, CookSubstitute[]>();
+    const swaps = new Map<string, OfferedSwap[]>();
     for (const { node } of answered.ingredientsConnection.edges) {
-      if (!uncovered.has(node.id)) continue;
-      const options = node.substitutes.flatMap(
-        option => toCookSubstitute(option, ratio) ?? [],
+      if (!uncovered.has(node.id) || node.substitutes.length === 0) continue;
+      swaps.set(
+        node.id,
+        node.substitutes.map(option => offeredSwap(option, ratio)),
       );
-      if (options.length > 0) swaps.set(node.id, options);
     }
     if (swaps.size === 0) return;
-    setEditableMatches(prev =>
-      prev.map(em => {
-        const options = swaps.get(em.ingredient.id);
-        return options ? { ...em, substitutes: options } : em;
+    setReview(prev =>
+      prev.map(line => {
+        const offered = swaps.get(line.ingredient.id);
+        return offered ? { ...line, swaps: offered } : line;
       }),
     );
   };
@@ -367,6 +405,7 @@ export function useRecipeIngredientMatching(
   const remainingUses = async (
     cookingLogId: string,
     after: string | null | undefined,
+    reviewed: ReadonlyMap<string, number>,
   ): Promise<RecordedUse[] | null> => {
     if (!recipeId) return null;
     const uses: RecordedUse[] = [];
@@ -386,7 +425,7 @@ export function useRecipeIngredientMatching(
       const [edge] = result?.data?.recipeCookingLogs.edges ?? [];
       if (edge?.node.id !== cookingLogId) return null;
       const connection = edge.node.pantryItemsUsedConnection;
-      uses.push(...recordedUses(connection.edges));
+      uses.push(...recordedUses(connection.edges, reviewed));
       cursor = connection.pageInfo.hasNextPage
         ? connection.pageInfo.endCursor
         : null;
@@ -425,61 +464,46 @@ export function useRecipeIngredientMatching(
     if (matches.length === 0) return 'empty';
 
     const lineOf = new Map(lines.map(line => [line.id, line]));
-    const editable: EditableMatch[] = matches
-      .map((match): EditableMatch | null => {
-        // A line the page does not show (an edit the server has not taken
-        // yet) is surfaced, not drawn from.
-        const ingredient = lineOf.get(match.ingredientId);
-        if (!ingredient) {
-          logger.warn(
-            '[useRecipeIngredientMatching] a match names a line the recipe does not show; dropping it',
-            { recipeId, ingredientId: match.ingredientId },
-          );
-          return null;
-        }
-        const matchedStack = heldStack(match.matchedStackId);
-        const status = getAvailabilityStatus({ match, matchedStack });
-        // An empty stack would only fail the deduction; picking another
-        // stack includes the line. One stating no amount has nothing to
-        // deduct until the cook states it.
-        const isIncluded =
-          match.suggestedQuantity !== null &&
-          !ingredient.isOptional &&
-          (status === 'available' || status === 'partial');
-        return {
+    const reviewed = matches.flatMap((match): ReviewLine[] => {
+      // A line the page does not show (an edit the server has not taken yet)
+      // is surfaced, not drawn from.
+      const ingredient = lineOf.get(match.ingredientId);
+      if (!ingredient) {
+        logger.warn(
+          '[useRecipeIngredientMatching] a match names a line the recipe does not show; dropping it',
+          { recipeId, ingredientId: match.ingredientId },
+        );
+        return [];
+      }
+      return [
+        {
           match,
           ingredient,
-          matchedStack,
-          stackOptions: matchedStack
-            ? [
-                matchedStack,
-                ...match.alternativeStackIds.flatMap(
-                  stackId => heldStack(stackId) ?? [],
-                ),
-              ]
-            : [],
-          selectedStack: matchedStack,
+          selectedStackId: match.matchedStackId,
           adjustedQuantity: match.suggestedQuantity,
           adjustedUnitId:
             match.suggestedUnit?.id ?? ingredient.unit?.id ?? null,
-          isIncluded,
-          substitutes: [],
-          selectedSubstitute: null,
-          includedBeforeSubstitute: isIncluded,
-        };
-      })
-      .filter((m): m is EditableMatch => m !== null);
+          included: null,
+          swaps: [],
+          selectedSwapId: null,
+          includedBeforeSwap: null,
+        },
+      ];
+    });
 
-    setEditableMatches(editable);
+    setReview(reviewed);
     setIsSheetVisible(true);
     void loadSubstitutes(
       new Set(
-        editable
-          .filter(em => {
-            const status = getAvailabilityStatus(em);
-            return status === 'missing' || status === 'partial';
-          })
-          .map(em => em.ingredient.id),
+        reviewed
+          .filter(
+            // As the line reads: a stack the device does not hold is missing.
+            ({ match }) =>
+              !match.isAvailable ||
+              match.matchedStackId === null ||
+              !holdsPantryItem(match.matchedStackId),
+          )
+          .map(({ ingredient }) => ingredient.id),
       ),
       servings,
     );
@@ -487,34 +511,11 @@ export function useRecipeIngredientMatching(
   };
 
   const updateMatch = (index: number, updates: MatchUpdate) => {
-    setEditableMatches(prev => {
-      const next = [...prev];
-      const existing = next[index];
-      if (!existing) return prev;
-      next[index] = { ...existing, ...updates };
-      return next;
-    });
-  };
-
-  let available = 0;
-  let partial = 0;
-  let missing = 0;
-  let included = 0;
-
-  for (const em of editableMatches) {
-    const status = getAvailabilityStatus(em);
-    if (status === 'available') available++;
-    else if (status === 'partial') partial++;
-    else missing++;
-    if (em.isIncluded) included++;
-  }
-
-  const matchSummary: MatchSummary = {
-    total: editableMatches.length,
-    available,
-    partial,
-    missing,
-    included,
+    setReview(prev =>
+      prev.map((line, at) =>
+        at === index ? updatedLine(line, updates) : line,
+      ),
+    );
   };
 
   const confirmConsumption = async (cook?: CookEntry) => {
@@ -522,26 +523,16 @@ export function useRecipeIngredientMatching(
 
     // Each entry keeps its stack's name and unit: a skip reports it by them.
     // Its ask in the stack's own unit is what the device can draw at once.
-    const entry = (
-      stack: PantryStackOption,
-      usage: CookDraw['usage'],
-    ): CookDraw => {
-      const quantity = flexibleQuantityValue(usage.actualQuantity);
-      return {
-        stackName: stack.itemName,
-        stackUnitId: stack.unit.id,
-        usage,
-        inStackUnit:
-          quantity === null
-            ? null
-            : inTrackingUnit(
-                client.cache,
-                stack.id,
-                quantity,
-                usage.actualUnitId,
-              ),
-      };
-    };
+    const entry = (stack: PantryItem, usage: CookUsage): CookDraw => ({
+      stackName: stack.name,
+      stackUnitId: stack.unit.id,
+      usage,
+      inStackUnit: toStackUnit(
+        stack.id,
+        usage.actualQuantity,
+        usage.actualUnitId,
+      ),
+    });
     const entries: CookDraw[] = editableMatches.flatMap(em => {
       const swap = em.selectedSubstitute;
       if (swap) {
@@ -587,19 +578,21 @@ export function useRecipeIngredientMatching(
     if (cooking.current) return;
     cooking.current = true;
     // What the device can prove moves at once, as a use does; the rest waits.
-    const draws: CookDrawInputs[] = entries.flatMap(
-      ({ usage, inStackUnit }) => {
-        const amount = flexibleQuantityValue(usage.actualQuantity);
-        return usage.pantryItemId && amount !== null
-          ? [
-              {
-                pantryItemId: usage.pantryItemId,
-                delta: inStackUnit === null ? null : -inStackUnit,
-                stated: { amount, unitId: usage.actualUnitId },
-              },
-            ]
-          : [];
-      },
+    const draws = entries.map(
+      ({ usage, inStackUnit }): CookDrawInputs => ({
+        pantryItemId: usage.pantryItemId,
+        delta: inStackUnit === null ? null : -inStackUnit,
+        stated: { amount: usage.actualQuantity, unitId: usage.actualUnitId },
+      }),
+    );
+    // What each drawn stack held as the cook confirmed.
+    const reviewed = new Map(
+      editableMatches.flatMap(({ selectedStack, selectedSubstitute }) =>
+        [
+          ...(selectedStack ? [selectedStack] : []),
+          ...(selectedSubstitute?.parts.map(part => part.stack) ?? []),
+        ].map((stack): [string, number] => [stack.id, stack.quantity]),
+      ),
     );
     const cookingLogId = generateEntityId();
     const variables = {
@@ -637,13 +630,13 @@ export function useRecipeIngredientMatching(
     if (settled.failure) {
       if (refusalEndsCook(settled.failure, plannedMeal)) {
         setIsSheetVisible(false);
-        setEditableMatches([]);
+        setReview([]);
       }
       return;
     }
     emitTutorialEvent('recipe.cooked');
     setIsSheetVisible(false);
-    setEditableMatches([]);
+    setReview([]);
 
     // Queued, nothing is deducted yet: the server has not taken it.
     if (settled.status === 'queued') {
@@ -663,12 +656,12 @@ export function useRecipeIngredientMatching(
     // swap's parts are entries of one.
     const page = data?.cookingLog.pantryItemsUsedConnection;
     const rest = page?.pageInfo.hasNextPage
-      ? await remainingUses(cookingLogId, page.pageInfo.endCursor)
+      ? await remainingUses(cookingLogId, page.pageInfo.endCursor, reviewed)
       : [];
     const outcome = cookOutcome(
       entries,
       data?.skippedIngredients ?? [],
-      [...recordedUses(page?.edges ?? []), ...(rest ?? [])],
+      [...recordedUses(page?.edges ?? [], reviewed), ...(rest ?? [])],
       { complete: !!page && rest !== null },
     );
     const failed = outcome.undeducted.size;
@@ -729,7 +722,7 @@ export function useRecipeIngredientMatching(
     loadMatches,
     editableMatches,
     updateMatch,
-    matchSummary,
+    matchSummary: matchSummaryOf(editableMatches),
     confirmConsumption,
     confirmLoading: reviewedCook.sending,
     isSheetVisible,

@@ -6,7 +6,7 @@ import { IngredientMatchingSheet } from '#features/recipes/components/modals/Ing
 import type {
   EditableMatch,
   MatchSummary,
-} from '#features/recipes/hooks/useRecipeIngredientMatching';
+} from '#features/recipes/domain/cookReview';
 
 /** A line the pantry has nothing for, kept in the cook. */
 const lineMatch = (id: string, name: string): EditableMatch => ({

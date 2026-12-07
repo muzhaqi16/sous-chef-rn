@@ -22,7 +22,7 @@ import type {
   EditableMatch,
   MatchSummary,
   MatchUpdate,
-} from '#features/recipes/hooks/useRecipeIngredientMatching';
+} from '#features/recipes/domain/cookReview';
 import { Text } from '#components/atoms/Text';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 

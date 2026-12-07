@@ -1,12 +1,11 @@
-import type { IngredientUsageInput } from '#graphql/generated/schemaTypes';
+import type { CookUsage } from '#features/recipes/domain/cookReview';
 import type { UnitLabelSource } from '#utils/formatQuantity';
-import { flexibleQuantityValue } from '#domain/stockAmount';
 
 /** One entry a reviewed cook sends, under the stack it draws on. */
 export interface CookDraw {
   stackName: string;
   stackUnitId: string;
-  usage: IngredientUsageInput;
+  usage: CookUsage;
   /** The ask in the stack's tracking unit, where the device can say. */
   inStackUnit: number | null;
 }
@@ -46,9 +45,7 @@ const TOLERANCE = 1e-6;
 /** A draw's ask in the unit its stack recorded, or null where the device cannot say. */
 function askIn(draw: CookDraw, unitId: string | undefined): number | null {
   if (unitId === undefined) return null;
-  if (draw.usage.actualUnitId === unitId) {
-    return flexibleQuantityValue(draw.usage.actualQuantity);
-  }
+  if (draw.usage.actualUnitId === unitId) return draw.usage.actualQuantity;
   if (draw.stackUnitId === unitId) return draw.inStackUnit;
   return null;
 }
@@ -89,7 +86,7 @@ export function cookOutcome(
   const byStack = new Map<string, CookDraw[]>();
   draws.forEach((draw, position) => {
     const stackId = draw.usage.pantryItemId;
-    if (claimed.has(position) || !stackId) return;
+    if (claimed.has(position)) return;
     byStack.set(stackId, [...(byStack.get(stackId) ?? []), draw]);
   });
 

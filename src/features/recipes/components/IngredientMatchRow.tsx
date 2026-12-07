@@ -8,9 +8,9 @@ import { ThemedTextInput } from '#components/atoms/themedComponents';
 import {
   type EditableMatch,
   type MatchUpdate,
-  type PantryStackOption,
   getAvailabilityStatus,
-} from '#features/recipes/hooks/useRecipeIngredientMatching';
+} from '#features/recipes/domain/cookReview';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { Badge, type BadgeVariant } from '#components/atoms/Badge';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -44,7 +44,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
   onUpdate,
 }) => {
   const { t } = useTranslation();
-  const stackAmount = (stack: PantryStackOption) =>
+  const stackAmount = (stack: PantryItem) =>
     formatAmountLeft(stack, readingSystem);
   const {
     match,
@@ -146,7 +146,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
             >
               {t('ingredientMatch.substitutePart', {
                 part: part.text,
-                name: part.stack.itemName,
+                name: part.stack.name,
                 amount: stackAmount(part.stack),
               })}
             </Text>
@@ -156,7 +156,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
             options={stackOptions.map(stack => ({
               key: stack.id,
               label: t('labels.nameWithDetail', {
-                name: stack.itemName,
+                name: stack.name,
                 detail: stackAmount(stack),
               }),
             }))}
@@ -173,7 +173,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
           !!selectedStack && (
             <Text role="caption" tone="secondary" numberOfLines={1}>
               {t('ingredientMatch.matchedPantryItem', {
-                name: selectedStack.itemName,
+                name: selectedStack.name,
                 amount: stackAmount(selectedStack),
               })}
             </Text>
