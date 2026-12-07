@@ -1,14 +1,17 @@
+import { useRef } from 'react';
+import type { ShoppingListLine } from '#entities/shoppingList/domain/listLine';
+import { useRemoveListLines } from '#features/shoppingList/offline/listWrites';
 import { requirePlatform } from '#platform/install';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
-import { useClearShoppingListItems } from './mutations/useClearShoppingListItems';
-import type { ShoppingListItemNode } from './usePaginatedShoppingItems';
 import { t } from '#i18n';
+
+type Lines = readonly Pick<ShoppingListLine, 'id'>[];
 
 interface UseShoppingListActionsOptions {
   currentListId: string | undefined;
-  unpurchasedItems: ShoppingListItemNode[];
-  purchasedItems: ShoppingListItemNode[];
+  unpurchasedItems: Lines;
+  purchasedItems: Lines;
   toggleItem: (itemId: string) => Promise<unknown>;
   removeItem: (itemId: string) => Promise<boolean>;
 }
@@ -50,13 +53,10 @@ async function executeDeleteItem(
   }
 }
 
-async function executeClearItems(
-  clearItems: (purchased: boolean) => Promise<void>,
-  purchased: boolean,
-): Promise<void> {
+async function executeClearItems(clear: () => Promise<boolean>): Promise<void> {
   try {
     requirePlatform('haptics').warning();
-    await clearItems(purchased);
+    await clear();
   } catch {
     toastService.error(t('shoppingListScreens.failedToClear'));
   }
@@ -83,21 +83,23 @@ export function useShoppingListActions({
     await executeDeleteItem(removeItem, itemId);
   };
 
-  const { clearItems } = useClearShoppingListItems({
-    listId: currentListId,
-    unpurchasedItems,
-    purchasedItems,
-  });
-
-  const handleClearAllPurchased = async () => {
-    if (purchasedItems.length === 0) return;
-    await executeClearItems(clearItems, true);
+  const { removeLines } = useRemoveListLines();
+  // A second tap before the first clear renders would send it again.
+  const clearing = useRef(false);
+  const clear = async (lines: Lines) => {
+    if (!currentListId || lines.length === 0 || clearing.current) return;
+    clearing.current = true;
+    await executeClearItems(() =>
+      removeLines(
+        currentListId,
+        lines.map(line => line.id),
+      ),
+    );
+    clearing.current = false;
   };
 
-  const handleClearAllShopping = async () => {
-    if (unpurchasedItems.length === 0) return;
-    await executeClearItems(clearItems, false);
-  };
+  const handleClearAllPurchased = () => clear(purchasedItems);
+  const handleClearAllShopping = () => clear(unpurchasedItems);
 
   return {
     handleTogglePurchase,

@@ -39,6 +39,8 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import {
+  bulkRemoveItemsFromShoppingListWrite,
+  removeItemFromShoppingListWrite,
   updateShoppingListItemWrite,
   updateShoppingListWrite,
 } from './localWrites';
@@ -203,6 +205,39 @@ export function useEditListLine() {
           },
         },
       })),
+  };
+}
+
+/**
+ * Taking lines off a list. They leave it at once; a refusal puts them back and
+ * says why. Unlocked: the server ignores a line already gone, so a replay is
+ * safe. Each resolves whether the removal stands.
+ */
+export function useRemoveListLines() {
+  const { t } = useTranslation();
+  const removeOne = useLocalWrite(removeItemFromShoppingListWrite, {
+    fallback: t('errors.deleteItemFailed'),
+    removal: true,
+  });
+  const removeMany = useLocalWrite(bulkRemoveItemsFromShoppingListWrite, {
+    fallback: t('shoppingListScreens.failedToClear'),
+  });
+
+  return {
+    removeLine: async (listId: string, lineId: string) =>
+      stands(
+        (await removeOne.send({ input: { id: lineId } }, { listId })).status,
+      ),
+    /** The lines named, never a filter: a replay removes none added since. */
+    removeLines: async (listId: string, lineIds: readonly string[]) =>
+      stands(
+        (
+          await removeMany.send(
+            { input: { shoppingListId: listId, ids: [...lineIds] } },
+            { listId },
+          )
+        ).status,
+      ),
   };
 }
 

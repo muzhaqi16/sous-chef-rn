@@ -13,16 +13,22 @@ import {
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import {
+  BulkRemoveItemsFromShoppingListDocument,
+  RemoveItemFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#utils/formatters/number';
-import { useEditList, usePurchaseListLine } from '../listWrites';
+import {
+  useEditList,
+  usePurchaseListLine,
+  useRemoveListLines,
+} from '../listWrites';
 import { useRowList } from '../useRowListReads';
 
 type Write = ReturnType<typeof usePurchaseListLine>;
@@ -529,5 +535,155 @@ describe("a list's settings", () => {
     expect(stands).toBe(false);
     expect(listSent(server)).toEqual([]);
     expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('removing lines', () => {
+  /** Milk and eggs to buy, and oats bought. */
+  const stocked = groceries({
+    lines: [
+      aListLine({ id: 'line-1', name: 'Milk' }),
+      aListLine({ id: 'line-2', name: 'Eggs' }),
+      aListLine({ id: 'line-9', name: 'Oats', bought: true }),
+    ],
+  });
+
+  /** The lines the list shows, to buy then bought, and the removals. */
+  const onLines = (server: EdgeServer) =>
+    renderHookOnDevice(
+      () => {
+        const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+        return {
+          shown: [...state.unpurchased.items, ...state.purchased.items].map(
+            line => line.id,
+          ),
+          write: useRemoveListLines(),
+        };
+      },
+      { seed: [stocked], link: server.link },
+    ).result;
+
+  it('takes a line off the list at once, sending its id', async () => {
+    const server = new EdgeServer();
+    const lines = onLines(server);
+
+    act(() => {
+      void lines.current.write.removeLine('list-1', 'line-1');
+    });
+    await server.receives(RemoveItemFromShoppingListDocument);
+
+    expect(server.requestsFor(RemoveItemFromShoppingListDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'line-1' }) },
+    ]);
+    expect(lines.current.shown).toEqual(['line-2', 'line-9']);
+  });
+
+  it.each([
+    [
+      'queued while the server is out of reach',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: null,
+        }),
+    ],
+    [
+      'the server no longer holds',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: {
+            __typename: 'NotFoundError',
+            code: ErrorCode.NotFound,
+            message: 'Shopping list item not found',
+          },
+        }),
+    ],
+    [
+      'another removal got to first',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: {
+            __typename: 'RemoveItemFromShoppingListPayload',
+            shoppingListItem: null,
+            shoppingList: null,
+          },
+        }),
+    ],
+  ])('keeps a removal %s, and says nothing', async (_, answer) => {
+    const lines = onLines(answer(new EdgeServer()));
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLine('list-1', 'line-1');
+    });
+
+    expect(stands).toBe(true);
+    expect(lines.current.shown).toEqual(['line-2', 'line-9']);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('puts a refused line back, and says so once', async () => {
+    const lines = onLines(
+      new EdgeServer().answers(RemoveItemFromShoppingListDocument, {
+        removeItemFromShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'You cannot change this list',
+        },
+      }),
+    );
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLine('list-1', 'line-1');
+    });
+
+    expect(stands).toBe(false);
+    expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+  });
+
+  // A replay removes only these, never a line another member added since.
+  it('takes the lines named off the list at once, sending exactly those', async () => {
+    const server = new EdgeServer();
+    const lines = onLines(server);
+
+    act(() => {
+      void lines.current.write.removeLines('list-1', ['line-1', 'line-9']);
+    });
+    await server.receives(BulkRemoveItemsFromShoppingListDocument);
+
+    expect(server.requestsFor(BulkRemoveItemsFromShoppingListDocument)).toEqual(
+      [
+        {
+          input: expect.objectContaining({
+            shoppingListId: 'list-1',
+            ids: ['line-1', 'line-9'],
+          }),
+        },
+      ],
+    );
+    expect(lines.current.shown).toEqual(['line-2']);
+  });
+
+  it('puts refused lines back, and says so once', async () => {
+    const lines = onLines(
+      new EdgeServer().answers(BulkRemoveItemsFromShoppingListDocument, {
+        bulkRemoveItemsFromShoppingList: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'nope',
+          issues: [{ path: 'ids' }],
+        },
+      }),
+    );
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLines('list-1', ['line-1']);
+    });
+
+    expect(stands).toBe(false);
+    expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
   });
 });

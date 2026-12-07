@@ -1,12 +1,4 @@
-/**
- * Local-first: the row is hidden and the list's counts moved until the server
- * answers. The replay is idempotent by item id.
- */
-
-import type { RemoveRowsInputs } from '#entities/shoppingList/localWrites';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { useTranslation } from '#i18n';
-import { removeItemFromShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { useRemoveListLines } from '#features/shoppingList/offline/listWrites';
 
 interface UseRemoveShoppingItemOptions {
   listId: string | null | undefined;
@@ -20,20 +12,10 @@ interface UseRemoveShoppingItemReturn {
 export function useRemoveShoppingItem({
   listId,
 }: UseRemoveShoppingItemOptions): UseRemoveShoppingItemReturn {
-  const { t } = useTranslation();
+  const { removeLine } = useRemoveListLines();
 
-  const remove = useLocalWrite(removeItemFromShoppingListWrite, {
-    fallback: t('errors.deleteItemFailed'),
-    removal: true,
-  });
-
-  const removeItem = async (itemId: string): Promise<boolean> => {
-    if (!listId) return false;
-
-    const inputs: RemoveRowsInputs = { listId };
-    const settled = await remove.send({ input: { id: itemId } }, inputs);
-    return settled.status !== 'failed';
-  };
+  const removeItem = async (itemId: string): Promise<boolean> =>
+    listId ? removeLine(listId, itemId) : false;
 
   return { removeItem };
 }

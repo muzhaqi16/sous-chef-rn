@@ -4218,14 +4218,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/__tests__/useShoppingListActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/__tests__/useShoppingListDetails.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -4309,29 +4301,9 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/mutations/__tests__/useClearShoppingListItems.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/__tests__/useRemoveShoppingItem.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useClearShoppingListItems.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useRemoveShoppingItem.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/hooks/useAddShoppingRows.ts": {
@@ -4365,11 +4337,6 @@
   "src/features/shoppingList/hooks/useItemPurchaseHistory.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useJoinShoppingListByShareCode.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/hooks/useListCostToGo.ts": {
@@ -4435,11 +4402,6 @@
   "src/features/shoppingList/hooks/usePurchaseAmountModal.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useShoppingListActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/shoppingList/hooks/useShoppingListDetails.ts": {

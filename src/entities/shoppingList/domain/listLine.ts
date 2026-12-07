@@ -1,3 +1,8 @@
+/** A line on a list, as the list shows it. */
+export interface ShoppingListLine {
+  readonly id: string;
+}
+
 /** The planned meal and recipe line a line was added for. */
 export interface PlannedSource {
   readonly mealPlanId: string;
