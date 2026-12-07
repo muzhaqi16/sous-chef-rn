@@ -3,28 +3,28 @@ import { useTranslation } from '#i18n';
 import {
   usePantryItemSuggestions,
   PANTRY_SUGGESTIONS_LIMIT,
-  type PantryItemSuggestion,
 } from '#features/pantry/hooks/usePantryItemSuggestions';
+import type { PantryItemSuggestion } from '#features/pantry/domain/suggestions';
 import { useAddToPantry } from '#features/pantry/hooks/mutations/useAddToPantry';
 import { toastService } from '#services/toastService';
-import {
-  PantrySuggestionSource,
-  SuggestionSurface,
-  type ItemSuggestion,
-} from '#graphql/generated/schemaTypes';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import { AddItemSheet } from '#features/catalog/ui/AddItemSheet/AddItemSheet';
 import { useDeferredSheetFetch } from '#features/catalog/ui/AddItemSheet/useDeferredSheetFetch';
+import type { AddItemSheetProps } from '#features/catalog/ui/AddItemSheet/types';
 import { pantrySheetConfig } from '#features/pantry/components/modals/AddToPantrySheet/pantrySheetConfig';
 import { AddDetailsSheet } from './AddDetailsSheet';
 
 /** The stack a low-stock or expiring row names; an Add Again row's is removed. */
 const heldStackOf = (row: PantryItemSuggestion) =>
-  row.source === PantrySuggestionSource.LowStock ||
-  row.source === PantrySuggestionSource.ExpiringSoon
+  row.source === 'LOW_STOCK' || row.source === 'EXPIRING_SOON'
     ? row.pantryItemId
     : null;
+
+/** An item the catalog search suggests, as the sheet hands it over. */
+type SearchSuggestion = Parameters<
+  AddItemSheetProps<PantryItemSuggestion>['onQuickAddSearchSuggestion']
+>[0];
 
 interface AddToPantrySheetProps {
   visible: boolean;
@@ -72,9 +72,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   });
 
   // Dismiss a junk/unwanted suggestion from the PANTRY surface.
-  const { dismissSuggestion } = useSuggestionDismissal(
-    SuggestionSurface.Pantry,
-  );
+  const { dismissSuggestion } = useSuggestionDismissal('PANTRY');
 
   // Storage locations read on-demand from cache (no active watcher)
   const [storageLocations, setStorageLocations] = useState<
@@ -115,7 +113,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
 
   // Quick add from an autocomplete search suggestion. On a duplicate the row is
   // restocked by 1 instead.
-  const handleQuickAddSearchSuggestion = async (item: ItemSuggestion) => {
+  const handleQuickAddSearchSuggestion = async (item: SearchSuggestion) => {
     if (!pantryId || pendingItemIds.current.has(item.id)) return;
     pendingItemIds.current.add(item.id);
     // Off the suggestion lists at once; a refusal puts back exactly this.

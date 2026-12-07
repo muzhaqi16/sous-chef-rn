@@ -23,6 +23,7 @@ import type {
 } from '#features/catalog/types';
 import { visibleInAlert, visibleInCatalog } from '#domain/visibleSuggestions';
 import { SuggestionSurface } from '#graphql/generated/schemaTypes';
+import type { PantryItemSuggestion } from '#features/pantry/domain/suggestions';
 
 /**
  * Per-section limit. The sheet shows a small preview of each section that drills
@@ -34,7 +35,6 @@ type Sections = NonNullable<
   GetPantryItemSuggestionsQuery['pantry']
 >['suggestions'];
 type SuggestionRow = Sections['popular'][number];
-type PantryItemSuggestion = SuggestionRow & { subtitle: string | null };
 
 /** How much a low-stock stack holds, when the row can name its unit. */
 const amountLeft = (row: Sections['lowStock'][number], t: Translate) => {
@@ -87,8 +87,14 @@ export function usePantryItemSuggestions({
     row: SuggestionRow,
     subtitle: string | null = null,
   ): PantryItemSuggestion => ({
-    ...row,
+    id: row.id,
+    itemId: row.itemId,
+    name: row.name,
+    source: row.source,
+    category: row.category,
     imageUrl: resolveImageUrl(row),
+    defaultUnitId: row.defaultUnitId,
+    pantryItemId: row.pantryItemId,
     subtitle,
   });
 
@@ -174,5 +180,3 @@ export function usePantryItemSuggestions({
     },
   };
 }
-
-export type { PantryItemSuggestion };
