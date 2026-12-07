@@ -1,13 +1,11 @@
 import { useMutation } from '@apollo/client/react';
-import {
-  CreateOutcome,
-  type CreateUserReportInput,
-} from '#graphql/generated/schemaTypes';
+import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isNetworkError } from '#utils/isNetworkError';
 import { useTranslation } from '#i18n';
+import type { Report } from '#features/profile/domain/report';
 import { CreateUserReportDocument } from './useReportContent.generated';
 
 /** What became of a report. `body` is localized copy for the form to show. */
@@ -23,11 +21,9 @@ export function useReportContent() {
   const { t } = useTranslation();
   const [createReport] = useMutation(CreateUserReportDocument);
 
-  const reportContent = async (
-    input: CreateUserReportInput,
-  ): Promise<ReportOutcome> => {
+  const reportContent = async (report: Report): Promise<ReportOutcome> => {
     const settled = await settleMutation(
-      () => createReport({ variables: { input } }),
+      () => createReport({ variables: { input: report } }),
       {
         document: CreateUserReportDocument,
         fallback: t('reports.failed'),

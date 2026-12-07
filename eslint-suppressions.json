@@ -2598,11 +2598,6 @@
       "count": 1
     }
   },
-  "src/features/profile/hooks/__tests__/useReportContent.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 8
-    }
-  },
   "src/features/profile/hooks/__tests__/useRestrictionsInPlay.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2644,11 +2639,6 @@
   "src/features/profile/hooks/useLanguagePreference.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/profile/hooks/useReportContent.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/profile/hooks/useScreenedAnswersFollowServer.ts": {
@@ -2764,14 +2754,6 @@
       "count": 1
     }
   },
-  "src/features/profile/ui/ReportContentSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/ui/__tests__/AvoidFoodSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2782,27 +2764,9 @@
       "count": 1
     }
   },
-  "src/features/profile/ui/__tests__/ReportContentSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/profile/ui/reportContentFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/ui/useAvoidFoodSearch.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/profile/utils/reportLabels.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
     }
   },
   "src/features/receipts/__tests__/helpers/receiptFixtures.ts": {

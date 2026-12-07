@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import type { CreateUserReportInput } from '#graphql/generated/schemaTypes';
+import type { Report } from '#features/profile/domain/report';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -19,8 +19,8 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { useReportContent } from '#features/profile/hooks/useReportContent';
 import { REPORT_TYPE_LABEL_KEYS } from '#features/profile/utils/reportLabels';
 import { profileTestIDs } from '#features/profile/testIDs';
+import { REPORT_REASONS } from '#features/profile/domain/report';
 import {
-  REPORT_REASONS,
   reportContentDefaults,
   reportContentSchema,
   type ReportContentFormValues,
@@ -30,7 +30,7 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 /** Who is reported and, with both content fields, which of their content. */
 export type ReportTarget = Pick<
-  CreateUserReportInput,
+  Report,
   'reportedUserId' | 'contentType' | 'contentId'
 >;
 

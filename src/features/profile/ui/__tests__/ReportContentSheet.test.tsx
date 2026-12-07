@@ -2,17 +2,12 @@ import { toastService } from '#services/toastService';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  CreateOutcome,
-  ErrorCode,
-  ModerationContentType,
-  ReportType,
-} from '#graphql/generated/schemaTypes';
+import { ReportType } from '#graphql/generated/schemaTypes';
+import type { ReportReason } from '#features/profile/domain/report';
 import { t } from '#i18n';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { CreateUserReportDocument } from '#features/profile/hooks/useReportContent.generated';
@@ -23,30 +18,28 @@ const mockToastInfo = jest.mocked(toastService.info);
 
 const TARGET: ReportTarget = {
   reportedUserId: 'user-2',
-  contentType: ModerationContentType.RecipeReview,
+  contentType: 'RECIPE_REVIEW',
   contentId: 'review-1',
 };
 
-type Member = MockDataFor<typeof CreateUserReportDocument>['createUserReport'];
-
-const accepted = (outcome: CreateOutcome): Member => ({
-  __typename: 'CreateUserReportPayload',
-  outcome,
-});
-
-function renderSheet(member: Member = accepted(CreateOutcome.Created)) {
-  const mock = recordMock(CreateUserReportDocument, {
-    data: { createUserReport: member },
+const accepting = (outcome: 'CREATED' | 'MERGED') =>
+  new EdgeServer().answers(CreateUserReportDocument, {
+    createUserReport: { __typename: 'CreateUserReportPayload', outcome },
   });
+
+function renderSheet(server: EdgeServer = accepting('CREATED')) {
   const onDismiss = jest.fn();
-  renderWithApollo(
+  renderOnDevice(
     <ReportContentSheet visible target={TARGET} onDismiss={onDismiss} />,
-    { operationMocks: [mock.mock] },
+    { link: server.link },
   );
-  return { fired: mock.fired, onDismiss };
+  return {
+    sent: () => server.requestsFor(CreateUserReportDocument),
+    onDismiss,
+  };
 }
 
-const pick = (reason: ReportType) =>
+const pick = (reason: ReportReason) =>
   fireEvent.press(screen.getByTestId(profileTestIDs.reportReason(reason)));
 const describeIt = (text: string) =>
   fireEvent.changeText(
@@ -80,55 +73,55 @@ describe('ReportContentSheet', () => {
   });
 
   it('asks for a reason before sending anything', async () => {
-    const { fired, onDismiss } = renderSheet();
+    const { sent, onDismiss } = renderSheet();
 
     send();
 
     await drainTimers();
     expect(screen.getByText(t('reports.reasonRequired'))).toBeTruthy();
-    expect(fired).toEqual([]);
+    expect(sent()).toEqual([]);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('sends a listed reason with no description', async () => {
-    const { fired, onDismiss } = renderSheet();
+    const { sent, onDismiss } = renderSheet();
 
-    pick(ReportType.Spam);
+    pick('SPAM');
     send();
 
     await drainTimers();
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(fired).toEqual([{ input: { ...TARGET, type: ReportType.Spam } }]);
+    expect(sent()).toEqual([{ input: { ...TARGET, type: 'SPAM' } }]);
     expect(mockToastSuccess).toHaveBeenCalledWith(t('reports.sent'));
   });
 
   it('requires a description for "other", on the description field', async () => {
-    const { fired, onDismiss } = renderSheet();
+    const { sent, onDismiss } = renderSheet();
 
-    pick(ReportType.Other);
+    pick('OTHER');
     describeIt('   ');
     send();
 
     await drainTimers();
     expect(screen.getByText(t('reports.descriptionRequired'))).toBeTruthy();
-    expect(fired).toEqual([]);
+    expect(sent()).toEqual([]);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('sends "other" once it says what happened', async () => {
-    const { fired, onDismiss } = renderSheet();
+    const { sent, onDismiss } = renderSheet();
 
-    pick(ReportType.Other);
+    pick('OTHER');
     describeIt('  Posted my address in the comments.  ');
     send();
 
     await drainTimers();
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(fired).toEqual([
+    expect(sent()).toEqual([
       {
         input: {
           ...TARGET,
-          type: ReportType.Other,
+          type: 'OTHER',
           description: 'Posted my address in the comments.',
         },
       },
@@ -138,21 +131,21 @@ describe('ReportContentSheet', () => {
   it('drops the description requirement when the reason stops being "other"', async () => {
     renderSheet();
 
-    pick(ReportType.Other);
+    pick('OTHER');
     send();
     await drainTimers();
     expect(screen.getByText(t('reports.descriptionRequired'))).toBeTruthy();
 
-    pick(ReportType.Harassment);
+    pick('HARASSMENT');
 
     await drainTimers();
     expect(screen.queryByText(t('reports.descriptionRequired'))).toBeNull();
   });
 
   it('says a repeat is already under review instead of implying a second report', async () => {
-    const { onDismiss } = renderSheet(accepted(CreateOutcome.Merged));
+    const { onDismiss } = renderSheet(accepting('MERGED'));
 
-    pick(ReportType.Spam);
+    pick('SPAM');
     send();
 
     await drainTimers();
@@ -162,13 +155,17 @@ describe('ReportContentSheet', () => {
   });
 
   it('shows a refusal and stays open with what was written', async () => {
-    const { onDismiss } = renderSheet({
-      __typename: 'ForbiddenError',
-      code: ErrorCode.Forbidden,
-      message: 'raw server words',
-    });
+    const { onDismiss } = renderSheet(
+      new EdgeServer().answers(CreateUserReportDocument, {
+        createUserReport: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'raw server words',
+        },
+      }),
+    );
 
-    pick(ReportType.Other);
+    pick('OTHER');
     describeIt('They copied my recipe.');
     send();
 
@@ -182,7 +179,7 @@ describe('ReportContentSheet', () => {
       screen.getByTestId(profileTestIDs.reportDescriptionInput),
     ).toHaveProp('value', 'They copied my recipe.');
     expect(
-      screen.getByTestId(profileTestIDs.reportReason(ReportType.Other)),
+      screen.getByTestId(profileTestIDs.reportReason('OTHER')),
     ).toBeChecked();
   });
 });
