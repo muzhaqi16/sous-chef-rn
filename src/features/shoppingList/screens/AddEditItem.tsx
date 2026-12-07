@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import { useShoppingListItemWrites } from '#features/shoppingList/hooks/useShoppingListItemWrites';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
-import { CategoryType } from '#graphql/generated/schemaTypes';
 import { FormScreen } from '#components/templates/FormScreen';
 import { SubScreen } from '#components/templates/SubScreen';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -97,9 +95,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   } = useShoppingListItemForm();
   const [saving, setSaving] = useState(false);
 
-  // Store version for optimistic concurrency control (strict version checking)
-  const itemVersionRef = useRef<number | undefined>(undefined);
-
   const { itemData, itemState, retryItem, createItem, updateItem } =
     useShoppingListItemWrites(listId, isEdit ? itemId : undefined);
 
@@ -108,7 +103,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   const seededItemIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!itemData) return;
-    itemVersionRef.current = itemData.version;
     if (seededItemIdRef.current === itemData.id) return;
     seededItemIdRef.current = itemData.id;
     setFromItem(itemData);
@@ -120,18 +114,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       setFieldValue('itemName', initialItemName);
     }
   }, [isEdit, initialItemName, setFieldValue]);
-
-  // The field has handed over the picked name; its unit and category follow.
-  const handleItemSelect = (item: ItemSuggestion) => {
-    const seededUnit = unitLabel(item.defaultUnit);
-    if (seededUnit) setFieldValue('unit', seededUnit);
-    if (item.defaultUnit?.id) {
-      setFieldValue('selectedUnitId', item.defaultUnit.id);
-    }
-    if (item.category?.name) {
-      setFieldValue('category', item.category.name);
-    }
-  };
 
   // Handle unit selection from autocomplete
   const handleUnitSelect = (unitId: string | null) => {
@@ -151,9 +133,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     setFieldValue('netWeightUnitId', id);
   };
 
-  // Wrapped in `handleSubmit` at the call site, not here: this reads
-  // `itemVersionRef.current`, and calling `handleSubmit` during render makes
-  // that a render-time ref read (react-hooks/refs).
   const handleSave = () => {
     // Skip mutation if no fields changed (edit mode only)
     if (isEdit && !hasDirtyFields) {
@@ -166,21 +145,12 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         const unitData = buildUnitInput();
 
         if (isEdit) {
-          // The server requires the version for the optimistic-concurrency
-          // check; the form shows no Save until the item has loaded.
-          const itemVersion = itemVersionRef.current;
-          if (itemVersion == null) return;
-
           // Only send changed fields - sends raw quantityInput string
           const input = buildDirtyInput(currency);
           // A version conflict offers Refresh: leaving lets the list refetch.
           const updated = await updateItem(
-            {
-              ...input,
-              id: itemId,
-              // Strict version checking (optimistic concurrency control).
-              version: itemVersion,
-            },
+            itemId,
+            input,
             { brand, store: storeName, netWeightUnit },
             () => navigation.goBack(),
           );
@@ -277,8 +247,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
     <FormScreen
       title={isEdit ? t('labels.editItem') : t('labels.addItem')}
       onClose={() => navigation.goBack()}
-      // Wrapped in an arrow so the whole submit — including this body's read
-      // of `itemVersionRef.current` — happens on press, not during render.
       onSave={() => {
         void handleSubmit(handleSave, reportValidationErrors)();
       }}
@@ -310,7 +278,18 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
               error={errors.itemName?.message}
               value={value}
               onChangeText={onChange}
-              onSelectItem={handleItemSelect}
+              // The field has handed over the picked name; its unit and
+              // category follow.
+              onSelectItem={item => {
+                const seededUnit = unitLabel(item.defaultUnit);
+                if (seededUnit) setFieldValue('unit', seededUnit);
+                if (item.defaultUnit?.id) {
+                  setFieldValue('selectedUnitId', item.defaultUnit.id);
+                }
+                if (item.category?.name) {
+                  setFieldValue('category', item.category.name);
+                }
+              }}
               placeholder={t('shoppingListScreens.itemNamePlaceholder')}
               required
               testID={formTestIDs.nameInput}
@@ -337,7 +316,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
         value={category}
         onChangeText={text => setFieldValue('category', text)}
         placeholder={t('labels.eGDairyProduce')}
-        categoryType={CategoryType.General}
       />
 
       {/* Quantity + Unit (inline) */}

@@ -2427,7 +2427,7 @@
       "count": 1
     },
     "sous-chef/view-model-imports": {
-      "count": 4
+      "count": 3
     }
   },
   "src/features/shoppingList/hooks/useShoppingListItemsQuery.ts": {
@@ -2457,14 +2457,6 @@
   },
   "src/features/shoppingList/offline/listRowFeed.ts": {
     "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/AddEditItem.tsx": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
       "count": 2
     }
   },

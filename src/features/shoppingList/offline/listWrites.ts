@@ -67,6 +67,7 @@ function useLineUpdate(settle: WriteSettle) {
   return async (
     lineId: string,
     build: (line: ShoppingListItemRow) => LineUpdate,
+    onConflictRefresh?: () => void,
   ): Promise<boolean> => {
     const line = heldRow(SHOPPING_LIST_ITEM_TABLE, lineId);
     if (!line) {
@@ -80,6 +81,7 @@ function useLineUpdate(settle: WriteSettle) {
     const settled = await update.send(
       { input: { ...input, id: lineId, version: line.version } },
       inputs,
+      { settle: { onConflictRefresh } },
     );
     return stands(settled.status);
   };
@@ -206,6 +208,22 @@ export function useEditListLine() {
         },
       })),
   };
+}
+
+/**
+ * The edit form's change to a line, with the fields it shows at once. It is
+ * sent at the version the device holds as it saves; a conflict offers
+ * `onConflictRefresh`. Resolves whether the change stands.
+ */
+export function useEditLineFields() {
+  const { t } = useTranslation();
+  const send = useLineUpdate({
+    fallback: t('shoppingListScreens.serverNotUpdated', {
+      action: t('shoppingListScreens.updated'),
+    }),
+  });
+  return (lineId: string, edit: LineUpdate, onConflictRefresh: () => void) =>
+    send(lineId, () => edit, onConflictRefresh);
 }
 
 /**

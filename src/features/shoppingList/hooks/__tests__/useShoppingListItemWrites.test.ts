@@ -36,9 +36,6 @@ jest.mock('#utils/deviceLocale', () => ({
 jest.mock('#services/errorService');
 
 const EDIT = { itemName: 'Oat milk', notes: 'organic' };
-const updateInputOf = (
-  fields: Omit<UpdateShoppingListItemInput, 'id' | 'version'>,
-): UpdateShoppingListItemInput => ({ id: 'item-1', version: 3, ...fields });
 const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
 
 function setup(outcome: 'applied' | 'refused') {
@@ -108,7 +105,8 @@ describe('useShoppingListItemWrites.updateItem', () => {
     let written: ReturnType<typeof readItem> = null;
     await drained(async () => {
       const pending = result.current.updateItem(
-        { id: 'item-1', version: 3, quantity: '1 1/2', ...EDIT },
+        'item-1',
+        { quantity: '1 1/2', ...EDIT },
         NO_LABELS,
         jest.fn(),
       );
@@ -133,7 +131,8 @@ describe('useShoppingListItemWrites.updateItem', () => {
     let written: ReturnType<typeof readItem> = null;
     await drained(async () => {
       const pending = result.current.updateItem(
-        { id: 'item-1', version: 3, quantity: '1.250' },
+        'item-1',
+        { quantity: '1.250' },
         NO_LABELS,
         jest.fn(),
       );
@@ -152,11 +151,7 @@ describe('useShoppingListItemWrites.updateItem', () => {
 
     let updated: boolean | undefined;
     updated = await drained(() =>
-      result.current.updateItem(
-        { id: 'item-1', version: 3, ...EDIT },
-        NO_LABELS,
-        jest.fn(),
-      ),
+      result.current.updateItem('item-1', EDIT, NO_LABELS, jest.fn()),
     );
 
     expect(updated).toBe(false);
@@ -167,7 +162,7 @@ describe('useShoppingListItemWrites.updateItem', () => {
 describe('useShoppingListItemWrites.updateItem, nested fields', () => {
   /** What the row shows while the write is pending. */
   async function shownWhilePending(
-    input: Omit<Parameters<typeof updateInputOf>[0], 'id' | 'version'>,
+    input: Omit<UpdateShoppingListItemInput, 'id' | 'version'>,
     labels = NO_LABELS,
   ) {
     const { result, readItem } = setup('applied');
@@ -175,7 +170,8 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     let shown: unknown = null;
     await drained(async () => {
       const pending = result.current.updateItem(
-        updateInputOf(input),
+        'item-1',
+        input,
         labels,
         jest.fn(),
       );

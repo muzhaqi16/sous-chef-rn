@@ -204,7 +204,6 @@ export const ShoppingListDetailsStep: React.FC<
           value={category}
           onChangeText={text => setFieldValue('category', text)}
           placeholder={t('labels.eGDairyProduce')}
-          categoryType="GENERAL"
         />
 
         <FieldRow>
