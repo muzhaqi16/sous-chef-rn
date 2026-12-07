@@ -1,9 +1,6 @@
 import React from 'react';
-import { GraphQLError } from 'graphql';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
 import {
   aNotification,
   type NotificationSeed,
@@ -215,19 +212,34 @@ describe('NotificationDetailScreen', () => {
       servings: 4,
       totalTimeMinutes: 45,
     };
-    /** The API's answer for each recipe id; null is a recipe that is gone. */
-    const recipesNow = (now: Record<string, Recipe | null>) =>
-      new EdgeServer().answersFrom(RecommendedRecipeDocument, ({ id }) => {
-        const recipe = now[id] ?? null;
-        return {
-          recipe: recipe && {
-            __typename: 'Recipe',
-            id,
-            imageUrl: null,
-            ...recipe,
-          },
-        };
-      });
+    /**
+     * The API's answer for each recipe id; null is a recipe that is gone,
+     * unless the resolver failed reading it (`failed`).
+     */
+    const recipesNow = (
+      now: Record<string, Recipe | null>,
+      failed: readonly string[] = [],
+    ) =>
+      new EdgeServer().answersFrom(
+        RecommendedRecipeDocument,
+        ({ id }) => {
+          const recipe = now[id] ?? null;
+          return {
+            recipe: recipe && {
+              __typename: 'Recipe',
+              id,
+              imageUrl: null,
+              ...recipe,
+            },
+          };
+        },
+        {
+          errors: ({ id }) =>
+            typeof id === 'string' && failed.includes(id)
+              ? [{ message: 'Internal error', path: ['recipe'] }]
+              : [],
+        },
+      );
     const openRecommendation = (edge: EdgeServer) =>
       openOn('n-1', { seed: [recommendation], server: edge });
 
@@ -264,48 +276,13 @@ describe('NotificationDetailScreen', () => {
     });
 
     // `recipe` is nullable, so a resolver that throws answers null beside its
-    // error: a read that failed, not a recipe that is gone. EdgeServer sends no
-    // data beside errors, so Apollo's mock answers it.
+    // error: a read that failed, not a recipe that is gone.
     it('keeps a recipe the API answered null for with an error', async () => {
-      const log = operationLog();
-      seedDevice(aNotification(recommendation));
-      renderWithApollo(<NotificationDetailScreen route={routeTo('n-1')} />, {
-        links: [log.link],
-        operationMocks: [
-          {
-            request: {
-              query: RecommendedRecipeDocument,
-              variables: { id: 'r-1' },
-            },
-            result: {
-              data: { recipe: null },
-              errors: [
-                new GraphQLError('Internal error', { path: ['recipe'] }),
-              ],
-            },
-          },
-          {
-            request: {
-              query: RecommendedRecipeDocument,
-              variables: { id: 'r-2' },
-            },
-            result: {
-              data: {
-                recipe: {
-                  __typename: 'Recipe',
-                  id: 'r-2',
-                  imageUrl: null,
-                  ...turkeyChili,
-                  name: 'Fish Tacos',
-                },
-              },
-            },
-          },
-        ],
-      });
+      const edge = openRecommendation(
+        recipesNow({ 'r-2': { ...turkeyChili, name: 'Fish Tacos' } }, ['r-1']),
+      );
 
-      await log.landed(RecommendedRecipeDocument);
-
+      await edge.answered(RecommendedRecipeDocument, 2);
       expect(screen.getByText('Fish Tacos')).toBeTruthy();
       expect(screen.getByText('Chili')).toBeTruthy();
       expect(screen.getByText('80%')).toBeTruthy();

@@ -498,11 +498,6 @@
       "count": 2
     }
   },
-  "src/features/notifications/screens/__tests__/NotificationDetailScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/notifications/screens/useExpiryPushAsk.ts": {
     "sous-chef/store-access": {
       "count": 4
