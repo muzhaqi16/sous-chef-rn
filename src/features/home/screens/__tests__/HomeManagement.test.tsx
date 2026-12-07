@@ -6,8 +6,8 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { anAccount } from '#/test-utils/builders/account';
+import { deviceStore } from '#/test-utils/builders/deviceClient';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -32,19 +32,7 @@ import { CreateHomeForm } from '#features/home/components/CreateHomeForm';
 import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
-import { makeCache } from '#apollo/cache';
-import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
-import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
-import { requirePlatform } from '#platform/install';
-import { heldReplica } from '#replica/heldReplica';
-import {
-  endReplicaProcess,
-  REPLICA_DATABASE,
-  restoreReplica,
-} from '#replica/localReplica';
-import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { isRecord } from '#utils/isRecord';
-import { memoryRowDatabase } from '#/test-utils/memoryPlatform';
 import { HomeManagement } from '../HomeManagement';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -430,31 +418,14 @@ describe('making a home the default', () => {
 });
 
 describe('where the device’s store did not open', () => {
-  /** Launch's restore, its open failing once, then the screen. */
-  const openUnavailable = () => {
-    jest
-      .spyOn(requirePlatform('rowDatabase'), 'open')
-      .mockImplementationOnce(() => {
-        throw new Error('disk I/O error');
-      });
-    const cache = makeCache();
-    restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache));
-    renderWithApollo(<HomeManagement />, { cache, operationMocks: [] });
-  };
-
-  afterEach(() => {
-    // Unmounted first: ending the process clears the failure, and the gate
-    // would mount the screen after the test.
-    screen.unmount();
-    endReplicaProcess();
-    jest.restoreAllMocks();
-  });
+  const openUnavailable = () =>
+    renderOnDevice(<HomeManagement />, { storeOpens: false });
 
   it('says storage is unavailable in place of the homes', () => {
     openUnavailable();
 
-    expect(screen.getByTestId(kitTestIDs.stateUnavailable)).toBeTruthy();
-    expect(screen.getByText(t('dataState.unavailableTitle'))).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.stateUnavailable)).toBeOnTheScreen();
+    expect(screen.getByText(t('dataState.unavailableTitle'))).toBeOnTheScreen();
     expect(
       screen.queryByTestId(homeTestIDs.managementScroll),
     ).not.toBeOnTheScreen();
@@ -467,18 +438,14 @@ describe('where the device’s store did not open', () => {
     // The screen's own reads, mounted by the press, settle.
     await act(async () => undefined);
 
-    expect(heldReplica()).not.toBeNull();
     expect(
       screen.queryByTestId(kitTestIDs.stateUnavailable),
     ).not.toBeOnTheScreen();
-    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeTruthy();
+    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeOnTheScreen();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 0 });
   });
 
   it('removes the store’s file on Reset device data, then opens it anew', async () => {
-    memoryRowDatabase()
-      .open(REPLICA_DATABASE)
-      .connection.run('CREATE TABLE IF NOT EXISTS left_behind (id TEXT)');
-    const remove = jest.spyOn(requirePlatform('rowDatabase'), 'remove');
     openUnavailable();
 
     await userEvent
@@ -486,12 +453,7 @@ describe('where the device’s store did not open', () => {
       .press(screen.getByText(t('labels.resetDeviceData')));
     await act(async () => undefined);
 
-    expect(remove).toHaveBeenCalledWith(REPLICA_DATABASE);
-    expect(
-      heldReplica()?.read(
-        "SELECT name FROM sqlite_master WHERE name = 'left_behind'",
-      ),
-    ).toEqual([]);
-    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeTruthy();
+    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeOnTheScreen();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 1 });
   });
 });
