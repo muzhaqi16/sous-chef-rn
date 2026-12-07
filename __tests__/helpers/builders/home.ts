@@ -1,7 +1,7 @@
 /** The homes the person is in, in the app's terms. */
 import type { MembershipRole } from '#entities/home/domain/home';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { heldReplica } from '#replica/heldReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import { useStore } from '#store';
 import { holdHomes, type HeldRestriction } from '../fixtures/homeRows';
@@ -27,8 +27,12 @@ export interface HomeSeed {
   sharesDietaryNeeds?: boolean;
   /** What the signed-in person shares with it; the home sees it only while they share. */
   restrictions?: readonly HeldRestriction[];
-  /** Its pantries, the first its default. */
+  /** Its pantries, the first its default unless `defaultPantry` says. */
   pantries?: readonly string[];
+  /** The pantry marked its default; null marks none. */
+  defaultPantry?: string | null;
+  /** Whether the feed has read the pantries the person reaches; it has unless stated. */
+  pantriesRead?: boolean;
   /** The others in it. */
   members?: readonly HomeMemberSeed[];
 }
@@ -55,6 +59,8 @@ export const aHome = ({
   sharesDietaryNeeds = false,
   restrictions,
   pantries = [],
+  defaultPantry,
+  pantriesRead = true,
   members = [],
 }: HomeSeed): Seed => ({
   land() {
@@ -65,27 +71,43 @@ export const aHome = ({
       ...reached(SyncScopeKind.Pantry),
       ...pantries,
     ]);
-    holdHomes([
-      {
-        id,
-        name,
-        role,
-        rights: { sharesDietaryNeeds },
-        restrictions,
-        pantries,
-        members: members.map(member => ({
-          id: `member-${id}-${member.userId}`,
-          userId: member.userId,
-          displayName: member.name,
-          role: member.role,
-          restrictions: member.restrictions,
-        })),
-      },
-    ]);
+    holdHomes(
+      [
+        {
+          id,
+          name,
+          role,
+          rights: { sharesDietaryNeeds },
+          restrictions,
+          pantries,
+          defaultPantry,
+          members: members.map(member => ({
+            id: `member-${id}-${member.userId}`,
+            userId: member.userId,
+            displayName: member.name,
+            role: member.role,
+            restrictions: member.restrictions,
+          })),
+        },
+      ],
+      undefined,
+      { pantriesRead },
+    );
     // `holdHomes` states the whole reach; the homes seeded before stay in it.
     holdScopes(SyncScopeKind.Home, [...homes]);
-    holdScopes(SyncScopeKind.Pantry, [...homePantries]);
+    if (pantriesRead) holdScopes(SyncScopeKind.Pantry, [...homePantries]);
     useStore.setState({ selectedHomeId: id, isHomeSelectionReady: true });
+  },
+});
+
+/** Home `id` leaves the person's reach: the feed drops it. */
+export const leftHome = (id: string): Seed => ({
+  land() {
+    heldReplicaWrites()?.applyServer({ removed: [{ table: 'home', id }] });
+    holdScopes(
+      SyncScopeKind.Home,
+      reached(SyncScopeKind.Home).filter(home => home !== id),
+    );
   },
 });
 

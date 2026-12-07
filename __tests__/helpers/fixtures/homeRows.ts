@@ -26,8 +26,10 @@ export interface HeldHome {
   name: string;
   /** The viewer's role; an owner by default. */
   role?: MembershipRole;
-  /** The home's pantries, the first its default. */
+  /** The home's pantries, the first its default unless `defaultPantry` says. */
   pantries?: readonly string[];
+  /** The pantry marked its default; null marks none. */
+  defaultPantry?: string | null;
   /** The viewer's membership id; `member-<home id>` by default. */
   membershipId?: string;
   /** The home's other members, as their rows hold them. */
@@ -140,8 +142,15 @@ const dietaryNeedsOf = (
       : [],
   );
 
-/** The feed has read every home the viewer reaches, `homes`, in full. */
-export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
+/**
+ * The feed has read every home the viewer reaches, `homes`, in full, and the
+ * pantries they reach unless `pantriesRead` is false.
+ */
+export function holdHomes(
+  homes: readonly HeldHome[],
+  viewer = VIEWER,
+  { pantriesRead = true }: { pantriesRead?: boolean } = {},
+): void {
   heldReplicaWrites()?.applyServer({
     rows: homes.flatMap(
       ({
@@ -149,6 +158,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
         name,
         role = MembershipRole.Owner,
         pantries = [],
+        defaultPantry,
         rights,
         membershipId = `member-${id}`,
         members = [],
@@ -201,7 +211,10 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
               version: 1,
               homeId: id,
               name: 'Pantry',
-              isDefault: index === 0,
+              isDefault:
+                defaultPantry === undefined
+                  ? index === 0
+                  : pantryId === defaultPantry,
             },
           })),
         ];
@@ -212,6 +225,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
     SyncScopeKind.Home,
     homes.map(({ id }) => id),
   );
+  if (!pantriesRead) return;
   holdScopes(
     SyncScopeKind.Pantry,
     homes.flatMap(({ pantries = [] }) => pantries),
