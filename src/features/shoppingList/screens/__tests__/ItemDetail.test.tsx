@@ -538,4 +538,11 @@ describe('ShoppingListItemDetail', () => {
     });
     expect(screen.getByText('Item not found')).toBeTruthy();
   });
+
+  it('says a line its list, read in full, lacks is not found', () => {
+    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+      seed: [anAccount({ id: ME }), aShoppingList({ id: 'sl1' })],
+    });
+    expect(screen.getByText('Item not found')).toBeTruthy();
+  });
 });
