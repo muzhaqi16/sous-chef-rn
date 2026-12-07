@@ -6,10 +6,8 @@ import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import type {
-  ShoppingListCollaboratorFragment,
-  ShoppingListOwnershipFragment,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
+import type { ShoppingListOwnershipFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_TABLE,
@@ -63,11 +61,9 @@ const detailOf = (list: ShoppingListRow): ShoppingListDetail => ({
   __typename: 'ShoppingList',
 });
 
-/** A collaborator as the list's own fragment reads it. */
 const collaboratorOf = (
   row: ShoppingListCollaboratorRow,
-): ShoppingListCollaboratorFragment => ({
-  __typename: 'ShoppingListCollaborator',
+): ListCollaborator => ({
   id: row.id,
   email: row.email,
   role: row.role,

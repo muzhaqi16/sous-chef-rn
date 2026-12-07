@@ -1,4 +1,4 @@
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
 import type {
   MembershipRole,
   MembershipStatus,
@@ -77,9 +77,8 @@ export function getMemberDisplayName(
   );
 }
 
-/** Picked from the generated fragment, so it tracks the schema. */
 export type CollaboratorDisplayShape = Pick<
-  ShoppingListCollaboratorFragment,
+  ListCollaborator,
   'email' | 'collaboratorId' | 'collaborator'
 >;
 

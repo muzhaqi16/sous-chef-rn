@@ -23,8 +23,10 @@ import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSec
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SubScreen } from '#components/templates/SubScreen';
-import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type {
+  CollaboratorRole,
+  ListCollaborator,
+} from '#entities/shoppingList/domain/collaborator';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
@@ -32,7 +34,7 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 /** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
 function invitableRoles(
   isOwner: boolean,
-  self: ShoppingListCollaboratorFragment | undefined,
+  self: ListCollaborator | undefined,
 ): readonly CollaboratorRole[] {
   if (isOwner) return INVITE_ROLES;
   if (self?.status !== 'ACTIVE') return [];
@@ -46,8 +48,9 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   const { goBack, toHomeDetail } = useAppNavigation();
   const { listId } = route.params;
 
-  const [editingMember, setEditingMember] =
-    useState<ShoppingListCollaboratorFragment | null>(null);
+  const [editingMember, setEditingMember] = useState<ListCollaborator | null>(
+    null,
+  );
 
   // Get current user to check if they are owner
   const currentUser = useUser();
@@ -67,9 +70,6 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   const isHomeLinked = !!shoppingList?.homeId;
 
   const { removeCollaborator, leaveList, leaving } = useRemoveCollaborator();
-
-  // `collaborators` from useShoppingListDetails are already materialized
-  // ShoppingListCollaboratorFragments (with invitedAt) and null-filtered.
 
   // Ownership is a ShoppingListOwnership record, not the collaborator `role`
   // (the creator's row need not be OWNER); `ownerships` is the signal

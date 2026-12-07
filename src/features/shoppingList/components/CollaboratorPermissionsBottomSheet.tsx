@@ -9,8 +9,10 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
-import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type {
+  CollaboratorRole,
+  ListCollaborator,
+} from '#entities/shoppingList/domain/collaborator';
 import {
   useCollaboratorPermissions,
   type CollabPermissions,
@@ -28,7 +30,7 @@ import { Text } from '#components/atoms/Text';
 interface CollaboratorPermissionsBottomSheetProps {
   shoppingListId: string;
   /** The collaborator being edited; null closes the sheet. */
-  collaborator: ShoppingListCollaboratorFragment | null;
+  collaborator: ListCollaborator | null;
   onDismiss: () => void;
   onSuccess?: () => void;
 }
@@ -109,7 +111,7 @@ const CollaboratorPermissionsBottomSheet: React.FC<
 /** One opening: the role and switches start from the collaborator as opened. */
 const CollaboratorPermissions: React.FC<
   Omit<CollaboratorPermissionsBottomSheetProps, 'collaborator'> & {
-    collaborator: ShoppingListCollaboratorFragment;
+    collaborator: ListCollaborator;
   }
 > = ({ shoppingListId, collaborator, onDismiss, onSuccess }) => {
   // `useTranslation` and not the module-level `t`: every label in this sheet is

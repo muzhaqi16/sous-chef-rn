@@ -2940,22 +2940,6 @@
       "count": 5
     }
   },
-  "src/features/shoppingList/components/CollaboratorMemberCard.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/CollaboratorPermissionsBottomSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/QuantityEditSheet/__tests__/QuantityEditSheet.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -3298,11 +3282,6 @@
     }
   },
   "src/features/shoppingList/screens/ListSettings.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/ShareList.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
     }
@@ -3905,7 +3884,7 @@
   },
   "src/utils/formatters/memberFormatters.ts": {
     "sous-chef/support-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/utils/formatters/roleFormatters.ts": {

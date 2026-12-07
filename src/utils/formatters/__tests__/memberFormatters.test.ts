@@ -133,7 +133,6 @@ function makeProfile(
   overrides: Partial<CollaboratorProfile> = {},
 ): CollaboratorProfile {
   return {
-    __typename: 'UserProfile',
     id: 'p1',
     displayName: null,
     avatar: null,
@@ -143,7 +142,6 @@ function makeProfile(
 
 function makeUser(overrides: Partial<CollaboratorUser> = {}): CollaboratorUser {
   return {
-    __typename: 'User',
     id: 'u1',
     email: 'user@example.com',
     displayName: null,

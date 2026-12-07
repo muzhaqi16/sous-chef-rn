@@ -1,12 +1,8 @@
 'use no memo';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
 import React from 'react';
 import { screen, fireEvent } from '@testing-library/react-native';
 import CollaboratorPermissionsBottomSheet from '#features/shoppingList/components/CollaboratorPermissionsBottomSheet';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UpdateCollaboratorPermissionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
@@ -15,13 +11,12 @@ jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));
 
-const makeCollaborator = (): ShoppingListCollaboratorFragment => ({
-  __typename: 'ShoppingListCollaborator',
+const makeCollaborator = (): ListCollaborator => ({
   id: 'c-1',
   collaboratorId: 'collab-1',
   email: 'test@example.com',
-  role: CollaboratorRole.Editor,
-  status: CollaboratorStatus.Active,
+  role: 'EDITOR',
+  status: 'ACTIVE',
   canEdit: true,
   canAddItems: true,
   canRemoveItems: true,
