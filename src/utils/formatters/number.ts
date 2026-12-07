@@ -82,17 +82,29 @@ export function formatDecimal(
   return separator === '.' ? trimmed : trimmed.replace('.', separator);
 }
 
+// `undefined` until first built; `null` once Intl rejected the options.
+let percentFormatter: Intl.NumberFormat | null | undefined;
+
+function getPercentFormatter(): Intl.NumberFormat | null {
+  if (percentFormatter !== undefined) return percentFormatter;
+  try {
+    percentFormatter = new Intl.NumberFormat(undefined, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    });
+  } catch {
+    percentFormatter = null;
+  }
+  return percentFormatter;
+}
+
 /** A 0–1 share as the device writes a percentage: `12.4%`, `12,4 %`. */
 export function formatPercent(fraction: number | null | undefined): string {
   if (fraction == null || !Number.isFinite(fraction)) return '';
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'percent',
-      maximumFractionDigits: 1,
-    }).format(fraction);
-  } catch {
-    return `${formatDecimal(fraction * 100, { maximumFractionDigits: 1 })}%`;
-  }
+  const formatter = getPercentFormatter();
+  return formatter
+    ? formatter.format(fraction)
+    : `${formatDecimal(fraction * 100, { maximumFractionDigits: 1 })}%`;
 }
 
 const currencyFormatters = new Map<string, Intl.NumberFormat | null>();
@@ -222,4 +234,5 @@ export function formatDistance(
 export function resetNumberFormatterCache(): void {
   decimalFormatters.clear();
   currencyFormatters.clear();
+  percentFormatter = undefined;
 }
