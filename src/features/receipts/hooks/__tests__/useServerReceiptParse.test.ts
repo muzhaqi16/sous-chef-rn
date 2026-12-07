@@ -7,8 +7,11 @@ import {
   ReceiptLineKind,
   ReceiptParseStatus,
   ReceiptParseWarningCode,
+  SettledWorkType,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { listensForPokes, workSettled } from '#/test-utils/builders/feed';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -22,13 +25,6 @@ import {
   type ReceiptDraft,
 } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
-import { announceWorkSettled } from '#services/subscriptions/settledWork';
-import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
-
-// Closed unless a case opens it: then the poll is the 2.5 s one.
-jest.mock('#hooks/subscriptions/useIsLiveChannelOpen', () => ({
-  useIsLiveChannelOpen: jest.fn(() => false),
-}));
 import {
   CreateReceiptParseDocument,
   ReceiptParseDocument,
@@ -132,10 +128,30 @@ function readReceipt({ enabled = true }: { enabled?: boolean } = {}) {
   });
 }
 
+/**
+ * Renders the hook for someone signed in, whose feed holds the live channel
+ * open over the server's socket.
+ */
+async function readWhileLive() {
+  renderHookOnDevice(() => useServerReceiptParse({ enabled: true }), {
+    link: server.link,
+    seed: [anAccount()],
+    feed: true,
+  });
+  await listensForPokes(server);
+}
+
+/** The server finished the parse `ask` asked for, and says so. */
+const parseSettled = (ask: Record<string, unknown>) =>
+  workSettled(server, {
+    type: SettledWorkType.ReceiptParse,
+    id: inputOf(ask).id,
+  });
+
 beforeEach(() => {
-  jest.useFakeTimers();
+  // The server's socket carries each message a microtask later.
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
   server = new EdgeServer();
-  jest.mocked(useIsLiveChannelOpen).mockReturnValue(false);
   useStore.setState({ isOnline: true, apiReachable: null });
   useReceiptDraftStore.setState({ draft: null });
 });
@@ -206,7 +222,6 @@ describe('useServerReceiptParse', () => {
   // The parse's own event answers while the live channel is open (API-15), so
   // a 30-second parse costs one read after it, not twelve polls.
   it('waits for the parse to say it settled while the live channel is open', async () => {
-    jest.mocked(useIsLiveChannelOpen).mockReturnValue(true);
     seedMilkDraft();
     created(ReceiptParseStatus.Pending);
     polledTo({
@@ -214,7 +229,7 @@ describe('useServerReceiptParse', () => {
       warnings: [],
       receipt: MILK_RECEIPT,
     });
-    readReceipt();
+    await readWhileLive();
     await settle();
     expect(asks()).toHaveLength(1);
 
@@ -225,9 +240,7 @@ describe('useServerReceiptParse', () => {
 
     const [ask] = asks();
     if (!ask) throw new Error('the parse was never asked for');
-    act(() => {
-      announceWorkSettled({ kind: 'receiptParse', id: inputOf(ask).id });
-    });
+    await parseSettled(ask);
     await pollOnce();
 
     expect(polls()).toHaveLength(2);
@@ -237,12 +250,11 @@ describe('useServerReceiptParse', () => {
   // Joined, the refetch would get the poll's answer, read before the parse
   // settled, and the next check would be the 15 s safety poll.
   it('asks again when the parse settles while a poll is in flight', async () => {
-    jest.mocked(useIsLiveChannelOpen).mockReturnValue(true);
     seedMilkDraft();
     created(ReceiptParseStatus.Pending);
-    let parseSettled = false;
+    let settledYet = false;
     reads(() =>
-      parseSettled
+      settledYet
         ? {
             status: ReceiptParseStatus.Parsed,
             warnings: [],
@@ -250,16 +262,14 @@ describe('useServerReceiptParse', () => {
           }
         : PENDING,
     ).holds(ReceiptParseDocument, { times: 1 });
-    readReceipt();
+    await readWhileLive();
     await settle();
     expect(polls()).toHaveLength(1);
 
     const [ask] = asks();
     if (!ask) throw new Error('the parse was never asked for');
-    act(() => {
-      parseSettled = true;
-      announceWorkSettled({ kind: 'receiptParse', id: inputOf(ask).id });
-    });
+    settledYet = true;
+    await parseSettled(ask);
     await pollOnce();
 
     expect(polls()).toHaveLength(2);

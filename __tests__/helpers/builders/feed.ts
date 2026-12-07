@@ -3,14 +3,15 @@
  * to answer with: what the account reaches (`aFeedScopes`, or `answerReach`
  * on a server), one scope's page of changes (`aFeedPage`) and a scope read
  * whole (`aFeedSnapshot`, or `answerScope` from a seed); a poke from another
- * device (`reachChangedElsewhere`); and the wait for a read of the reach
- * (`reachRead`).
+ * device (`reachChangedElsewhere`) or for work the server finished
+ * (`workSettled`); and the wait for a read of the reach (`reachRead`).
  */
 import type { ApolloClient, OperationVariables } from '@apollo/client';
 import {
   FeedPokesDocument,
   FeedScopesDocument,
 } from '#apollo/feed/feed.generated';
+import type { SettledWorkType } from '#graphql/generated/schemaTypes';
 import {
   SyncPageStatus,
   SyncPokeKind,
@@ -132,6 +133,26 @@ export async function reachChangedElsewhere(server: EdgeServer): Promise<void> {
       originDeviceId: null,
       originOperationId: null,
       work: null,
+    },
+  });
+}
+
+/**
+ * The server finished work in the background (a receipt's parse, a recipe's
+ * capture): once the device listens, it says so over its socket, as the API does.
+ */
+export async function workSettled(
+  server: EdgeServer,
+  work: { type: SettledWorkType; id: string },
+): Promise<void> {
+  await listensForPokes(server);
+  await server.pushes(FeedPokesDocument, {
+    mySyncPokes: {
+      kind: SyncPokeKind.WorkSettled,
+      scope: null,
+      originDeviceId: null,
+      originOperationId: null,
+      work,
     },
   });
 }

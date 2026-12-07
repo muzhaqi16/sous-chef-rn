@@ -582,11 +582,6 @@
       "count": 2
     }
   },
-  "src/features/receipts/hooks/__tests__/useServerReceiptParse.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/receipts/hooks/useReceiptPhotoConsent.ts": {
     "sous-chef/store-access": {
       "count": 1
