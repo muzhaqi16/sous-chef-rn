@@ -6,6 +6,7 @@ import {
   recordMock,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   ConfirmItemImageUploadDocument,
   CreateImageUploadUrlDocument,
@@ -36,40 +37,20 @@ jest.mock('#store', () => ({
   },
 }));
 
-// Mock XMLHttpRequest
-type XhrEventHandler = ((event: ProgressEvent) => void) | null;
-const mockXhr = {
-  open: jest.fn(),
-  send: jest.fn(),
-  setRequestHeader: jest.fn(),
-  abort: jest.fn(),
-  upload: { onprogress: null as XhrEventHandler },
-  onload: null as XhrEventHandler,
-  onerror: null as XhrEventHandler,
-  ontimeout: null as XhrEventHandler,
-  onabort: null as XhrEventHandler,
-  status: 200,
-  statusText: 'OK',
-  responseText: '',
-  timeout: 0,
-};
-(global as { XMLHttpRequest: unknown }).XMLHttpRequest = jest.fn(() => mockXhr);
+let storage: ObjectStorage;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  storage = new ObjectStorage();
 });
 
 afterEach(() => {
+  storage.restore();
   jest.useRealTimers();
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockXhr.status = 200;
-  mockXhr.onload = null;
-  mockXhr.onerror = null;
-  mockXhr.ontimeout = null;
-  mockXhr.onabort = null;
 
   const { useStore } = require('#store');
   useStore.getState = () => ({ isOnline: true, updateUser: jest.fn() });
@@ -120,18 +101,11 @@ describe('useImageUpload', () => {
     let appendSpy: jest.SpyInstance;
 
     beforeEach(() => {
-      // Storage answers asynchronously. Driving onload from send() rather than
-      // from the test body means the reply can't land before the hook is
-      // listening for it.
-      mockXhr.send.mockImplementation(() => {
-        setImmediate(() => mockXhr.onload?.({} as ProgressEvent));
-      });
       appendSpy = jest.spyOn(FormData.prototype, 'append');
     });
 
     afterEach(() => {
       appendSpy.mockRestore();
-      mockXhr.send.mockReset();
     });
 
     async function runUpload(): Promise<ItemImagesResult> {
@@ -152,19 +126,20 @@ describe('useImageUpload', () => {
     it('POSTs to the presigned url rather than PUTting', async () => {
       await runUpload();
 
-      expect(mockXhr.open).toHaveBeenCalledWith(
-        'POST',
-        'https://storage.test/bucket',
-      );
+      expect(storage.received).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          url: 'https://storage.test/bucket',
+        }),
+      ]);
     });
 
     it('never sets Content-Type — the runtime owns the multipart boundary', async () => {
       await runUpload();
 
-      expect(mockXhr.setRequestHeader).not.toHaveBeenCalledWith(
-        'Content-Type',
-        expect.anything(),
-      );
+      expect(storage.received).toEqual([
+        expect.objectContaining({ headers: {} }),
+      ]);
     });
 
     it('sends every policy field, with the file part last', async () => {
@@ -197,8 +172,7 @@ describe('useImageUpload', () => {
           }),
         },
       ]);
-      expect(mockXhr.open).toHaveBeenCalledWith(
-        'POST',
+      expect(storage.posted).toHaveBeenCalledWith(
         'https://storage.test/bucket',
       );
     });
@@ -225,14 +199,11 @@ describe('useImageUpload', () => {
         );
 
         expect(presign.fired).toEqual([]);
-        expect(mockXhr.open).not.toHaveBeenCalled();
+        expect(storage.posted).not.toHaveBeenCalled();
       });
 
       it('aborts its transfer', async () => {
-        mockXhr.send.mockImplementation(() => {});
-        mockXhr.abort.mockImplementation(() =>
-          mockXhr.onabort?.({} as ProgressEvent),
-        );
+        storage.answersNext('held');
         const { result } = renderHookWithApollo(() => useImageUpload(), {
           operationMocks: [recordPresign().mock],
         });
@@ -247,12 +218,10 @@ describe('useImageUpload', () => {
           );
         });
         await drainTimers();
-        expect(mockXhr.send).toHaveBeenCalled();
+        expect(storage.posted).toHaveBeenCalledTimes(1);
         sending.abort();
 
         await expect(uploading).rejects.toThrow('Upload was cancelled');
-        expect(mockXhr.abort).toHaveBeenCalled();
-        mockXhr.abort.mockReset();
       });
     });
 
@@ -275,7 +244,7 @@ describe('useImageUpload', () => {
       presign.release();
 
       await expect(uploading).rejects.toThrow('Upload was cancelled');
-      expect(mockXhr.open).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
     });
 
     it('returns the confirmed url', async () => {
@@ -319,7 +288,7 @@ describe('useImageUpload', () => {
       );
 
       expect(uploaded).toEqual([]);
-      expect(mockXhr.open).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(alertService.alert).toHaveBeenCalledWith(
         expect.anything(),
         expect.stringContaining('30'),
@@ -353,19 +322,6 @@ describe('useImageUpload', () => {
   // confirmed there is no ItemImage row to promote.
   describe('makePrimary', () => {
     const file = { uri: 'file://a.jpg', fileName: 'a.jpg', fileSize: 1024 };
-
-    // Same driver the presigned-POST block installs: without it `send()` never
-    // fires `onload`, the upload never reaches its confirm, and the test hangs
-    // to the 30s timeout instead of failing on an assertion.
-    beforeEach(() => {
-      mockXhr.send.mockImplementation(() => {
-        setImmediate(() => mockXhr.onload?.({} as ProgressEvent));
-      });
-    });
-
-    afterEach(() => {
-      mockXhr.send.mockReset();
-    });
 
     // The batch carries the flag per file, so the starred photo is promoted no
     // matter where it sits in the run.

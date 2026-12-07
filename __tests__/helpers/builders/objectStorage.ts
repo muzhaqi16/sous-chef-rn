@@ -1,5 +1,13 @@
 type Reply = number | 'held';
 
+/** A request as the store received it. */
+interface StoredRequest {
+  method: string;
+  url: string;
+  /** The headers the client set on it, by name. */
+  headers: Record<string, string>;
+}
+
 /**
  * The object store a presigned upload posts its file to: the network edge
  * under an image upload, which goes over `XMLHttpRequest`, not the API's link.
@@ -10,12 +18,15 @@ export class ObjectStorage {
   /** One call per file posted, in order, with the URL it was posted to. */
   readonly posted = jest.fn<void, [url: string]>();
 
+  /** Every request sent, in order. */
+  readonly received: StoredRequest[] = [];
+
   private readonly replies: Reply[] = [];
 
   private readonly real = globalThis.XMLHttpRequest;
 
   constructor() {
-    const { posted, replies } = this;
+    const { posted, received, replies } = this;
     class UploadRequest {
       status = 0;
       statusText = '';
@@ -25,16 +36,23 @@ export class ObjectStorage {
       onerror: (() => void) | null = null;
       ontimeout: (() => void) | null = null;
       onabort: (() => void) | null = null;
+      private method = '';
       private url = '';
-      open(_method: string, url: string) {
+      private headers: Record<string, string> = {};
+      open(method: string, url: string) {
+        this.method = method;
         this.url = url;
       }
-      setRequestHeader() {}
+      setRequestHeader(name: string, value: string) {
+        this.headers[name] = value;
+      }
       abort() {
         this.onabort?.();
       }
       send() {
-        posted(this.url);
+        const { method, url, headers } = this;
+        received.push({ method, url, headers });
+        posted(url);
         const reply = replies.shift() ?? 204;
         if (reply === 'held') return;
         this.status = reply;
