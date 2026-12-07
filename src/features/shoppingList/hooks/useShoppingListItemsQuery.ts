@@ -5,8 +5,6 @@ import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads
  * The items come separately from `usePaginatedShoppingItems`.
  */
 export function useShoppingListItemsQuery(listId: string | null | undefined) {
-  const { shoppingList, notFound, loading, refetch } = useRowListDetail(
-    listId ?? null,
-  );
-  return { shoppingList, notFound, loading, refetch };
+  const { shoppingList, notFound, loading } = useRowListDetail(listId ?? null);
+  return { shoppingList, notFound, loading };
 }

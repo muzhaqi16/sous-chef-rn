@@ -14,7 +14,6 @@ export function useShoppingListManagement(currentListId: string | undefined) {
     shoppingList,
     notFound: listNotFound,
     loading: detailsLoading,
-    refetch: refetchDetails,
   } = useShoppingListItemsQuery(currentListId);
 
   const {
@@ -49,10 +48,9 @@ export function useShoppingListManagement(currentListId: string | undefined) {
   const { removeItem, toggleItem, recordPurchase } =
     useShoppingListItemMutations(currentListId);
 
-  // The permissions and counts a retry or pull-to-refresh must also recover.
-  const refetch = async () => {
-    await Promise.all([refetchDetails(), refetchItems()]);
-  };
+  // The list and its lines are one scope of the feed, so one catch-up recovers
+  // both; two in a row read the reach twice.
+  const refetch = refetchItems;
 
   // Plain state: the filtering below is PER TAB, so a list-filtering hook was
   // being handed an empty array purely to borrow its query state — and its

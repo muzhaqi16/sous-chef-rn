@@ -59,7 +59,6 @@ export function useShoppingListScreen() {
     removeItem,
     toggleItem,
     recordPurchase,
-    refetch,
   } = useShoppingListManagement(currentListId);
 
   // Access loss arrives two ways: revoked access is a FORBIDDEN `error`, while a
@@ -85,11 +84,11 @@ export function useShoppingListScreen() {
     setDisplayedShowImages(true);
   }
 
-  // Lists too: the no-lists state retries through here, and it is classified on
-  // the lists query.
+  // The no-lists state retries through here too. One catch-up of the feed
+  // reads the lists and the open list's lines alike.
   const refetchWithImageSync = async () => {
     setDisplayedShowImages(showImagesPreference);
-    await Promise.all([refetchLists(), refetch()]);
+    await refetchLists();
   };
 
   // These reach FlashList as-is — NEVER through `useDeferredValue` or a
