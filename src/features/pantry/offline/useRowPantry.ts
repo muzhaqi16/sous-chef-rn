@@ -20,13 +20,8 @@ import {
   type PantryItemRow,
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
-import {
-  PantryItemOrderField,
-  SortOrder,
-  SyncScopeKind,
-  type PantryItemFilters,
-  type PantryItemOrder,
-} from '#graphql/generated/schemaTypes';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
@@ -100,57 +95,18 @@ function filtered(
   );
 }
 
-type Comparable = string | number | null;
-
-function orderValueOf(
-  field: PantryItemOrderField,
-): (stack: PantryItem) => Comparable {
-  switch (field) {
-    case PantryItemOrderField.AddedAt:
-    case PantryItemOrderField.CreatedAt:
-      return stack => stack.createdAt;
-    case PantryItemOrderField.CurrentQuantity:
-      return stack => stack.heldQuantity;
-    case PantryItemOrderField.ExpiresOn:
-      return stack => stack.expiresOn;
-    case PantryItemOrderField.ItemName:
-      return stack => stack.name.toLocaleLowerCase();
-  }
-}
-
-const NEWEST_ADDED: PantryItemOrder[] = [
-  { field: PantryItemOrderField.AddedAt, direction: SortOrder.Desc },
-];
-
-/**
- * The order the API answers in: each key asked for in turn, else the newest
- * added first, and ties by id.
- */
-function ordered(
-  stacks: PantryItem[],
-  orderBy: PantryItemOrder[] | null | undefined,
-): PantryItem[] {
-  const keys = (orderBy?.length ? orderBy : NEWEST_ADDED).map(
-    ({ field, direction }) => ({
-      valueOf: orderValueOf(field),
-      sign: direction === SortOrder.Asc ? 1 : -1,
-    }),
+/** The order the API answers in: the newest added first, ties by id. */
+const newestAddedFirst = (stacks: PantryItem[]): PantryItem[] =>
+  stacks.sort((a, b) =>
+    a.createdAt === b.createdAt
+      ? a.id.localeCompare(b.id)
+      : a.createdAt < b.createdAt
+      ? 1
+      : -1,
   );
-  return stacks.sort((a, b) => {
-    for (const { valueOf, sign } of keys) {
-      const [x, y] = [valueOf(a), valueOf(b)];
-      if (x === y) continue;
-      // A stack with no value goes last either way, as the API sorts nulls.
-      if (x === null) return 1;
-      if (y === null) return -1;
-      return x < y ? -sign : sign;
-    }
-    return a.id.localeCompare(b.id);
-  });
-}
 
 /**
- * One pantry from the replica: its stacks as the filters and order ask, its
+ * One pantry from the replica: its stacks as the filters ask, its
  * counts derived by the API's rules over every stack held, and its home's
  * locations. Undefined while its row is not held.
  */
@@ -158,7 +114,6 @@ function readPantry(
   store: RowStore,
   pantryId: string,
   filters: PantryItemFilters | null | undefined,
-  orderBy: PantryItemOrder[] | null | undefined,
   today: string,
 ): PantryRead | undefined {
   const pantry = rowDb(store)
@@ -172,7 +127,7 @@ function readPantry(
   return {
     ...pantry,
     stats: pantryCountsOf(stacks, today, storageLocations),
-    items: ordered(filtered(stacks, filters, today), orderBy),
+    items: newestAddedFirst(filtered(stacks, filters, today)),
     storageLocations,
   };
 }
@@ -185,13 +140,11 @@ function readPantry(
 export function useRowPantry({
   pantryId,
   filters,
-  orderBy,
   today,
   offline,
 }: {
   pantryId: string | null;
   filters: PantryItemFilters | null | undefined;
-  orderBy: PantryItemOrder[] | null | undefined;
   today: string;
   offline: boolean;
 }) {
@@ -199,11 +152,8 @@ export function useRowPantry({
   const data = useTableRead(
     store,
     [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, STORAGE_LOCATION_TABLE.name],
-    `pantry:${JSON.stringify([pantryId, filters, orderBy, today])}`,
-    open =>
-      pantryId
-        ? readPantry(open, pantryId, filters, orderBy, today)
-        : undefined,
+    `pantry:${JSON.stringify([pantryId, filters, today])}`,
+    open => (pantryId ? readPantry(open, pantryId, filters, today) : undefined),
     undefined,
   );
   const reach = useTableRead(

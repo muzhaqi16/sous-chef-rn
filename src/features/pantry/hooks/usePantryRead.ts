@@ -12,7 +12,6 @@ export function usePantryRead(pantryId: string | null | undefined) {
   return useRowPantry({
     pantryId: pantryId?.trim() ? pantryId : null,
     filters: null,
-    orderBy: null,
     today,
     offline,
   });

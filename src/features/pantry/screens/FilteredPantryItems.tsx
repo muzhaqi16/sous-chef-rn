@@ -21,7 +21,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
-import type { PantryItemFilters } from '#graphql/generated/schemaTypes';
+import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';

@@ -2,8 +2,6 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import {
   ExpiryKind,
-  PantryItemOrderField,
-  SortOrder,
   StorageState,
   StorageType,
   UnitType,
@@ -216,18 +214,6 @@ it.each([
   );
 
   expect(names(result)).toEqual(expected);
-});
-
-it('orders as asked', () => {
-  const { result } = renderHookWithApollo(
-    () =>
-      usePantryQuery('pantry-1', null, [
-        { field: PantryItemOrderField.ItemName, direction: SortOrder.Asc },
-      ]),
-    { operationMocks: [] },
-  );
-
-  expect(names(result)).toEqual(['Rice', 'Whole milk', 'Yogurt']);
 });
 
 it('reads a pantry the reach leaves out as not found, never loading', () => {

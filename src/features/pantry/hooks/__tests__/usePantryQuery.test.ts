@@ -53,28 +53,18 @@ describe('usePantryQuery', () => {
     expect(result.current.settled).toBe(true);
   });
 
-  it('filters and orders as asked', () => {
-    const byName = [{ field: 'ITEM_NAME', direction: 'ASC' }] as const;
+  it('filters as asked', () => {
     const { result } = readOver(() =>
-      usePantryQuery('pantry-1', null, [...byName]),
-    );
-    const searched = readOver(() =>
-      usePantryQuery('pantry-1', { search: 'oat' }, [...byName]),
+      usePantryQuery('pantry-1', { search: 'oat' }),
     );
 
-    expect(names(result.current.read.state.pantryItems)).toEqual([
-      'Milk',
-      'Oats',
-    ]);
-    expect(names(searched.result.current.read.state.pantryItems)).toEqual([
-      'Oats',
-    ]);
+    expect(names(result.current.read.state.pantryItems)).toEqual(['Oats']);
   });
 
   it('stands down while skipped, and reads once the skip lifts', () => {
     let skip = true;
     const { result, rerender } = readOver(() =>
-      usePantryQuery('pantry-1', null, null, { skip }),
+      usePantryQuery('pantry-1', null, { skip }),
     );
 
     expect(result.current.read.state.skipped).toBe(true);

@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { logger } from '#utils/environment';
-import type {
-  PantryItemFilters,
-  PantryItemOrder,
-} from '#graphql/generated/schemaTypes';
+import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import {
   useIsHomeSelectionReady,
@@ -20,11 +17,10 @@ export type PantryQueryOptions = Pick<StandDownOptions, 'skip'>;
 /** One stack as the pantry list shows it. */
 export type PantryListItemNode = PantryItem;
 
-/** The pantry screen's read, from the stacks the device holds, filtered and ordered as asked. */
+/** The pantry screen's read, from the stacks the device holds, filtered as asked. */
 export function usePantryQuery(
   pantryId: string | undefined,
   itemsFilter?: PantryItemFilters | null,
-  itemsOrderBy?: PantryItemOrder[] | null,
   options?: PantryQueryOptions,
 ) {
   const today = useToday();
@@ -54,7 +50,6 @@ export function usePantryQuery(
   const { data, loading, refetch } = useRowPantry({
     pantryId: shouldSkip ? null : pantryId ?? null,
     filters: itemsFilter,
-    orderBy: itemsOrderBy,
     today,
     offline,
   });
