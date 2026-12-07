@@ -155,22 +155,9 @@
       "count": 2
     }
   },
-  "src/features/recipes/hooks/__tests__/useDeleteRecipe.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/__tests__/useFinishedCapture.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    }
-  },
-  "src/features/recipes/hooks/__tests__/useFolderActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
     }
   },
   "src/features/recipes/hooks/__tests__/useForkPublishRecipe.test.ts": {
@@ -198,14 +185,6 @@
       "count": 1
     }
   },
-  "src/features/recipes/hooks/__tests__/useRecipeDietaryAlerts.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/__tests__/useRecipeFolders.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -219,11 +198,6 @@
   "src/features/recipes/hooks/__tests__/useRecipeSavedMetadata.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/features/recipes/hooks/__tests__/useRecipeShoppingList.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 10
     }
   },
   "src/features/recipes/hooks/__tests__/useRecipeSubstitutes.test.ts": {
