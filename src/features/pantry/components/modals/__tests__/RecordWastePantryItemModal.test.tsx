@@ -259,7 +259,7 @@ it('holds the amount to the stock no more once the waste is sent', async () => {
 });
 
 describe('from one batch', () => {
-  it('throws the batch out whole when nothing is typed', async () => {
+  it('throws the batch out whole when nothing is typed, and closes as it is sent', async () => {
     const server = openOnBatch();
 
     expect(amountInput()).toHaveDisplayValue('2');
@@ -277,6 +277,7 @@ describe('from one batch', () => {
         },
       },
     ]);
+    expect(screen.queryByText('Record Waste')).toBeNull();
   });
 
   it('holds the amount to what the batch holds', async () => {

@@ -1937,11 +1937,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/__tests__/BatchWasteSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/components/__tests__/PantryContent.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -2132,11 +2127,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/useBatchWaste.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/__tests__/useConversionPreview.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2256,11 +2246,6 @@
     }
   },
   "src/features/pantry/hooks/mutations/__tests__/usePantryItemMutations.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/pantry/hooks/mutations/__tests__/useWastePantryItemBatch.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
     }
