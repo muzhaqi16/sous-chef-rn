@@ -11,10 +11,7 @@
   },
   "src/domain/items/createItemMapping.ts": {
     "sous-chef/domain-imports": {
-      "count": 3
-    },
-    "sous-chef/store-access": {
-      "count": 5
+      "count": 2
     }
   },
   "src/domain/stockAmount.ts": {
@@ -521,19 +518,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/recipes/hooks/useRecipeSearch.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/recipes/hooks/useRecipeShoppingList.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/features/recipes/hooks/useRecipeSubstitutes.ts": {

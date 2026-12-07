@@ -4,7 +4,7 @@ import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { useAddRecipeRows } from './useAddRecipeRows';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
-import { useAppStore } from '#store/useAppStore';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
@@ -39,9 +39,7 @@ export function useRecipeShoppingList({
   } = useShoppingListsLite();
 
   const targetListId = useActiveShoppingListId(shoppingLists);
-  const setSelectedShoppingListId = useAppStore(
-    state => state.setSelectedShoppingListId,
-  );
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   const getShoppingListById = (listId: string | undefined) =>
     shoppingLists.find(list => list.id === listId) ?? null;

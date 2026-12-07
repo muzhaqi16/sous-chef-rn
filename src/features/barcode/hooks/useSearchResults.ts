@@ -22,16 +22,14 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import {
-  mapFormToCreateItemInput,
-  stashPendingFormImages,
-  uploadPendingImages,
-  cleanupPendingImageStorage,
-  type AddItemFormData,
-} from '#domain/items/createItemMapping';
+import { mapFormToCreateItemInput } from '#domain/items/createItemMapping';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
-import type { AddItemFieldRefusal } from '#features/catalog/types';
+import type {
+  AddItemFieldRefusal,
+  AddItemSubmitPayload,
+  SelectedImage,
+} from '#features/catalog/types';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
@@ -270,21 +268,23 @@ export const useSearchResults = (
   }, [missed, showBottomSheet, hideBottomSheet]);
 
   /** Uploads the form's photos to the item it created; the card shows the first. */
-  const uploadCreatedItemImages = async (createdItem: {
-    __typename: 'Item';
-    id: string;
-    imageUrl: string | null;
-  }) => {
-    let uploaded;
+  const uploadCreatedItemImages = async (
+    createdItem: { __typename: 'Item'; id: string; imageUrl: string | null },
+    photos: SelectedImage[],
+  ) => {
+    if (photos.length === 0) return;
+    let uploaded: Array<{ imageUrl: string }> = [];
     try {
-      uploaded = await uploadPendingImages(createdItem, uploadItemImages);
+      // One batch: the presign endpoint caps at 20 a minute, and a call per
+      // photo would alert once each after the cap trips.
+      uploaded = await uploadItemImages(photos, createdItem.id);
     } catch (error) {
       errorService.reportError(error, {
         operation: 'Error handling pending image upload:',
       });
     }
-    cleanupPendingImageStorage();
-    const imageUrl = uploaded?.imageUrl;
+    const [first] = uploaded;
+    const imageUrl = first?.imageUrl;
     if (!imageUrl || imageUrl === createdItem.imageUrl) return;
     // The upload's confirm returns no item, so the card learns of the photo here.
     client.cache.modify({
@@ -294,10 +294,8 @@ export const useSearchResults = (
   };
 
   const handleAddItem = async (
-    formData: AddItemFormData,
+    formData: AddItemSubmitPayload,
   ): Promise<AddItemFieldRefusal | undefined> => {
-    stashPendingFormImages(formData);
-
     const settled = await settleMutation(
       () =>
         addNewItem({
@@ -319,12 +317,10 @@ export const useSearchResults = (
         brandName: formData.brandName,
       });
       hideBottomSheet();
-      await uploadCreatedItemImages(payload.item);
+      await uploadCreatedItemImages(payload.item, formData.selectedImages);
       return undefined;
     }
 
-    // Nothing was created for the stashed images to go to.
-    cleanupPendingImageStorage();
     const { failure } = settled;
     if (settled.status !== 'failed' || !failure) return undefined;
     // An invalid barcode is the user's to fix, so it lands on the field.

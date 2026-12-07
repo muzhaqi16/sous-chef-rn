@@ -28,10 +28,6 @@ export interface UIState {
   // past a sign-out, and a persisted one would surface for the next account.
   pendingCroppedImage: ImageFile | null;
 
-  // Images the item form selected, held until the create mutation returns an
-  // id to attach them to. Session-only for the same reason as the crop hand-off.
-  pendingItemImages: Array<ImageFile & { perspective?: string }> | null;
-
   // Actions
   setPendingPantryScrollToTop: (pending: boolean) => void;
   setPendingTabAdd: (pending: PendingTabAdd) => void;
@@ -40,9 +36,6 @@ export interface UIState {
   setPendingCroppedImage: (image: ImageFile | null) => void;
   /** Reads and clears in one step, so two screens cannot both collect it. */
   takePendingCroppedImage: () => ImageFile | null;
-  setPendingItemImages: (
-    images: Array<ImageFile & { perspective?: string }> | null,
-  ) => void;
   bumpTutorialResetGeneration: () => void;
 }
 
@@ -51,7 +44,6 @@ const initialUIState = {
   pendingTabAdd: null,
   tutorialResetGeneration: 0,
   pendingCroppedImage: null,
-  pendingItemImages: null,
 };
 
 export const createUISlice: StateCreator<
@@ -86,12 +78,6 @@ export const createUISlice: StateCreator<
     });
   },
 
-  setPendingItemImages: images => {
-    set(state => {
-      state.pendingItemImages = images;
-    });
-  },
-
   takePendingCroppedImage: () => {
     const image = get().pendingCroppedImage;
     if (image) {
@@ -119,5 +105,4 @@ export const TRANSIENT_UI_STATE = {
   pendingPantryScrollToTop: false,
   pendingTabAdd: null,
   pendingCroppedImage: null,
-  pendingItemImages: null,
 } satisfies Partial<UIState>;

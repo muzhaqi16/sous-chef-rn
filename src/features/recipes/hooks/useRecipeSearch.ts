@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { errorService } from '#services/errorService';
 import { isDeadCursorError } from '#apollo/utils/graphqlErrors';
 import { isRateLimitError } from '#apollo/utils/rateLimit';
@@ -67,7 +66,7 @@ function failedSearch(error: unknown): SearchOutcome {
   errorService.reportError(error, { operation: 'searchRecipes' });
   // Offline is a state, not a failure: the search surface shows its own
   // offline state rather than "search failed", which the reader cannot act on.
-  if (isApiUnavailable(useStore.getState())) {
+  if (isApiUnavailable()) {
     return { status: 'failed', failure: 'offline' };
   }
   if (isRateLimitError(error)) {

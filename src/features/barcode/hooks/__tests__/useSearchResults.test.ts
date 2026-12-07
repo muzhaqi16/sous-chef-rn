@@ -380,6 +380,7 @@ describe('an item the new-item form creates', () => {
     type: 'image/jpeg',
     fileName: 'front.jpg',
     fileSize: 120_000,
+    perspective: 'front',
   };
 
   /** A server that misses the code, and creates and stores what is sent. */
@@ -446,6 +447,7 @@ describe('an item the new-item form creates', () => {
       await result.current.handleAddItem({
         name: 'New Oats',
         brandName: 'Home Brand',
+        selectedImages: [],
       });
     });
 
@@ -479,7 +481,10 @@ describe('an item the new-item form creates', () => {
     );
     await server.answered(ItemByLookupDocument, 2);
     await act(async () => {
-      await result.current.handleAddItem({ name: 'New Oats' });
+      await result.current.handleAddItem({
+        name: 'New Oats',
+        selectedImages: [],
+      });
     });
     expect(result.current.item?.name).toBe('New Oats');
 
@@ -488,35 +493,36 @@ describe('an item the new-item form creates', () => {
     expect(result.current.item?.name).toBe('Oat Drink');
   });
 
-  // Held until the create names an item to attach them to.
-  it.each([
-    [
-      'its photos',
-      { selectedImages: [PHOTO, { ...PHOTO, uri: 'file:///b.jpg' }] },
-      2,
-    ],
-    ['a single photo', { selectedImage: PHOTO }, 1],
-  ])(
-    'gets %s uploaded, and shows the first',
-    async (_name, photos, uploads) => {
-      const server = creating();
-      const { result } = await missed(server);
+  it('gets its photos uploaded to the item it created, each at its angle, and shows the first', async () => {
+    const server = creating();
+    const { result } = await missed(server);
 
-      await act(async () => {
-        await result.current.handleAddItem({ name: 'New Oats', ...photos });
+    await act(async () => {
+      await result.current.handleAddItem({
+        name: 'New Oats',
+        selectedImages: [
+          PHOTO,
+          { ...PHOTO, uri: 'file:///b.jpg', perspective: 'back' },
+        ],
       });
+    });
 
-      expect(server.requestsFor(CreateImageUploadUrlDocument)).toHaveLength(
-        uploads,
-      );
-      expect(server.requestsFor(CreateImageUploadUrlDocument)[0]).toEqual({
-        input: expect.objectContaining({ itemId: 'new-item' }),
-      });
-      expect(result.current.item?.imageUrl).toBe(
-        'https://cdn.test/new-item.jpg',
-      );
-    },
-  );
+    expect(server.requestsFor(ConfirmItemImageUploadDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          itemId: 'new-item',
+          perspective: 'FRONT',
+        }),
+      },
+      {
+        input: expect.objectContaining({
+          itemId: 'new-item',
+          perspective: 'BACK',
+        }),
+      },
+    ]);
+    expect(result.current.item?.imageUrl).toBe('https://cdn.test/new-item.jpg');
+  });
 
   it('hands an invalid barcode back to the form, not an alert', async () => {
     const server = refusing('productDetails.primaryUpc');
@@ -527,6 +533,7 @@ describe('an item the new-item form creates', () => {
       refusal = await result.current.handleAddItem({
         name: 'New Oats',
         upc: '012345678901',
+        selectedImages: [],
       });
     });
 

@@ -144,7 +144,6 @@ describe('resetManager', () => {
         expect(firstCall.pendingPantryScrollToTop).toBe(false);
         expect(firstCall.pendingTabAdd).toBeNull();
         expect(firstCall.pendingCroppedImage).toBeNull();
-        expect(firstCall.pendingItemImages).toBeNull();
         expect(firstCall.tutorialResetGeneration).toBeUndefined();
       });
 

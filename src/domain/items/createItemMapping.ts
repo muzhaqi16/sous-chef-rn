@@ -4,8 +4,6 @@ import type {
   ItemUnitInput,
 } from '#graphql/generated/schemaTypes';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
-import type { ImageFile } from '#types/media';
-import { useStore } from '#store';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { refByIdOrName } from '#utils/refInput';
 
@@ -157,58 +155,4 @@ export function mapFormToCreateItemInput(
         ? [{ sku: data.sku, storeId: data.storeId }]
         : undefined,
   };
-}
-
-/**
- * Hold the images the form selected until the create mutation returns an id to
- * attach them to.
- */
-export function stashPendingFormImages(
-  formData: Record<string, unknown>,
-): void {
-  const selectedImages = formData.selectedImages;
-  if (Array.isArray(selectedImages) && selectedImages.length > 0) {
-    useStore.getState().setPendingItemImages(selectedImages);
-  } else if (formData.selectedImage) {
-    useStore
-      .getState()
-      .setPendingItemImages([formData.selectedImage as ImageFile]);
-  }
-}
-
-/**
- * Upload pending images from MMKV for a freshly-created item. Module-level so
- * the try-catch stays outside hook bodies (React Compiler bailout guard).
- */
-export async function uploadPendingImages<
-  T extends { id: string; imageUrl?: string | null },
->(
-  createdItem: T,
-  uploadItemImages: (
-    images: Array<ImageFile & { perspective?: string }>,
-    itemId: string,
-  ) => Promise<Array<{ imageUrl: string }>>,
-): Promise<T> {
-  let finalItem = createdItem;
-
-  const pending = useStore.getState().pendingItemImages;
-  if (pending && pending.length > 0 && createdItem.id) {
-    // Stashed from the multi-image picker, so each entry carries the angle the
-    // user assigned it. Forwarding it is what orders the item's gallery.
-    //
-    // One batch call rather than a loop: the presign endpoint caps at 20/minute,
-    // and a per-photo loop pops one alert each and keeps spending the hourly
-    // budget after the cap trips.
-    const uploaded = await uploadItemImages(pending, createdItem.id);
-    const firstImageUrl = uploaded[0]?.imageUrl ?? null;
-    if (firstImageUrl) {
-      finalItem = { ...createdItem, imageUrl: firstImageUrl };
-    }
-  }
-
-  return finalItem;
-}
-
-export function cleanupPendingImageStorage(): void {
-  useStore.getState().setPendingItemImages(null);
 }
