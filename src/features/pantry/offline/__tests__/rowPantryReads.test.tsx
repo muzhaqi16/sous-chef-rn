@@ -394,4 +394,16 @@ describe('over whole feed rows', () => {
 
     expect(result.current).toBe('Milk');
   });
+
+  it('names nothing while skipped, or with no pantry', () => {
+    const { result } = renderHookWithApollo(
+      () => [
+        useSoonestDatedItem('pantry-1', { skip: true }),
+        useSoonestDatedItem(undefined),
+      ],
+      { operationMocks: [] },
+    );
+
+    expect(result.current).toEqual([null, null]);
+  });
 });
