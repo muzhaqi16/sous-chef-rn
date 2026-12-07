@@ -1700,11 +1700,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/modals/AddToPantrySheet/__tests__/AddToPantrySheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/components/modals/__tests__/CorrectPackageSizeModal.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1

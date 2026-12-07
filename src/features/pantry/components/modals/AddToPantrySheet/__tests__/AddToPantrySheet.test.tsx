@@ -1,32 +1,14 @@
 import React from 'react';
-import type { DocumentNode } from 'graphql';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { Text } from '#components/atoms/Text';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  act,
-  fireEvent,
-  screen,
-  userEvent,
-} from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import {
-  landListSeed,
-  type MockDataFor,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  heldStack,
-  landPantry,
-  stackRow,
-} from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { t } from '#i18n';
-import { useStore } from '#store';
-import {
-  ErrorCode,
-  PantrySuggestionSource,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import {
   AutocompleteItemsDocument,
@@ -42,29 +24,51 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import { AddToPantrySheet } from '../AddToPantrySheet';
 
 type Props = React.ComponentProps<typeof AddToPantrySheet>;
-type Sections = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetPantryItemSuggestionsDocument>['pantry']
-  >['suggestions']
->;
-type SuggestionRow = NonNullable<Sections['popular']>[number];
-type Found = NonNullable<
-  NonNullable<
-    MockDataFor<typeof AutocompleteItemsDocument>['autocompleteItems']
-  >['suggestions']
->[number];
+type Source =
+  | 'LOW_STOCK'
+  | 'EXPIRING_SOON'
+  | 'RECENTLY_DELETED'
+  | 'FREQUENTLY_ADDED'
+  | 'POPULAR';
+
+/** A row the pantry suggests; `pantryItemId` is the stack a row names. */
+interface SuggestionRow {
+  id: string;
+  itemId: string;
+  name: string;
+  source: Source;
+  category: null;
+  imageUrl: null;
+  defaultUnitId: string | null;
+  pantryItemId: string | null;
+}
+
+interface Sections {
+  lowStock?: SuggestionRow[];
+  expiringSoon?: SuggestionRow[];
+  recentlyDeleted?: SuggestionRow[];
+  frequentlyAdded?: SuggestionRow[];
+  popular?: SuggestionRow[];
+}
+
+/** A catalog item the search finds, created in `unitId` by a one-tap add. */
+interface Found {
+  id: string;
+  name: string;
+  imageUrl: null;
+  brands: never[];
+  defaultUnit: { id: string } | null;
+}
 
 const PANTRY_ID = 'pantry-1';
 const PREFIX = pantryTestIDs.addItemSheetPrefix;
 
-/** A row the pantry suggests; `pantryItemId` is the stack a row names. */
 const suggestion = (
-  source: PantrySuggestionSource,
+  source: Source,
   itemId: string,
   name: string,
   over: Partial<SuggestionRow> = {},
 ): SuggestionRow => ({
-  __typename: 'PantryItemSuggestion',
   id: `${source}-${itemId}`,
   itemId,
   name,
@@ -76,73 +80,53 @@ const suggestion = (
   ...over,
 });
 const popular = (itemId: string, name = itemId) =>
-  suggestion(PantrySuggestionSource.Popular, itemId, name);
+  suggestion('POPULAR', itemId, name);
 
-/** A catalog item the search finds, created in `unitId` by a one-tap add. */
 const found = (id: string, name: string, unitId: string | null): Found => ({
-  __typename: 'ItemSuggestion',
   id,
   name,
   imageUrl: null,
   brands: [],
-  defaultUnit: unitId ? { __typename: 'ItemUnitSuggestion', id: unitId } : null,
+  defaultUnit: unitId ? { id: unitId } : null,
 });
 
-/** One stack of milk, counted in pieces of `unitType`, and a freezer. */
-function stockedPantry(unitType: UnitType = UnitType.Count) {
-  landPantry({
-    id: PANTRY_ID,
-    storageLocations: [{ id: 'loc-1', name: 'Chest freezer' }],
-  });
-  const milk = stackRow(PANTRY_ID, {
+type UnitType = 'COUNT' | 'VOLUME' | 'WEIGHT';
+
+/** One stack of milk, counted in pieces of `unitType`. */
+const milkStack = (unitType: UnitType) =>
+  aPantryItem({
     id: 'pi-1',
-    itemName: 'Milk',
+    name: 'Milk',
     quantity: 3,
+    unit: { symbol: 'piece', type: unitType },
   });
-  landListSeed([{ ...milk, unit: { ...milk.unit, type: unitType } }]);
-  return makeCache();
-}
 const STOCKED_ITEM = 'item-pi-1';
 const STOCKED_UNIT = 'unit-piece';
 
-const created = (
-  over: { match?: (vars: unknown) => boolean; held?: boolean } = {},
-) =>
-  recordMock(CreatePantryItemDocument, {
-    data: {
-      createPantryItem: {
-        __typename: 'CreatePantryItemPayload',
-        pantryItem: { id: 'pi-new' },
-      },
-    },
-    ...over,
-  });
+const ADDED = {
+  createPantryItem: {
+    __typename: 'CreatePantryItemPayload',
+    pantryItem: { id: 'pi-new' },
+  },
+} as const;
 
-const forbidden = {
+const FORBIDDEN = {
   __typename: 'ForbiddenError',
-  code: ErrorCode.Forbidden,
+  code: 'FORBIDDEN',
   message: 'No add-items access',
 } as const;
 
-const restocked = (pantryItemId: string, over: { held?: boolean } = {}) =>
-  recordMock(RestockPantryItemDocument, {
-    data: {
-      restockPantryItem: {
-        __typename: 'RestockPantryItemPayload',
-        pantryItemUsage: { id: 'usage-1', pantryItem: { id: pantryItemId } },
-      },
+const restocked = (pantryItemId: string) =>
+  ({
+    restockPantryItem: {
+      __typename: 'RestockPantryItemPayload',
+      pantryItemUsage: { id: 'usage-1', pantryItem: { id: pantryItemId } },
     },
-    ...over,
-  });
+  } as const);
 
-const refusedRestock = () =>
-  recordMock(RestockPantryItemDocument, {
-    data: { restockPantryItem: forbidden },
-  });
-
-let log = operationLog();
-
-holdListsInReplica();
+/** Whether a request names `itemId` anywhere in its variables. */
+const names = (itemId: string) => (variables: unknown) =>
+  JSON.stringify(variables).includes(`"${itemId}"`);
 
 // Fresh per test: a write still on its way when a test ends calls the
 // callbacks it was rendered with.
@@ -151,27 +135,35 @@ let onItemAdded = jest.fn();
 
 interface Setup {
   props?: Partial<Props>;
-  sections?: Partial<Sections>;
-  answers?: ReturnType<typeof recordMock>[];
-  cache?: ReturnType<typeof makeCache>;
+  sections?: Sections;
+  /** The server, with what it answers beyond suggestions and search. */
+  server?: EdgeServer;
+  /** The pantry's one stack of milk, in a unit of this type. */
+  stocked?: UnitType;
   searchFinds?: Found[];
+  signedIn?: boolean;
+}
+
+/** What the device holds of the stack of milk, as the pantry shows it. */
+function HeldMilk() {
+  const [milk] = usePantryItems(['pi-1']);
+  return <Text testID="held-milk">{milk?.quantity}</Text>;
 }
 
 /** The sheet as the pantry opens it, with its suggestions in. */
 async function openSheet({
   props = {},
   sections = {},
-  answers = [],
-  cache = makeCache(),
+  server = new EdgeServer(),
+  stocked,
   searchFinds = [],
+  signedIn = false,
 }: Setup = {}) {
-  const suggestions = recordMock(GetPantryItemSuggestionsDocument, {
-    data: {
+  server
+    .answers(GetPantryItemSuggestionsDocument, {
       pantry: {
-        __typename: 'Pantry',
         id: PANTRY_ID,
         suggestions: {
-          __typename: 'PantrySuggestions',
           lowStock: [],
           expiringSoon: [],
           recentlyDeleted: [],
@@ -180,38 +172,38 @@ async function openSheet({
           ...sections,
         },
       },
-    },
-  });
-  const view = renderWithApollo(
-    <AddToPantrySheet
-      visible
-      pantryId={PANTRY_ID}
-      onClose={onClose}
-      onItemAdded={onItemAdded}
-      {...props}
-    />,
+    })
+    .answers(AutocompleteItemsDocument, {
+      autocompleteItems: { suggestions: searchFinds },
+    });
+  renderOnDevice(
+    <>
+      <AddToPantrySheet
+        visible
+        pantryId={PANTRY_ID}
+        onClose={onClose}
+        onItemAdded={onItemAdded}
+        {...props}
+      />
+      <HeldMilk />
+    </>,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        suggestions.mock,
-        recordMock(AutocompleteItemsDocument, {
-          data: { autocompleteItems: { suggestions: searchFinds } },
-        }).mock,
+      seed: [
+        ...(signedIn ? [anAccount()] : []),
+        aPantry({
+          id: PANTRY_ID,
+          locations: [{ id: 'loc-1', name: 'Chest freezer' }],
+          items: stocked ? [milkStack(stocked)] : [],
+        }),
       ],
+      link: server.link,
     },
   );
-  await log.requested(GetPantryItemSuggestionsDocument);
-  await log.landed(GetPantryItemSuggestionsDocument);
-  return { ...view, cache, suggestions };
+  // Outside `act`: the sheet asks for its suggestions a frame after it opens.
+  await server.requested(GetPantryItemSuggestionsDocument);
+  await server.answered(GetPantryItemSuggestionsDocument);
+  return server;
 }
-
-/** Lets a refused write's answer land, and the sheet act on it. */
-const refusedBack = (document: DocumentNode) =>
-  act(async () => {
-    await log.answered(document);
-  });
 
 /** A suggestion's add control, as a screen reader offers it. */
 const tile = (name: string) =>
@@ -219,9 +211,9 @@ const tile = (name: string) =>
 const shown = (name: string) =>
   screen.queryAllByLabelText(t('labels.addNamed', { name })).length > 0;
 /** Which of `names` the sheet shows, in the order it shows them. */
-const shownInOrder = (...names: string[]) => {
+const shownInOrder = (...shownNames: string[]) => {
   const labels = new Map(
-    names.map(name => [t('labels.addNamed', { name }), name]),
+    shownNames.map(name => [t('labels.addNamed', { name }), name]),
   );
   const escaped = [...labels.keys()].map(label =>
     label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
@@ -239,27 +231,23 @@ const shownInOrder = (...names: string[]) => {
 let searches = 0;
 
 /** Types a search and lets its answer render. */
-async function search(text: string) {
+async function search(server: EdgeServer, text: string) {
   searches += 1;
   fireEvent.changeText(
     screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
     text,
   );
-  await log.requested(AutocompleteItemsDocument, searches);
-  await log.landed(AutocompleteItemsDocument, searches);
+  // Outside `act`: the debounced term sends its search once `act` lets go.
+  await server.requested(AutocompleteItemsDocument, searches);
+  await server.answered(AutocompleteItemsDocument, searches);
 }
 const result = (name: string) =>
   screen.getByLabelText(t('a11y.quickAdd', { name }));
-
-afterEach(() => {
-  useStore.setState({ user: null });
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
   onClose = jest.fn();
   onItemAdded = jest.fn();
-  log = operationLog();
   searches = 0;
 });
 
@@ -278,13 +266,12 @@ describe('opening', () => {
   });
 
   it('searches for what it was opened with', async () => {
-    await openSheet({
+    const server = await openSheet({
       props: { initialSearchQuery: 'Oats' },
       searchFinds: [found('item-oats', 'Oats', null)],
     });
-    searches += 1;
-    await log.requested(AutocompleteItemsDocument);
-    await log.landed(AutocompleteItemsDocument);
+    await server.requested(AutocompleteItemsDocument);
+    await server.answered(AutocompleteItemsDocument);
 
     expect(result('Oats')).toBeTruthy();
   });
@@ -292,10 +279,9 @@ describe('opening', () => {
 
 describe('a suggestion', () => {
   it('leaves the list at once and is added, with a toast', async () => {
-    const create = created();
-    await openSheet({
+    const server = await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
-      answers: [create],
+      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
     });
 
     fireEvent.press(tile('Bread'));
@@ -304,47 +290,42 @@ describe('a suggestion', () => {
     expect(toastService.success).toHaveBeenCalledWith(
       t('addItemSheet.added', { name: 'Bread' }),
     );
-    await log.requested(CreatePantryItemDocument);
-    expect(create.fired[0]).toMatchObject({
-      input: { item: { id: 'item-b' } },
-    });
-    await log.landed(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ item: { id: 'item-b' } }),
+      }),
+    ]);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
 
   it('sends one add for a double tap', async () => {
-    const create = created();
-    await openSheet({
+    const server = await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
-      answers: [create],
+      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
     });
     const bread = tile('Bread');
 
     fireEvent.press(bread);
     fireEvent.press(bread);
-    await log.landed(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
 
-    expect(create.fired).toHaveLength(1);
+    expect(server.requestsFor(CreatePantryItemDocument)).toHaveLength(1);
   });
 
   it('puts back only a refused one, at its old place, and says so', async () => {
-    const names = (itemId: string) => (vars: unknown) =>
-      JSON.stringify(vars).includes(`"${itemId}"`);
-    const refused = recordMock(CreatePantryItemDocument, {
-      data: { createPantryItem: forbidden },
-      match: names('apples'),
-    });
-    const accepted = created({ match: names('bread') });
-    await openSheet({
+    const server = await openSheet({
       sections: {
         popular: [popular('apples'), popular('bread'), popular('cheese')],
       },
-      answers: [refused, accepted],
+      server: new EdgeServer().answersFrom(CreatePantryItemDocument, vars =>
+        names('apples')(vars) ? { createPantryItem: FORBIDDEN } : ADDED,
+      ),
     });
 
     fireEvent.press(tile('apples'));
     fireEvent.press(tile('bread'));
-    await log.landed(CreatePantryItemDocument, 2);
+    await server.answered(CreatePantryItemDocument, 2);
 
     expect(shownInOrder('apples', 'bread', 'cheese')).toEqual([
       'apples',
@@ -355,27 +336,31 @@ describe('a suggestion', () => {
   });
 
   it('restocks a stack the pantry holds instead of adding a second', async () => {
-    const create = created();
-    const restock = restocked('pi-1');
-    await openSheet({
-      cache: stockedPantry(),
+    const server = await openSheet({
+      stocked: 'COUNT',
       // A held item is suggested only as an alert, never from the catalog.
       sections: {
         lowStock: [
-          suggestion(PantrySuggestionSource.LowStock, STOCKED_ITEM, 'Milk', {
+          suggestion('LOW_STOCK', STOCKED_ITEM, 'Milk', {
             defaultUnitId: STOCKED_UNIT,
           }),
         ],
       },
-      answers: [create, restock],
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .answers(RestockPantryItemDocument, restocked('pi-1')),
     });
 
     fireEvent.press(tile('Milk'));
-    await log.requested(RestockPantryItemDocument);
-    await log.landed(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
+    await server.answered(RestockPantryItemDocument);
 
-    expect(restock.fired[0]).toMatchObject({ input: { id: 'pi-1' } });
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ id: 'pi-1' }),
+      }),
+    ]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
     expect(toastService.success).toHaveBeenCalledTimes(1);
     expect(toastService.success).toHaveBeenCalledWith(
       t('addToPantry.restocked', { name: 'Milk' }),
@@ -384,35 +369,24 @@ describe('a suggestion', () => {
   });
 
   it('dismisses with its ✕', async () => {
-    useStore.setState({
-      user: {
-        id: 'user-1',
-        email: 'cook@example.com',
-        emailVerified: true,
-        onBoarded: true,
-      },
-    });
-    await openSheet({
+    const server = await openSheet({
+      signedIn: true,
       sections: { popular: [popular('item-b', 'Bread')] },
-      answers: [
-        recordMock(UpdateSuggestionDismissalDocument, {
-          data: {
-            updateSuggestionDismissal: {
-              __typename: 'UpdateSuggestionDismissalPayload',
-              itemId: 'item-b',
-              dismissed: true,
-            },
-          },
-        }),
-      ],
+      server: new EdgeServer().answers(UpdateSuggestionDismissalDocument, {
+        updateSuggestionDismissal: {
+          __typename: 'UpdateSuggestionDismissalPayload',
+          itemId: 'item-b',
+          dismissed: true,
+        },
+      }),
     });
 
     fireEvent.press(
       screen.getByLabelText(t('labels.dismissNamed', { name: 'Bread' })),
     );
     expect(shown('Bread')).toBe(false);
-    await log.requested(UpdateSuggestionDismissalDocument);
-    await log.landed(UpdateSuggestionDismissalDocument);
+    await server.requested(UpdateSuggestionDismissalDocument);
+    await server.answered(UpdateSuggestionDismissalDocument);
 
     expect(shown('Bread')).toBe(false);
   });
@@ -420,73 +394,74 @@ describe('a suggestion', () => {
 
 describe('a row that names its stack', () => {
   it.each([
-    PantrySuggestionSource.LowStock,
-    PantrySuggestionSource.ExpiringSoon,
-  ])(
+    ['lowStock', 'LOW_STOCK'],
+    ['expiringSoon', 'EXPIRING_SOON'],
+  ] as const)(
     'restocks that stack by one package, even past the loaded window (%s)',
-    async source => {
-      const create = created();
-      const restock = restocked('pi-held');
-      const section =
-        source === PantrySuggestionSource.LowStock
-          ? 'lowStock'
-          : 'expiringSoon';
-      await openSheet({
+    async (section, source) => {
+      const server = await openSheet({
         sections: {
           [section]: [
             suggestion(source, 'item-m', 'Milk', { pantryItemId: 'pi-held' }),
           ],
         },
-        answers: [create, restock],
+        server: new EdgeServer()
+          .answers(CreatePantryItemDocument, ADDED)
+          .answers(RestockPantryItemDocument, restocked('pi-held')),
       });
 
       fireEvent.press(tile('Milk'));
-      await log.requested(RestockPantryItemDocument);
-      await log.landed(RestockPantryItemDocument);
+      await server.requested(RestockPantryItemDocument);
+      await server.answered(RestockPantryItemDocument);
 
-      expect(restock.fired[0]).toMatchObject({
-        input: { id: 'pi-held', amount: { packages: { count: 1 } } },
-      });
-      expect(create.fired).toEqual([]);
+      expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({
+            id: 'pi-held',
+            amount: expect.objectContaining({
+              packages: expect.objectContaining({ count: 1 }),
+            }),
+          }),
+        }),
+      ]);
+      expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
     },
   );
 
   it('adds an Add Again row, never restocking the removed stack it names', async () => {
-    const create = created();
-    const restock = restocked('pi-old');
-    await openSheet({
+    const server = await openSheet({
       sections: {
         recentlyDeleted: [
-          suggestion(PantrySuggestionSource.RecentlyDeleted, 'item-m', 'Milk', {
+          suggestion('RECENTLY_DELETED', 'item-m', 'Milk', {
             pantryItemId: 'pi-old',
           }),
         ],
       },
-      answers: [create, restock],
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .answers(RestockPantryItemDocument, restocked('pi-old')),
     });
 
     fireEvent.press(tile('Milk'));
-    await log.requested(CreatePantryItemDocument);
-    await log.landed(CreatePantryItemDocument);
+    await server.requested(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
 
-    expect(restock.fired).toEqual([]);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([]);
   });
 
   describe('when the server cannot size the package', () => {
     const unsized = () =>
-      recordMock(RestockPantryItemDocument, {
-        data: {
-          restockPantryItem: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-            message: 'state how much one package holds',
-            issues: [{ path: 'amount.packages.size' }],
-          },
+      new EdgeServer().answers(RestockPantryItemDocument, {
+        restockPantryItem: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'state how much one package holds',
+          issues: [{ path: 'amount.packages.size' }],
         },
       });
     const expiring = {
       expiringSoon: [
-        suggestion(PantrySuggestionSource.ExpiringSoon, 'item-m', 'Milk', {
+        suggestion('EXPIRING_SOON', 'item-m', 'Milk', {
           pantryItemId: 'pi-held',
         }),
       ],
@@ -494,15 +469,15 @@ describe('a row that names its stack', () => {
 
     it('asks for the amount on the restock form, with no toast', async () => {
       const onRestockNeedsAmount = jest.fn(() => true);
-      await openSheet({
+      const server = await openSheet({
         props: { onRestockNeedsAmount },
         sections: expiring,
-        answers: [unsized()],
+        server: unsized(),
       });
 
       fireEvent.press(tile('Milk'));
-      await log.requested(RestockPantryItemDocument);
-      await log.landed(RestockPantryItemDocument);
+      await server.requested(RestockPantryItemDocument);
+      await server.answered(RestockPantryItemDocument);
 
       expect(onRestockNeedsAmount).toHaveBeenCalledWith(
         'pi-held',
@@ -514,15 +489,15 @@ describe('a row that names its stack', () => {
     });
 
     it('says why, and puts the row back, when no form can ask', async () => {
-      await openSheet({
+      const server = await openSheet({
         props: { onRestockNeedsAmount: () => false },
         sections: expiring,
-        answers: [unsized()],
+        server: unsized(),
       });
 
       fireEvent.press(tile('Milk'));
-      await log.requested(RestockPantryItemDocument);
-      await refusedBack(RestockPantryItemDocument);
+      await server.requested(RestockPantryItemDocument);
+      await server.answered(RestockPantryItemDocument);
 
       expect(toastService.error).toHaveBeenCalledWith(
         t('errors.field.amountPackagesSize'),
@@ -532,160 +507,184 @@ describe('a row that names its stack', () => {
   });
 
   it('can be tapped again once its restock is refused', async () => {
-    const restock = refusedRestock();
-    await openSheet({
+    const server = await openSheet({
       sections: {
         lowStock: [
-          suggestion(PantrySuggestionSource.LowStock, 'item-m', 'Milk', {
+          suggestion('LOW_STOCK', 'item-m', 'Milk', {
             pantryItemId: 'pi-held',
           }),
         ],
       },
-      answers: [restock],
+      server: new EdgeServer().answers(RestockPantryItemDocument, {
+        restockPantryItem: FORBIDDEN,
+      }),
     });
     fireEvent.press(tile('Milk'));
-    await log.requested(RestockPantryItemDocument);
-    await refusedBack(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
+    await server.answered(RestockPantryItemDocument);
     expect(toastService.error).toHaveBeenCalledWith(
       t('addToPantry.restockFailed'),
     );
 
     fireEvent.press(tile('Milk'));
-    await log.requested(RestockPantryItemDocument, 2);
-    await log.landed(RestockPantryItemDocument, 2);
+    await server.requested(RestockPantryItemDocument, 2);
+    await server.answered(RestockPantryItemDocument, 2);
 
-    expect(restock.fired).toHaveLength(2);
+    expect(server.requestsFor(RestockPantryItemDocument)).toHaveLength(2);
   });
 });
 
 describe('a search result', () => {
   it('is added, with a toast', async () => {
-    const create = created();
-    await openSheet({
-      answers: [create],
+    const server = await openSheet({
+      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
       searchFinds: [found('item-e', 'Eggs', null)],
     });
-    await search('Eg');
+    await search(server, 'Eg');
 
     fireEvent.press(result('Eggs'));
 
     expect(toastService.success).toHaveBeenCalledWith(
       t('addItemSheet.added', { name: 'Eggs' }),
     );
-    await log.requested(CreatePantryItemDocument);
-    await log.landed(CreatePantryItemDocument);
+    await server.requested(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
 
   it('is added once while its first add is on its way', async () => {
-    const create = created({ held: true });
-    await openSheet({
-      answers: [create],
+    const server = await openSheet({
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .holds(CreatePantryItemDocument),
       searchFinds: [found('item-e', 'Eggs', null)],
     });
-    await search('Eg');
+    await search(server, 'Eg');
     fireEvent.press(result('Eggs'));
-    await log.requested(CreatePantryItemDocument);
+    await server.requested(CreatePantryItemDocument);
 
-    await search('Egg');
+    await search(server, 'Egg');
     fireEvent.press(result('Eggs'));
 
     expect(toastService.success).toHaveBeenCalledTimes(1);
-    expect(create.fired).toHaveLength(1);
+    expect(server.requestsFor(CreatePantryItemDocument)).toHaveLength(1);
   });
 
   it('restocks a stack the pantry holds in the unit it would be added in', async () => {
-    const create = created();
-    const restock = restocked('pi-1');
-    await openSheet({
-      cache: stockedPantry(),
-      answers: [create, restock],
+    const server = await openSheet({
+      stocked: 'COUNT',
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .answers(RestockPantryItemDocument, restocked('pi-1')),
       searchFinds: [found(STOCKED_ITEM, 'Milk', STOCKED_UNIT)],
     });
-    await search('Mi');
+    await search(server, 'Mi');
 
     fireEvent.press(result('Milk'));
-    await log.requested(RestockPantryItemDocument);
-    await log.landed(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
+    await server.answered(RestockPantryItemDocument);
 
-    expect(restock.fired[0]).toMatchObject({ input: { id: 'pi-1' } });
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ id: 'pi-1' }),
+      }),
+    ]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
   it('restocks a stack held by volume by one package, never by one litre', async () => {
-    const restock = restocked('pi-1', { held: true });
-    await openSheet({
-      cache: stockedPantry(UnitType.Volume),
-      answers: [restock],
+    const server = await openSheet({
+      stocked: 'VOLUME',
+      server: new EdgeServer()
+        .answers(RestockPantryItemDocument, restocked('pi-1'))
+        .holds(RestockPantryItemDocument),
       searchFinds: [found(STOCKED_ITEM, 'Milk', STOCKED_UNIT)],
     });
-    await search('Mi');
+    await search(server, 'Mi');
 
     fireEvent.press(result('Milk'));
-    await log.requested(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
 
-    expect(restock.fired[0]).toMatchObject({
-      input: { id: 'pi-1', amount: { packages: { count: 1 } } },
-    });
-    expect(heldStack('pi-1')?.quantity).toBe(3);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          id: 'pi-1',
+          amount: expect.objectContaining({
+            packages: expect.objectContaining({ count: 1 }),
+          }),
+        }),
+      }),
+    ]);
+    expect(screen.getByTestId('held-milk')).toHaveTextContent('3');
   });
 
   it.each([
     ['held in another unit', 'unit-ml'],
     ['whose unit it cannot know', null],
   ])('restocks an item %s on the stack it holds', async (_case, unitId) => {
-    const create = created();
-    const restock = restocked('pi-1');
-    await openSheet({
-      cache: stockedPantry(),
-      answers: [create, restock],
+    const server = await openSheet({
+      stocked: 'COUNT',
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .answers(RestockPantryItemDocument, restocked('pi-1')),
       searchFinds: [found(STOCKED_ITEM, 'Milk', unitId)],
     });
-    await search('Mi');
+    await search(server, 'Mi');
 
     fireEvent.press(result('Milk'));
-    await log.requested(RestockPantryItemDocument);
-    await log.landed(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
+    await server.answered(RestockPantryItemDocument);
 
-    expect(restock.fired[0]).toMatchObject({ input: { id: 'pi-1' } });
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ id: 'pi-1' }),
+      }),
+    ]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
   // Feta held as 1 g, added by the tub: the tub joins the weighed stack at its
   // size, never as a second stack beside it.
   it('restocks a weighed stack by one package of the unit it would be added in', async () => {
-    const create = created();
-    const restock = restocked('pi-1', { held: true });
-    await openSheet({
-      cache: stockedPantry(UnitType.Weight),
-      answers: [create, restock],
+    const server = await openSheet({
+      stocked: 'WEIGHT',
+      server: new EdgeServer()
+        .answers(CreatePantryItemDocument, ADDED)
+        .answers(RestockPantryItemDocument, restocked('pi-1'))
+        .holds(RestockPantryItemDocument),
       searchFinds: [found(STOCKED_ITEM, 'Milk', 'unit-tub')],
     });
-    await search('Mi');
+    await search(server, 'Mi');
 
     fireEvent.press(result('Milk'));
-    await log.requested(RestockPantryItemDocument);
+    await server.requested(RestockPantryItemDocument);
 
-    expect(restock.fired[0]).toMatchObject({
-      input: { id: 'pi-1', amount: { packages: { count: 1 } } },
-    });
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          id: 'pi-1',
+          amount: expect.objectContaining({
+            packages: expect.objectContaining({ count: 1 }),
+          }),
+        }),
+      }),
+    ]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
   it('puts back the suggestion a refused add took, and says so', async () => {
-    const refused = recordMock(CreatePantryItemDocument, {
-      data: { createPantryItem: forbidden },
-    });
-    await openSheet({
+    const server = await openSheet({
       sections: { popular: [popular('item-m', 'Milk')] },
-      answers: [refused],
+      server: new EdgeServer().answers(CreatePantryItemDocument, {
+        createPantryItem: FORBIDDEN,
+      }),
       searchFinds: [found('item-m', 'Milk', null)],
     });
-    await search('Mi');
+    await search(server, 'Mi');
 
     fireEvent.press(result('Milk'));
-    await log.requested(CreatePantryItemDocument);
-    await refusedBack(CreatePantryItemDocument);
+    await server.requested(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
 
     expect(shown('Milk')).toBe(true);
     expect(toastService.error).toHaveBeenCalledWith(
@@ -697,11 +696,11 @@ describe('a search result', () => {
 
 describe('adding by hand', () => {
   it('carries the search into the form, with the pantry’s locations', async () => {
-    await openSheet({
-      cache: stockedPantry(),
+    const server = await openSheet({
+      stocked: 'COUNT',
       searchFinds: [found('item-om', 'Oat milk', null)],
     });
-    await search('Oats');
+    await search(server, 'Oats');
 
     fireEvent.press(
       screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)),
@@ -719,10 +718,9 @@ describe('adding by hand', () => {
   });
 
   it('closes, says so and refreshes the suggestions once the form adds', async () => {
-    const create = created();
-    const { suggestions } = await openSheet({
+    const server = await openSheet({
       props: { startStep: 'details' },
-      answers: [create],
+      server: new EdgeServer().answers(CreatePantryItemDocument, ADDED),
     });
     const user = userEvent.setup();
     await user.type(
@@ -731,14 +729,16 @@ describe('adding by hand', () => {
     );
 
     await user.press(screen.getByTestId(pantryTestIDs.addDetailsSubmitButton));
-    await log.requested(CreatePantryItemDocument);
-    await log.landed(CreatePantryItemDocument);
+    await server.requested(CreatePantryItemDocument);
+    await server.answered(CreatePantryItemDocument);
 
     expect(toastService.success).toHaveBeenCalledWith(
       t('addToPantry.itemAdded'),
     );
     expect(onItemAdded).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(suggestions.fired).toHaveLength(2);
+    expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toHaveLength(
+      2,
+    );
   });
 });
