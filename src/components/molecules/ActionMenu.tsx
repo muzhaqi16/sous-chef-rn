@@ -19,7 +19,7 @@ const SF_SYMBOL: Partial<Record<IconName, string>> = {
   add: 'plus',
   'add-circle-outline': 'plus.circle',
   'archive-outline': 'archivebox',
-  'barcode-outline': 'barcode.viewfinder',
+  'barcode-outline': 'barcode',
   'basket-outline': 'basket',
   'bookmark-outline': 'bookmark',
   calendar: 'calendar',
