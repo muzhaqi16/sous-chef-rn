@@ -25,7 +25,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
 import type { ListMatchKey } from '../utils/linkReceiptLines';
-import type { ReceiptCandidate } from '../hooks/useReceiptMatches';
+import type { ReceiptCandidate } from '../domain/receiptMatch';
 import {
   receiptLineDefaults,
   receiptLineSchema,

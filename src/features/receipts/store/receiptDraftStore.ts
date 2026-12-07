@@ -80,7 +80,6 @@ export interface CheckInLineOutcome {
 }
 
 const ERROR_CODES: ReadonlySet<string> = new Set(Object.values(ErrorCode));
-const isErrorCode = (code: string): code is ErrorCode => ERROR_CODES.has(code);
 
 /** A line's ids on the check-in, minted the first time it is confirmed. */
 export interface CheckInLineIds {
@@ -149,10 +148,10 @@ export interface ReceiptDraft {
   added?: number[];
   checkIn?: ReceiptCheckIn;
   /**
-   * Why each line the API refused failed, by line index: null for a code this
-   * build does not know, or none.
+   * Why each line the API refused failed, by line index: the error code, null
+   * for a code this build does not know, or none.
    */
-  failed?: Partial<Record<number, ErrorCode | null>>;
+  failed?: Partial<Record<number, string | null>>;
   /** The fact each refused line was refused on, by line index, where the API named one. */
   failedOn?: Partial<Record<number, string>>;
   /** Lines sent whose answer has not come: added on the device, not yet by the server. */
@@ -283,12 +282,12 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
                   .map(result => result.index),
               ]),
             ].filter(index => !refused.has(index));
-            const failed: Partial<Record<number, ErrorCode | null>> = {};
+            const failed: Partial<Record<number, string | null>> = {};
             const failedOn: Partial<Record<number, string>> = {};
             for (const { index, success, failure } of results) {
               if (success) continue;
               failed[index] =
-                failure && isErrorCode(failure.code) ? failure.code : null;
+                failure && ERROR_CODES.has(failure.code) ? failure.code : null;
               if (failure?.field) failedOn[index] = failure.field;
             }
             const stillFailed = {

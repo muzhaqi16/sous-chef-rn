@@ -1,8 +1,6 @@
 import { boolean, number, object, string, type ObjectSchema } from 'yup';
-import {
-  statesContents,
-  type PackageContentsValues,
-} from '#domain/stockAmount';
+import type { UnitType } from '#domain/measure';
+import { statesContents } from '#domain/stockAmount';
 import {
   isWholeWhenSized,
   packageContentsFields,
@@ -18,7 +16,6 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
-import type { UnitType } from '#graphql/generated/schemaTypes';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 import {
   seedChoice,
@@ -29,13 +26,19 @@ import {
  * The line's amount, and what one package holds when it counts packages:
  * `unitType` is the kind of the unit `unitValue` names, null when none.
  */
-export interface ReceiptLineFormValues extends PackageContentsValues {
+export interface ReceiptLineFormValues {
   itemName: string;
   /** Set only while the name is a picked suggestion's. */
   itemId: string | null;
   quantityInput: string;
   unitValue: string;
   unitId: string | null;
+  unitType: UnitType | null;
+  sizeInput: string;
+  /** The size unit as its field shows it; `sizeUnitId` is the unit picked. */
+  sizeUnitDisplay: string;
+  sizeUnitId: string | null;
+  sizeUnitType: UnitType | null;
   /** The total paid for the line; blank when unknown. */
   priceInput: string;
   /** Leave the shopping list line it matches open and add it on its own. */

@@ -44,11 +44,11 @@ import {
   type CheckInLineToSend,
   type ReceiptCheckInOutcome,
 } from './useReceiptCheckIn';
-import {
-  useReceiptMatches,
-  type PrintedStoreChoice,
-  type ReceiptCandidate,
-} from './useReceiptMatches';
+import { useReceiptMatches } from './useReceiptMatches';
+import type {
+  PrintedStoreChoice,
+  ReceiptCandidate,
+} from '../domain/receiptMatch';
 import { UseReceiptReview_StoreFragmentDoc } from './useReceiptReview.generated';
 import { useHeldStores } from './useHeldStores';
 import { unlocatedStoreNamed } from '../utils/unlocatedStoreNamed';

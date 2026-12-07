@@ -1751,9 +1751,6 @@
     }
   },
   "src/features/receipts/components/ReceiptLineSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
     }
@@ -1776,13 +1773,10 @@
   },
   "src/features/receipts/components/receiptLineFormConfig.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 3
+      "count": 1
     },
     "sous-chef/no-version-outside-data": {
       "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/receipts/components/useEarlierPurchases.ts": {
@@ -1824,20 +1818,12 @@
       "count": 3
     }
   },
-  "src/features/receipts/hooks/useReceiptMatches.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    }
-  },
   "src/features/receipts/hooks/useReceiptPhotoConsent.ts": {
     "sous-chef/store-access": {
       "count": 1
     }
   },
   "src/features/receipts/hooks/useReceiptReview.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 3
     },
@@ -1875,16 +1861,8 @@
     }
   },
   "src/features/receipts/screens/useReceiptScan.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/receipts/store/receiptDraftStore.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 4
     }
   },
   "src/features/receipts/utils/__tests__/receiptLineAmount.test.ts": {

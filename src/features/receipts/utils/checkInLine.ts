@@ -8,7 +8,7 @@ import type {
   CheckInLineIds,
   ReceiptLineChoice,
 } from '../store/receiptDraftStore';
-import type { ReceiptCandidate } from '../hooks/useReceiptMatches';
+import type { ReceiptCandidate } from '../domain/receiptMatch';
 import type { ReceiptReviewLine } from './receiptReviewLines';
 import { receiptLineAmount, type ListLineAmount } from './receiptLineAmount';
 

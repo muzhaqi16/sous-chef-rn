@@ -1,4 +1,4 @@
-import type { ReceiptMatchState } from '../hooks/useReceiptMatches';
+import type { ReceiptMatchState } from '../domain/receiptMatch';
 
 interface StoreRef {
   id: string;
