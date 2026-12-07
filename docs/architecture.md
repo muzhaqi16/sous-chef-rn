@@ -224,8 +224,8 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
   (`itemName` is `name`, `purchase.purchaseDate` is `purchasedOn`).
 - **A write takes ids and values.** The data layer reads the `version` lock when
   it sends. A write that must catch a change made while the person looked
-  (stock check, recipe form) takes an opaque token from `see(id)`, taken when
-  the person looks.
+  (stock check, recipe form) takes an opaque `Seen` token, minted by the data
+  module's `see(record)` from the read the person looks at.
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
   the server received, over the in-memory replica and a fake server. A cache or
   store is asserted only in its own data-layer tests.

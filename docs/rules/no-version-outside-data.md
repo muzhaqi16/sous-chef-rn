@@ -8,7 +8,7 @@ A component or hook never reads or passes the version lock; the data layer holds
 
 ## Use instead
 
-A write that takes ids and values. For a change made while the person looked, the opaque token from the data module's `see(id)`.
+A write that takes ids and values. For a change made while the person looked, the opaque `Seen` token the data module mints with `see(record)` from the read the person looks at, and opens with `openSeen(seen, id)` when it sends.
 
 ## Why
 
