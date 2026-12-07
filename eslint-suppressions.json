@@ -278,11 +278,6 @@
       "count": 2
     }
   },
-  "src/features/auth/hooks/useVerifyEmail.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/auth/screens/LoginScreen.tsx": {
     "sous-chef/store-access": {
       "count": 5

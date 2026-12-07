@@ -34,7 +34,12 @@ import { snapshotFields } from '#utils/snapshotFields';
 import type { Account } from './domain/account';
 import type { BrandList } from './domain/brandList';
 import type { DietaryRestriction } from './domain/dietaryRestriction';
-import { heldAccountRow, useAccountHeld, useAccountRow } from './accountRow';
+import {
+  heldAccountRow,
+  rereadAccountRow,
+  useAccountHeld,
+  useAccountRow,
+} from './accountRow';
 import {
   ACCOUNT_TABLE,
   BRAND_LIST_ENTRY_TABLE,
@@ -100,6 +105,21 @@ export function useAccount() {
     account: row ? toAccount(row) : null,
     loading: !row && !offline,
     refetch: catchUp,
+  };
+}
+
+/**
+ * Asks the server for the account again: whether its address is verified now.
+ * Null when the read failed.
+ */
+export function useRereadAccount(): () => Promise<{
+  id: string;
+  emailVerified: boolean;
+} | null> {
+  const client = useApolloClient();
+  return async () => {
+    const row = await rereadAccountRow(client);
+    return row && { id: row.id, emailVerified: row.emailVerified === true };
   };
 }
 

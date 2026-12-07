@@ -1,4 +1,4 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import { useMutation } from '@apollo/client/react';
 import {
   VerifyEmailDocument,
   ResendVerificationEmailDocument,
@@ -8,7 +8,7 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
-import { rereadAccountRow } from '#entities/user/accountRow';
+import { useRereadAccount } from '#entities/user/accountData';
 
 /**
  * `refused`: the server ruled against this code or link, so the reader can act
@@ -36,14 +36,14 @@ export function useVerifyEmail() {
   const [resendVerificationEmail] = useMutation(
     ResendVerificationEmailDocument,
   );
-  const client = useApolloClient();
+  const rereadAccount = useRereadAccount();
   const signedInUserId = useUserId();
 
   // The signed-in account, when the server holds it verified now. A failed
   // read cannot show the account verified.
   const verifiedSignedInUserId = async (): Promise<string | null> => {
     if (!signedInUserId) return null;
-    const account = await rereadAccountRow(client);
+    const account = await rereadAccount();
     return account?.id === signedInUserId && account.emailVerified
       ? account.id
       : null;
