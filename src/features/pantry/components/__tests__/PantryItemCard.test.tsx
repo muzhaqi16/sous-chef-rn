@@ -34,11 +34,6 @@ import {
 } from '../PantryActionsContext';
 import { PantryItemCard } from '../PantryItemCard';
 
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
-
 const defaultActions = {
   onItemPress: jest.fn(),
   onItemEdit: jest.fn(),

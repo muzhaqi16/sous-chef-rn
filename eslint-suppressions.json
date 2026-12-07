@@ -1652,9 +1652,6 @@
   "src/features/pantry/components/__tests__/PantryItemCard.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/pantry/components/__tests__/usePantryImagePreload.test.ts": {
