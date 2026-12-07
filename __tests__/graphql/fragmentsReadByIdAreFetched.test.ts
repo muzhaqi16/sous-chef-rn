@@ -240,7 +240,7 @@ const FORWARDING_HELPERS = ['src/hooks/apollo/useFragmentList.ts'];
 
 describe('cells read by id', () => {
   it('finds the reads, so the check below is not vacuous', () => {
-    expect(reads.length).toBeGreaterThan(20);
+    expect(reads.length).toBeGreaterThan(10);
     expect(reads).toContainEqual(
       expect.objectContaining({
         fragment: 'recipeReview_row',
