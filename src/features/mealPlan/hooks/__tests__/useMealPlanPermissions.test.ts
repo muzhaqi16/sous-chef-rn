@@ -1,16 +1,12 @@
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { useMealPlanPermissions } from '../useMealPlanPermissions';
 
 /** The viewer's role in `home-1`, as the device holds it. */
-const inHome = (role: MembershipRole): Seed => ({
-  land() {
-    holdHomes([{ id: 'home-1', name: 'Home', role }]);
-  },
-});
+const inHome = (role: MembershipRole): Seed => aHome({ id: 'home-1', role });
 
 const renderRights = (
   plan: Parameters<typeof useMealPlanPermissions>[0],

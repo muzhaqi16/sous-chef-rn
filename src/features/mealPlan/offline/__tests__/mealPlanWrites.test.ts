@@ -152,6 +152,15 @@ describe("a plan's settings", () => {
       [t('errors.changedElsewhereTitle'), getVersionConflictMessage()],
     ],
     [
+      'a version conflict refused outright, saying it changed elsewhere',
+      () =>
+        new EdgeServer().fails(UpdateMealPlanDocument, {
+          message: 'raw server English',
+          extensions: { code: 'VERSION_CONFLICT' },
+        }),
+      [t('errors.changedElsewhereTitle'), getVersionConflictMessage()],
+    ],
+    [
       'any other refusal',
       () =>
         new EdgeServer().answers(UpdateMealPlanDocument, {
@@ -273,6 +282,15 @@ describe("a meal's completion", () => {
             code: 'VERSION_CONFLICT',
             message: 'raw server English',
           },
+        }),
+      getVersionConflictMessage(),
+    ],
+    [
+      'a version conflict refused outright, saying it changed elsewhere',
+      () =>
+        new EdgeServer().fails(UpdateMealPlanItemDocument, {
+          message: 'raw server English',
+          extensions: { code: 'VERSION_CONFLICT' },
         }),
       getVersionConflictMessage(),
     ],

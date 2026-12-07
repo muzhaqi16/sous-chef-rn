@@ -3,6 +3,7 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
 import type { DocumentNode } from 'graphql';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
   aMealPlan,
   aPlannedMeal,
@@ -14,7 +15,6 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { kitTestIDs } from '#components/testIDs';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
@@ -30,6 +30,7 @@ import {
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
+import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import { MealPlanSettingsSheet } from '#features/mealPlan/components/MealPlanSettingsSheet';
 import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
@@ -120,11 +121,7 @@ const planOf = (
   });
 
 /** The person a guest in `h1`, where a plan someone else holds is only read. */
-const guestInHome: Seed = {
-  land() {
-    holdHomes([{ id: 'h1', name: 'Home', role: MembershipRole.Guest }], ME);
-  },
-};
+const guestInHome = aHome({ id: 'h1', role: MembershipRole.Guest });
 
 interface Visit {
   /** The plans the device holds, or none read yet. */
@@ -161,6 +158,10 @@ const inputsSent = (server: EdgeServer, document: DocumentNode) =>
   server
     .requestsFor(document)
     .map(({ input }) => (isRecord(input) ? input : {}));
+
+/** The id the device minted for what it sent, as the server reads it. */
+const mintedIdOf = ({ input }: { input?: unknown }) =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -209,11 +210,19 @@ describe('the meal plan tab', () => {
     expect(catchUp).toHaveBeenCalled();
   });
 
-  it('shows the meals offline, from the rows the device holds', async () => {
+  // The figures are the server's: offline they say so, never zeros.
+  it('shows the meals offline, and says the nutrition shows once online', async () => {
     useStore.setState({ apiReachable: false });
-    await openPlans();
+    const server = await openPlans(
+      new EdgeServer().fails(
+        MealPlanFiguresDocument,
+        new Error('Network request failed'),
+      ),
+    );
+    await server.answered(MealPlanFiguresDocument);
 
     expect(screen.getByText('Lasagna')).toBeTruthy();
+    expect(screen.getByText(t('mealPlanMain.nutritionNotHeld'))).toBeTruthy();
   });
 
   it('opens a month from the calendar toggle', async () => {
@@ -260,9 +269,28 @@ describe('its + action', () => {
 describe('a meal', () => {
   it('is added on the day on screen, and the sheet closes', async () => {
     const server = await openPlans(
-      new EdgeServer().answers(CreateMealPlanItemDocument, {
-        createMealPlanItem: null,
-      }),
+      new EdgeServer().answersFrom(CreateMealPlanItemDocument, variables => ({
+        createMealPlanItem: {
+          __typename: 'CreateMealPlanItemPayload',
+          mealPlanItem: {
+            id: mintedIdOf(variables),
+            version: 1,
+            mealPlanId: 'plan-1',
+            date: toDateKey(TODAY),
+            mealType: MealType.Lunch,
+            servings: 4,
+            recipe: { id: 'recipe-1', version: 1 },
+            customMealName: null,
+            notes: null,
+            calories: null,
+            isCompleted: false,
+            completedAt: null,
+            cookingLogId: null,
+            usedPantryItems: [],
+          },
+          mealPlan: null,
+        },
+      })),
     );
     act(() => {
       mealAction()?.onPress();
@@ -282,6 +310,10 @@ describe('a meal', () => {
         date: toDateKey(TODAY),
       }),
     ]);
+    const [sent = {}] = server.requestsFor(CreateMealPlanItemDocument);
+    expect(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle(mintedIdOf(sent))),
+    ).toBeTruthy();
     expect(screen.UNSAFE_getByType(AddMealSheet).props.visible).toBe(false);
   });
 
@@ -363,30 +395,33 @@ describe('a meal', () => {
   it('with the reviewed cook, completes the meal in the cook itself', async () => {
     mockTrackingFoundation = true;
     const server = await openPlans(
-      new EdgeServer().answers(MarkRecipeAsCookedDocument, {
-        markRecipeAsCooked: {
-          __typename: 'MarkRecipeAsCookedPayload',
-          converged: false,
-          skippedIngredients: [],
-          mealPlanItem: {
-            __typename: 'MealPlanItem',
-            id: 'mpi-1',
-            version: 2,
-            mealPlanId: 'plan-1',
-            date: toDateKey(TODAY),
-            mealType: MealType.Dinner,
-            servings: 3,
-            recipe: { id: 'recipe-1', version: 1 },
-            customMealName: null,
-            notes: null,
-            calories: null,
-            isCompleted: true,
-            completedAt: '2026-03-10T18:00:00.000Z',
-            cookingLogId: 'cook-1',
-            usedPantryItems: [],
+      new EdgeServer()
+        .holds(MarkRecipeAsCookedDocument)
+        .answers(MarkRecipeAsCookedDocument, {
+          markRecipeAsCooked: {
+            __typename: 'MarkRecipeAsCookedPayload',
+            converged: false,
+            skippedIngredients: [],
+            cookingLog: { pantryItemsUsedConnection: { edges: [] } },
+            mealPlanItem: {
+              __typename: 'MealPlanItem',
+              id: 'mpi-1',
+              version: 2,
+              mealPlanId: 'plan-1',
+              date: toDateKey(TODAY),
+              mealType: MealType.Dinner,
+              servings: 3,
+              recipe: { id: 'recipe-1', version: 1 },
+              customMealName: null,
+              notes: null,
+              calories: null,
+              isCompleted: true,
+              completedAt: '2026-03-10T18:00:00.000Z',
+              cookingLogId: 'cook-1',
+              usedPantryItems: [],
+            },
           },
-        },
-      }),
+        }),
     );
     await userEvent
       .setup()
@@ -395,16 +430,22 @@ describe('a meal', () => {
     expect(sheet.props.visible).toBe(true);
     expect(sheet.props.defaultServings).toBe(3);
 
+    let cooked: unknown;
     act(() => {
-      sheet.props.onConfirm({
+      cooked = sheet.props.onConfirm({
         servings: 4,
         deductFromPantry: true,
         useGranularDeduction: false,
       });
     });
-    await server.answered(MarkRecipeAsCookedDocument);
-    await act(async () => undefined);
+    await server.receives(MarkRecipeAsCookedDocument);
 
+    // In flight, the meal already shows done, and nothing says it was cooked.
+    expect(
+      screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
+        .accessibilityLabel,
+    ).toBe(t('a11y.markIncomplete'));
+    expect(toastService.success).not.toHaveBeenCalled();
     expect(inputsSent(server, MarkRecipeAsCookedDocument)).toEqual([
       expect.objectContaining({
         recipeId: 'recipe-1',
@@ -415,10 +456,19 @@ describe('a meal', () => {
       }),
     ]);
     expect(server.requestsFor(UpdateMealPlanItemDocument)).toEqual([]);
+
+    await server.release(MarkRecipeAsCookedDocument);
+    await act(async () => {
+      await cooked;
+    });
+
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
         .accessibilityLabel,
     ).toBe(t('a11y.markIncomplete'));
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('recipes.markedCookedNotDeducted'),
+    );
   });
 });
 

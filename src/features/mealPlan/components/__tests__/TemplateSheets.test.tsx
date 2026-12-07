@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import { aMealTemplate } from '#/test-utils/builders/mealPlan';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import {
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
@@ -34,11 +34,11 @@ function Templates() {
 }
 
 /** `home-1`, where the person is only a guest. */
-const guestOfHome: Seed = {
-  land() {
-    holdHomes([{ id: 'home-1', name: 'Family', role: MembershipRole.Guest }]);
-  },
-};
+const guestOfHome = aHome({
+  id: 'home-1',
+  name: 'Family',
+  role: MembershipRole.Guest,
+});
 
 const weeklyHealthy = aMealTemplate({ id: 'tmpl-1', name: 'Weekly Healthy' });
 

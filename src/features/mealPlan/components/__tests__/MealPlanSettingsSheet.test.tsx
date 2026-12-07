@@ -1,10 +1,10 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
 import { aMealPlan, type MealPlanSeed } from '#/test-utils/builders/mealPlan';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import type { Money } from '#domain/money';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
@@ -61,17 +61,11 @@ const plan = (seed?: Partial<MealPlanSeed>) =>
     ...seed,
   });
 
-const homeWithJane: Seed = {
-  land() {
-    holdHomes([
-      {
-        id: 'home-1',
-        name: 'My Home',
-        members: [{ id: 'm-2', userId: 'user-2', displayName: 'Jane Roe' }],
-      },
-    ]);
-  },
-};
+const homeWithJane = aHome({
+  id: 'home-1',
+  name: 'My Home',
+  members: [{ userId: 'user-2', name: 'Jane Roe' }],
+});
 
 const renderSheet = (
   {
