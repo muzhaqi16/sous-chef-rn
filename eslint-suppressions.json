@@ -476,11 +476,6 @@
       "count": 1
     }
   },
-  "src/features/devtools/screens/__tests__/PerformanceDashboard.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useDefaultHome.ts": {
     "sous-chef/store-access": {
       "count": 4
