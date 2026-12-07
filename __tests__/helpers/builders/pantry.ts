@@ -149,6 +149,8 @@ export interface PantrySeed {
   name?: string;
   description?: string | null;
   homeId?: string;
+  /** Its home's default pantry, the one shown when none is chosen. */
+  isDefault?: boolean;
   /** The places its home keeps food in, at no set temperature unless said. */
   locations?: readonly {
     id: string;
@@ -422,6 +424,7 @@ export const aPantry = ({
   name,
   description,
   homeId,
+  isDefault,
   locations = [],
   items = [],
   selected = false,
@@ -439,6 +442,7 @@ export const aPantry = ({
       name,
       description,
       homeId,
+      isDefault,
       storageLocations: [...locations],
       items: items.map(item => ({
         id: item.id,
