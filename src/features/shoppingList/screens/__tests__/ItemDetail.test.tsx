@@ -1,28 +1,16 @@
-import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { clearPositions, holdPosition } from '#replica/feedPositions';
-
-// The seeds land as rows and the readers read them there.
-beforeEach(openReplicaForSeeds);
-afterEach(() => {
-  clearPositions();
-  dropReplicaForSeeds();
-});
-('use no memo');
-
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { MockLink } from '@apollo/client/testing';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  seedCache,
-  landListSeed,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+} from '#/test-utils/builders/shoppingList';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
@@ -30,130 +18,66 @@ import { CachedImage } from '#components/atoms/CachedImage';
 import { ShoppingListItemDetail } from '../ItemDetail';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { t } from '#i18n';
-import {
-  EntryImageSource,
-  ItemImageStatus,
-} from '#graphql/generated/schemaTypes';
+import { AddedContext, ItemImageStatus } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-import { AddedContext } from '#graphql/generated/schemaTypes';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-function buildShoppingListItem(overrides: Record<string, unknown> = {}) {
-  return {
-    __typename: 'ShoppingListItem',
+const ME = 'u1';
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+/** Two loaves of bread to buy at Costco, typed in by me, naming no catalog item. */
+const bread = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
+  aListLine({
     id: 'si1',
-    itemName: 'Bread',
-    // Stated, or completion gives the line a household photo.
-    image: null,
+    name: 'Bread',
     quantity: 2,
-    quantityInput: '2',
     unitName: 'loaves',
     category: 'Bakery',
     priority: 2,
     notes: 'Get whole wheat',
-    createdAt: '2024-06-01T00:00:00Z',
-    updatedAt: '2024-06-02T00:00:00Z',
-    item: null,
-    priceEstimate: {
-      __typename: 'PriceEstimate',
-      estimated: money(4.59),
-    },
-    storeInfo: {
-      __typename: 'ShoppingListItemStoreInfo',
-      preferredStore: {
-        __typename: 'Store',
-        id: 'store-1',
-        name: 'Costco',
-      },
-    },
-    brand: null,
-    netWeight: null,
-    netWeightUnit: null,
-    purchaseInfo: {
-      __typename: 'ShoppingListItemPurchaseInfo',
-      isPurchased: false,
-      movedToPantryAt: null,
-      purchasedQuantity: null,
-      purchasedPrice: null,
-      purchaseDate: null,
-      purchasedBy: null,
-    },
-    purchaseHistory: {
-      __typename: 'PurchaseHistorySummary',
-      previouslyPurchased: false,
-      purchaseCount: 0,
-      lastPurchaseDate: null,
-    },
-    // A private profile reads null to the list's people; the shared name does not.
-    addedBy: {
-      __typename: 'User',
-      id: 'u1',
-      email: 'test@test.com',
-      displayName: 'Test User',
-      profile: null,
-    },
-    lastEditedBy: null,
-    source: {
-      __typename: 'ShoppingListItemSource',
-      addedContext: AddedContext.Manual,
-      isFromMealPlan: false,
-    },
-    ...overrides,
-  };
-}
-
-let log = operationLog();
-
-beforeEach(() => {
-  log = operationLog();
-});
+    estimate: usd(4.59),
+    store: { id: 'store-1', name: 'Costco' },
+    addedBy: { id: ME, name: 'Test User' },
+    addedFrom: AddedContext.Manual,
+    catalogItem: null,
+    ...line,
+  });
 
 describe('ShoppingListItemDetail', () => {
   const route = { params: { listId: 'sl1', itemId: 'si1' } };
 
   /**
-   * The detail, open on `line`: its row in a list the feed read in full, so
-   * the detail asks nothing; `more` answers what else the screen reads.
+   * The detail, open on `line` in a list the feed read in full, signed in as
+   * me with prices on unless said.
    */
-  async function openDetail(
-    line: Record<string, unknown> | null,
-    more: MockLink.MockedResponse[] = [],
+  function openDetail(
+    line: ShoppingListLineSeed,
+    { server = new EdgeServer(), pricesOn = true } = {},
   ) {
-    // Lands as the feed's row, completed for every field the feed reads.
-    const cache = seedCache([]);
-    if (line) {
-      landListSeed({
-        ...line,
-        id: 'si1',
-        shoppingList: { __typename: 'ShoppingList', id: 'sl1' },
-      });
-      // A line known by its unit's name only, as the feed sends it: completion
-      // would give the row a catalog unit over that name.
-      landListRows([
-        { table: 'shopping_list_item', row: { id: 'si1', unit: null } },
-      ]);
-    }
-    holdPosition('sl1', {
-      kind: 'SHOPPING_LIST',
-      cursor: 'c1',
-      snapshotAt: 0,
+    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+      seed: [
+        anAccount({ id: ME, pricesOn }),
+        aShoppingList({ id: 'sl1', lines: [line] }),
+      ],
+      link: server.link,
     });
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      cache,
-      links: [log.link],
-      operationMocks: more,
-    });
+    return server;
   }
 
-  it('opens the line’s edit', async () => {
-    await openDetail(buildShoppingListItem());
+  /** The detail before any list is held: the feed has not read it yet. */
+  const openBeforeTheList = () =>
+    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+      seed: [anAccount({ id: ME })],
+    });
+
+  it('opens the line’s edit', () => {
+    openDetail(bread());
 
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.itemDetailEditButton),
@@ -165,16 +89,9 @@ describe('ShoppingListItemDetail', () => {
     });
   });
 
-  it('opens its purchase history', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseHistory: {
-          __typename: 'PurchaseHistorySummary',
-          previouslyPurchased: true,
-          purchaseCount: 3,
-          lastPurchaseDate: '2024-05-20T00:00:00Z',
-        },
-      }),
+  it('opens its purchase history', () => {
+    openDetail(
+      bread({ history: { count: 3, lastOn: '2024-05-20T00:00:00Z' } }),
     );
 
     fireEvent.press(screen.getByText(t('labels.viewDetails')));
@@ -185,24 +102,14 @@ describe('ShoppingListItemDetail', () => {
     });
   });
 
-  it('does not call a line still to buy purchased', async () => {
-    await openDetail(buildShoppingListItem());
+  it('does not call a line still to buy purchased', () => {
+    openDetail(bread());
 
     expect(screen.queryByText(t('labels.purchased'))).toBeNull();
   });
 
-  it('names no editor who only added it, and no update to an untouched line', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        lastEditedBy: {
-          __typename: 'User',
-          id: 'u1',
-          displayName: 'Test User',
-          profile: null,
-        },
-        updatedAt: '2024-06-01T00:00:00Z',
-      }),
-    );
+  it('names no editor who only added it, and no update to an untouched line', () => {
+    openDetail(bread({ editedBy: { id: ME, name: 'Test User' } }));
 
     expect(screen.getByText(t('shoppingListScreens.addedBy'))).toBeTruthy();
     expect(
@@ -212,26 +119,12 @@ describe('ShoppingListItemDetail', () => {
   });
 
   // A concept's typical values make no claim about the product's own.
-  it('titles a concept’s typical nutrition as typical, not as the product’s', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          shownNutrition: {
-            __typename: 'ShownNutrition',
-            facts: {
-              __typename: 'NutritionFacts',
-              id: 'nf1',
-              calories: 250,
-              protein: 9,
-            },
-            typicalOf: {
-              __typename: 'FoodConcept',
-              id: 'c1',
-              name: 'bread',
-            },
-          },
+  it('titles a concept’s typical nutrition as typical, not as the product’s', () => {
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: {
+          nutrition: { calories: 250, protein: 9, typicalOf: 'bread' },
         },
       }),
     );
@@ -242,84 +135,52 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.queryByText(t('dietary.nutritionGoals'))).toBeNull();
   });
 
-  beforeEach(() => {
-    useStore.setState({
-      user: {
-        id: 'u1',
-        email: 'test@test.com',
-        emailVerified: true,
-        onBoarded: true,
-      },
-      budgetAndPrices: true,
-    });
-    useStore
-      .getState()
-      .setUserPreference('u1', { showShoppingListImages: true });
-  });
-
-  it('renders the item name', async () => {
-    await openDetail(buildShoppingListItem());
+  it('renders the item name', () => {
+    openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
   });
 
   it('renders the detail template title while the item loads', () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [],
-    });
+    openBeforeTheList();
     // The bar's title is hidden from screen readers: it copies the body title.
     expect(
       screen.getByText('Item Details', { includeHiddenElements: true }),
     ).toBeTruthy();
   });
 
-  it('shows category', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows category', () => {
+    openDetail(bread());
     expect(screen.getByText('Bakery')).toBeTruthy();
   });
 
-  it('shows priority as a label, not the raw integer', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows priority as a label, not the raw integer', () => {
+    openDetail(bread());
     expect(screen.getByText('High')).toBeTruthy();
     expect(screen.queryByText('2')).toBeNull();
   });
 
-  it('shows the brand and package size', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        brand: { __typename: 'Brand', id: 'brand-1', name: 'Oatly' },
-        netWeight: 500,
-        netWeightUnit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'unit-g',
-          name: 'gram',
-          symbol: 'g',
-        }),
+  it('shows the brand and package size', () => {
+    openDetail(
+      bread({
+        brand: { id: 'brand-1', name: 'Oatly' },
+        packageSize: { weight: 500, unit: 'g' },
       }),
     );
     expect(screen.getByText('Oatly')).toBeTruthy();
     expect(screen.getByText('500 g')).toBeTruthy();
   });
 
-  it('shows the estimated price', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows the estimated price', () => {
+    openDetail(bread());
     expect(screen.getByText('$4.59')).toBeTruthy();
   });
 
-  it('shows no estimate or amount paid with prices turned off', async () => {
-    useStore.setState({ budgetAndPrices: false });
-    await openDetail(
-      buildShoppingListItem({
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity: 2,
-          purchasedPrice: money(3.5),
-          purchaseDate: '2026-08-19T00:00:00Z',
-          purchasedBy: null,
-        },
+  it('shows no estimate or amount paid with prices turned off', () => {
+    openDetail(
+      bread({
+        purchase: { quantity: 2, price: usd(3.5), on: '2026-08-19T00:00:00Z' },
       }),
+      { pricesOn: false },
     );
     expect(screen.getByText('Costco')).toBeTruthy();
     expect(screen.queryByText('$4.59')).toBeNull();
@@ -328,15 +189,16 @@ describe('ShoppingListItemDetail', () => {
   });
 
   describe('prices at stores', () => {
-    const lineWithItem = () =>
-      buildShoppingListItem({ item: { __typename: 'Item', id: 'cat-1' } });
+    type ShelfAnswer = AnswerOf<typeof StoreShelfPricesDocument>;
+    // A catalog item stores may have priced, with no photo of its own.
+    const onTheShelf = bread({ itemId: 'cat-1', catalogItem: {} });
     const priceAt = (id: string, name: string, amount: number) => ({
       store: { id, name },
-      price: money(amount),
-      regularPrice: money(amount),
+      price: usd(amount),
+      regularPrice: usd(amount),
       onPromotion: false,
-      typicalPrice: money(amount),
-      lowestPrice: money(amount),
+      typicalPrice: usd(amount),
+      lowestPrice: usd(amount),
       coveredDays: 90,
       normalizedPrice: null,
       normalizedBasis: null,
@@ -345,27 +207,31 @@ describe('ShoppingListItemDetail', () => {
       aisle: null,
       unit: { id: 'u-lb', symbol: 'lb' },
     });
-    const shelfMock = (
-      nodes: ReturnType<typeof priceAt>[],
-      similarStorePrices: object[] = [],
+    const shelf = (
+      storePrices: ReturnType<typeof priceAt>[],
+      similarStorePrices: NonNullable<
+        ShelfAnswer['item']
+      >['similarStorePrices'] = [],
     ) =>
-      recordMock(StoreShelfPricesDocument, {
-        data: {
-          item: {
-            id: 'cat-1',
-            storePrices: nodes,
-            similarStorePrices,
-          },
-        },
-      });
+      new EdgeServer()
+        // The account's flags, which the screen reads as it opens.
+        .answers(MyFeatureFlagsDocument, { me: { id: ME, featureFlags: [] } })
+        .answers(StoreShelfPricesDocument, {
+          item: { id: 'cat-1', storePrices, similarStorePrices },
+        });
+    const pricesShown = async (server: EdgeServer) => {
+      await server.requested(StoreShelfPricesDocument);
+      await server.answered(StoreShelfPricesDocument);
+    };
 
     it("lists each store's shelf price under its heading", async () => {
-      const shelf = shelfMock([
-        priceAt('s-aldi', 'ALDI', 1.99),
-        priceAt('s-ge', 'Giant Eagle', 2.49),
-      ]);
-      await openDetail(lineWithItem(), [shelf.mock]);
-      await log.landed(StoreShelfPricesDocument);
+      const server = openDetail(onTheShelf, {
+        server: shelf([
+          priceAt('s-aldi', 'ALDI', 1.99),
+          priceAt('s-ge', 'Giant Eagle', 2.49),
+        ]),
+      });
+      await pricesShown(server);
       expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
       expect(
         screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
@@ -373,28 +239,31 @@ describe('ShoppingListItemDetail', () => {
       expect(
         screen.getByTestId(catalogTestIDs.storeShelfPrice('s-ge')),
       ).toBeTruthy();
-      expect(shelf.fired).toEqual([{ itemId: 'cat-1' }]);
+      expect(server.requestsFor(StoreShelfPricesDocument)).toEqual([
+        { itemId: 'cat-1' },
+      ]);
     });
 
     // A store that lacks the product still shows, as another product of its kind.
     it('lists similar products under the stores, even with no store pricing the item', async () => {
-      const shelf = shelfMock(
-        [],
-        [
-          {
-            store: { id: 's-kroger', name: 'Kroger' },
-            product: { id: 'cat-2', name: 'Kroger Whole Milk' },
-            price: money(3.29),
-            unit: { id: 'u-gal', symbol: 'gal' },
-            packageNetWeight: null,
-            packageNetWeightUnit: null,
-            normalizedPrice: money(0.87),
-            basis: 'PER_L',
-          },
-        ],
-      );
-      await openDetail(lineWithItem(), [shelf.mock]);
-      await log.landed(StoreShelfPricesDocument);
+      const server = openDetail(onTheShelf, {
+        server: shelf(
+          [],
+          [
+            {
+              store: { id: 's-kroger', name: 'Kroger' },
+              product: { id: 'cat-2', name: 'Kroger Whole Milk' },
+              price: usd(3.29),
+              unit: { id: 'u-gal', symbol: 'gal' },
+              packageNetWeight: null,
+              packageNetWeightUnit: null,
+              normalizedPrice: usd(0.87),
+              basis: 'PER_L',
+            },
+          ],
+        ),
+      });
+      await pricesShown(server);
       expect(screen.getByText(t('storeShelfPrices.similarTitle'))).toBeTruthy();
       expect(screen.getByText('Kroger Whole Milk')).toBeTruthy();
       expect(
@@ -403,50 +272,41 @@ describe('ShoppingListItemDetail', () => {
     });
 
     it('shows and asks for none with prices turned off', async () => {
-      useStore.setState({ budgetAndPrices: false });
-      const shelf = shelfMock([priceAt('s-aldi', 'ALDI', 1.99)]);
-      await openDetail(lineWithItem(), [shelf.mock]);
+      const server = openDetail(onTheShelf, {
+        server: shelf([priceAt('s-aldi', 'ALDI', 1.99)]),
+        pricesOn: false,
+      });
+      // The screen's first read answered: had it wanted prices, it would have asked.
+      await server.answered(MyFeatureFlagsDocument);
       expect(screen.getByText('Costco')).toBeTruthy();
       expect(screen.queryByText(t('storeShelfPrices.title'))).toBeNull();
-      expect(shelf.fired).toEqual([]);
+      expect(server.requestsFor(StoreShelfPricesDocument)).toEqual([]);
     });
 
     it('shows no section for an item no store has priced', async () => {
-      const shelf = shelfMock([]);
-      await openDetail(lineWithItem(), [shelf.mock]);
-      await log.landed(StoreShelfPricesDocument);
-      expect(shelf.fired).toHaveLength(1);
+      const server = openDetail(onTheShelf, {
+        server: shelf([]),
+      });
+      await pricesShown(server);
+      expect(server.requestsFor(StoreShelfPricesDocument)).toHaveLength(1);
       expect(screen.getByText('Costco')).toBeTruthy();
       expect(screen.queryByText(t('storeShelfPrices.title'))).toBeNull();
     });
   });
 
-  it('shows the preferred store', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows the preferred store', () => {
+    openDetail(bread());
     expect(screen.getByText('Costco')).toBeTruthy();
   });
 
-  it('names who purchased the item from their profile', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity: 2,
-          purchasedPrice: money(3.5),
-          purchaseDate: '2026-08-19T00:00:00Z',
-          purchasedBy: {
-            __typename: 'User',
-            id: 'u2',
-            displayName: null,
-            profile: {
-              __typename: 'UserProfile',
-              id: 'profile-2',
-              displayName: 'Sam',
-              avatar: null,
-            },
-          },
+  it('names who purchased the item from their profile', () => {
+    openDetail(
+      bread({
+        purchase: {
+          quantity: 2,
+          price: usd(3.5),
+          on: '2026-08-19T00:00:00Z',
+          by: { id: 'u2', profileName: 'Sam' },
         },
       }),
     );
@@ -456,22 +316,13 @@ describe('ShoppingListItemDetail', () => {
 
   // A profile without a display name, or one kept private, still names the
   // purchaser to someone sharing the list.
-  it('names the purchaser by the name the shared list gives them', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity: 1,
-          purchasedPrice: null,
-          purchaseDate: '2026-10-16T00:00:00Z',
-          purchasedBy: {
-            __typename: 'User',
-            id: 'u3',
-            displayName: 'John',
-            profile: null,
-          },
+  it('names the purchaser by the name the shared list gives them', () => {
+    openDetail(
+      bread({
+        purchase: {
+          quantity: 1,
+          on: '2026-10-16T00:00:00Z',
+          by: { id: 'u3', name: 'John' },
         },
       }),
     );
@@ -480,18 +331,10 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.queryByText('Someone')).toBeNull();
   });
 
-  it('shows the total paid, with the per-unit price beneath it', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity: 2,
-          purchasedPrice: money(3.5),
-          purchaseDate: '2026-08-19T00:00:00Z',
-          purchasedBy: null,
-        },
+  it('shows the total paid, with the per-unit price beneath it', () => {
+    openDetail(
+      bread({
+        purchase: { quantity: 2, price: usd(3.5), on: '2026-08-19T00:00:00Z' },
       }),
     );
     expect(screen.getByText('Total paid')).toBeTruthy();
@@ -502,18 +345,10 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.getAllByText('2 loaves')).toHaveLength(2);
   });
 
-  it('omits the per-unit line when one unit was bought', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity: 1,
-          purchasedPrice: money(3.5),
-          purchaseDate: '2026-08-19T00:00:00Z',
-          purchasedBy: null,
-        },
+  it('omits the per-unit line when one unit was bought', () => {
+    openDetail(
+      bread({
+        purchase: { quantity: 1, price: usd(3.5), on: '2026-08-19T00:00:00Z' },
       }),
     );
     expect(screen.getByText('Total paid')).toBeTruthy();
@@ -521,94 +356,64 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.queryByText('$3.50 per loaves')).toBeNull();
   });
 
-  it('omits the purchaser row when the item is not purchased', async () => {
-    await openDetail(buildShoppingListItem());
+  it('omits the purchaser row when the item is not purchased', () => {
+    openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByText('Purchased By')).toBeNull();
   });
 
-  it('shows notes', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows notes', () => {
+    openDetail(bread());
     expect(screen.getByText('Get whole wheat')).toBeTruthy();
   });
 
-  it('shows purchase history panel', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows purchase history panel', () => {
+    openDetail(bread());
     expect(screen.getByText('Purchase History')).toBeTruthy();
   });
 
-  it("dates the most recent purchase by a receipt's printed day", async () => {
-    await openDetail(
-      buildShoppingListItem({
-        purchaseHistory: {
-          __typename: 'PurchaseHistorySummary',
-          previouslyPurchased: true,
-          purchaseCount: 1,
-          lastPurchaseDate: '2026-10-17T00:00:00Z',
-        },
-      }),
+  it("dates the most recent purchase by a receipt's printed day", () => {
+    openDetail(
+      bread({ history: { count: 1, lastOn: '2026-10-17T00:00:00Z' } }),
     );
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
   });
 
-  it('shows the loading state while nothing is cached or answered', () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [],
-    });
+  it('shows the loading state while the list is still on its way', () => {
+    openBeforeTheList();
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
   });
 
-  it('shows added-by info', async () => {
-    await openDetail(buildShoppingListItem());
+  it('shows added-by info', () => {
+    openDetail(bread());
     expect(screen.getByText('Added By')).toBeTruthy();
     expect(screen.getByText('Test User')).toBeTruthy();
   });
 
-  it('names who last edited the line by the name the list shares', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        lastEditedBy: {
-          __typename: 'User',
-          id: 'u2',
-          displayName: 'Sam',
-          profile: null,
-        },
-      }),
-    );
+  it('names who last edited the line by the name the list shares', () => {
+    openDetail(bread({ editedBy: { id: 'u2', name: 'Sam' } }));
     expect(screen.getByText('Last Edited By')).toBeTruthy();
     expect(screen.getByText('Sam')).toBeTruthy();
   });
 
   describe('where the line was added from', () => {
-    const renderWithSource = (
-      addedContext: AddedContext,
-      fromMealPlan = false,
-    ) =>
-      openDetail(
-        buildShoppingListItem({
-          source: {
-            __typename: 'ShoppingListItemSource',
-            addedContext,
-            isFromMealPlan: fromMealPlan,
-          },
-        }),
-      );
+    const openFrom = (addedFrom: AddedContext, fromMealPlan = false) =>
+      openDetail(bread({ addedFrom, fromMealPlan }));
 
-    it('names a low-stock line', async () => {
-      await renderWithSource(AddedContext.LowStock);
+    it('names a low-stock line', () => {
+      openFrom(AddedContext.LowStock);
       expect(screen.getByText('Added From')).toBeTruthy();
       expect(screen.getByText('A low-stock item')).toBeTruthy();
     });
 
-    it('names a line added from a recipe', async () => {
-      await renderWithSource(AddedContext.FromRecipe);
+    it('names a line added from a recipe', () => {
+      openFrom(AddedContext.FromRecipe);
       expect(screen.getByText('Added From')).toBeTruthy();
       expect(screen.getByText('A recipe')).toBeTruthy();
     });
 
-    it('says nothing for a line someone typed in', async () => {
-      await renderWithSource(AddedContext.Manual);
+    it('says nothing for a line someone typed in', () => {
+      openFrom(AddedContext.Manual);
       expect(screen.getByText('Added By')).toBeTruthy();
       expect(screen.queryByText('Added From')).toBeNull();
       expect(screen.queryByText('From Meal Plan')).toBeNull();
@@ -616,38 +421,27 @@ describe('ShoppingListItemDetail', () => {
 
     // A meal-plan line keeps its own row; a second one naming the same origin
     // would say it twice.
-    it('leaves a meal-plan line to its own row', async () => {
-      await renderWithSource(AddedContext.FromMealPlan, true);
+    it('leaves a meal-plan line to its own row', () => {
+      openFrom(AddedContext.FromMealPlan, true);
       expect(screen.getByText('From Meal Plan')).toBeTruthy();
       expect(screen.queryByText('Added From')).toBeNull();
     });
   });
 
-  it('renders the hero image when one resolves and images are enabled', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          imageUrl: 'https://cdn.example.com/bread.jpg',
-          photos: [],
-        },
+  it('renders the hero image when one resolves and images are enabled', () => {
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: { photo: 'https://cdn.example.com/bread.jpg' },
       }),
     );
     expect(screen.getByTestId('shopping-item-hero-image')).toBeTruthy();
   });
 
   // The household overrides the item photo on its own entries.
-  it("leads the hero with the household's own photo", async () => {
-    await openDetail(
-      buildShoppingListItem({
-        image: {
-          __typename: 'EntryImage',
-          url: 'https://signed.example.com/our-bread.jpg',
-          source: EntryImageSource.Household,
-          catalogImageId: null,
-        },
-      }),
+  it("leads the hero with the household's own photo", () => {
+    openDetail(
+      bread({ photo: { url: 'https://signed.example.com/our-bread.jpg' } }),
     );
     expect(
       screen.UNSAFE_root.findAll(
@@ -656,39 +450,31 @@ describe('ShoppingListItemDetail', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('omits the hero when the user has disabled images', async () => {
+  it('omits the hero when the user has disabled images', () => {
     useStore
       .getState()
-      .setUserPreference('u1', { showShoppingListImages: false });
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          imageUrl: 'https://cdn.example.com/bread.jpg',
-          photos: [],
-        },
+      .setUserPreference(ME, { showShoppingListImages: false });
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: { photo: 'https://cdn.example.com/bread.jpg' },
       }),
     );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 
-  it('omits the hero when no image is available', async () => {
-    await openDetail(buildShoppingListItem());
+  it('omits the hero when no image is available', () => {
+    openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 
-  it('collapses the hero when its image fails to load', async () => {
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          imageUrl: 'https://cdn.example.com/broken.jpg',
-          photos: [],
-        },
+  it('collapses the hero when its image fails to load', () => {
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: { photo: 'https://cdn.example.com/broken.jpg' },
       }),
     );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
@@ -698,16 +484,11 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 
-  it("offers to report a public catalog item's photo", async () => {
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          canSuggest: true,
-          imageUrl: 'https://cdn.test/bread.jpg',
-          photos: [],
-        },
+  it("offers to report a public catalog item's photo", () => {
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: { photo: 'https://cdn.test/bread.jpg', suggestable: true },
       }),
     );
     expect(
@@ -717,17 +498,15 @@ describe('ShoppingListItemDetail', () => {
 
   // The hero photo carries no label: the flag says the user's upload awaits
   // review, and explains rather than reporting it.
-  it("marks the flag over the user's photo awaiting review", async () => {
-    await openDetail(
-      buildShoppingListItem({
-        item: {
-          __typename: 'Item',
-          id: 'i1',
-          canSuggest: true,
-          imageUrl: 'https://cdn.test/bread.jpg',
-          photos: [
+  it("marks the flag over the user's photo awaiting review", () => {
+    openDetail(
+      bread({
+        itemId: 'i1',
+        catalogItem: {
+          photo: 'https://cdn.test/bread.jpg',
+          suggestable: true,
+          sentPhotos: [
             {
-              __typename: 'ItemPhoto',
               id: 'mine',
               url: 'https://cdn.test/mine.jpg',
               status: ItemImageStatus.Pending,
@@ -745,16 +524,18 @@ describe('ShoppingListItemDetail', () => {
     );
   });
 
-  it('offers no photo report on a line with no catalog item', async () => {
-    await openDetail(buildShoppingListItem());
+  it('offers no photo report on a line with no catalog item', () => {
+    openDetail(bread());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(
       screen.queryByTestId('shopping-item-report-photo-button'),
     ).toBeNull();
   });
 
-  it('says a line the server holds nothing for is not found', async () => {
-    await openDetail(null);
+  it('says a line of a list the account no longer reaches is not found', () => {
+    renderOnDevice(<ShoppingListItemDetail route={route} />, {
+      seed: [anAccount({ id: ME }), aShoppingList({ id: 'sl2' })],
+    });
     expect(screen.getByText('Item not found')).toBeTruthy();
   });
 });

@@ -12,10 +12,12 @@ import type { Money } from '#domain/money';
 import { completionRateOf } from '#entities/shoppingList/completionRate';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import {
+  AddedContext,
   EntryImageSource,
   SyncScopeKind,
   type CollaboratorRole,
   type CollaboratorStatus,
+  type ItemImageStatus,
   type ListStatus,
   type RecurringPattern,
 } from '#graphql/generated/schemaTypes';
@@ -51,6 +53,11 @@ export interface ShoppingListLineSeed {
   category?: string;
   /** The catalog item it names. */
   itemId?: string;
+  /**
+   * What its detail shows of that item; null names no catalog item. Stated,
+   * the item has no photo or nutrition and takes no suggestions unless said.
+   */
+  catalogItem?: CatalogItemSeed | null;
   /** The aisle its catalog item is shelved in. */
   itemAisle?: Aisle;
   /** The aisle a shopper moved it to, over its item's. */
@@ -74,12 +81,38 @@ export interface ShoppingListLineSeed {
   store?: { id: string; name: string };
   /** One package's net content, in the symbol of its unit. */
   packageSize?: { weight: number; unit: string };
-  /** What was bought, when it was ticked: how many, and the price of one. */
-  purchase?: { quantity?: number; price?: Money };
+  /**
+   * What was bought, when it was ticked: how many, the price of one, who
+   * bought it and on which day.
+   */
+  purchase?: {
+    quantity?: number;
+    price?: Money;
+    by?: LinePersonSeed;
+    on?: string;
+  };
   /** The moment it went into a pantry; a stocked line was bought. */
   stockedAt?: string;
   /** Who put it on the list. */
   addedBy?: ListPersonSeed;
+  /** Who changed it last. */
+  editedBy?: LinePersonSeed;
+  /** How it came onto the list; typed in, unless from a meal plan. */
+  addedFrom?: AddedContext;
+  fromMealPlan?: boolean;
+  /** Its item's earlier purchases: how many, and the day of the latest. */
+  history?: { count: number; lastOn?: string };
+}
+
+/** A catalog item as a line's detail shows it. */
+export interface CatalogItemSeed {
+  photo?: string;
+  /** Photos people sent for it, each where it stands in review. */
+  sentPhotos?: readonly { id: string; url: string; status: ItemImageStatus }[];
+  /** People may suggest a change to it: a public catalog item. */
+  suggestable?: boolean;
+  /** Its nutrition: typical of the food `typicalOf` names, if stated. */
+  nutrition?: { calories: number; protein: number; typicalOf?: string };
 }
 
 /** Someone a list names, by the name it shows. */
@@ -87,6 +120,11 @@ export interface ListPersonSeed {
   id: string;
   name: string;
 }
+
+/** Someone a line names: by the name the list shows, or by their profile's alone. */
+export type LinePersonSeed =
+  | ListPersonSeed
+  | { id: string; profileName: string };
 
 /** Someone a list is shared with: a viewer holding no rights, unless stated. */
 export interface ListCollaboratorSeed {
@@ -203,6 +241,50 @@ const measureRow = ({
   imperial: readingRow(imperial ?? stored, type),
 });
 
+const personRow = (
+  person: LinePersonSeed,
+): NonNullable<ListLine['lastEditedBy']> => ({
+  __typename: 'User',
+  id: person.id,
+  displayName: 'name' in person ? person.name : null,
+  profile:
+    'profileName' in person
+      ? {
+          __typename: 'UserProfile',
+          id: `profile-${person.id}`,
+          displayName: person.profileName,
+          avatar: null,
+        }
+      : null,
+});
+
+const catalogItemRow = (
+  itemId: string,
+  { photo, sentPhotos = [], suggestable = false, nutrition }: CatalogItemSeed,
+): NonNullable<ListLine['item']> => ({
+  imageUrl: photo ?? null,
+  photos: sentPhotos.map(sent => ({ __typename: 'ItemPhoto', ...sent })),
+  canSuggest: suggestable,
+  shownNutrition: nutrition
+    ? {
+        __typename: 'ShownNutrition',
+        facts: {
+          __typename: 'NutritionFacts',
+          id: `nutrition-${itemId}`,
+          calories: nutrition.calories,
+          protein: nutrition.protein,
+        },
+        typicalOf: nutrition.typicalOf
+          ? {
+              __typename: 'Item',
+              id: `concept-${nutrition.typicalOf}`,
+              name: nutrition.typicalOf,
+            }
+          : null,
+      }
+    : null,
+});
+
 const lineRow = ({
   id,
   name = 'Milk',
@@ -213,6 +295,7 @@ const lineRow = ({
   amount,
   category,
   itemId,
+  catalogItem,
   itemAisle,
   movedTo,
   bought = false,
@@ -229,8 +312,13 @@ const lineRow = ({
   purchase,
   stockedAt,
   addedBy,
+  editedBy,
+  addedFrom,
+  fromMealPlan,
+  history,
 }: ShoppingListLineSeed): ListLine => {
   const aisle = movedTo ?? itemAisle;
+  const catalogItemId = itemId ?? `item-${id}`;
   const line = listLine(id, name, {
     bought: bought || purchase !== undefined || stockedAt !== undefined,
     movedToPantryAt: stockedAt ?? null,
@@ -243,6 +331,8 @@ const lineRow = ({
       purchasedPrice: purchase?.price
         ? { __typename: 'CurrencyAmount', ...purchase.price }
         : null,
+      purchasedBy: purchase?.by ? personRow(purchase.by) : null,
+      purchaseDate: purchase?.on ?? null,
     },
     image: photo
       ? {
@@ -270,6 +360,22 @@ const lineRow = ({
           profile: null,
         }
       : null,
+    ...(editedBy && { lastEditedBy: personRow(editedBy) }),
+    ...((addedFrom !== undefined || fromMealPlan !== undefined) && {
+      source: {
+        __typename: 'ShoppingListItemSource',
+        addedContext: addedFrom ?? AddedContext.Manual,
+        isFromMealPlan: fromMealPlan ?? false,
+      },
+    }),
+    ...(history && {
+      purchaseHistory: {
+        __typename: 'PurchaseHistorySummary',
+        previouslyPurchased: history.count > 0,
+        purchaseCount: history.count,
+        lastPurchaseDate: history.lastOn ?? null,
+      },
+    }),
     ...(quantity !== undefined && {
       quantity,
       quantityInput: quantity === null ? null : String(quantity),
@@ -286,12 +392,14 @@ const lineRow = ({
     suggestedPrice: suggestedPrice
       ? { price: suggestedPrice, substitute: suggestedFromSimilar }
       : null,
-    ...((itemId !== undefined || itemAisle !== undefined) && {
+    ...((itemId !== undefined || itemAisle !== undefined || catalogItem) && {
       item: {
-        id: itemId ?? `item-${id}`,
+        id: catalogItemId,
         ...(itemAisle !== undefined && { storeDepartment: itemAisle }),
+        ...(catalogItem && catalogItemRow(catalogItemId, catalogItem)),
       },
     }),
+    ...(catalogItem === null && { item: null }),
     ...(version !== undefined && { version }),
   };
 };
