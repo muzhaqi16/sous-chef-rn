@@ -439,10 +439,5 @@
     "sous-chef/test-fakes-edges": {
       "count": 1
     }
-  },
-  "src/hooks/app/__tests__/useAppStateLifecycle.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
   }
 }
