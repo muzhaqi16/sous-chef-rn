@@ -1847,11 +1847,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/storeMode/__tests__/StoreModeHeader.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/components/useShoppingListSelectorModal.tsx": {
     "sous-chef/store-access": {
       "count": 2
