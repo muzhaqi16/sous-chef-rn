@@ -841,7 +841,7 @@
   },
   "src/features/home/screens/__tests__/HomeManagement.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 10
+      "count": 7
     }
   },
   "src/features/mealPlan/components/MealPlanSheets.tsx": {
