@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import { aLookupAnswer, type ProductSeed } from '#/test-utils/builders/product';
 import {
   EdgeServer,
@@ -381,36 +382,6 @@ describe('an item the new-item form creates', () => {
     fileSize: 120_000,
   };
 
-  /** The object store the photos are posted to, answering each with 200. */
-  const stubUploads = () => {
-    class UploadRequest {
-      status = 0;
-      statusText = '';
-      timeout = 0;
-      upload = { onprogress: null };
-      onload: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      ontimeout: (() => void) | null = null;
-      open() {}
-      setRequestHeader() {}
-      abort() {}
-      send() {
-        this.status = 200;
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    const real = globalThis.XMLHttpRequest;
-    const install = (value: unknown) => {
-      Object.defineProperty(globalThis, 'XMLHttpRequest', {
-        value,
-        configurable: true,
-        writable: true,
-      });
-    };
-    install(UploadRequest);
-    return () => install(real);
-  };
-
   /** A server that misses the code, and creates and stores what is sent. */
   const creating = () =>
     lookingUp()
@@ -460,11 +431,11 @@ describe('an item the new-item form creates', () => {
     return view;
   };
 
-  let restoreUploads: () => void;
+  let storage: ObjectStorage;
   beforeEach(() => {
-    restoreUploads = stubUploads();
+    storage = new ObjectStorage();
   });
-  afterEach(() => restoreUploads());
+  afterEach(() => storage.restore());
 
   it('is shown with the brand typed, and the sheet closes', async () => {
     const server = creating();
