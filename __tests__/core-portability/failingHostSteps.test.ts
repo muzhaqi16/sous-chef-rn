@@ -4,7 +4,6 @@
  * sign-out. `logout()` is the only sign-out, so nothing a host does may keep a
  * person signed in.
  */
-import { createApolloClient } from '#apollo/client';
 import {
   registerSessionHost,
   sessionHost,
@@ -14,6 +13,7 @@ import { authService, handleLogin } from '#services/authService';
 import { errorService } from '#services/errorService';
 import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { useStore } from '#store';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
 
 const EMAIL = 'chef@example.com';
 
@@ -81,7 +81,11 @@ beforeAll(() => {
   globalThis.fetch = jest.fn(() =>
     Promise.reject(new TypeError('Network request failed')),
   );
-  createApolloClient();
+});
+
+// The app's client, sending to a server that answers nothing it is not told.
+beforeEach(() => {
+  deviceClient();
 });
 
 afterAll(() => {

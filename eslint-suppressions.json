@@ -14,11 +14,6 @@
       "count": 4
     }
   },
-  "__tests__/core-portability/failingHostSteps.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "__tests__/core-portability/homeLeaveWithoutHost.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
