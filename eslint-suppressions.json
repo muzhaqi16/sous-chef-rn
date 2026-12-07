@@ -1221,11 +1221,6 @@
       "count": 4
     }
   },
-  "src/hooks/app/__tests__/useOnlineQueueSync.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
   "src/hooks/app/useAppStateLifecycle.ts": {
     "sous-chef/store-access": {
       "count": 2
