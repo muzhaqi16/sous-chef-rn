@@ -4,14 +4,9 @@
  * 0, which only a real replica, empty or not, shows.
  */
 import notifee from 'react-native-notify-kit';
-import { landListSeed, seedAccount } from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
-import { NotificationStatus } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { aNotification } from '#/test-utils/builders/notification';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { logger } from '#utils/environment';
 import { setupBadgeSync } from '../badgeSync';
@@ -21,117 +16,93 @@ jest.mock('react-native-notify-kit', () => ({
   default: { setBadgeCount: jest.fn().mockResolvedValue(undefined) },
 }));
 
-const mockSetBadgeCount = notifee.setBadgeCount as jest.Mock;
+const badge = jest.mocked(notifee.setBadgeCount);
 
-const unread = (...ids: string[]) =>
-  landListSeed(
-    ids.map(id => ({
-      __typename: 'Notification',
-      id,
-      status: NotificationStatus.Sent,
-    })),
-  );
-
-const markRead = (id: string) =>
-  landListRows([
-    {
-      table: NOTIFICATION_TABLE.name,
-      row: { id, status: NotificationStatus.Read },
-    },
-  ]);
+const unread = (...ids: string[]) => ids.map(id => aNotification({ id }));
+/** The account read whole: its notifications are all the device holds. */
+const ME = anAccount({ id: 'me' });
 
 describe('setupBadgeSync', () => {
   let teardown: () => void = () => {};
 
   beforeEach(() => {
     jest.clearAllMocks();
-    openReplicaForSeeds();
   });
 
   afterEach(() => {
     teardown();
-    dropReplicaForSeeds();
   });
 
   // A cold start leaves the badge the server set on delivery until the
   // account's notifications are held.
   it('applies nothing while the notifications are not held', () => {
-    unread('n1');
-    seedAccount({ id: 'me' }, { held: false });
+    seedDevice(...unread('n1'));
 
     teardown = setupBadgeSync();
 
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+    expect(badge).not.toHaveBeenCalled();
   });
 
   it('applies the count once the account is read whole', () => {
+    seedDevice();
     teardown = setupBadgeSync();
 
-    unread('n1', 'n2', 'n3');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1', 'n2', 'n3'), ME);
 
-    expect(mockSetBadgeCount).toHaveBeenLastCalledWith(3);
+    expect(badge).toHaveBeenLastCalledWith(3);
   });
 
   it('applies a count already held when it starts', () => {
-    unread('n1', 'n2');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1', 'n2'), ME);
 
     teardown = setupBadgeSync();
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(2);
+    expect(badge).toHaveBeenCalledWith(2);
   });
 
   it('follows a replica opened after it starts', () => {
-    dropReplicaForSeeds();
     teardown = setupBadgeSync();
 
-    openReplicaForSeeds();
-    unread('n1');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1'), ME);
 
-    expect(mockSetBadgeCount).toHaveBeenLastCalledWith(1);
+    expect(badge).toHaveBeenLastCalledWith(1);
   });
 
   it('applies each change, a clear to zero included', () => {
-    unread('n1');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1'), ME);
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
-    markRead('n1');
+    seedDevice(aNotification({ id: 'n1', read: true }));
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(0);
+    expect(badge).toHaveBeenCalledWith(0);
   });
 
   // A session end empties the replica; the last person's count must not stay
   // on the icon for whoever signs in next.
   it('clears the badge when the session ends', () => {
-    unread('n1', 'n2');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1', 'n2'), ME);
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
     resetSessionScopedStores();
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(0);
+    expect(badge).toHaveBeenCalledWith(0);
   });
 
   it('does not re-apply an unchanged count', () => {
-    unread('n1');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1'), ME);
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
-    unread('n1');
+    seedDevice(...unread('n1'));
 
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+    expect(badge).not.toHaveBeenCalled();
   });
 
   it('logs and does not throw when setBadgeCount rejects', async () => {
-    mockSetBadgeCount.mockRejectedValueOnce(new Error('no permission'));
-    unread('n1');
-    seedAccount({ id: 'me' });
+    badge.mockRejectedValueOnce(new Error('no permission'));
+    seedDevice(...unread('n1'), ME);
 
     expect(() => {
       teardown = setupBadgeSync();
@@ -146,14 +117,13 @@ describe('setupBadgeSync', () => {
   });
 
   it('stops applying after teardown', () => {
-    unread('n1');
-    seedAccount({ id: 'me' });
+    seedDevice(...unread('n1'), ME);
     const stop = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
     stop();
-    markRead('n1');
+    seedDevice(aNotification({ id: 'n1', read: true }));
 
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+    expect(badge).not.toHaveBeenCalled();
   });
 });

@@ -1306,11 +1306,6 @@
       "count": 4
     }
   },
-  "src/services/notifications/__tests__/badgeSync.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/services/performance/MemoryMonitor.ts": {
     "sous-chef/store-access": {
       "count": 1
