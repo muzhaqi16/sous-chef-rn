@@ -595,6 +595,13 @@ they read it.
     unmount as the last backstop.
   - `ActionTray` claims declaratively instead: `useBackdropClaim(active)` ties
     the slot to React state.
+- **A sheet pushed over another dims it.** The global dim sits behind every
+  sheet, so a `push` sheet (`Sheet`'s `modalOptions`, `ActionTray`'s
+  `stackBehavior`) also takes `createHostScrim` as gorhom's `backdropComponent`,
+  which renders in that sheet's own portal, above its host. It shows only when
+  the claim lands while another is live (`overHost`, set by the provider), so a
+  `push` sheet opened from a screen does not dim it twice. A `switch` sheet
+  takes none: gorhom minimizes its host.
 - **Two overlay signals, on purpose.** `useOverlayBackdropPresence()` (any claim)
   resets the tab bar's scroll-hide and holds the pantry rows still behind a
   sheet. `isOverlayOpen` in `TabBarActionsContext`, set only by selectors, is

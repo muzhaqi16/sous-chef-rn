@@ -12,10 +12,12 @@ import {
   type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
 import { Pressable } from 'react-native-gesture-handler';
+import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet as UnistylesStyleSheet } from 'react-native-unistyles';
 import { hitSlopFor } from '#theme/touchTarget';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
+import { createHostScrim } from '#components/atoms/HostScrim';
 import { BarActions } from '#components/molecules/BarActions';
 import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 import { useBottomSheetBackHandler } from '#hooks/ui/useBottomSheetBackHandler';
@@ -33,7 +35,7 @@ import { useTranslation } from '#i18n';
 // sheet, and passing it twice leaves an empty band below the footer.
 const BOTTOM_INSET = 30;
 
-// GlobalBackdrop paints the dim instead.
+// GlobalBackdrop paints the dim instead; a `push` tray adds only its host's.
 const NullBackdrop = () => null;
 
 /** The 32 dp close button, padded to the platform's touch floor. */
@@ -66,13 +68,18 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
   // gorhom's close events is racy, since navigation can interrupt the close and
   // those events never fire, leaking the dim and the tab bar reading it.
   const { animatedIndex, backdropOpacity } = useSheetBackdropOpacity();
-  const handleDismiss = () => {
-    bottomSheetRef.current?.dismiss();
-  };
+  const [handleDismiss] = useState<() => void>(
+    () => () => bottomSheetRef.current?.dismiss(),
+  );
+  const overHost = useSharedValue(false);
   useBackdropClaim(mounted && enableBackdrop, {
     opacity: backdropOpacity,
     onPress: handleDismiss,
+    overHost,
   });
+  const [hostScrim] = useState(() =>
+    createHostScrim(backdropOpacity, overHost, handleDismiss),
+  );
 
   // gorhom has no built-in back handling, so hardware back is wired explicitly —
   // navigating away with the tray mounted strands its backdrop and the tab bar.
@@ -208,7 +215,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
       maxDynamicContentSize={height * 0.7}
       enablePanDownToClose={true}
       stackBehavior={stackBehavior}
-      backdropComponent={NullBackdrop}
+      backdropComponent={stackBehavior === 'push' ? hostScrim : NullBackdrop}
       handleComponent={renderHandle}
       footerComponent={renderFooter}
       animatedIndex={animatedIndex}

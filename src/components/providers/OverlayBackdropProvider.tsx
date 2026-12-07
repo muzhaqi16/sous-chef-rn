@@ -26,6 +26,9 @@ export interface BackdropClaimOptions {
    *  drives — e.g. a sheet's animatedIndex-interpolated opacity. */
   opacity?: number | SharedValue<number>;
   onPress?: () => void;
+  /** Set as the claim is made: whether another claim is live, so this overlay
+   *  opens over it (`createHostScrim`). */
+  overHost?: SharedValue<boolean>;
 }
 
 interface SlotEntry {
@@ -161,11 +164,16 @@ export function useBackdropClaim(
   );
 
   const opacityValue = opts?.opacity;
+  const overHost = opts?.overHost;
   useEffect(() => {
     if (!active) return;
-    const id = claim({ opacity: opacityValue, onPress: stableOnPress });
+    const id = claim({
+      opacity: opacityValue,
+      onPress: stableOnPress,
+      overHost,
+    });
     return () => release(id);
-  }, [active, opacityValue, claim, release, stableOnPress]);
+  }, [active, opacityValue, overHost, claim, release, stableOnPress]);
 }
 
 interface OverlayBackdropProviderProps {
@@ -218,6 +226,9 @@ export const OverlayBackdropProvider: React.FC<
   // Created once so `claim`/`release` are stable in consumers' effect deps; they
   // read the live slot list through `slotsRef`.
   const [publicValue] = useState<OverlayBackdropContextType>(() => {
+    // Claims made and not yet released: one fading out is no host.
+    const live = new Set<string>();
+
     const removeSlot = (id: string): void => {
       // makeMutable SVs persist unless cancelled; leave external SVs alone.
       const entry = slotsRef.current.find(e => e.id === id);
@@ -237,6 +248,8 @@ export const OverlayBackdropProvider: React.FC<
     const claim = (opts?: BackdropClaimOptions): string => {
       const id = String(nextIdRef.current);
       nextIdRef.current += 1;
+      opts?.overHost?.set(live.size > 0);
+      live.add(id);
 
       if (opts?.opacity !== undefined && typeof opts.opacity !== 'number') {
         const entry: SlotEntry = {
@@ -279,6 +292,7 @@ export const OverlayBackdropProvider: React.FC<
     };
 
     const release = (id: string): void => {
+      live.delete(id);
       const entry = slotsRef.current.find(e => e.id === id);
 
       // An interrupting claim still fires this callback; removeSlot's `.some`
