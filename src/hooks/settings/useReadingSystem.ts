@@ -1,6 +1,5 @@
 import { resolveReadingSystem, type ReadingSystem } from '#domain/measure';
-import { useAccountRow } from '#entities/user/accountRow';
-import { useUser } from '#store/useAppStore';
+import { useAccount } from '#entities/user/accountData';
 
 /**
  * The unit system amounts are shown in, from the account's row: sign-in lands
@@ -8,7 +7,7 @@ import { useUser } from '#store/useAppStore';
  * screens; read once per screen or list and passed to rows.
  */
 export function useReadingSystem(): ReadingSystem {
-  const settings = useAccountRow(useUser()?.id ?? null)?.settings;
+  const settings = useAccount().account?.settings;
   return resolveReadingSystem(
     settings?.preferredUnitSystem,
     settings?.deviceUnitSystem,
