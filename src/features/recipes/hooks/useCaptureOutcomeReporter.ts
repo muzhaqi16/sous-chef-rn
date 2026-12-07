@@ -4,7 +4,7 @@ import { useNavigationIntents } from '#platform/screen';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import type { CaptureOutcome } from '#features/recipes/utils/recipeCaptureOutcome';
 import { useRecipeCaptureActions } from '#features/recipes/store/recipeCaptureStore';
-import { rowFirstNow } from '#entities/recipe/heldRecipes';
+import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
 
 /**
  * Tells the user how a capture ended, from whichever tab they are on: a saved
@@ -14,6 +14,7 @@ export function useCaptureOutcomeReporter() {
   const { t } = useTranslation();
   const { toRecipeDetail, toRecipeCreate } = useNavigationIntents();
   const { settle, markIncomplete } = useRecipeCaptureActions();
+  const readSummary = useRecipeSummaryReader();
 
   return (captureId: string, outcome: CaptureOutcome) => {
     switch (outcome.kind) {
@@ -22,15 +23,11 @@ export function useCaptureOutcomeReporter() {
         settle(captureId, recipe?.id);
         // A recipe the server made: the feed reads the scope it adds.
         if (!outcome.alreadySaved) feedEngine.catchUp();
-        const name =
-          recipe &&
-          rowFirstNow(
-            recipe.id,
-            row => row.name,
-            () => outcome.draftName,
-          );
+        if (!recipe) return;
+        const named = readSummary(recipe.id);
+        const name = named.recipe?.name ?? outcome.draftName;
         // Deleted, here or by the server, or saved with no title read.
-        if (!recipe || !name) return;
+        if (named.gone || !name) return;
         toastService.success(
           t(
             outcome.alreadySaved

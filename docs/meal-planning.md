@@ -115,7 +115,7 @@ and read again when a feed page or a write's answer lands a row of the plan.
 **A planned recipe is held.** Every recipe a held plan or template names is in its
 planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until
 the feed has read it, the copy a pick from search left in the cache names the card
-(`useRecipeTextSearch_pickedRecipe`); with none, the card says it is loading, or offline
+(`useRecipeSummaries_recipe`); with none, the card says it is loading, or offline
 that the recipe shows once online. A recipe the device removed says it is unavailable.
 
 A plan's `startDate` / `endDate` and a meal's `date` are calendar days (`LocalDate`,

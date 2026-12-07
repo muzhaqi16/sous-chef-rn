@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import { UseRecipeSummaries_RecipeFragmentDoc } from '#entities/recipe/recipeData.generated';
 import {
   RECIPE_TABLE,
   type RecipeRow,
@@ -15,7 +16,6 @@ import {
   SearchRecipesDocument,
   type SearchRecipesQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
-import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import type { RecipeFilters as RecipeFiltersInput } from '#graphql/generated/schemaTypes';
 import { heldRow } from '#replica/useRow';
@@ -200,8 +200,8 @@ export function useRecipeSearchPages() {
     const copy = held ? pickedCopyOf(held) : listed.current.get(recipeId);
     if (!copy) return;
     client.cache.writeFragment({
-      fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
-      fragmentName: 'useRecipeTextSearch_pickedRecipe',
+      fragment: UseRecipeSummaries_RecipeFragmentDoc,
+      fragmentName: 'useRecipeSummaries_recipe',
       data: { __typename: 'Recipe', ...copy },
     });
   };

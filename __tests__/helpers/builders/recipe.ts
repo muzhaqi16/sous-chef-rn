@@ -24,12 +24,13 @@ import {
 } from '#graphql/generated/schemaTypes';
 import {
   RECIPE_REVIEW_TABLE,
+  RECIPE_TABLE,
   type RecipeIngredientRow,
   type RecipeReviewRow,
   type RecipeRow,
 } from '#entities/recipe/recipeRows.generated';
 import { REVIEW_HELPFUL_TABLE } from '#entities/recipe/savedRecipeRows.generated';
-import { heldReplica } from '#replica/heldReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import type { MockPart } from '../apolloMockProvider';
 import {
@@ -270,10 +271,16 @@ export const aRecipe = (seed: RecipeSeed): Seed => ({
   },
 });
 
-/** A recipe the device deleted: its scope is held, and its row is gone. */
+/**
+ * A recipe the device deleted: its scope is held, and its row is gone, removed
+ * as the feed removes it, so a reader already mounted hears it.
+ */
 export const aRemovedRecipe = (id: string): Seed => ({
   land() {
     holdScopes(SyncScopeKind.Recipe, [...reachedRecipes(), id]);
+    heldReplicaWrites()?.applyServer({
+      removed: [{ table: RECIPE_TABLE.name, id }],
+    });
   },
 });
 

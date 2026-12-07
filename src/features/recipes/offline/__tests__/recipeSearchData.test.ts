@@ -7,8 +7,8 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { UseRecipeSummaries_RecipeFragmentDoc } from '#entities/recipe/recipeData.generated';
 import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
-import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import { ExternalSource } from '#graphql/generated/schemaTypes';
 import { useRecipeSearchPages } from '../recipeSearchData';
@@ -66,8 +66,8 @@ const kept = (result: Searched) =>
 const pickedCopy = (result: Searched, id: string) =>
   result.current.cache.readFragment({
     id: `Recipe:${id}`,
-    fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
-    fragmentName: 'useRecipeTextSearch_pickedRecipe',
+    fragment: UseRecipeSummaries_RecipeFragmentDoc,
+    fragmentName: 'useRecipeSummaries_recipe',
   });
 
 describe('useRecipeSearchPages', () => {

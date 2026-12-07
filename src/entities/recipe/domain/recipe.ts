@@ -92,6 +92,14 @@ export type RecipeSummary = Pick<
   'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
 >;
 
+/** A recipe where it is planned, as the device can name it now. */
+export interface RecipeSummaryReading {
+  /** Its held row, else the copy a pick or an online read left; null with neither. */
+  readonly recipe: RecipeSummary | null;
+  /** The device removed it: it names nothing. */
+  readonly gone: boolean;
+}
+
 /** What a recipe's card shows, and a search over cards matches. */
 export type RecipeCard = Pick<
   Recipe,
@@ -133,6 +141,14 @@ export interface RecipeIngredient {
     >;
   } | null;
 }
+
+/** A recipe's lines, as a list made from a plan adds them. */
+export type RecipeLines = Pick<Recipe, 'id' | 'name' | 'servings'> & {
+  readonly lines: readonly Pick<
+    RecipeIngredient,
+    'id' | 'name' | 'quantity' | 'unit' | 'isOptional' | 'item'
+  >[];
+};
 
 /** The person's save of a recipe, and what they filed with it. */
 export interface SavedRecipe {

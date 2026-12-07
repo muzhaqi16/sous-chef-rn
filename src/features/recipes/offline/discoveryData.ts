@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
 import type {
@@ -22,7 +22,6 @@ import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useRows } from '#replica/useRow';
 import { useSelectedHomeId } from '#store/useAppStore';
 import {
   apiDiets,
@@ -99,15 +98,12 @@ export function useSuggestionsRead(
     undefined,
     `${today}:${homeId ?? ''}`,
   );
-  const stacks = useRows(
-    PANTRY_ITEM_TABLE,
+  const stacks = usePantryItems(
     (ranked ?? []).flatMap(answer =>
       answer.expiringStacks.map(stack => stack.id),
     ),
   );
-  const nameOf = new Map(
-    stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
-  );
+  const nameOf = new Map(stacks.map(stack => [stack.id, stack.name]));
   // A recipe the device holds shows as its row; one it removed, nowhere.
   const recipes = new Map(
     useRowFirstRecipes<RecipeSummary>(

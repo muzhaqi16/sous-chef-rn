@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
-import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { defaultPantryOf } from '#domain/homePantries';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type {
   DiscoveryDiet,
   RecipeResult,
@@ -42,12 +43,11 @@ function modeOf(ready: boolean, ingredientCount: number): CatalogIdeasMode {
 
 const NO_RESULTS: readonly RecipeResult[] = [];
 
-const choiceOf = (item: {
-  id: string;
-  itemName: string;
-}): IngredientChoice => ({
-  id: item.id,
-  name: item.itemName,
+const NO_STACKS: readonly PantryItem[] = [];
+
+const choiceOf = ({ id, name }: IngredientChoice): IngredientChoice => ({
+  id,
+  name,
 });
 
 /** Every index below `count`, in a random order. */
@@ -78,19 +78,16 @@ export function useCatalogDiscovery(
   const { currentHome } = useCurrentHome();
   const defaultPantry = defaultPantryOf(currentHome);
 
-  const {
-    state: {
-      items: pantryItems,
-      loading: pantryLoading,
-      hasResult: pantryHasResult,
-    },
-  } = usePantryManagement(defaultPantry?.id);
+  const pantryId = defaultPantry?.id ?? null;
+  const held = usePantryItemsIn(pantryId);
+  const apiUnavailable = useIsApiUnavailable();
+  const pantryItems = held ?? NO_STACKS;
 
   const ingredients = catalogIngredientNames(
-    pantryItems.map(item => item.itemName),
+    pantryItems.map(item => item.name),
   );
-  // Only a pantry not yet held holds discovery back.
-  const pantryPending = pantryLoading && !pantryHasResult;
+  // Only a pantry not yet held holds discovery back, while the API can answer.
+  const pantryPending = !!pantryId && held === undefined && !apiUnavailable;
   // Random ideas are screened by the person's diet, so they wait for it: read
   // before the profile answers, they would be recipes the person avoids.
   const dietPending = diet === null && ingredients.length === 0;
