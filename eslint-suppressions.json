@@ -1669,11 +1669,6 @@
       "count": 1
     }
   },
-  "src/services/__tests__/authService.login.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/services/__tests__/authService.postLoginGates.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
