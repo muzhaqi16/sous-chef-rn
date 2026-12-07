@@ -20,7 +20,7 @@ import {
   useReceiptDraftActions,
   type ServerParseOutcome,
 } from '../store/receiptDraftStore';
-import { classifyCreateResult, outcomeOf } from '../utils/serverReceipt';
+import { classifyCreateResult, outcomeOf } from '../offline/serverReceipt';
 import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
 import { onWorkSettled } from '#services/subscriptions/settledWork';
 import {

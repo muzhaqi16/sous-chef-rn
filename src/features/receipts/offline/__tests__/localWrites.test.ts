@@ -19,8 +19,10 @@ import {
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
+import type { CheckInLineToSend } from '../checkInLine';
 import {
   createReceiptCheckInWrite,
+  localCheckInLines,
   type CheckInInputs,
   type LocalCheckInLine,
 } from '../localWrites';
@@ -94,6 +96,85 @@ describe('a check-in', () => {
 
     expect(sent({ storeId: 'store-1' })).toBe('store-1');
     expect(sent({})).toBeUndefined();
+  });
+});
+
+describe("a check-in's lines on the device", () => {
+  const sent = (
+    index: number,
+    input: Partial<CheckInLineToSend['input']> = {},
+    itemName = `Item ${index}`,
+  ): CheckInLineToSend => ({
+    index,
+    itemName,
+    stocked: true,
+    input: {
+      clientId: String(index),
+      purchaseId: `pur-${index}`,
+      pantryItemId: `pi-${index}`,
+      item: { id: 'cat-milk' },
+      amount: { packages: { count: 1 } },
+      ...input,
+    },
+  });
+  const shown = (lines: CheckInLineToSend[]) =>
+    localCheckInLines(PANTRY_ID, lines).map(({ stack }) => ({
+      id: stack?.id,
+      joined: stack?.joined ?? false,
+      quantity: stack?.row.quantity,
+    }));
+
+  it('shows two lines of one known item as one row at their total', () => {
+    expect(shown([sent(0), sent(1)])).toEqual([
+      { id: 'pi-0', joined: false, quantity: 2 },
+      { id: 'pi-1', joined: true, quantity: 1 },
+    ]);
+  });
+
+  it('keeps apart one item bought in two units', () => {
+    const inUnit = (index: number, unitId: string) =>
+      sent(index, { amount: { packages: { count: 1, unitId } } });
+    expect(
+      shown([inUnit(0, 'unit-a'), inUnit(1, 'unit-b')]).map(
+        ({ joined }) => joined,
+      ),
+    ).toEqual([false, false]);
+  });
+
+  // Only the server can tell whether two typed names are one item.
+  it('never joins typed names', () => {
+    const typed = (index: number) =>
+      sent(
+        index,
+        { item: { inline: { id: `typed-${index}`, name: 'Oat milk' } } },
+        'Oat milk',
+      );
+    expect(shown([typed(0), typed(1)]).map(({ joined }) => joined)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  // IN-01: the spinach whose price went unread costs nothing known, never 0.
+  it('shows a line whose price went unread at no cost', () => {
+    const [spinach] = localCheckInLines(PANTRY_ID, [
+      {
+        ...sent(0, { shoppingListItemId: 'line-1' }, 'Spinach'),
+        listLine: { id: 'line-1', unit: null, item: { id: 'cat-milk' } },
+      },
+    ]);
+    expect(spinach?.stack?.row.costPerUnit ?? null).toBeNull();
+  });
+
+  it('ticks the list line of a line kept out of the pantry', () => {
+    const [kept] = localCheckInLines(PANTRY_ID, [
+      {
+        ...sent(0, { pantryItemId: undefined, stock: false }),
+        stocked: false,
+        listLine: { id: 'line-1', unit: null },
+      },
+    ]);
+    expect(kept).toEqual({ listLineId: 'line-1' });
   });
 });
 

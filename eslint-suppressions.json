@@ -1420,11 +1420,6 @@
       "count": 8
     }
   },
-  "src/features/receipts/__tests__/helpers/receiptFixtures.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/receipts/components/ReceiptLineSheet.tsx": {
     "sous-chef/no-version-outside-data": {
       "count": 2
@@ -1459,11 +1454,6 @@
       "count": 3
     }
   },
-  "src/features/receipts/hooks/__tests__/useReceiptCheckIn.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 14
-    }
-  },
   "src/features/receipts/hooks/__tests__/useReceiptReview.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 8
@@ -1483,14 +1473,6 @@
   "src/features/receipts/hooks/useHeldStores.ts": {
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/receipts/hooks/useReceiptCheckIn.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 3
     }
   },
   "src/features/receipts/hooks/useReceiptPhotoConsent.ts": {
@@ -1537,46 +1519,6 @@
   },
   "src/features/receipts/screens/useReceiptScan.ts": {
     "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/receipts/utils/__tests__/receiptLineAmount.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/__tests__/serverReceipt.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/checkInLine.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/forgetReceipt.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/fromServerReceipt.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
-    }
-  },
-  "src/features/receipts/utils/merchantInput.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/receiptLineAmount.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/utils/serverReceipt.ts": {
-    "sous-chef/support-imports": {
       "count": 2
     }
   },

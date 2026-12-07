@@ -9,8 +9,8 @@ import {
 import type { ReceiptParseReadersFragment } from '#graphql/readers/receiptParseReaders.generated';
 import { todayKey } from '#utils/dateUtils';
 import { classifyCreateResult, outcomeOf } from '../serverReceipt';
-import { fromServerReceipt } from '../fromServerReceipt';
-import { receiptReviewLines, seedChoice } from '../receiptReviewLines';
+import { fromServerReceipt } from '../../utils/fromServerReceipt';
+import { receiptReviewLines, seedChoice } from '../../utils/receiptReviewLines';
 import { money } from '#/test-utils/fixtures/money';
 
 // The phone's day: a read purchase day is held to a window around it.

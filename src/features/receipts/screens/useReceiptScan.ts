@@ -31,7 +31,7 @@ import {
 } from '../utils/phoneReading';
 import { todayKey } from '#utils/dateUtils';
 import { parseReceiptOnDevice } from './onDeviceReceiptParser';
-import { forgetReceipt } from '../utils/forgetReceipt';
+import { forgetReceipt } from '../offline/forgetReceipt';
 import {
   storedReceiptPhotoConsent,
   useReceiptPhotoConsentStore,

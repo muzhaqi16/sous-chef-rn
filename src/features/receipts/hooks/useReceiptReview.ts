@@ -23,7 +23,11 @@ import {
   seedChoice,
   type ReceiptReviewLine,
 } from '../utils/receiptReviewLines';
-import { checkInLineOf, type CheckInLineNeed } from '../utils/checkInLine';
+import {
+  checkInLineToSend,
+  type CheckInLineNeed,
+  type CheckInLineToSend,
+} from '../offline/checkInLine';
 import {
   receiptLineAmount,
   type ListLineAmount,
@@ -32,7 +36,7 @@ import {
   formatQuantityDisplay,
   type UnitLabelSource,
 } from '#utils/formatQuantity';
-import { forgetReceipt } from '../utils/forgetReceipt';
+import { forgetReceipt } from '../offline/forgetReceipt';
 import {
   linkReceiptLines,
   listLineFor,
@@ -41,7 +45,6 @@ import {
 import {
   LINES_PER_CHECK_IN,
   useReceiptCheckIn,
-  type CheckInLineToSend,
   type ReceiptCheckInOutcome,
 } from './useReceiptCheckIn';
 import { useReceiptMatches } from './useReceiptMatches';
@@ -208,8 +211,7 @@ const stockedBy = (
   if (outcome.status === 'refused') return 0;
   const added = outcome.status === 'recorded' ? new Set(outcome.added) : null;
   return sent.filter(
-    ({ index, input }) =>
-      input.stock !== false && (added === null || added.has(index)),
+    ({ index, stocked }) => stocked && (added === null || added.has(index)),
   ).length;
 };
 
@@ -568,7 +570,7 @@ export function useReceiptReview() {
   // Refused whole, the check-in recorded nothing: the store never joined.
   const learnedFrom = (outcome: ReceiptCheckInOutcome): LearnedStore | null => {
     if (outcome.status === 'refused' || !outcome.newStore) return null;
-    const { choice } = outcome.newStore;
+    const choice = outcome.newStore;
     return {
       name: storeChoiceName(choice, t),
       undo: () => usualStoreWrites.remove(choice),
@@ -625,7 +627,7 @@ export function useReceiptReview() {
       const listLine = links.get(entry.index);
       const itemId = entry.choice.itemId ?? listLine?.item?.id;
       const match = matchFor(entry.index);
-      const built = checkInLineOf({
+      const built = checkInLineToSend({
         line,
         choice: entry.choice,
         ids,
@@ -636,17 +638,8 @@ export function useReceiptReview() {
           ? { ...match.preselect, preselected: true }
           : match?.guess && { ...match.guess, preselected: false },
       });
-      if ('needs' in built) {
-        lacking[entry.index] = built.needs;
-        continue;
-      }
-      toSend.push({
-        index: entry.index,
-        input: built.input,
-        itemName: entry.choice.itemName,
-        // The receipt for an earlier purchase ticks no list line.
-        ...(listLine && !entry.choice.existingPurchase ? { listLine } : {}),
-      });
+      if ('needs' in built) lacking[entry.index] = built.needs;
+      else toSend.push(built.line);
     }
     setNeeds(lacking);
 
@@ -689,7 +682,7 @@ export function useReceiptReview() {
     }
     return {
       sent: toSend.length,
-      recorded: toSend.filter(({ input }) => input.stock === false).length,
+      recorded: toSend.filter(sent => !sent.stocked).length,
       held: Object.keys(lacking).length,
       learned,
       stocked,

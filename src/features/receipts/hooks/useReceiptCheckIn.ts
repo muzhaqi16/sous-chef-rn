@@ -1,13 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
-import {
-  AcquisitionMethod,
-  ErrorCode,
-  type CreateReceiptCheckInInput,
-  type ReceiptCheckInLineInput,
-} from '#graphql/generated/schemaTypes';
-import type { ListedLine } from '#entities/shoppingList/domain/listLine';
-import { localIntakeRow } from '#entities/pantryItem/localIntake';
-import { localMoveRow } from '#entities/shoppingList/localMove';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -16,12 +8,17 @@ import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
-import { useReceiptDraftActions } from '../store/receiptDraftStore';
-import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import type {
-  CheckInInputs,
-  LocalCheckInLine,
-  NewUsualStore,
+import type { Money } from '#domain/money';
+import type { StoreChoice } from '#domain/stores';
+import {
+  useReceiptDraftActions,
+  type PrintedStore,
+} from '../store/receiptDraftStore';
+import type { CheckInLineToSend } from '../offline/checkInLine';
+import {
+  localCheckInLines,
+  type CheckInInputs,
+  type NewUsualStore,
 } from '../offline/localWrites';
 import {
   receiptLineOutcomes,
@@ -37,33 +34,27 @@ export const LINES_PER_CHECK_IN = 100;
 /** The error ids a failed check-in reports, for support to look up. */
 const REPORTED_ERROR_IDS = 3;
 
-/** A confirmed line, as the check-in sends it and the device shows it. */
-export interface CheckInLineToSend {
-  index: number;
-  input: ReceiptCheckInLineInput;
-  /** The name its pantry row shows until the server answers. */
-  itemName: string;
-  /** The open list line it ticks off. */
-  listLine?: ListedLine;
-}
-
 /**
  * What every line was bought on, sent as given: the caller leaves out a field
  * it has no value for. Its amounts and its lines' are in the receipt's one
  * currency.
  */
-export interface ReceiptToCheckIn
-  extends Pick<
-    CreateReceiptCheckInInput,
-    | 'pantryId'
-    | 'purchasedOn'
-    | 'purchasedAt'
-    | 'shoppingListId'
-    | 'receiptParseId'
-    | 'merchant'
-    | 'merchantHeader'
-    | 'orderDiscount'
-  > {
+export interface ReceiptToCheckIn {
+  pantryId: string;
+  /** The day it was bought on: `YYYY-MM-DD`. */
+  purchasedOn: string;
+  /** The moment it was bought, where the receipt printed a time. */
+  purchasedAt?: string;
+  /** The list its lines tick off. */
+  shoppingListId?: string;
+  /** The server's reading of it. */
+  receiptParseId?: string;
+  /** The shop as the phone read it. */
+  merchant?: Partial<PrintedStore>;
+  /** The header naming a shop no store stands for. */
+  merchantHeader?: string;
+  /** A discount on the whole order. */
+  orderDiscount?: Money;
   /** One per send: a receipt over the API's cap goes as several. */
   checkInIds: readonly string[];
   /**
@@ -89,10 +80,10 @@ export type ReceiptCheckInOutcome =
       status: 'recorded';
       added: number[];
       failed: number[];
-      newStore?: NewUsualStore;
+      newStore?: StoreChoice;
     }
   /** Kept for delivery: the lines are shown, and land once the API is reached. */
-  | { status: 'queued'; newStore?: NewUsualStore }
+  | { status: 'queued'; newStore?: StoreChoice }
   /**
    * A send was refused whole: its lines and every later send's are withdrawn,
    * and an earlier send's stay recorded.
@@ -103,62 +94,6 @@ const chunked = <T>(rows: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(rows.length / size) }, (_, at) =>
     rows.slice(at * size, at * size + size),
   );
-
-// What each line shows, by its place in the send as its result is: the pantry
-// row under its minted id and a listed line's list line stamped as moved. A
-// line kept out of the pantry only ticks its list line. A later line of a known
-// item in the same unit adds to the first's row, as the server joins them; a
-// typed name has no item to compare until the server has matched it.
-const localLines = (
-  pantryId: string,
-  lines: readonly CheckInLineToSend[],
-): LocalCheckInLine[] => {
-  const firstRows = new Map<string, { row: LocalPantryItem }>();
-  return lines.map(({ input, itemName, listLine }) => {
-    const listLineId = listLine?.id;
-    const { pantryItemId } = input;
-    if (!pantryItemId) return { listLineId };
-    const row = listLine
-      ? localMoveRow({
-          item: listLine,
-          pantryId,
-          amount: input.amount,
-          // An unread price stays unknown on the row, never zero.
-          totalCost: input.totalPaid ?? undefined,
-        })
-      : localIntakeRow(pantryId, itemName, {
-          item: input.item,
-          amount: input.amount,
-          purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
-        });
-    const stack = { id: pantryItemId, row };
-    const key = input.item.id ? `${input.item.id}:${row.unitId ?? ''}` : null;
-    const first = key ? firstRows.get(key) : undefined;
-    if (first) {
-      const firstSize = first.row.packageSize;
-      const nextSize = row.packageSize;
-      const firstContents =
-        first.row.remainingNetWeight === undefined
-          ? (first.row.quantity ?? 1) * (firstSize?.netWeight ?? 0)
-          : first.row.remainingNetWeight;
-      const remainingNetWeight =
-        firstSize &&
-        nextSize &&
-        firstContents !== null &&
-        firstSize.netWeightUnitId === nextSize.netWeightUnitId
-          ? firstContents + (row.quantity ?? 1) * nextSize.netWeight
-          : null;
-      first.row = {
-        ...first.row,
-        quantity: (first.row.quantity ?? 1) + (row.quantity ?? 1),
-        remainingNetWeight,
-      };
-      return { stack: { ...stack, joined: true }, listLineId };
-    }
-    if (key) firstRows.set(key, stack);
-    return { stack, listLineId };
-  });
-};
 
 /**
  * Records a confirmed receipt in one call per 100 lines. Each line shows in the
@@ -247,7 +182,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const inputs: CheckInInputs = {
       pantryId: receipt.pantryId,
       listId,
-      lines: localLines(receipt.pantryId, lines),
+      lines: localCheckInLines(receipt.pantryId, lines),
       now: new Date().toISOString(),
     };
     const settled = createCheckIn.send({ input }, inputs, {
@@ -304,6 +239,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       ...(storeId ? { storeId } : {}),
       ...(newStore ? { newStore } : {}),
     };
+    const learned = newStore ? { newStore: newStore.choice } : {};
     const added: number[] = [];
     const failed: number[] = [];
     let queued = false;
@@ -369,14 +305,14 @@ export function useReceiptCheckIn(listId: string | undefined) {
     if (queued) {
       setCheckInState('queued');
       askForReviewAfterSuccess();
-      return { status: 'queued', ...(newStore ? { newStore } : {}) };
+      return { status: 'queued', ...learned };
     }
     if (added.length > 0) askForReviewAfterSuccess();
     return {
       status: 'recorded',
       added,
       failed,
-      ...(newStore ? { newStore } : {}),
+      ...learned,
     };
   };
 

@@ -1,6 +1,12 @@
 import { ReceiptMatchMethod, UnitType } from '#graphql/generated/schemaTypes';
-import { checkInLineOf } from '../checkInLine';
+import { checkInLineToSend } from '../checkInLine';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
+
+/** What a line sends, or what it still needs. */
+const checkInLineOf = (source: Parameters<typeof checkInLineToSend>[0]) => {
+  const built = checkInLineToSend(source);
+  return 'line' in built ? { input: built.line.input } : built;
+};
 
 const IDS = {
   purchaseId: 'pur-1',

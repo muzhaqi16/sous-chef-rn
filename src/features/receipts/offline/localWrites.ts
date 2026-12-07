@@ -5,12 +5,18 @@
  */
 import { isRecord } from '#utils/isRecord';
 import type { StoreChoice } from '#domain/stores';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import {
+  AcquisitionMethod,
+  UsualStoreSource,
+} from '#graphql/generated/schemaTypes';
 import {
   USUAL_STORE_TABLE,
   type UsualStoreFields,
 } from '#entities/store/storeRows.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
+import { localIntakeRow } from '#entities/pantryItem/localIntake';
+import { localMoveRow } from '#entities/shoppingList/localMove';
+import type { CheckInLineToSend } from './checkInLine';
 import {
   reconcileReceiptCheckInReplay,
   refuseReceiptCheckIn,
@@ -65,6 +71,62 @@ export type LocalCheckInLine = {
   };
   /** The open list line it ticks. */
   listLineId?: string;
+};
+
+// What each line shows, by its place in the send as its result is: the pantry
+// row under its minted id and a listed line's list line stamped as moved. A
+// line kept out of the pantry only ticks its list line. A later line of a known
+// item in the same unit adds to the first's row, as the server joins them; a
+// typed name has no item to compare until the server has matched it.
+export const localCheckInLines = (
+  pantryId: string,
+  lines: readonly CheckInLineToSend[],
+): LocalCheckInLine[] => {
+  const firstRows = new Map<string, { row: LocalPantryItem }>();
+  return lines.map(({ input, itemName, listLine }) => {
+    const listLineId = listLine?.id;
+    const { pantryItemId } = input;
+    if (!pantryItemId) return { listLineId };
+    const row = listLine
+      ? localMoveRow({
+          item: listLine,
+          pantryId,
+          amount: input.amount,
+          // An unread price stays unknown on the row, never zero.
+          totalCost: input.totalPaid ?? undefined,
+        })
+      : localIntakeRow(pantryId, itemName, {
+          item: input.item,
+          amount: input.amount,
+          purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
+        });
+    const stack = { id: pantryItemId, row };
+    const key = input.item.id ? `${input.item.id}:${row.unitId ?? ''}` : null;
+    const first = key ? firstRows.get(key) : undefined;
+    if (first) {
+      const firstSize = first.row.packageSize;
+      const nextSize = row.packageSize;
+      const firstContents =
+        first.row.remainingNetWeight === undefined
+          ? (first.row.quantity ?? 1) * (firstSize?.netWeight ?? 0)
+          : first.row.remainingNetWeight;
+      const remainingNetWeight =
+        firstSize &&
+        nextSize &&
+        firstContents !== null &&
+        firstSize.netWeightUnitId === nextSize.netWeightUnitId
+          ? firstContents + (row.quantity ?? 1) * nextSize.netWeight
+          : null;
+      first.row = {
+        ...first.row,
+        quantity: (first.row.quantity ?? 1) + (row.quantity ?? 1),
+        remainingNetWeight,
+      };
+      return { stack: { ...stack, joined: true }, listLineId };
+    }
+    if (key) firstRows.set(key, stack);
+    return { stack, listLineId };
+  });
 };
 
 export type CheckInInputs = {

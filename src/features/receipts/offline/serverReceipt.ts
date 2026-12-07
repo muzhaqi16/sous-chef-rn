@@ -10,10 +10,10 @@ import {
 } from '#domain/serverJobRefusals';
 import type { ReceiptParseQuery } from '../hooks/useServerReceiptParse.generated';
 import type { ServerParseOutcome } from '../store/receiptDraftStore';
-import { isPlausibleReceiptDay, printedTimeOf } from './receiptDate';
-import { receiptReviewLines } from './receiptReviewLines';
-import type { ReceiptTotalsGap } from './parsedReceipt';
-import { fromServerReceipt, printedStoreOf } from './fromServerReceipt';
+import { isPlausibleReceiptDay, printedTimeOf } from '../utils/receiptDate';
+import { receiptReviewLines } from '../utils/receiptReviewLines';
+import type { ReceiptTotalsGap } from '../utils/parsedReceipt';
+import { fromServerReceipt, printedStoreOf } from '../utils/fromServerReceipt';
 
 type ServerParse = NonNullable<ReceiptParseQuery['receiptParse']>;
 

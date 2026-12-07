@@ -1,140 +1,133 @@
-import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { MockLink } from '@apollo/client/testing';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { createQueueLink } from '#apollo/offlineQueue/queueLink';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { useStore } from '#store';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import {
-  heldUsualStoreNames,
-  holdStoreScopes,
-  namedStore,
-  usualStoreRow,
-} from '#/test-utils/fixtures/storeFixtures';
-import {
-  inputOf,
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { ErrorCode, UsualStoreSource } from '#graphql/generated/schemaTypes';
-import { toastService } from '#services/toastService';
+import { act } from '@testing-library/react-native';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
+import { toastService } from '#services/toastService';
 import { t } from '#i18n';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
-import { useReceiptDraftStore } from '../../store/receiptDraftStore';
-import {
-  checkInAnswer,
-  seedDraft,
-  sentLinesOf,
-} from '../../__tests__/helpers/receiptFixtures';
-import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
-import {
-  useReceiptCheckIn,
-  type CheckInLineToSend,
-  type ReceiptToCheckIn,
-} from '../useReceiptCheckIn';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aPantry } from '#/test-utils/builders/pantry';
+import {
+  aReceipt,
+  checkInAnswer,
+  sentLinesOf,
+} from '#/test-utils/builders/receipt';
+import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
+import { checkInLineToSend } from '../../offline/checkInLine';
+import { useReceiptDraft } from '../../store/receiptDraftStore';
+import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
+import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
+import { useReceiptCheckIn, type ReceiptToCheckIn } from '../useReceiptCheckIn';
 
 jest.mock('#domain/reviewPrompt');
 
 const PANTRY_ID = 'pantry-1';
 
-const line = (
-  index: number,
-  itemName = `Item ${index}`,
-): CheckInLineToSend => ({
-  index,
-  itemName,
-  input: {
-    clientId: String(index),
-    purchaseId: `pur-${index}`,
-    pantryItemId: `pi-${index}`,
-    item: { id: `item-${index}` },
-    amount: { packages: { count: 1 } },
-    totalPaid: { amount: 1, currencyCode: 'USD' },
-  },
-});
+/** A confirmed line of a piece of `Item <index>`, paid 1, as the review sends it. */
+const line = (index: number, choice: Partial<ReceiptLineChoice> = {}) => {
+  const built = checkInLineToSend({
+    line: { index, printed: `ITEM ${index}` },
+    choice: lineChoice({
+      itemId: `item-${index}`,
+      itemName: `Item ${index}`,
+      unitId: 'unit-pc',
+      unitText: 'pc',
+      price: 1,
+      ...choice,
+    }),
+    ids: {
+      purchaseId: `pur-${index}`,
+      pantryItemId: `pi-${index}`,
+      newItemId: `item-minted-${index}`,
+    },
+    heldUnit: null,
+    currencyCode: 'USD',
+  });
+  if (!('line' in built)) throw new Error(`line ${index} needs ${built.needs}`);
+  return built.line;
+};
 
-const receipt = (checkInIds: string[]): ReceiptToCheckIn => ({
-  checkInIds,
+const linesUpTo = (count: number) =>
+  Array.from({ length: count }, (_, index) => line(index));
+
+const sendIds = (sends: number) =>
+  Array.from({ length: sends }, (_, at) => `check-in-${at + 1}`);
+
+const receipt = (sends = 1): ReceiptToCheckIn => ({
+  checkInIds: sendIds(sends),
   pantryId: PANTRY_ID,
   purchasedOn: '2026-10-15',
   storeId: 'store-1',
 });
 
-// Every line recorded under its own stack, except those `refuses` names.
-const answering = (options?: Parameters<typeof checkInAnswer>[0]) =>
-  recordMock(CreateReceiptCheckInDocument, {
-    dataFor: checkInAnswer(options),
-  });
+/**
+ * The check-in, the receipt it keeps and the stacks it shows, on a device
+ * whose receipt minted `sends` check-in ids.
+ */
+function setUp(server: EdgeServer, sends = 1) {
+  return renderHookOnDevice(
+    () => {
+      const stacks = usePantryItemsIn(PANTRY_ID) ?? [];
+      return {
+        ...useReceiptCheckIn(undefined),
+        draft: useReceiptDraft(),
+        stacks: stacks.map(({ id }) => id).sort(),
+        itemOf: (id: string) => stacks.find(stack => stack.id === id)?.itemId,
+      };
+    },
+    {
+      seed: [
+        aPantry({ id: PANTRY_ID }),
+        aReceipt({
+          checkIn: { ids: sendIds(sends), lines: {}, state: 'idle' },
+        }),
+      ],
+      link: server.link,
+    },
+  );
+}
 
-/** The stacks the device shows, its pending writes included. */
-const pantryRows = () =>
-  (
-    heldReplica()?.read(
-      `SELECT id FROM ${PANTRY_ITEM_TABLE.name} WHERE id LIKE 'pi-%' ORDER BY id`,
-    ) ?? []
-  ).map(({ id }) => String(id));
-
-holdListsInReplica();
+const refusedWhole = {
+  createReceiptCheckIn: {
+    __typename: 'ForbiddenError',
+    code: ErrorCode.Forbidden,
+  },
+} as const;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useReceiptDraftStore.setState({ draft: null });
-  seedDraft();
-  useReceiptDraftStore.getState().ensureCheckInIds([0, 1], 1);
 });
 
-const checkInIds = () =>
-  useReceiptDraftStore.getState().draft?.checkIn?.ids ?? [];
-
 describe('useReceiptCheckIn', () => {
-  beforeEach(() => jest.mocked(askForReviewAfterSuccess).mockClear());
-
   it('shows every line in the pantry before the API answers, and keeps what it recorded', async () => {
-    const cache = makeCache();
-    const checkIn = answering();
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      {
-        cache,
-        operationMocks: [checkIn.mock],
-      },
-    );
+    const server = new EdgeServer()
+      .answersFrom(CreateReceiptCheckInDocument, checkInAnswer())
+      .holds(CreateReceiptCheckInDocument);
+    const { result } = setUp(server);
 
-    let shownBefore: string[] = [];
-    let outcome;
-    await act(async () => {
-      const sending = result.current.checkIn(receipt(checkInIds()), [
-        line(0),
-        line(1),
-      ]);
-      shownBefore = pantryRows();
-      outcome = await sending;
+    let sending: ReturnType<typeof result.current.checkIn> | undefined;
+    act(() => {
+      sending = result.current.checkIn(receipt(), [line(0), line(1)]);
     });
+    await server.receives(CreateReceiptCheckInDocument);
+    expect(result.current.stacks).toEqual(['pi-0', 'pi-1']);
 
-    expect(shownBefore).toEqual(['pi-0', 'pi-1']);
-    expect(pantryRows()).toEqual(['pi-0', 'pi-1']);
-    expect(outcome).toEqual({ status: 'recorded', added: [0, 1], failed: [] });
+    await server.release();
+    await expect(sending).resolves.toEqual({
+      status: 'recorded',
+      added: [0, 1],
+      failed: [],
+    });
+    expect(result.current.stacks).toEqual(['pi-0', 'pi-1']);
+    expect(result.current.draft?.added).toEqual([0, 1]);
     expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
-    expect(useReceiptDraftStore.getState().draft?.added).toEqual([0, 1]);
-    const [fired] = checkIn.fired;
-    expect(fired?.input).toMatchObject({
-      id: checkInIds()[0],
+    const [sent] = server.requestsFor(CreateReceiptCheckInDocument);
+    expect(sent?.input).toMatchObject({
+      id: 'check-in-1',
       pantryId: PANTRY_ID,
       storeId: 'store-1',
       purchasedOn: '2026-10-15',
@@ -142,237 +135,22 @@ describe('useReceiptCheckIn', () => {
     });
   });
 
-  // IN-01: the spinach whose price went unread lands with the rest, its cost
-  // unknown on the row before the answer and in what is sent, never zero.
-  it('shows a line whose price went unread at no cost, and sends no total for it', async () => {
-    const cache = makeCache();
-    const checkIn = answering();
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      { cache, operationMocks: [checkIn.mock] },
-    );
-    const { totalPaid: _unread, ...unpriced } = line(0).input;
-
-    let costBefore: unknown = 'unread';
-    await act(async () => {
-      const sending = result.current.checkIn(receipt(checkInIds()), [
-        { ...line(0), input: unpriced },
-      ]);
-      costBefore = heldStack('pi-0')?.totalCost;
-      await sending;
-    });
-
-    expect(costBefore ?? null).toBeNull();
-    const [sentLine] = sentLinesOf(checkIn.fired[0] ?? {});
-    expect(sentLine).toMatchObject({ clientId: '0' });
-    expect(sentLine).not.toHaveProperty('totalPaid');
-  });
-
-  describe('a store new to the household', () => {
-    beforeEach(() => {
-      jest.useFakeTimers();
-      openReplicaForSeeds();
-      holdStoreScopes();
-    });
-
-    afterEach(() => {
-      jest.useRealTimers();
-      dropReplicaForSeeds();
-    });
-
-    const newStore = {
-      choice: { store: { id: 'store-1', name: 'ALDI' } },
-      rows: [
-        usualStoreRow(namedStore('store-1', 'ALDI'), {
-          addedVia: UsualStoreSource.Receipt,
-          lastUsedAt: '2026-10-30T10:00:00.000Z',
-        }),
-      ],
-    };
-
-    // The answer names no usual store: the write lists the new one.
-    it('lists the store at once, keeps it with the answer, and the outcome names it', async () => {
-      const checkIn = recordMock(CreateReceiptCheckInDocument, {
-        dataFor: checkInAnswer(),
-        held: true,
-      });
-      const { result } = renderHookWithApollo(
-        () => useReceiptCheckIn(undefined),
-        { operationMocks: [checkIn.mock] },
-      );
-
-      let sending: Promise<unknown> | undefined;
-      act(() => {
-        sending = result.current.checkIn(
-          { ...receipt(checkInIds()), newStoreOf: () => newStore },
-          [line(0)],
-        );
-      });
-      await drainTimers();
-      expect(heldUsualStoreNames()).toEqual(['ALDI']);
-
-      checkIn.release();
-      await expect(drained(() => sending)).resolves.toMatchObject({
-        status: 'recorded',
-        newStore,
-      });
-      expect(heldUsualStoreNames()).toEqual(['ALDI']);
-      expect(checkIn.fired[0]?.input).not.toHaveProperty('newStore');
-    });
-
-    // What a restart restores the layer from.
-    it('goes into the queue with the write', async () => {
-      const user = {
-        id: 'user-1',
-        email: 'tani@example.com',
-        emailVerified: true,
-        onBoarded: true,
-      };
-      useStore.setState({ user, isOnline: false, apiReachable: null });
-      queueStore.setCurrentUserId(user.id);
-      const client = new ApolloClient({
-        cache: makeCache(),
-        link: ApolloLink.from([createQueueLink(), new MockLink([])]),
-        defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      });
-      const wrapper = ({ children }: { children: ReactNode }) =>
-        createElement(ApolloProvider, { client, children });
-      const { result } = renderHook(() => useReceiptCheckIn(undefined), {
-        wrapper,
-      });
-
-      await drained(() =>
-        result.current.checkIn(
-          { ...receipt(checkInIds()), newStoreOf: () => newStore },
-          [line(0)],
-        ),
-      );
-
-      expect(queueStore.getPendingWrites()[0]?.inputs.newStore).toEqual(
-        newStore,
-      );
-      queueStore.clearQueueForUser(user.id);
-      queueStore.clearCurrentUserId();
-      useStore.setState({ user: null, isOnline: true, apiReachable: null });
-    });
-  });
-
-  describe('two lines of one known item', () => {
-    const ofItem = (index: number, itemId: string): CheckInLineToSend => {
-      const sent = line(index);
-      return { ...sent, input: { ...sent.input, item: { id: itemId } } };
-    };
-
-    it('shows one row at their total until the answer', async () => {
-      const checkIn = recordMock(CreateReceiptCheckInDocument, {
-        held: true,
-        dataFor: checkInAnswer(),
-      });
-      const { result } = renderHookWithApollo(
-        () => useReceiptCheckIn(undefined),
-        { operationMocks: [checkIn.mock] },
-      );
-
-      let shown: string[] = [];
-      let quantity: unknown;
-      await act(async () => {
-        void result.current.checkIn(receipt(checkInIds()), [
-          ofItem(0, 'cat-milk'),
-          ofItem(1, 'cat-milk'),
-        ]);
-        shown = pantryRows();
-        quantity = heldStack('pi-0')?.quantity;
-      });
-
-      expect(shown).toEqual(['pi-0']);
-      expect(quantity).toBe(2);
-    });
-
-    it('keeps apart two lines of one item in different units', async () => {
-      const checkIn = recordMock(CreateReceiptCheckInDocument, {
-        held: true,
-        dataFor: checkInAnswer(),
-      });
-      const { result } = renderHookWithApollo(
-        () => useReceiptCheckIn(undefined),
-        { operationMocks: [checkIn.mock] },
-      );
-      const inUnit = (index: number, unitId: string) => {
-        const sent = ofItem(index, 'cat-milk');
-        return {
-          ...sent,
-          input: {
-            ...sent.input,
-            amount: { packages: { count: 1, unitId } },
-          },
-        };
-      };
-
-      let shown: string[] = [];
-      await act(async () => {
-        void result.current.checkIn(receipt(checkInIds()), [
-          inUnit(0, 'unit-a'),
-          inUnit(1, 'unit-b'),
-        ]);
-        shown = pantryRows();
-      });
-
-      expect(shown).toEqual(['pi-0', 'pi-1']);
-    });
-
-    it('never joins typed names, which only the server can compare', async () => {
-      const checkIn = recordMock(CreateReceiptCheckInDocument, {
-        held: true,
-        dataFor: checkInAnswer(),
-      });
-      const { result } = renderHookWithApollo(
-        () => useReceiptCheckIn(undefined),
-        { operationMocks: [checkIn.mock] },
-      );
-      const typed = (index: number) => {
-        const sent = line(index, 'Oat milk');
-        return {
-          ...sent,
-          input: {
-            ...sent.input,
-            item: { inline: { id: `typed-${index}`, name: 'Oat milk' } },
-          },
-        };
-      };
-
-      let shown: string[] = [];
-      await act(async () => {
-        void result.current.checkIn(receipt(checkInIds()), [
-          typed(0),
-          typed(1),
-        ]);
-        shown = pantryRows();
-      });
-
-      expect(shown).toEqual(['pi-0', 'pi-1']);
-    });
-  });
-
   it('withdraws only the line the API refused, and names it', async () => {
-    const cache = makeCache();
-    const checkIn = answering({ refuses: sent => sent.clientId === '1' });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      {
-        cache,
-        operationMocks: [checkIn.mock],
-      },
+    const server = new EdgeServer().answersFrom(
+      CreateReceiptCheckInDocument,
+      checkInAnswer({ refuses: sent => sent.clientId === '1' }),
     );
+    const { result } = setUp(server);
 
     await act(async () => {
-      await result.current.checkIn(receipt(checkInIds()), [
+      await result.current.checkIn(receipt(), [
         line(0),
-        line(1, 'Cubanelle pepper'),
+        line(1, { itemName: 'Cubanelle pepper' }),
       ]);
     });
 
-    expect(pantryRows()).toEqual(['pi-0']);
-    expect(useReceiptDraftStore.getState().draft?.failed).toEqual({
+    expect(result.current.stacks).toEqual(['pi-0']);
+    expect(result.current.draft?.failed).toEqual({
       1: ErrorCode.ValidationFailed,
     });
     expect(toastService.error).toHaveBeenCalledWith(
@@ -381,19 +159,19 @@ describe('useReceiptCheckIn', () => {
   });
 
   it("states the one cause every refused line shares, in the reader's language, and records its log id", async () => {
-    const checkIn = answering({
-      refuses: () => true,
-      failure: { code: ErrorCode.ValidationFailed, errorId: 'err-1' },
-    });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      { operationMocks: [checkIn.mock] },
+    const server = new EdgeServer().answersFrom(
+      CreateReceiptCheckInDocument,
+      checkInAnswer({
+        refuses: () => true,
+        failure: { code: ErrorCode.ValidationFailed, errorId: 'err-1' },
+      }),
     );
+    const { result } = setUp(server);
 
     await act(async () => {
-      await result.current.checkIn(receipt(checkInIds()), [
-        line(0, 'Cubanelle pepper'),
-        line(1, ' '),
+      await result.current.checkIn(receipt(), [
+        line(0, { itemName: 'Cubanelle pepper' }),
+        line(1, { itemName: ' ' }),
       ]);
     });
 
@@ -412,167 +190,113 @@ describe('useReceiptCheckIn', () => {
     );
   });
 
-  it('counts refused lines no name survives for', async () => {
-    const checkIn = answering({ refuses: () => true });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      { operationMocks: [checkIn.mock] },
-    );
-
-    await act(async () => {
-      await result.current.checkIn(receipt(checkInIds()), [line(0, '')]);
-    });
-
-    expect(toastService.error).toHaveBeenCalledWith(
-      expect.stringMatching(/^Couldn't add 1 line/),
-    );
-  });
-
   it('withdraws every line when the receipt is refused whole', async () => {
-    const cache = makeCache();
-    const refused = recordMock(CreateReceiptCheckInDocument, {
-      data: {
-        createReceiptCheckIn: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      {
-        cache,
-        operationMocks: [refused.mock],
-      },
+    const server = new EdgeServer().answers(
+      CreateReceiptCheckInDocument,
+      refusedWhole,
     );
+    const { result } = setUp(server);
 
     let outcome;
     await act(async () => {
-      outcome = await result.current.checkIn(receipt(checkInIds()), [
-        line(0),
-        line(1),
-      ]);
+      outcome = await result.current.checkIn(receipt(), [line(0), line(1)]);
     });
 
-    expect(pantryRows()).toEqual([]);
     expect(outcome).toMatchObject({ status: 'refused' });
+    expect(result.current.stacks).toEqual([]);
     // Back to send again: nothing counts as added.
+    expect(result.current.draft?.added).toEqual([]);
     expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
-    expect(useReceiptDraftStore.getState().draft?.added).toEqual([]);
   });
 
   it('takes back the sends after one refused whole, unsent, and keeps what landed before it', async () => {
-    const cache = makeCache();
-    const lines = Array.from({ length: 250 }, (_, index) => line(index));
-    useReceiptDraftStore.getState().ensureCheckInIds(
-      lines.map(sent => sent.index),
-      3,
+    const server = new EdgeServer().answersFrom(
+      CreateReceiptCheckInDocument,
+      variables => {
+        const { id } = variables.input as { id: string };
+        return id === 'check-in-2' ? refusedWhole : checkInAnswer()(variables);
+      },
     );
-    const [, refusedId] = checkInIds();
-    const checkIn = recordMock(CreateReceiptCheckInDocument, {
-      dataFor: (vars): MockDataFor<typeof CreateReceiptCheckInDocument> =>
-        inputOf(vars).id === refusedId
-          ? {
-              createReceiptCheckIn: {
-                __typename: 'ForbiddenError',
-                code: ErrorCode.Forbidden,
-              },
-            }
-          : checkInAnswer()(vars),
-      maxUsageCount: 3,
-    });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      { cache, operationMocks: [checkIn.mock] },
-    );
+    const { result } = setUp(server, 3);
 
     let outcome;
     await act(async () => {
-      outcome = await result.current.checkIn(receipt(checkInIds()), lines);
+      outcome = await result.current.checkIn(receipt(3), linesUpTo(250));
     });
 
     const range = (from: number, to: number) =>
       Array.from({ length: to - from }, (_, at) => from + at);
-    const draft = useReceiptDraftStore.getState().draft;
     expect(outcome).toMatchObject({ status: 'refused' });
-    expect(checkIn.fired).toHaveLength(2);
-    expect(draft?.added).toEqual(range(0, 100));
-    expect(draft?.failed).toEqual(
+    expect(server.requestsFor(CreateReceiptCheckInDocument)).toHaveLength(2);
+    expect(result.current.draft?.added).toEqual(range(0, 100));
+    expect(result.current.draft?.failed).toEqual(
       Object.fromEntries(
         range(100, 200).map(index => [index, ErrorCode.Forbidden]),
       ),
     );
-    expect(pantryRows()).toHaveLength(100);
-    expect(heldStack('pi-249')).toBeNull();
-    expect(unconfirmedCreates.has('pi-249')).toBe(false);
+    expect(result.current.stacks).toHaveLength(100);
+    expect(result.current.stacks).not.toContain('pi-249');
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('re-points a typed item the API matched to one it holds', async () => {
-    const cache = makeCache();
-    const typed: CheckInLineToSend = {
-      ...line(0, 'Cubanelle pepper'),
-      input: {
-        ...line(0).input,
-        item: { inline: { id: 'item-minted', name: 'Cubanelle pepper' } },
-      },
-    };
-    const checkIn = recordMock(CreateReceiptCheckInDocument, {
-      data: {
+    const server = new EdgeServer()
+      .answers(CreateReceiptCheckInDocument, {
         createReceiptCheckIn: {
           __typename: 'CreateReceiptCheckInPayload',
           results: [
             {
               index: 0,
+              clientId: '0',
               success: true,
               failure: null,
               item: { id: 'item-held' },
-              pantryItem: { id: 'pi-0', item: { id: 'item-held' } },
+              pantryItem: {
+                id: 'pi-0',
+                pantryId: PANTRY_ID,
+                itemId: 'item-held',
+                item: { id: 'item-held' },
+              },
               shoppingListItem: null,
             },
           ],
         },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      { cache, operationMocks: [checkIn.mock] },
-    );
+      })
+      .holds(CreateReceiptCheckInDocument);
+    const { result } = setUp(server);
 
-    let namedBefore: unknown;
-    await act(async () => {
-      const sending = result.current.checkIn(receipt(checkInIds()), [typed]);
-      namedBefore = heldStack('pi-0')?.item.id;
-      await sending;
+    let sending: Promise<unknown> | undefined;
+    act(() => {
+      sending = result.current.checkIn(receipt(), [
+        line(0, { itemId: null, itemName: 'Cubanelle pepper' }),
+      ]);
     });
+    await server.receives(CreateReceiptCheckInDocument);
+    expect(result.current.itemOf('pi-0')).toBe('item-minted-0');
 
-    expect(namedBefore).toBe('item-minted');
-    expect(heldStack('pi-0')?.item.id).toBe('item-held');
-    expect(cache.extract(true)['Item:item-minted']).toBeUndefined();
+    await server.release();
+    await sending;
+    expect(result.current.itemOf('pi-0')).toBe('item-held');
   });
 
   it('sends a long receipt as consecutive check-ins of at most 100 lines', async () => {
-    const lines = Array.from({ length: 130 }, (_, index) => line(index));
-    useReceiptDraftStore.getState().ensureCheckInIds(
-      lines.map(sent => sent.index),
-      2,
+    const server = new EdgeServer().answersFrom(
+      CreateReceiptCheckInDocument,
+      checkInAnswer(),
     );
-    const checkIn = answering();
-    const { result } = renderHookWithApollo(
-      () => useReceiptCheckIn(undefined),
-      {
-        operationMocks: [{ ...checkIn.mock, maxUsageCount: 2 }],
-      },
-    );
+    const { result } = setUp(server, 2);
 
     await act(async () => {
-      await result.current.checkIn(receipt(checkInIds()), lines);
+      await result.current.checkIn(receipt(2), linesUpTo(130));
     });
 
-    expect(checkIn.fired.map(vars => sentLinesOf(vars).length)).toEqual([
+    const sent = server.requestsFor(CreateReceiptCheckInDocument);
+    expect(sent.map(variables => sentLinesOf(variables).length)).toEqual([
       100, 30,
     ]);
-    expect(checkIn.fired.map(vars => inputOf(vars).id)).toEqual(checkInIds());
-    expect(useReceiptDraftStore.getState().draft?.added).toHaveLength(130);
+    expect(
+      sent.map(variables => (variables.input as { id: string }).id),
+    ).toEqual(sendIds(2));
+    expect(result.current.draft?.added).toHaveLength(130);
   });
 });

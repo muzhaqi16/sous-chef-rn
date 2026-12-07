@@ -3,14 +3,18 @@ import type {
   ReceiptCheckInLineInput,
 } from '#graphql/generated/schemaTypes';
 import type { HeldUnit } from '#domain/stockAmount';
-import { toCents } from './money';
+import type { LocalMoveArgs } from '#entities/shoppingList/localMove';
+import { toCents } from '../utils/money';
 import type {
   CheckInLineIds,
   ReceiptLineChoice,
 } from '../store/receiptDraftStore';
 import type { ReceiptCandidate } from '../domain/receiptMatch';
-import type { ReceiptReviewLine } from './receiptReviewLines';
-import { receiptLineAmount, type ListLineAmount } from './receiptLineAmount';
+import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
+import {
+  receiptLineAmount,
+  type ListLineAmount,
+} from '../utils/receiptLineAmount';
 
 /** What a line still lacks before the API can record it. */
 export type CheckInLineNeed =
@@ -21,16 +25,32 @@ export type CheckInLineNeed =
   | 'quantity'
   | 'price';
 
-export type CheckInLine =
+type CheckInLine =
   | { input: ReceiptCheckInLineInput }
   | { needs: CheckInLineNeed };
+
+/** An open list line a receipt line ticks off. */
+export type CheckInListLine = ListLineAmount &
+  LocalMoveArgs['item'] & { id: string };
+
+/** A confirmed line, as the check-in sends it and the device shows it. */
+export interface CheckInLineToSend {
+  index: number;
+  /** The name its pantry row shows until the server answers. */
+  itemName: string;
+  /** Whether it adds to the pantry, else only records what was paid. */
+  stocked: boolean;
+  /** The open list line it ticks off. */
+  listLine?: CheckInListLine;
+  input: ReceiptCheckInLineInput;
+}
 
 interface CheckInLineSource {
   line: Pick<ReceiptReviewLine, 'index' | 'printed' | 'discount'>;
   choice: ReceiptLineChoice;
   ids: CheckInLineIds;
   /** The open list line it ticks off. */
-  listLine?: ListLineAmount & { id: string };
+  listLine?: CheckInListLine;
   heldUnit: HeldUnit;
   /** What the API proposed for the line: its product, else only a suggestion. */
   proposed?: Pick<ReceiptCandidate, 'itemId' | 'method'> & {
@@ -57,7 +77,7 @@ const itemOf = (
  * A total the receipt left unread goes unstated: the API records an unknown
  * price, never zero.
  */
-export function checkInLineOf({
+function checkInLineOf({
   line,
   choice,
   ids,
@@ -105,6 +125,25 @@ export function checkInLineOf({
       // Only a preselected product is accepted; a pick among suggestions is a
       // choice, which the API learns from.
       edited: !proposed?.preselected || proposed.itemId !== choice.itemId,
+    },
+  };
+}
+
+/** A confirmed line ready to send, or what it still needs. */
+export function checkInLineToSend(
+  source: CheckInLineSource,
+): { line: CheckInLineToSend } | { needs: CheckInLineNeed } {
+  const built = checkInLineOf(source);
+  if ('needs' in built) return built;
+  const { input } = built;
+  const { line, choice, listLine } = source;
+  return {
+    line: {
+      index: line.index,
+      itemName: choice.itemName,
+      stocked: input.stock !== false,
+      ...(listLine && input.shoppingListItemId ? { listLine } : {}),
+      input,
     },
   };
 }

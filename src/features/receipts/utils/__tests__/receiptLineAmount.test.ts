@@ -1,13 +1,4 @@
-import { UnitType } from '#graphql/generated/schemaTypes';
 import { receiptLineAmount } from '../receiptLineAmount';
-import {
-  pantryTrackingExamples as examples,
-  pantryTrackingPackages as packages,
-  pantryTrackingUnits as units,
-} from '#/test-utils/fixtures/pantryTrackingFixtures';
-
-const IN_03 = examples['IN-03'];
-const IN_02 = examples['IN-02'];
 
 const line = (
   quantity: number,
@@ -20,20 +11,21 @@ const line = (
 
 const LIST_IN_POUNDS = {
   quantity: 2,
-  unit: { id: 'unit-lb', type: UnitType.Weight },
+  unit: { id: 'unit-lb', type: 'WEIGHT' as const },
 };
 const LIST_OF_EGGS = {
   quantity: 12,
-  unit: { id: 'unit-pc', type: UnitType.Count },
+  unit: { id: 'unit-pc', type: 'COUNT' as const },
 };
 const LIST_WITHOUT_UNIT = { quantity: 3, unit: null };
 /** What one carton holds, as the line sheet saves it once its unit resolves. */
 const CARTON_OF_MILK = {
-  quantity: packages.milk.netWeight,
-  unitId: packages.milk.netWeightUnitId,
-  unitText: units.fluidOunce.symbol,
+  quantity: 64,
+  unitId: 'unit-us-fl-oz',
+  unitText: 'fl oz',
 };
-const HELD_IN_PIECES = { id: 'unit-pc', type: UnitType.Count };
+const MILK_PACK = { netWeight: 64, netWeightUnitId: 'unit-us-fl-oz' };
+const HELD_IN_PIECES = { id: 'unit-pc', type: 'COUNT' as const };
 
 describe('receiptLineAmount', () => {
   it.each([
@@ -59,24 +51,21 @@ describe('receiptLineAmount', () => {
     ],
     [
       'IN-03: a printed 2.21 lb is what was bought, not the 2 lb the list asked',
-      line(IN_03.purchased.quantity, { unitId: IN_03.purchased.unitId }),
-      {
-        quantity: IN_03.requested.quantity,
-        unit: { id: IN_03.requested.unitId, type: UnitType.Weight },
-      },
+      line(2.21, { unitId: 'unit-lb' }),
+      LIST_IN_POUNDS,
       null,
       {
-        amount: { measured: { quantity: 2.21, unitId: units.pound.id } },
+        amount: { measured: { quantity: 2.21, unitId: 'unit-lb' } },
         fromList: false,
       },
     ],
     [
       'IN-02: six cans the pantry counts in cans are six cans',
-      line(IN_02.expected.quantity),
+      line(6),
       undefined,
-      { id: units.can.id, type: UnitType.Count },
+      { id: 'unit-can', type: 'COUNT' as const },
       {
-        amount: { measured: { quantity: 6, unitId: units.can.id } },
+        amount: { measured: { quantity: 6, unitId: 'unit-can' } },
         fromList: false,
       },
     ],
@@ -192,21 +181,21 @@ describe('receiptLineAmount', () => {
       LIST_IN_POUNDS,
       null,
       {
-        amount: { packages: { count: 1, size: packages.milk } },
+        amount: { packages: { count: 1, size: MILK_PACK } },
         fromList: false,
       },
     ],
     [
       'packages counted in a unit are that many of it, each holding the size',
       {
-        ...line(2, { unitId: units.carton.id, unitText: 'carton' }),
+        ...line(2, { unitId: 'unit-carton', unitText: 'carton' }),
         packageSize: CARTON_OF_MILK,
       },
       undefined,
       null,
       {
         amount: {
-          packages: { count: 2, size: packages.milk, unitId: units.carton.id },
+          packages: { count: 2, size: MILK_PACK, unitId: 'unit-carton' },
         },
         fromList: false,
       },

@@ -9,7 +9,7 @@ import {
   useReceiptDraftStore,
   type CheckInLineOutcome,
 } from '../store/receiptDraftStore';
-import { forgetReceipt } from '../utils/forgetReceipt';
+import { forgetReceipt } from './forgetReceipt';
 
 /**
  * What a check-in's settle reads from what was sent: true of the input this

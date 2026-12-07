@@ -58,13 +58,15 @@ import {
   type ReceiptLineChoice,
 } from '../../store/receiptDraftStore';
 import {
-  checkInAnswer,
   lineChoice,
   parsedReceipt,
   seedDraft,
+} from '../../__tests__/helpers/receiptFixtures';
+import {
+  checkInAnswer,
   sentLinesOf,
   type SentCheckInLine,
-} from '../../__tests__/helpers/receiptFixtures';
+} from '#/test-utils/builders/receipt';
 import { useReceiptReview } from '../useReceiptReview';
 import { UseReceiptReview_StoreFragmentDoc } from '../useReceiptReview.generated';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';

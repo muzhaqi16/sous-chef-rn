@@ -1,14 +1,14 @@
 import { InMemoryCache } from '@apollo/client';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
-import { forgetReceipt } from '../../utils/forgetReceipt';
+import { forgetReceipt } from '../forgetReceipt';
 import {
   reconcileReceiptCheckInReplay,
   refuseReceiptCheckIn,
   settleConvergedReceiptCheckIn,
 } from '../receiptCheckIn';
 
-jest.mock('../../utils/forgetReceipt');
+jest.mock('../forgetReceipt');
 
 const cache = new InMemoryCache();
 
