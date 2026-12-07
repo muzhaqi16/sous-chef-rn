@@ -4,7 +4,7 @@ import {
   lazyMessage,
   quantityRule,
 } from '#utils/validation/common';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import {
   STORAGE_STATES,
   type ItemCondition,
@@ -98,10 +98,7 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   storageState: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
   unit: string().defined(),
   unitId: string().nullable().defined(),
-  unitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
+  unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
   storageLocation: string().defined(),
   selectedStorageLocationId: string().nullable().defined(),
   storageNotes: string().defined(),

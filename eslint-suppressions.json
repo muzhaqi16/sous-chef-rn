@@ -2022,11 +2022,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig.ts": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/RestockPantryItemModal.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -2037,19 +2032,8 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/correctWeightFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/restockFormConfig.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -2387,14 +2371,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/ui/PackageContentsFields.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/ui/StockCheckSheet.tsx": {
     "sous-chef/no-version-outside-data": {
       "count": 2
@@ -2411,14 +2387,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/ui/packageContentsRules.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/pantry/utils/notFound.ts": {

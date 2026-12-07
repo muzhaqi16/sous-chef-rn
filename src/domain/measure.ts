@@ -13,6 +13,15 @@ export type UnitType =
   | 'VOLUME'
   | 'WEIGHT';
 
+export const UNIT_TYPES: readonly UnitType[] = [
+  'AREA',
+  'COUNT',
+  'LENGTH',
+  'TIME',
+  'VOLUME',
+  'WEIGHT',
+];
+
 /** The system a person reads amounts in; SYSTEM follows the device. */
 type UnitSystem = 'METRIC' | 'IMPERIAL' | 'SYSTEM';
 

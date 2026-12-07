@@ -1,6 +1,6 @@
 import { mixed, string } from 'yup';
 import { takesContents } from '#domain/stockAmount';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { positiveDecimalRule } from '#utils/validation/common';
 
@@ -27,8 +27,5 @@ export const isPickedWhenSized = (
 export const packageContentsFields = {
   sizeInput: positiveDecimalRule('packageSize.sizeInvalid', { optional: true }),
   sizeUnitDisplay: string().defined(),
-  sizeUnitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
+  sizeUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
 };
