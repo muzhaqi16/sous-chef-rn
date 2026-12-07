@@ -222,9 +222,9 @@ export function heldPantryLocations(pantryId: string): HeldLocation[] {
 }
 
 /**
- * The name of a pantry's dated stock that expires first, from the replica:
- * what `SoonestDatedItem` asks the server for, by the same expiring rule over
- * a horizon wide enough to take every date. Null with nothing dated held.
+ * The name the pantry lists its dated stock that expires first by, from the
+ * replica, by the expiring rule over a horizon wide enough to take every date.
+ * Null with nothing dated held.
  */
 export function useRowSoonestDated(
   pantryId: string | null,
@@ -248,7 +248,7 @@ export function useRowSoonestDated(
         .orderBy(asc(pantryItemRows.expiresOn), asc(pantryItemRows.id))
         .all()
         .filter(row => isDueBy(counted(row), today, WHOLE_HORIZON_DAYS));
-      return soonest?.item.name ?? null;
+      return soonest?.itemName ?? null;
     },
     null,
   );

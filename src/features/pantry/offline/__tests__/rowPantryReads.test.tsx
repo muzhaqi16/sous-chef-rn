@@ -380,13 +380,13 @@ describe('over whole feed rows', () => {
     expect(result.current.joinedIn('unit-pc')?.id).toBe('s-milk');
   });
 
-  it('names the soonest-dated stock, never a long-life guess', () => {
+  it('names the soonest-dated stock as the pantry lists it, never a long-life guess', () => {
     const { result } = renderHookWithApollo(
       () => useSoonestDatedItem('pantry-1'),
       { operationMocks: [] },
     );
 
-    expect(result.current).toBe('Milk');
+    expect(result.current).toBe('Whole milk');
   });
 
   it('names nothing while skipped, or with no pantry', () => {
