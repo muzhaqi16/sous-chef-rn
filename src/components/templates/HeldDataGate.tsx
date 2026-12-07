@@ -1,5 +1,5 @@
 import React from 'react';
-import { useReplicaState } from '#hooks/data/useReplicaState';
+import { useReplicaState } from '#hooks/app/useReplicaState';
 import { CollapsingHeroDetail } from './CollapsingHeroDetail';
 import { Screen, type ScreenHeaderConfig } from './Screen';
 

@@ -69,7 +69,7 @@ testRule('presentation-imports', {
       errors: ['dataLayer'],
     },
     {
-      code: "import { useReplicaState } from '#hooks/data/useReplicaState';",
+      code: "import { retryReplica } from '#hooks/data/replicaState';",
       errors: ['dataLayer'],
     },
     {

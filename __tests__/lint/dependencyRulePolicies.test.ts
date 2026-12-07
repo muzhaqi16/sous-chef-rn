@@ -139,7 +139,7 @@ const CASES: Case[] = [
   },
   {
     label: 'the replica, from a data hook (the data layer)',
-    filePath: 'src/hooks/data/useReplicaState.ts',
+    filePath: 'src/hooks/data/replicaState.ts',
     code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
     rule: VIEW_MODEL,
     blocked: false,
