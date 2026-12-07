@@ -1,126 +1,113 @@
-import { renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
+import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import {
+  CreateHomeDocument,
+  JoinHomeByCodeDocument,
+} from '#operations/home/home.generated';
+import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
+import { alertService } from '#services/alertService';
+import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome, noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useHomeManagement } from '../useHomeManagement';
 
-// Mock all sub-hooks
-const mockHomeQuery = {
-  homes: [{ id: 'home-1', name: 'Home 1' }],
-  remoteDefaultHomeId: 'home-1',
-  loading: false,
-  hasResult: true,
-  stats: { totalHomes: 1, totalMembers: 2, totalPantries: 1 },
-  refetch: jest.fn(),
+/**
+ * Creates what it is asked to under the id the client minted, which keeps
+ * the create idempotent, and joins home-joined.
+ */
+const server = () =>
+  new EdgeServer()
+    .answersFrom(CreateHomeDocument, ({ input }) => ({
+      createHome: {
+        __typename: 'CreateHomePayload',
+        home: { id: isRecord(input) ? String(input.id) : '' },
+      },
+    }))
+    .answersFrom(CreatePantryDocument, ({ input }) => ({
+      createPantry: {
+        __typename: 'CreatePantryPayload',
+        pantry: { id: isRecord(input) ? String(input.id) : '' },
+      },
+    }))
+    .answers(JoinHomeByCodeDocument, {
+      joinHomeByCode: {
+        __typename: 'JoinHomeByCodePayload',
+        membership: { id: 'membership-1', home: { id: 'home-joined' } },
+      },
+    });
+
+/** The id the client minted for the first `document` it sent. */
+const mintedId = (edge: EdgeServer, document: DocumentNode) => {
+  const [sent] = edge.requestsFor(document).map(({ input }) => input);
+  return isRecord(sent) && typeof sent.id === 'string' ? sent.id : '';
 };
 
-const mockHomeSelection = {
-  setDefaultHome: jest.fn(),
-  setSelectedHomeId: jest.fn(),
-  setSelectedPantryId: jest.fn(),
-};
-
-const mockHomeMutations = {
-  createHome: jest.fn(),
-  updateHome: jest.fn(),
-  creating: false,
-};
-
-const mockHomeInvitations = {
-  inviteUserToHome: jest.fn(),
-  joinHomeByCode: jest.fn(),
-  previewHomeByCode: jest.fn(),
-  previewHome: null,
-  joiningByCode: false,
-  loadingPreview: false,
-};
-
-jest.mock('../useHomeQuery', () => ({
-  useHomeQuery: jest.fn(() => mockHomeQuery),
-}));
-
-jest.mock('../useHomeSelection', () => ({
-  useHomeSelection: jest.fn(() => mockHomeSelection),
-}));
-
-jest.mock('../useHomeMutations', () => ({
-  useHomeMutations: jest.fn(() => mockHomeMutations),
-}));
-
-jest.mock('../useHomeInvitations', () => ({
-  useHomeInvitations: jest.fn(() => mockHomeInvitations),
-}));
+/** A person with no homes at all. */
+const withNoHome = (edge: EdgeServer) =>
+  renderHookOnDevice(() => useHomeManagement(), {
+    seed: [anAccount({ id: 'user-1' }), noHomes],
+    link: edge.link,
+  }).result;
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.mocked(alertService.alert).mockClear();
+  useStore.setState({ selectedHomeId: null, selectedPantryId: null });
 });
 
-describe('useHomeManagement', () => {
-  it('composes all sub-hooks and returns combined interface', () => {
-    const { result } = renderHook(() => useHomeManagement());
+it('lists the homes the device holds, the account default among them', () => {
+  const homes = renderHookOnDevice(() => useHomeManagement(), {
+    seed: [
+      anAccount({ id: 'user-1', defaultHomeId: 'home-1' }),
+      aHome({
+        id: 'home-1',
+        name: 'Home 1',
+        pantries: ['pantry-1'],
+        members: [{ userId: 'user-2', name: 'Sam' }],
+      }),
+    ],
+  }).result;
 
-    // Data from useHomeQuery
-    expect(result.current.homes).toEqual([{ id: 'home-1', name: 'Home 1' }]);
-    expect(result.current.remoteDefaultHomeId).toBe('home-1');
-    expect(result.current.loading).toBe(false);
-    expect(result.current.hasResult).toBe(true);
-    expect(result.current.stats).toEqual({
-      totalHomes: 1,
-      totalMembers: 2,
-      totalPantries: 1,
+  expect(homes.current.homes).toEqual([
+    expect.objectContaining({ id: 'home-1', name: 'Home 1', isDefault: true }),
+  ]);
+  expect(homes.current.remoteDefaultHomeId).toBe('home-1');
+  expect(homes.current.stats).toEqual({
+    totalHomes: 1,
+    totalMembers: 2,
+    totalPantries: 1,
+  });
+});
+
+// `createHome` and `joinHomeByCode` make a first home the account default on
+// the server, so neither sends `MarkHomeAsDefault`.
+describe('a first home becomes the selection', () => {
+  it('when created, with its own pantry, without MarkHomeAsDefault or an alert', async () => {
+    const edge = server();
+    const homes = withNoHome(edge);
+
+    await act(() => homes.current.createHome('First Home'));
+
+    expect(useStore.getState()).toMatchObject({
+      selectedHomeId: mintedId(edge, CreateHomeDocument),
+      selectedPantryId: mintedId(edge, CreatePantryDocument),
     });
-
-    // Functions from useHomeMutations
-    expect(result.current.createHome).toBe(mockHomeMutations.createHome);
-
-    // Loading states
-    expect(result.current.creating).toBe(false);
-    expect(result.current.joiningByCode).toBe(false);
-    expect(result.current.loadingPreview).toBe(false);
-
-    // Functions from useHomeInvitations
-    expect(result.current.inviteUserToHome).toBe(
-      mockHomeInvitations.inviteUserToHome,
-    );
-    expect(result.current.joinHomeByCode).toBe(
-      mockHomeInvitations.joinHomeByCode,
-    );
-    expect(result.current.previewHomeByCode).toBe(
-      mockHomeInvitations.previewHomeByCode,
-    );
-    expect(result.current.previewHome).toBeNull();
-
-    // Other
-    expect(result.current.setDefaultHome).toBe(
-      mockHomeSelection.setDefaultHome,
-    );
-    expect(result.current.refetch).toBe(mockHomeQuery.refetch);
+    expect(edge.requestsFor(MarkHomeAsDefaultDocument)).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  it('passes homes data to useHomeSelection', () => {
-    renderHook(() => useHomeManagement());
+  it('when joined, without MarkHomeAsDefault', async () => {
+    const edge = server();
+    const homes = withNoHome(edge);
 
-    const { useHomeSelection } = jest.requireMock('../useHomeSelection');
-    expect(useHomeSelection).toHaveBeenCalledWith({
-      homes: mockHomeQuery.homes,
-      remoteDefaultHomeId: mockHomeQuery.remoteDefaultHomeId,
-    });
-  });
+    await act(() => homes.current.joinHomeByCode('ABC123'));
 
-  it('passes options to useHomeMutations', () => {
-    renderHook(() => useHomeManagement());
-
-    const { useHomeMutations } = jest.requireMock('../useHomeMutations');
-    expect(useHomeMutations).toHaveBeenCalledWith({
-      setSelectedPantryId: mockHomeSelection.setSelectedPantryId,
-    });
-  });
-
-  it('passes options to useHomeInvitations', () => {
-    renderHook(() => useHomeManagement());
-
-    const { useHomeInvitations } = jest.requireMock('../useHomeInvitations');
-    expect(useHomeInvitations).toHaveBeenCalledWith({
-      homes: mockHomeQuery.homes,
-      refetch: mockHomeQuery.refetch,
-      setSelectedHomeId: mockHomeSelection.setSelectedHomeId,
-    });
+    expect(useStore.getState().selectedHomeId).toBe('home-joined');
+    expect(edge.requestsFor(MarkHomeAsDefaultDocument)).toEqual([]);
   });
 });

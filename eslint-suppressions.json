@@ -987,16 +987,6 @@
       "count": 4
     }
   },
-  "src/features/home/hooks/__tests__/useHomeManagement.firstHome.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
-  "src/features/home/hooks/__tests__/useHomeManagement.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 7
-    }
-  },
   "src/features/home/hooks/__tests__/useHomeMutations.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
