@@ -3,8 +3,18 @@ import type { Client } from 'graphql-ws';
 import { createClient } from 'graphql-ws';
 import { requirePlatform } from '#platform/install';
 import { env } from '#config/env';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import {
+  apiReachability,
+  isApiUnavailable,
+  isDeviceOnline,
+  markClientUpgradeRequired,
+} from '#store/networkAccessors';
+import {
+  endSession,
+  sessionAccessToken,
+  sessionRefreshToken,
+  storeSessionTokens,
+} from '#store/sessionAccessors';
 import { Telemetry } from '#services/telemetry';
 import { Environment, logger } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
@@ -181,7 +191,8 @@ const reportDialFailedBeforeOpen = (
   // the previous session can still close against a fresh one.
   if (!shouldAutoReconnect) return;
 
-  const { isOnline, apiReachable } = useStore.getState();
+  const isOnline = isDeviceOnline();
+  const apiReachable = apiReachability();
   const reachable = apiReachable === null ? 'unknown' : String(apiReachable);
 
   Telemetry.increment('ws_dial_failures_total', 1, { reachable });
@@ -190,7 +201,7 @@ const reportDialFailedBeforeOpen = (
   // aborts in-flight sockets when the app leaves the foreground, which is why
   // `apiReachabilityBreaker` discounts the same case.
   if (
-    !isApiUnavailable({ isOnline, apiReachable }) &&
+    !isApiUnavailable() &&
     requirePlatform('appLifecycle').current() === 'active'
   ) {
     dialFailureStreak++;
@@ -254,7 +265,7 @@ const delayDial = (ms: number): Promise<void> =>
  * mirrors isOnline: unknown connectivity dials rather than stalling.
  */
 const waitUntilOnline = (): Promise<void> => {
-  if (useStore.getState().isOnline !== false) return Promise.resolve();
+  if (isDeviceOnline() !== false) return Promise.resolve();
 
   logger.info(
     '🔌 WebSocket reconnect deferred until the device is back online',
@@ -322,9 +333,7 @@ const persistRotatedTokensFromAck = (payload: unknown): void => {
   if (!dialRefreshToken) return;
 
   logger.info('🔌 WebSocket handshake rotated the token pair — persisting');
-  useStore
-    .getState()
-    .setTokens({ accessToken, refreshToken, replaces: dialRefreshToken });
+  storeSessionTokens({ accessToken, refreshToken, replaces: dialRefreshToken });
 };
 
 const createWsClient = () => {
@@ -348,7 +357,8 @@ const createWsClient = () => {
     shouldRetry: errOrCloseEvent =>
       shouldAutoReconnect && isRetryableWebSocketClose(errOrCloseEvent),
     connectionParams: () => {
-      const { accessToken: token, refreshToken } = useStore.getState();
+      const token = sessionAccessToken();
+      const refreshToken = sessionRefreshToken();
       const apiKey = env.API_KEY;
       // Null until storage opens, and omitted rather than substituted below: a
       // changing id leaves the prior connection's subscriptions counting against
@@ -480,7 +490,7 @@ const createWsClient = () => {
             `🔌 WebSocket closed: client upgrade required (app version ${clientVersion()}): ${reason}`,
           );
           // The HTTP half sets the same latch, so the two raise one dialog.
-          useStore.getState().markClientUpgradeRequired();
+          markClientUpgradeRequired();
           return;
         }
 
@@ -492,7 +502,7 @@ const createWsClient = () => {
           logger.error(
             `🔌 WebSocket closed: re-authentication required (4412: ${reason}) — ending session`,
           );
-          void useStore.getState().endSession('session_revoked');
+          void endSession('session_revoked');
           return;
         }
 

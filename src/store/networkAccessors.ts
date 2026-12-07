@@ -23,3 +23,45 @@ export const isDeviceOnline = (): boolean => useStore.getState().isOnline;
 export const deferTokenRefresh = (): void => {
   useStore.getState().setNeedsTokenRefresh(true);
 };
+
+/** The breaker's verdict on the API: reachable, proven down, or unknown (null). */
+export const apiReachability = (): boolean | null =>
+  useStore.getState().apiReachable;
+
+/** Records the breaker's verdict on the API. */
+export const recordApiReachability = (reachable: boolean | null): void => {
+  useStore.getState().setApiReachable(reachable);
+};
+
+/** A token refresh waits for the device's link. */
+export const isTokenRefreshDeferred = (): boolean =>
+  useStore.getState().needsTokenRefresh;
+
+/** The deferred token refresh ran: none is owed. */
+export const settleDeferredTokenRefresh = (): void => {
+  useStore.getState().setNeedsTokenRefresh(false);
+};
+
+/** The server refused this build as below its minimum version. */
+export const isClientUpgradeRequired = (): boolean =>
+  useStore.getState().clientUpgradeRequired;
+
+/** Holds every request refused until the app is updated; raises the dialog. */
+export const markClientUpgradeRequired = (): void => {
+  useStore.getState().markClientUpgradeRequired();
+};
+
+/** The server's version gate admitted this build again. */
+export const clearClientUpgradeRequired = (): void => {
+  useStore.getState().clearClientUpgradeRequired();
+};
+
+/** Calls `listener` each time the API comes back from unavailable. */
+export const watchApiReturns = (listener: () => void): (() => void) => {
+  let wasUnavailable = isApiUnavailable();
+  return useStore.subscribe(state => {
+    const unavailable = isApiUnavailableIn(state);
+    if (wasUnavailable && !unavailable) listener();
+    wasUnavailable = unavailable;
+  });
+};

@@ -1,5 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
-import { useStore } from '#store';
+import { isDeviceOnline } from '#store/networkAccessors';
 import { logger } from '#utils/environment';
 
 interface TokenPayload {
@@ -98,8 +98,7 @@ export function scheduleTokenRefresh(
     const runScheduledRefresh = async () => {
       // Skip the refresh while offline. `getState()` rather than the hook —
       // this runs in a setTimeout callback, outside React.
-      const state = useStore.getState();
-      if (!state.isOnline) {
+      if (!isDeviceOnline()) {
         logger.debug(
           '[TokenScheduler] Skipping proactive refresh - device is offline. ' +
             'Reactive refresh will handle token expiration when back online.',

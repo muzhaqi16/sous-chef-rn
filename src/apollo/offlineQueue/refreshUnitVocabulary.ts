@@ -5,7 +5,7 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
-import { useStore } from '#store';
+import { forgetCachedUnits } from '#store/unitCacheAccessors';
 import { logger } from '#utils/environment';
 
 /** Root fields that answer with `Unit` rows, and so cache retired ones. */
@@ -22,9 +22,7 @@ const UNIT_ROOT_FIELDS = [
  * builder reads the retired row for the symbol the server re-resolves from.
  */
 export function refreshUnitVocabulary(): void {
-  const state = useStore.getState();
-  state.setCachedUnits([]);
-  state.setLastUnitsFetchedAt(0);
+  forgetCachedUnits();
 
   const cache = getApolloClient()?.cache;
   if (!cache) return;

@@ -1,8 +1,13 @@
 import { getApolloClient, requireApolloClient } from '#apollo/clientRegistry';
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
-import { isSignedIn } from '#store/slices/authSlice';
+import { signedInUserId } from '#store/accessors';
+import {
+  isApiUnavailable,
+  isDeviceOnline,
+  isTokenRefreshDeferred,
+  settleDeferredTokenRefresh,
+} from '#store/networkAccessors';
+import { liveSessionUserId, sessionAccessToken } from '#store/sessionAccessors';
 import { queueStore } from './queueStore';
 import type {
   QueuedMutation,
@@ -181,9 +186,9 @@ export class QueueManager {
       return this.processingPromise ?? Promise.resolve();
     }
 
-    const state = useStore.getState();
+    const userId = liveSessionUserId();
 
-    if (!isSignedIn(state)) {
+    if (!userId) {
       logger.info('⚠️ Queue: No authenticated user, skipping processing');
       // Counted, not just logged: `logger` is console-only and console is
       // stripped from release builds, so this skip is invisible on a device
@@ -199,13 +204,13 @@ export class QueueManager {
 
     // Don't replay when the server is unreachable (device offline OR the API
     // reachability breaker is open) — replays would just fail and re-trip it.
-    if (isApiUnavailable(state)) {
+    if (isApiUnavailable()) {
       logger.debug('📴 Queue: Server unreachable, skipping processing');
       Telemetry.increment('offline_queue_drain_skipped_total', 1, {
         reason: 'api_unavailable',
       });
       Telemetry.warn('Queue drain skipped: API unavailable', {
-        is_online: state.isOnline,
+        is_online: isDeviceOnline(),
       });
       return;
     }
@@ -221,7 +226,6 @@ export class QueueManager {
       return;
     }
 
-    const userId = state.user.id;
     logger.info(`🔄 Queue: Starting processing for user ${userId}`);
 
     Telemetry.increment('offline_queue_drain_started_total', 1);
@@ -323,12 +327,12 @@ export class QueueManager {
 
       // Stop replaying the moment the server becomes unreachable — the rest
       // of the queue stays PENDING for the next drain.
-      if (isApiUnavailable(useStore.getState())) {
+      if (isApiUnavailable()) {
         logger.info('📴 Queue: Server became unreachable, pausing');
         break;
       }
 
-      if (useStore.getState().user?.id !== userId) {
+      if (signedInUserId() !== userId) {
         logger.info('🙅 Queue: Signed-in user changed mid-drain, stopping');
         break;
       }
@@ -610,7 +614,7 @@ export class QueueManager {
         });
         return { success: false, mutationId: mutation.id, error: queueError };
       }
-      useStore.getState().setNeedsTokenRefresh(false);
+      settleDeferredTokenRefresh();
       logger.info(`🔐 Queue: Token refreshed for ${mutation.id}, retrying`);
     }
 
@@ -665,8 +669,7 @@ export class QueueManager {
 
       // Gate on `isApiUnavailable`, not bare `isOnline`: an open reachability
       // breaker (device online, API down) must defer rather than re-trip it.
-      const state = useStore.getState();
-      if (!isApiUnavailable(state)) {
+      if (!isApiUnavailable()) {
         return await this.processMutation({
           ...mutation,
           retryCount: mutation.retryCount + 1,
@@ -1037,20 +1040,18 @@ export class QueueManager {
   }
 
   private async validateTokenBeforeReplay(): Promise<boolean> {
-    const state = useStore.getState();
-
-    if (!state.accessToken) {
+    if (!sessionAccessToken()) {
       logger.info('⚠️ Queue: No access token available');
       return false;
     }
 
-    if (state.needsTokenRefresh) {
+    if (isTokenRefreshDeferred()) {
       logger.info(
         '🔄 Queue: Deferred token refresh pending, attempting refresh before replay',
       );
       const newToken = await proactiveTokenRefresh();
       if (newToken) {
-        useStore.getState().setNeedsTokenRefresh(false);
+        settleDeferredTokenRefresh();
         return true;
       }
       logger.error(
@@ -1306,8 +1307,7 @@ export class QueueManager {
         pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
       }
 
-      const state = useStore.getState();
-      if (state.isOnline) {
+      if (isDeviceOnline()) {
         this.processQueue().catch(error => {
           logger.error('Failed to process queue on user change:', error);
         });

@@ -7,8 +7,8 @@ import { Telemetry } from '#services/telemetry';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isGatewayFault, isServerFault } from '#apollo/utils/isServerFault';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
-import { useStore } from '#store';
-import { shouldTreatAsOffline } from '#store/slices/networkSlice';
+import { signedInUserId } from '#store/accessors';
+import { apiReachability, shouldTreatAsOffline } from '#store/networkAccessors';
 import { queueStore } from './queueStore';
 import { queueManager } from './queueManager';
 import { captureReplayInputs, hasReplayPreparation } from './prepareReplay';
@@ -82,7 +82,6 @@ export const createQueueLink = () => {
       return forward(operation);
     }
 
-    const state = useStore.getState();
     const localFirst = operation.getContext().localFirst === true;
     // Replay allowlist: local-first opt-ins (their rows show the change, and
     // their hooks read the queued result as success) plus the
@@ -90,7 +89,7 @@ export const createQueueLink = () => {
     const replayable =
       localFirst || hasReplayPreparation(operation.operationName ?? '');
 
-    if (shouldTreatAsOffline(state)) {
+    if (shouldTreatAsOffline()) {
       if (!replayable) {
         logger.info(
           `Queue Link: Offline, rejecting online-only mutation ${operation.operationName}`,
@@ -111,7 +110,7 @@ export const createQueueLink = () => {
 
     // Breaker open while the device is online: queue instead of firing a doomed
     // request. Everything else falls through and surfaces its own error.
-    if (state.apiReachable === false && replayable) {
+    if (apiReachability() === false && replayable) {
       logger.info(
         `Queue Link: API unreachable, queuing replayable mutation ${operation.operationName}`,
       );
@@ -257,12 +256,12 @@ function entryFor(
  * online person keeps the behaviour they had, and the counter shows it.
  */
 function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
-  const { user } = useStore.getState();
-  if (!user) return null;
+  const userId = signedInUserId();
+  if (!userId) return null;
   const operationName = operation.operationName ?? 'UnknownMutation';
   const startedAt = performance.now();
   try {
-    const entry = entryFor(operation, user.id);
+    const entry = entryFor(operation, userId);
     if (queueStore.journal(entry)) return entry;
   } catch (error) {
     logger.error('Queue Link: could not save a write before sending it', error);
@@ -307,13 +306,13 @@ function enqueueAndComplete(
   journaled: QueuedMutation | null = null,
 ): void {
   try {
-    const { user } = useStore.getState();
-    if (!user) {
+    const userId = signedInUserId();
+    if (!userId) {
       observer.error(new Error('Cannot queue mutation: No authenticated user'));
       return;
     }
 
-    const queuedMutation = journaled ?? entryFor(operation, user.id);
+    const queuedMutation = journaled ?? entryFor(operation, userId);
     const pendingWrites = pendingWritesOf(operation.client.cache);
     const write = pendingWriteOf(operation.getContext(), pendingWrites);
 

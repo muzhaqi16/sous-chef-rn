@@ -6,8 +6,9 @@ import {
   type RefetchEvents,
 } from '@apollo/client';
 import { requirePlatform } from '#platform/install';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { signedInUserId } from '#store/accessors';
+import { isApiUnavailable, watchApiReturns } from '#store/networkAccessors';
+import { markCachedUnitsStale } from '#store/unitCacheAccessors';
 import { feedEngine } from './feed/feedEngine';
 import { queueManager } from './offlineQueue/queueManager';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
@@ -78,14 +79,7 @@ const appForeground = () =>
   });
 
 const apiReachable = () =>
-  new Observable<void>(observer => {
-    let wasUnavailable = isApiUnavailable(useStore.getState());
-    return useStore.subscribe(state => {
-      const unavailable = isApiUnavailable(state);
-      if (wasUnavailable && !unavailable) observer.next();
-      wasUnavailable = unavailable;
-    });
-  });
+  new Observable<void>(observer => watchApiReturns(() => observer.next()));
 
 const wsReconnected = () =>
   new Observable<void>(observer =>
@@ -96,11 +90,10 @@ const wsReconnected = () =>
 export type NavigationSubscribe = (listener: () => void) => () => void;
 
 const hasLiveSession = (): boolean =>
-  !!useStore.getState().user?.id && !LogoutCleanup.isInLogoutProcess();
+  !!signedInUserId() && !LogoutCleanup.isInLogoutProcess();
 
 // Offline a catch-up would only fail: `apiReachable` re-asks what is active.
-const canCatchUp = (): boolean =>
-  hasLiveSession() && !isApiUnavailable(useStore.getState());
+const canCatchUp = (): boolean => hasLiveSession() && !isApiUnavailable();
 
 // Catalog names come in the request's language, so a switch re-reads the
 // screen and each later navigation catches up the rest. Only a real change
@@ -117,7 +110,7 @@ const languageChanged = (client: ApolloClient) => () =>
       current = next;
       // The device's copy of the common units names them in the old language:
       // kept for offline search, re-read on the next online warm.
-      useStore.getState().setLastUnitsFetchedAt(0);
+      markCachedUnitsStale();
       if (
         apolloCachePersistence.storedLanguage() === undefined &&
         client.getObservableQueries('all').size === 0
