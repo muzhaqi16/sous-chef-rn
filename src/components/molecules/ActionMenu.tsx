@@ -1,8 +1,13 @@
-import React from 'react';
-import { Platform } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, type AccessibilityProps } from 'react-native';
 import { withUnistyles } from 'react-native-unistyles';
-import { MenuView, type MenuAction } from '@react-native-menu/menu';
+import {
+  MenuView,
+  type MenuAction,
+  type MenuComponentProps,
+} from '@react-native-menu/menu';
 import type { IconName } from '#components/atoms/Icon';
+import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 
 /** One choice in an `ActionMenu`. */
 export interface MenuItem {
@@ -69,8 +74,14 @@ const SF_SYMBOL: Partial<Record<IconName, string>> = {
   'trash-outline': 'trash',
 };
 
+// `MenuView` hands every other prop to its native view, whose spec extends
+// `ViewProps`; only its own type leaves accessibility out.
+const AccessibleMenuView: React.ComponentType<
+  MenuComponentProps & AccessibilityProps
+> = MenuView;
+
 // The menu follows the app's theme, which can differ from the system's.
-const ThemedMenuView = withUnistyles(MenuView, (_theme, rt) => ({
+const ThemedMenuView = withUnistyles(AccessibleMenuView, (_theme, rt) => ({
   themeVariant: rt.themeName,
 }));
 
@@ -78,8 +89,14 @@ const idOf = (item: MenuItem, index: number) => item.testID ?? String(index);
 
 interface ActionMenuProps {
   items: readonly MenuItem[];
-  /** The trigger. The menu takes its tap, so it is not itself pressable. */
+  /**
+   * The trigger's look. The menu's own view takes its tap and is what a screen
+   * reader reads, so the trigger is neither pressable nor accessible itself.
+   */
   children: React.ReactNode;
+  /** What a screen reader says for the trigger, read as a button. */
+  accessibilityLabel?: string;
+  testID?: string;
   hitSlop?: number;
 }
 
@@ -87,8 +104,15 @@ interface ActionMenuProps {
 export const ActionMenu: React.FC<ActionMenuProps> = ({
   items,
   children,
+  accessibilityLabel,
+  testID,
   hitSlop,
 }) => {
+  const [open, setOpen] = useState(false);
+  // The library hands the tap that closes the menu to the view beneath it too
+  // (react-native-menu#853; a system menu swallows it), so an unseen backdrop
+  // takes that tap while the menu shows.
+  useBackdropClaim(open, { opacity: 0, onPress: () => setOpen(false) });
   const symbols = items.map(item =>
     item.icon ? SF_SYMBOL[item.icon] : undefined,
   );
@@ -108,11 +132,17 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
   return (
     <ThemedMenuView
       actions={actions}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
       hitSlop={
         hitSlop === undefined
           ? undefined
           : { top: hitSlop, bottom: hitSlop, left: hitSlop, right: hitSlop }
       }
+      onOpenMenu={() => setOpen(true)}
+      onCloseMenu={() => setOpen(false)}
       onPressAction={({ nativeEvent }) => {
         items
           .find((item, index) => idOf(item, index) === nativeEvent.event)

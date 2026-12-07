@@ -3,13 +3,23 @@
  * @react-native-menu/menu draws its menu natively. Here a tap on the trigger
  * opens it in place: each action is a `menuitem` named by its title (its `id`
  * is its testID, as the library's own mock has it), and choosing one closes
- * the menu and answers `onPressAction` as the native menu does.
+ * the menu and answers `onPressAction` as the native menu does, with
+ * `onOpenMenu` and `onCloseMenu` around it.
  */
 jest.mock('@react-native-menu/menu', () => {
   const React = require('react');
   const { Pressable, Text, View } = require('react-native');
 
-  function MenuView({ actions, onPressAction, children, style, testID }) {
+  function MenuView({
+    actions,
+    onPressAction,
+    onOpenMenu,
+    onCloseMenu,
+    children,
+    style,
+    testID,
+    accessibilityLabel,
+  }) {
     const [open, setOpen] = React.useState(false);
     const choices = open
       ? actions
@@ -24,6 +34,7 @@ jest.mock('@react-native-menu/menu', () => {
                 disabled: !!action.attributes?.disabled,
                 onPress: () => {
                   setOpen(false);
+                  onCloseMenu?.();
                   onPressAction?.({ nativeEvent: { event: action.id } });
                 },
               },
@@ -33,10 +44,18 @@ jest.mock('@react-native-menu/menu', () => {
       : null;
     return React.createElement(
       View,
-      { style, testID },
+      { style },
       React.createElement(
         Pressable,
-        { onPress: () => setOpen(true) },
+        {
+          testID,
+          accessibilityRole: 'button',
+          accessibilityLabel,
+          onPress: () => {
+            setOpen(true);
+            onOpenMenu?.();
+          },
+        },
         children,
       ),
       choices,

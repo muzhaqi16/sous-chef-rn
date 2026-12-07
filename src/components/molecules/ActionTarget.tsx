@@ -27,16 +27,13 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
   children,
 }) =>
   menu && !disabled ? (
-    <ActionMenu items={menu} hitSlop={hitSlop}>
-      <View
-        style={style}
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        testID={testID}
-      >
-        {children}
-      </View>
+    <ActionMenu
+      items={menu}
+      hitSlop={hitSlop}
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
+    >
+      <View style={style}>{children}</View>
     </ActionMenu>
   ) : (
     <AppPressable
