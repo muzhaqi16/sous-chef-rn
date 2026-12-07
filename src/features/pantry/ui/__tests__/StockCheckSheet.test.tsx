@@ -14,16 +14,20 @@ import {
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
+  queueDrained,
   renderOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { Text as AppText } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import type {
   StockCheckAnswer,
   StockDoubtReason,
 } from '#entities/pantryItem/domain/stockCheck';
 import { t } from '#i18n';
+import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { todayKey } from '#utils/dateUtils';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { addDaysToKey } from '#domain/dateKey';
 import {
   RecordPantryStockCheckDocument,
@@ -177,6 +181,45 @@ it("keeps a refused row's answer open and says why, the round saved", async () =
   expect(onDismiss).not.toHaveBeenCalled();
   // Put away for the day: the refused row is answered again in this opening.
   expect(onSaved).toHaveBeenCalledTimes(1);
+});
+
+/** Why each change the device could not save was refused, as Changes not saved lists it. */
+function NotSaved() {
+  const { changes } = useChangesNotSaved();
+  return changes.map(({ id, reason }) => (
+    <AppText key={id}>{`not saved: ${reason}`}</AppText>
+  ));
+}
+
+it('puts a stack answered Used up back on the check when the server refuses the saved answer', async () => {
+  const server = naming(doubted(eggs), doubted(milk)).fails(
+    RecordPantryStockCheckDocument,
+    new NetworkRequestError('Network request failed'),
+    { times: 1 },
+  );
+  renderOnDevice(
+    <>
+      <StockCheckSheet visible onDismiss={jest.fn()} />
+      <NotSaved />
+    </>,
+    { seed: kitchen(eggs, milk), link: server.link, realLinks: true },
+  );
+  await server.answered(StockToConfirmDocument);
+
+  pick('eggs', 'USED_UP');
+  pick('milk', 'STILL_HAVE');
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
+  expect(answerOf('eggs', 'USED_UP')).toBeNull();
+
+  server.fails(RecordPantryStockCheckDocument, {
+    message: 'Not yours',
+    extensions: { code: 'FORBIDDEN', disposition: 'FAIL' },
+  });
+  await queueDrained();
+
+  expect(answerOf('eggs', 'USED_UP')).toBeVisible();
+  expect(screen.getByText('not saved: forbidden')).toBeVisible();
 });
 
 it('says why a counted row was refused on its amount, the field checked again', async () => {

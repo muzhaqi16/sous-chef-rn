@@ -3,14 +3,11 @@
  * what the person sees of it, and the write that records what was found
  * against the version each was answered at.
  */
-import { useSyncExternalStore } from 'react';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import {
@@ -27,7 +24,6 @@ import { useTranslation } from '#i18n';
 import { useRows } from '#replica/useRow';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
-import { isRecord } from '#utils/isRecord';
 import {
   recordPantryStockCheckWrite,
   type StockCheckInputs,
@@ -52,44 +48,16 @@ const toStackToCheck = (stack: PantryItemRow): StackToCheck => ({
   seen: see(stack),
 });
 
-const STOCK_CHECK = operationNameOf(recordPantryStockCheckWrite.document);
-
-const subscribeToQueue = (onChange: () => void) =>
-  queueStore.subscribe(onChange);
-const refusedChanges = () => queueStore.getRefused();
-
-/** The stacks a refused stock check named: each waits to be answered again. */
-function useRefusedCheckStacks(): ReadonlySet<string> {
-  const refused = useSyncExternalStore(subscribeToQueue, refusedChanges);
-  return new Set(
-    refused.flatMap(({ operationName, variables }) => {
-      const input: unknown = variables.input;
-      if (operationName !== STOCK_CHECK || !isRecord(input)) return [];
-      const entries: unknown = input.entries;
-      return Array.isArray(entries)
-        ? entries.flatMap((entry: unknown) =>
-            isRecord(entry) && typeof entry.pantryItemId === 'string'
-              ? [entry.pantryItemId]
-              : [],
-          )
-        : [];
-    }),
-  );
-}
-
 /**
  * The named stacks still to check, live, in that order: null where the device
  * holds none whole, or holds it empty, as the server checks only stock it
- * holds, unless a refused check of it waits to be answered again.
+ * holds. A refused check puts its stacks' rows back, so they are listed again.
  */
 export function useStacksLeftToCheck(
   ids: readonly string[],
 ): (StackToCheck | null)[] {
-  const waiting = useRefusedCheckStacks();
   return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack && (stack.quantity > 0 || waiting.has(stack.id))
-      ? toStackToCheck(stack)
-      : null,
+    stack && stack.quantity > 0 ? toStackToCheck(stack) : null,
   );
 }
 
