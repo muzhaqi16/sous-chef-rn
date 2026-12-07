@@ -1,5 +1,5 @@
 import type { NotificationType } from '#features/notifications/domain/notification';
-import type { NotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
+import type { NotificationSettings } from '#features/notifications/domain/notificationSettings';
 
 /**
  * Whether the person's toggles let `type` through, as the API gates it

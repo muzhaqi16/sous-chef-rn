@@ -1,8 +1,10 @@
 // Removing a notification reaches the server, so closing an invite must never
 // do it: an invite the person only read stays in their feed on every device.
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { Text } from '#components/atoms/Text';
 import { t } from '#i18n';
+import { aNotification } from '#/test-utils/builders/notification';
 import {
   EdgeServer,
   renderOnDevice,
@@ -12,6 +14,7 @@ import type {
   NotificationData,
 } from '#features/notifications/domain/notification';
 import { DeleteNotificationDocument } from '#features/notifications/graphql/notificationMutations.generated';
+import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -53,18 +56,40 @@ const inviteNotification = (data: NotificationData): Notification => ({
   action: 'ACCEPT_HOME_INVITE',
 });
 
-/** The handler, and a tap on `notification` as the feed sends it. */
-const openHandler = () => {
+/** Whether the device still holds the invite's notification. */
+function StillHeld() {
+  return useHeldNotification('n-invite') ? <Text role="body">held</Text> : null;
+}
+
+/**
+ * The handler over the invite's notification as the device holds it, and a
+ * tap on `notification` as the feed sends it.
+ */
+const openHandler = (data: NotificationData) => {
   const server = new EdgeServer();
   let actOn: (tapped: Notification) => void = () => undefined;
   renderOnDevice(
-    <NotificationActionHandler>
-      {props => {
-        actOn = props.handleNotificationAction;
-        return <></>;
-      }}
-    </NotificationActionHandler>,
-    { link: server.link },
+    <>
+      <NotificationActionHandler>
+        {props => {
+          actOn = props.handleNotificationAction;
+          return <></>;
+        }}
+      </NotificationActionHandler>
+      <StillHeld />
+    </>,
+    {
+      seed: [
+        aNotification({
+          id: 'n-invite',
+          type: 'HOME_INVITATION',
+          category: 'HOME',
+          data,
+          sourceId: 'invite-1',
+        }),
+      ],
+      link: server.link,
+    },
   );
   return {
     server,
@@ -75,28 +100,31 @@ const openHandler = () => {
   };
 };
 
-const close = () => fireEvent.press(screen.getByLabelText(t('labels.close')));
+const close = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.close')));
 
 describe('closing an invite', () => {
   it.each([
     ['one that can still be accepted', smithInvite('invite-token')],
     ['one whose token is gone', smithInvite('')],
     ['one naming no invitation', noInvite],
-  ])('leaves %s in the feed', (_, data) => {
-    const { server, tap } = openHandler();
+  ])('leaves %s in the feed', async (_, data) => {
+    const { server, tap } = openHandler(data);
 
     tap(inviteNotification(data));
-    close();
+    await close();
 
+    expect(screen.getByText('held')).toBeTruthy();
     expect(server.requestsFor(DeleteNotificationDocument)).toEqual([]);
   });
 
-  it('opens the same invite again after it was closed', () => {
-    const { tap } = openHandler();
-    const invite = inviteNotification(smithInvite('invite-token'));
+  it('opens the same invite again after it was closed', async () => {
+    const data = smithInvite('invite-token');
+    const { tap } = openHandler(data);
+    const invite = inviteNotification(data);
 
     tap(invite);
-    close();
+    await close();
     tap(invite);
 
     expect(

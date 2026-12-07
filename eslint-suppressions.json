@@ -1122,27 +1122,9 @@
       "count": 3
     }
   },
-  "src/features/notifications/hooks/__tests__/useNotificationSettings.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/hooks/useDeviceTimezoneSync.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/notifications/hooks/useMarkPushOpenedRead.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/notifications/hooks/useNotificationSettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
     }
   },
   "src/features/notifications/hooks/useUnreadNotificationCount.ts": {
@@ -1150,19 +1132,9 @@
       "count": 7
     }
   },
-  "src/features/notifications/screens/NotificationSettingsScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/notifications/screens/__tests__/NotificationDetailScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "src/features/notifications/screens/__tests__/NotificationSettingsScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/notifications/screens/__tests__/useExpiryPushAsk.test.ts": {
@@ -1170,24 +1142,9 @@
       "count": 3
     }
   },
-  "src/features/notifications/screens/__tests__/useTurnOnPush.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/notifications/screens/useExpiryPushAsk.ts": {
     "sous-chef/store-access": {
       "count": 4
-    }
-  },
-  "src/features/notifications/screens/useTurnOnPush.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/utils/notificationSettingsConfig.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
     }
   },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {

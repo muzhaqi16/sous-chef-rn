@@ -11,10 +11,12 @@ import type { Translate } from '#i18n/types';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { SubScreen } from '#components/templates/SubScreen';
+import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import {
-  useNotificationSettings,
+  thresholdApplies,
+  type ExpirationFrequency,
   type NotificationSettings,
-} from '#features/notifications/hooks/useNotificationSettings';
+} from '#features/notifications/domain/notificationSettings';
 import { useTurnOnPush } from '#features/notifications/screens/useTurnOnPush';
 import { useResyncPermissionOnReturn } from '#features/notifications/screens/useResyncPermissionOnReturn';
 import {
@@ -27,10 +29,8 @@ import {
   QUIET_HOURS_SETTINGS,
   getFrequencyOptions,
   getThresholdOptions,
-  thresholdApplies,
   type SettingDef,
 } from '#features/notifications/utils/notificationSettingsConfig';
-import type { ExpirationFrequency } from '#graphql/generated/schemaTypes';
 import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ModalPicker } from '#components/molecules/ModalPicker';
@@ -360,8 +360,8 @@ export const NotificationSettingsScreen: React.FC = () => {
           <View style={styles.quietHoursInfo}>
             <Text role="bodyStrong" style={styles.quietHoursText}>
               {t('notifications.quietHoursLabel', {
-                start: settings.quietHoursStart || '22:00',
-                end: settings.quietHoursEnd || '08:00',
+                start: settings.quietHoursStart ?? '22:00',
+                end: settings.quietHoursEnd ?? '08:00',
               })}
             </Text>
             <Text role="caption" tone="secondary">
