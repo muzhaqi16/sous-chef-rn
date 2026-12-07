@@ -1,22 +1,30 @@
 import React from 'react';
-import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
-  inputOf,
-  landListSeed,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { drainTimers } from '#/test-utils/drainTimers';
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import {
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import {
-  ErrorCode,
-  ExpiryKind,
+import type {
   StockCheckAnswer,
-  StockConfidence,
   StockDoubtReason,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/stockCheck';
 import { t } from '#i18n';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import {
   RecordPantryStockCheckDocument,
   StockCheckOfStacksDocument,
@@ -25,273 +33,239 @@ import {
 import { pantryTestIDs } from '../../testIDs';
 import { StockCheckSheet } from '../StockCheckSheet';
 
-jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
-  useCurrentPantry: () => ({
-    pantry: { id: 'P1', name: 'Kitchen' },
-    currentHome: { id: 'H1' },
-  }),
-}));
-jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
-
-/** Undated unless `due`: a row whose date has come offers Still good. */
-const stack = (
-  id: string,
-  version: number,
-  due?: { expiresOn: string; stepDays: number; kind: ExpiryKind },
+/** A stack the server doubts, for `reasons`, last confirmed a while ago. */
+const doubted = (
+  { id, version = 1 }: PantryItemSeed,
   reasons: StockDoubtReason[] = [],
 ) => ({
   id,
   version,
-  itemName: id,
-  unit: { id: 'unit-piece', symbol: 'pc' },
-  packageSize: null,
-  netWeightUnit: null,
-  expiresOn: due?.expiresOn ?? null,
-  stillGoodStepDays: due?.stepDays ?? null,
-  stillGoodKind: due?.kind ?? null,
   stockConfidence: {
-    level: StockConfidence.Low,
+    level: 'LOW' as const,
     reasons,
     lastConfirmedAt: '2026-11-01T09:00:00.000Z',
   },
 });
 
-holdListsInReplica();
+/** The kitchen, the selected pantry of its home, holding `stacks`. */
+const kitchen = (...stacks: readonly PantryItemSeed[]) => [
+  anAccount(),
+  aHome({ id: 'h1', pantries: ['P1'] }),
+  aPantry({ id: 'P1', name: 'Kitchen', selected: true, items: stacks }),
+];
 
-/** What the server names of `stacks`; the check reads each from its row, held here. */
-const asked = (
-  ...stacks: (Pick<
-    ReturnType<typeof stack>,
-    'id' | 'version' | 'stockConfidence'
-  > &
-    Record<string, unknown>)[]
-) => {
-  landListSeed(
-    stacks.map(({ stockConfidence, ...row }) => ({
-      __typename: 'PantryItem',
-      pantryId: 'P1',
-      quantity: 2,
-      ...row,
-    })),
-  );
-  return stacks.map(({ id, version, stockConfidence }) => ({
-    id,
-    version,
-    stockConfidence,
-  }));
-};
-
-const toCheck = (...stacks: ReturnType<typeof stack>[]) =>
-  recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: asked(...stacks) } },
+/** A server that names `stacks` for the kitchen's check. */
+const naming = (...stacks: readonly ReturnType<typeof doubted>[]) =>
+  new EdgeServer().answers(StockToConfirmDocument, {
+    pantry: { id: 'P1', version: 1, stockToConfirm: [...stacks] },
   });
+
+/** The server's answer to the kitchen's check, refusing the rows given. */
+const refusing = (
+  ...refused: readonly {
+    id: string;
+    code: 'VALIDATION_FAILED' | 'VERSION_CONFLICT';
+    path?: string;
+  }[]
+): AnswerOf<typeof RecordPantryStockCheckDocument> => ({
+  recordPantryStockCheck: {
+    __typename: 'RecordPantryStockCheckPayload',
+    pantry: {
+      id: 'P1',
+      homeId: 'h1',
+      name: 'Kitchen',
+      description: null,
+      isDefault: false,
+      version: 1,
+      stockToConfirm: [],
+    },
+    results: refused.map(({ id, code, path }) => ({
+      pantryItemId: id,
+      success: false,
+      failure: { code, issues: path ? [{ path }] : [] },
+      pantryItem: null,
+    })),
+  },
+});
+
+/** The sheet over the kitchen holding `stacks`, its check asked of `server`. */
+const openCheck = async (
+  server: EdgeServer,
+  stacks: readonly PantryItemSeed[],
+  props: Partial<React.ComponentProps<typeof StockCheckSheet>> = {},
+) => {
+  renderOnDevice(<StockCheckSheet visible onDismiss={jest.fn()} {...props} />, {
+    seed: kitchen(...stacks),
+    link: server.link,
+  });
+  await server.answered(StockToConfirmDocument);
+};
 
 const pick = (id: string, answer: StockCheckAnswer) =>
   fireEvent.press(
     screen.getByTestId(pantryTestIDs.stockCheckAnswer(id, answer)),
   );
 
-const save = async () => {
+const save = () =>
   fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
-  await drainTimers();
-};
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+const answerOf = (id: string, answer: StockCheckAnswer) =>
+  screen.queryByTestId(pantryTestIDs.stockCheckAnswer(id, answer));
+
+const eggs = aPantryItem({ id: 'eggs', name: 'Eggs', version: 4, quantity: 2 });
+const milk = aPantryItem({ id: 'milk', name: 'Milk', version: 7, quantity: 2 });
+
+/** Yogurt past its date, which Still good moves on by four days. */
+const yogurt = aPantryItem({
+  id: 'yogurt',
+  name: 'Yogurt',
+  version: 2,
+  expiresOn: addDaysToKey(todayKey(), -1),
+  stillGoodStepDays: 4,
+  stillGoodKind: 'PERISHABLE_ESTIMATE',
+});
 
 it('records Threw out with the reason picked', async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: { recordPantryStockCheck: null },
-  });
+  const server = naming(doubted(eggs)).answers(
+    RecordPantryStockCheckDocument,
+    refusing(),
+  );
   const onDismiss = jest.fn();
-  renderWithApollo(<StockCheckSheet visible onDismiss={onDismiss} />, {
-    operationMocks: [toCheck(stack('eggs', 4)).mock, recorded.mock],
-  });
-  await drainTimers();
+  await openCheck(server, [eggs], { onDismiss });
 
-  pick('eggs', StockCheckAnswer.UsedUp);
-  pick('eggs', StockCheckAnswer.ThrewOut);
+  pick('eggs', 'USED_UP');
+  pick('eggs', 'THREW_OUT');
   // Prefilled as the waste sheet is, and changed in two taps.
   fireEvent.press(screen.getByText(t('labels.expired')));
   fireEvent.press(screen.getByText(t('labels.mold')));
-  await save();
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
 
-  expect(inputOf(recorded.fired[0]!)).toMatchObject({
-    entries: [
-      { pantryItemId: 'eggs', answer: 'THREW_OUT', wasteReason: 'MOLD' },
-    ],
-  });
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
+    expect.objectContaining({
+      input: expect.objectContaining({
+        entries: [
+          {
+            pantryItemId: 'eggs',
+            answer: 'THREW_OUT',
+            expectedVersion: 4,
+            wasteReason: 'MOLD',
+          },
+        ],
+      }),
+    }),
+  ]);
   expect(onDismiss).toHaveBeenCalled();
 });
 
 it("keeps a refused row's answer open and says why, the round saved", async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: {
-      recordPantryStockCheck: {
-        __typename: 'RecordPantryStockCheckPayload',
-        results: [
-          { pantryItemId: 'eggs', success: true, failure: null },
-          {
-            pantryItemId: 'milk',
-            success: false,
-            failure: { code: ErrorCode.VersionConflict },
-            pantryItem: null,
-          },
-        ],
-      },
-    },
-  });
+  const server = naming(doubted(eggs), doubted(milk)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({ id: 'milk', code: 'VERSION_CONFLICT' }),
+  );
   const onDismiss = jest.fn();
   const onSaved = jest.fn();
-  renderWithApollo(
-    <StockCheckSheet visible onDismiss={onDismiss} onSaved={onSaved} />,
-    {
-      operationMocks: [
-        toCheck(stack('eggs', 4), stack('milk', 7)).mock,
-        recorded.mock,
-      ],
-    },
-  );
-  await drainTimers();
+  await openCheck(server, [eggs, milk], { onDismiss, onSaved });
 
-  pick('eggs', StockCheckAnswer.StillHave);
-  pick('milk', StockCheckAnswer.UsedUp);
-  await save();
+  pick('eggs', 'STILL_HAVE');
+  pick('milk', 'USED_UP');
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
 
-  expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeTruthy();
-  expect(
-    screen.getByTestId(
-      pantryTestIDs.stockCheckAnswer('milk', StockCheckAnswer.UsedUp),
-    ),
-  ).toBeSelected();
+  expect(screen.getByText(t('pantryScreen.stockCheckStale'))).toBeVisible();
+  expect(answerOf('milk', 'USED_UP')).toBeSelected();
   expect(onDismiss).not.toHaveBeenCalled();
   // Put away for the day: the refused row is answered again in this opening.
   expect(onSaved).toHaveBeenCalledTimes(1);
 });
 
 it('says why a counted row was refused on its amount, the field checked again', async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: {
-      recordPantryStockCheck: {
-        __typename: 'RecordPantryStockCheckPayload',
-        results: [
-          {
-            pantryItemId: 'eggs',
-            success: false,
-            failure: { code: ErrorCode.VersionConflict },
-            pantryItem: null,
-          },
-        ],
-      },
-    },
-  });
-  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [toCheck(stack('eggs', 4)).mock, recorded.mock],
-  });
-  await drainTimers();
-
-  pick('eggs', StockCheckAnswer.StillHave);
-  pick('eggs', StockCheckAnswer.SomeLeft);
-  fireEvent.changeText(
-    screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs')),
-    '6',
+  const server = naming(doubted(eggs)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({ id: 'eggs', code: 'VERSION_CONFLICT' }),
   );
-  await save();
+  await openCheck(server, [eggs]);
+
+  pick('eggs', 'STILL_HAVE');
+  pick('eggs', 'SOME_LEFT');
+  const left = screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs'));
+  fireEvent.changeText(left, '6');
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
 
   expect(
     screen.getByTestId(
       kitTestIDs.inputError(pantryTestIDs.stockCheckLeft('eggs')),
     ),
   ).toHaveTextContent(t('pantryScreen.stockCheckStale'));
-  expect(screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs'))).toHaveProp(
-    'value',
-    '6',
-  );
+  expect(left).toHaveProp('value', '6');
 });
 
 // The server names the input it refused: what is left inside, not the count.
-it('says why on the field the server names', async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: {
-      recordPantryStockCheck: {
-        __typename: 'RecordPantryStockCheckPayload',
-        results: [
-          {
-            pantryItemId: 'milk',
-            success: false,
-            failure: {
-              code: ErrorCode.ValidationFailed,
-              issues: [{ path: 'remainingNetWeight' }],
-            },
-            pantryItem: null,
-          },
-        ],
-      },
-    },
+it('says why on what is left inside when the server names it', async () => {
+  const carton = aPantryItem({
+    id: 'milk',
+    name: 'Milk',
+    version: 2,
+    quantity: 2,
+    unit: { symbol: 'carton' },
+    packageSize: { value: 64, unit: 'fl oz', type: 'VOLUME' },
+    netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
   });
-  const carton = {
-    ...stack('milk', 2),
-    packageSize: { value: 64, unitId: 'unit-floz' },
-    netWeightUnit: { id: 'unit-floz', symbol: 'fl oz' },
-  };
-  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [
-      recordMock(StockToConfirmDocument, {
-        data: { pantry: { id: 'P1', stockToConfirm: asked(carton) } },
-      }).mock,
-      recorded.mock,
-    ],
-  });
-  await drainTimers();
+  const server = naming(doubted(carton)).answers(
+    RecordPantryStockCheckDocument,
+    refusing({
+      id: 'milk',
+      code: 'VALIDATION_FAILED',
+      path: 'remainingNetWeight',
+    }),
+  );
+  await openCheck(server, [carton]);
 
-  pick('milk', StockCheckAnswer.StillHave);
-  pick('milk', StockCheckAnswer.SomeLeft);
+  pick('milk', 'STILL_HAVE');
+  pick('milk', 'SOME_LEFT');
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('milk')),
     '1',
   );
   fireEvent.changeText(screen.getByDisplayValue(''), '40');
-  await save();
+  save();
+  await server.answered(RecordPantryStockCheckDocument);
 
+  expect(screen.getByText(t('errors.codes.validationFailed'))).toBeVisible();
   expect(
     screen.queryByTestId(
       kitTestIDs.inputError(pantryTestIDs.stockCheckLeft('milk')),
     ),
   ).toBeNull();
-  expect(screen.getByText(t('errors.codes.validationFailed'))).toBeVisible();
 });
 
 it('refuses an amount left it cannot read on the field, and sends nothing', async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: { recordPantryStockCheck: null },
-  });
+  const server = naming(doubted(eggs));
   const onDismiss = jest.fn();
-  renderWithApollo(<StockCheckSheet visible onDismiss={onDismiss} />, {
-    operationMocks: [toCheck(stack('eggs', 4)).mock, recorded.mock],
-  });
-  await drainTimers();
+  await openCheck(server, [eggs], { onDismiss });
 
-  pick('eggs', StockCheckAnswer.StillHave);
-  pick('eggs', StockCheckAnswer.SomeLeft);
+  pick('eggs', 'STILL_HAVE');
+  pick('eggs', 'SOME_LEFT');
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs')),
     'a few',
   );
-  await save();
+  // Saving checks the form first, asynchronously.
+  await userEvent
+    .setup()
+    .press(screen.getByTestId(pantryTestIDs.stockCheckSave));
 
-  expect(screen.getByText(t('errors.invalidQuantity'))).toBeTruthy();
-  expect(recorded.fired).toHaveLength(0);
+  expect(screen.getByText(t('errors.invalidQuantity'))).toBeVisible();
+  expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([]);
   expect(onDismiss).not.toHaveBeenCalled();
 });
 
 it("says the server's evidence once when every row shares it", async () => {
-  const pastItsDate = stack('milk', 3, undefined, [
-    StockDoubtReason.PastExpiry,
+  await openCheck(naming(doubted(eggs), doubted(milk, ['PAST_EXPIRY'])), [
+    eggs,
+    milk,
   ]);
-  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [toCheck(stack('eggs', 4), pastItsDate).mock],
-  });
-  await drainTimers();
 
   const confirmed = new RegExp(
     t('pantryScreen.stockLastConfirmed', { when: '' }).trim(),
@@ -300,65 +274,45 @@ it("says the server's evidence once when every row shares it", async () => {
   const pastExpiry = t('pantryScreen.stockDoubtPastExpiry');
   const row = (id: string) =>
     within(screen.getByTestId(pantryTestIDs.stockCheckRow(id)));
-  expect(row('milk').getByText(pastExpiry)).toBeTruthy();
+  expect(row('milk').getByText(pastExpiry)).toBeVisible();
   expect(row('eggs').queryByText(pastExpiry)).toBeNull();
 });
 
 it('offers Still good in place of Still have on a row whose date has come', async () => {
-  const yogurt = stack('yogurt', 2, {
-    expiresOn: '2026-11-14',
-    stepDays: 4,
-    kind: ExpiryKind.PerishableEstimate,
-  });
-  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [toCheck(yogurt, stack('rice', 1)).mock],
-  });
-  await drainTimers();
+  const rice = aPantryItem({ id: 'rice', name: 'Rice' });
+  await openCheck(naming(doubted(yogurt), doubted(rice)), [yogurt, rice]);
 
-  const answer = (id: string, kind: StockCheckAnswer) =>
-    screen.queryByTestId(pantryTestIDs.stockCheckAnswer(id, kind));
-  expect(answer('yogurt', StockCheckAnswer.StillGood)).toBeTruthy();
-  expect(answer('yogurt', StockCheckAnswer.StillHave)).toBeNull();
-  expect(answer('rice', StockCheckAnswer.StillHave)).toBeTruthy();
-  expect(answer('rice', StockCheckAnswer.StillGood)).toBeNull();
+  expect(answerOf('yogurt', 'STILL_GOOD')).toBeVisible();
+  expect(answerOf('yogurt', 'STILL_HAVE')).toBeNull();
+  expect(answerOf('rice', 'STILL_HAVE')).toBeVisible();
+  expect(answerOf('rice', 'STILL_GOOD')).toBeNull();
 });
 
 it('keeps Still good named while its save moves the date on', async () => {
-  const recorded = recordMock(RecordPantryStockCheckDocument, { held: true });
-  const yogurt = stack('yogurt', 2, {
-    expiresOn: '2026-11-14',
-    stepDays: 4,
-    kind: ExpiryKind.PerishableEstimate,
-  });
-  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [toCheck(yogurt).mock, recorded.mock],
-  });
-  await drainTimers();
+  const server = naming(doubted(yogurt)).holds(RecordPantryStockCheckDocument);
+  await openCheck(server, [yogurt]);
 
-  pick('yogurt', StockCheckAnswer.StillGood);
-  await save();
-
+  pick('yogurt', 'STILL_GOOD');
+  save();
   // Sent and unanswered: the device holds the date moved on already.
-  expect(recorded.fired).toHaveLength(1);
-  const stillGood = screen.getByTestId(
-    pantryTestIDs.stockCheckAnswer('yogurt', StockCheckAnswer.StillGood),
-  );
+  await server.receives(RecordPantryStockCheckDocument);
+
+  const stillGood = answerOf('yogurt', 'STILL_GOOD');
   expect(stillGood).toBeSelected();
   expect(
-    within(stillGood).getByText(t('pantryScreen.stockCheckStillGood')),
-  ).toBeTruthy();
+    within(stillGood!).getByText(t('pantryScreen.stockCheckStillGood')),
+  ).toBeVisible();
 });
 
 // Each check's stacks are cached under its own ids (`Query.pantryItemsByIds`).
 it("shows none of a reminder's stacks in the next one's check", async () => {
-  const named = (id: string, answered: boolean) =>
-    recordMock(StockCheckOfStacksDocument, {
-      ...(answered
-        ? { data: { pantryItemsByIds: asked(stack(id, 2)) } }
-        : { held: true }),
-      match: vars => JSON.stringify(vars.ids) === JSON.stringify([id]),
+  const server = new EdgeServer()
+    .answers(StockCheckOfStacksDocument, {
+      pantryItemsByIds: [doubted(milk)],
+    })
+    .holds(StockCheckOfStacksDocument, {
+      when: ({ ids }) => JSON.stringify(ids) === '["peas"]',
     });
-  const peas = named('peas', false);
   const sheet = (visible: boolean, id: string) => (
     <StockCheckSheet
       visible={visible}
@@ -366,18 +320,18 @@ it("shows none of a reminder's stacks in the next one's check", async () => {
       onDismiss={jest.fn()}
     />
   );
-  const { rerender } = renderWithApollo(sheet(true, 'milk'), {
-    operationMocks: [named('milk', true).mock, peas.mock],
+  const { rerender } = renderOnDevice(sheet(true, 'milk'), {
+    seed: kitchen(milk, aPantryItem({ id: 'peas', name: 'Peas' })),
+    link: server.link,
   });
-  await drainTimers();
+  await server.answered(StockCheckOfStacksDocument);
   const milkRow = () =>
     screen.queryByTestId(pantryTestIDs.stockCheckRow('milk'));
-  expect(milkRow()).toBeTruthy();
+  expect(milkRow()).toBeVisible();
 
   rerender(sheet(false, 'milk'));
-  await drainTimers();
   rerender(sheet(true, 'peas'));
-  await drainTimers();
-  expect(peas.fired).toHaveLength(1);
+  await server.receives(StockCheckOfStacksDocument, 2);
+
   expect(milkRow()).toBeNull();
 });

@@ -3,12 +3,14 @@
  * what the person sees of it, and the write that records what was found
  * against the version each was answered at.
  */
-import { useApolloClient } from '@apollo/client/react';
+import { useSyncExternalStore } from 'react';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import {
@@ -22,12 +24,11 @@ import type {
 } from '#features/pantry/domain/stockCheck';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
-import { heldReplica } from '#replica/heldReplica';
 import { useRows } from '#replica/useRow';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
+import { isRecord } from '#utils/isRecord';
 import {
-  leaveStockCheck,
   recordPantryStockCheckWrite,
   type StockCheckInputs,
 } from './localWrites';
@@ -50,6 +51,47 @@ const toStackToCheck = (stack: PantryItemRow): StackToCheck => ({
   stillGoodKind: stack.stillGoodKind,
   seen: see(stack),
 });
+
+const STOCK_CHECK = operationNameOf(recordPantryStockCheckWrite.document);
+
+const subscribeToQueue = (onChange: () => void) =>
+  queueStore.subscribe(onChange);
+const refusedChanges = () => queueStore.getRefused();
+
+/** The stacks a refused stock check named: each waits to be answered again. */
+function useRefusedCheckStacks(): ReadonlySet<string> {
+  const refused = useSyncExternalStore(subscribeToQueue, refusedChanges);
+  return new Set(
+    refused.flatMap(({ operationName, variables }) => {
+      const input: unknown = variables.input;
+      if (operationName !== STOCK_CHECK || !isRecord(input)) return [];
+      const entries: unknown = input.entries;
+      return Array.isArray(entries)
+        ? entries.flatMap((entry: unknown) =>
+            isRecord(entry) && typeof entry.pantryItemId === 'string'
+              ? [entry.pantryItemId]
+              : [],
+          )
+        : [];
+    }),
+  );
+}
+
+/**
+ * The named stacks still to check, live, in that order: null where the device
+ * holds none whole, or holds it empty, as the server checks only stock it
+ * holds, unless a refused check of it waits to be answered again.
+ */
+export function useStacksLeftToCheck(
+  ids: readonly string[],
+): (StackToCheck | null)[] {
+  const waiting = useRefusedCheckStacks();
+  return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
+    stack && (stack.quantity > 0 || waiting.has(stack.id))
+      ? toStackToCheck(stack)
+      : null,
+  );
+}
 
 /** The stacks of `ids`, live, in that order; null where the device holds none whole. */
 export function useStacksToCheck(
@@ -97,7 +139,6 @@ export interface RecordedCheck {
 export function useRecordStockCheck() {
   const { t } = useTranslation();
   const today = useToday();
-  const client = useApolloClient();
   const settle: WriteSettle = { fallback: t('pantryScreen.stockCheckFailed') };
   const record = useLocalWrite(recordPantryStockCheckWrite, settle);
 
@@ -175,18 +216,6 @@ export function useRecordStockCheck() {
               },
             ],
     );
-    const refusedIds = new Set(refused.map(({ pantryItemId }) => pantryItemId));
-    // With the replica open the write changes rows, not the online list of
-    // stacks to check: an emptied stack leaves it, as the server leaves it
-    // out. A refused row stays, to be answered again.
-    const emptied = new Set(
-      inputs.rows.flatMap(({ pantryItemId, held }) =>
-        held === 0 && !refusedIds.has(pantryItemId) ? [pantryItemId] : [],
-      ),
-    );
-    if (heldReplica() && settled.status !== 'failed' && emptied.size > 0) {
-      leaveStockCheck(client.cache, pantryId, emptied);
-    }
     return { sent: settled.status !== 'failed', refused };
   };
 }

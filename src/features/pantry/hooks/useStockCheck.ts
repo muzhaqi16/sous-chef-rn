@@ -22,7 +22,7 @@ import type {
 } from '#features/pantry/domain/stockCheck';
 import {
   useRecordStockCheck,
-  useStacksToCheck,
+  useStacksLeftToCheck,
 } from '#features/pantry/offline/stockCheckData';
 import {
   StockCheckOfStacksDocument,
@@ -106,14 +106,17 @@ const toStockCheckRow = (
     : { level: null, reasons: [], lastConfirmedAt: null }),
 });
 
-/** The stacks an answer names, as the pantry's rows hold them; one not held is left out. */
+/**
+ * The stacks an answer names, as the pantry's rows hold them: one not held,
+ * or held empty, is left out.
+ */
 function useNamedStacks(
   named: readonly NamedStack[],
   system: ReadingSystem,
   confirmed: boolean,
   today: string,
 ): StockCheckRow[] {
-  const stacks = useStacksToCheck(named.map(({ id }) => id));
+  const stacks = useStacksLeftToCheck(named.map(({ id }) => id));
   return named.flatMap((entry, at) => {
     const stack = stacks[at];
     return stack

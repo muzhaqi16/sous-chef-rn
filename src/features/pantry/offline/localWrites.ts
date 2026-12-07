@@ -3,11 +3,7 @@
  * replica's rows. The server's answer lands its own rows; `commit` adds what
  * it cannot state.
  */
-import type {
-  ApolloCache,
-  OperationVariables,
-  Reference,
-} from '@apollo/client';
+import type { ApolloCache, OperationVariables } from '@apollo/client';
 import { and, eq, ne } from 'drizzle-orm';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
@@ -117,24 +113,6 @@ export type StockCheckInputs = {
   }[];
   now: string;
 };
-
-/** The server checks only stacks that hold stock, so an emptied one leaves. */
-export function leaveStockCheck(
-  cache: ApolloCache,
-  pantryId: string,
-  emptied: ReadonlySet<string>,
-): void {
-  cache.modify({
-    id: cache.identify({ __typename: 'Pantry', id: pantryId }),
-    fields: {
-      stockToConfirm(existing: readonly Reference[], { readField }) {
-        return existing.filter(
-          row => !emptied.has(readField<string>('id', row) ?? ''),
-        );
-      },
-    },
-  });
-}
 
 type StockDeltaInputs = {
   /** In tracking units; null when only the server can convert the amount. */

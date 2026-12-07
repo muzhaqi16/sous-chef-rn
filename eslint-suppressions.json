@@ -942,14 +942,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/useStockCheck.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/pantry/hooks/mutations/useAddToPantry.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1040,14 +1032,6 @@
     },
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/pantry/ui/__tests__/StockCheckSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/profile/hooks/__tests__/useReachAnnouncements.test.ts": {
