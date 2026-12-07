@@ -185,7 +185,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
                   listId={listId}
                   isPublic={isPublic}
                   shareCode={shareCode}
-                  shareLinkUrl={shoppingList?.shareLink?.universal}
+                  shareLinkUrl={shoppingList?.shareLink}
                 />
               ) : null}
 

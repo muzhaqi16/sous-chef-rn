@@ -6,8 +6,11 @@ import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
-import type { ShoppingListOwnershipFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type {
+  ListCollaborator,
+  ListOwnership,
+} from '#entities/shoppingList/domain/collaborator';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_TABLE,
@@ -35,11 +38,6 @@ export type ListedShoppingList = { __typename: 'ShoppingList' } & Pick<
   | 'ownerships'
 >;
 
-/** A list as its screens show it: its row, without its lines. */
-export type ShoppingListDetail = {
-  __typename: 'ShoppingList';
-} & ShoppingListRow;
-
 const NO_LISTS: ListedShoppingList[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
 
@@ -56,9 +54,31 @@ const listedOf = (list: ShoppingListRow): ListedShoppingList => ({
   ownerships: list.ownerships,
 });
 
-const detailOf = (list: ShoppingListRow): ShoppingListDetail => ({
-  ...list,
-  __typename: 'ShoppingList',
+const detailOf = (list: ShoppingListRow): ListDetail => ({
+  id: list.id,
+  name: list.name,
+  currency: list.currency,
+  tracksPrices: list.priceTracking,
+  description: list.description,
+  status: list.status,
+  isDefault: list.isDefault,
+  isPublic: list.isPublic,
+  homeId: list.homeId,
+  home: list.home,
+  totalItems: list.totalItems,
+  completedItems: list.completedItems,
+  canMoveToPantry: list.canMoveToPantry,
+  targetStore: list.targetStore,
+  completedShopDate: list.completedShopDate,
+  isRecurring: list.isRecurring,
+  recurringPattern: list.recurringPattern,
+  nextRecurringDate: list.nextRecurringDate,
+  reminderEnabled: list.reminderEnabled,
+  reminderDate: list.reminderDate,
+  shareCode: list.shareCode,
+  shareLink: list.shareLink?.universal ?? null,
+  templateName: list.templateName,
+  basedOnTemplate: list.basedOnTemplate,
 });
 
 const collaboratorOf = (
@@ -79,7 +99,7 @@ const collaboratorOf = (
   collaborator: row.collaborator,
 });
 
-const ownershipsOf = (list: ShoppingListRow): ShoppingListOwnershipFragment[] =>
+const ownershipsOf = (list: ShoppingListRow): ListOwnership[] =>
   list.ownerships;
 
 // A row landed without its status (an upgrade's import) is not a template.
@@ -244,7 +264,7 @@ export function useRowListPeople(listId: string | null) {
     held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
     NO_COLLABORATORS,
   );
-  const [owner] = list?.ownerships ?? [];
+  const [owner] = list ? ownershipsOf(list) : [];
   return {
     collaborators: collaborators.map(collaboratorOf),
     ownership: owner ?? null,

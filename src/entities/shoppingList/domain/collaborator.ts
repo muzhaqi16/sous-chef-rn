@@ -49,3 +49,10 @@ export interface ListCollaborator {
   readonly invitedAt: string;
   readonly collaborator: CollaboratorPerson | null;
 }
+
+/** An owner of a list: the account that made it, or one it was handed to. */
+export interface ListOwnership {
+  readonly id: string;
+  readonly userId: string;
+  readonly user: CollaboratorPerson;
+}

@@ -1,16 +1,15 @@
 import { useTranslation } from '#i18n';
-import { ListStatus } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { toastService } from '#services/toastService';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
-import type { SettingsList } from './types';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 
 interface ListArchiveOptions {
   listId: string | undefined;
-  shoppingList: SettingsList;
+  shoppingList: ListDetail | null;
   /** Leaves the screen once the list is gone for this person. */
   leaveGoneList: () => void;
 }
@@ -29,19 +28,19 @@ export function useListArchiveSection({
 
   // Lifecycle status is read straight off the list (server-truth), not derived
   // from item counts.
-  const status = shoppingList?.status ?? ListStatus.Active;
-  const isCompleted = status === ListStatus.Completed;
-  const isArchived = status === ListStatus.Archived;
+  const status = shoppingList?.status ?? 'ACTIVE';
+  const isCompleted = status === 'COMPLETED';
+  const isArchived = status === 'ARCHIVED';
   const statusDisplay =
-    status === ListStatus.Completed
+    status === 'COMPLETED'
       ? t('shoppingListScreens.listStatusCompleted')
-      : status === ListStatus.Archived
+      : status === 'ARCHIVED'
       ? t('shoppingListScreens.listStatusArchived')
-      : status === ListStatus.Paused
+      : status === 'PAUSED'
       ? t('shoppingListScreens.listStatusPaused')
-      : status === ListStatus.Cancelled
+      : status === 'CANCELLED'
       ? t('shoppingListScreens.listStatusCancelled')
-      : status === ListStatus.Template
+      : status === 'TEMPLATE'
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 

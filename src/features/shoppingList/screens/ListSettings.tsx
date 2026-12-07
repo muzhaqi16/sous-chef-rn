@@ -12,7 +12,6 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { RecurringPattern } from '#graphql/generated/schemaTypes';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -560,19 +559,19 @@ const ListSettingsContent: React.FC<
         options={[
           {
             label: t('shoppingListScreens.patternDaily'),
-            value: RecurringPattern.Daily,
+            value: 'DAILY',
           },
           {
             label: t('shoppingListScreens.patternWeekly'),
-            value: RecurringPattern.Weekly,
+            value: 'WEEKLY',
           },
           {
             label: t('shoppingListScreens.patternBiweekly'),
-            value: RecurringPattern.Biweekly,
+            value: 'BIWEEKLY',
           },
           {
             label: t('shoppingListScreens.patternMonthly'),
-            value: RecurringPattern.Monthly,
+            value: 'MONTHLY',
           },
         ]}
         selected={recurringPattern}

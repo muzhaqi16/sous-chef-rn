@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshControl } from 'react-native';
+import { RefreshControl, Share } from 'react-native';
 import {
   act,
   fireEvent,
@@ -160,6 +160,20 @@ describe('the owner', () => {
       screen.getByText(t('shoppingListScreens.shareViaCode')),
     ).toBeTruthy();
     expect(roleChip('collaboratorRoles.editor')).toBeTruthy();
+  });
+
+  it('shares the link the server made for it', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({
+      action: Share.sharedAction,
+      activityType: undefined,
+    });
+    await openShare(sharedList());
+
+    fireEvent.press(screen.getByText(t('labels.shareLink')));
+
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'https://example.com/s/1' }),
+    );
   });
 
   it('sees who it is shared with and who is invited, not who was removed', async () => {

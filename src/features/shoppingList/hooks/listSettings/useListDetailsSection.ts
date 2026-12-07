@@ -7,8 +7,7 @@ import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
 import { useEditList } from '#features/shoppingList/offline/listWrites';
-import { ListStatus } from '#graphql/generated/schemaTypes';
-import type { SettingsList } from './types';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 
 /** What the settings form saves; a new list also takes its home and template. */
 export interface ListSettingsValues {
@@ -20,7 +19,7 @@ export interface ListSettingsValues {
 
 interface ListDetailsOptions {
   listId: string | undefined;
-  shoppingList: SettingsList;
+  shoppingList: ListDetail | null;
   /** Runs the work under the screen's one saving flag, saying `failure` if it throws. */
   runSaving: (work: () => Promise<void>, failure: string) => Promise<void>;
   openList: (id: string) => void;
@@ -114,7 +113,7 @@ export function useListDetailsSection({
     templates,
     showTemplatePicker,
     setShowTemplatePicker,
-    isTemplate: shoppingList?.status === ListStatus.Template,
+    isTemplate: shoppingList?.status === 'TEMPLATE',
     templateName: shoppingList?.templateName ?? null,
     basedOnTemplate: shoppingList?.basedOnTemplate ?? null,
     marking,

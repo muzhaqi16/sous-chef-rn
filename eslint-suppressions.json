@@ -2900,14 +2900,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/components/listSettings/RecurringSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/moveToPantry/MoveToPantryModal.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -3016,32 +3008,7 @@
       "count": 5
     }
   },
-  "src/features/shoppingList/hooks/listSettings/types.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/listSettings/useListArchiveSection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/listSettings/useListDetailsSection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/listSettings/useListMembershipSection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/listSettings/useListRecurrenceSection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/listSettings/useListReminderSection.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
@@ -3198,11 +3165,6 @@
   "src/features/shoppingList/screens/JoinByShareCodeScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/ListSettings.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/screens/ShoppingListMain.tsx": {
