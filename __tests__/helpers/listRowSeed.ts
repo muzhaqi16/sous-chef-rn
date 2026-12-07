@@ -1,4 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
+import type { RowTable } from '#replica/rowTables';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { money } from './fixtures/money';
@@ -12,13 +13,14 @@ type ListRowsModule =
 type PantryRowsModule =
   typeof import('#entities/pantryItem/pantryRows.generated');
 type HomeRowsModule = typeof import('#entities/home/homeRows.generated');
-type AccountRowsModule =
-  typeof import('#entities/user/accountRows.generated');
+type AccountRowsModule = typeof import('#entities/user/accountRows.generated');
 
 // Loaded at first use, so a suite that seeds no list never loads the replica,
 // and past any mock the suite makes of these modules.
 const replica = () =>
   jest.requireActual<ReplicaModule>('#replica/localReplica');
+const rowTables = () =>
+  jest.requireActual<typeof import('#replica/rowTables')>('#replica/rowTables');
 const handle = () =>
   jest.requireActual<typeof import('#replica/heldReplica')>(
     '#replica/heldReplica',
@@ -65,14 +67,12 @@ const PARENT_OF: Record<string, { field: string; under: string } | undefined> =
 export function landSeededRows(data: unknown, complete: CompleteRow): void {
   const store = handle().heldReplica();
   if (!store) return;
-  const tables = new Map<string, { table: string; scope: SeedScope }>();
-  const add = (
-    scope: SeedScope,
-    list: readonly { typename: string; name: string }[],
-  ) =>
-    list.forEach(({ typename, name }) =>
-      tables.set(typename, { table: name, scope }),
-    );
+  const tables = new Map<
+    string,
+    { table: RowTable<unknown, unknown>; scope: SeedScope }
+  >();
+  const add = (scope: SeedScope, list: readonly RowTable<unknown, unknown>[]) =>
+    list.forEach(table => tables.set(table.typename, { table, scope }));
   const { LIST_ROW_TABLES, SHOPPING_LIST_TABLE } =
     jest.requireActual<ListRowsModule>(
       '#entities/shoppingList/listRows.generated',
@@ -113,7 +113,7 @@ export function landSeededRows(data: unknown, complete: CompleteRow): void {
     const listId = under.ShoppingList;
     if (
       found?.scope === 'list' &&
-      found.table !== SHOPPING_LIST_TABLE.name &&
+      found.table.name !== SHOPPING_LIST_TABLE.name &&
       listId &&
       !('shoppingList' in value)
     ) {
@@ -129,12 +129,18 @@ export function landSeededRows(data: unknown, complete: CompleteRow): void {
       entity = { ...entity, [parent.field]: parentId };
     }
     if (found && typeof id === 'string') {
-      const held =
-        store.read(`SELECT 1 AS held FROM ${found.table} WHERE id = ?`, [id])
-          .length > 0;
+      const [heldRow] = store.read(
+        `SELECT * FROM ${found.table.name} WHERE id = ?`,
+        [id],
+      );
       rows.push({
-        table: found.table,
-        row: { ...(held ? entity : complete(found.scope, entity)), id },
+        table: found.table.name,
+        row: {
+          ...(heldRow
+            ? restated(rowTables().decodeRow(found.table, heldRow), entity)
+            : complete(found.scope, entity)),
+          id,
+        },
       });
     }
     const next =
@@ -146,6 +152,37 @@ export function landSeededRows(data: unknown, complete: CompleteRow): void {
   visit(data, {});
   if (rows.length > 0) handle().heldReplicaWrites()?.applyServer({ rows });
 }
+
+/**
+ * What a held row takes of a seed: each field it states, an object over the
+ * entity it holds there merged into that one, as a second write to Apollo's
+ * cache merges a normalized entity.
+ */
+function restated(
+  held: unknown,
+  stated: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(stated).map(([field, value]) => {
+      const before = isRecord(held) ? held[field] : undefined;
+      return [
+        field,
+        isRecord(value) && isRecord(before) && sameEntity(before, value)
+          ? { ...before, ...restated(before, value) }
+          : value,
+      ];
+    }),
+  );
+}
+
+const sameEntity = (
+  held: Record<string, unknown>,
+  stated: Record<string, unknown>,
+) =>
+  !Array.isArray(stated) &&
+  typeof stated.__typename === 'string' &&
+  held.__typename === stated.__typename &&
+  (!('id' in stated) || held.id === stated.id);
 
 /**
  * The feed has read every scope of `kind` the person reaches, `ids`, each in
