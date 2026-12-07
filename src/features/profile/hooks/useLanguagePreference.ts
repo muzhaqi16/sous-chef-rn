@@ -1,6 +1,6 @@
 import { useStore } from '#store';
 import { usePreferences } from '#store/useAppStore';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
+import { useUpdateSettings } from '#entities/user/accountData';
 
 /**
  * The app's language: switched on the device at once and saved to the account

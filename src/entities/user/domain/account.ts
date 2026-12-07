@@ -40,6 +40,8 @@ export interface AccountSettings {
   readonly compactMode: boolean;
   readonly showTutorials: boolean;
   readonly preferredUnitSystem: UnitSystem;
+  /** The system the device's region reads, which SYSTEM follows. */
+  readonly deviceUnitSystem: UnitSystem;
   readonly storeMode: boolean;
   /** Null until the person answers the price prompt or flips the switch. */
   readonly budgetAndPrices: boolean | null;
@@ -71,4 +73,6 @@ export interface Account {
   readonly profile: AccountProfile | null;
   readonly settings: AccountSettings | null;
   readonly dietaryProfile: DietaryProfile | null;
+  /** The home the account opens on; null with none. */
+  readonly defaultHomeId: string | null;
 }

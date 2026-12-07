@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount, useUpdateSettings } from '#entities/user/accountData';
 import { useAppStore, useUser } from '#store/useAppStore';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
 
 /**
  * Carries an "on" from the device's Budget & prices switch, which predates the

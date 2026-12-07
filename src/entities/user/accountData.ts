@@ -1,5 +1,20 @@
+import type { ApolloClient } from '@apollo/client';
+import { useApolloClient } from '@apollo/client/react';
 import { asc } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
+import {
+  sendLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import {
+  mirroredFrom,
+  refusedMirror,
+  settingsInput,
+  type SettingValues,
+} from '#domain/serverSettings';
+import { useTranslation } from '#i18n';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
@@ -9,11 +24,17 @@ import type { RowStore } from '#replica/rowStore';
 import { serverRowOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import { useServerChange } from '#replica/useServerChange';
+import {
+  mirrorSettings,
+  mirroredSettings,
+  signedInUserId,
+} from '#store/accessors';
 import { useUserId } from '#store/useAppStore';
+import { snapshotFields } from '#utils/snapshotFields';
 import type { Account } from './domain/account';
 import type { BrandList } from './domain/brandList';
 import type { DietaryRestriction } from './domain/dietaryRestriction';
-import { useAccountHeld, useAccountRow } from './accountRow';
+import { heldAccountRow, useAccountHeld, useAccountRow } from './accountRow';
 import {
   ACCOUNT_TABLE,
   BRAND_LIST_ENTRY_TABLE,
@@ -45,6 +66,7 @@ const toAccount = (row: AccountRow): Account => ({
     compactMode: row.settings.compactMode,
     showTutorials: row.settings.showTutorials,
     preferredUnitSystem: row.settings.preferredUnitSystem,
+    deviceUnitSystem: row.settings.deviceUnitSystem,
     storeMode: row.settings.storeMode,
     budgetAndPrices: row.settings.budgetAndPrices,
     preferredCurrency: row.settings.preferredCurrency,
@@ -60,6 +82,7 @@ const toAccount = (row: AccountRow): Account => ({
     religiousDiet: row.dietaryProfile.religiousDiet,
     maxCookTimeMinutes: row.dietaryProfile.maxCookTimeMinutes,
   },
+  defaultHomeId: row.defaultHomeId,
 });
 
 const catchUp = async () => {
@@ -78,6 +101,63 @@ export function useAccount() {
     loading: !row && !offline,
     refetch: catchUp,
   };
+}
+
+/**
+ * The one writer of the account's settings: shown on the account's row and the
+ * store's mirror at once, replayed when the API is reachable, and put back
+ * only when the server refuses it, where no later change has replaced it.
+ * Module scope so the timezone effect's dependency never re-arms it. True when
+ * the change counts as saved (queued included).
+ */
+export async function applyAccountSettings(
+  client: ApolloClient,
+  updates: Partial<SettingValues>,
+  settle: WriteSettle,
+): Promise<boolean> {
+  const userId = signedInUserId() ?? undefined;
+  const settings = userId ? heldAccountRow(userId)?.settings : null;
+  // The store's mirror is no row, so its refusal is put back here.
+  const previous = snapshotFields<SettingValues>(
+    settings ?? mirroredSettings(),
+    updates,
+  );
+  mirrorSettings(mirroredFrom(updates));
+
+  const settled = await sendLocalWrite(
+    client.cache,
+    updateUserPreferencesWrite,
+    { input: settingsInput(updates) },
+    write =>
+      client.mutate({ mutation: UpdateUserPreferencesDocument, ...write }),
+    settle,
+    { userId, fields: updates },
+  );
+  const landed = settled.status !== 'failed';
+  if (!landed) {
+    mirrorSettings(
+      refusedMirror(
+        mirroredFrom(previous),
+        mirroredFrom(updates),
+        mirroredSettings(),
+      ),
+    );
+  }
+  return landed;
+}
+
+/** The account-settings writer, for a component; its settle is the only alerter. */
+export function useUpdateSettings() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+
+  const updateSettings = (
+    updates: Partial<SettingValues>,
+    failureMessage: string = t('settings.updateFailed'),
+  ): Promise<boolean> =>
+    applyAccountSettings(client, updates, { fallback: failureMessage });
+
+  return { updateSettings };
 }
 
 const toRestriction = (row: DietaryRestrictionRow): DietaryRestriction => ({

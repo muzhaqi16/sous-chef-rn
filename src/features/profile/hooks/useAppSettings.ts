@@ -1,14 +1,16 @@
 import { useMirroredSettings } from '#store/useAppStore';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount, useUpdateSettings } from '#entities/user/accountData';
 import type { AccountSettings } from '#entities/user/domain/account';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
 import { useTranslation } from '#i18n';
 import { MIRRORED_SETTINGS } from '#domain/serverSettings';
 
-/** The screen's settings; the currency and the zone have their own owners. */
+/**
+ * The screen's settings; the currency and the zone have their own owners, and
+ * the device's unit system is the device's.
+ */
 export type AppSettings = Omit<
   AccountSettings,
-  'id' | 'preferredCurrency' | 'timezone'
+  'id' | 'preferredCurrency' | 'timezone' | 'deviceUnitSystem'
 >;
 
 /** What a user with no settings row reads: the server's defaults. */

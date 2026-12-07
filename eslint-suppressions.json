@@ -965,11 +965,6 @@
       "count": 4
     }
   },
-  "src/features/home/hooks/useDefaultHomeId.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useHomeManagement.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
