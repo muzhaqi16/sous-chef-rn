@@ -199,6 +199,32 @@ describe('the sign-up count', () => {
 });
 
 describe('a new account', () => {
+  it("opens the account's default home, its pantry left to its rows", async () => {
+    useStore.setState({ selectedHomeId: null, selectedPantryId: 'pantry-0' });
+    answering({
+      login: {
+        __typename: 'AuthPayload',
+        session: {
+          accessToken: `at-${USER_ID}`,
+          refreshToken: `rt-${USER_ID}`,
+        },
+        user: {
+          __typename: 'User',
+          id: USER_ID,
+          email: INPUT.email,
+          emailVerified: false,
+          onBoarded: false,
+          defaultHomeId: 'home-1',
+        },
+      },
+    });
+
+    await authService.register(INPUT);
+
+    expect(useStore.getState().selectedHomeId).toBe('home-1');
+    expect(useStore.getState().selectedPantryId).toBeNull();
+  });
+
   it('is signed in with the password chosen, so the verification gate takes over', async () => {
     answering();
 

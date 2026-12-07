@@ -3,7 +3,8 @@ import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHa
 import { ensureDeviceId } from '#services/auth/deviceId';
 import { startInstallReferral } from '#services/telemetry/installReferral';
 import { Telemetry } from '#services/telemetry';
-import { useAppStore, useIsHydrated } from '#store/useAppStore';
+import { telemetryConfig } from '#store/telemetryAccessors';
+import { useIsHydrated } from '#store/useAppStore';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { guardedStartupHost, type StartupHost } from './startupHost';
 
@@ -30,7 +31,6 @@ const reportStartupDuration = (): void => {
  */
 export function useCoreStartup(host: StartupHost): void {
   const isHydrated = useIsHydrated();
-  const getTelemetryConfig = useAppStore(state => state.getTelemetryConfig);
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -42,12 +42,12 @@ export function useCoreStartup(host: StartupHost): void {
       void ensureDeviceId();
       registerQueueFailureHandler();
 
-      const telemetryConfig = getTelemetryConfig();
+      const config = telemetryConfig();
       if (options?.telemetry === false) {
-        telemetryConfig.enableLogs = false;
-        telemetryConfig.enableMetrics = false;
+        config.enableLogs = false;
+        config.enableMetrics = false;
       }
-      Telemetry.updateConfig(telemetryConfig);
+      Telemetry.updateConfig(config);
       Telemetry.initialize();
       scheduleIdle(() => Telemetry.increment('app_starts_total'));
       reportStartupDuration();
@@ -62,5 +62,5 @@ export function useCoreStartup(host: StartupHost): void {
       steps.afterStart();
     }
     return () => steps.stop();
-  }, [isHydrated, getTelemetryConfig, host]);
+  }, [isHydrated, host]);
 }

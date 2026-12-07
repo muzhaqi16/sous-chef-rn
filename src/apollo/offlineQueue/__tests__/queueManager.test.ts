@@ -286,6 +286,44 @@ describe('QueueManager', () => {
       expect(queueStore.cleanupTerminal).toHaveBeenCalled();
     });
 
+    it('refreshes a deferred token before collecting pending work, and settles it', async () => {
+      const { proactiveTokenRefresh } = require('../../links/refreshToken');
+      const setNeedsTokenRefresh = jest.fn();
+      mockedGetState.mockReturnValue({
+        user: { id: 'user-1' },
+        accessToken: 'token',
+        isOnline: true,
+        needsTokenRefresh: true,
+        setNeedsTokenRefresh,
+      });
+      (proactiveTokenRefresh as jest.Mock).mockResolvedValueOnce('new-token');
+      (queueStore.getPendingMutationsForUser as jest.Mock).mockReturnValue([]);
+
+      await manager.processQueue();
+
+      expect(proactiveTokenRefresh).toHaveBeenCalledTimes(1);
+      expect(setNeedsTokenRefresh).toHaveBeenCalledWith(false);
+      expect(queueStore.getPendingMutationsForUser).toHaveBeenCalledWith(
+        'user-1',
+      );
+    });
+
+    it('sends nothing while a deferred token refresh fails', async () => {
+      const { proactiveTokenRefresh } = require('../../links/refreshToken');
+      mockedGetState.mockReturnValue({
+        user: { id: 'user-1' },
+        accessToken: 'token',
+        isOnline: true,
+        needsTokenRefresh: true,
+        setNeedsTokenRefresh: jest.fn(),
+      });
+      (proactiveTokenRefresh as jest.Mock).mockResolvedValueOnce(null);
+
+      await manager.processQueue();
+
+      expect(queueStore.getPendingMutationsForUser).not.toHaveBeenCalled();
+    });
+
     it('recovers stranded PROCESSING entries before collecting pending work', async () => {
       mockedGetState.mockReturnValue({
         user: { id: 'user-1' },

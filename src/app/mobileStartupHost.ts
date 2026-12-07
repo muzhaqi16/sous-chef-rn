@@ -3,8 +3,14 @@ import { LogBox } from 'react-native';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import { LaunchArguments } from 'react-native-launch-arguments';
 import { logger, Environment } from '#utils/environment';
-import { useAppStore } from '#store/useAppStore';
-import { useStore } from '#store';
+import { signedInUserId } from '#store/accessors';
+import { recordStoredCredentials } from '#store/biometricAccessors';
+import { enterAppStage } from '#store/navigationAccessors';
+import {
+  setPantrySortDirection,
+  setPantrySortOption,
+} from '#store/preferenceAccessors';
+import { liveSessionUserId, startSession } from '#store/sessionAccessors';
 import type {
   PantrySortDirection,
   PantrySortOption,
@@ -22,7 +28,7 @@ import {
   getLastBiometricEmail,
 } from '#native/storage/keychain';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
-import { isSignedIn, type AuthUserInput } from '#store/slices/authSlice';
+import type { AuthUserInput } from '#store/slices/authSlice';
 import type { StartupHost } from '#bootstrap/startupHost';
 import { setChangesNotSavedOpener } from '#apollo/offlineQueue/queueFailureHandler';
 import NavigationService from '#services/NavigationService';
@@ -81,11 +87,10 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
           ? JSON.parse(args.detoxUser)
           : args.detoxUser;
       if (isInjectedUser(user)) {
-        const store = useStore.getState();
-        store.setAuth(user, args.detoxUserToken, args.detoxRefreshToken);
+        startSession(user, args.detoxUserToken, args.detoxRefreshToken);
         // The root navigator gates on navigationState, which the real login
         // flow sets separately from setAuth — without this the auth group renders.
-        store.setNavigationState('main_app');
+        enterAppStage('main_app');
         logger.debug('[Detox] Auth injected via launchArgs');
       } else {
         logger.warn(
@@ -93,7 +98,7 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
         );
       }
     }
-    const guideUser = useStore.getState().user?.id;
+    const guideUser = signedInUserId();
     if (args.detoxServer && args.detoxGuide && guideUser) {
       replayTipsFor(guideUser);
       tutorialSession.startGuide(args.detoxGuide);
@@ -102,10 +107,9 @@ function injectDetoxLaunchArgs(flags: EndToEndFlags): void {
     // Seeded rather than driven through the sort modal, which renders under
     // `{!!stats && …}` and so only exists once the stats query resolves.
     if (args.detoxPantrySortOption) {
-      const store = useStore.getState();
-      store.setPantrySortOption(args.detoxPantrySortOption as PantrySortOption);
+      setPantrySortOption(args.detoxPantrySortOption as PantrySortOption);
       if (args.detoxPantrySortDirection) {
-        store.setPantrySortDirection(
+        setPantrySortDirection(
           args.detoxPantrySortDirection as PantrySortDirection,
         );
       }
@@ -174,10 +178,7 @@ export function createMobileStartupHost(
         }
       });
 
-      if (
-        isSignedIn(useStore.getState()) &&
-        !flags.backgroundServicesDisabled
-      ) {
+      if (liveSessionUserId() !== null && !flags.backgroundServicesDisabled) {
         requestIdleCallback(() => registerDeviceInBackground());
       }
     },
@@ -193,11 +194,8 @@ export function createMobileStartupHost(
 
 /** The mobile start-up host, created once for the root's lifetime. */
 export function useMobileStartupHost(): StartupHost {
-  const setHasStoredCredentials = useAppStore(
-    state => state.setHasStoredCredentials,
-  );
   const [host] = useState(() =>
-    createMobileStartupHost(setHasStoredCredentials),
+    createMobileStartupHost(recordStoredCredentials),
   );
   return host;
 }

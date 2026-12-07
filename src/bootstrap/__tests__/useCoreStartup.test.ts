@@ -5,12 +5,8 @@ import type { StartupHost } from '../startupHost';
 import { useCoreStartup } from '../useCoreStartup';
 
 jest.mock('#services/errorService');
-jest.mock('#store/useAppStore', () =>
-  mockAppStore({
-    isHydrated: true,
-    getTelemetryConfig: jest.fn(() => ({})),
-  }),
-);
+jest.mock('#store/useAppStore', () => mockAppStore({ isHydrated: true }));
+jest.mock('#store/telemetryAccessors', () => ({ telemetryConfig: () => ({}) }));
 jest.mock('#services/auth/deviceId', () => ({ ensureDeviceId: jest.fn() }));
 
 const { Telemetry } = jest.requireMock<{

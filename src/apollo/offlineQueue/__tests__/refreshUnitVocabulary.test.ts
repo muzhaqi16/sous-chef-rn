@@ -9,11 +9,13 @@ import { refreshUnitVocabulary } from '#apollo/offlineQueue/refreshUnitVocabular
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
+const mockSetCachedUnits = jest.fn();
+const mockSetLastUnitsFetchedAt = jest.fn();
 jest.mock('#store', () => ({
   useStore: {
     getState: () => ({
-      setCachedUnits: jest.fn(),
-      setLastUnitsFetchedAt: jest.fn(),
+      setCachedUnits: mockSetCachedUnits,
+      setLastUnitsFetchedAt: mockSetLastUnitsFetchedAt,
     }),
   },
 }));
@@ -90,5 +92,7 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
     refreshUnitVocabulary();
 
     expect(cache.readQuery({ query: UNITS_QUERY })).toBeNull();
+    expect(mockSetCachedUnits).toHaveBeenCalledWith([]);
+    expect(mockSetLastUnitsFetchedAt).toHaveBeenCalledWith(0);
   });
 });

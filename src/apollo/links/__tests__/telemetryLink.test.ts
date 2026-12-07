@@ -38,6 +38,10 @@ jest.mock('#utils/errorSerialization', () => ({
 }));
 
 import { createTelemetryLink } from '../telemetryLink';
+
+const { useStore: mockedStore } = jest.requireMock<{
+  useStore: { getState: jest.Mock };
+}>('#store');
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 const mockedEnvironment = Environment as jest.Mocked<typeof Environment>;
@@ -106,6 +110,24 @@ describe('createTelemetryLink', () => {
       // The result is the forwarded observable, not a wrapped one
       expect(Telemetry.debug).not.toHaveBeenCalled();
       expect(Telemetry.increment).not.toHaveBeenCalled();
+    });
+
+    it('skips telemetry for a person who declined usage data', done => {
+      mockedEnvironment.shouldEnableAnalytics.mockReturnValue(true);
+      mockedEnvironment.isDevelopment.mockReturnValue(true);
+      mockedStore.getState.mockReturnValueOnce({ userConsent: false });
+
+      const link = createTelemetryLink();
+      const operation = createMockOperation('TestQuery');
+      const forward = createMockForward();
+
+      link.request(operation, forward).subscribe({
+        complete: () => {
+          expect(forward).toHaveBeenCalledWith(operation);
+          expect(Telemetry.increment).not.toHaveBeenCalled();
+          done();
+        },
+      });
     });
 
     it('enables telemetry in development mode', done => {

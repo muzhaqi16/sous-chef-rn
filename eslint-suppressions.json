@@ -4,26 +4,6 @@
       "count": 3
     }
   },
-  "src/app/mobileStartupHost.ts": {
-    "sous-chef/store-access": {
-      "count": 7
-    }
-  },
-  "src/bootstrap/followDeviceLanguage.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/bootstrap/useCoreStartup.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/bootstrap/useSettingsMirror.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/domain/dietary.ts": {
     "sous-chef/domain-imports": {
       "count": 2

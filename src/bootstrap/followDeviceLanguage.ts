@@ -1,6 +1,6 @@
 import { requirePlatform } from '#platform/install';
 import { changeLanguage, deviceAppLanguage, getResolvedLanguage } from '#i18n';
-import { useStore } from '#store';
+import { chosenLanguage } from '#store/preferenceAccessors';
 import { logger } from '#utils/environment';
 
 /**
@@ -10,7 +10,7 @@ import { logger } from '#utils/environment';
  */
 export function followDeviceLanguage(): () => void {
   return requirePlatform('appLifecycle').subscribe(state => {
-    if (state !== 'active' || useStore.getState().language) return;
+    if (state !== 'active' || chosenLanguage()) return;
     const language = deviceAppLanguage();
     if (language === getResolvedLanguage()) return;
     changeLanguage(language).catch((error: unknown) =>
