@@ -34,6 +34,10 @@ let scopeOnScreen: ScopeOnScreen = () => undefined;
 // Starts the navigation catch-ups, once something is left to catch up.
 let catchUpOnNavigation = (): void => {};
 
+// Each manager's stop for what it has pending, for `connectResyncSources`'
+// disconnect.
+const stopPendingResync = new WeakMap<RefetchEventManager, () => void>();
+
 // A screen kept mounted while hidden (a home tab) keeps its queries active, so
 // only its scope tells a resync to leave them for when it is shown.
 const isOnScreen = (query: ObservableQuery): boolean => {
@@ -303,10 +307,15 @@ export const createRefetchEventManager = (): RefetchEventManager => {
     // Replay first: a refetch racing the queue would paint the server's older
     // values over writes that have not landed yet.
     await queueManager.whenIdle().catch(() => {});
-    feedEngine.catchUp();
     const batch = takePending();
+    // None left only after a disconnect stopped it.
+    if (!batch) {
+      running = false;
+      return;
+    }
+    feedEngine.catchUp();
     // A throw must still end the run, or every later trigger waits on it.
-    if (batch) await refetchActive(client, batch).catch(() => {});
+    await refetchActive(client, batch).catch(() => {});
     running = false;
     if (pending) settleThenResync(client, pending);
   };
@@ -324,13 +333,21 @@ export const createRefetchEventManager = (): RefetchEventManager => {
     if (!running) settleThenResync(client, pending);
   };
 
-  return new RefetchEventManager({ defaultHandler: coalescingHandler });
+  const manager = new RefetchEventManager({
+    defaultHandler: coalescingHandler,
+  });
+  stopPendingResync.set(manager, () => {
+    clearTimeout(settleTimer);
+    takePending();
+  });
+  return manager;
 };
 
 /**
  * Called once at app start, not from `client.ts`: a source subscribes as it is
  * set, and importing the client must not subscribe to the store, the app
- * lifecycle and the socket.
+ * lifecycle and the socket. Returns the disconnect, which also drops a pending
+ * resync; a session end keeps resync connected.
  */
 export const connectResyncSources = (
   client: ApolloClient,
@@ -338,14 +355,27 @@ export const connectResyncSources = (
     onNavigation,
     scopeOnScreen: shown,
   }: { onNavigation?: NavigationSubscribe; scopeOnScreen?: ScopeOnScreen } = {},
-): void => {
+): (() => void) => {
   const manager = client.refetchEventManager;
-  if (!manager) return;
+  if (!manager) return () => {};
   scopeOnScreen = shown ?? (() => undefined);
-  manager.setEventSource('appForeground', appForeground);
-  manager.setEventSource('apiReachable', apiReachable);
-  manager.setEventSource('wsReconnected', wsReconnected);
-  manager.setEventSource('languageChanged', languageChanged(client));
-  manager.setEventSource('householdLeft', householdLeftSource);
-  manager.setEventSource('screenShown', screenShown(onNavigation));
+  const connected: RefetchSource[] = [];
+  const connect = <TSource extends RefetchSource>(
+    name: TSource,
+    source: RefetchEventManager.EventSource<RefetchEvents[TSource]>,
+  ) => {
+    manager.setEventSource(name, source);
+    connected.push(name);
+  };
+  connect('appForeground', appForeground);
+  connect('apiReachable', apiReachable);
+  connect('wsReconnected', wsReconnected);
+  connect('languageChanged', languageChanged(client));
+  connect('householdLeft', householdLeftSource);
+  connect('screenShown', screenShown(onNavigation));
+  return () => {
+    connected.forEach(name => manager.removeEventSource(name));
+    stopPendingResync.get(manager)?.();
+    scopeOnScreen = () => undefined;
+  };
 };

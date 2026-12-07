@@ -186,6 +186,7 @@ let requests: string[];
 let failing: Set<string>;
 let heldResponses: Array<() => void> | null;
 let client: ApolloClient;
+let disconnect: () => void;
 
 /** Keeps every request in flight until `release`. */
 const holdResponses = () => {
@@ -273,7 +274,7 @@ beforeEach(async () => {
     ]),
     refetchEventManager: createRefetchEventManager(),
   });
-  connectResyncSources(client);
+  disconnect = connectResyncSources(client);
   watch(ListQuery);
   watch(SearchQuery, { refetchOn: false });
   await elapse(0);
@@ -417,6 +418,40 @@ describe('resync', () => {
     idle.resolve();
     await pastTheWindow();
     expect(requests).toEqual(['ListForResync']);
+  });
+
+  describe('a disconnect', () => {
+    it('drops a resync waiting out its settle window', async () => {
+      triggers.appForeground();
+      disconnect();
+      await pastTheWindow();
+
+      expect(queueManager.whenIdle).not.toHaveBeenCalled();
+      expect(requests).toEqual([]);
+    });
+
+    it('drops a resync waiting on the queue', async () => {
+      const idle = deferred();
+      jest.mocked(queueManager.whenIdle).mockReturnValueOnce(idle.promise);
+      triggers.appForeground();
+      await pastTheWindow();
+
+      disconnect();
+      idle.resolve();
+      await pastTheWindow();
+
+      expect(feedEngine.catchUp).not.toHaveBeenCalled();
+      expect(requests).toEqual([]);
+    });
+
+    it('leaves later triggers unheard', async () => {
+      disconnect();
+      triggers.apiReachable();
+      await pastTheWindow();
+
+      expect(queueManager.whenIdle).not.toHaveBeenCalled();
+      expect(requests).toEqual([]);
+    });
   });
 
   it('does not resync for a switch to the language already in use', async () => {
