@@ -1,11 +1,4 @@
 jest.mock('#hooks/navigation/useAppNavigation');
-const mockAuthNav = {
-  navigateToLogin: jest.fn(),
-  navigateToForgotPassword: jest.fn(),
-};
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => mockAuthNav,
-}));
 // Whether a mail app opens is the device's to say.
 let mockMailAppOpens = false;
 const mockOpenMailApp = jest.fn(() => Promise.resolve(true));
@@ -15,32 +8,28 @@ jest.mock('#native/mailApp', () => ({
 }));
 
 import React from 'react';
-import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { toastService } from '#services/toastService';
 import { kitTestIDs } from '#components/testIDs';
-import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
   ResendVerificationEmailDocument,
   VerifyEmailDocument,
 } from '#operations/auth/auth.generated';
-import { recordMock, type RecordedMock } from '#/test-utils/apolloMockProvider';
-import { registerTestClient } from '#/test-utils/registeredClient';
-import { operationLog } from '#/test-utils/operationLog';
+import { AccountRowDocument } from '#entities/user/account.generated';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { authTestIDs } from '#features/auth/testIDs';
 import {
   CodeVerificationScreen,
   type VerificationContext,
 } from '../CodeVerificationScreen';
-
-const mockNav = jest
-  .requireMock('#hooks/navigation/useAppNavigation')
-  .useAppNavigation();
 
 const COOK = {
   id: 'u1',
@@ -50,48 +39,40 @@ const COOK = {
 };
 const CODE = '123456';
 
-const verified = () =>
-  recordMock(VerifyEmailDocument, {
-    data: {
+/**
+ * Verifies a code and resends one; a refused code's re-read of the account
+ * fails, so it cannot show the account verified.
+ */
+const answering = () =>
+  new EdgeServer()
+    .answers(VerifyEmailDocument, {
       verifyEmail: {
         __typename: 'VerifyEmailPayload',
         user: { __typename: 'User', id: COOK.id, emailVerified: true },
       },
-    },
-  });
-
-/** The server's ruling on a code: wrong, spent and expired read alike. */
-const refusedCode = () =>
-  recordMock(VerifyEmailDocument, {
-    data: {
-      verifyEmail: {
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        disposition: ErrorDisposition.Fail,
-        message: 'Invalid code',
-        issues: [{ path: 'code' }],
-      },
-    },
-  });
-
-const resent = () =>
-  recordMock(ResendVerificationEmailDocument, {
-    data: {
+    })
+    .answers(ResendVerificationEmailDocument, {
       resendVerificationEmail: {
         __typename: 'ResendVerificationEmailPayload',
         user: { __typename: 'User', id: COOK.id },
       },
+    })
+    .fails(AccountRowDocument, new Error('Network request failed'));
+
+/** The server's ruling on a code: wrong, spent and expired read alike. */
+const refusingCodes = () =>
+  answering().answers(VerifyEmailDocument, {
+    verifyEmail: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      disposition: 'FAIL',
+      message: 'Invalid code',
+      issues: [{ path: 'code' }],
     },
   });
 
-const unreachable = <TData, TVariables extends OperationVariables>(
-  document: TypedDocumentNode<TData, TVariables>,
-) => recordMock(document, { error: new Error('Network request failed') });
-
-let log = operationLog();
-
 interface Visit {
-  answers?: RecordedMock[];
+  server?: EdgeServer;
   email?: string;
   /** Who is signed in; sign-up has no one. */
   user?: typeof COOK | null;
@@ -100,21 +81,19 @@ interface Visit {
 async function openCodeEntry(
   context: VerificationContext,
   {
-    answers = [],
+    server = answering(),
     email,
     user = context === 'signup' ? null : COOK,
   }: Visit = {},
 ) {
   useStore.setState({ user, accessToken: user ? 'at' : null });
-  const client = registerTestClient(answers, [log.link]);
-  const view = render(
-    <ApolloProvider client={client}>
-      <CodeVerificationScreen context={context} email={email} />
-    </ApolloProvider>,
+  const view = renderOnDevice(
+    <CodeVerificationScreen context={context} email={email} />,
+    { link: server.link },
   );
   // The question whether a mail app opens is answered.
   await act(async () => undefined);
-  return view;
+  return { view, server };
 }
 
 const typeCode = (code = CODE) =>
@@ -123,20 +102,30 @@ const typeCode = (code = CODE) =>
     code,
   );
 
+/** Waits for the server's answer to `document`, and what it renders. */
+async function answered(
+  server: EdgeServer,
+  document: Parameters<EdgeServer['answered']>[0],
+) {
+  await server.answered(document);
+  await act(async () => undefined);
+}
+
 /** Presses the alert's button as the person would. */
-const answerAlert = (label: string) => {
+const answerAlert = async (label: string) => {
   const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
   const button = buttons?.find(each => each.text === label);
   if (!button) throw new Error(`the alert offers no "${label}"`);
-  act(() => {
+  await act(async () => {
     button.onPress?.();
   });
 };
 
+const navigation = jest.mocked(useAppNavigation)();
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
-  log = operationLog();
   mockMailAppOpens = false;
   useStore.getState().clearAuth();
   useStore.setState({ isOnline: true, apiReachable: true });
@@ -172,13 +161,12 @@ describe('the sign-in gate', () => {
   });
 
   it('verifies the code once all six digits are in, and lets the user through', async () => {
-    const verify = verified();
-    const view = await openCodeEntry('gate', { answers: [verify] });
+    const { view, server } = await openCodeEntry('gate');
 
     typeCode();
-    await log.landed(VerifyEmailDocument);
+    await answered(server, VerifyEmailDocument);
 
-    expect(verify.fired).toEqual([
+    expect(server.requestsFor(VerifyEmailDocument)).toEqual([
       { input: { code: CODE, email: COOK.email } },
     ]);
     expect(useStore.getState().user?.emailVerified).toBe(true);
@@ -187,10 +175,13 @@ describe('the sign-in gate', () => {
   });
 
   it('says a refused code under the field, and clears it for the next', async () => {
-    await openCodeEntry('gate', { answers: [refusedCode()] });
+    const { server } = await openCodeEntry('gate', {
+      server: refusingCodes(),
+    });
 
     typeCode();
-    await log.landed(VerifyEmailDocument);
+    await answered(server, VerifyEmailDocument);
+    await answered(server, AccountRowDocument);
 
     expect(screen.getByText(t('auth.codeInvalidOrExpired'))).toBeTruthy();
     expect(
@@ -200,12 +191,15 @@ describe('the sign-in gate', () => {
   });
 
   it('says a code that never reached the server failed, instead of doing nothing', async () => {
-    await openCodeEntry('gate', {
-      answers: [unreachable(VerifyEmailDocument)],
+    const { server } = await openCodeEntry('gate', {
+      server: answering().fails(
+        VerifyEmailDocument,
+        new Error('Network request failed'),
+      ),
     });
 
     typeCode();
-    await log.landed(VerifyEmailDocument);
+    await answered(server, VerifyEmailDocument);
 
     expect(toastService.error).toHaveBeenCalledWith(
       t('errors.codes.genericRetry'),
@@ -213,8 +207,7 @@ describe('the sign-in gate', () => {
   });
 
   it('asks for six digits before sending anything', async () => {
-    const verify = verified();
-    await openCodeEntry('gate', { answers: [verify] });
+    const { server } = await openCodeEntry('gate');
 
     typeCode('123');
     fireEvent.press(screen.getByText(t('labels.submit')));
@@ -222,31 +215,35 @@ describe('the sign-in gate', () => {
     await act(async () => undefined);
 
     expect(screen.getByText(t('auth.codeMustBeSixDigits'))).toBeTruthy();
-    expect(verify.fired).toHaveLength(0);
+    expect(server.requestsFor(VerifyEmailDocument)).toEqual([]);
   });
 
   it('resends to the signed-in address, then waits out a cooldown', async () => {
-    const resend = resent();
-    await openCodeEntry('gate', { answers: [resend] });
+    const { server } = await openCodeEntry('gate');
     const link = screen.getByTestId(authTestIDs.codeVerificationResendLink);
 
     fireEvent.press(link);
-    await log.landed(ResendVerificationEmailDocument);
+    await answered(server, ResendVerificationEmailDocument);
     fireEvent.press(link);
 
-    expect(resend.fired).toEqual([{ input: { email: COOK.email } }]);
+    expect(server.requestsFor(ResendVerificationEmailDocument)).toEqual([
+      { input: { email: COOK.email } },
+    ]);
     expect(link).toBeDisabled();
     expect(link).toHaveTextContent(/\(\d+s\)/);
     expect(toastService.error).not.toHaveBeenCalled();
   });
 
   it('says a resend that failed, the cooldown already running', async () => {
-    await openCodeEntry('gate', {
-      answers: [unreachable(ResendVerificationEmailDocument)],
+    const { server } = await openCodeEntry('gate', {
+      server: answering().fails(
+        ResendVerificationEmailDocument,
+        new Error('Network request failed'),
+      ),
     });
 
     fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationResendLink));
-    await log.landed(ResendVerificationEmailDocument);
+    await answered(server, ResendVerificationEmailDocument);
 
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
@@ -263,7 +260,7 @@ describe('the sign-in gate', () => {
       expect.anything(),
     );
     expect(logout).not.toHaveBeenCalled();
-    answerAlert(t('auth.exitVerificationConfirm'));
+    await answerAlert(t('auth.exitVerificationConfirm'));
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
@@ -280,21 +277,21 @@ describe('the sign-in gate', () => {
     expect(
       useStore.getState().getUserNavigationState(COOK.id)?.verificationSkipped,
     ).toBeFalsy();
-    answerAlert(t('auth.skipVerification'));
+    await answerAlert(t('auth.skipVerification'));
     expect(
       useStore.getState().getUserNavigationState(COOK.id)?.verificationSkipped,
     ).toBe(true);
   });
 
   it('draws nothing for a verified user or with no one signed in', async () => {
-    const verifiedView = await openCodeEntry('gate', {
+    const verified = await openCodeEntry('gate', {
       user: { ...COOK, emailVerified: true },
     });
-    expect(verifiedView.toJSON()).toBeNull();
-    verifiedView.unmount();
+    expect(verified.view.toJSON()).toBeNull();
+    verified.view.unmount();
 
     const signedOut = await openCodeEntry('gate', { user: null });
-    expect(signedOut.toJSON()).toBeNull();
+    expect(signedOut.view.toJSON()).toBeNull();
   });
 });
 
@@ -310,33 +307,33 @@ describe('opened from inside the app', () => {
 
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(logout).not.toHaveBeenCalled();
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
   it('says the address is verified and returns where the user was', async () => {
-    await openCodeEntry('inApp', { answers: [verified()] });
+    const { server } = await openCodeEntry('inApp');
 
     typeCode();
-    await log.landed(VerifyEmailDocument);
+    await answered(server, VerifyEmailDocument);
 
     expect(useStore.getState().user?.emailVerified).toBe(true);
     expect(toastService.success).toHaveBeenCalledWith(
       t('auth.emailVerifiedToast'),
     );
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
   it('resends to the signed-in address, never a stale one it was handed', async () => {
-    const resend = resent();
-    await openCodeEntry('inApp', {
-      answers: [resend],
+    const { server } = await openCodeEntry('inApp', {
       email: 'stale@example.com',
     });
 
     fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationResendLink));
-    await log.landed(ResendVerificationEmailDocument);
+    await answered(server, ResendVerificationEmailDocument);
 
-    expect(resend.fired).toEqual([{ input: { email: COOK.email } }]);
+    expect(server.requestsFor(ResendVerificationEmailDocument)).toEqual([
+      { input: { email: COOK.email } },
+    ]);
   });
 });
 
@@ -356,15 +353,14 @@ describe('rendered from sign-up, with no session', () => {
   });
 
   it('opens inside the first cooldown, so the first tap cannot resend', async () => {
-    const resend = resent();
-    await openCodeEntry('signup', { email: NEW_ADDRESS, answers: [resend] });
+    const { server } = await openCodeEntry('signup', { email: NEW_ADDRESS });
     const link = screen.getByTestId(authTestIDs.codeVerificationResendLink);
 
     fireEvent.press(link);
 
     expect(link).toBeDisabled();
     expect(link).toHaveTextContent(/\(\d+s\)/);
-    expect(resend.fired).toHaveLength(0);
+    expect(server.requestsFor(ResendVerificationEmailDocument)).toEqual([]);
   });
 
   it('leaves for sign in from the footer, its only way off', async () => {
@@ -372,27 +368,26 @@ describe('rendered from sign-up, with no session', () => {
 
     fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationSignInLink));
 
-    expect(mockAuthNav.navigateToLogin).toHaveBeenCalledTimes(1);
+    expect(navigation.toLogin).toHaveBeenCalledTimes(1);
   });
 
   // A deleted account comes back under its ORIGINAL password, so the one
   // typed at re-registration may not be the one that signs in.
   it('names the account password on the way to sign in, with reset one tap away', async () => {
-    const verify = verified();
-    await openCodeEntry('signup', { email: NEW_ADDRESS, answers: [verify] });
+    const { server } = await openCodeEntry('signup', { email: NEW_ADDRESS });
 
     typeCode();
-    await log.landed(VerifyEmailDocument);
+    await answered(server, VerifyEmailDocument);
 
-    expect(verify.fired).toEqual([
+    expect(server.requestsFor(VerifyEmailDocument)).toEqual([
       { input: { code: CODE, email: NEW_ADDRESS } },
     ]);
-    expect(mockAuthNav.navigateToLogin).toHaveBeenCalledTimes(1);
+    expect(navigation.toLogin).toHaveBeenCalledTimes(1);
     const [message, options] =
       jest.mocked(toastService.success).mock.lastCall ?? [];
     expect(message).toBe(t('auth.emailVerifiedToastSignIn'));
     expect(options?.action?.label).toBe(t('auth.forgotPassword'));
     options?.action?.onPress();
-    expect(mockAuthNav.navigateToForgotPassword).toHaveBeenCalledTimes(1);
+    expect(navigation.toForgotPassword).toHaveBeenCalledTimes(1);
   });
 });
