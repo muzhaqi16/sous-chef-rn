@@ -2,11 +2,11 @@ import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { rowFirst, useRecipeStandings } from '#entities/recipe/heldRecipes';
 import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
-import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
+import type { Recipe } from '#entities/recipe/domain/recipe';
 
 /** A planned meal's recipe as its card shows it. */
 export type PlannedRecipeCard = Pick<
-  RecipeRow,
+  Recipe,
   'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
 >;
 
@@ -16,7 +16,7 @@ const cardOf = ({
   imageUrl,
   servings,
   totalTimeMinutes,
-}: RecipeRow): PlannedRecipeCard => ({
+}: PlannedRecipeCard): PlannedRecipeCard => ({
   id,
   name,
   imageUrl,

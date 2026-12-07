@@ -5,18 +5,13 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import type { Money } from '#domain/money';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
 import { useStore } from '#store';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
 
-const dollars = (
-  amount: number,
-): NonNullable<MealPlanFigures['actualCost']> => ({
-  __typename: 'CurrencyAmount',
-  amount,
-  currencyCode: 'USD',
-});
+const dollars = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
 /** What the server computes over the plan, as the screen hands it down. */
 const figuresWith = (
@@ -26,7 +21,7 @@ const figuresWith = (
   nutritionGoalProgress: null,
   actualCost: null,
   generatedListIds: [],
-  usedPantryItemsOf: () => [],
+  drewFromPantry: () => false,
   state: 'ready',
   refetch: async () => {},
   ...overrides,

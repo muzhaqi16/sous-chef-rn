@@ -69,7 +69,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         selectedDate={calendar.selectedDate}
         dailyMeals={day.dailyMeals}
         isEmpty={day.isEmpty}
-        pantryUpdated={mealId => figures.usedPantryItemsOf(mealId).length > 0}
+        pantryUpdated={figures.drewFromPantry}
         onToggleCompleted={canEdit ? items.toggle : undefined}
         onItemPress={items.open}
         onDeleteItem={canEdit ? items.remove : undefined}
