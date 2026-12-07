@@ -307,7 +307,7 @@ through Apollo 4.2's `RefetchEventManager` (`src/apollo/refetchEvents.ts`):
 | `apiReachable`    | `isApiUnavailable` goes from true to false (link or breaker)                     |
 | `wsReconnected`   | `onWebSocketReconnected`                                                         |
 | `languageChanged` | The resolved language really changes                                             |
-| `householdLeft`   | The caller leaves a home or is removed from one (`forgetHome`, `src/domain`)     |
+| `householdLeft`   | The caller leaves a home or is removed from one (`forgetHome`, home `offline/`)  |
 | `screenShown`     | Each navigation after a switch or a resync, for what it left unasked             |
 
 Apollo's built-in `windowFocusSource` and `onlineSource` listen to browser

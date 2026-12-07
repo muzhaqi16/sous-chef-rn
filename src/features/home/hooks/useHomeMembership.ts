@@ -19,8 +19,8 @@ import {
 } from '#apollo/utils/settleMutation';
 import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
-import { forgetHome } from '#domain/forgetHome';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
+import { forgetHome } from '../offline/forgetHome';
 import { useUpdateMembership } from '../offline/membershipWrites';
 
 const removeFromInvites = createRemoveFromParentConnectionUpdater(

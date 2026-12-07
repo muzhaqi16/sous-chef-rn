@@ -268,11 +268,6 @@
       "count": 1
     }
   },
-  "src/domain/__tests__/forgetHome.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/domain/__tests__/invitationRefusal.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -291,19 +286,9 @@
       "count": 2
     }
   },
-  "src/domain/dropHome.ts": {
-    "sous-chef/domain-imports": {
-      "count": 5
-    }
-  },
   "src/domain/expiry.ts": {
     "sous-chef/domain-imports": {
       "count": 1
-    }
-  },
-  "src/domain/forgetHome.ts": {
-    "sous-chef/domain-imports": {
-      "count": 3
     }
   },
   "src/domain/growthEvents.ts": {

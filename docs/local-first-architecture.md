@@ -127,7 +127,7 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
 - **The viewer's own membership is the member row with their user id.** The default home is the
   account row's `defaultHomeId` (`useDefaultHomeId`).
 - **A location's count is counted from the pantry rows** (`useRowStorageLocations`).
-- **Eviction also runs `dropHome`** (`src/domain/dropHome.ts`): the selection moves to a home the
+- **Eviction also runs `dropHome`** (`src/features/home/offline/dropHome.ts`): the selection moves to a home the
   device still holds, with no announcement. `forgetHome` adds the announcement through
   `refetchEvents`, which imports the engine, so the feed can't use it.
 
