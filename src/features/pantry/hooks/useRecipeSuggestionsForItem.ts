@@ -3,19 +3,17 @@ import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { useCatalogReadOptions } from '#features/recipes/hooks/useCatalogReadOptions';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
-import {
-  CatalogRecipesForItemDocument,
-  type CatalogRecipesForItemQuery,
-} from './useRecipeSuggestionsForItem.generated';
+import type { CatalogRecipe } from '#features/recipes/domain/discovery';
+import { CatalogRecipesForItemDocument } from './useRecipeSuggestionsForItem.generated';
 
 const SUGGESTION_COUNT = 5;
 const SUGGESTIONS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type ItemRecipeSuggestion =
-  CatalogRecipesForItemQuery['catalogRecipesByIngredients']['matches'][number]['recipe'];
+/** A catalog recipe that uses the item; how many liked it is not asked. */
+export type ItemRecipeSuggestion = Omit<CatalogRecipe, 'likes'>;
 
 export interface UseRecipeSuggestionsForItemResult {
-  suggestedRecipes: ItemRecipeSuggestion[];
+  suggestedRecipes: readonly ItemRecipeSuggestion[];
   loadingRecipes: boolean;
   recipesState: DataState;
   retryRecipes: () => void;
@@ -51,7 +49,7 @@ export function useRecipeSuggestionsForItem(
     undefined,
     ingredients.join('\n'),
   );
-  const suggestedRecipes = (
+  const suggestedRecipes: readonly ItemRecipeSuggestion[] = (
     held?.catalogRecipesByIngredients.matches ?? []
   ).map(match => match.recipe);
   const recipesState = useDataState({
