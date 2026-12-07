@@ -834,11 +834,6 @@
       "count": 3
     }
   },
-  "src/features/home/screens/__tests__/HomeDetailScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/home/screens/__tests__/HomeManagement.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 7
