@@ -5,8 +5,11 @@ import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
-import { useAppStore } from '#store/useAppStore';
-import { useShallow } from 'zustand/shallow';
+import { usePantrySort } from '#store/useAppStore';
+import {
+  setPantrySortDirection,
+  setPantrySortOption,
+} from '#store/preferenceAccessors';
 import {
   type LocationFilter,
   filterByLocation,
@@ -38,20 +41,8 @@ export function usePantryScreen() {
     isReady,
   } = useCurrentPantry();
 
-  // 3. Zustand store — consolidated selector
-  const {
-    pantrySortOption,
-    pantrySortDirection,
-    setPantrySortOption,
-    setPantrySortDirection,
-  } = useAppStore(
-    useShallow(s => ({
-      pantrySortOption: s.pantrySortOption,
-      pantrySortDirection: s.pantrySortDirection,
-      setPantrySortOption: s.setPantrySortOption,
-      setPantrySortDirection: s.setPantrySortDirection,
-    })),
-  );
+  // 3. The pantry's sort, kept on the device
+  const { pantrySortOption, pantrySortDirection } = usePantrySort();
 
   // 4. Location filter + pantry read + search, all over the stacks held
   const [locationFilter, setLocationFilter] = useState<LocationFilter>('all');

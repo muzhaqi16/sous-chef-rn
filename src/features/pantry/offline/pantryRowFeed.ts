@@ -7,7 +7,7 @@ import {
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { selectedPantryId } from '#store/accessors';
 import type { RowStore } from '#replica/rowStore';
 import type { RowKey } from '#replica/rowWrites';
 import {
@@ -39,7 +39,7 @@ const PANTRY_ROWS: RowFeedSpec = {
   changes: PantryReplicaChangesDocument,
   snapshot: PantryReplicaSnapshotDocument,
   rowsOf: rowsOfPantry,
-  isOnScreen: id => useStore.getState().selectedPantryId === id,
+  isOnScreen: id => selectedPantryId() === id,
 };
 
 /** The pantry feed, which only the replica holds. */

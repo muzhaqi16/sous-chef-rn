@@ -13,6 +13,10 @@ import {
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import {
+  PantrySortDirection,
+  PantrySortOption,
+} from '#store/slices/preferenceTypes';
+import {
   TabBarActionsProvider,
   useTabBarSetters,
   useTabBarState,
@@ -158,6 +162,8 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
     pendingPantryScrollToTop: false,
+    pantrySortOption: PantrySortOption.RECENT,
+    pantrySortDirection: PantrySortDirection.DESC,
   });
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
@@ -284,6 +290,35 @@ describe('the list', () => {
     renderPantryTab({ pantries: [{ ...kitchen, items: [] }], role: 'GUEST' });
 
     expect(screen.queryByText(t('labels.addItems'))).toBeNull();
+  });
+
+  it('orders the stacks by the sort kept on the device', async () => {
+    useStore.setState({
+      pantrySortOption: PantrySortOption.NAME,
+      pantrySortDirection: PantrySortDirection.ASC,
+    });
+    renderPantryTab();
+
+    const names = screen
+      .getAllByText(/^(Rice|Beans)$/)
+      .map(node => node.props.children);
+    expect(names).toEqual(['Beans', 'Rice']);
+  });
+
+  it('keeps a sort picked on the screen for the next visit', async () => {
+    renderPantryTab();
+    fireEvent.press(screen.getByTestId(pantryTestIDs.sortButton));
+    fireEvent.press(
+      screen.getByTestId(pantryTestIDs.sortOption(PantrySortOption.NAME)),
+    );
+    screen.unmount();
+
+    renderPantryTab();
+
+    const names = screen
+      .getAllByText(/^(Rice|Beans)$/)
+      .map(node => node.props.children);
+    expect(names).toEqual(['Beans', 'Rice']);
   });
 
   it('narrows the held stacks to a search as it is typed', async () => {

@@ -113,6 +113,11 @@ const selectShoppingListState = (state: RootState) => ({
   setSelectedShoppingListId: state.setSelectedShoppingListId,
 });
 
+const selectPantrySort = (state: RootState) => ({
+  pantrySortOption: state.pantrySortOption,
+  pantrySortDirection: state.pantrySortDirection,
+});
+
 const selectHomeState = (state: RootState) => ({
   selectedHomeId: state.selectedHomeId,
   setSelectedHomeId: state.setSelectedHomeId,
@@ -219,6 +224,8 @@ export const usePantryState = () => useAppStore(useShallow(selectPantryState));
 export const useShoppingListState = () =>
   useAppStore(useShallow(selectShoppingListState));
 export const useHomeState = () => useAppStore(useShallow(selectHomeState));
+/** How the pantry's rows are ordered. */
+export const usePantrySort = () => useAppStore(useShallow(selectPantrySort));
 export const usePreferences = () => useAppStore(useShallow(selectPreferences));
 export const useNavigationUtils = () =>
   useAppStore(useShallow(selectNavigationUtils));

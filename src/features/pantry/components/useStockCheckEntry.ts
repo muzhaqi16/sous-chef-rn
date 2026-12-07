@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useToday } from '#hooks/app/useToday';
 import { useStockCheck } from '../hooks/useStockCheck';
-import { useStockCheckEntryStore } from '../store/stockCheckEntryStore';
+import {
+  usePutStockCheckAway,
+  useStockCheckPutAwayOn,
+} from '../store/stockCheckEntryStore';
 
 /**
  * The pantry's way into a stock check: how many stacks the server holds worth
@@ -15,8 +18,8 @@ import { useStockCheckEntryStore } from '../store/stockCheckEntryStore';
 export function useStockCheckEntry() {
   const enabled = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
-  const putAwayOn = useStockCheckEntryStore(state => state.putAwayOn);
-  const putAwayFor = useStockCheckEntryStore(state => state.putAwayFor);
+  const putAwayOn = useStockCheckPutAwayOn();
+  const putAwayFor = usePutStockCheckAway();
   const offered = enabled && putAwayOn !== today;
   const { rows } = useStockCheck(offered);
   const [open, setOpen] = useState(false);

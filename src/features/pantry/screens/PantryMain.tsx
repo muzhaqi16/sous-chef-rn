@@ -31,8 +31,12 @@ import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
-import { useStore } from '#store';
-import { useAppStore, useIsApiUnavailable } from '#store/useAppStore';
+import { takePantryScrollToTop } from '#store/accessors';
+import {
+  useAppStore,
+  useIsApiUnavailable,
+  useSetSelectedHomeId,
+} from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -98,11 +102,12 @@ const PantryMainInner: React.FC = () => {
   const route = useRoute();
   const deepLinkedHomeId = (route.params as { homeId?: string } | undefined)
     ?.homeId;
+  const setSelectedHomeId = useSetSelectedHomeId();
   useEffect(() => {
     if (deepLinkedHomeId) {
-      useStore.getState().setSelectedHomeId(deepLinkedHomeId);
+      setSelectedHomeId(deepLinkedHomeId);
     }
-  }, [deepLinkedHomeId]);
+  }, [deepLinkedHomeId, setSelectedHomeId]);
 
   const {
     scrollBeginDragHandler,
@@ -144,10 +149,8 @@ const PantryMainInner: React.FC = () => {
     isScrolledDown.set(false);
     isUserDragging.set(false);
     scrollTabBarHidden.set(false);
-    const store = useStore.getState();
-    if (store.pendingPantryScrollToTop) {
+    if (takePantryScrollToTop()) {
       pantryContentRef.current?.scrollToTop();
-      store.setPendingPantryScrollToTop(false);
     }
     return () => {
       setIsPantryFocused(false);

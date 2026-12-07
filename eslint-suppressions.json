@@ -264,34 +264,14 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/useStockCheckEntry.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/usePendingUses.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/pantry/offline/pantryRowFeed.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/pantry/screens/PantryMain.tsx": {
     "sous-chef/store-access": {
-      "count": 5
+      "count": 2
     }
   },
   "src/features/pantry/screens/__tests__/PantryMain.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/pantry/screens/usePantryScreen.ts": {
-    "sous-chef/store-access": {
-      "count": 3
     }
   },
   "src/features/profile/hooks/useAccountCurrencySync.ts": {
