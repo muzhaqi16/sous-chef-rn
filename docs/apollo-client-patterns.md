@@ -842,5 +842,5 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.
 - **Cache updaters** (online-only data): `src/apollo/utils/cacheUpdaters.ts`.
-- **Subscriptions**: `src/hooks/subscriptions/` (`useChangeFeed`, `useSubscriptionTransportRecovery`).
+- **Subscriptions**: `src/hooks/apollo/` (`useChangeFeed`, `useSubscriptionTransportRecovery`).
 - **Error handling**: `src/apollo/utils/settleMutation.ts` (it also reports a failed write, quiet for a network failure during a known outage), `src/services/errorService.ts`, `src/utils/errors/versionConflict.ts`.

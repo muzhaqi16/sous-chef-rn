@@ -1640,16 +1640,6 @@
       "count": 6
     }
   },
-  "src/hooks/subscriptions/__tests__/useChangeFeed.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
-  "src/hooks/subscriptions/__tests__/useSubscriptionTransportRecovery.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/hooks/ui/__tests__/useOfflineStatus.test.ts": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1

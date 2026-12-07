@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useChangeFeed } from '#hooks/subscriptions/useChangeFeed';
+import { useChangeFeed } from '#hooks/apollo/useChangeFeed';
 import { useDeviceTimezoneSync } from '#features/notifications/hooks/useDeviceTimezoneSync';
 import { useMarkPushOpenedRead } from '#features/notifications/hooks/useMarkPushOpenedRead';
 import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurrencySync';
