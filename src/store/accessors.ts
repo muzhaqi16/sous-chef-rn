@@ -1,4 +1,5 @@
 import type { MirroredSettings } from '#domain/serverSettings';
+import type { AppearanceSettings } from '#platform/ports';
 import { useStore } from './index';
 
 // The store OUTSIDE React, by name. Read while rendering, one never re-renders
@@ -105,4 +106,15 @@ export const recordCurrencyDecimals = (
   decimals: Record<string, number>,
 ): void => {
   useStore.getState().setCurrencyDecimals(decimals);
+};
+
+/** The appearance the person chose, as the device holds it now. */
+export const storedAppearance = (): AppearanceSettings => {
+  const state = useStore.getState();
+  return {
+    primaryColorOverride: state.primaryColorOverride,
+    densityPreference: state.densityPreference,
+    fontScalePreference: state.fontScalePreference,
+    highContrast: state.highContrast,
+  };
 };

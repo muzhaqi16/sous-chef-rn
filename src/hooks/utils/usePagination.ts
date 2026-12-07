@@ -6,8 +6,7 @@ import { logger } from '#utils/environment';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { fetchPage, type PagedQuery } from '#hooks/utils/fetchPage';
 import type { PaginationState } from '#hooks/utils/types';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
  * Configuration for pagination from normalized data
@@ -41,8 +40,6 @@ export interface UsePaginationReturn extends PaginationState {
   /** Whether the last loadMore call failed; offline is not a failure. */
   loadMoreError: boolean;
 }
-
-const offlineNow = () => isApiUnavailable(useStore.getState());
 
 /**
  * Cursor pagination for any Apollo connection query exposing `pageInfo`. Only
@@ -116,7 +113,7 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
       return;
     }
 
-    if (offlineNow()) {
+    if (isApiUnavailable()) {
       pageOwed.current = true;
       return;
     }
@@ -140,7 +137,7 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
 
     // The connection went while the page was out: the same wait as above, and
     // no page landed for the re-entry guard to hold back behind.
-    const failed = !result && !offlineNow();
+    const failed = !result && !isApiUnavailable();
     if (!result && !failed) {
       pageOwed.current = true;
       isFetchingMoreRef.current = false;

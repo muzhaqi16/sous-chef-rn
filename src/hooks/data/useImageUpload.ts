@@ -21,8 +21,7 @@ import {
   MAX_PROFILE_SIZE,
   type ImageValidationError,
 } from '#utils/imageValidation';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
@@ -241,8 +240,7 @@ export const useImageUpload = () => {
       options;
 
     // Check if online before attempting upload
-    const state = useStore.getState();
-    if (isApiUnavailable(state)) {
+    if (isApiUnavailable()) {
       // UserFacingUploadError, not a bare Error: being offline is fatal for a
       // whole batch, and the batch runner recognises this type as "stop now".
       // Every remaining photo would take this same branch and alert again.

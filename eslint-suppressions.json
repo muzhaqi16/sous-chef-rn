@@ -19,11 +19,6 @@
       "count": 2
     }
   },
-  "src/features/auth/screens/ResetPasswordScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/barcode/components/SuggestEditForm.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -493,19 +488,9 @@
       "count": 1
     }
   },
-  "src/hooks/apollo/useApolloErrorLogger.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/hooks/app/__tests__/useAppStateLifecycle.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/hooks/app/useAppStateLifecycle.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/hooks/data/useDataPreloading.ts": {
@@ -513,19 +498,9 @@
       "count": 9
     }
   },
-  "src/hooks/data/useImageUpload.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/hooks/deepLink/useDeepLinkRouter.ts": {
     "sous-chef/store-access": {
       "count": 6
-    }
-  },
-  "src/hooks/deepLink/useJoinLinkAuthGate.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/hooks/navigation/useTabBarAddMenu.ts": {
@@ -536,16 +511,6 @@
   "src/hooks/settings/useFeatureHint.ts": {
     "sous-chef/store-access": {
       "count": 10
-    }
-  },
-  "src/hooks/ui/useAppearance.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/utils/usePagination.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   }
 }

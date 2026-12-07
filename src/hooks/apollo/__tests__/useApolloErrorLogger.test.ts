@@ -1,14 +1,5 @@
 'use no memo';
 
-// The dev console-warn branch suppresses the per-component network-error wall
-// once the API is known-unavailable — default to "available".
-jest.mock('#store', () => ({
-  storeApi: { getState: jest.fn(() => ({})) },
-}));
-jest.mock('#store/slices/networkSlice', () => ({
-  isApiUnavailable: jest.fn(() => false),
-}));
-
 import { renderHook } from '@testing-library/react-native';
 import { ApolloClient, ApolloLink, InMemoryCache, gql } from '@apollo/client';
 import { InvariantError } from '@apollo/client/utilities/invariant';
@@ -16,14 +7,12 @@ import { Observable } from 'rxjs';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { useApolloErrorLogger } from '../useApolloErrorLogger';
 import { Telemetry } from '#services/telemetry';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { recordApiReachability } from '#store/networkAccessors';
 import { logger } from '#utils/environment';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 
 const OPERATION = operationNameOf(GetPantryItemDocument);
-
-const mockedIsApiUnavailable = isApiUnavailable as jest.Mock;
 
 describe('useApolloErrorLogger', () => {
   // The hook logs through `logger`, which is auto-mocked for every test, so the
@@ -34,7 +23,7 @@ describe('useApolloErrorLogger', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockedIsApiUnavailable.mockReturnValue(false);
+    recordApiReachability(true);
   });
 
   afterEach(() => {});
@@ -98,7 +87,7 @@ describe('useApolloErrorLogger', () => {
   });
 
   it('suppresses the dev query-error log once the API is unavailable, but still reports telemetry', () => {
-    mockedIsApiUnavailable.mockReturnValue(true);
+    recordApiReachability(false);
     const error = { message: 'Network request failed' };
     renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
@@ -114,7 +103,7 @@ describe('useApolloErrorLogger', () => {
   });
 
   it('still logs an invariant in dev even when the API is unavailable', () => {
-    mockedIsApiUnavailable.mockReturnValue(true);
+    recordApiReachability(false);
     const error = new InvariantError('Cannot automatically merge arrays');
     renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 

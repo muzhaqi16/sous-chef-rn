@@ -312,3 +312,7 @@ export const useHasSessionAccessToken = () =>
 /** The token requests carry, each rotation included; null when none is held. */
 export const useSessionAccessToken = () =>
   useAppStore(state => state.accessToken);
+
+/** Holds a join link a signed-out visitor opened, for after sign-in. */
+export const useSetPendingDeepLinkAction = () =>
+  useAppStore(state => state.setPendingDeepLinkAction);
