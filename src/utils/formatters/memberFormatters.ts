@@ -2,7 +2,7 @@ import type { ListCollaborator } from '#entities/shoppingList/domain/collaborato
 import type {
   MembershipRole,
   MembershipStatus,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/home/domain/home';
 import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#utils/firstNonBlank';
 

@@ -23,6 +23,9 @@ export const MEMBERSHIP_ROLES: readonly MembershipRole[] = [
   'GUEST',
 ];
 
+/** Whether a membership is in force, or how it ended. */
+export type MembershipStatus = 'ACTIVE' | 'LEFT' | 'REMOVED' | 'SUSPENDED';
+
 /** What a membership grants in the home beyond its role. */
 export type MemberPermission =
   | 'canViewPantry'

@@ -1,7 +1,3 @@
-import {
-  MembershipRole,
-  MembershipStatus,
-} from '#graphql/generated/schemaTypes';
 import type { CollaboratorDisplayShape, Member } from '../memberFormatters';
 import {
   getCollaboratorDisplayName,
@@ -13,8 +9,8 @@ import { t } from '#i18n';
 function makeMember(overrides: Partial<Member> = {}): Member {
   return {
     id: 'm1',
-    role: MembershipRole.Member,
-    status: MembershipStatus.Active,
+    role: 'MEMBER',
+    status: 'ACTIVE',
     ...overrides,
   };
 }
