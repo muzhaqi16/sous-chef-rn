@@ -1,8 +1,9 @@
 import { Telemetry } from '#services/telemetry';
 import DeviceInfo from 'react-native-device-info';
-import type { MemorySnapshot, MemoryWarning } from './types';
+import type { MemorySnapshot } from '#store/slices/performanceSlice';
+import type { MemoryWarning } from './types';
 import { MemoryWarningLevel, DEFAULT_PERFORMANCE_CONFIG } from './types';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import { recordMemorySnapshot } from '#store/performanceAccessors';
 import { logger } from '#utils/environment';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
@@ -86,7 +87,7 @@ class MemoryMonitorService {
     }
 
     // Record snapshot in performance store for dashboard (isolated from main store)
-    usePerformanceStore.getState().addMemorySnapshot(snapshot);
+    recordMemorySnapshot(snapshot);
 
     // Report metrics
     Telemetry.gauge('app_memory_used_bytes', snapshot.usedBytes, {

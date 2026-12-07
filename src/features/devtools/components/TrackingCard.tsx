@@ -2,7 +2,10 @@ import React from 'react';
 import { useTranslation } from '#i18n';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { SettingsSection } from '#components/organisms/SettingsSection';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import {
+  usePerformanceTracking,
+  usePerformanceTrackingSwitches,
+} from '#store/performanceStore';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
 
 /**
@@ -11,16 +14,14 @@ import { MemoryMonitor } from '#services/performance/MemoryMonitor';
  */
 export const TrackingCard: React.FC = () => {
   const { t } = useTranslation();
-  const isEnabled = usePerformanceStore(state => state.isEnabled);
-  const trackRenders = usePerformanceStore(state => state.trackRenders);
-  const trackMemory = usePerformanceStore(state => state.trackMemory);
-  const trackScreens = usePerformanceStore(state => state.trackScreens);
-  const setPerformanceEnabled = usePerformanceStore(
-    state => state.setPerformanceEnabled,
-  );
-  const setTrackRenders = usePerformanceStore(state => state.setTrackRenders);
-  const setTrackMemory = usePerformanceStore(state => state.setTrackMemory);
-  const setTrackScreens = usePerformanceStore(state => state.setTrackScreens);
+  const { isEnabled, trackRenders, trackMemory, trackScreens } =
+    usePerformanceTracking();
+  const {
+    setPerformanceEnabled,
+    setTrackRenders,
+    setTrackMemory,
+    setTrackScreens,
+  } = usePerformanceTrackingSwitches();
 
   const handleTrackMemoryChange = (enabled: boolean) => {
     setTrackMemory(enabled);

@@ -6,7 +6,7 @@ import {
 } from '../useCommitTracking';
 import { Telemetry } from '#services/telemetry';
 
-jest.mock('#services/performance/performanceStore', () => ({
+jest.mock('#store/performanceStore', () => ({
   usePerformanceStore: {
     getState: jest.fn(() => ({
       recordComponentRender: jest.fn(),

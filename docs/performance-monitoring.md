@@ -178,7 +178,7 @@ src/
 
 ## Implementation Details
 
-### Types (`src/services/performance/types.ts`)
+### Types (`src/store/slices/performanceSlice.ts`)
 
 ```typescript
 interface RenderMetrics {
@@ -308,26 +308,18 @@ export const ImageHeavyComponent: React.FC = () => {
 ### 4. Access Performance Data
 
 ```typescript
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import { usePerformanceMetrics } from '#store/performanceStore';
 
 const MyComponent = () => {
-  const getSlowestComponents = usePerformanceStore(
-    state => state.getSlowestComponents,
-  );
-  const getSlowestScreens = usePerformanceStore(
-    state => state.getSlowestScreens,
-  );
-  const getRecentMemorySnapshots = usePerformanceStore(
-    state => state.getRecentMemorySnapshots,
-  );
-
-  const slowComponents = getSlowestComponents(10);
-  const slowScreens = getSlowestScreens(10);
-  const memorySnapshots = getRecentMemorySnapshots(20);
+  const { componentMetrics, screenMetrics, memorySnapshots } =
+    usePerformanceMetrics();
 
   // Use the data...
 };
 ```
+
+Outside React, `#store/performanceAccessors` records a render, a screen
+transition or a memory snapshot.
 
 ## Integration Points
 

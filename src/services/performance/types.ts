@@ -1,30 +1,4 @@
-export interface RenderMetrics {
-  componentName: string;
-  renderCount: number;
-  lastRenderTime: number; // ms
-  avgRenderTime: number; // ms
-  maxRenderTime: number; // ms
-  totalRenderTime: number; // ms, sum of all renders
-  lastRenderTimestamp: number;
-}
-
-export interface ScreenMetrics {
-  screenName: string;
-  transitionCount: number;
-  lastInteractiveTime: number; // ms
-  avgInteractiveTime: number; // ms
-  maxInteractiveTime: number; // ms
-  totalInteractiveTime: number; // ms, sum used for the average
-  lastTransitionTimestamp: number;
-}
-
-export interface MemorySnapshot {
-  timestamp: number;
-  usedBytes: number;
-  limitBytes?: number;
-  usagePercent: number; // 0-100
-  context?: string;
-}
+import { PERFORMANCE_TRACKING } from '#store/slices/performanceSlice';
 
 export interface PerformanceConfig {
   enabled: boolean;
@@ -104,10 +78,7 @@ export interface BlankRiskAssessment {
 }
 
 export const DEFAULT_PERFORMANCE_CONFIG: PerformanceConfig = {
-  enabled: true, // on everywhere; the telemetry pipeline handles routing
-  trackRenders: true,
-  trackMemory: false, // RN memory APIs are unreliable
-  trackScreens: true,
+  ...PERFORMANCE_TRACKING,
   // Commit-gap emission runs on the commit path of the busiest components.
   sampleRate: __DEV__ ? 1.0 : 0.2,
   // Per-cell FlashList instrumentation costs ~30-60 ms of a ~320 ms first-layout

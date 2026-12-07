@@ -14,7 +14,7 @@ jest.mock('#services/performance/types', () => ({
 }));
 
 const mockRecordScreenTransition = jest.fn();
-jest.mock('#services/performance/performanceStore', () => ({
+jest.mock('#store/performanceStore', () => ({
   usePerformanceStore: {
     getState: jest.fn(() => ({
       recordScreenTransition: mockRecordScreenTransition,

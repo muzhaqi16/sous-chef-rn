@@ -1,10 +1,40 @@
 import type { StateCreator } from 'zustand';
-import type {
-  RenderMetrics,
-  ScreenMetrics,
-  MemorySnapshot,
-} from '#services/performance/types';
-import { DEFAULT_PERFORMANCE_CONFIG } from '#services/performance/types';
+
+export interface RenderMetrics {
+  componentName: string;
+  renderCount: number;
+  lastRenderTime: number; // ms
+  avgRenderTime: number; // ms
+  maxRenderTime: number; // ms
+  totalRenderTime: number; // ms, sum of all renders
+  lastRenderTimestamp: number;
+}
+
+export interface ScreenMetrics {
+  screenName: string;
+  transitionCount: number;
+  lastInteractiveTime: number; // ms
+  avgInteractiveTime: number; // ms
+  maxInteractiveTime: number; // ms
+  totalInteractiveTime: number; // ms, sum used for the average
+  lastTransitionTimestamp: number;
+}
+
+export interface MemorySnapshot {
+  timestamp: number;
+  usedBytes: number;
+  limitBytes?: number;
+  usagePercent: number; // 0-100
+  context?: string;
+}
+
+/** What is tracked until the devtools switches change it. */
+export const PERFORMANCE_TRACKING = {
+  enabled: true, // on everywhere; the telemetry pipeline handles routing
+  trackRenders: true,
+  trackMemory: false, // RN memory APIs are unreliable
+  trackScreens: true,
+};
 
 export interface PerformanceState {
   // Configuration
@@ -42,10 +72,10 @@ export interface PerformanceState {
 }
 
 export const initialPerformanceState = {
-  isEnabled: DEFAULT_PERFORMANCE_CONFIG.enabled,
-  trackRenders: DEFAULT_PERFORMANCE_CONFIG.trackRenders,
-  trackMemory: DEFAULT_PERFORMANCE_CONFIG.trackMemory,
-  trackScreens: DEFAULT_PERFORMANCE_CONFIG.trackScreens,
+  isEnabled: PERFORMANCE_TRACKING.enabled,
+  trackRenders: PERFORMANCE_TRACKING.trackRenders,
+  trackMemory: PERFORMANCE_TRACKING.trackMemory,
+  trackScreens: PERFORMANCE_TRACKING.trackScreens,
   componentMetrics: new Map<string, RenderMetrics>(),
   screenMetrics: new Map<string, ScreenMetrics>(),
   memorySnapshots: [] as MemorySnapshot[],

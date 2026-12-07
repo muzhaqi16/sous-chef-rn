@@ -1029,16 +1029,6 @@
       "count": 5
     }
   },
-  "src/hooks/performance/useCommitTracking.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/hooks/performance/useScreenTransition.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
   "src/hooks/settings/useFeatureHint.ts": {
     "sous-chef/store-access": {
       "count": 10
@@ -1107,21 +1097,6 @@
   "src/services/haptic/HapticService.ts": {
     "sous-chef/store-access": {
       "count": 4
-    }
-  },
-  "src/services/performance/MemoryMonitor.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/services/performance/performanceSlice.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/services/performance/performanceStore.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/services/push/nativePushMessaging.ts": {
