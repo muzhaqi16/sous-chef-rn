@@ -1612,35 +1612,9 @@
       "count": 1
     }
   },
-  "src/features/notifications/components/InvitationAcceptanceModal.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/notifications/components/NotificationActionHandler.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/notifications/components/NotificationFilters.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/components/NotificationItem.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/components/UrgentNotificationsBanner.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/notifications/components/__tests__/InvitationAcceptanceModal.test.tsx": {
@@ -1670,19 +1644,6 @@
   "src/features/notifications/components/__tests__/useDrawArrivalsWhileAway.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/notifications/components/notificationIcon.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/components/useDrawArrivalsWhileAway.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/notifications/hooks/__tests__/useDeviceTimezoneSync.test.ts": {
@@ -1742,30 +1703,9 @@
       "count": 1
     }
   },
-  "src/features/notifications/hooks/useInvitationActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/notifications/hooks/useMarkPushOpenedRead.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/notifications/hooks/useNotificationDetail.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 6
-    }
-  },
-  "src/features/notifications/hooks/useNotificationHistory.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 7
     }
   },
   "src/features/notifications/hooks/useNotificationSettings.ts": {
@@ -1773,19 +1713,9 @@
       "count": 3
     }
   },
-  "src/features/notifications/hooks/useNotificationSync.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/notifications/hooks/useUnreadNotificationCount.ts": {
     "sous-chef/view-model-imports": {
       "count": 7
-    }
-  },
-  "src/features/notifications/screens/NotificationListScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/notifications/screens/NotificationSettingsScreen.tsx": {
@@ -1831,42 +1761,7 @@
       "count": 1
     }
   },
-  "src/features/notifications/types.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
-    }
-  },
-  "src/features/notifications/utils/__tests__/toDisplayNotification.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/utils/notificationGrouping.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/utils/notificationHelpers.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
-    }
-  },
   "src/features/notifications/utils/notificationSettingsConfig.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/utils/toDisplayNotification.ts": {
-    "sous-chef/support-imports": {
-      "count": 3
-    }
-  },
-  "src/features/notifications/utils/typeIsEnabled.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/utils/unreadStatuses.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

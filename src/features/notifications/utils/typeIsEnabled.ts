@@ -1,4 +1,4 @@
-import { NotificationType } from '#graphql/generated/schemaTypes';
+import type { NotificationType } from '#features/notifications/domain/notification';
 import type { NotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 
 /**
@@ -10,45 +10,45 @@ export function typeIsEnabled(
   settings: NotificationSettings,
 ): boolean {
   switch (type) {
-    case NotificationType.NewItemAdded:
-    case NotificationType.ItemUpdated:
-    case NotificationType.ItemDeleted:
+    case 'NEW_ITEM_ADDED':
+    case 'ITEM_UPDATED':
+    case 'ITEM_DELETED':
       return settings.pantryChanges;
-    case NotificationType.LowStock:
-    case NotificationType.RunningLow:
+    case 'LOW_STOCK':
+    case 'RUNNING_LOW':
       return settings.lowStockAlerts;
-    case NotificationType.ExpiryReminder:
+    case 'EXPIRY_REMINDER':
       return settings.expirationNotifications;
-    case NotificationType.ListUpdated:
+    case 'LIST_UPDATED':
       return settings.shoppingListUpdates;
-    case NotificationType.SharedListChanged:
+    case 'SHARED_LIST_CHANGED':
       return settings.sharedListUpdates;
-    case NotificationType.MealPlanReminder:
+    case 'MEAL_PLAN_REMINDER':
       return settings.mealPlanReminders;
-    case NotificationType.CookingReminder:
+    case 'COOKING_REMINDER':
       return settings.cookingReminders;
-    case NotificationType.RecipeRecommendations:
+    case 'RECIPE_RECOMMENDATIONS':
       return settings.recipeRecommendations;
-    case NotificationType.WeeklyDigest:
+    case 'WEEKLY_DIGEST':
       return settings.weeklyDigest;
-    case NotificationType.MonthlyReport:
+    case 'MONTHLY_REPORT':
       return settings.monthlyReport;
-    case NotificationType.CollaborationInvite:
-    case NotificationType.CollaborationAccepted:
-    case NotificationType.CollaborationDeclined:
-    case NotificationType.CollaboratorRemoved:
-    case NotificationType.CollaboratorRoleChanged:
-    case NotificationType.CollaboratorPermissionsUpdated:
+    case 'COLLABORATION_INVITE':
+    case 'COLLABORATION_ACCEPTED':
+    case 'COLLABORATION_DECLINED':
+    case 'COLLABORATOR_REMOVED':
+    case 'COLLABORATOR_ROLE_CHANGED':
+    case 'COLLABORATOR_PERMISSIONS_UPDATED':
       return settings.collaborationInvites;
-    case NotificationType.MembershipInvite:
-    case NotificationType.HomeInvitation:
-    case NotificationType.HomeJoined:
+    case 'MEMBERSHIP_INVITE':
+    case 'HOME_INVITATION':
+    case 'HOME_JOINED':
       return settings.homeInvites;
     // Sent whatever the toggles say: a list's reminder date, an account warning.
-    case NotificationType.ListReminder:
-    case NotificationType.AccountWarning:
-    case NotificationType.RecipeCooked:
-    case NotificationType.RecipeSaved:
+    case 'LIST_REMINDER':
+    case 'ACCOUNT_WARNING':
+    case 'RECIPE_COOKED':
+    case 'RECIPE_SAVED':
       return true;
   }
 }

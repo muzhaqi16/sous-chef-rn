@@ -1,10 +1,10 @@
 import { unknownMember } from '#utils/closedEnum';
-import {
-  CollaboratorRole,
-  NotificationType,
-} from '#graphql/generated/schemaTypes';
 import { isDateKey, safeParseDate } from '#utils/dateUtils';
-import type { NotificationCopyData } from '#features/notifications/types';
+import type {
+  CollaboratorRole,
+  NotificationCopyData,
+  NotificationType,
+} from '#features/notifications/domain/notification';
 import type { Translate } from '#i18n/types';
 import {
   daysUntilExpiry as daysUntilExpiryOn,
@@ -16,73 +16,6 @@ import type { TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { formatMonthDay, formatTimeOfDay } from '#utils/formatters/date';
 import { cappedNames } from '#utils/cappedNames';
-import type { NotificationRow } from '#entities/user/accountRows.generated';
-
-export const getNotificationAction = (
-  type: NotificationType,
-  /**
-   * The stacks the notification names (`reminderStackIds`). None offers no
-   * stack action, since there is nothing for it to act on; absent predates them.
-   */
-  stackIds?: readonly string[],
-): { requiresAction: boolean; actionType?: string } => {
-  switch (type) {
-    case NotificationType.HomeInvitation:
-    case NotificationType.MembershipInvite:
-      return { requiresAction: true, actionType: 'ACCEPT_HOME_INVITE' };
-    case NotificationType.CollaborationInvite:
-      return {
-        requiresAction: true,
-        actionType: 'ACCEPT_SHOPPING_LIST_INVITE',
-      };
-    case NotificationType.ExpiryReminder:
-      return stackIds?.length === 0
-        ? { requiresAction: false }
-        : { requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' };
-    case NotificationType.CollaborationAccepted:
-    case NotificationType.CollaborationDeclined:
-    case NotificationType.CollaboratorPermissionsUpdated:
-    case NotificationType.CollaboratorRemoved:
-    case NotificationType.CollaboratorRoleChanged:
-    case NotificationType.HomeJoined:
-    case NotificationType.ItemDeleted:
-    case NotificationType.ItemUpdated:
-    case NotificationType.ListUpdated:
-    case NotificationType.LowStock:
-    case NotificationType.RunningLow:
-    case NotificationType.NewItemAdded:
-    case NotificationType.RecipeCooked:
-    case NotificationType.RecipeSaved:
-    case NotificationType.ListReminder:
-    case NotificationType.SharedListChanged:
-    case NotificationType.MealPlanReminder:
-    case NotificationType.CookingReminder:
-    case NotificationType.RecipeRecommendations:
-    case NotificationType.WeeklyDigest:
-    case NotificationType.MonthlyReport:
-    case NotificationType.AccountWarning:
-    default:
-      return { requiresAction: false };
-  }
-};
-
-/**
- * The stacks an expiry reminder names: a digest's items as it named them (read
- * again as they are now), else the one stack the server names for it now.
- */
-export const reminderStackIds = ({
-  data,
-  pantryItemId,
-}: {
-  data?: NotificationCopyData | null;
-  pantryItemId?: string | null;
-}): string[] => {
-  if (data?.__typename === 'ExpiryDigestNotificationData') {
-    const ids = (data.items ?? []).flatMap(item => item.pantryItemId ?? []);
-    return [...new Set(ids)];
-  }
-  return pantryItemId ? [pantryItemId] : [];
-};
 
 type CopyTypename = NotificationCopyData['__typename'];
 type CopyMember<Typename extends CopyTypename> = Extract<
@@ -279,12 +212,12 @@ const buildCollaborationInviteMessage = (
  * membership role too.
  */
 const ROLE_LABEL: Record<CollaboratorRole, TranslationKey> = {
-  [CollaboratorRole.Viewer]: 'collaboratorRoles.viewer',
-  [CollaboratorRole.Shopper]: 'collaboratorRoles.shopper',
-  [CollaboratorRole.Contributor]: 'collaboratorRoles.contributor',
-  [CollaboratorRole.Editor]: 'collaboratorRoles.editor',
-  [CollaboratorRole.Admin]: 'labels.admin',
-  [CollaboratorRole.Owner]: 'labels.owner',
+  VIEWER: 'collaboratorRoles.viewer',
+  SHOPPER: 'collaboratorRoles.shopper',
+  CONTRIBUTOR: 'collaboratorRoles.contributor',
+  EDITOR: 'collaboratorRoles.editor',
+  ADMIN: 'labels.admin',
+  OWNER: 'labels.owner',
 };
 
 /**
@@ -346,7 +279,7 @@ const buildListUpdatedCopy = (
     };
   }
   return {
-    title: t(`notifications.copy.title.${NotificationType.ListUpdated}`),
+    title: t('notifications.copy.title.LIST_UPDATED'),
     message: listName
       ? t('notifications.copy.message.listUpdated', { listName })
       : t('notifications.copy.message.listUpdatedGeneric'),
@@ -412,10 +345,7 @@ const joinNames = (
     : t('notifications.copy.names.and', { names: head.join(', '), last });
 };
 
-type PantryChangeType =
-  | typeof NotificationType.NewItemAdded
-  | typeof NotificationType.ItemUpdated
-  | typeof NotificationType.ItemDeleted;
+type PantryChangeType = 'NEW_ITEM_ADDED' | 'ITEM_UPDATED' | 'ITEM_DELETED';
 
 /**
  * One item by name, or several by count. Pluralized on the number of people who
@@ -424,15 +354,15 @@ type PantryChangeType =
 const PANTRY_CHANGE_COPY: Readonly<
   Record<PantryChangeType, { one: TranslationKey; many: TranslationKey }>
 > = {
-  [NotificationType.NewItemAdded]: {
+  NEW_ITEM_ADDED: {
     one: 'notifications.copy.message.pantryAdded',
     many: 'notifications.copy.message.pantryAddedMany',
   },
-  [NotificationType.ItemUpdated]: {
+  ITEM_UPDATED: {
     one: 'notifications.copy.message.pantryUpdated',
     many: 'notifications.copy.message.pantryUpdatedMany',
   },
-  [NotificationType.ItemDeleted]: {
+  ITEM_DELETED: {
     one: 'notifications.copy.message.pantryRemoved',
     many: 'notifications.copy.message.pantryRemovedMany',
   },
@@ -658,18 +588,16 @@ export const getNotificationCopy = (
   }
   const title = t(
     `notifications.copy.title.${
-      type === NotificationType.MembershipInvite
-        ? NotificationType.HomeInvitation
-        : type
+      type === 'MEMBERSHIP_INVITE' ? 'HOME_INVITATION' : type
     }`,
   );
   switch (type) {
-    case NotificationType.HomeInvitation:
-    case NotificationType.MembershipInvite:
+    case 'HOME_INVITATION':
+    case 'MEMBERSHIP_INVITE':
       return { title, message: buildHomeInvitationMessage(data, t) };
-    case NotificationType.CollaborationInvite:
+    case 'COLLABORATION_INVITE':
       return { title, message: buildCollaborationInviteMessage(data, t) };
-    case NotificationType.CollaborationAccepted: {
+    case 'COLLABORATION_ACCEPTED': {
       const accepted = memberOf(data, 'CollaborationAcceptedNotificationData');
       return {
         title,
@@ -682,7 +610,7 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaborationDeclined: {
+    case 'COLLABORATION_DECLINED': {
       const declined = memberOf(data, 'CollaborationDeclinedNotificationData');
       return {
         title,
@@ -695,7 +623,7 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaboratorRemoved: {
+    case 'COLLABORATOR_REMOVED': {
       const removal = memberOf(data, 'CollaboratorRemovedNotificationData');
       return {
         title,
@@ -708,9 +636,9 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaboratorRoleChanged:
+    case 'COLLABORATOR_ROLE_CHANGED':
       return { title, message: buildRoleChangedMessage(data, t) };
-    case NotificationType.CollaboratorPermissionsUpdated: {
+    case 'COLLABORATOR_PERMISSIONS_UPDATED': {
       const change = memberOf(
         data,
         'CollaboratorPermissionsUpdatedNotificationData',
@@ -726,13 +654,13 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.ListUpdated:
+    case 'LIST_UPDATED':
       return buildListUpdatedCopy(data, t);
-    case NotificationType.LowStock:
+    case 'LOW_STOCK':
       return { title, message: buildLowStockMessage(data, t) };
-    case NotificationType.RunningLow:
+    case 'RUNNING_LOW':
       return { title, message: buildRunningLowMessage(data, t) };
-    case NotificationType.ExpiryReminder: {
+    case 'EXPIRY_REMINDER': {
       const single = buildExpiryReminderMessage(data, t, today);
       if (single) return { title, message: single };
       const digest = buildDigestMessage(data, t);
@@ -740,28 +668,28 @@ export const getNotificationCopy = (
         ? { title: t('notifications.copy.title.expiryDigest'), message: digest }
         : { title, message: t('notifications.copy.message.expiryGeneric') };
     }
-    case NotificationType.NewItemAdded:
-    case NotificationType.ItemUpdated:
-    case NotificationType.ItemDeleted:
+    case 'NEW_ITEM_ADDED':
+    case 'ITEM_UPDATED':
+    case 'ITEM_DELETED':
       return { title, message: buildPantryChangeMessage(type, data, t) };
-    case NotificationType.ListReminder:
+    case 'LIST_REMINDER':
       return { title, message: buildListReminderMessage(data, t) };
-    case NotificationType.SharedListChanged:
+    case 'SHARED_LIST_CHANGED':
       return { title, message: buildSharedListChangedMessage(data, t) };
-    case NotificationType.MealPlanReminder:
+    case 'MEAL_PLAN_REMINDER':
       return { title, message: buildMealPlanReminderMessage(data, t) };
-    case NotificationType.CookingReminder:
+    case 'COOKING_REMINDER':
       return { title, message: buildCookingReminderMessage(data, t) };
-    case NotificationType.RecipeRecommendations:
+    case 'RECIPE_RECOMMENDATIONS':
       return { title, message: buildRecipeRecommendationsMessage(data, t) };
-    case NotificationType.WeeklyDigest:
+    case 'WEEKLY_DIGEST':
       return { title, message: buildWeeklyDigestMessage(data, t) };
-    case NotificationType.MonthlyReport:
+    case 'MONTHLY_REPORT':
       return { title, message: buildMonthlyReportMessage(data, t) };
-    case NotificationType.AccountWarning:
-    case NotificationType.HomeJoined:
-    case NotificationType.RecipeSaved:
-    case NotificationType.RecipeCooked:
+    case 'ACCOUNT_WARNING':
+    case 'HOME_JOINED':
+    case 'RECIPE_SAVED':
+    case 'RECIPE_COOKED':
       return { title, message: t(`notifications.copy.message.${type}`) };
     default: {
       unknownMember(type, 'notification type');
@@ -774,15 +702,3 @@ export const getNotificationCopy = (
     }
   }
 };
-
-type NotificationData = NotificationRow['data'];
-
-/** A test the user sent themselves. */
-export const isTestNotification = (data: NotificationData): boolean =>
-  data.__typename === 'TestNotificationData';
-
-/** The details an authored row's author attached; null for none. */
-export const authoredDetails = (data: NotificationData): string | null =>
-  data.__typename === 'AuthoredNotificationData' && data.details
-    ? data.details
-    : null;

@@ -36,20 +36,34 @@ const removePendingHomeInvite = createRemoveFromParentConnectionUpdater(
   'HomeInvite',
 );
 
-export type InvitationFailure = SettledFailure;
+export interface InvitationFailure extends SettledFailure {
+  /**
+   * The invite names another account: it stays pending for whoever it names,
+   * and no retry by this one fixes it.
+   */
+  forAnotherAccount: boolean;
+}
 
 /** What a write did. `acceptedHomeId` is set only by an applied `acceptHome`. */
 export type InvitationWriteResult =
   | { status: 'done'; acceptedHomeId?: string }
   | { status: 'failed'; failure: InvitationFailure };
 
+const failed = (failure: SettledFailure): InvitationWriteResult => ({
+  status: 'failed',
+  failure: {
+    ...failure,
+    forAnotherAccount: failure.code === ErrorCode.Forbidden,
+  },
+});
+
 const writeResult = ({
   failure,
 }: Pick<Settled<unknown>, 'failure'>): InvitationWriteResult =>
-  failure ? { status: 'failed', failure } : { status: 'done' };
+  failure ? failed(failure) : { status: 'done' };
 
 const fromListAnswer = (answer: ListInviteAnswer): InvitationWriteResult =>
-  answer.status === 'failed' ? answer : { status: 'done' };
+  answer.status === 'failed' ? failed(answer.failure) : { status: 'done' };
 
 /**
  * The invite is not pending any more: the server refused the write as a plain
@@ -146,7 +160,7 @@ export function useInvitationActions(
         t('invitationAcceptance.acceptFailed'),
       ),
     );
-    if (settled.failure) return { status: 'failed', failure: settled.failure };
+    if (settled.failure) return failed(settled.failure);
     trackJoined('home', 'email');
     const accepted = appliedPayload(settled.data);
     return { status: 'done', acceptedHomeId: accepted?.membership.home.id };

@@ -12,8 +12,10 @@ import { NotificationFilters } from '#features/notifications/components/Notifica
 import { UrgentNotificationsBanner } from '#features/notifications/components/UrgentNotificationsBanner';
 import { useNotifications } from '#features/notifications/hooks/useNotifications';
 import { useNotificationHistory } from '#features/notifications/hooks/useNotificationHistory';
-import type { DisplayNotification as NotificationType } from '#features/notifications/utils/toDisplayNotification';
-import type { NotificationCategory } from '#graphql/generated/schemaTypes';
+import type {
+  Notification,
+  NotificationCategory,
+} from '#features/notifications/domain/notification';
 import { notificationDestination } from '#services/push/notificationDestination';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
@@ -45,7 +47,7 @@ export const NotificationListScreen: React.FC = () => {
 
 /** The feed; a notification that asks for an action goes to `onAction`. */
 const NotificationFeed: React.FC<{
-  onAction: (notification: NotificationType) => void;
+  onAction: (notification: Notification) => void;
 }> = ({ onAction }) => {
   const { t } = useTranslation();
   const listInset = useScreenListInset({ belowControls: true });
@@ -70,12 +72,12 @@ const NotificationFeed: React.FC<{
   const filteredGroups = groupNotificationsByDate(notifications);
 
   // Where it leads is `notificationDestination`'s, which a tapped push asks too.
-  const handleNotificationPress = (notification: NotificationType) => {
+  const handleNotificationPress = (notification: Notification) => {
     // Never awaited: the read shows at once, and a tap must not wait on the
     // server. A read row is left alone by the hook.
     void handleMarkAsRead(notification.id);
 
-    if (notification.requiresAction && notification.actionType) {
+    if (notification.action) {
       onAction(notification);
       return;
     }

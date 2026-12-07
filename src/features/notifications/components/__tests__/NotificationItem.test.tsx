@@ -1,16 +1,7 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { NotificationItem } from '../NotificationItem';
-import {
-  NotificationCategory,
-  NotificationStatus,
-  NotificationType,
-  Priority,
-} from '#graphql/generated/schemaTypes';
-import {
-  toDisplayNotification,
-  type DisplayNotification as NotificationItemData,
-} from '#features/notifications/utils/toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 
 jest.mock('#components/atoms/Icon', () => {
   const R = require('react');
@@ -34,33 +25,28 @@ jest.mock('date-fns/formatDistanceToNow', () => ({
 const SERVER_TITLE = 'You have a new Home Invitation';
 const SERVER_MESSAGE = 'Alice invited you to join "The Smiths"';
 
-const makeNotification = (
-  overrides?: Partial<NotificationItemData>,
-): NotificationItemData => ({
-  ...toDisplayNotification({
-    id: 'notif-1',
-    type: NotificationType.HomeInvitation,
-    isAuthoredContent: false,
-    status: NotificationStatus.Sent,
-    priority: Priority.Normal,
-    title: SERVER_TITLE,
-    message: SERVER_MESSAGE,
-    data: {
-      __typename: 'HomeInvitationNotificationData',
-      homeName: 'The Smiths',
-      inviterName: 'Alice',
-      inviteId: 'invite-1',
-      token: 'token-1',
-    },
-    category: NotificationCategory.Home,
-    sentAt: '2026-03-01T12:00:00Z',
-    expiresAt: null,
-    sourceId: null,
-    sourceType: null,
-    pantryItemId: null,
-    actionUrl: null,
-    readAt: null,
-  }),
+const makeNotification = (overrides?: Partial<Notification>): Notification => ({
+  id: 'notif-1',
+  type: 'HOME_INVITATION',
+  category: 'HOME',
+  priority: 'NORMAL',
+  isAuthoredContent: false,
+  title: SERVER_TITLE,
+  message: SERVER_MESSAGE,
+  data: {
+    __typename: 'HomeInvitationNotificationData',
+    homeName: 'The Smiths',
+    inviterName: 'Alice',
+    inviteId: 'invite-1',
+    token: 'token-1',
+  },
+  isTest: false,
+  details: null,
+  sentAt: '2026-03-01T12:00:00Z',
+  sourceId: null,
+  pantryItemId: null,
+  isRead: false,
+  action: 'ACCEPT_HOME_INVITE',
   ...overrides,
 });
 

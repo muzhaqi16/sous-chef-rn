@@ -19,7 +19,7 @@ import {
   BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
-import { heldNotification } from '#features/notifications/offline/localWrites';
+import { heldNotificationNow as heldNotification } from '#features/notifications/offline/notificationData';
 import { ErrorCode, NotificationStatus } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { alertService } from '#services/alertService';
@@ -45,7 +45,10 @@ const seedRows = (rows: Array<{ id: string; status: NotificationStatus }>) => {
   seedAccount({ id: 'user-1' });
 };
 
-const statusOf = (id: string) => heldNotification(id)?.status;
+const statusOf = (id: string) => {
+  const held = heldNotification(id);
+  return held && (held.isRead ? READ : UNREAD);
+};
 const badge = () => {
   const store = heldReplica();
   return store ? unreadNotificationCount(store) : null;
@@ -148,7 +151,6 @@ describe('useNotificationSync', () => {
       await Promise.resolve();
     });
     expect(statusOf('n1')).toBe(READ);
-    expect(heldNotification('n1')?.readAt).toBe('2026-12-04T09:00:00Z');
     expect(badge()).toBe(1);
   });
 

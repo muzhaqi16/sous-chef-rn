@@ -14,7 +14,10 @@ import {
   NotificationType,
   Priority,
 } from '#graphql/generated/schemaTypes';
-import type { DisplayNotification as NotificationItem } from '#features/notifications/utils/toDisplayNotification';
+import type {
+  Notification as NotificationItem,
+  NotificationData,
+} from '#features/notifications/domain/notification';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -53,7 +56,7 @@ jest.mock(
   }),
 );
 
-const smithInvite = (token: string): NotificationItem['data'] => ({
+const smithInvite = (token: string): NotificationData => ({
   __typename: 'HomeInvitationNotificationData',
   homeName: 'Smith',
   inviterName: 'Ada',
@@ -62,7 +65,7 @@ const smithInvite = (token: string): NotificationItem['data'] => ({
 });
 
 // The row's own type's data, which names no invitation.
-const noInvite: NotificationItem['data'] = {
+const noInvite: NotificationData = {
   __typename: 'ExpiryReminderNotificationData',
   itemName: 'Milk',
   daysUntilExpiry: 2,
@@ -72,9 +75,7 @@ const noInvite: NotificationItem['data'] = {
   batchAddedAt: null,
 };
 
-const inviteNotification = (
-  data: NotificationItem['data'],
-): NotificationItem => ({
+const inviteNotification = (data: NotificationData): NotificationItem => ({
   id: 'n-invite',
   type: NotificationType.ExpiryReminder,
   isAuthoredContent: false,
@@ -84,9 +85,11 @@ const inviteNotification = (
   isTest: false,
   details: null,
   sentAt: '2026-07-01T00:00:00Z',
+  title: null,
+  message: null,
+  pantryItemId: null,
   isRead: false,
-  requiresAction: true,
-  actionType: 'ACCEPT_HOME_INVITE',
+  action: 'ACCEPT_HOME_INVITE',
   sourceId: 'invite-1',
 });
 

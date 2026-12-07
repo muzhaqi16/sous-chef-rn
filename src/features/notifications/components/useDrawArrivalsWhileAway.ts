@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
-import { onNotificationsArrived } from '#entities/user/notificationArrivals';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
-import { toDisplayNotification } from '#features/notifications/utils/toDisplayNotification';
+import { onNotificationsArrived } from '#features/notifications/offline/notificationData';
 import { typeIsEnabled } from '#features/notifications/utils/typeIsEnabled';
 import { useTranslation } from '#i18n';
 import { requirePlatform } from '#platform/install';
@@ -24,20 +23,17 @@ export function useDrawArrivalsWhileAway(signedIn: boolean): void {
     return onNotificationsArrived(arrived => {
       if (requirePlatform('appLifecycle').current() === 'active') return;
       if (isQuietTime()) return;
-      for (const row of arrived) {
-        if (!typeIsEnabled(row.type, settings)) continue;
-        const copy = getNotificationCopy(
-          toDisplayNotification(row),
-          t,
-          todayKey(),
-        );
-        const data: Record<string, string> = { notificationId: row.id };
-        if (row.category) data.category = row.category;
+      for (const notification of arrived) {
+        if (!typeIsEnabled(notification.type, settings)) continue;
+        const copy = getNotificationCopy(notification, t, todayKey());
         void showLocalNotification({
-          id: row.id,
+          id: notification.id,
           title: copy.title,
           body: copy.message,
-          data,
+          data: {
+            notificationId: notification.id,
+            category: notification.category,
+          },
         });
       }
     });

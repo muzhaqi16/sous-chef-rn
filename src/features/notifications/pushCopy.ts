@@ -13,7 +13,7 @@ import {
   ExpiryKind,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
-import type { NotificationCopyData } from '#features/notifications/types';
+import type { NotificationCopyData } from '#features/notifications/domain/notification';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
 import type { Translate } from '#i18n/types';
 import { todayKey } from '#utils/dateUtils';

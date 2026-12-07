@@ -3,7 +3,7 @@
  * count over those rows, so it moves with them and needs no write of its own.
  */
 import type { OperationVariables } from '@apollo/client';
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -13,11 +13,9 @@ import { deleteRow, settleGone } from '#apollo/pendingWrites/rowRemovals';
 import {
   NOTIFICATION_TABLE,
   notificationRows,
-  type NotificationRow,
 } from '#entities/user/accountRows.generated';
 import { NotificationStatus } from '#graphql/generated/schemaTypes';
-import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
-import { rowDb } from '#replica/rowDb';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import type { RowMutator, RowRead } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -28,7 +26,7 @@ import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
-import { UNREAD_STATUSES } from '#features/notifications/utils/unreadStatuses';
+import { UNREAD_STATUSES } from './unreadStatuses';
 
 export type MarkReadInputs = { now: string };
 // The ids are taken from the held rows as the write is made.
@@ -96,18 +94,6 @@ export const dropGoneNotification = (id: string): void => {
   heldReplicaWrites()?.applyServer({ removed: goneRows(null, id) });
 };
 const settleGoneNotification = settleGone(goneRows);
-
-/** A notification as the device holds it, or null when it holds none. */
-export const heldNotification = (id: string): NotificationRow | null => {
-  const store = heldReplica();
-  return store
-    ? rowDb(store)
-        .select()
-        .from(notificationRows)
-        .where(eq(notificationRows.id, id))
-        .get() ?? null
-    : null;
-};
 
 export const markNotificationAsReadWrite = defineRowWrite(
   MarkNotificationAsReadDocument,

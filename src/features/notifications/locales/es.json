@@ -208,9 +208,6 @@
     },
     "categoryRecipe": "Recetas",
     "markAllRead": "Marcar leídas",
-    "actionRequiredTitle": "Acción requerida",
-    "actionRequiredBody": "Esta notificación requiere una acción: {{action}}",
-    "goToNotifications": "Ir a las notificaciones",
     "urgentUnread_one": "{{count}} notificación urgente",
     "urgentUnread_other": "{{count}} notificaciones urgentes",
     "expiryAsk": {

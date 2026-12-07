@@ -6,19 +6,17 @@
 
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { isGoneCode } from '#apollo/utils/settleMutation';
-import { heldReplica } from '#replica/heldReplica';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import {
   bulkDeleteNotificationsWrite,
   deleteNotificationWrite,
   dropGoneNotification,
-  heldNotification,
   markAllNotificationsAsReadWrite,
   markNotificationAsReadWrite,
 } from '#features/notifications/offline/localWrites';
-import { UNREAD_STATUSES } from '#features/notifications/utils/unreadStatuses';
-import { unreadNotificationCount } from './useUnreadNotificationCount';
+import { heldNotificationNow } from '#features/notifications/offline/notificationData';
+import { unreadCountNow } from './useUnreadNotificationCount';
 
 export function useNotificationSync() {
   const { t } = useTranslation();
@@ -41,8 +39,7 @@ export function useNotificationSync() {
   const syncMarkAsRead = async (id: string) => {
     // A push can open one the device does not hold yet, which the answer
     // lands; only a row held as read is left alone.
-    const held = heldNotification(id);
-    if (held && !UNREAD_STATUSES.includes(held.status)) return;
+    if (heldNotificationNow(id)?.isRead) return;
 
     const { failure } = await markRead.send(
       { input: { id } },
@@ -62,8 +59,7 @@ export function useNotificationSync() {
   };
 
   const syncMarkAllAsRead = async () => {
-    const store = heldReplica();
-    if (!store || !unreadNotificationCount(store)) return;
+    if (!unreadCountNow()) return;
 
     await markAllRead.send({}, { now: new Date().toISOString() });
   };

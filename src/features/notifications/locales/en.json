@@ -208,9 +208,6 @@
     },
     "categoryRecipe": "Recipe",
     "markAllRead": "Mark all read",
-    "actionRequiredTitle": "Action Required",
-    "actionRequiredBody": "This notification requires action: {{action}}",
-    "goToNotifications": "Go to Notifications",
     "urgentUnread_one": "{{count}} urgent notification",
     "urgentUnread_other": "{{count}} urgent notifications",
     "expiryAsk": {

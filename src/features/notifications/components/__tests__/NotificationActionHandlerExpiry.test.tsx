@@ -20,7 +20,7 @@ import {
   StockCheckOfStacksDocument,
 } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import type { DisplayNotification } from '#features/notifications/utils/toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -54,9 +54,7 @@ jest.mock(
   () => ({ InvitationAcceptanceModal: () => null }),
 );
 
-const reminder = (
-  overrides: Partial<DisplayNotification>,
-): DisplayNotification => ({
+const reminder = (overrides: Partial<Notification>): Notification => ({
   id: 'n1',
   type: NotificationType.ExpiryReminder,
   isAuthoredContent: false,
@@ -73,11 +71,13 @@ const reminder = (
   },
   isTest: false,
   details: null,
+  title: null,
+  message: null,
+  sourceId: null,
   pantryItemId: null,
   sentAt: '2026-11-14T08:00:00Z',
   isRead: true,
-  requiresAction: true,
-  actionType: 'VIEW_EXPIRING_ITEMS',
+  action: 'VIEW_EXPIRING_ITEMS',
   ...overrides,
 });
 
@@ -114,20 +114,20 @@ holdListsInReplica();
 
 /** Renders the handler and opens `notification` the way a tap does. */
 const open = async (
-  notification: DisplayNotification,
+  notification: Notification,
   operationMocks: Parameters<typeof renderWithApollo>[1] = {},
 ) => {
-  let openReminder: ((n: DisplayNotification) => void) | undefined;
+  let actOn: ((n: Notification) => void) | undefined;
   renderWithApollo(
     <NotificationActionHandler>
       {props => {
-        openReminder = props.openReminder;
+        actOn = props.handleNotificationAction;
         return <></>;
       }}
     </NotificationActionHandler>,
     operationMocks,
   );
-  act(() => openReminder?.(notification));
+  act(() => actOn?.(notification));
   await drainTimers();
 };
 

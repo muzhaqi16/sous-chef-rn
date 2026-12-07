@@ -27,7 +27,10 @@ import { ErrorCode, NotificationStatus } from '#graphql/generated/schemaTypes';
 import { QueueManager } from '#apollo/offlineQueue/queueManager';
 import type { LocalInputs } from '#replica/pendingWrite';
 import { heldReplicaWrites } from '#replica/heldReplica';
-import { heldNotification } from '../localWrites';
+import { heldRow } from '#replica/useRow';
+import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
+
+const heldNotification = (id: string) => heldRow(NOTIFICATION_TABLE, id);
 
 /**
  * A notification action queued offline replays its own document through a real

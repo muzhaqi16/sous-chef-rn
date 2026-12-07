@@ -8,7 +8,7 @@ import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { heldNotification } from '#features/notifications/offline/localWrites';
+import { heldNotificationNow as heldNotification } from '#features/notifications/offline/notificationData';
 import { useStore } from '#store';
 import { NotificationDetailDocument } from '../useNotificationDetail.generated';
 import { useNotificationDetail } from '../useNotificationDetail';
@@ -64,7 +64,7 @@ describe('useNotificationDetail', () => {
     });
     await drainTimers();
 
-    expect(result.current.notification).toBeUndefined();
+    expect(result.current.notification).toBeNull();
     expect(result.current.state).toBe('offline');
   });
 
@@ -78,7 +78,7 @@ describe('useNotificationDetail', () => {
     );
     await drainTimers();
 
-    expect(result.current.notification).toBeUndefined();
+    expect(result.current.notification).toBeNull();
     expect(result.current.state).toBe('empty');
   });
 });

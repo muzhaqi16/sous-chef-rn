@@ -21,7 +21,6 @@ import { useUser } from '#store/useAppStore';
 import type { InvitationData } from '#features/notifications/types';
 import { useToday } from '#hooks/app/useToday';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
-import { ErrorCode, NotificationType } from '#graphql/generated/schemaTypes';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
 import { destructiveConfirm } from '#services/destructiveConfirm';
@@ -83,7 +82,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
     onClose();
     // The invite stays PENDING for a reader signed in as somebody else, which
     // no retry fixes, so it is explained rather than toasted.
-    if (failure.code === ErrorCode.Forbidden) {
+    if (failure.forAnotherAccount) {
       alertService.alert(failure.title, failure.body);
       return;
     }
@@ -169,8 +168,8 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
     {
       type:
         invitation.type === 'HOME_INVITE'
-          ? NotificationType.HomeInvitation
-          : NotificationType.CollaborationInvite,
+          ? 'HOME_INVITATION'
+          : 'COLLABORATION_INVITE',
       data: invitation.data,
     },
     t,

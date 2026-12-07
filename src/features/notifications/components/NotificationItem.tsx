@@ -3,7 +3,7 @@ import { IconButton } from '#components/atoms/IconButton';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { Icon } from '#components/atoms/Icon';
-import type { DisplayNotification as NotificationType } from '#features/notifications/utils/toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
 import { getNotificationIcon } from './notificationIcon';
 import { safeParseDate } from '#utils/dateUtils';
@@ -15,8 +15,8 @@ import { rowType } from '#theme/foundations/type';
 import { formatRelativeToNow } from '#utils/formatters/date';
 
 interface NotificationItemProps {
-  notification: NotificationType;
-  onPress: (notification: NotificationType) => void;
+  notification: Notification;
+  onPress: (notification: Notification) => void;
   onDismiss?: (notificationId: string) => void;
 }
 
