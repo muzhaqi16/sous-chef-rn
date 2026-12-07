@@ -4,9 +4,19 @@
  * (`holdListsInReplica`, or `openReplicaForSeeds`).
  */
 import {
+  HOME_DEFAULTS,
+  HOME_MEMBERSHIP_DEFAULTS,
+  type HomeFields,
+} from '#entities/home/homeRows.generated';
+import { PANTRY_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
+import {
   MembershipRole,
   MembershipStatus,
   SyncScopeKind,
+  type Diet,
+  type HealthGoal,
+  type Intolerance,
+  type RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { holdScopes } from '../listRowSeed';
@@ -35,14 +45,45 @@ export interface HeldHome {
   >;
 }
 
+/** A restriction a member shares with the home; what it leaves out is null. */
+export interface HeldRestriction {
+  id: string;
+  diet?: Diet;
+  intolerance?: Intolerance;
+  healthGoal?: HealthGoal;
+  item?: { id: string; name: string };
+  /** A preference unless stated. */
+  severity?: RestrictionSeverity;
+}
+
 export interface HeldMember {
   id: string;
   userId: string;
   displayName: string | null;
   role?: MembershipRole;
+  /** What they share with the home; the home lists none for them unless stated. */
+  restrictions?: readonly HeldRestriction[];
 }
 
 const VIEWER = 'user-1';
+const SEEDED_AT = '2026-01-05T09:00:00.000Z';
+
+const membershipRow = (
+  homeId: string,
+  id: string,
+  userId: string,
+  displayName: string | null,
+) => ({
+  ...HOME_MEMBERSHIP_DEFAULTS.fields,
+  __typename: 'Membership',
+  id,
+  version: 1,
+  homeId,
+  userId,
+  user: { __typename: 'User', id: userId, displayName, profile: null },
+  displayName,
+  status: MembershipStatus.Active,
+});
 
 const memberRow = (
   homeId: string,
@@ -50,14 +91,7 @@ const memberRow = (
 ) => ({
   table: 'home_membership',
   row: {
-    __typename: 'Membership',
-    id,
-    version: 1,
-    homeId,
-    userId,
-    user: { __typename: 'User', id: userId, displayName },
-    displayName,
-    status: MembershipStatus.Active,
+    ...membershipRow(homeId, id, userId, displayName),
     role,
     canManageHome: role === MembershipRole.Owner,
     canViewPantry: true,
@@ -68,6 +102,41 @@ const memberRow = (
     sharesDietaryNeeds: true,
   },
 });
+
+type DietaryNeed = HomeFields['dietaryNeeds'][number];
+type SharedRestriction = DietaryNeed['restrictions'][number];
+
+/** The home's `dietaryNeeds`: each member who states restrictions, with them. */
+const dietaryNeedsOf = (
+  members: readonly HeldMember[],
+): HomeFields['dietaryNeeds'] =>
+  members.flatMap(({ id, restrictions }): DietaryNeed[] =>
+    restrictions
+      ? [
+          {
+            __typename: 'MemberDietaryNeeds',
+            membership: { __typename: 'Membership', id, version: 1 },
+            restrictions: restrictions.map(
+              (restriction): SharedRestriction => ({
+                __typename: 'SharedDietaryRestriction',
+                id: restriction.id,
+                diet: restriction.diet ?? null,
+                intolerance: restriction.intolerance ?? null,
+                healthGoal: restriction.healthGoal ?? null,
+                item: restriction.item
+                  ? {
+                      __typename: 'Item',
+                      ...restriction.item,
+                      version: 1,
+                    }
+                  : null,
+                severity: restriction.severity ?? 'PREFERENCE',
+              }),
+            ),
+          },
+        ]
+      : [],
+  );
 
 /** The feed has read every home the viewer reaches, `homes`, in full. */
 export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
@@ -88,19 +157,21 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
         return [
           {
             table: 'home',
-            row: { __typename: 'Home', id, version: 1, name, dietaryNeeds: [] },
+            row: {
+              ...HOME_DEFAULTS.fields,
+              __typename: 'Home',
+              id,
+              version: 1,
+              name,
+              createdAt: SEEDED_AT,
+              updatedAt: SEEDED_AT,
+              dietaryNeeds: dietaryNeedsOf(members),
+            },
           },
           {
             table: 'home_membership',
             row: {
-              __typename: 'Membership',
-              id: membershipId,
-              version: 1,
-              homeId: id,
-              userId: viewer,
-              user: { __typename: 'User', id: viewer, displayName: null },
-              displayName: null,
-              status: MembershipStatus.Active,
+              ...membershipRow(id, membershipId, viewer, null),
               role,
               canManageHome: owner,
               canViewPantry: true,
@@ -116,6 +187,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
           ...pantries.map((pantryId, index) => ({
             table: 'pantry',
             row: {
+              ...PANTRY_DEFAULTS.fields,
               __typename: 'Pantry',
               id: pantryId,
               version: 1,

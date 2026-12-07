@@ -1,12 +1,10 @@
 /** The homes the person is in, in the app's terms. */
-import {
-  SyncScopeKind,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import { useStore } from '#store';
-import { holdHomes } from '../fixtures/homeRows';
+import { holdHomes, type HeldRestriction } from '../fixtures/homeRows';
 import { holdScopes } from '../listRowSeed';
 import type { Seed } from './seed';
 
@@ -16,6 +14,8 @@ export interface HomeMemberSeed {
   name: string | null;
   /** A member by default. */
   role?: MembershipRole;
+  /** What they share with the home: a preference unless `severity` says. */
+  restrictions?: readonly HeldRestriction[];
 }
 
 export interface HomeSeed {
@@ -70,6 +70,7 @@ export const aHome = ({
           userId: member.userId,
           displayName: member.name,
           role: member.role,
+          restrictions: member.restrictions,
         })),
       },
     ]);
@@ -79,6 +80,13 @@ export const aHome = ({
     useStore.setState({ selectedHomeId: id, isHomeSelectionReady: true });
   },
 });
+
+/** The device holds every home the person reaches, and there are none. */
+export const noHomes: Seed = {
+  land() {
+    holdHomes([]);
+  },
+};
 
 afterEach(() => {
   if (!before) return;
