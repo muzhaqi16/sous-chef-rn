@@ -570,14 +570,6 @@
       "count": 7
     }
   },
-  "src/features/catalog/hooks/__tests__/useStoreShelfPrices.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/catalog/hooks/__tests__/useSuggestItemEdit.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -701,14 +693,6 @@
   "src/features/catalog/screens/__tests__/StorageLocationsScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6
-    }
-  },
-  "src/features/catalog/screens/__tests__/StorePickerScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/catalog/ui/AddItemForm/AddItemForm.tsx": {

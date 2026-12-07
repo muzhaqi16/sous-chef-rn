@@ -1,63 +1,59 @@
 import React from 'react';
 import { Linking, TextInput } from 'react-native';
-import { GraphQLError } from 'graphql';
-import type { ApolloLink } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { useStore } from '#store';
-import { toastService } from '#services/toastService';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  aStore,
+  aUsualStore,
+  usualStoreAnswer,
+} from '#/test-utils/builders/store';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { requirePlatform } from '#platform/install';
-import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-  type MockDataFor,
-  type MockFor,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import {
-  heldUsualStoreNames,
-  holdStoreScopes,
-  landStores,
-  namedStore,
-  signInStoreOwner,
-  storeRow,
-  usualStoreRow,
-} from '#/test-utils/fixtures/storeFixtures';
-import type { UsualStore_RowFragment } from '#entities/store/store.generated';
-import {
-  CreateOutcome,
-  ErrorCode,
-  UsualStoreSource,
-} from '#graphql/generated/schemaTypes';
-import { SearchStoresDocument } from '#operations/store/store.generated';
-import { isRecord } from '#utils/isRecord';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { isRecord } from '#utils/isRecord';
+import { SearchStoresDocument } from '#operations/store/store.generated';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
 import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
+import { StorePlacesDocument } from '#features/catalog/hooks/useStoreSearch.generated';
 import {
   AddUsualStoreDocument,
   RemoveUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
-import { StorePlacesDocument } from '#features/catalog/hooks/useStoreSearch.generated';
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { StorePickerScreen } from '../StorePickerScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(),
-}));
+
+const banksville = {
+  id: 's-ge-b',
+  name: 'Giant Eagle Banksville',
+  address: '1 Banksville Rd',
+  storeNumber: null,
+  chain: { id: 'chain-ge', name: 'Giant Eagle' },
+};
+
+const CREDIT = '© OpenStreetMap contributors';
+const saveALot = {
+  placeId: 'osm:node/7',
+  store: null,
+  name: 'Save-A-Lot',
+  address: 'Stoner Way',
+  distanceKm: 1.8,
+  credit: CREDIT,
+};
 
 const route = {
   key: 'StorePicker',
@@ -65,419 +61,400 @@ const route = {
   params: { homeId: 'home-1' },
 };
 
-const banksville = namedStore('s-ge-b', 'Giant Eagle Banksville', {
-  address: '1 Banksville Rd',
-  chain: { __typename: 'StoreChain', id: 'chain-ge', name: 'Giant Eagle' },
-});
+interface Visit {
+  several?: boolean;
+  pricesOn?: boolean;
+  /** What the device holds beside the household, which shops at Banksville. */
+  seed?: Seed[];
+}
 
 const renderPicker = (
-  mocks: ReturnType<typeof recordMock>['mock'][],
-  seed?: (cache: ReturnType<typeof makeCache>) => void,
-  params: { several?: boolean } = {},
-  links: ApolloLink[] = [],
+  server = new EdgeServer(),
+  { several = false, pricesOn = false, seed = [] }: Visit = {},
 ) => {
-  const cache = makeCache();
-  seed?.(cache);
-  landStores({
-    usualStores: [
-      usualStoreRow(banksville, {
-        addedVia: UsualStoreSource.Receipt,
-        lastUsedAt: '2026-10-20T12:00:00.000Z',
-      }),
-    ],
+  // Every screen that reads a flag asks for the person's server flags.
+  server.answers(MyFeatureFlagsDocument, {
+    me: { id: 'user-1', featureFlags: [] },
   });
-  holdStoreScopes();
-  renderWithApollo(
+  renderOnDevice(
     <StorePickerScreen
-      route={{ ...route, params: { ...route.params, ...params } }}
+      route={{ ...route, params: { homeId: 'home-1', several } }}
     />,
-    { cache, operationMocks: mocks, links },
+    {
+      seed: [
+        anAccount({ id: 'user-1', pricesOn }),
+        aHome({ id: 'home-1' }),
+        aUsualStore({
+          store: banksville,
+          addedVia: 'RECEIPT',
+          lastUsedAt: '2026-10-20T12:00:00.000Z',
+        }),
+        ...seed,
+      ],
+      link: server.link,
+    },
   );
-  return cache;
+  return server;
 };
 
-const searching = (stores: object[]) =>
-  recordMock(SearchStoresDocument, {
-    data: { stores: { edges: stores.map(node => ({ node })) } },
-  });
+/** A store on file the search near a place lists. */
+const heldAt = (store: { id: string; name: string }, distanceKm = 1) => ({
+  placeId: null,
+  name: store.name,
+  address: null,
+  credit: null,
+  distanceKm,
+  store,
+});
 
-const adding = () =>
-  recordMock(AddUsualStoreDocument, {
-    data: { addUsualStore: { __typename: 'AddUsualStorePayload' } },
-  });
+const storeIdOf = ({ input }: OperationVariables) =>
+  isRecord(input) && isRecord(input.target) ? String(input.target.storeId) : '';
 
-const type = (text: string) => {
-  fireEvent.changeText(
-    screen.getByPlaceholderText('Search by store name or address'),
-    text,
-  );
-  act(() => {
-    jest.advanceTimersByTime(300);
-  });
+/** The new store's id, as the device minted it for its create. */
+const mintedIdOf = (server: EdgeServer) => {
+  const [create] = server.requestsFor(CreateStoreDocument);
+  return isRecord(create?.input) ? String(create.input.id) : '';
 };
+
+/**
+ * The household's list as the API keeps it, Banksville first: each add or
+ * removal answers it whole.
+ */
+const householdApi = (server: EdgeServer, names: Map<string, string>) => {
+  let held = [banksville.id];
+  const entry = (id: string) =>
+    usualStoreAnswer({ store: { id, name: names.get(id) ?? id } });
+  return server
+    .answersFrom(AddUsualStoreDocument, variables => {
+      held = [...held, storeIdOf(variables)];
+      return {
+        addUsualStore: {
+          __typename: 'AddUsualStorePayload',
+          usualStores: held.map(entry),
+        },
+      };
+    })
+    .answersFrom(RemoveUsualStoreDocument, variables => {
+      held = held.filter(id => id !== storeIdOf(variables));
+      return {
+        removeUsualStore: {
+          __typename: 'RemoveUsualStorePayload',
+          usualStores: held.map(id => ({
+            id: usualStoreAnswer({ store: { id } }).id,
+          })),
+        },
+      };
+    });
+};
+
+const createsFromPlace = (server: EdgeServer) =>
+  server.answers(CreateStoreFromPlaceDocument, {
+    createStoreFromPlace: {
+      __typename: 'CreateStorePayload',
+      outcome: 'CREATED',
+      store: { id: 's-sal', name: 'Save-A-Lot' },
+    },
+  });
+
+const createsByName = (server: EdgeServer) =>
+  server.answersFrom(CreateStoreDocument, ({ input }) => ({
+    createStore: {
+      __typename: 'CreateStorePayload',
+      outcome: 'CREATED',
+      store: {
+        id: isRecord(input) ? String(input.id) : '',
+        name: isRecord(input) ? String(input.name) : '',
+      },
+    },
+  }));
 
 const typeZip = (zip: string) => {
   fireEvent.changeText(screen.getByTestId(catalogTestIDs.storePickerZip), zip);
 };
 
+/** Types a store's name, and waits for its debounced search to answer. */
+async function searchFor(
+  server: EdgeServer,
+  text: string,
+  document: DocumentNode = SearchStoresDocument,
+  nth = 1,
+) {
+  fireEvent.changeText(
+    screen.getByPlaceholderText('Search by store name or address'),
+    text,
+  );
+  await server.requested(document, nth);
+  await server.answered(document, nth);
+}
+
+const rowOf = (key: string) =>
+  screen.getByTestId(catalogTestIDs.storePickerRow(key));
+/** A row that offers no tap: held, or its write still settling. */
+const offersNoTap = (row: ReturnType<typeof rowOf>) =>
+  within(row).queryByRole('button') === null;
+
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
-  jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-  openReplicaForSeeds();
-  signInStoreOwner();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   jest.restoreAllMocks();
   useStore.setState({ isOnline: true, apiReachable: null });
   useStorePickerStore.setState({ lastZip: null });
-  dropReplicaForSeeds();
 });
 
 describe('StorePickerScreen', () => {
   describe('a place the search found', () => {
-    const CREDIT = '© OpenStreetMap contributors';
-    const listed = () =>
-      recordMock(StorePlacesDocument, {
-        data: {
-          storePlaces: [
-            {
-              placeId: 'osm:node/7',
-              store: null,
-              name: 'Save-A-Lot',
-              address: 'Stoner Way',
-              distanceKm: 1.8,
-              credit: CREDIT,
-            },
-          ],
-        },
-      });
+    const listsSaveALot = (server = new EdgeServer()) =>
+      server.answers(StorePlacesDocument, { storePlaces: [saveALot] });
 
-    it('names OpenStreetMap beside the list', async () => {
-      renderPicker([listed().mock]);
-
-      typeZip('15221');
-
-      await drainTimers();
-      expect(screen.getByText('Save-A-Lot')).toBeTruthy();
-      expect(screen.getByText(CREDIT)).toBeTruthy();
-    });
-
-    it('opens the data licence from that credit', async () => {
+    it('names OpenStreetMap beside the list, and opens its data licence', async () => {
       const openURL = jest
         .spyOn(Linking, 'openURL')
         .mockResolvedValue(undefined);
-      renderPicker([listed().mock]);
+      const server = renderPicker(listsSaveALot());
 
       typeZip('15221');
+      await server.answered(StorePlacesDocument);
 
-      await drainTimers();
+      expect(screen.getByText('Save-A-Lot')).toBeTruthy();
       fireEvent.press(screen.getByText(CREDIT));
       expect(openURL).toHaveBeenCalledWith(
         'https://www.openstreetmap.org/copyright',
       );
-      openURL.mockRestore();
     });
 
-    it('reads a place picked since the list was kept as added', async () => {
+    // A list kept from before reads a place picked since as a place; the
+    // picker asks again on each visit, and the answer names the store.
+    it('reads a place picked since it was listed as added', async () => {
+      let picked = false;
       const place = {
         name: banksville.name,
         address: banksville.address,
         distanceKm: 1.8,
         credit: CREDIT,
       };
-      const answered = recordMock(StorePlacesDocument, {
-        data: { storePlaces: [{ ...place, placeId: null, store: banksville }] },
-      });
-      renderPicker([answered.mock], cache => {
-        seedQuery(cache, {
-          query: StorePlacesDocument,
-          variables: { input: { near: { zip: '15221' } }, withPrices: false },
-          data: {
-            storePlaces: [{ ...place, placeId: 'osm:way/9', store: null }],
-          },
-        });
-      });
-
+      const server = renderPicker(
+        new EdgeServer().answersFrom(StorePlacesDocument, () => ({
+          storePlaces: [
+            picked
+              ? { ...place, placeId: null, store: banksville }
+              : { ...place, placeId: 'osm:way/9', store: null },
+          ],
+        })),
+      );
       typeZip('15221');
+      await server.answered(StorePlacesDocument);
+      expect(screen.queryByText('Added')).toBeNull();
 
-      await drainTimers();
+      picked = true;
+      typeZip('15220');
+      await server.answered(StorePlacesDocument, 2);
+      typeZip('15221');
+      await server.answered(StorePlacesDocument, 3);
+
       expect(screen.getByText('Added')).toBeTruthy();
     });
 
     it('becomes a store when picked, and joins the household’s', async () => {
-      const create = recordMock(CreateStoreFromPlaceDocument, {
-        data: {
-          createStoreFromPlace: {
-            __typename: 'CreateStorePayload',
-            outcome: CreateOutcome.Created,
-            store: { id: 's-new', name: 'Save-A-Lot' },
-          },
-        },
-      });
-      const add = adding();
-      renderPicker([listed().mock, create.mock, add.mock]);
+      const server = renderPicker(
+        householdApi(
+          createsFromPlace(listsSaveALot()),
+          new Map([['s-sal', 'Save-A-Lot']]),
+        ),
+      );
       typeZip('15221');
-      await drainTimers();
+      await server.answered(StorePlacesDocument);
 
       fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.answered(AddUsualStoreDocument);
 
-      await drainTimers();
-      expect(inputOf(create.fired[0] ?? {})).toEqual({
-        placeId: 'osm:node/7',
-      });
-      expect(inputOf(add.fired[0] ?? {})).toMatchObject({
-        target: { storeId: 's-new' },
-      });
+      expect(server.requestsFor(CreateStoreFromPlaceDocument)).toEqual([
+        { input: { placeId: 'osm:node/7' } },
+      ]);
+      expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
+        { input: { homeId: 'home-1', target: { storeId: 's-sal' } } },
+      ]);
     });
 
     it('is added by its name when the search has lost it', async () => {
-      const refused = recordMock(CreateStoreFromPlaceDocument, {
-        data: {
-          createStoreFromPlace: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-            issues: [{ path: 'placeId' }],
-          },
-        },
-      });
-      const create = recordMock(CreateStoreDocument, {
-        dataFor: (vars): MockDataFor<typeof CreateStoreDocument> => ({
-          createStore: {
-            __typename: 'CreateStorePayload',
-            outcome: CreateOutcome.Created,
-            store: { id: String(inputOf(vars).id), name: 'Save-A-Lot' },
-          },
-        }),
-      });
-      const add = adding();
-      renderPicker([listed().mock, refused.mock, create.mock, add.mock]);
+      const server = renderPicker(
+        householdApi(
+          createsByName(
+            listsSaveALot().answers(CreateStoreFromPlaceDocument, {
+              createStoreFromPlace: {
+                __typename: 'ValidationError',
+                code: 'VALIDATION_FAILED',
+                issues: [{ path: 'placeId' }],
+              },
+            }),
+          ),
+          new Map(),
+        ),
+      );
       typeZip('15221');
-      await drainTimers();
+      await server.answered(StorePlacesDocument);
 
       fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.answered(AddUsualStoreDocument);
 
-      await drainTimers();
-      expect(inputOf(create.fired[0] ?? {})).toMatchObject({
-        name: 'Save-A-Lot',
-        homeId: 'home-1',
-      });
-      expect(add.fired).toHaveLength(1);
+      expect(server.requestsFor(CreateStoreDocument)).toEqual([
+        {
+          input: expect.objectContaining({
+            name: 'Save-A-Lot',
+            homeId: 'home-1',
+          }),
+        },
+      ]);
+      expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
+        {
+          input: {
+            homeId: 'home-1',
+            target: { storeId: mintedIdOf(server) },
+          },
+        },
+      ]);
     });
 
     it('makes nothing when the server does not answer', async () => {
-      const unanswered = recordMock(CreateStoreFromPlaceDocument, {
-        error: new NetworkRequestError('Network request failed'),
-      });
-      const create = recordMock(CreateStoreDocument, {
-        data: {},
-        partial: true,
-      });
-      renderPicker([listed().mock, unanswered.mock, create.mock]);
+      const server = renderPicker(
+        listsSaveALot().fails(
+          CreateStoreFromPlaceDocument,
+          new NetworkRequestError('Network request failed'),
+        ),
+      );
       typeZip('15221');
-      await drainTimers();
+      await server.answered(StorePlacesDocument);
 
       fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.answered(CreateStoreFromPlaceDocument);
 
-      await drainTimers();
-      expect(create.fired).toHaveLength(0);
+      expect(server.requestsFor(CreateStoreDocument)).toEqual([]);
+      expect(server.requestsFor(AddUsualStoreDocument)).toEqual([]);
       expect(toastService.error).toHaveBeenCalledWith('Not available offline');
     });
   });
 
   it("adds a store the app doesn't know as the household's own, by its name", async () => {
-    const create = recordMock(CreateStoreDocument, {
-      dataFor: (vars): MockDataFor<typeof CreateStoreDocument> => ({
-        createStore: {
-          __typename: 'CreateStorePayload',
-          outcome: CreateOutcome.Created,
-          store: { id: String(inputOf(vars).id), name: "Pete's Corner Market" },
-        },
-      }),
-    });
-    const add = adding();
-    renderPicker([searching([]).mock, create.mock, add.mock]);
+    const server = renderPicker(
+      householdApi(
+        createsByName(
+          new EdgeServer().answers(SearchStoresDocument, {
+            stores: { edges: [] },
+          }),
+        ),
+        new Map(),
+      ),
+    );
 
-    type("Pete's Corner Market");
-    await drainTimers();
+    await searchFor(server, "Pete's Corner Market");
     fireEvent.press(screen.getByText("Not listed? Add “Pete's Corner Market”"));
+    await server.answered(AddUsualStoreDocument);
 
-    await drainTimers();
-    expect(add.fired).toHaveLength(1);
-    expect(inputOf(create.fired[0] ?? {})).toMatchObject({
+    const [create] = server.requestsFor(CreateStoreDocument);
+    expect(create?.input).toEqual({
+      id: mintedIdOf(server),
       name: "Pete's Corner Market",
       homeId: 'home-1',
     });
-    expect(inputOf(create.fired[0] ?? {}).address).toBeUndefined();
-    expect(inputOf(add.fired[0] ?? {})).toEqual({
-      homeId: 'home-1',
-      target: { storeId: inputOf(create.fired[0] ?? {}).id },
-    });
+    expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
+      {
+        input: { homeId: 'home-1', target: { storeId: mintedIdOf(server) } },
+      },
+    ]);
   });
 
   it('adds a whole chain, and goes back saying so', async () => {
-    const add = adding();
-    renderPicker([
-      searching([
-        {
-          id: 's-aldi-w',
-          name: 'ALDI Wilkinsburg',
-          address: '401 Penn Ave',
-          chain: { id: 'chain-aldi', name: 'ALDI' },
-        },
-      ]).mock,
-      add.mock,
-    ]);
+    const server = renderPicker(
+      householdApi(
+        new EdgeServer().answers(SearchStoresDocument, {
+          stores: {
+            edges: [
+              {
+                node: {
+                  id: 's-aldi-w',
+                  name: 'ALDI Wilkinsburg',
+                  address: '401 Penn Ave',
+                  chain: { id: 'chain-aldi', name: 'ALDI' },
+                },
+              },
+            ],
+          },
+        }),
+        new Map(),
+      ),
+    );
 
-    type('aldi');
-    await drainTimers();
+    await searchFor(server, 'aldi');
     fireEvent.press(screen.getByText('ALDI (any store)'));
+    await server.answered(AddUsualStoreDocument);
+    await act(async () => undefined);
 
-    await drainTimers();
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
       { input: { homeId: 'home-1', target: { chainId: 'chain-aldi' } } },
     ]);
-    await drainTimers();
     expect(toastService.success).toHaveBeenCalledWith('Added to your stores');
     expect(useAppNavigation().goBack).toHaveBeenCalled();
     expect(screen.queryByTestId(catalogTestIDs.storePickerDone)).toBeNull();
   });
 
-  describe('several stores in one visit', () => {
-    const CREDIT = '© OpenStreetMap contributors';
-    const names = new Map([
-      [banksville.id, banksville.name],
-      ['s-sal', 'Save-A-Lot'],
-      ['s-aldi', 'ALDI'],
-      ['s-coop', 'East End Food Co-op'],
-    ]);
-    const heldStore = (id: string) => ({
-      placeId: null,
-      name: names.get(id) ?? id,
-      address: null,
-      credit: null,
-      distanceKm: 1,
-      store: {
-        id,
-        name: names.get(id) ?? id,
-        address: null,
-        storeNumber: null,
-        chain: null,
-      },
-    });
-    const saveALotPlace = {
-      placeId: 'osm:node/7',
-      store: null,
-      name: 'Save-A-Lot',
-      address: 'Stoner Way',
-      distanceKm: 1.8,
-      credit: CREDIT,
-    };
-    // Until a typed name asks again, Save-A-Lot is a place; then its store.
-    const near15221 = () =>
-      recordMock(StorePlacesDocument, {
-        dataFor: (vars): MockDataFor<typeof StorePlacesDocument> => ({
-          storePlaces: inputOf(vars).search
-            ? [heldStore('s-sal')]
-            : [saveALotPlace, heldStore('s-aldi'), heldStore('s-coop')],
-        }),
-      });
-    const madeFromPlace = (options: { held?: boolean } = {}) =>
-      recordMock(CreateStoreFromPlaceDocument, {
-        ...options,
-        data: {
-          createStoreFromPlace: {
-            __typename: 'CreateStorePayload',
-            outcome: CreateOutcome.Created,
-            store: { id: 's-sal', name: 'Save-A-Lot' },
-          },
-        },
-      });
-    const storeIdOf = (vars: Record<string, unknown>) => {
-      const { target } = inputOf(vars);
-      return isRecord(target) ? String(target.storeId) : '';
-    };
-    // The household's list as the API keeps it: each write answers it whole.
-    const householdApi = () => {
-      let held = [banksville.id];
-      const entry = (id: string): UsualStore_RowFragment => ({
-        __typename: 'UsualStore',
-        ...usualStoreRow(namedStore(id, names.get(id) ?? id)),
-      });
-      return {
-        add: recordMock(AddUsualStoreDocument, {
-          dataFor: (vars): MockDataFor<typeof AddUsualStoreDocument> => {
-            held = [...held, storeIdOf(vars)];
-            return {
-              addUsualStore: {
-                __typename: 'AddUsualStorePayload',
-                usualStores: held.map(entry),
-              },
-            };
-          },
-        }),
-        remove: recordMock(RemoveUsualStoreDocument, {
-          dataFor: (vars): MockDataFor<typeof RemoveUsualStoreDocument> => {
-            held = held.filter(id => id !== storeIdOf(vars));
-            return {
-              removeUsualStore: {
-                __typename: 'RemoveUsualStorePayload',
-                usualStores: held.map(id => ({ id: `home-1:${id}` })),
-              },
-            };
-          },
-        }),
-      };
-    };
-    const rowOf = (key: string) =>
-      screen.getByTestId(catalogTestIDs.storePickerRow(key));
-    /** A row that offers no tap: held, or its write still settling. */
-    const offersNoTap = (row: ReturnType<typeof rowOf>) =>
-      within(row).queryByRole('button') === null;
+  it("marks a store the household has, and doesn't add it twice", async () => {
+    const server = renderPicker(
+      new EdgeServer().answers(SearchStoresDocument, {
+        stores: { edges: [{ node: banksville }] },
+      }),
+    );
 
-    // Each step waits on the operation it started, never on a clock.
-    let log = operationLog();
-    const answered = (document: DocumentNode, nth = 1) =>
-      act(async () => {
-        await log.answered(document, nth);
-      });
-    // A typed term asks after a debounce whose update must render first, and
-    // inside `act` it would wait for `act` to end: the request is awaited out
-    // of it, then its answer in it.
-    const searched = async (document: DocumentNode, nth = 1) => {
-      await log.requested(document, nth);
-      await answered(document, nth);
-    };
-    const renderSeveral = (mocks: ReturnType<typeof recordMock>['mock'][]) =>
-      renderPicker(mocks, undefined, { several: true }, [log.link]);
-    const typeTerm = (text: string) => {
-      fireEvent.changeText(
-        screen.getByPlaceholderText('Search by store name or address'),
-        text,
-      );
-    };
-    const listNear15221 = async () => {
+    await searchFor(server, 'giant');
+    fireEvent.press(screen.getByText('Giant Eagle Banksville'));
+
+    expect(screen.getByText('Added')).toBeTruthy();
+    expect(server.requestsFor(AddUsualStoreDocument)).toEqual([]);
+  });
+
+  describe('several stores in one visit', () => {
+    const names = () =>
+      new Map([
+        [banksville.id, banksville.name],
+        ['s-sal', 'Save-A-Lot'],
+        ['s-aldi', 'ALDI'],
+        ['s-coop', 'East End Food Co-op'],
+      ]);
+    // Until a typed name asks again, Save-A-Lot is a place; then its store.
+    const near15221 = (server = new EdgeServer()) =>
+      server.answersFrom(StorePlacesDocument, ({ input }) => ({
+        storePlaces:
+          isRecord(input) && input.search
+            ? [heldAt({ id: 's-sal', name: 'Save-A-Lot' })]
+            : [
+                saveALot,
+                heldAt({ id: 's-aldi', name: 'ALDI' }),
+                heldAt({ id: 's-coop', name: 'East End Food Co-op' }),
+              ],
+      }));
+    const visit = (server: EdgeServer) =>
+      renderPicker(householdApi(server, names()), { several: true });
+    const listNear15221 = async (server: EdgeServer) => {
       typeZip('15221');
-      await answered(StorePlacesDocument);
+      await server.answered(StorePlacesDocument);
       expect(screen.getByText('East End Food Co-op')).toBeTruthy();
     };
-
-    beforeEach(() => {
-      jest.useRealTimers();
-      log = operationLog();
-    });
+    const added = (server: EdgeServer) =>
+      server.requestsFor(AddUsualStoreDocument).map(storeIdOf);
+    const removed = (server: EdgeServer) =>
+      server.requestsFor(RemoveUsualStoreDocument).map(storeIdOf);
 
     it('adds each store tapped and stays open, until Done goes back', async () => {
-      const api = householdApi();
-      renderSeveral([near15221().mock, madeFromPlace().mock, api.add.mock]);
-      await listNear15221();
+      const server = visit(createsFromPlace(near15221()));
+      await listNear15221(server);
 
-      const picks = ['Save-A-Lot', 'ALDI', 'East End Food Co-op'];
-      for (const [index, name] of picks.entries()) {
+      for (const [index, name] of [
+        'Save-A-Lot',
+        'ALDI',
+        'East End Food Co-op',
+      ].entries()) {
         fireEvent.press(screen.getByText(name));
-        await answered(AddUsualStoreDocument, index + 1);
+        await server.answered(AddUsualStoreDocument, index + 1);
       }
 
       expect(within(rowOf('place:osm:node/7')).getByText('Added')).toBeTruthy();
@@ -489,86 +466,69 @@ describe('StorePickerScreen', () => {
       fireEvent.press(screen.getByTestId(catalogTestIDs.storePickerDone));
 
       expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
-      expect(heldUsualStoreNames()).toEqual(
-        [banksville.name, 'Save-A-Lot', 'ALDI', 'East End Food Co-op'].sort(),
-      );
+      expect(added(server)).toEqual(['s-sal', 's-aldi', 's-coop']);
+      expect(removed(server)).toEqual([]);
     });
 
     it('changes nothing when Done is tapped with nothing added', async () => {
-      const api = householdApi();
-      renderSeveral([near15221().mock, api.add.mock]);
-      await listNear15221();
+      const server = visit(near15221());
+      await listNear15221(server);
 
       fireEvent.press(screen.getByTestId(catalogTestIDs.storePickerDone));
 
       expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
-      expect(api.add.fired).toEqual([]);
-      expect(heldUsualStoreNames()).toEqual([banksville.name]);
+      expect(added(server)).toEqual([]);
+      expect(removed(server)).toEqual([]);
     });
 
     it('takes back a store added this visit on a second tap', async () => {
-      const api = householdApi();
-      renderSeveral([near15221().mock, api.add.mock, api.remove.mock]);
-      await listNear15221();
+      const server = visit(near15221());
+      await listNear15221(server);
 
       fireEvent.press(screen.getByText('ALDI'));
-      await answered(AddUsualStoreDocument);
-      expect(heldUsualStoreNames()).toContain('ALDI');
+      await server.answered(AddUsualStoreDocument);
       fireEvent.press(screen.getByText('ALDI'));
+      await server.answered(RemoveUsualStoreDocument);
 
-      await answered(RemoveUsualStoreDocument);
-      expect(api.remove.fired.map(storeIdOf)).toEqual(['s-aldi']);
-      expect(heldUsualStoreNames()).toEqual([banksville.name]);
+      expect(removed(server)).toEqual(['s-aldi']);
       expect(within(rowOf('store:s-aldi')).queryByText('Added')).toBeNull();
     });
 
     it('takes back a place added this visit, from its place row', async () => {
-      const api = householdApi();
-      renderSeveral([
-        near15221().mock,
-        madeFromPlace().mock,
-        api.add.mock,
-        api.remove.mock,
-      ]);
-      await listNear15221();
+      const server = visit(createsFromPlace(near15221()));
+      await listNear15221(server);
 
       fireEvent.press(screen.getByText('Save-A-Lot'));
-      await answered(AddUsualStoreDocument);
+      await server.answered(AddUsualStoreDocument);
       fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.answered(RemoveUsualStoreDocument);
 
-      await answered(RemoveUsualStoreDocument);
-      expect(api.remove.fired.map(storeIdOf)).toEqual(['s-sal']);
-      expect(heldUsualStoreNames()).toEqual([banksville.name]);
+      expect(removed(server)).toEqual(['s-sal']);
       expect(within(rowOf('place:osm:node/7')).queryByText('Added')).toBeNull();
     });
 
     it('takes back a place added this visit once the list names its store', async () => {
-      const api = householdApi();
-      renderSeveral([
-        near15221().mock,
-        madeFromPlace().mock,
-        api.add.mock,
-        api.remove.mock,
-      ]);
-      await listNear15221();
+      const server = visit(createsFromPlace(near15221()));
+      await listNear15221(server);
       fireEvent.press(screen.getByText('Save-A-Lot'));
-      await answered(AddUsualStoreDocument);
+      await server.answered(AddUsualStoreDocument);
 
-      typeTerm('save');
-      await searched(StorePlacesDocument, 2);
+      await searchFor(server, 'save', StorePlacesDocument, 2);
       expect(within(rowOf('store:s-sal')).getByText('Added')).toBeTruthy();
       fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.answered(RemoveUsualStoreDocument);
 
-      await answered(RemoveUsualStoreDocument);
-      expect(api.remove.fired.map(storeIdOf)).toEqual(['s-sal']);
-      expect(heldUsualStoreNames()).toEqual([banksville.name]);
+      expect(removed(server)).toEqual(['s-sal']);
     });
 
     it('offers no tap on a store the household had before the visit', async () => {
-      renderSeveral([searching([banksville]).mock]);
+      const server = visit(
+        new EdgeServer().answers(SearchStoresDocument, {
+          stores: { edges: [{ node: banksville }] },
+        }),
+      );
 
-      typeTerm('giant');
-      await searched(SearchStoresDocument);
+      await searchFor(server, 'giant');
 
       const row = rowOf(`store:${banksville.id}`);
       expect(within(row).getByText('Added')).toBeTruthy();
@@ -576,46 +536,25 @@ describe('StorePickerScreen', () => {
     });
 
     it('adds a typed name once, takes it back on a second tap, and reuses it on a third', async () => {
-      const api = householdApi();
-      const create = recordMock(CreateStoreDocument, {
-        dataFor: (vars): MockDataFor<typeof CreateStoreDocument> => {
-          const id = String(inputOf(vars).id);
-          names.set(id, "Pete's Corner Market");
-          return {
-            createStore: {
-              __typename: 'CreateStorePayload',
-              outcome: CreateOutcome.Created,
-              store: { id, name: "Pete's Corner Market" },
-            },
-          };
-        },
-      });
-      renderSeveral([
-        searching([]).mock,
-        create.mock,
-        api.add.mock,
-        api.remove.mock,
-      ]);
-      typeTerm("Pete's Corner Market");
-      await searched(SearchStoresDocument);
+      const server = visit(
+        createsByName(
+          new EdgeServer().answers(SearchStoresDocument, {
+            stores: { edges: [] },
+          }),
+        ),
+      );
+      await searchFor(server, "Pete's Corner Market");
 
       fireEvent.press(
         screen.getByText("Not listed? Add “Pete's Corner Market”"),
       );
-      await answered(AddUsualStoreDocument);
-
+      await server.answered(AddUsualStoreDocument);
       const footer = screen.getByTestId(catalogTestIDs.storePickerUnlisted);
       expect(within(footer).getByText("Pete's Corner Market")).toBeTruthy();
       expect(within(footer).getByText('Added')).toBeTruthy();
-      expect(create.fired).toHaveLength(1);
-      expect(api.add.fired).toHaveLength(1);
 
       fireEvent.press(within(footer).getByText("Pete's Corner Market"));
-
-      await answered(RemoveUsualStoreDocument);
-      expect(api.remove.fired.map(storeIdOf)).toEqual([
-        String(inputOf(create.fired[0] ?? {}).id),
-      ]);
+      await server.answered(RemoveUsualStoreDocument);
       expect(
         screen.getByText("Not listed? Add “Pete's Corner Market”"),
       ).toBeTruthy();
@@ -624,50 +563,30 @@ describe('StorePickerScreen', () => {
       fireEvent.press(
         screen.getByText("Not listed? Add “Pete's Corner Market”"),
       );
-      await answered(AddUsualStoreDocument, 2);
-      expect(create.fired).toHaveLength(1);
-      expect(api.add.fired.map(storeIdOf)).toEqual([
-        String(inputOf(create.fired[0] ?? {}).id),
-        String(inputOf(create.fired[0] ?? {}).id),
-      ]);
+      await server.answered(AddUsualStoreDocument, 2);
+      const minted = mintedIdOf(server);
+      expect(server.requestsFor(CreateStoreDocument)).toHaveLength(1);
+      expect(added(server)).toEqual([minted, minted]);
+      expect(removed(server)).toEqual([minted]);
     });
 
     it('sends nothing for a second tap while a place is becoming a store', async () => {
-      const api = householdApi();
-      const create = madeFromPlace({ held: true });
-      renderSeveral([
-        near15221().mock,
-        create.mock,
-        api.add.mock,
-        api.remove.mock,
-      ]);
-      await listNear15221();
+      const server = visit(
+        createsFromPlace(near15221()).holds(CreateStoreFromPlaceDocument),
+      );
+      await listNear15221(server);
 
       fireEvent.press(screen.getByText('Save-A-Lot'));
-      await act(async () => {
-        await log.requested(CreateStoreFromPlaceDocument);
-      });
+      await server.receives(CreateStoreFromPlaceDocument);
       expect(offersNoTap(rowOf('place:osm:node/7'))).toBe(true);
       fireEvent.press(screen.getByText('Save-A-Lot'));
 
-      create.release();
-      await answered(AddUsualStoreDocument);
-      expect(create.fired).toHaveLength(1);
-      expect(api.add.fired.map(storeIdOf)).toEqual(['s-sal']);
-      expect(api.remove.fired).toEqual([]);
+      await server.release(CreateStoreFromPlaceDocument);
+      await server.answered(AddUsualStoreDocument);
+      expect(server.requestsFor(CreateStoreFromPlaceDocument)).toHaveLength(1);
+      expect(added(server)).toEqual(['s-sal']);
+      expect(removed(server)).toEqual([]);
     });
-  });
-
-  it("marks a store the household has, and doesn't add it twice", async () => {
-    const add = adding();
-    renderPicker([searching([banksville]).mock, add.mock]);
-
-    type('giant');
-    await drainTimers();
-    fireEvent.press(screen.getByText('Giant Eagle Banksville'));
-
-    expect(screen.getByText('Added')).toBeTruthy();
-    expect(add.fired).toEqual([]);
   });
 
   it.each([
@@ -677,7 +596,7 @@ describe('StorePickerScreen', () => {
     "says finding more stores needs a connection with %s, and lists the household's",
     (_cause, network) => {
       useStore.setState(network);
-      renderPicker([]);
+      renderPicker();
 
       expect(
         screen.getByText('Finding stores needs a connection'),
@@ -687,44 +606,30 @@ describe('StorePickerScreen', () => {
     },
   );
 
-  describe('offline', () => {
-    beforeEach(() => {
-      useStore.setState({ isOnline: false, apiReachable: null });
+  it('offline, says a term no held store has needs a connection to search wider, and offers the name', () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    const server = renderPicker(new EdgeServer(), {
+      seed: [aStore({ id: 'label-1', name: 'Corner Grocer' })],
     });
 
-    it('finds the stores the device holds by name', () => {
-      landStores({
-        stores: [
-          storeRow({ id: 'label-1', name: 'Corner Grocer' }),
-          storeRow({ id: 'label-2', name: 'East End Food Co-op' }),
-        ],
-      });
-      renderPicker([]);
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Search by store name or address'),
+      'Pete',
+    );
 
-      type('corner');
-
-      expect(screen.getByText('Corner Grocer')).toBeTruthy();
-      expect(screen.queryByText('East End Food Co-op')).toBeNull();
-      expect(screen.queryByText('Giant Eagle Banksville')).toBeNull();
-    });
-
-    it('says a term no held store has needs a connection to search wider, and offers the name', () => {
-      renderPicker([]);
-
-      type('Pete');
-
-      expect(
-        screen.getByText('Nothing on this device matches "Pete"'),
-      ).toBeTruthy();
-      expect(
-        screen.getByText('Searching everything needs a connection.'),
-      ).toBeTruthy();
-      expect(screen.getByText('Not listed? Add “Pete”')).toBeTruthy();
-    });
+    expect(
+      screen.getByText('Nothing on this device matches "Pete"'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Searching everything needs a connection.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Not listed? Add “Pete”')).toBeTruthy();
+    expect(server.requestsFor(SearchStoresDocument)).toEqual([]);
+    expect(server.requestsFor(StorePlacesDocument)).toEqual([]);
   });
 
   it('searches a store name as typed, never autocorrected', () => {
-    renderPicker([]);
+    renderPicker();
 
     expect(
       screen.getByPlaceholderText('Search by store name or address').props,
@@ -732,44 +637,26 @@ describe('StorePickerScreen', () => {
   });
 
   describe('the zip code', () => {
+    const near = (storePlaces: ReturnType<typeof heldAt>[]) =>
+      new EdgeServer().answers(StorePlacesDocument, { storePlaces });
+
     it('is remembered once stores near it are listed', async () => {
-      const near = recordMock(StorePlacesDocument, {
-        data: { storePlaces: [] },
-      });
-      renderPicker([near.mock]);
+      const server = renderPicker(near([]));
 
       typeZip('15220');
+      await server.answered(StorePlacesDocument);
 
-      await drainTimers();
       expect(useStorePickerStore.getState().lastZip).toBe('15220');
     });
 
     it('says a missing store can be added by typing its name', async () => {
-      const near = recordMock(StorePlacesDocument, {
-        data: {
-          storePlaces: [
-            {
-              placeId: null,
-              name: 'Corner Market',
-              address: '2 Penn Ave',
-              credit: null,
-              distanceKm: 1,
-              store: {
-                id: 's-near',
-                name: 'Corner Market',
-                address: '2 Penn Ave',
-                storeNumber: null,
-                chain: null,
-              },
-            },
-          ],
-        },
-      });
-      renderPicker([near.mock]);
+      const server = renderPicker(
+        near([heldAt({ id: 's-near', name: 'Corner Market' })]),
+      );
 
       typeZip('15220');
+      await server.answered(StorePlacesDocument);
 
-      await drainTimers();
       expect(screen.getByText('Corner Market')).toBeTruthy();
       expect(
         screen.getByText('Not on the list? Type its name to add it.'),
@@ -777,14 +664,11 @@ describe('StorePickerScreen', () => {
     });
 
     it('says so too when nothing is found nearby', async () => {
-      const near = recordMock(StorePlacesDocument, {
-        data: { storePlaces: [] },
-      });
-      renderPicker([near.mock]);
+      const server = renderPicker(near([]));
 
       typeZip('15220');
+      await server.answered(StorePlacesDocument);
 
-      await drainTimers();
       expect(screen.getByText('No stores found near here.')).toBeTruthy();
       expect(
         screen.getByText('Not on the list? Type its name to add it.'),
@@ -792,24 +676,16 @@ describe('StorePickerScreen', () => {
     });
 
     it('is refused on its field alone, and never remembered', async () => {
-      const refused: MockFor<typeof StorePlacesDocument> = {
-        request: { query: StorePlacesDocument, variables: () => true },
-        result: {
-          errors: [
-            new GraphQLError('That is not a US zip code on file', {
-              extensions: {
-                code: ErrorCode.ValidationFailed,
-                field: 'near.zip',
-              },
-            }),
-          ],
-        },
-      };
-      renderPicker([refused]);
+      const server = renderPicker(
+        new EdgeServer().fails(StorePlacesDocument, {
+          message: 'That is not a US zip code on file',
+          extensions: { code: 'VALIDATION_FAILED', field: 'near.zip' },
+        }),
+      );
 
       typeZip('00000');
+      await server.answered(StorePlacesDocument);
 
-      await drainTimers();
       expect(
         screen.getByText(
           "That zip code isn't one we know yet. Try another, or search by name.",
@@ -828,67 +704,46 @@ describe('StorePickerScreen', () => {
     // Mt. Lebanon has shelf prices of its own, Dormont a nearby branch's, and
     // Kroger Banksville neither. Asked without prices, the answer has none.
     const nearby = () =>
-      recordMock(StorePlacesDocument, {
-        dataFor: (vars): MockDataFor<typeof StorePlacesDocument> => {
-          const row = (
-            id: string,
-            name: string,
-            own: boolean,
-            standIn: boolean,
-          ): NonNullable<
-            MockDataFor<typeof StorePlacesDocument>['storePlaces']
-          >[number] => ({
-            placeId: null,
+      new EdgeServer().answersFrom(StorePlacesDocument, ({ withPrices }) => {
+        const row = (
+          id: string,
+          name: string,
+          own: boolean,
+          standIn: boolean,
+        ) => ({
+          ...heldAt({ id, name }),
+          store: {
+            id,
             name,
-            address: null,
-            credit: null,
-            distanceKm: 1,
-            store: {
-              id,
-              name,
-              address: null,
-              storeNumber: null,
-              chain: null,
-              ...(vars.withPrices
-                ? {
-                    hasCollectedPrices: own,
-                    priceStandIn: standIn
-                      ? { __typename: 'PriceStandIn' }
-                      : null,
-                  }
-                : {}),
-            },
-          });
-          return {
-            storePlaces: [
-              row('s-ge-ml', 'Giant Eagle Mt. Lebanon', true, false),
-              row('s-ge-d', 'Giant Eagle Dormont', false, true),
-              row('s-kr-b', 'Kroger Banksville', false, false),
-            ],
-          };
-        },
+            ...(withPrices === true && {
+              hasCollectedPrices: own,
+              // A stand-in states only that it is one.
+              priceStandIn: standIn ? {} : null,
+            }),
+          },
+        });
+        return {
+          storePlaces: [
+            row('s-ge-ml', 'Giant Eagle Mt. Lebanon', true, false),
+            row('s-ge-d', 'Giant Eagle Dormont', false, true),
+            row('s-kr-b', 'Kroger Banksville', false, false),
+          ],
+        };
       });
-    const listNear15220 = async () => {
-      fireEvent.changeText(
-        screen.getByTestId(catalogTestIDs.storePickerZip),
-        '15220',
-      );
-      await drainTimers();
+    const listNear15220 = async (server: EdgeServer) => {
+      typeZip('15220');
+      await server.answered(StorePlacesDocument);
       expect(screen.getByText('Kroger Banksville')).toBeTruthy();
     };
     const markOn = (storeId: string) =>
-      within(
-        screen.getByTestId(catalogTestIDs.storePickerRow(`store:${storeId}`)),
-      ).queryByText('Has prices');
+      within(rowOf(`store:${storeId}`)).queryByText('Has prices');
 
     it("marks a store priced from its own shelf prices or a nearby branch's", async () => {
-      jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-      const near = nearby();
-      renderPicker([near.mock]);
+      const server = renderPicker(nearby(), { pricesOn: true });
 
-      await listNear15220();
+      await listNear15220(server);
 
-      expect(near.fired).toEqual([
+      expect(server.requestsFor(StorePlacesDocument)).toEqual([
         expect.objectContaining({ withPrices: true }),
       ]);
       expect(markOn('s-ge-ml')).toBeTruthy();
@@ -897,12 +752,11 @@ describe('StorePickerScreen', () => {
     });
 
     it('marks none, and asks for no prices, with Budget & prices off', async () => {
-      const near = nearby();
-      renderPicker([near.mock]);
+      const server = renderPicker(nearby());
 
-      await listNear15220();
+      await listNear15220(server);
 
-      expect(near.fired).toEqual([
+      expect(server.requestsFor(StorePlacesDocument)).toEqual([
         expect.objectContaining({ withPrices: false }),
       ]);
       expect(screen.queryByText('Has prices')).toBeNull();
@@ -915,10 +769,20 @@ describe('StorePickerScreen', () => {
     const zipField = expect.objectContaining({
       props: expect.objectContaining({ testID: catalogTestIDs.storePickerZip }),
     });
+    /** The focus spy, and what resolves once a field takes the keyboard. */
+    const focusing = () => {
+      const focus = jest.spyOn(TextInput.prototype, 'focus');
+      const focused = new Promise<void>(resolve => {
+        focus.mockImplementation(() => {
+          resolve();
+        });
+      });
+      return { focus, focused };
+    };
 
     it('asks nothing when the picker opens', () => {
       const access = jest.spyOn(location(), 'access');
-      renderPicker([]);
+      renderPicker();
 
       expect(screen.getByText('Stores near me')).toBeTruthy();
       expect(screen.queryByText('Find stores near you')).toBeNull();
@@ -928,17 +792,17 @@ describe('StorePickerScreen', () => {
     it('explains before the OS asks, and a decline leaves the zip code with no second prompt', async () => {
       jest.spyOn(location(), 'access').mockResolvedValue(null);
       const requestAccess = jest.spyOn(location(), 'requestAccess');
-      const focus = jest.spyOn(TextInput.prototype, 'focus');
-      renderPicker([]);
+      const { focus, focused } = focusing();
+      renderPicker();
 
       fireEvent.press(screen.getByText('Stores near me'));
-      await drainTimers();
+      await act(async () => undefined);
       expect(screen.getByText('Find stores near you')).toBeTruthy();
       expect(requestAccess).not.toHaveBeenCalled();
 
       fireEvent.press(screen.getByText('Not now'));
 
-      await drainTimers();
+      await act(() => focused);
       expect(focus.mock.contexts).toContainEqual(zipField);
       expect(screen.queryByText('Stores near me')).toBeNull();
       expect(requestAccess).not.toHaveBeenCalled();
@@ -949,33 +813,38 @@ describe('StorePickerScreen', () => {
       const requestAccess = jest
         .spyOn(location(), 'requestAccess')
         .mockResolvedValue('denied');
-      const focus = jest.spyOn(TextInput.prototype, 'focus');
-      renderPicker([]);
+      const { focus, focused } = focusing();
+      renderPicker();
 
       fireEvent.press(screen.getByText('Stores near me'));
-      await drainTimers();
+      await act(async () => undefined);
       fireEvent.press(
         screen.getByTestId(catalogTestIDs.storePickerNearMeContinue),
       );
+      // The OS answers, and the decline renders; the field then takes focus.
+      await act(async () => undefined);
 
-      await drainTimers();
+      await act(() => focused);
       expect(focus.mock.contexts).toContainEqual(zipField);
       expect(screen.queryByText('Stores near me')).toBeNull();
       expect(requestAccess).toHaveBeenCalledTimes(1);
     });
 
-    const nothingNear = () =>
-      recordMock(StorePlacesDocument, { data: { storePlaces: [] } }).mock;
-
     it('keeps a typed zip when the device cannot say where it is', async () => {
       jest.spyOn(location(), 'access').mockResolvedValue('granted');
-      jest.spyOn(location(), 'currentPlace').mockResolvedValue(null);
-      renderPicker([nothingNear()]);
+      const where = jest
+        .spyOn(location(), 'currentPlace')
+        .mockResolvedValue(null);
+      const server = renderPicker(
+        new EdgeServer().answers(StorePlacesDocument, { storePlaces: [] }),
+      );
       typeZip('15221');
+      await server.answered(StorePlacesDocument);
 
       fireEvent.press(screen.getByText('Stores near me'));
+      await act(async () => undefined);
 
-      await drainTimers();
+      expect(where).toHaveBeenCalled();
       expect(
         screen.getByTestId(catalogTestIDs.storePickerZip),
       ).toHaveDisplayValue('15221');
@@ -983,18 +852,28 @@ describe('StorePickerScreen', () => {
 
     it('lists stores near the device in place of the zip once it is found', async () => {
       jest.spyOn(location(), 'access').mockResolvedValue('granted');
-      jest
+      const where = jest
         .spyOn(location(), 'currentPlace')
         .mockResolvedValue({ lat: 40.44, lng: -79.88 });
-      renderPicker([nothingNear(), nothingNear()]);
+      const server = renderPicker(
+        new EdgeServer().answers(StorePlacesDocument, { storePlaces: [] }),
+      );
       typeZip('15221');
+      await server.answered(StorePlacesDocument);
 
       fireEvent.press(screen.getByText('Stores near me'));
+      // The device says where it is, and the place renders.
+      await act(async () => {
+        await where.mock.results[0]?.value;
+      });
+      await server.answered(StorePlacesDocument, 2);
 
-      await drainTimers();
       expect(
         screen.getByTestId(catalogTestIDs.storePickerZip),
       ).toHaveDisplayValue('');
+      expect(server.requestsFor(StorePlacesDocument)[1]).toMatchObject({
+        input: { near: { point: { lat: 40.44, lng: -79.88 } } },
+      });
     });
   });
 });

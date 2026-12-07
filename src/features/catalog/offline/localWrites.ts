@@ -13,7 +13,6 @@ import type { LocalStorageLocation } from '#entities/storageLocation/storageLoca
 import type { StoreChoice } from '#domain/stores';
 import type { NewStore } from '#entities/store/domain/store';
 import {
-  heldStore,
   storeOwnerOf,
   usualStoreIdOf,
   usualStoresOf,
@@ -143,15 +142,15 @@ export type AddUsualStoreInputs = UsualStoreInputs & {
 export type PinUsualStoreInputs = UsualStoreInputs & { pinned: boolean };
 
 /**
- * A picked store's add: its row shows at once, naming its store as the device
- * holds it, until the answer states it.
+ * A picked store's add: its row shows at once, naming its store as picked,
+ * until the answer states it.
  */
 export const addingUsualStore = (
   inputs: UsualStoreInputs,
   choice: StoreChoice,
 ): AddUsualStoreInputs => {
   const store: HeldStore | null = choice.store
-    ? heldStore(choice.store.id) ?? {
+    ? {
         __typename: 'Store',
         ...choice.store,
         address: null,
@@ -170,7 +169,7 @@ export const addingUsualStore = (
       store,
       chain: choice.chain
         ? { __typename: 'StoreChain', ...choice.chain }
-        : store?.chain ?? null,
+        : null,
     },
   };
 };
