@@ -9,6 +9,7 @@ import {
 } from '#entities/pantryItem/pantryCounts';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import type { PantryDetails } from '#entities/pantryItem/domain/pantry';
 import { readPantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   PANTRY_ITEM_TABLE,
@@ -16,7 +17,6 @@ import {
   pantryItemRows,
   pantryRows,
   type PantryItemRow,
-  type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
@@ -28,7 +28,7 @@ import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 
 /** One pantry as the device holds it, with its stacks and its home's locations. */
-export type PantryRead = PantryRow & {
+export type PantryRead = PantryDetails & {
   stats: ReturnType<typeof pantryCountsOf>;
   items: PantryItem[];
   storageLocations: StorageLocation[];
@@ -123,7 +123,11 @@ function readPantry(
   const stacks = readPantryItemsIn(store, pantryId);
   const storageLocations = readHeldLocations(store, pantry.homeId);
   return {
-    ...pantry,
+    id: pantry.id,
+    homeId: pantry.homeId,
+    name: pantry.name,
+    isDefault: pantry.isDefault,
+    description: pantry.description,
     stats: pantryCountsOf(stacks, today, storageLocations),
     items: newestAddedFirst(filtered(stacks, filters, today)),
     storageLocations,
