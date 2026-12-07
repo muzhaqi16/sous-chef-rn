@@ -47,6 +47,10 @@ import {
   deviceRegionCurrency,
   isUnchosenCurrency,
 } from '#domain/regionCurrency';
+import type {
+  NewAccount,
+  SignInCredentials,
+} from '#features/auth/domain/credentials';
 import {
   LoginUserFragmentDoc,
   type LoginUserFragment,
@@ -268,19 +272,6 @@ async function handleLogin(
 
 // --- Public API ---
 
-/** What a person signs in with. */
-interface SignInCredentials {
-  email: string;
-  password: string;
-}
-
-/** What a person signs up with; the install's source is added here. */
-interface SignUpDetails {
-  email: string;
-  password: string;
-  name?: string | null;
-}
-
 async function login(
   input: SignInCredentials,
   options?: {
@@ -380,7 +371,8 @@ async function login(
  */
 type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
 
-async function register(input: SignUpDetails): Promise<RegisterOutcome> {
+/** The install's source is added to what the person signed up with. */
+async function register(input: NewAccount): Promise<RegisterOutcome> {
   const store = useStore.getState();
   store.setAuthIsLoading(true);
 
