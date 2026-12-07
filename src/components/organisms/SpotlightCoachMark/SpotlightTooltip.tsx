@@ -118,7 +118,9 @@ export const SpotlightTooltip: React.FC<SpotlightTooltipProps> = ({
               {progress}
             </Text>
           ) : null}
-          <Text role="heading">{title}</Text>
+          <Text role="heading" accessibilityRole="header">
+            {title}
+          </Text>
           {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
         </View>
 

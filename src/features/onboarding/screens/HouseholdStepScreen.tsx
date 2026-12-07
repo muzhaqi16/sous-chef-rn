@@ -112,7 +112,12 @@ export const HouseholdStepScreen = () => {
             {greeting.homeName ?? ' '}
           </Text>
         )}
-        <Text role="title" align="center" style={styles.question}>
+        <Text
+          role="title"
+          accessibilityRole="header"
+          align="center"
+          style={styles.question}
+        >
           {t('onBoarding.householdTitle')}
         </Text>
         <Text role="body" tone="secondary" align="center">

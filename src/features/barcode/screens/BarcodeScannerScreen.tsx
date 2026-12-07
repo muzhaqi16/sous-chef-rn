@@ -280,7 +280,11 @@ export const BarcodeScannerScreen: React.FC<
           filled={{ size: 'xl', tone: 'scrim' }}
           accessibilityLabel={t('barcodeScanner.closeScanner')}
         />
-        <Text role="heading" style={styles.headerTitle}>
+        <Text
+          role="heading"
+          accessibilityRole="header"
+          style={styles.headerTitle}
+        >
           {t('labels.scanBarcode')}
         </Text>
         <IconButton

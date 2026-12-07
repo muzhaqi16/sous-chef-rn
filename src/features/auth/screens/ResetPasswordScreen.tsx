@@ -203,7 +203,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <View style={styles.iconContainer}>
             <Icon name="checkmark-circle-outline" size="2xl" tone="success" />
           </View>
-          <Text role="subheading" align="center" style={styles.title}>
+          <Text
+            role="subheading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('auth.resetPasswordDoneTitle')}
           </Text>
           <Text
@@ -239,7 +244,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <View style={styles.iconContainer}>
             <Icon name="close-circle-outline" size="2xl" tone="error" />
           </View>
-          <Text role="subheading" align="center" style={styles.title}>
+          <Text
+            role="subheading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('auth.invalidResetLinkTitle')}
           </Text>
           <Text
@@ -285,7 +295,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <Icon name="lock-closed-outline" size="2xl" tone="primary" />
         </View>
 
-        <Text role="subheading" align="center" style={styles.title}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          align="center"
+          style={styles.title}
+        >
           {t('auth.resetPasswordTitle')}
         </Text>
         <Text

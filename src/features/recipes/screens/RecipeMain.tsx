@@ -303,7 +303,11 @@ const RecipeMainInner: React.FC = () => {
         style={styles.suggestedHeader}
       >
         <View style={styles.suggestedTitleRow}>
-          <Text role="heading" style={styles.suggestedTitle}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            style={styles.suggestedTitle}
+          >
             {isPantry
               ? t('recipes.basedOnPantry')
               : t('recipes.needInspiration')}

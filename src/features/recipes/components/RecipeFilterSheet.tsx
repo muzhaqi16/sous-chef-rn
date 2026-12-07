@@ -132,7 +132,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
           <View style={styles.sections}>
             {/* Diet Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.diet')}
               </Text>
 
@@ -181,7 +185,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Intolerances Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.allergiesIntolerances')}
               </Text>
               <Text
@@ -227,7 +235,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Meal Type Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.mealType')}
               </Text>
               <Text
@@ -260,7 +272,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Max Cook Time Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.maxCookTime')}
               </Text>
               <Text

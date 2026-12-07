@@ -81,7 +81,12 @@ export const JoinByShareCodeScreen: React.FC<
             <Icon name="link-outline" size="xl" tone="primary" />
           </View>
 
-          <Text role="heading" align="center" style={styles.title}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('shoppingListScreens.joinEnterCodeTitle')}
           </Text>
           <Text role="body" tone="secondary" align="center">

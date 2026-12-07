@@ -76,7 +76,11 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
       {showDeleteConfirm ? (
         <View style={styles.deleteConfirmContainer}>
           <Icon name="warning-outline" size="lg" tone="error" />
-          <Text role="heading" style={styles.deleteConfirmTitle}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            style={styles.deleteConfirmTitle}
+          >
             {managingFolder
               ? t('labels.deleteNamed', { name: managingFolder })
               : t('folderPicker.deleteFolder')}

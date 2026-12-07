@@ -63,7 +63,7 @@ export const NotificationDetailScreen: React.FC<
             <View style={styles.iconContainer}>
               <Icon name="notifications" size="lg" tone="primary" />
             </View>
-            <Text role="title" style={styles.title}>
+            <Text role="title" accessibilityRole="header" style={styles.title}>
               {copy.title}
             </Text>
             <Text role="caption" tone="secondary">

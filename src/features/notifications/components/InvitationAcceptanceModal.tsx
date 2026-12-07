@@ -188,7 +188,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
               tone="onPrimaryLight"
             />
           </View>
-          <Text role="heading" style={styles.title}>
+          <Text role="heading" accessibilityRole="header" style={styles.title}>
             {copy.title}
           </Text>
           <IconButton

@@ -240,7 +240,9 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
           keyboardShouldPersistTaps="handled"
         >
           {/* Header */}
-          <Text role="subheading">{t(config.titleKey)}</Text>
+          <Text role="subheading" accessibilityRole="header">
+            {t(config.titleKey)}
+          </Text>
 
           {/* Search Input */}
           <SearchBar

@@ -196,7 +196,9 @@ export const DebugInfo: React.FC = () => {
         {debugData.map(section => (
           <View key={section.title}>
             <View style={styles.sectionHeader}>
-              <Text role="heading">{section.title}</Text>
+              <Text role="heading" accessibilityRole="header">
+                {section.title}
+              </Text>
               <AppPressable
                 style={styles.copySectionButton}
                 onPress={() => handleCopySection(section)}

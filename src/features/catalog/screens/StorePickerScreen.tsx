@@ -301,7 +301,9 @@ export const StorePickerScreen: React.FC<
         onRequestClose={nearMe.decline}
       >
         <DialogBody>
-          <Text role="title">{t('storePicker.nearMeTitle')}</Text>
+          <Text role="title" accessibilityRole="header">
+            {t('storePicker.nearMeTitle')}
+          </Text>
           <Text role="body" tone="secondary">
             {t('storePicker.nearMeBody')}
           </Text>

@@ -28,7 +28,12 @@ export const DetailTitleRow: React.FC<DetailTitleRowProps> = ({
   style,
 }) => (
   <View style={[flush ? styles.rowFlush : styles.row, style]}>
-    <Text role="title" style={styles.title} numberOfLines={numberOfLines}>
+    <Text
+      role="title"
+      accessibilityRole="header"
+      style={styles.title}
+      numberOfLines={numberOfLines}
+    >
       {title}
     </Text>
     {trailing}

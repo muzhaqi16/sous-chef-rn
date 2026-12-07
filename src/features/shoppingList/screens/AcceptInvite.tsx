@@ -123,7 +123,9 @@ export const AcceptInvite: React.FC = () => {
       }
     >
       <View style={styles.intro}>
-        <Text role="heading">{t('invitationAcceptance.invitedHeading')}</Text>
+        <Text role="heading" accessibilityRole="header">
+          {t('invitationAcceptance.invitedHeading')}
+        </Text>
         <Text role="body" tone="secondary">
           {isHome
             ? t('invitationAcceptance.homeInviteText', {

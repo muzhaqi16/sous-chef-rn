@@ -96,7 +96,9 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text role="subheading">{t('manageRecipe.title')}</Text>
+          <Text role="subheading" accessibilityRole="header">
+            {t('manageRecipe.title')}
+          </Text>
           {!!recipeName && (
             <Text
               role="caption"

@@ -59,6 +59,7 @@ export const TabScreenHeader: React.FC<TabScreenHeaderProps> = ({
     >
       <Text
         role="title"
+        accessibilityRole="header"
         style={styles.title}
         numberOfLines={1}
         ellipsizeMode="tail"

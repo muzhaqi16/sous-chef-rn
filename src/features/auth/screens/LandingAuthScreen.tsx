@@ -42,7 +42,7 @@ export function LandingAuthScreen() {
 
       {/* 2. Content flex-zone */}
       <View style={styles.content}>
-        <Text role="heading" align="left">
+        <Text role="heading" accessibilityRole="header" align="left">
           {t('auth.landingTitle')}
         </Text>
 

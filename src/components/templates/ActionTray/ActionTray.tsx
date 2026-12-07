@@ -149,7 +149,7 @@ export const ActionTray: React.FC<ActionTrayProps> = ({
     hasHeader ? (
       <View style={styles.header}>
         {title ? (
-          <Text role="heading" tone="primary">
+          <Text role="heading" accessibilityRole="header" tone="primary">
             {title}
           </Text>
         ) : null}

@@ -121,7 +121,7 @@ export const DeleteAccountScreen: React.FC = () => {
   const renderErrorState = () => (
     <View style={styles.centerContainer}>
       <Icon name="alert-circle-outline" size="xl" tone="error" />
-      <Text role="heading" style={styles.errorTitle}>
+      <Text role="heading" accessibilityRole="header" style={styles.errorTitle}>
         {t('account.deleteUnableToCheck')}
       </Text>
       <Text role="body" style={styles.errorText}>
@@ -142,7 +142,11 @@ export const DeleteAccountScreen: React.FC = () => {
     <>
       <View style={styles.blockedWarningContainer}>
         <Icon name="alert-circle-outline" size="xl" tone="warning" />
-        <Text role="subheading" style={styles.blockedWarningTitle}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          style={styles.blockedWarningTitle}
+        >
           {t('account.deleteBlockedTitle')}
         </Text>
       </View>
@@ -207,7 +211,12 @@ export const DeleteAccountScreen: React.FC = () => {
     <>
       <View style={styles.warningContainer}>
         <Icon name="warning-outline" size="xl" tone="error" />
-        <Text role="subheading" tone="danger" style={styles.warningTitle}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          tone="danger"
+          style={styles.warningTitle}
+        >
           {t('account.deleteWarningTitle')}
         </Text>
       </View>

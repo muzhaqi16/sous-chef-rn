@@ -126,6 +126,7 @@ export const Header: React.FC<HeaderProps> = ({
       ) : showTitle ? (
         <Text
           role="heading"
+          accessibilityRole="header"
           align={centerTitle ? 'center' : undefined}
           style={variantStyles.title(leftImbalance, rightImbalance)}
           numberOfLines={1}

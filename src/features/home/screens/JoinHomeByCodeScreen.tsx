@@ -134,7 +134,12 @@ export const JoinHomeByCodeScreen: React.FC<
           <View style={styles.iconContainer}>
             <Icon name="home-outline" size="xl" tone="primary" />
           </View>
-          <Text role="heading" align="center" style={styles.title}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('joinHome.enterCodeTitle')}
           </Text>
           <Text
