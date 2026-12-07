@@ -12,13 +12,6 @@ jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
 jest.mock('#hooks/navigation/useAppNavigation');
-const mockAuthNav = {
-  navigateToLogin: jest.fn(),
-  navigateToForgotPassword: jest.fn(),
-};
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => mockAuthNav,
-}));
 // Whether a mail app opens is the device's to say.
 jest.mock('#native/mailApp', () => ({
   canOpenMailApp: () => Promise.resolve(false),
@@ -31,6 +24,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,
@@ -46,6 +40,8 @@ import { authTestIDs } from '#features/auth/testIDs';
 import { SignUpScreen } from '../SignUpScreen';
 
 registerMobileSessionHost();
+
+const navigation = jest.mocked(useAppNavigation)();
 
 const NEW_COOK = {
   name: 'Ada Cook',
@@ -155,7 +151,7 @@ it('asks for a name, an email and a new password, and links to sign in', () => {
   expect(screen.getByTestId(authTestIDs.signUpPasswordInput)).toBeTruthy();
   fireEvent.press(screen.getByTestId(authTestIDs.signUpLoginLink));
 
-  expect(mockAuthNav.navigateToLogin).toHaveBeenCalledTimes(1);
+  expect(navigation.toLogin).toHaveBeenCalledTimes(1);
 });
 
 it('reports what is missing on the fields, and sends nothing', async () => {

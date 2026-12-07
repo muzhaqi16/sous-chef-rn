@@ -15,7 +15,7 @@ import { EmailInput } from '#components/molecules/EmailInput';
 import { PasswordInput } from '#components/molecules/PasswordInput';
 import { loginSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
-import type { LoginInput } from '#graphql/generated/schemaTypes';
+import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { useRememberMe } from '#features/auth/hooks/useRememberMe';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
 import { useAppStore, useHasStoredCredentials } from '#store/useAppStore';
@@ -23,7 +23,6 @@ import { useBiometricBackoff } from '../hooks/useBiometricBackoff';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { CodeVerificationScreen } from '#features/auth/screens/CodeVerificationScreen';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
@@ -31,8 +30,8 @@ import { authoritativeBiometryName } from '#components/organisms/biometric/biome
 import { authTestIDs } from '#features/auth/testIDs';
 
 // `onRefusal` hands back the code as the untyped string the server sent.
-const EMAIL_NOT_VERIFIED: string = ErrorCode.AuthEmailNotVerified;
-const CREDENTIALS_INVALID: string = ErrorCode.AuthCredentialsInvalid;
+const EMAIL_NOT_VERIFIED: string = 'AUTH_EMAIL_NOT_VERIFIED';
+const CREDENTIALS_INVALID: string = 'AUTH_CREDENTIALS_INVALID';
 
 /** Module-level function to load auth info.
  *  Extracted from useEffect to avoid try-catch bailout. */
@@ -143,7 +142,7 @@ export function LoginScreen(): React.JSX.Element {
     biometryType: string | null;
   }>({ isAvailable: false, biometryType: null });
 
-  const form = useForm<LoginInput>({
+  const form = useForm<SignInCredentials>({
     resolver: yupResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -151,7 +150,7 @@ export function LoginScreen(): React.JSX.Element {
   // Wrong credentials stay on the form, not in a passing toast, for as long as
   // the fields still hold what was refused.
   const [refusal, setRefusal] = useState<
-    (LoginInput & { message: string }) | null
+    (SignInCredentials & { message: string }) | null
   >(null);
   const entered = useWatch({ control: form.control });
   const refusalMessage =
@@ -173,7 +172,7 @@ export function LoginScreen(): React.JSX.Element {
     );
   }, []);
 
-  const onSubmit = async (input: LoginInput) => {
+  const onSubmit = async (input: SignInCredentials) => {
     Telemetry.trackEvent('login_attempt', { method: 'email_password' });
     setRefusal(null);
 
@@ -289,7 +288,7 @@ export function LoginScreen(): React.JSX.Element {
 
   return (
     <AuthWrapper testID={authTestIDs.loginScreen}>
-      <AuthFormTemplate<LoginInput>
+      <AuthFormTemplate<SignInCredentials>
         title={t('auth.loginTitle')}
         subtitle={t('auth.loginSubtitle')}
         fields={[

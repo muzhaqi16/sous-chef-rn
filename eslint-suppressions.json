@@ -307,9 +307,6 @@
     }
   },
   "src/features/auth/screens/LoginScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
-    },
     "sous-chef/store-access": {
       "count": 5
     }
@@ -320,9 +317,6 @@
     }
   },
   "src/features/auth/screens/SignUpScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 2
     }
@@ -348,14 +342,6 @@
       "count": 1
     }
   },
-  "src/features/auth/screens/__tests__/LoginScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 5
-    }
-  },
   "src/features/auth/screens/__tests__/PostLoginBiometricScreen.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -364,9 +350,6 @@
   "src/features/auth/screens/__tests__/SignUpScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/barcode/components/SearchResults.tsx": {
