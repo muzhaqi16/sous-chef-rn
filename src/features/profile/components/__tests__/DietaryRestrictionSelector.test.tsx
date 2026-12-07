@@ -1,74 +1,22 @@
 'use no memo';
 import React from 'react';
 import { t } from '#i18n';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { drainTimers } from '#/test-utils/drainTimers';
 import {
   Diet,
   Intolerance,
   HealthGoal,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
-import type { RestrictionSectionProps } from '#features/profile/components/RestrictionSection/RestrictionSection';
+import { profileTestIDs } from '#features/profile/testIDs';
+import { SearchAvoidableFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import type { MultiSelectChipSheetProps } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
-
-const mockAvoidPick: {
-  pick?: (
-    food: { id: string; name: string },
-    severity: string,
-  ) => Promise<boolean>;
-} = {};
-jest.mock('#features/profile/ui/AvoidFoodSheet', () => ({
-  AvoidFoodSheet: ({
-    onPick,
-  }: {
-    onPick: (
-      food: { id: string; name: string },
-      severity: string,
-    ) => Promise<boolean>;
-  }) => {
-    mockAvoidPick.pick = onPick;
-    return null;
-  },
-}));
-
-jest.mock(
-  '#features/profile/components/RestrictionSection/RestrictionSection',
-  () => {
-    const { View, Text, Pressable } = require('react-native');
-    return {
-      RestrictionSection: ({
-        title,
-        existingItems,
-        onRemove,
-        onAddPress,
-        emptyMessage,
-      }: RestrictionSectionProps) => (
-        <View testID={`restriction-section-${title}`}>
-          <Text>{title}</Text>
-          {existingItems.length === 0 ? (
-            <Text>{emptyMessage}</Text>
-          ) : (
-            existingItems.map(item => (
-              <View key={item.id}>
-                <Text>{item.label}</Text>
-                <Pressable
-                  testID={`remove-${item.id}`}
-                  onPress={() => onRemove(item)}
-                >
-                  <Text>Remove</Text>
-                </Pressable>
-              </View>
-            ))
-          )}
-          <Pressable testID={`add-${title}`} onPress={onAddPress}>
-            <Text>Add</Text>
-          </Pressable>
-        </View>
-      ),
-    };
-  },
-);
 
 jest.mock(
   '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet',
@@ -121,6 +69,9 @@ jest.mock(
   },
 );
 
+const add = (section: string) =>
+  screen.getByLabelText(t('labels.addNamed', { name: section }));
+
 const defaultProps = {
   existingRestrictions: [],
   onAdd: jest.fn().mockResolvedValue(true),
@@ -133,8 +84,12 @@ describe('DietaryRestrictionSelector', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('renders all restriction sections', () => {
-    render(<DietaryRestrictionSelector {...defaultProps} />);
+    renderOnDevice(<DietaryRestrictionSelector {...defaultProps} />);
     expect(screen.getByText('Diet')).toBeTruthy();
     expect(screen.getByText('Dietary Constraints')).toBeTruthy();
     expect(screen.getByText('Allergies & Intolerances')).toBeTruthy();
@@ -142,7 +97,7 @@ describe('DietaryRestrictionSelector', () => {
   });
 
   it('shows empty messages when no restrictions exist', () => {
-    render(<DietaryRestrictionSelector {...defaultProps} />);
+    renderOnDevice(<DietaryRestrictionSelector {...defaultProps} />);
     expect(screen.getByText('No diet selected yet')).toBeTruthy();
     expect(screen.getByText('No constraints added yet')).toBeTruthy();
     expect(screen.getByText('No allergies added yet')).toBeTruthy();
@@ -168,7 +123,7 @@ describe('DietaryRestrictionSelector', () => {
         severity: RestrictionSeverity.Preference,
       },
     ];
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={restrictions}
@@ -181,7 +136,7 @@ describe('DietaryRestrictionSelector', () => {
 
   it('keeps one animal-food diet and one eating style', async () => {
     const user = userEvent.setup();
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={[
@@ -197,7 +152,7 @@ describe('DietaryRestrictionSelector', () => {
       />,
     );
 
-    await user.press(screen.getByTestId('add-Diet'));
+    await user.press(add('Diet'));
     await user.press(screen.getByText(t('recipes.diet.KETO')));
     await user.press(screen.getByText(t('labels.vegan')));
     await user.press(screen.getByTestId('sheet-done'));
@@ -220,7 +175,7 @@ describe('DietaryRestrictionSelector', () => {
         severity: RestrictionSeverity.Preference,
       },
     ];
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={restrictions}
@@ -248,7 +203,7 @@ describe('DietaryRestrictionSelector', () => {
         severity: RestrictionSeverity.Intolerance,
       },
     ];
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={restrictions}
@@ -269,41 +224,13 @@ describe('DietaryRestrictionSelector', () => {
         severity: RestrictionSeverity.Preference,
       },
     ];
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={restrictions}
       />,
     );
     expect(screen.getByText('Low Carb')).toBeTruthy();
-  });
-
-  it('renders add buttons for each section', () => {
-    render(<DietaryRestrictionSelector {...defaultProps} />);
-    expect(screen.getByTestId('add-Diet')).toBeTruthy();
-    expect(screen.getByTestId('add-Dietary Constraints')).toBeTruthy();
-    expect(screen.getByTestId('add-Allergies & Intolerances')).toBeTruthy();
-    expect(screen.getByTestId('add-Health Goals')).toBeTruthy();
-  });
-
-  it('renders remove buttons for existing restrictions', () => {
-    const restrictions = [
-      {
-        id: 'r1',
-        diet: Diet.Vegetarian,
-        intolerance: null,
-        healthGoal: null,
-        item: null,
-        severity: RestrictionSeverity.Preference,
-      },
-    ];
-    render(
-      <DietaryRestrictionSelector
-        {...defaultProps}
-        existingRestrictions={restrictions}
-      />,
-    );
-    expect(screen.getByTestId('remove-r1')).toBeTruthy();
   });
 
   it('calls onRemove when remove button is pressed', async () => {
@@ -318,13 +245,15 @@ describe('DietaryRestrictionSelector', () => {
         severity: RestrictionSeverity.Preference,
       },
     ];
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={restrictions}
       />,
     );
-    await user.press(screen.getByTestId('remove-r1'));
+    await user.press(
+      screen.getByLabelText(t('a11y.removeNamed', { name: 'Vegetarian' })),
+    );
     // The row as shown, so the confirmation can name it.
     expect(defaultProps.onRemove).toHaveBeenCalledWith({
       id: 'r1',
@@ -333,7 +262,7 @@ describe('DietaryRestrictionSelector', () => {
   });
 
   it('lists avoided foods by name, saying how strict a stricter one is', () => {
-    render(
+    renderOnDevice(
       <DietaryRestrictionSelector
         {...defaultProps}
         existingRestrictions={[
@@ -364,15 +293,29 @@ describe('DietaryRestrictionSelector', () => {
   });
 
   it('adds a picked food as an avoided item at the chosen severity', async () => {
+    jest.useFakeTimers();
     const onAdd = jest.fn().mockResolvedValue(true);
-    render(<DietaryRestrictionSelector {...defaultProps} onAdd={onAdd} />);
+    renderOnDevice(
+      <DietaryRestrictionSelector {...defaultProps} onAdd={onAdd} />,
+      {
+        link: new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+          searchItems: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
+        }).link,
+      },
+    );
 
-    await expect(
-      mockAvoidPick.pick?.(
-        { id: 'bacon', name: 'Bacon' },
-        RestrictionSeverity.Allergy,
-      ),
-    ).resolves.toBe(true);
+    fireEvent.press(add(t('dietaryProfile.avoidTitle')));
+    fireEvent.press(
+      screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),
+    );
+    fireEvent.changeText(
+      screen.getByTestId(profileTestIDs.avoidSearchInput),
+      'bacon',
+    );
+    await drainTimers();
+    fireEvent.press(screen.getByText('Bacon'));
+    await drainTimers();
+
     expect(onAdd).toHaveBeenCalledWith(
       [{ item: 'bacon' }],
       RestrictionSeverity.Allergy,
