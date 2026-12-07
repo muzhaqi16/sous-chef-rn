@@ -135,6 +135,8 @@ export interface AccountSeed {
   brandLists?: readonly BrandListSeed[];
   /** The home the person's account opens on; none unless stated. */
   defaultHomeId?: string | null;
+  /** Whether the person may open the developer tools, on the row and the session's user. */
+  canAccessDevTools?: boolean;
   /** False lands the row but leaves the account's feed unread. */
   held?: boolean;
 }
@@ -260,6 +262,7 @@ export const anAccount = ({
   restrictions = [],
   brandLists = [],
   defaultHomeId = null,
+  canAccessDevTools,
   held = true,
 }: AccountSeed = {}): Seed => ({
   land() {
@@ -269,6 +272,10 @@ export const anAccount = ({
       useStore.setState({
         user: { id, email: null, emailVerified: true, onBoarded: true },
       });
+    }
+    const { user } = useStore.getState();
+    if (user && canAccessDevTools !== undefined) {
+      useStore.setState({ user: { ...user, canAccessDevTools } });
     }
     const settings = more && {
       preferredUnitSystem: readsIn,
@@ -287,6 +294,7 @@ export const anAccount = ({
             notificationPreferences:
               notifications && notificationPreferencesRow(notifications),
           }),
+      canAccessDevTools,
       defaultHomeId,
       held,
     });

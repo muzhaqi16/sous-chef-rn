@@ -37,12 +37,14 @@ export function writeUserSettings(
     dietaryProfile,
     profile,
     notificationPreferences,
+    canAccessDevTools,
     defaultHomeId = null,
     held = true,
   }: {
     dietaryProfile?: DietaryProfileRowSeed | null;
     profile?: ProfileRowSeed | null;
     notificationPreferences?: NotificationPreferencesRowSeed | null;
+    canAccessDevTools?: boolean;
     defaultHomeId?: string | null;
     held?: boolean;
   } = {},
@@ -58,6 +60,7 @@ export function writeUserSettings(
       ...(notificationPreferences === undefined
         ? {}
         : { notificationPreferences }),
+      ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
