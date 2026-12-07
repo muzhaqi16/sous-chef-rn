@@ -1514,9 +1514,6 @@
   "src/features/mealPlan/screens/__tests__/MealPlanMain.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/mealPlan/screens/__tests__/MealTemplateBuilderScreen.test.tsx": {
@@ -3617,15 +3614,12 @@
       "count": 1
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/today/screens/__tests__/useTodayOverview.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/hooks/animations/__tests__/useRowReflow.test.ts": {

@@ -40,6 +40,8 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { FeatureFlagName } from '#graphql/generated/schemaTypes';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { todayTestIDs } from '#features/today/testIDs';
@@ -68,10 +70,6 @@ jest.mock('@react-navigation/native', () => {
     }),
   };
 });
-// Build flags: on, as in a build that ships these features.
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
 // The test renderer has no layout to measure; this reports a fixed rect so the
 // wiring is what is under test.
 const TITLE_RECT = { x: 16, y: 60, width: 140, height: 28 };
@@ -208,12 +206,24 @@ interface Suggesting {
   held?: boolean;
 }
 
-/** What the server answers: Recipes' suggestions, and when the person eats. */
+/**
+ * What the server answers: every flag it owns on, Recipes' suggestions, and
+ * when the person eats.
+ */
 function serving(
   { count = 5, coverage = 80, held = false }: Suggesting,
   due: MealType | undefined,
 ) {
   const server = new EdgeServer()
+    .answers(MyFeatureFlagsDocument, {
+      me: {
+        id: ME,
+        featureFlags: Object.values(FeatureFlagName).map(flag => ({
+          flag,
+          enabled: true,
+        })),
+      },
+    })
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coverage,

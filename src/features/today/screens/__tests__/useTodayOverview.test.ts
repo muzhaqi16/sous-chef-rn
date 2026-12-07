@@ -29,16 +29,12 @@ import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { FeatureFlagName } from '#graphql/generated/schemaTypes';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useTodayOverview } from '../useTodayOverview';
-
-// A build flag: on unless a case switches it off.
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
 
 const TODAY = todayKey();
 const ME = 'user-1';
@@ -124,9 +120,18 @@ const MEALS = [
   }),
 ];
 
-/** What the server answers: Recipes' suggestions, and no meal times. */
-const serving = (count: number) =>
+/** The server's pantry suggestions for the person, on or off. */
+const suggestionsFlag = (enabled: boolean) => ({
+  me: {
+    id: ME,
+    featureFlags: [{ flag: FeatureFlagName.PantrySuggestions, enabled }],
+  },
+});
+
+/** What the server answers: its flag, Recipes' suggestions, no meal times. */
+const serving = (count: number, suggestionsOn: boolean) =>
   new EdgeServer()
+    .answers(MyFeatureFlagsDocument, suggestionsFlag(suggestionsOn))
     .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coverage: 80,
@@ -149,6 +154,8 @@ interface Visit {
   more?: readonly Seed[];
   /** How many recipes the server suggests. */
   suggests?: number;
+  /** Whether the server has pantry suggestions on for the person. */
+  suggestionsOn?: boolean;
   /** What the app has selected, over what the seeds select. */
   selection?: {
     selectedHomeId?: string | null;
@@ -167,9 +174,10 @@ function renderOverview({
   plans = 'week',
   more = [],
   suggests = 5,
+  suggestionsOn = true,
   selection = {},
 }: Visit = {}) {
-  const server = serving(suggests);
+  const server = serving(suggests, suggestionsOn);
   seedDevice(
     ...(homes === 'unread' ? [] : homes),
     ...(homes !== 'unread' && stock ? [stocked(stock)] : []),
@@ -243,7 +251,6 @@ beforeEach(() => {
     selectedPantryId: null,
     isHomeSelectionReady: true,
   });
-  jest.mocked(useFeatureFlag).mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -251,9 +258,9 @@ afterEach(() => {
 });
 
 it('previews no suggestions with pantry suggestions switched off', async () => {
-  jest.mocked(useFeatureFlag).mockReturnValue(false);
-  const { result, server } = renderOverview();
+  const { result, server } = renderOverview({ suggestionsOn: false });
 
+  await server.answered(MyFeatureFlagsDocument);
   await shows(result, overview => overview.meals.length > 0);
 
   expect(server.requestsFor(RecipeSuggestionsDocument)).toHaveLength(0);
@@ -267,12 +274,17 @@ it('previews no suggestions with pantry suggestions switched off', async () => {
 // The server owns this flag, so it can switch off while Today is open; the
 // read then stops, but keeps its last rows.
 it('drops the suggestions it shows once they are switched off', async () => {
-  const { result, rerender, server } = renderOverview();
+  const { result, server } = renderOverview();
   await server.answered(RecipeSuggestionsDocument);
   expect(result.current.overview.suggestions.items).toHaveLength(3);
 
-  jest.mocked(useFeatureFlag).mockReturnValue(false);
-  rerender(undefined);
+  server.answers(MyFeatureFlagsDocument, suggestionsFlag(false));
+  // A resync reads the flags again.
+  await act(async () => {
+    await result.current.client.refetchQueries({
+      include: [MyFeatureFlagsDocument],
+    });
+  });
 
   expect(result.current.overview.suggestions.items).toEqual([]);
 });
@@ -336,11 +348,13 @@ it('keeps no read running while another tab is in view', async () => {
   act(() => memoryScreen().setFocused(false));
 
   // A resync refetches every active query: of the reads Today shows, only
-  // its own meal times may be.
+  // its own meal times may be. The flags read is the session's.
   const refetched = result.current.client.refetchQueries({ include: 'active' });
-  expect(refetched.queries.map(query => query.queryName)).toEqual([
-    'MealTimes',
-  ]);
+  expect(
+    refetched.queries
+      .map(query => query.queryName)
+      .filter(name => name !== 'MyFeatureFlags'),
+  ).toEqual(['MealTimes']);
 });
 
 it('counts the pantry switched to, none of the last one’s stacks', async () => {

@@ -47,17 +47,6 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MealPlanMain } from '../MealPlanMain';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-// The reviewed cook is a capability; every other flag reads as the build has it.
-let mockTrackingFoundation = false;
-jest.mock('#hooks/settings/useFeatureFlag', () => {
-  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
-  return {
-    useFeatureFlag: (flag: string) =>
-      flag === 'pantryTrackingFoundation'
-        ? mockTrackingFoundation
-        : actual.useFeatureFlag(flag),
-  };
-});
 // Navigation is the boundary: no navigator, so the tab counts as focused.
 jest.mock('@react-navigation/native', () => {
   const { useEffect: useMountEffect } = jest.requireActual('react');
@@ -128,11 +117,13 @@ interface Visit {
   plans?: Seed | 'unread';
   /** What else the device holds. */
   seed?: readonly Seed[];
+  /** Whether the build ships the reviewed cook. */
+  reviewedCook?: boolean;
 }
 
 async function openPlans(
   server = new EdgeServer(),
-  { plans = planOf('own'), seed = [] }: Visit = {},
+  { plans = planOf('own'), seed = [], reviewedCook = false }: Visit = {},
 ) {
   renderOnDevice(
     <TabBarActionsProvider>
@@ -147,6 +138,7 @@ async function openPlans(
         ...seed,
       ],
       link: server.link,
+      buildFlags: { pantryTrackingFoundation: reviewedCook },
     },
   );
   await act(async () => undefined);
@@ -165,7 +157,6 @@ const mintedIdOf = ({ input }: { input?: unknown }) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockTrackingFoundation = false;
   shell.addMenu = undefined;
   useStore.setState({
     selectedMealPlanId: null,
@@ -393,7 +384,6 @@ describe('a meal', () => {
   // COOK-02: the cook and the meal's completion are one write, so a lost
   // answer or another member's completion cannot deduct the meal twice.
   it('with the reviewed cook, completes the meal in the cook itself', async () => {
-    mockTrackingFoundation = true;
     const server = await openPlans(
       new EdgeServer()
         .holds(MarkRecipeAsCookedDocument)
@@ -422,6 +412,7 @@ describe('a meal', () => {
             },
           },
         }),
+      { reviewedCook: true },
     );
     await userEvent
       .setup()
