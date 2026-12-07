@@ -1076,11 +1076,6 @@
       "count": 1
     }
   },
-  "src/features/home/components/DietaryNeedsSummary.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/home/components/HomeInviteCard.tsx": {
     "sous-chef/presentation-imports": {
       "count": 4

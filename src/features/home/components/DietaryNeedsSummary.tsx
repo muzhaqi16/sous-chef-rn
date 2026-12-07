@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
+import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
 import { Badge, type BadgeVariant } from '#components/atoms/Badge';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
@@ -21,10 +21,10 @@ const GROUP_LABEL_KEYS: Record<NeedGroup, TranslationKey> = {
 };
 
 const SEVERITY_BADGE: Record<RestrictionSeverity, BadgeVariant> = {
-  [RestrictionSeverity.Allergy]: 'danger',
-  [RestrictionSeverity.Intolerance]: 'warning',
-  [RestrictionSeverity.Preference]: 'neutral',
-  [RestrictionSeverity.Goal]: 'primary',
+  ALLERGY: 'danger',
+  INTOLERANCE: 'warning',
+  PREFERENCE: 'neutral',
+  GOAL: 'primary',
 };
 
 /**
