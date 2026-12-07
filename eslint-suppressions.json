@@ -4342,27 +4342,9 @@
       "count": 1
     }
   },
-  "src/features/today/hooks/__tests__/useGettingStarted.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
-  "src/features/today/hooks/__tests__/useMealIsOver.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/today/hooks/useGettingStarted.ts": {
     "sous-chef/store-access": {
       "count": 7
-    }
-  },
-  "src/features/today/hooks/useMealIsOver.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/today/screens/__tests__/TodayMain.test.tsx": {

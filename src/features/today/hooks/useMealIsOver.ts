@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@apollo/client/react';
-import type { MealType } from '#graphql/generated/schemaTypes';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { requirePlatform } from '#platform/install';
 import { MealTimesDocument } from './useMealIsOver.generated';
