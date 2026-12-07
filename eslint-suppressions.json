@@ -1808,22 +1808,9 @@
       "count": 2
     }
   },
-  "src/hooks/settings/__tests__/useUpdateSettings.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/hooks/settings/useFeatureHint.ts": {
     "sous-chef/store-access": {
       "count": 10
-    }
-  },
-  "src/hooks/settings/useUpdateSettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/hooks/settings/useUserPreferences.ts": {
