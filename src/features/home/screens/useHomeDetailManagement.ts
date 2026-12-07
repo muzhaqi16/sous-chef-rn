@@ -38,18 +38,12 @@ export function useHomeDetailManagement(homeId: string) {
     },
   });
 
-  /**
-   * Local-first: an absolute field set keyed by the home id, written to the
-   * cache before firing and idempotent on a queued replay. The server requires
-   * the version for its optimistic-concurrency check.
-   */
   /** The reason a rename was refused, for its field; null once it is taken. */
   const saveName = async (typed: string): Promise<string | null> => {
     const name = cleanName(typed);
     if (!home || !name) return null;
     const failure = await updateHomeFields(
       { name },
-      home,
       t('errors.updateHomeNameFailed'),
       { onField: true },
     );
@@ -80,7 +74,6 @@ export function useHomeDetailManagement(homeId: string) {
     if (!home) return;
     await updateHomeFields(
       { allowJoinCode: false },
-      home,
       t('errors.updateHomeFailed'),
     );
   };

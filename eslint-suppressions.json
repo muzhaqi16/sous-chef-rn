@@ -1303,11 +1303,6 @@
       "count": 3
     }
   },
-  "src/features/home/hooks/__tests__/useUpdateHomeFields.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
-    }
-  },
   "src/features/home/hooks/useCreateHome.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -1323,11 +1318,6 @@
   },
   "src/features/home/hooks/useDefaultHomeId.ts": {
     "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/hooks/useHeldHome.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -1395,11 +1385,6 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/useUpdateHomeFields.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 3
-    }
-  },
   "src/features/home/offline/homeRowFeed.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -1422,7 +1407,7 @@
   },
   "src/features/home/screens/__tests__/HomeDetailScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 5
+      "count": 3
     }
   },
   "src/features/home/screens/__tests__/HomeDietaryNeedsScreen.test.tsx": {

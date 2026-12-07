@@ -23,6 +23,6 @@ export function useHouseholdGreeting() {
     canRename: !!home && membership?.role === MembershipRole.Owner,
     /** True when the new name landed or is queued; `fallback` is the failure copy. */
     rename: async (name: string, fallback: string): Promise<boolean> =>
-      home ? !(await updateHomeFields({ name }, home, fallback)) : false,
+      home ? !(await updateHomeFields({ name }, fallback)) : false,
   };
 }

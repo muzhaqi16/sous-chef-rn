@@ -17,8 +17,6 @@ import {
   ErrorCode,
   ErrorDisposition,
   MembershipRole,
-  MembershipStatus,
-  SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import {
   DeleteHomeDocument,
@@ -31,9 +29,9 @@ import {
 } from '#operations/home/home.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
-import { heldReplicaWrites } from '#replica/heldReplica';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { holdScopes } from '#/test-utils/listRowSeed';
+import { aHome, noHomes } from '#/test-utils/builders/home';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { EditableField } from '#features/home/components/EditableField';
 import { HomeMembersSection } from '#features/home/components/HomeMembersSection';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
@@ -53,6 +51,7 @@ holdListsInReplica();
 
 const HOME_ID = 'home-1';
 const LINK = 'https://souschef.example/join/ABC123';
+const SAM = `member-${HOME_ID}-user-2`;
 
 interface HomeShape {
   role?: MembershipRole;
@@ -63,51 +62,24 @@ interface HomeShape {
 /** The home as read, the person its owner unless `role` says otherwise. */
 const homeOf = (shape: HomeShape = {}): HomeShape => shape;
 
-const membershipRow = (
-  id: string,
-  userId: string,
-  role: MembershipRole,
-  displayName: string | null,
-) => ({
-  table: 'home_membership',
-  row: {
-    __typename: 'Membership',
-    id,
-    version: 1,
-    homeId: HOME_ID,
-    userId,
-    role,
-    status: MembershipStatus.Active,
-    displayName,
-    user: { __typename: 'User', id: userId, displayName },
-    canManageHome: role !== MembershipRole.Member,
-    canViewPantry: true,
-    canEditPantry: true,
-    canAddItems: true,
-    canRemoveItems: true,
-    canInviteOthers: role === MembershipRole.Owner,
-    sharesDietaryNeeds: false,
-  },
-});
-
 /** The feed has read the person's homes: `home`, or none when null. */
 function holdHome(home: HomeShape | null) {
-  if (home) {
-    const { role = MembershipRole.Owner, members = 2 } = home;
-    heldReplicaWrites()?.applyServer({
-      rows: [
-        {
-          table: 'home',
-          row: { __typename: 'Home', id: HOME_ID, version: 1, name: 'Kitchen' },
-        },
-        membershipRow('member-me', 'user-1', role, null),
-        ...(members > 1
-          ? [membershipRow('member-2', 'user-2', MembershipRole.Admin, 'Sam')]
-          : []),
-      ],
-    });
+  if (!home) {
+    seedDevice(noHomes);
+    return;
   }
-  holdScopes(SyncScopeKind.Home, home ? [HOME_ID] : []);
+  const { role = MembershipRole.Owner, members = 2 } = home;
+  seedDevice(
+    aHome({
+      id: HOME_ID,
+      name: 'Kitchen',
+      role,
+      members:
+        members > 1
+          ? [{ userId: 'user-2', name: 'Sam', role: MembershipRole.Admin }]
+          : [],
+    }),
+  );
 }
 
 /** The invites and join code, read online. */
@@ -329,12 +301,12 @@ describe('a housemate', () => {
     handOn(() =>
       screen
         .UNSAFE_getByType(HomeMembersSection)
-        .props.onChangeRole('member-2', MembershipRole.Guest),
+        .props.onChangeRole(SAM, MembershipRole.Guest),
     );
     await log.requested(UpdateMembershipDocument);
 
     expect(inputOf(update.fired[0] ?? {})).toMatchObject({
-      id: 'member-2',
+      id: SAM,
       role: MembershipRole.Guest,
     });
   });
@@ -346,12 +318,12 @@ describe('a housemate', () => {
     handOn(() =>
       screen
         .UNSAFE_getByType(HomeMembersSection)
-        .props.onUpdatePermission('member-2', 'canAddItems', false),
+        .props.onUpdatePermission(SAM, 'canAddItems', false),
     );
     await log.requested(UpdateMembershipDocument);
 
     expect(inputOf(update.fired[0] ?? {})).toMatchObject({
-      id: 'member-2',
+      id: SAM,
       canAddItems: false,
     });
   });
@@ -498,7 +470,7 @@ describe('leaving', () => {
         leaving({
           __typename: 'LeaveHomePayload',
           converged: false,
-          membership: { __typename: 'Membership', id: 'member-me' },
+          membership: { __typename: 'Membership', id: `member-${HOME_ID}` },
         }),
       ],
     });

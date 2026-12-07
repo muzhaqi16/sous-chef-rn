@@ -1,3 +1,15 @@
+/** A household whose people share its pantries, lists and plans. */
+export interface Home {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What a home's settings change: its name, and whether its join code admits anyone. */
+export type HomeChanges = {
+  readonly name?: string;
+  readonly allowJoinCode?: boolean;
+};
+
 /** A member's standing in a home, from its owner down to a guest. */
 export type MembershipRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'GUEST';
 

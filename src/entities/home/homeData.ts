@@ -4,12 +4,16 @@ import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
-import type { HomeMember, MembershipRole } from './domain/home';
+import type { Home, HomeMember, MembershipRole } from './domain/home';
 import {
   HOME_MEMBERSHIP_TABLE,
+  HOME_TABLE,
   homeMembershipRows,
   type HomeMembershipRow,
+  type HomeRow,
 } from './homeRows.generated';
+
+const toHome = (row: HomeRow): Home => ({ id: row.id, name: row.name });
 
 const toHomeMember = (row: HomeMembershipRow): HomeMember => ({
   id: row.id,
@@ -34,6 +38,12 @@ const toHomeMember = (row: HomeMembershipRow): HomeMember => ({
 });
 
 const NO_ROLES: ReadonlyMap<string, MembershipRole> = new Map();
+
+/** A home the device holds, live; null until it holds all of it. */
+export function useHeldHome(id: string | null): Home | null {
+  const row = useRow(HOME_TABLE, id);
+  return row ? toHome(row) : null;
+}
 
 /** A membership the device holds, live; null until it holds all of it. */
 export function useHomeMember(id: string | null): HomeMember | null {

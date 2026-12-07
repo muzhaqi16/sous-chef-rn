@@ -1,6 +1,7 @@
-import { useRowHome } from '../offline/useRowHome';
+import type { Home } from '#entities/home/domain/home';
+import { useHeldHome as useHeldHomeOf } from '#entities/home/homeData';
 
-/** One home's row as the device holds it; null until it is held. */
-export function useHeldHome(homeId: string | null) {
-  return useRowHome(homeId).home;
+/** One home as the device holds it; null until it holds all of it. */
+export function useHeldHome(homeId: string | null): Home | null {
+  return useHeldHomeOf(homeId);
 }
