@@ -14,7 +14,6 @@ import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreA
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import { CategoryType } from '#graphql/generated/schemaTypes';
 import {
   PRIORITY_OPTIONS,
   priorityValueOf,
@@ -205,7 +204,7 @@ export const ShoppingListDetailsStep: React.FC<
           value={category}
           onChangeText={text => setFieldValue('category', text)}
           placeholder={t('labels.eGDairyProduce')}
-          categoryType={CategoryType.General}
+          categoryType="GENERAL"
         />
 
         <FieldRow>

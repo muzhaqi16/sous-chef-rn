@@ -42,7 +42,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
-import { AddedContext } from '#graphql/generated/schemaTypes';
+import type { LineOrigin } from '#entities/shoppingList/domain/listLine';
 import type { TranslationKey } from '#i18n';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
@@ -50,22 +50,22 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
  * The flow that put a line on the list. Null for a line someone typed, for a
  * meal-plan line (its own row says so) and for a context this build predates.
  */
-function addedFromSourceKey(context: AddedContext): TranslationKey | null {
+function addedFromSourceKey(context: LineOrigin): TranslationKey | null {
   switch (context) {
-    case AddedContext.Expiring:
+    case 'EXPIRING':
       return 'shoppingListScreens.addedFromSource.expiring';
-    case AddedContext.LowStock:
+    case 'LOW_STOCK':
       return 'shoppingListScreens.addedFromSource.lowStock';
-    case AddedContext.PantryMissing:
+    case 'PANTRY_MISSING':
       return 'shoppingListScreens.addedFromSource.pantryMissing';
-    case AddedContext.FromRecipe:
+    case 'FROM_RECIPE':
       return 'shoppingListScreens.addedFromSource.recipe';
-    case AddedContext.Recurring:
+    case 'RECURRING':
       return 'shoppingListScreens.addedFromSource.recurring';
-    case AddedContext.Suggested:
+    case 'SUGGESTED':
       return 'shoppingListScreens.addedFromSource.suggested';
-    case AddedContext.FromMealPlan:
-    case AddedContext.Manual:
+    case 'FROM_MEAL_PLAN':
+    case 'MANUAL':
     default:
       return null;
   }

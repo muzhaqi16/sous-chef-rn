@@ -2760,11 +2760,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/components/AddToShoppingListSheet/ShoppingListDetailsStep.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/AddToShoppingListSheet/__tests__/AddToShoppingListSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -2794,11 +2789,6 @@
     }
   },
   "src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/SortableShoppingList/SortableListThemeContext.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
     }
@@ -3074,11 +3064,6 @@
     },
     "sous-chef/presentation-imports": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/screens/ItemDetail.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/screens/JoinByShareCodeScreen.tsx": {

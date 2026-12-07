@@ -4,6 +4,17 @@ export interface ShoppingListLine {
   readonly name: string;
 }
 
+/** The flow that put a line on a list, as the server names it. */
+export type LineOrigin =
+  | 'EXPIRING'
+  | 'FROM_MEAL_PLAN'
+  | 'FROM_RECIPE'
+  | 'LOW_STOCK'
+  | 'MANUAL'
+  | 'PANTRY_MISSING'
+  | 'RECURRING'
+  | 'SUGGESTED';
+
 /** The planned meal and recipe line a line was added for. */
 export interface PlannedSource {
   readonly mealPlanId: string;
