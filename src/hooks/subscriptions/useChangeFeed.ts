@@ -8,7 +8,7 @@ import {
   type SettledWork,
 } from '#services/subscriptions/settledWork';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { reportSubscriptionError } from '#utils/subscriptionErrorHandler';
+import { reportSubscriptionError } from '#apollo/utils/subscriptionErrorHandler';
 import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
 
 const WORK_KINDS: Record<SettledWorkType, SettledWork['kind']> = {

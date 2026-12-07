@@ -19,7 +19,7 @@ before adding one.
 defect: the connection stays open and only the over-limit operation is refused,
 and it frees up as other devices disconnect. It must stay retryable — it is
 deliberately excluded from `PERMANENT_REJECTION_CODES` in
-`src/utils/subscriptionErrorHandler.ts`, which is the list that permanently
+`src/apollo/utils/subscriptionErrorHandler.ts`, which is the list that permanently
 disables a stream.
 
 ## The device identity

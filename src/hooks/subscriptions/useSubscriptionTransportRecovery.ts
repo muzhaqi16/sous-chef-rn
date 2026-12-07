@@ -11,7 +11,7 @@ import {
   classifyTransportTermination,
   isPermanentSubscriptionRejection,
   isRetryableServerEnd,
-} from '#utils/subscriptionErrorHandler';
+} from '#apollo/utils/subscriptionErrorHandler';
 
 /**
  * Re-subscribes when the TRANSPORT ends a subscription: Apollo never restarts an

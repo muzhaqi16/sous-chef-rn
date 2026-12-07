@@ -58,7 +58,7 @@ import { OperationTypeNode, parse } from 'graphql';
 import { isNetworkError } from '#utils/isNetworkError';
 import { reconnectWebSocket } from '../wsLink';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import { isAuthRefusalCode } from '#utils/authErrorCodes';
+import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';

@@ -20,7 +20,7 @@ import {
   type MealPlanItem,
 } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { TimeoutError } from '#utils/errors/timeoutError';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { queuedMutationFor } from '#/test-utils/queuedMutation';

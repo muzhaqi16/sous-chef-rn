@@ -5,7 +5,7 @@ import { generateId } from '#utils/generateId';
 import { logger } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { isNetworkError } from '#utils/isNetworkError';
-import { isGatewayFault, isServerFault } from '#utils/isServerFault';
+import { isGatewayFault, isServerFault } from '#apollo/utils/isServerFault';
 import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { useStore } from '#store';
 import { shouldTreatAsOffline } from '#store/slices/networkSlice';

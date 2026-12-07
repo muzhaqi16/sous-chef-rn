@@ -2,7 +2,7 @@ import { ApolloLink, Observable } from '@apollo/client';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { Kind, OperationTypeNode } from 'graphql';
 import { isNetworkError } from '#utils/isNetworkError';
-import { isGatewayFault } from '#utils/isServerFault';
+import { isGatewayFault } from '#apollo/utils/isServerFault';
 import { noteCleanAnswer } from '../offlineQueue/serverAnswers';
 import { logger } from '#utils/environment';
 import { useStore } from '#store';

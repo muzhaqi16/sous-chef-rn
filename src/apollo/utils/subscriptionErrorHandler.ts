@@ -1,13 +1,13 @@
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
-import { serializeError } from './errorSerialization';
-import { getTopLevelGraphQLError } from './errors/graphqlErrors';
+import { serializeError } from '#utils/errorSerialization';
+import { getTopLevelGraphQLError } from '#utils/errors/graphqlErrors';
 import {
   isArmorRejection,
   isNonIterableSubscriptionResolver,
   socketCloseOf,
-} from './errors/libraryErrorMessages';
-import { isNetworkError } from './isNetworkError';
+} from '#utils/errors/libraryErrorMessages';
+import { isNetworkError } from '#utils/isNetworkError';
 import { isRetryableWebSocketClose } from '#apollo/links/wsCloseCodes';
 
 interface SubscriptionError {

@@ -8,7 +8,7 @@ import {
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { isAuthRefusalCode } from '#utils/authErrorCodes';
+import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';

@@ -2821,11 +2821,6 @@
       "count": 1
     }
   },
-  "src/navigation/stacks/HomeTabs.tsx": {
-    "sous-chef/support-imports": {
-      "count": 2
-    }
-  },
   "src/navigation/stacks/__tests__/HomeTabs.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -2980,11 +2975,6 @@
       "count": 1
     }
   },
-  "src/utils/authErrorCodes.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/utils/errors/graphqlErrors.ts": {
     "sous-chef/support-imports": {
       "count": 2
@@ -2996,11 +2986,6 @@
     }
   },
   "src/utils/errors/rateLimit.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/utils/errors/sessionError.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }
@@ -3025,19 +3010,9 @@
       "count": 1
     }
   },
-  "src/utils/isServerFault.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/utils/refInput.ts": {
     "sous-chef/support-imports": {
       "count": 1
-    }
-  },
-  "src/utils/subscriptionErrorHandler.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
     }
   }
 }

@@ -15,7 +15,7 @@ import {
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 
 describe('classifyReplayResult', () => {
   it('returns applied for a success payload', () => {

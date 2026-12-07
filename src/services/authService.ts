@@ -20,7 +20,7 @@ import { getRateLimitDetails } from '#utils/errors/rateLimit';
 import {
   isDeadCredentialCode,
   isStaleSignInTokenCode,
-} from '#utils/authErrorCodes';
+} from '#apollo/utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
 import { trackFunnelStep } from '#domain/growthEvents';
 import {

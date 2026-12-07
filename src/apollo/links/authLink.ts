@@ -6,7 +6,7 @@ import { getDeviceId } from '#services/auth/deviceId';
 import { isTokenExpired, isTokenExpiringSoon } from '#utils/tokenExpiry';
 import { proactiveTokenRefresh } from './refreshToken';
 import { logger } from '#utils/environment';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,

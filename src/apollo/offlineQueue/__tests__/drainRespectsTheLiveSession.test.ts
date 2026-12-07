@@ -3,7 +3,7 @@ import { queueStore } from '../queueStore';
 import { useStore } from '#store';
 import { whileSessionEnds } from '#store/sessionEnding';
 import { proactiveTokenRefresh } from '../../links/refreshToken';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import {

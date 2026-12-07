@@ -7,8 +7,8 @@ import { backoffDelay, sleep } from '#utils/backoff';
 import {
   isSessionEndingAuthCode,
   isSupersededRefreshCode,
-} from '#utils/authErrorCodes';
-import { SessionError } from '#utils/errors/sessionError';
+} from '#apollo/utils/authErrorCodes';
+import { SessionError } from '#apollo/utils/sessionError';
 import {
   ErrorCode,
   ErrorDisposition,
