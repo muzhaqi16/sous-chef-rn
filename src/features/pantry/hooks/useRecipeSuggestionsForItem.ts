@@ -2,7 +2,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { useCatalogReadOptions } from '#features/recipes/hooks/useCatalogReadOptions';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import {
   CatalogRecipesForItemDocument,
   type CatalogRecipesForItemQuery,

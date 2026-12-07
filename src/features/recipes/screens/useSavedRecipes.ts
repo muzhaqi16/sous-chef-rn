@@ -2,7 +2,7 @@ import { feedEngine } from '#apollo/feed/feedEngine';
 import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
 import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useUserId } from '#store/useAppStore';
 
 const NO_SAVES: readonly SavedRecipeListing[] = [];

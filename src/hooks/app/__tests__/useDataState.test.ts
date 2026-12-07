@@ -1,13 +1,9 @@
 import { renderHook } from '@testing-library/react-native';
 import { useDataState, type DataState } from '../useDataState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useStore } from '#store';
 
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
-
-const online = () => (useIsApiUnavailable as jest.Mock).mockReturnValue(false);
-const offline = () => (useIsApiUnavailable as jest.Mock).mockReturnValue(true);
+const online = () => useStore.setState({ isOnline: true, apiReachable: true });
+const offline = () => useStore.setState({ apiReachable: false });
 
 const classify = (input: Parameters<typeof useDataState>[0]): DataState =>
   renderHook(() => useDataState(input)).result.current;

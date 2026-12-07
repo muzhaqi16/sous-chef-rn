@@ -1,5 +1,5 @@
 import { toastService } from '#services/toastService';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { HeldLocation } from '#entities/storageLocation/heldLocations';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';

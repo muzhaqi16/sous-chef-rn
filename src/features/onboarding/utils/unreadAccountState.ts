@@ -1,4 +1,4 @@
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 
 /**
  * What keeps setup from deciding what to create, or null once it can: with no

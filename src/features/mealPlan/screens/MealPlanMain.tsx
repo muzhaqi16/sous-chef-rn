@@ -9,7 +9,7 @@ import {
   type MealPlanSheet,
 } from '#features/mealPlan/components/MealPlanSheets';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import type { ItemSelectorRef } from '#components/organisms/AnimatedItemSelector/types';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';

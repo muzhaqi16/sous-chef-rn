@@ -31,7 +31,7 @@ import {
   type SettingDef,
 } from '#features/notifications/utils/notificationSettingsConfig';
 import type { ExpirationFrequency } from '#graphql/generated/schemaTypes';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { AlertBanner } from '#components/molecules/AlertBanner';

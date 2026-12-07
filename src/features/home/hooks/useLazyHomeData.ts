@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelectedPantryId } from '#store/useAppStore';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { HeldHome } from '../offline/useRowHomes';
 import { useHomesRead } from './useHomesRead';
 

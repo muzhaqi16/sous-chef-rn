@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { ResolveShareLinkDocument } from '#operations/home/home.generated';
 
 /**

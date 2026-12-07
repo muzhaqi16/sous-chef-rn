@@ -1,7 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import { usePagination } from '#hooks/utils/usePagination';
 import { GetPantryItemUsageHistoryDocument } from '#features/pantry/graphql/pantry.generated';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 import type { UsageRecord } from '#features/pantry/types';
 

@@ -4,7 +4,7 @@ import { fromDateKey } from '#utils/dateUtils';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';

@@ -1,7 +1,7 @@
 import { useRowList } from '#features/shoppingList/offline/useRowListReads';
 import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { toastService } from '#services/toastService';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { useEditList } from '#features/shoppingList/offline/listWrites';

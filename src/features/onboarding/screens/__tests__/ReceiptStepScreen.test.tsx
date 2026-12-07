@@ -12,7 +12,7 @@ import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { StorageState } from '#graphql/generated/schemaTypes';
 import type { useStaplesSelection } from '#features/onboarding/hooks/useStaplesSelection';
 import type { OnboardingSetupOutcome } from '#features/onboarding/hooks/useOnboardingSetup';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { useStore } from '#store';
 import { ReceiptStepScreen } from '../ReceiptStepScreen';
 

@@ -21,7 +21,7 @@ import { useMealTemplates } from '#features/mealPlan/hooks/useMealTemplates';
 import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 

@@ -11,7 +11,7 @@ import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';

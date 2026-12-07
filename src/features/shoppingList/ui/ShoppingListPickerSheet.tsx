@@ -10,7 +10,7 @@ import { Icon } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import { DataStateView } from '#components/organisms/DataStateView';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { reportValidationErrors } from '#utils/validation/common';

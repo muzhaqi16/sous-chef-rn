@@ -6,7 +6,7 @@ import type {
   NutritionSummary,
 } from '#entities/mealPlan/domain/planFigures';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import {
   usePlanServerChange,

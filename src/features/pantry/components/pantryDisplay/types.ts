@@ -5,7 +5,7 @@ import type {
   PantrySortOption,
   PantrySortDirection,
 } from '#store/slices/preferenceTypes';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import type { PantryListNode } from './renderItem';
 
 // Aliases of the store preference enums, so display and persisted preference

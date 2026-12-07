@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore } from '#store';
 import {

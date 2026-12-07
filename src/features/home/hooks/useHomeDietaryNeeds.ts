@@ -4,7 +4,7 @@ import {
   type MembershipRole,
 } from '#graphql/generated/schemaTypes';
 import { restrictionLabel } from '#domain/dietary';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';
 
 /**

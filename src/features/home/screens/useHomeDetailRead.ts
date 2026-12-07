@@ -1,6 +1,6 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useUserId } from '#store/useAppStore';
 import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
 import { useRowHome } from '../offline/useRowHome';

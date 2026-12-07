@@ -5,7 +5,7 @@ import { defaultPantryOf } from '#domain/homePantries';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { errorService } from '#services/errorService';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import {
   useCreateHome,
   type CreateHomeFn,

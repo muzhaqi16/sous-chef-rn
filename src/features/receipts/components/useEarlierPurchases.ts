@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { fetchPage } from '#hooks/utils/fetchPage';
 import { useUserId } from '#store/useAppStore';
 import { formatShortDate } from '#utils/formatters/date';

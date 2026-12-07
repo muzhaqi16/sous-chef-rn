@@ -1,7 +1,7 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React, { useEffect, useState } from 'react';
 import { alertService } from '#services/alertService';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useTranslation } from '#i18n';
 import { usePantryItemDetailData } from './usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';

@@ -6,7 +6,7 @@ import {
   notificationRows,
   type NotificationRow,
 } from '#entities/user/accountRows.generated';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';

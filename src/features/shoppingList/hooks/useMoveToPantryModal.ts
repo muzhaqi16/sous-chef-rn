@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { useLazyHomeData } from '#features/home/hooks/useLazyHomeData';
 import { useSelectedHomeId } from '#store/useAppStore';
 import {

@@ -3,7 +3,7 @@ import {
   useTemplateMeals,
 } from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 
 /** The template an edit session loads from the device; none while creating a new one. */

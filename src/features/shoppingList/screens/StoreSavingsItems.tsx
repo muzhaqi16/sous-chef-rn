@@ -8,7 +8,7 @@ import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
 import { ItemList } from '#components/organisms/ItemList';
 import { SubScreen } from '#components/templates/SubScreen';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';

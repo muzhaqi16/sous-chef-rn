@@ -4,7 +4,7 @@ import { t } from '#i18n';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { profileTestIDs } from '#features/profile/testIDs';
 import type { BrandListView } from '#features/profile/hooks/useBrandLists';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { BrandListsScreen } from '../BrandListsScreen';
 import { drainTimers } from '#/test-utils/drainTimers';
 

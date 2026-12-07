@@ -1,4 +1,4 @@
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import type { ImageFile } from '#types/media';
 import type { AddItemFormData } from '#domain/items/createItemMapping';
 

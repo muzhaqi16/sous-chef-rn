@@ -4,7 +4,7 @@ import {
   retryRowRead,
   useRowLineGone,
 } from '#features/shoppingList/offline/useRowListReads';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 
 /** The line a detail screen shows: its row, which the feed keeps whole. */

@@ -6,7 +6,7 @@ import {
   EmptyState,
   type EmptyStateProps,
 } from '#components/molecules/EmptyState';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { kitTestIDs } from '#components/testIDs';
 
 interface DataStateViewProps {

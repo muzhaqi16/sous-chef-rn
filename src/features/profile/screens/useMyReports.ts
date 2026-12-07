@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import { useConnectionData } from '#hooks/utils/useConnectionData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import {
   MyReviewSubmissionsDocument,
   type MyReviewSubmissionsQuery,

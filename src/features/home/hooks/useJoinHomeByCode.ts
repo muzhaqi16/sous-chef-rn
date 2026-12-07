@@ -5,7 +5,7 @@ import {
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/utils/shareLink';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';

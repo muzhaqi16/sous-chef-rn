@@ -1,6 +1,6 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useHeldSaves } from '#entities/recipe/heldRecipes';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { sortedLabels } from '#features/recipes/utils/folders';
 

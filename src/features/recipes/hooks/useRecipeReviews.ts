@@ -6,7 +6,7 @@ import type {
 } from '#entities/recipe/domain/recipe';
 import { useRecipeReviewData } from '#features/recipes/offline/reviewData';
 import { useUser } from '#store/useAppStore';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { toastService } from '#services/toastService';
 
 /** What the reviews read off the recipe the screen shows, the held row first. */

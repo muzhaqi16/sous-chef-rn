@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { extractNodes } from '#utils/connectionUtils';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useUser } from '#store/useAppStore';
 import { GetMyPendingInvitesDocument } from './useOnboardingInvites.generated';
 

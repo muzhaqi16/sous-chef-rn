@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useNavigationIntents } from '#platform/screen';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';

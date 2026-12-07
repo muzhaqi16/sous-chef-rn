@@ -13,7 +13,7 @@ import {
 } from '#features/pantry/utils/pantryFilters';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { endSpansAtPaint, startSpan } from '#utils/measureMarks';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { ChipOption } from '#components/molecules/ChipScrollRow';
 import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/constants';
 import type { PantryItemsFailure } from '#features/pantry/components/pantryDisplay/types';

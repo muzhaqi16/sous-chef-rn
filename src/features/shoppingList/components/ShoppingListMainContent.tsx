@@ -48,7 +48,7 @@ import { Telemetry } from '#services/telemetry';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';

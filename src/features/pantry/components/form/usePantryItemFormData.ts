@@ -3,7 +3,7 @@ import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 
 interface UsePantryItemFormDataArgs {
   itemId: string | null | undefined;

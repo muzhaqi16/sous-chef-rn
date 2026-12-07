@@ -6,7 +6,7 @@ import {
 import { useRows } from '#replica/useRow';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 
 interface ExistingPantryIndex {
   /** catalog id -> the pantry row's id */

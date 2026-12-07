@@ -4,7 +4,7 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { BrandListView } from '#features/profile/hooks/useBrandLists';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { BrandListScreen } from '../BrandListScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');

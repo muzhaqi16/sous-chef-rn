@@ -26,7 +26,7 @@ import {
 } from '#features/home/utils/homePermissions';
 import { commonStyles } from '#styles/commonStyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { motion } from '#theme/motion';

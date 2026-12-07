@@ -4,7 +4,7 @@ import {
   type GetItemPurchaseHistoryQuery,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { usePagination } from '#hooks/utils/usePagination';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 
 const PAGE_SIZE = 30;

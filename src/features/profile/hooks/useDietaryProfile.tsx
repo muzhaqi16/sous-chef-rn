@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import type { ApolloCache } from '@apollo/client';
 import { useUser } from '#store/useAppStore';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useAccountHeld, useAccountRow } from '#entities/user/accountRow';
 import type { DietaryRestrictionFields } from '#entities/user/accountRows.generated';

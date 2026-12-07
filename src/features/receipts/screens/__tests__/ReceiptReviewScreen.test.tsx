@@ -9,7 +9,7 @@ import { toastService } from '#services/toastService';
 import { t } from '#i18n';
 import { TOUCH_TARGET_MIN } from '#theme/touchTarget';
 import type { ReceiptReviewRow } from '../../hooks/useReceiptReview';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { receiptsTestIDs } from '../../testIDs';
 import { ReceiptReviewScreen } from '../ReceiptReviewScreen';

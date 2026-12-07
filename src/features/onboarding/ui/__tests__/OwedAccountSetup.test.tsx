@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { act, render } from '@testing-library/react-native';
 import type { OnboardingSetupOutcome } from '#features/onboarding/hooks/useOnboardingSetup';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { useStore } from '#store';
 import { OwedAccountSetup } from '../OwedAccountSetup';
 

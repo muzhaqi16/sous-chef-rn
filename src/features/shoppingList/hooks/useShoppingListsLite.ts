@@ -1,4 +1,4 @@
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**

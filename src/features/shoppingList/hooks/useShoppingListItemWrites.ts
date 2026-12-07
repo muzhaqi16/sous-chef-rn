@@ -16,7 +16,7 @@ import type {
   ShoppingRowLine,
 } from '#entities/shoppingList/createShoppingListRow';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';

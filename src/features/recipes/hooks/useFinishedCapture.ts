@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { RecipeCaptureDocument } from './useRecipeCapture.generated';
 
 /** A capture that ended, read once, since it does not change. Null until read. */

@@ -5,7 +5,7 @@ import {
 } from '#features/notifications/hooks/useInvitationActions';
 import { useUserId } from '#store/useAppStore';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import {
   CollaboratorStatus,
   InviteStatus,

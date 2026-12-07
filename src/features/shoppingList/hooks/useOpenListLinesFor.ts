@@ -1,4 +1,4 @@
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import type { ShoppingListItemNode } from './usePaginatedShoppingItems';
 

@@ -7,7 +7,7 @@ import {
   useOnboardingProgressStore,
   useOnboardingSetupStore,
 } from '#features/onboarding/store/onboardingProgressStore';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import { OnboardingSetupRunner } from '../OnboardingSetupRunner';
 import { routesToResume } from '#features/onboarding/screens/useOnboardingNavigation';
 

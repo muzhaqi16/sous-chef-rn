@@ -1,7 +1,7 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 
 /** The stack an open action modal acts on, read live from the device. */
 export function usePantryActionItem(pantryItemId: string | null | undefined): {

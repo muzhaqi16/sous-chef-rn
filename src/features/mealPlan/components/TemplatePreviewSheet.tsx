@@ -23,7 +23,7 @@ import { SectionHeader } from '#components/atoms/SectionHeader';
 import { alertService } from '#services/alertService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useOpening } from '#hooks/ui/useOpening';
 import { toDateKey } from '#utils/dateUtils';
 import { destructiveConfirm } from '#services/destructiveConfirm';

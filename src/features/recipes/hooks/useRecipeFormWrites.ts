@@ -18,7 +18,7 @@ import {
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';

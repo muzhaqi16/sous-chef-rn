@@ -15,7 +15,7 @@ import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
 import { ProfileVisibility } from '#graphql/generated/schemaTypes';
 import { extractDateString } from '#utils/dateUtils';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 
 const PROFILE_VISIBILITIES: ReadonlySet<string> = new Set(

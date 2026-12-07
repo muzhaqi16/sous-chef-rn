@@ -4,7 +4,7 @@ import { Text } from '#components/atoms/Text';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useRemoveCollaborator } from '#features/shoppingList/hooks/useRemoveCollaborator';

@@ -13,7 +13,7 @@ import {
   type NotificationRow,
 } from '#entities/user/accountRows.generated';
 import type { NotificationCategory } from '#graphql/generated/schemaTypes';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';

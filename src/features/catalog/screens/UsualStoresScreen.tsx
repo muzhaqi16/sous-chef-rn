@@ -6,7 +6,7 @@ import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { SubScreen } from '#components/templates/SubScreen';
 import { deleteAction } from '#components/organisms/SwipeableItem/commonActions';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
