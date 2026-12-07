@@ -142,7 +142,10 @@ export function useHomeMembership(
         ),
     );
 
-  const revokeInvite = (inviteId: string, inviteEmail: string) => {
+  const revokeInvite = async (
+    inviteId: string,
+    inviteEmail: string,
+  ): Promise<void> => {
     const operation = createRemoveOperation({
       mutation: revokeInviteMutation,
       document: DeleteHomeInviteDocument,
@@ -153,7 +156,7 @@ export function useHomeMembership(
         name: inviteEmail,
       }),
     });
-    return operation();
+    await operation();
   };
 
   const leaveHome = async (homeName: string): Promise<boolean> => {
