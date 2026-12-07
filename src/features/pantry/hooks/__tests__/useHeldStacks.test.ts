@@ -1,81 +1,76 @@
 import { act } from '@testing-library/react-native';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import {
-  landListSeed,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { useHeldStacks } from '../useHeldStacks';
 
-const PANTRY = 'pantry-1';
 const OATS = 'item-oats';
 
-const BAG = { id: 'u-bag', type: UnitType.Count };
-const GRAMS = { id: 'u-g', type: UnitType.Weight };
-
-/** A stack of `itemId` the feed has landed, counted in `unit`. */
+/** A stack of `item` counted in `unit`, added in `month` of 2026. */
 const stack = (
   id: string,
-  unit: { id: string; type: UnitType },
-  createdAt: string,
-  itemId = OATS,
-) => ({
-  ...stackRow(PANTRY, { id }),
-  itemId,
-  item: { __typename: 'Item', id: itemId, version: 1 },
-  unit: {
-    __typename: 'Unit',
-    ...unit,
-    symbol: unit.id,
-    displayAsFraction: false,
-  },
-  createdAt,
-});
+  unit: { symbol: string; type: UnitType },
+  month: number,
+  item = OATS,
+): PantryItemSeed =>
+  aPantryItem({
+    id,
+    item: { id: item },
+    unit,
+    createdAt: `2026-0${month}-01T00:00:00.000Z`,
+  });
 
-holdListsInReplica();
+const BAG = { symbol: 'bag', type: 'COUNT' } as const;
+const GRAMS = { symbol: 'g', type: 'WEIGHT' } as const;
+
+const pantryOf = (...items: PantryItemSeed[]) =>
+  aPantry({ id: 'pantry-1', items });
 
 describe('useHeldStacks', () => {
   it('follows the pantry as a stack of the item lands', () => {
-    landListSeed([
-      stack('other', BAG, '2026-01-01T00:00:00.000Z', 'item-rice'),
-    ]);
-    const { result } = renderHookWithApollo(() => useHeldStacks(PANTRY, OATS));
+    const { result } = renderHookOnDevice(
+      () => useHeldStacks('pantry-1', OATS),
+      { seed: [pantryOf(stack('other', BAG, 1, 'item-rice'))] },
+    );
 
     expect(result.current.seedUnit).toBeNull();
 
-    act(() => {
-      landListSeed([stack('oats-bag', BAG, '2026-02-01T00:00:00.000Z')]);
-    });
+    act(() => seedDevice(pantryOf(stack('oats-bag', BAG, 2))));
 
-    expect(result.current.seedUnit).toEqual({
-      id: 'u-bag',
-      type: UnitType.Count,
-    });
-    expect(result.current.joinedIn('u-bag')?.id).toBe('oats-bag');
+    expect(result.current.seedUnit).toEqual({ id: 'unit-bag', type: 'COUNT' });
+    expect(result.current.joinedIn('unit-bag')?.id).toBe('oats-bag');
   });
 
-  it('leads with a counted stack, and joins the oldest in the add’s unit, else the oldest', () => {
-    landListSeed([
-      stack('grams-old', GRAMS, '2026-01-01T00:00:00.000Z'),
-      stack('bag-new', BAG, '2026-03-01T00:00:00.000Z'),
-      stack('bag-old', BAG, '2026-02-01T00:00:00.000Z'),
-    ]);
-    const { result } = renderHookWithApollo(() => useHeldStacks(PANTRY, OATS));
+  it("leads with a counted stack, and joins the oldest in the add's unit, else the oldest", () => {
+    const { result } = renderHookOnDevice(
+      () => useHeldStacks('pantry-1', OATS),
+      {
+        seed: [
+          pantryOf(
+            stack('grams-old', GRAMS, 1),
+            stack('bag-new', BAG, 3),
+            stack('bag-old', BAG, 2),
+          ),
+        ],
+      },
+    );
 
-    expect(result.current.seedUnit).toEqual({
-      id: 'u-bag',
-      type: UnitType.Count,
-    });
-    expect(result.current.joinedIn('u-bag')?.id).toBe('bag-old');
-    expect(result.current.joinedIn('u-lb')?.id).toBe('grams-old');
+    expect(result.current.seedUnit).toEqual({ id: 'unit-bag', type: 'COUNT' });
+    expect(result.current.joinedIn('unit-bag')?.id).toBe('bag-old');
+    expect(result.current.joinedIn('unit-lb')?.id).toBe('grams-old');
   });
 
   it('names nothing with no pantry', () => {
-    landListSeed([stack('oats-bag', BAG, '2026-02-01T00:00:00.000Z')]);
-    const { result } = renderHookWithApollo(() => useHeldStacks(null, OATS));
+    const { result } = renderHookOnDevice(() => useHeldStacks(null, OATS), {
+      seed: [pantryOf(stack('oats-bag', BAG, 2))],
+    });
 
     expect(result.current.seedUnit).toBeNull();
-    expect(result.current.joinedIn('u-bag')).toBeNull();
+    expect(result.current.joinedIn('unit-bag')).toBeNull();
   });
 });

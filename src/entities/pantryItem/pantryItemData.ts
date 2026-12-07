@@ -1,5 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UnitType } from '#domain/measure';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
@@ -109,21 +109,7 @@ export function usePantryItem(id: string | null): PantryItem | null {
 type RankedUnitRow = PantryItemRow['consumptionUnits'][number];
 
 const toRankedUnit = ({ unit, ...ranked }: RankedUnitRow): RankedUnit => ({
-  unit: {
-    id: unit.id,
-    name: unit.name,
-    symbol: unit.symbol,
-    type: unit.type,
-    displayAsFraction: unit.displayAsFraction,
-    localizedSymbolForms: {
-      one: unit.localizedSymbolForms.one,
-      other: unit.localizedSymbolForms.other,
-    },
-    baseUnitId: unit.baseUnitId,
-    conversionFactor: unit.conversionFactor,
-    hasStandardCountFactor: unit.hasStandardCountFactor,
-    commonFractions: unit.commonFractions,
-  },
+  unit,
   rank: ranked.rank,
   defaultIncrement: ranked.defaultIncrement,
   commonFractions: ranked.commonFractions,
@@ -215,6 +201,38 @@ export function usePantryItemsIn(
     null,
   );
   return read?.values;
+}
+
+/** A pantry's stacks of one catalog item the device holds whole, live, oldest first. */
+export function usePantryItemsOf(
+  pantryId: string | null | undefined,
+  itemId: string,
+): readonly PantryItem[] {
+  return useTableRead<MappedRows<PantryItem>>(
+    pantryId ? heldReplica() : null,
+    PANTRY_ITEM_TABLE.name,
+    `pantryItemsOf:${pantryId ?? ''}:${itemId}`,
+    (store, previous) =>
+      pantryId
+        ? mapRows(
+            rowDb(store)
+              .select()
+              .from(pantryItemRows)
+              .where(
+                and(
+                  eq(pantryItemRows.pantryId, pantryId),
+                  eq(pantryItemRows.itemId, itemId),
+                ),
+              )
+              .orderBy(asc(pantryItemRows.createdAt), asc(pantryItemRows.id))
+              .all()
+              .filter(heldWhole),
+            previous,
+            toPantryItem,
+          )
+        : NO_MAPPED_ROWS,
+    NO_MAPPED_ROWS,
+  ).values;
 }
 
 /** A batch the device holds, live; null until it holds all of it. */

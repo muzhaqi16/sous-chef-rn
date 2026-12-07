@@ -1375,19 +1375,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/useHeldStacks.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/pantry/hooks/__tests__/usePantryItemSelection.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/__tests__/usePantryQuery.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -1414,14 +1401,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/useHeldStacks.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 6
-    }
-  },
   "src/features/pantry/hooks/useOperationUnits.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -1438,9 +1417,6 @@
   "src/features/pantry/hooks/usePantryItemSelection.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
     }
   },
   "src/features/pantry/hooks/usePantryItemSuggestions.ts": {

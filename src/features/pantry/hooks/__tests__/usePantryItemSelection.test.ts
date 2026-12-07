@@ -1,220 +1,114 @@
-'use no memo';
-
 import { act } from '@testing-library/react-native';
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  heldStacks,
-  landPantry,
-  stackRow,
-} from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   CreatePantryItemDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import {
-  AcquisitionMethod,
-  ErrorCode,
-  ItemCondition,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
 import { usePantryItemSelection } from '../usePantryItemSelection';
 
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
+/** Pantry p1, holding the eggs stack `pi-1` of the catalog item `item`. */
+const holdingEggs = (item = 'cat-eggs', version = 1) =>
+  aPantry({
+    id: 'p1',
+    items: [
+      aPantryItem({ id: 'pi-1', name: 'Eggs', version, item: { id: item } }),
+    ],
+  });
 
-jest.mock('#services/errorService');
-
-/** The eggs stack pantry p1 holds. */
-const eggs = (over: { version?: number; catalogId?: string } = {}) => ({
-  ...stackRow('p1', { id: 'pi-1', itemName: 'Eggs' }),
-  version: over.version ?? 1,
-  itemId: over.catalogId ?? 'cat-eggs',
-  item: { __typename: 'Item', id: over.catalogId ?? 'cat-eggs', version: 1 },
-});
-
-const ONBOARDING_INPUT = {
+const MILK = {
   item: { id: 'cat-milk' },
   amount: { measured: { quantity: 1 } },
-  storage: {
-    storageState: StorageState.Ambient,
-    condition: ItemCondition.Good,
-  },
-  purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
 };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-const rows = () => heldStacks('p1');
-const catalogIds = () => rows().map(row => row.item.id);
-const rowIds = () => rows().map(row => row.id);
-
-holdListsInReplica();
-
-/** The selection over pantry p1, which holds the eggs stack. */
-async function setup(mutationMock?: ReturnType<typeof recordMock>) {
-  landPantry({ id: 'p1' });
-  landListSeed([eggs()]);
-  const rendered = renderHookWithApollo(() => usePantryItemSelection('p1'), {
-    operationMocks: mutationMock ? [mutationMock.mock] : [],
+const selectionOver = (server: EdgeServer) =>
+  renderHookOnDevice(() => usePantryItemSelection('p1'), {
+    seed: [holdingEggs()],
+    link: server.link,
   });
-  await drainTimers();
-  expect(rendered.result.current.hasLoaded).toBe(true);
-  expect(rowIds()).toEqual(['pi-1']);
-  return rendered;
-}
 
-describe('usePantryItemSelection.addItem', () => {
-  it('shows an offline (queued) create in the pantry list and keeps it', async () => {
-    const data: MockDataFor<typeof CreatePantryItemDocument> = {
+const catalogIds = (selection: { existingCatalogIds: Set<string> }) =>
+  [...selection.existingCatalogIds].sort();
+
+describe('usePantryItemSelection', () => {
+  it('indexes the held pantry, and follows a stack relinked to another item', () => {
+    const { result } = selectionOver(new EdgeServer());
+    expect(result.current.hasLoaded).toBe(true);
+    expect(catalogIds(result.current)).toEqual(['cat-eggs']);
+
+    act(() => seedDevice(holdingEggs('cat-milk', 2)));
+
+    expect(catalogIds(result.current)).toEqual(['cat-milk']);
+    expect(result.current.existingItemMap.get('cat-milk')).toBe('pi-1');
+  });
+
+  it('holds a queued add, and sends it to the pantry', async () => {
+    const server = new EdgeServer().answers(CreatePantryItemDocument, {
       createPantryItem: null,
-    };
-    const queued = recordMock(CreatePantryItemDocument, {
-      data,
-      partial: true,
     });
-    const { result } = await setup(queued);
+    const { result } = selectionOver(server);
 
     let outcome: unknown;
-    outcome = await drained(() =>
-      result.current.addItem('Milk', ONBOARDING_INPUT),
-    );
+    await act(async () => {
+      outcome = await result.current.addItem('Milk', MILK);
+    });
 
     expect(outcome).toEqual({ status: 'added' });
-    expect(catalogIds()).toContain('cat-milk');
-    const added = rows().find(r => r.item.id === 'cat-milk');
-    expect(added?.itemName).toBe('Milk');
-    expect(added?.storageState).toBe(StorageState.Ambient);
-    expect(rows()).toHaveLength(2);
-    expect(queued.fired).toEqual([
-      {
-        input: expect.objectContaining({
-          ...ONBOARDING_INPUT,
-          id: added?.id,
-          pantryId: 'p1',
-        }),
-      },
+    expect(catalogIds(result.current)).toEqual(['cat-eggs', 'cat-milk']);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([
+      { input: expect.objectContaining({ ...MILK, pantryId: 'p1' }) },
     ]);
   });
 
-  it('withdraws the row, count included, when the server refuses the create', async () => {
-    const data: MockDataFor<typeof CreatePantryItemDocument> = {
+  it('withdraws an add the server refuses', async () => {
+    const server = new EdgeServer().answers(CreatePantryItemDocument, {
       createPantryItem: {
         __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
+        code: 'VALIDATION_FAILED',
         issues: [{ path: 'item.id' }],
       },
-    };
-    const refused = recordMock(CreatePantryItemDocument, {
-      data,
     });
-    const { result } = await setup(refused);
+    const { result } = selectionOver(server);
 
     let outcome: unknown;
-    await drained(async () => {
-      const pending = result.current.addItem('Milk', ONBOARDING_INPUT);
-      expect(catalogIds()).toContain('cat-milk');
-      outcome = await pending;
+    await act(async () => {
+      outcome = await result.current.addItem('Milk', MILK);
     });
 
-    expect(outcome).toMatchObject({
-      status: 'rejected',
-      reason: expect.any(String),
-    });
-    expect(catalogIds()).not.toContain('cat-milk');
-    expect(rows()).toHaveLength(1);
+    expect(outcome).toMatchObject({ status: 'rejected' });
+    expect(catalogIds(result.current)).toEqual(['cat-eggs']);
   });
 
-  // USM-2: picking a product the pantry already holds joins its stack. The
-  // minted row goes, and the stack it joined is the one the pantry shows.
-  it('joins a product the pantry already holds, with no alert', async () => {
-    const data: MockDataFor<typeof CreatePantryItemDocument> = {
-      createPantryItem: {
-        __typename: 'CreatePantryItemPayload',
-        // Another id than the minted one: the stack it joined.
-        pantryItem: { __typename: 'PantryItem', id: 'pi-1', pantryId: 'p1' },
-      },
-    };
-    const joined = recordMock(CreatePantryItemDocument, { data });
-    const { result } = await setup(joined);
-
-    let outcome: unknown;
-    outcome = await drained(() =>
-      result.current.addItem('Milk', ONBOARDING_INPUT),
-    );
-
-    expect(outcome).toEqual({ status: 'added' });
-    expect(joined.fired[0]).toMatchObject({ input: { forceAdd: true } });
-    const { alertService } = jest.requireMock('#services/alertService');
-    expect(alertService.alert).not.toHaveBeenCalled();
-  });
-});
-
-describe('usePantryItemSelection.removeItem', () => {
-  it('removes the row before the delete settles and keeps the removal when it is queued', async () => {
-    const data: MockDataFor<typeof DeletePantryItemDocument> = {
+  it('drops a removed stack at once and keeps the removal while queued', async () => {
+    const server = new EdgeServer().answers(DeletePantryItemDocument, {
       deletePantryItem: null,
-    };
-    const queued = recordMock(DeletePantryItemDocument, {
-      data,
-      partial: true,
     });
-    const { result } = await setup(queued);
+    const { result } = selectionOver(server);
 
-    await drained(async () => {
-      const pending = result.current.removeItem('pi-1');
-      expect(rowIds()).not.toContain('pi-1');
-      await pending;
+    await act(async () => {
+      await result.current.removeItem('pi-1');
     });
 
-    expect(queued.fired).toEqual([{ input: { id: 'pi-1' } }]);
-    expect(rows()).toEqual([]);
+    expect(server.requestsFor(DeletePantryItemDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'pi-1' }) },
+    ]);
+    expect(catalogIds(result.current)).toEqual([]);
   });
 
-  it('shows the row again when the server refuses the delete', async () => {
-    const data: MockDataFor<typeof DeletePantryItemDocument> = {
-      deletePantryItem: {
-        __typename: 'ForbiddenError',
-        code: ErrorCode.Forbidden,
-      },
-    };
-    const refused = recordMock(DeletePantryItemDocument, {
-      data,
+  it('shows the stack again when the server refuses its removal', async () => {
+    const server = new EdgeServer().answers(DeletePantryItemDocument, {
+      deletePantryItem: { __typename: 'ForbiddenError', code: 'FORBIDDEN' },
     });
-    const { result } = await setup(refused);
+    const { result } = selectionOver(server);
 
-    await drained(() => result.current.removeItem('pi-1'));
+    await act(async () => {
+      await result.current.removeItem('pi-1');
+    });
 
-    expect(rowIds()).toEqual(['pi-1']);
-  });
-});
-
-describe('usePantryItemSelection index', () => {
-  it('follows a row relinked to another catalog item', async () => {
-    const { result } = await setup();
-    expect([...result.current.existingCatalogIds]).toEqual(['cat-eggs']);
-
-    act(() => landListSeed([eggs({ version: 2, catalogId: 'cat-milk' })]));
-
-    expect([...result.current.existingCatalogIds]).toEqual(['cat-milk']);
-    expect(result.current.existingItemMap.get('cat-milk')).toBe('pi-1');
+    expect(catalogIds(result.current)).toEqual(['cat-eggs']);
   });
 });

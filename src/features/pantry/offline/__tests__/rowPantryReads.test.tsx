@@ -352,6 +352,7 @@ describe('over whole feed rows', () => {
             ...stack('s-yogurt', 'Yogurt', {
               expiresOn: '2026-12-02',
               expiryKind: ExpiryKind.LongLifeEstimate,
+              itemId: 'item-yogurt',
               item: { ...ITEM, id: 'item-yogurt', name: 'Yogurt' },
             }).row,
           }),

@@ -1,9 +1,6 @@
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
-import {
-  PANTRY_ITEM_TABLE,
-  type PantryItemRow,
-} from '#entities/pantryItem/pantryRows.generated';
-import { useRows } from '#replica/useRow';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useDataState } from '#hooks/app/useDataState';
@@ -14,32 +11,29 @@ interface ExistingPantryIndex {
   existingCatalogIds: Set<string>;
 }
 
-type StackRow = PantryItemRow | null;
-
-// Keyed by the live rows array, replaced whenever a row changes, so a hit
+// Keyed by the live stacks array, replaced whenever a stack changes, so a hit
 // cannot go stale.
-const indexCache = new WeakMap<readonly StackRow[], ExistingPantryIndex>();
+const indexCache = new WeakMap<readonly PantryItem[], ExistingPantryIndex>();
 
 /**
  * The React Compiler leaves this derivation uncached in a component body, so
  * it is cached explicitly against the rows' identity.
  */
-function buildIndex(rows: readonly StackRow[]): ExistingPantryIndex {
-  const cached = indexCache.get(rows);
+function buildIndex(stacks: readonly PantryItem[]): ExistingPantryIndex {
+  const cached = indexCache.get(stacks);
   if (cached) return cached;
 
   const existingItemMap = new Map<string, string>();
   const existingCatalogIds = new Set<string>();
-  for (const pantryItem of rows) {
-    if (!pantryItem) continue;
-    const catalogId = pantryItem.item.id;
+  for (const pantryItem of stacks) {
+    const catalogId = pantryItem.itemId;
     if (catalogId) {
       existingItemMap.set(catalogId, pantryItem.id);
       existingCatalogIds.add(catalogId);
     }
   }
   const index = { existingItemMap, existingCatalogIds };
-  indexCache.set(rows, index);
+  indexCache.set(stacks, index);
   return index;
 }
 
@@ -63,11 +57,8 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
 
   const { addItem } = usePantryIntake(pantryId ?? undefined);
 
-  const rows = useRows(
-    PANTRY_ITEM_TABLE,
-    (data?.items ?? []).map(({ id }) => id),
-  );
-  const { existingItemMap, existingCatalogIds } = buildIndex(rows);
+  const stacks = usePantryItems((data?.items ?? []).map(({ id }) => id));
+  const { existingItemMap, existingCatalogIds } = buildIndex(stacks);
 
   return {
     existingItemMap,
