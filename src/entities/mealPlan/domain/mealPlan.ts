@@ -30,6 +30,17 @@ export type TemplateCategory =
   | 'SPECIAL_DIET'
   | 'CUSTOM';
 
+export const TEMPLATE_CATEGORIES: readonly TemplateCategory[] = [
+  'WEEKLY',
+  'MONTHLY',
+  'BREAKFAST',
+  'LUNCH',
+  'DINNER',
+  'HOLIDAY',
+  'SPECIAL_DIET',
+  'CUSTOM',
+];
+
 /** A run of days a household or person plans meals over. */
 export interface MealPlan {
   readonly id: string;

@@ -1533,22 +1533,6 @@
       "count": 3
     }
   },
-  "src/features/mealPlan/components/SaveAsTemplateSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/components/saveAsTemplateFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/components/useGeneratedListNames.ts": {
     "sous-chef/view-model-imports": {
       "count": 2
