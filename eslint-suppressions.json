@@ -415,11 +415,6 @@
       "count": 2
     }
   },
-  "src/features/catalog/hooks/useCreateStorageLocation.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/useItemAutocomplete.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -447,11 +442,6 @@
   "src/features/catalog/hooks/useResolveUnit.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/catalog/hooks/useStorageLocationManagement.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/catalog/hooks/useSuggestItemEdit.ts": {
@@ -817,9 +807,6 @@
     }
   },
   "src/features/pantry/screens/usePantryScreen.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 3
     }

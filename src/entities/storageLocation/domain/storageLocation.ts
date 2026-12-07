@@ -68,3 +68,9 @@ export interface StorageLocationChanges {
   readonly capacityUnit?: string | null;
   readonly isDefault?: boolean | null;
 }
+
+/** What a person states of a location they add. */
+export interface NewStorageLocation extends StorageLocationChanges {
+  readonly name: string;
+  readonly type: StorageType;
+}
