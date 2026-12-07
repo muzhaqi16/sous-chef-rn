@@ -1241,11 +1241,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/FractionQuickSelect.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/NutritionDetailList.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1285,21 +1280,6 @@
   "src/features/pantry/components/__tests__/PantryItemCard.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/components/analyticsTabs/UsageTab.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/analyticsTabs/WasteTab.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/analyticsTabs/shared.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/pantry/components/form/usePantryItemFormData.ts": {
@@ -1353,16 +1333,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/useConversionPreview.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/pantry/hooks/useOperationUnits.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/pantry/hooks/usePantryIntake.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1377,11 +1347,6 @@
     }
   },
   "src/features/pantry/hooks/usePantryItemSuggestions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/pantry/hooks/usePantryItemTransformation.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
     }
@@ -1409,11 +1374,6 @@
   "src/features/pantry/hooks/usePendingUses.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/pantry/hooks/useQuantityFeedback.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/pantry/offline/pantryRowFeed.ts": {
@@ -2786,11 +2746,6 @@
     }
   },
   "src/utils/errors/versionConflict.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/utils/formatQuantity.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

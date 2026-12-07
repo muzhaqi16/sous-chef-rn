@@ -1,6 +1,5 @@
 import Fraction from 'fraction.js';
 import { formatNumberForInput } from '#utils/formatters/number';
-import type { PluralForms } from '#graphql/generated/schemaTypes';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { getResolvedLanguage } from '#i18n';
 
@@ -128,7 +127,11 @@ export interface UnitLabelSource {
   localizedNameForms?: LabelForms | null;
 }
 
-type LabelForms = Partial<Pick<PluralForms, 'one' | 'other'>>;
+/** A unit's label by plural category, as the API states it. */
+interface LabelForms {
+  one?: string;
+  other?: string;
+}
 
 export interface UnitLabelOptions {
   /** `name` shows the unit's name in place of its short form. */
