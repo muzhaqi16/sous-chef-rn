@@ -2103,11 +2103,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/mutations/__tests__/useConvertExpiredToWaste.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 10
-    }
-  },
   "src/features/pantry/hooks/mutations/__tests__/usePantryItemMutations.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
