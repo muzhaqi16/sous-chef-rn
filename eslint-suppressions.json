@@ -1557,16 +1557,6 @@
       "count": 5
     }
   },
-  "src/features/shoppingList/hooks/__tests__/useShoppingListItemForm.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/__tests__/useShoppingListItemWrites.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
     "sous-chef/store-access": {
       "count": 3
@@ -1579,22 +1569,6 @@
   },
   "src/features/shoppingList/hooks/usePricePrompt.ts": {
     "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useShoppingListItemForm.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/useShoppingListItemWrites.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
       "count": 2
     }
   },

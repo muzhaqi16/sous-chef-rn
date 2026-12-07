@@ -22,6 +22,10 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
+import type {
+  LineEdit,
+  ShownLabels,
+} from '#entities/shoppingList/domain/lineAdd';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import {
@@ -44,6 +48,7 @@ import {
   updateShoppingListItemWrite,
   updateShoppingListWrite,
 } from './localWrites';
+import { editedLineFields } from './editedLineFields';
 
 const purchasedItem = (product: BoughtProduct): PurchasedItemInput =>
   'variationId' in product
@@ -222,8 +227,21 @@ export function useEditLineFields() {
       action: t('shoppingListScreens.updated'),
     }),
   });
-  return (lineId: string, edit: LineUpdate, onConflictRefresh: () => void) =>
-    send(lineId, () => edit, onConflictRefresh);
+  const { cache } = useApolloClient();
+  return (
+    lineId: string,
+    input: LineEdit,
+    labels: ShownLabels,
+    onConflictRefresh: () => void,
+  ) =>
+    send(
+      lineId,
+      () => ({
+        input,
+        inputs: { fields: editedLineFields(cache, input, labels) },
+      }),
+      onConflictRefresh,
+    );
 }
 
 /**

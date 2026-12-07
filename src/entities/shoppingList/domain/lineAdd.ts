@@ -80,6 +80,21 @@ export interface LineRequest {
   } | null;
 }
 
+/**
+ * What an edit changes on a line: a field left out stays as it is, and null
+ * clears it.
+ */
+export interface LineEdit extends Omit<LineRequest, 'item' | 'recipeContext'> {
+  readonly itemName?: string | null;
+}
+
+/** What an edit's fields show where it sends only an id. */
+export interface ShownLabels {
+  readonly brand: string;
+  readonly store: string;
+  readonly netWeightUnit: string;
+}
+
 /** How one line of a batch add ended. */
 export interface AddedLine {
   /** Its place in the batch sent. */

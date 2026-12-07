@@ -4,33 +4,27 @@
  */
 import { renderHook, act } from '@testing-library/react-native';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import {
-  useShoppingListItemForm,
-  type ShoppingItemFormLine,
-} from '../useShoppingListItemForm';
+import type { EditedLine } from '#entities/shoppingList/domain/listLine';
+import { useShoppingListItemForm } from '../useShoppingListItemForm';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => ','),
 }));
 
-function storedItem(
-  overrides: Partial<ShoppingItemFormLine> = {},
-): ShoppingItemFormLine {
+function storedItem(overrides: Partial<EditedLine> = {}): EditedLine {
   return {
+    id: 'line-1',
     itemName: 'Flour',
     quantity: 1,
     quantityInput: '1',
     unitName: 'kg',
     notes: '',
     category: '',
-    unit: null,
-    priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+    unitId: null,
+    estimatedPrice: null,
     priority: 0,
-    storeInfo: {
-      __typename: 'ShoppingListItemStoreInfo',
-      preferredStore: null,
-    },
+    preferredStore: null,
     brand: null,
     netWeight: null,
     netWeightUnit: null,

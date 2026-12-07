@@ -1,12 +1,7 @@
 import { renderHook, act } from '@testing-library/react-native';
-import {
-  useShoppingListItemForm,
-  type ShoppingItemFormLine,
-} from '../useShoppingListItemForm';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import type { EditedLine } from '#entities/shoppingList/domain/listLine';
+import { useShoppingListItemForm } from '../useShoppingListItemForm';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { money } from '#/test-utils/fixtures/money';
-import { UnitType } from '#graphql/generated/schemaTypes';
 
 // Mock parseFractionalInput
 jest.mock('#utils/fractionUtils', () => ({
@@ -93,29 +88,19 @@ describe('useShoppingListItemForm', () => {
   });
 
   describe('setFromItem', () => {
-    function createFragment(
-      overrides: Partial<ShoppingItemFormLine> = {},
-    ): ShoppingItemFormLine {
+    function editedLine(overrides: Partial<EditedLine> = {}): EditedLine {
       return {
+        id: 'line-1',
         itemName: 'Butter',
         quantity: 2,
         quantityInput: '2',
         unitName: 'lb',
         notes: 'Unsalted',
         category: 'Dairy',
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'unit-1',
-          name: 'pound',
-          symbol: 'lb',
-          type: UnitType.Weight,
-        }),
-        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
+        unitId: 'unit-1',
+        estimatedPrice: { amount: 5.99, currencyCode: 'USD' },
         priority: 0,
-        storeInfo: {
-          __typename: 'ShoppingListItemStoreInfo',
-          preferredStore: null,
-        },
+        preferredStore: null,
         brand: null,
         netWeight: null,
         netWeightUnit: null,
@@ -123,11 +108,11 @@ describe('useShoppingListItemForm', () => {
       };
     }
 
-    it('populates form state from ShoppingListItemFragment', () => {
+    it('populates form state from the edited line', () => {
       const { result } = renderHook(() => useShoppingListItemForm());
 
       act(() => {
-        result.current.setFromItem(createFragment());
+        result.current.setFromItem(editedLine());
       });
 
       expect(result.current.values.itemName).toBe('Butter');
@@ -143,7 +128,7 @@ describe('useShoppingListItemForm', () => {
       const { result } = renderHook(() => useShoppingListItemForm());
 
       act(() => {
-        result.current.setFromItem(createFragment({ quantityInput: null }));
+        result.current.setFromItem(editedLine({ quantityInput: null }));
       });
 
       expect(result.current.values.quantityInput).toBe('2');
@@ -154,7 +139,7 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({ quantity: 1.25, quantityInput: '1.25' }),
+          editedLine({ quantity: 1.25, quantityInput: '1.25' }),
         );
       });
 
@@ -166,7 +151,7 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({ quantity: 177.4412, quantityInput: null }),
+          editedLine({ quantity: 177.4412, quantityInput: null }),
         );
       });
 
@@ -178,7 +163,7 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({ quantity: null, quantityInput: 'a pinch' }),
+          editedLine({ quantity: null, quantityInput: 'a pinch' }),
         );
       });
 
@@ -190,7 +175,7 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({ quantityInput: null, quantity: null }),
+          editedLine({ quantityInput: null, quantity: null }),
         );
       });
 
@@ -201,7 +186,7 @@ describe('useShoppingListItemForm', () => {
       const { result } = renderHook(() => useShoppingListItemForm());
 
       act(() => {
-        result.current.setFromItem(createFragment({ unit: null }));
+        result.current.setFromItem(editedLine({ unitId: null }));
       });
 
       expect(result.current.values.selectedUnitId).toBeNull();
@@ -212,20 +197,15 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({
-            brand: {
-              __typename: 'Brand',
-              version: 1,
-              id: 'brand-1',
-              name: 'Oatly',
-            },
+          editedLine({
+            brand: { id: 'brand-1', name: 'Oatly' },
             netWeight: 500,
-            netWeightUnit: asAbbreviation({
-              __typename: 'Unit',
+            netWeightUnit: {
               id: 'unit-g',
               name: 'gram',
               symbol: 'g',
-            }),
+              localizedSymbolForms: { one: 'g', other: 'g' },
+            },
           }),
         );
       });
@@ -246,8 +226,8 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem(
-          createFragment({
-            priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          editedLine({
+            estimatedPrice: null,
           }),
         );
       });
@@ -269,19 +249,17 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: '',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
+          preferredStore: null,
           brand: null,
           netWeight: null,
           netWeightUnit: null,
@@ -368,19 +346,17 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: '',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
+          preferredStore: null,
           brand: null,
           netWeight: null,
           netWeightUnit: null,
@@ -395,19 +371,17 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: 'Dairy',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
+          preferredStore: null,
           brand: null,
           netWeight: null,
           netWeightUnit: null,
@@ -430,19 +404,17 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: '',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
+          preferredStore: null,
           brand: null,
           netWeight: null,
           netWeightUnit: null,
@@ -462,19 +434,17 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: '',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
+          preferredStore: null,
           brand: null,
           netWeight: null,
           netWeightUnit: null,
@@ -493,36 +463,29 @@ describe('useShoppingListItemForm', () => {
   });
 
   describe('buildDirtyInput — brand and net weight', () => {
-    const seed = (overrides: Partial<ShoppingItemFormLine> = {}) => {
+    const seed = (overrides: Partial<EditedLine> = {}) => {
       const { result } = renderHook(() => useShoppingListItemForm());
       act(() => {
         result.current.setFromItem({
+          id: 'line-1',
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
           unitName: '',
           notes: '',
           category: '',
-          unit: null,
-          priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+          unitId: null,
+          estimatedPrice: null,
           priority: 0,
-          storeInfo: {
-            __typename: 'ShoppingListItemStoreInfo',
-            preferredStore: null,
-          },
-          brand: {
-            __typename: 'Brand',
-            version: 1,
-            id: 'brand-1',
-            name: 'Oatly',
-          },
+          preferredStore: null,
+          brand: { id: 'brand-1', name: 'Oatly' },
           netWeight: 500,
-          netWeightUnit: asAbbreviation({
-            __typename: 'Unit',
+          netWeightUnit: {
             id: 'unit-g',
             name: 'gram',
             symbol: 'g',
-          }),
+            localizedSymbolForms: { one: 'g', other: 'g' },
+          },
           ...overrides,
         });
       });
@@ -565,7 +528,7 @@ describe('useShoppingListItemForm', () => {
       // `PricingEstimatesInput.estimatedPrice` is nullable: an emptied field is
       // a clear, and leaving `pricing` out would keep the old price on the server.
       const result = seed({
-        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
+        estimatedPrice: { amount: 5.99, currencyCode: 'USD' },
       });
       act(() => {
         result.current.setFieldValue('estimatedPrice', '');
@@ -577,7 +540,7 @@ describe('useShoppingListItemForm', () => {
 
     it('leaves the price out of the input when it is not touched', () => {
       const result = seed({
-        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
+        estimatedPrice: { amount: 5.99, currencyCode: 'USD' },
       });
       act(() => {
         result.current.setFieldValue('notes', 'organic');

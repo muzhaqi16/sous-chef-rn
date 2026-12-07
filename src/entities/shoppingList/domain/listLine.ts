@@ -123,3 +123,27 @@ export interface SheetLine {
   readonly unit: LineUnit | null;
   readonly item: { readonly id: string } | null;
 }
+
+/** A line as its edit form opens on it. */
+export interface EditedLine {
+  readonly id: string;
+  readonly itemName: string | null;
+  readonly quantity: number | null;
+  /** The amount as typed; the API echoes it as a float string. */
+  readonly quantityInput: string | null;
+  /** The unit as typed, for a line naming none of the catalog's. */
+  readonly unitName: string | null;
+  readonly unitId: string | null;
+  readonly notes: string | null;
+  readonly category: string | null;
+  readonly priority: number;
+  readonly estimatedPrice: Money | null;
+  readonly preferredStore: {
+    readonly id: string;
+    readonly name: string;
+  } | null;
+  readonly brand: { readonly id: string; readonly name: string } | null;
+  /** One package's net content, in `netWeightUnit`. */
+  readonly netWeight: number | null;
+  readonly netWeightUnit: Omit<LineUnit, 'type'> | null;
+}

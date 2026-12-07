@@ -1,32 +1,24 @@
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  ErrorCode,
-  type UpdateShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { drained } from '#/test-utils/drainTimers';
+import type {
+  LineEdit,
+  ShownLabels,
+} from '#entities/shoppingList/domain/lineAdd';
 import {
   AddItemToShoppingListDocument,
   UpdateShoppingListItemDocument,
-  type AddItemToShoppingListMutationVariables,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-import { money } from '#/test-utils/fixtures/money';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useShoppingListItemWrites } from '../useShoppingListItemWrites';
-import {
-  attachReplicaForSeeds,
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import {
-  heldLine,
-  heldLineIds,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -35,87 +27,62 @@ jest.mock('#utils/deviceLocale', () => ({
 
 jest.mock('#services/errorService');
 
+/** Milk on `list-1`, as the edit form opens on it. */
+const groceries = aShoppingList({
+  id: 'list-1',
+  lines: [aListLine({ id: 'item-1', name: 'Milk', quantity: 1 })],
+});
+
 const EDIT = { itemName: 'Oat milk', notes: 'organic' };
-const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
+const NO_LABELS: ShownLabels = { brand: '', store: '', netWeightUnit: '' };
 
-function setup(outcome: 'applied' | 'refused') {
-  const cache = seedCache([
-    {
-      __typename: 'ShoppingListItem',
-      id: 'item-1',
-      itemName: 'Milk',
-      quantity: 1,
-      quantityInput: '1',
-      notes: null,
-      version: 3,
-    },
-  ]);
-  // The write shows in the line's row, as on the device.
-  attachReplicaForSeeds(cache);
-  const update = recordMock(UpdateShoppingListItemDocument, {
-    data: {
-      updateShoppingListItem:
-        outcome === 'applied'
-          ? {
-              __typename: 'UpdateShoppingListItemPayload',
-              shoppingListItem: {
-                id: 'item-1',
-              },
-            }
-          : {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              message: 'refused',
-              issues: [],
-            },
-    },
+/** A server that has not taken the edits yet: each waits in the queue. */
+const queuing = () =>
+  new EdgeServer().answers(UpdateShoppingListItemDocument, {
+    updateShoppingListItem: null,
   });
-  const rendered = renderHookWithApollo(
-    () => useShoppingListItemWrites('list-1', 'item-1'),
-    { cache, operationMocks: [update.mock] },
-  );
-  const readItem = () => heldLine('item-1');
-  return { ...rendered, cache, readItem };
-}
 
-// The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
+/** The edit form's writes, over the line the device holds. */
+const editing = (server: EdgeServer) =>
+  renderHookOnDevice(() => useShoppingListItemWrites('list-1', 'item-1'), {
+    seed: [groceries],
+    link: server.link,
+  }).result;
+
+type Writes = ReturnType<typeof editing>;
+
+const edit = (writes: Writes, change: LineEdit, labels = NO_LABELS) =>
+  drained(() => writes.current.updateItem('item-1', change, labels, jest.fn()));
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
+  jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
 });
 
 afterEach(() => {
   jest.useRealTimers();
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
-});
-
 describe('useShoppingListItemWrites.updateItem', () => {
-  it('shows the edit before the server answers, for a restart', async () => {
-    const { result, readItem } = setup('applied');
-    // Loaded, not only sent: a refetch of a query still in flight is deduplicated.
-    await drainTimers();
-    expect(result.current.itemData).not.toBeNull();
+  it('opens on the line the device holds', () => {
+    const writes = editing(queuing());
 
-    let written: ReturnType<typeof readItem> = null;
-    await drained(async () => {
-      const pending = result.current.updateItem(
-        'item-1',
-        { quantity: '1 1/2', ...EDIT },
-        NO_LABELS,
-        jest.fn(),
-      );
-      // Offline nothing else lands: the queue resolves the write with no payload.
-      written = readItem();
-      await pending;
+    expect(writes.current.itemState).toBe('ready');
+    expect(writes.current.itemData).toMatchObject({
+      id: 'item-1',
+      itemName: 'Milk',
+      quantity: 1,
     });
+  });
 
-    expect(written).toMatchObject({
+  it('shows the edit at once, and keeps it while it waits to be sent', async () => {
+    const writes = editing(queuing());
+
+    const stands = await edit(writes, { quantity: '1 1/2', ...EDIT });
+
+    expect(stands).toBe(true);
+    expect(writes.current.itemData).toMatchObject({
       ...EDIT,
       quantity: 1.5,
       quantityInput: '1 1/2',
@@ -124,65 +91,45 @@ describe('useShoppingListItemWrites.updateItem', () => {
 
   it('reads the API text it sends as API text on a comma device', async () => {
     jest.mocked(getDeviceDecimalSeparator).mockReturnValue(',');
-    const { result, readItem } = setup('applied');
-    await drainTimers();
-    expect(result.current.itemData).not.toBeNull();
+    const writes = editing(queuing());
 
-    let written: ReturnType<typeof readItem> = null;
-    await drained(async () => {
-      const pending = result.current.updateItem(
-        'item-1',
-        { quantity: '1.250' },
-        NO_LABELS,
-        jest.fn(),
-      );
-      written = readItem();
-      await pending;
+    await edit(writes, { quantity: '1.250' });
+
+    expect(writes.current.itemData).toMatchObject({
+      quantity: 1.25,
+      quantityInput: '1.250',
     });
-
-    expect(written).toMatchObject({ quantity: 1.25, quantityInput: '1.250' });
   });
 
-  it('shows the item as it was when the server refuses the edit', async () => {
-    const { result, readItem } = setup('refused');
-    await drainTimers();
-    expect(result.current.itemData).not.toBeNull();
-    const before = readItem() ?? {};
-
-    let updated: boolean | undefined;
-    updated = await drained(() =>
-      result.current.updateItem('item-1', EDIT, NO_LABELS, jest.fn()),
+  it('shows the line as it was when the server refuses the edit', async () => {
+    const writes = editing(
+      new EdgeServer().answers(UpdateShoppingListItemDocument, {
+        updateShoppingListItem: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'refused',
+          issues: [],
+        },
+      }),
     );
+    const before = writes.current.itemData;
 
-    expect(updated).toBe(false);
-    expect(readItem()).toMatchObject(before);
+    const stands = await edit(writes, EDIT);
+
+    expect(stands).toBe(false);
+    expect(writes.current.itemData).toMatchObject({
+      itemName: 'Milk',
+      notes: before?.notes,
+    });
   });
 });
 
 describe('useShoppingListItemWrites.updateItem, nested fields', () => {
-  /** What the row shows while the write is pending. */
-  async function shownWhilePending(
-    input: Omit<UpdateShoppingListItemInput, 'id' | 'version'>,
-    labels = NO_LABELS,
-  ) {
-    const { result, readItem } = setup('applied');
-    await drainTimers();
-    let shown: unknown = null;
-    await drained(async () => {
-      const pending = result.current.updateItem(
-        'item-1',
-        input,
-        labels,
-        jest.fn(),
-      );
-      shown = readItem();
-      await pending;
-    });
-    return shown;
-  }
-
   it('shows a price, a store and a picked brand at once', async () => {
-    const shown = await shownWhilePending(
+    const writes = editing(queuing());
+
+    await edit(
+      writes,
       {
         pricing: { estimatedPrice: { amount: 4.5, currencyCode: 'USD' } },
         storePrefs: { preferredStoreId: 'store-1' },
@@ -191,44 +138,33 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
       { ...NO_LABELS, brand: 'Sunrise', store: 'Corner Shop' },
     );
 
-    expect(shown).toMatchObject({
-      priceEstimate: { estimated: money(4.5) },
-      storeInfo: { preferredStore: { id: 'store-1', name: 'Corner Shop' } },
-      brand: { id: 'brand-1', name: 'Sunrise', version: 0 },
+    expect(writes.current.itemData).toMatchObject({
+      estimatedPrice: { amount: 4.5, currencyCode: 'USD' },
+      preferredStore: { id: 'store-1', name: 'Corner Shop' },
+      brand: { id: 'brand-1', name: 'Sunrise' },
     });
   });
 
-  it('shows a typed brand under an id of its own, complete for a row', async () => {
-    const shown = await shownWhilePending(
+  it('shows a typed brand under an id of its own', async () => {
+    const writes = editing(queuing());
+
+    await edit(
+      writes,
       { brand: { name: 'Sunrise' } },
       { ...NO_LABELS, brand: 'Sunrise' },
     );
 
-    expect(shown).toMatchObject({
-      brand: { id: expect.any(String), name: 'Sunrise', version: 0 },
-    });
-  });
-
-  it('clears what the edit cleared', async () => {
-    const shown = await shownWhilePending({
-      brand: null,
-      unit: null,
-      netWeight: { netWeight: null },
-      storePrefs: { preferredStoreId: null },
-    });
-
-    expect(shown).toMatchObject({
-      brand: null,
-      unit: null,
-      unitName: null,
-      netWeight: null,
-      netWeightUnit: null,
-      storeInfo: { preferredStore: null },
+    expect(writes.current.itemData?.brand).toEqual({
+      id: expect.any(String),
+      name: 'Sunrise',
     });
   });
 
   it('shows a picked unit and its label, and a new package size', async () => {
-    const shown = await shownWhilePending(
+    const writes = editing(queuing());
+
+    await edit(
+      writes,
       {
         unit: { id: 'unit-1' },
         unitLabel: 'cans',
@@ -237,58 +173,103 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
       { ...NO_LABELS, netWeightUnit: 'g' },
     );
 
-    expect(shown).toMatchObject({
+    expect(writes.current.itemData).toMatchObject({
       unitName: 'cans',
-      unit: { id: 'unit-1', symbol: 'cans' },
+      unitId: 'unit-1',
       netWeight: 500,
       netWeightUnit: { id: 'unit-2', symbol: 'g' },
     });
   });
+
+  it('clears what the edit cleared', async () => {
+    const writes = editing(queuing());
+    await edit(
+      writes,
+      {
+        brand: { id: 'brand-1' },
+        unit: { id: 'unit-1' },
+        unitLabel: 'cans',
+        netWeight: { netWeight: 500, netWeightUnitId: 'unit-2' },
+        storePrefs: { preferredStoreId: 'store-1' },
+      },
+      { brand: 'Sunrise', store: 'Corner Shop', netWeightUnit: 'g' },
+    );
+
+    await edit(writes, {
+      brand: null,
+      unit: null,
+      netWeight: { netWeight: null },
+      storePrefs: { preferredStoreId: null },
+    });
+
+    expect(writes.current.itemData).toMatchObject({
+      brand: null,
+      unitId: null,
+      unitName: null,
+      netWeight: null,
+      netWeightUnit: null,
+      preferredStore: null,
+    });
+  });
 });
 
-describe('useShoppingListItemWrites.createItem', () => {
-  function addWith(packageSizeCleared: boolean) {
-    const add = recordMock(AddItemToShoppingListDocument, {
-      dataFor: (vars): MockDataFor<typeof AddItemToShoppingListDocument> => {
-        const [row] = (vars as AddItemToShoppingListMutationVariables).input
-          .items;
-        return {
-          addItemsToShoppingList: {
-            __typename: 'AddItemsToShoppingListPayload',
-            results: [
-              {
-                index: 0,
-                success: true,
-                packageSizeCleared,
-                item: {
-                  id: row?.id ?? '',
-                  shoppingList: { id: 'list-1' },
-                },
-              },
-            ],
+/** The id the device minted for the line it sent. */
+const sentLineId = (variables: Record<string, unknown>) => {
+  const input = isRecord(variables.input) ? variables.input : {};
+  const [sent] = Array.isArray(input.items) ? input.items : [];
+  return isRecord(sent) ? String(sent.id) : '';
+};
+
+/** Adds each line under its minted id, naming `servedItemId`. */
+const adds = (
+  server: EdgeServer,
+  { servedItemId = 'item-sauce', packageSizeCleared = false } = {},
+) =>
+  server.answersFrom(AddItemToShoppingListDocument, variables => ({
+    addItemsToShoppingList: {
+      __typename: 'AddItemsToShoppingListPayload',
+      results: [
+        {
+          index: 0,
+          success: true,
+          packageSizeCleared,
+          item: {
+            id: sentLineId(variables),
+            version: 1,
+            shoppingList: { id: 'list-1' },
+            item: { id: servedItemId },
+            purchaseInfo: { isPurchased: false },
           },
-        };
-      },
-    });
-    return renderHookWithApollo(
-      () => useShoppingListItemWrites('list-1', undefined),
-      {
-        operationMocks: [add.mock],
-      },
-    );
-  }
+        },
+      ],
+    },
+  }));
+
+/** The add form's writes, beside the item each line on the list names. */
+const adding = (server: EdgeServer) =>
+  renderHookOnDevice(
+    () => ({
+      writes: useShoppingListItemWrites('list-1', undefined),
+      named: usePaginatedShoppingItems({
+        listId: 'list-1',
+      }).state.unpurchased.items.map(line => line.item?.id),
+    }),
+    { seed: [aShoppingList({ id: 'list-1' })], link: server.link },
+  ).result;
+
+describe('useShoppingListItemWrites.createItem', () => {
+  const sauce = {
+    item: { inline: { id: 'item-sauce', name: 'Pasta sauce' } },
+    quantity: '1',
+  };
 
   it('says so when an add leaves the line it joined with no package size', async () => {
-    const { result } = addWith(true);
+    const add = adding(adds(new EdgeServer(), { packageSizeCleared: true }));
 
     await drained(() =>
-      result.current.createItem(
+      add.current.writes.createItem(
         { itemName: 'Pasta sauce', quantity: 1 },
-        {
-          item: { inline: { id: 'item-sauce', name: 'Pasta sauce' } },
-          quantity: '1',
-          netWeight: { netWeight: 22, netWeightUnitId: 'u-oz' },
-        },
+        { ...sauce, netWeight: { netWeight: 22, netWeightUnitId: 'u-oz' } },
       ),
     );
 
@@ -298,15 +279,12 @@ describe('useShoppingListItemWrites.createItem', () => {
   });
 
   it('says nothing when the line keeps its size', async () => {
-    const { result } = addWith(false);
+    const add = adding(adds(new EdgeServer()));
 
     await drained(() =>
-      result.current.createItem(
+      add.current.writes.createItem(
         { itemName: 'Pasta sauce', quantity: 1 },
-        {
-          item: { inline: { id: 'item-sauce', name: 'Pasta sauce' } },
-          quantity: '1',
-        },
+        sauce,
       ),
     );
 
@@ -317,80 +295,43 @@ describe('useShoppingListItemWrites.createItem', () => {
 describe('useShoppingListItemWrites.createItem, for a typed name', () => {
   const typed = { inline: { id: 'item-minted', name: 'Cubanelle pepper' } };
 
-  /** An add answered with its line naming `servedItemId`. */
-  function answeredWith(servedItemId: string) {
-    const cache = seedCache([]);
-    attachReplicaForSeeds(cache);
-    const add = recordMock(AddItemToShoppingListDocument, {
-      dataFor: (vars): MockDataFor<typeof AddItemToShoppingListDocument> => {
-        const [row] = (vars as AddItemToShoppingListMutationVariables).input
-          .items;
-        return {
-          addItemsToShoppingList: {
-            __typename: 'AddItemsToShoppingListPayload',
-            results: [
-              {
-                index: 0,
-                success: true,
-                item: {
-                  id: row?.id ?? '',
-                  shoppingList: { id: 'list-1' },
-                  item: { id: servedItemId },
-                  purchaseInfo: { isPurchased: false },
-                },
-              },
-            ],
-          },
-        };
-      },
-    });
-    const rendered = renderHookWithApollo(
-      () => useShoppingListItemWrites('list-1', undefined),
-      { cache, operationMocks: [add.mock] },
-    );
-    return { cache, add, ...rendered };
-  }
-
-  /** The item the list's one line names. */
-  const lineItemId = () => {
-    const [id] = heldLineIds('list-1', false);
-    return id ? heldLine(id)?.item?.id : undefined;
-  };
-
   it('re-points a typed item the API matched to one it holds', async () => {
-    const { add, result } = answeredWith('item-held');
+    const server = adds(new EdgeServer(), { servedItemId: 'item-held' });
+    server.holds(AddItemToShoppingListDocument);
+    const add = adding(server);
 
-    let namedBefore: unknown;
-    await drained(async () => {
-      const adding = result.current.createItem(
+    act(() => {
+      void add.current.writes.createItem(
         { itemName: 'Cubanelle pepper', quantity: 1 },
         { item: typed, quantity: '1' },
       );
-      namedBefore = lineItemId();
-      await adding;
     });
+    await server.receives(AddItemToShoppingListDocument);
 
-    expect(add.fired).toEqual([
-      expect.objectContaining({
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+      {
         input: expect.objectContaining({
           items: [expect.objectContaining({ item: typed })],
         }),
-      }),
+      },
     ]);
-    expect(namedBefore).toBe('item-minted');
-    expect(lineItemId()).toBe('item-held');
+    expect(add.current.named).toEqual(['item-minted']);
+
+    await server.release();
+
+    expect(add.current.named).toEqual(['item-held']);
   });
 
   it('keeps the item the API created under the minted id', async () => {
-    const { result } = answeredWith('item-minted');
+    const add = adding(adds(new EdgeServer(), { servedItemId: 'item-minted' }));
 
     await drained(() =>
-      result.current.createItem(
+      add.current.writes.createItem(
         { itemName: 'Cubanelle pepper', quantity: 1 },
         { item: typed, quantity: '1' },
       ),
     );
 
-    expect(lineItemId()).toBe('item-minted');
+    expect(add.current.named).toEqual(['item-minted']);
   });
 });

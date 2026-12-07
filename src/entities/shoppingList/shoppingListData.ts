@@ -6,7 +6,11 @@ import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
-import type { ListedLine, ShoppingListLine } from './domain/listLine';
+import type {
+  EditedLine,
+  ListedLine,
+  ShoppingListLine,
+} from './domain/listLine';
 import type { ShoppingList } from './domain/shoppingList';
 import {
   SHOPPING_LIST_ITEM_TABLE,
@@ -30,6 +34,26 @@ const toShoppingListLine = (row: ShoppingListItemRow): ShoppingListLine => ({
   name: row.itemName ?? '',
 });
 
+const nameRef = (ref: { id: string; name: string } | null) =>
+  ref && { id: ref.id, name: ref.name };
+
+const toEditedLine = (row: ShoppingListItemRow): EditedLine => ({
+  id: row.id,
+  itemName: row.itemName,
+  quantity: row.quantity,
+  quantityInput: row.quantityInput,
+  unitName: row.unitName,
+  unitId: row.unit?.id ?? null,
+  notes: row.notes,
+  category: row.category,
+  priority: row.priority,
+  estimatedPrice: row.priceEstimate.estimated,
+  preferredStore: nameRef(row.storeInfo.preferredStore),
+  brand: nameRef(row.brand),
+  netWeight: row.netWeight,
+  netWeightUnit: row.netWeightUnit,
+});
+
 /** A column an app update added reads as not held until the feed reads it. */
 const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 
@@ -43,6 +67,12 @@ export function useShoppingList(id: string | null): ShoppingList | null {
 export function useListedLine(id: string | null): ListedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
   return row ? toListedLine(row) : null;
+}
+
+/** One line the device holds, live, as its edit form opens on it; null until it holds all of it. */
+export function useEditedLine(id: string | null): EditedLine | null {
+  const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
+  return row ? toEditedLine(row) : null;
 }
 
 /** The lists of `ids` the device holds whole, live, in that order. */
