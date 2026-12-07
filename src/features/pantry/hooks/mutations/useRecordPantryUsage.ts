@@ -1,27 +1,29 @@
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
+import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
+import type {
+  UsagePurpose,
+  WasteReason,
+} from '#entities/pantryItem/domain/usage';
 import {
   TopLevelErrorCode,
-  UsagePurpose,
   type CreatePantryItemUsageInput,
 } from '#graphql/generated/schemaTypes';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
-import { inTrackingUnit } from '#entities/pantryItem/stock';
 import type { DrawStockInputs } from '#features/pantry/offline/localWrites';
 import { createPantryItemUsageWrite } from '#features/pantry/offline/localWrites';
 
 /** The uses whose unit the server remembers: not waste, a transfer or a gift. */
-const REMEMBERS_ITS_UNIT: ReadonlySet<UsagePurpose> = new Set([
-  UsagePurpose.Cooking,
-  UsagePurpose.Snack,
-  UsagePurpose.MealPrep,
-  UsagePurpose.General,
+const REMEMBERS_ITS_UNIT: ReadonlySet<UsagePurpose> = new Set<UsagePurpose>([
+  'COOKING',
+  'SNACK',
+  'MEAL_PREP',
+  'GENERAL',
 ]);
 
 export interface PantryUsage {
@@ -30,10 +32,13 @@ export interface PantryUsage {
   /** Everything the batch holds: the server takes what it holds, as held. */
   all?: boolean;
   usageUnitId: string | undefined;
-  usage: Pick<
-    CreatePantryItemUsageInput,
-    'purpose' | 'notes' | 'wasteReason' | 'isComposted' | 'isRecycled'
-  >;
+  usage: {
+    purpose: UsagePurpose;
+    notes?: string | null;
+    wasteReason?: WasteReason | null;
+    isComposted?: boolean | null;
+    isRecycled?: boolean | null;
+  };
   /** Taken from this batch alone, never the stack's usual draw order. */
   batchId?: string;
   fallback: string;
@@ -42,7 +47,7 @@ export interface PantryUsage {
 /** A use or a waste of a stack, local-first: one usage write either way. */
 export function useRecordPantryUsage() {
   const { t } = useTranslation();
-  const client = useApolloClient();
+  const inTrackingUnit = useInTrackingUnit();
   // Replays as the canonical mutation, deduped by its idempotencyKey.
   // The sheet holds an amount to the stock it reads, so the server refuses one
   // only when the stock moved meanwhile.
@@ -67,12 +72,7 @@ export function useRecordPantryUsage() {
   }: PantryUsage): Promise<SettleStatus> => {
     // A converted unit moves the stock when the server answers. Whichever
     // batch it comes from, the stack holds that much less.
-    const used = inTrackingUnit(
-      client.cache,
-      pantryItemId,
-      quantity,
-      usageUnitId,
-    );
+    const used = inTrackingUnit(pantryItemId, quantity, usageUnitId);
     const inputs: DrawStockInputs = {
       delta: used === null ? null : -used,
       stated: usageUnitId ? { amount: quantity, unitId: usageUnitId } : null,

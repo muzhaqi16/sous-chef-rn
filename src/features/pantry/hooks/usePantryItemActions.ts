@@ -1,5 +1,4 @@
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldRow } from '#replica/useRow';
+import { holdsPantryItem } from '#entities/pantryItem/pantryItemData';
 import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
@@ -151,18 +150,14 @@ export function usePantryItemActions({
     return null;
   };
 
-  // Opens the modal only when the device holds the item.
-  const holdsItem = (itemId: string): boolean =>
-    heldRow(PANTRY_ITEM_TABLE, itemId) !== null;
-
   // Swipe actions: each opens its modal only when the device holds the item.
   const opensModal = (type: ModalType) => (itemId: string) => {
-    if (holdsItem(itemId)) setActiveModal({ type, itemId });
+    if (holdsPantryItem(itemId)) setActiveModal({ type, itemId });
   };
 
   /** The restock form, asking for the amount for `reason`; false when it cannot open. */
   const openRestockAsking = (itemId: string, reason: string): boolean => {
-    if (!holdsItem(itemId)) return false;
+    if (!holdsPantryItem(itemId)) return false;
     setActiveModal({ type: 'restock', itemId, reason });
     return true;
   };

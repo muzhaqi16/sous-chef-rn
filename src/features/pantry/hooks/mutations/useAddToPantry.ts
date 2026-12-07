@@ -1,6 +1,5 @@
-import { heldReplica } from '#replica/heldReplica';
-import { rowPantryLocations } from '#features/pantry/offline/useRowPantry';
-import { findCachedPantryItemDuplicate } from '#features/pantry/utils/pantryCacheReaders';
+import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
+import { heldPantryLocations } from '#features/pantry/offline/useRowPantry';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
 
@@ -19,10 +18,8 @@ export function useAddToPantry({ pantryId }: UseAddToPantryArgs) {
   const { restock } = usePantryRestock(pantryId);
 
   /** The pantry's storage locations, read once with no watcher. */
-  const readStorageLocations = () => {
-    const store = heldReplica();
-    return store && pantryId ? rowPantryLocations(store, pantryId) : [];
-  };
+  const readStorageLocations = () =>
+    pantryId ? heldPantryLocations(pantryId) : [];
 
   /**
    * The held stack a one-tap restocks: the one in the unit it would be added
@@ -34,11 +31,11 @@ export function useAddToPantry({ pantryId }: UseAddToPantryArgs) {
     unitId: string | null | undefined,
   ) =>
     (unitId
-      ? findCachedPantryItemDuplicate(pantryId, {
+      ? findHeldPantryItemDuplicate(pantryId, {
           itemId,
           unitId,
         })
-      : null) ?? findCachedPantryItemDuplicate(pantryId, { itemId });
+      : null) ?? findHeldPantryItemDuplicate(pantryId, { itemId });
 
   /** Restock the row by one of the product, as its stack counts it. */
   const restockItem = (

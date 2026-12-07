@@ -1,7 +1,7 @@
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import type { CreateItemInputs } from '#features/pantry/offline/localWrites';
-import { readHeldStackUnit } from '#features/pantry/utils/pantryCacheReaders';
+import { readHeldStackUnit } from '#entities/pantryItem/pantryItemData';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';

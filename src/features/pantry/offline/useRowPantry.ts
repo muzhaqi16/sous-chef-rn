@@ -265,10 +265,9 @@ export function useRowPantryCounts(
 }
 
 /** A pantry's storage locations, read once from the replica with no watcher. */
-export function rowPantryLocations(
-  store: RowStore,
-  pantryId: string,
-): HeldLocation[] {
+export function heldPantryLocations(pantryId: string): HeldLocation[] {
+  const store = heldReplica();
+  if (!store) return [];
   const held = rowDb(store)
     .select({ homeId: pantryRows.homeId })
     .from(pantryRows)

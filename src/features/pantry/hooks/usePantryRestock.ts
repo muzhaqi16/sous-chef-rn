@@ -1,7 +1,8 @@
-import { useApolloClient } from '@apollo/client/react';
-import { inTrackingUnit } from '#entities/pantryItem/stock';
+import {
+  readStackUnit,
+  useInTrackingUnit,
+} from '#entities/pantryItem/pantryItemData';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
-import { readStackUnit } from '#features/pantry/utils/pantryCacheReaders';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import { flexibleQuantityValue } from '#domain/stockAmount';
@@ -16,7 +17,6 @@ import type {
   RestockPantryItemInput,
   StockAmountInput,
 } from '#graphql/generated/schemaTypes';
-import { UnitType } from '#graphql/generated/schemaTypes';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 
 /**
@@ -80,7 +80,7 @@ type PantryRestockOptions = Stated & {
  */
 export function usePantryRestock(pantryId: string | undefined) {
   const { t } = useTranslation();
-  const client = useApolloClient();
+  const inTrackingUnit = useInTrackingUnit();
   const intake = usePantryIntake(pantryId);
 
   const restockPantryItem = useLocalWrite(restockPantryItemWrite, {
@@ -140,13 +140,8 @@ export function usePantryRestock(pantryId: string | undefined) {
     const added = measured
       ? measuredQuantity === null
         ? null
-        : inTrackingUnit(
-            client.cache,
-            pantryItemId,
-            measuredQuantity,
-            measured.unitId,
-          )
-      : heldUnit?.type === UnitType.Count &&
+        : inTrackingUnit(pantryItemId, measuredQuantity, measured.unitId)
+      : heldUnit?.type === 'COUNT' &&
         (!packages.unitId || packages.unitId === heldUnit.id)
       ? packages.count
       : null;

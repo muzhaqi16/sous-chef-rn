@@ -706,8 +706,8 @@ through the client's own.
   replays with `forceAdd: true` (§ 5): a stack another device added meanwhile absorbs the quantity and
   comes back as `outcome: MERGED` under its own id, and `commit` lists that row in place of the minted
   one.
-  So the add sites ask the device first, via `findCachedPantryItemDuplicate`
-  (`features/pantry/utils/pantryCacheReaders.ts`): every stack the device holds carries its `itemId` and
+  So the add sites ask the device first, via `findHeldPantryItemDuplicate`
+  (`entities/pantryItem/pantryItemData.ts`): every stack the device holds carries its `itemId` and
   `itemName`, so the server's key is reproducible locally with no round trip. Quick-add matches on the catalog id
   and the unit the add would create, and restocks through its own pending write; an add whose unit is
   unknown is left to the server.

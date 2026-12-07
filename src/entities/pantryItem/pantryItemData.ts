@@ -1,5 +1,7 @@
+import { useApolloClient } from '@apollo/client/react';
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import type { UnitType } from '#domain/measure';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -8,7 +10,7 @@ import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRow } from '#replica/useRow';
+import { heldRow, useRow } from '#replica/useRow';
 import type { PantryItem, PantryItemBatch } from './domain/pantryItem';
 import {
   PANTRY_ITEM_BATCH_TABLE,
@@ -20,6 +22,7 @@ import {
   type PantryItemRow,
 } from './pantryRows.generated';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
+import { inTrackingUnit } from './stock';
 import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 
@@ -230,4 +233,120 @@ export function useOpenPantryItemBatch() {
   };
 
   return { openBatch };
+}
+
+/** Whether the device holds the stack, read once with no watcher. */
+export const holdsPantryItem = (id: string): boolean =>
+  heldRow(PANTRY_ITEM_TABLE, id) !== null;
+
+/**
+ * An amount stated in `unitId` in its stack's own unit; null when no factor
+ * between the two is known.
+ */
+export function useInTrackingUnit() {
+  const { cache } = useApolloClient();
+  return (
+    pantryItemId: string,
+    amount: number,
+    unitId: string | null | undefined,
+  ): number | null => inTrackingUnit(cache, pantryItemId, amount, unitId);
+}
+
+/** The stack an add would duplicate, and what a restock of it moves. */
+export interface HeldPantryItemDuplicate {
+  existingPantryItemId: string;
+  existingPantryItemIds: string[];
+  quantity: number | null;
+}
+
+interface HeldUnit {
+  readonly id: string;
+  readonly type: UnitType;
+}
+
+const normalizeName = (name: string | null | undefined): string =>
+  (name ?? '').trim().toLowerCase();
+
+/** The pantry's stacks the device holds, read once with no watcher. */
+function heldStacksIn(pantryId: string | null | undefined): PantryItemRow[] {
+  const store = heldReplica();
+  if (!store || !pantryId) return [];
+  return rowDb(store)
+    .select()
+    .from(pantryItemRows)
+    .where(eq(pantryItemRows.pantryId, pantryId))
+    .all();
+}
+
+/** Oldest first; ISO times order as text. */
+function byOldest(a: PantryItemRow, b: PantryItemRow): number {
+  if (a.createdAt === b.createdAt) return 0;
+  return a.createdAt < b.createdAt ? -1 : 1;
+}
+
+/**
+ * The held stack an add of `match` would duplicate, so an add needs no round
+ * trip: offline the server cannot answer, and on replay its refusal carries
+ * no ids. The server's key is `(pantryId, itemId, unitId)` among active
+ * stacks; `itemName` stands in only for a caller with no catalog id. No
+ * `unitId` matches any unit, the oldest stack first.
+ */
+export function findHeldPantryItemDuplicate(
+  pantryId: string | null | undefined,
+  match: {
+    itemId?: string | null;
+    itemName?: string | null;
+    unitId?: string | null;
+  },
+): HeldPantryItemDuplicate | null {
+  const itemId = match.itemId ?? null;
+  const unitId = match.unitId ?? null;
+  const itemName = normalizeName(match.itemName);
+  if (!itemId && !itemName) return null;
+
+  for (const stack of heldStacksIn(pantryId).sort(byOldest)) {
+    const matched = itemId
+      ? stack.itemId === itemId
+      : normalizeName(stack.itemName) === itemName;
+    if (matched && (!unitId || stack.unit.id === unitId)) {
+      return {
+        existingPantryItemId: stack.id,
+        existingPantryItemIds: [stack.id],
+        quantity: stack.quantity,
+      };
+    }
+  }
+  return null;
+}
+
+const unitOf = (stack: PantryItemRow): HeldUnit => ({
+  id: stack.unit.id,
+  type: stack.unit.type,
+});
+
+/** The unit a held stack is counted in; null when the device holds none. */
+export function readStackUnit(pantryItemId: string): HeldUnit | null {
+  const store = heldReplica();
+  const row = store
+    ? rowDb(store)
+        .select()
+        .from(pantryItemRows)
+        .where(eq(pantryItemRows.id, pantryItemId))
+        .get()
+    : undefined;
+  return row ? unitOf(row) : null;
+}
+
+/**
+ * The unit the pantry holds `itemId` in, a counted stack first: an item can be
+ * held both by the carton and in mL. Null when the device holds no stack of it.
+ */
+export function readHeldStackUnit(
+  pantryId: string | null | undefined,
+  itemId: string,
+): HeldUnit | null {
+  const units = heldStacksIn(pantryId)
+    .filter(stack => stack.itemId === itemId)
+    .map(unitOf);
+  return units.find(unit => unit.type === 'COUNT') ?? units[0] ?? null;
 }
