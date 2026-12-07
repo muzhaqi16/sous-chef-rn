@@ -679,7 +679,7 @@ the row is whole, and renders nothing without it.
 
 | Shape                  | Prop type                          | Cache miss                   | Use for                                                                                                                                                                    |
 | ---------------------- | ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`HomeInviteCard`, `InviteCard`, `MyReportRow`, `AvoidFoodRow`) — brief blanking is OK                                                                          |
+| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`HomeInviteCard`) — brief blanking is OK                                                                                                                       |
 | **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it — must render without blanking                                                                             |
 
 Pass the masked ref directly as `from`. `useFragment` runs `cache.identify(from)`
