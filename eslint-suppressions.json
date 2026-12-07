@@ -241,11 +241,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/screens/__tests__/PantryMain.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/useAccountCurrencySync.ts": {
     "sous-chef/store-access": {
       "count": 3

@@ -10,6 +10,7 @@ import {
   aPantryItem,
   type PantrySeed,
 } from '#/test-utils/builders/pantry';
+import type { LaidOut } from '#/test-utils/builders/layout';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import {
@@ -41,25 +42,6 @@ jest.mock('@react-navigation/native', () => {
       useMountEffect(effect, [effect]),
     useIsFocused: () => true,
     useRoute: () => mockRoute,
-  };
-});
-// Jest lays nothing out, so a measured target reports a fixed rect.
-jest.mock('#hooks/ui/useMeasuredRect', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    useMeasuredRect: (
-      onMeasure?: (rect: {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      }) => void,
-    ) => {
-      useMountEffect(() => {
-        onMeasure?.({ x: 16, y: 60, width: 140, height: 28 });
-      }, [onMeasure]);
-      return { ref: { current: null }, measure: () => undefined };
-    },
   };
 });
 
@@ -115,10 +97,13 @@ function renderPantryTab({
   noHome = false,
   pantries = [kitchen],
   role = 'OWNER',
+  layout,
 }: {
   noHome?: boolean;
   pantries?: readonly PantrySeed[];
   role?: 'OWNER' | 'GUEST';
+  /** Where the device lays out each view as it mounts. */
+  layout?: LaidOut;
 } = {}) {
   const home = aHome({
     id: 'h1',
@@ -137,6 +122,7 @@ function renderPantryTab({
         noHome ? noHomes : home,
         ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
       ],
+      layout,
     },
   );
 }
@@ -361,6 +347,8 @@ describe('arriving on the tab', () => {
 
 describe('its tours', () => {
   const PANTRY_TOUR = 'pantry_tutorial_settings';
+  // A spotlight measures where its target is laid out.
+  const laidOut: LaidOut = { x: 16, y: 60, width: 140, height: 28 };
 
   beforeEach(() => {
     tutorialSession.endGuide(PANTRY_TOUR);
@@ -371,7 +359,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(PANTRY_TOUR);
     const viewed = stepViewed('pantry_tutorial_add');
 
-    renderPantryTab();
+    renderPantryTab({ layout: laidOut });
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
 
@@ -384,7 +372,10 @@ describe('its tours', () => {
     tutorialSession.startGuide(PANTRY_TOUR);
     const viewed = stepViewed('pantry_tutorial_settings');
 
-    renderPantryTab({ pantries: [kitchen, { id: 'p2', name: 'Garage' }] });
+    renderPantryTab({
+      pantries: [kitchen, { id: 'p2', name: 'Garage' }],
+      layout: laidOut,
+    });
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
 
@@ -396,7 +387,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(GUIDE_TOURS.stock);
     const viewed = stepViewed('stock_guide_receipt');
 
-    renderPantryTab();
+    renderPantryTab({ layout: laidOut });
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
     expect(screen.getByText(t('pantryScreen.stockGuideOffline'))).toBeTruthy();
