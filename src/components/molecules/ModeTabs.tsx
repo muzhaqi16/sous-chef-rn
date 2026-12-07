@@ -55,29 +55,32 @@ export const ModeTabs = <T extends string>({
   const target = spans[selectedIndex];
 
   // The resting underline derives from the selection and the measured spans, so
-  // it is right on the first measured frame. The offsets are only the slide,
-  // seeded with the distance back to the old tab and sprung to 0.
+  // it is right on the first measured frame. The slide is transform only: an
+  // offset sprung to 0 and a scale from the old tab's width sprung to 1.
   const offsetX = useSharedValue(0);
-  const offsetWidth = useSharedValue(0);
+  const scaleX = useSharedValue(1);
   const prevIndex = useSharedValue(selectedIndex);
   useLayoutEffect(() => {
     const fromIndex = prevIndex.get();
     if (fromIndex === selectedIndex) return;
     prevIndex.set(selectedIndex);
     const from = spans[fromIndex];
-    if (!from || !target) return;
+    if (!from || !target || target.width <= 0) return;
     offsetX.set(from.x - target.x);
-    offsetWidth.set(from.width - target.width);
+    scaleX.set(from.width / target.width);
     offsetX.set(withSpring(0, motion.spring.GENTLE));
-    offsetWidth.set(withSpring(0, motion.spring.GENTLE));
-  }, [selectedIndex, spans, target, offsetX, offsetWidth, prevIndex]);
+    scaleX.set(withSpring(1, motion.spring.GENTLE));
+  }, [selectedIndex, spans, target, offsetX, scaleX, prevIndex]);
 
   const animatedTheme = useAnimatedTheme();
   const restX = target?.x ?? 0;
   const restWidth = target?.width ?? 0;
   const underlineStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: restX + offsetX.get() }],
-    width: restWidth + offsetWidth.get(),
+    transform: [
+      { translateX: restX + offsetX.get() },
+      { scaleX: scaleX.get() },
+    ],
+    width: restWidth,
     // Width is 0 until measured; the gate keeps it from painting at the start.
     opacity: restWidth > 0 ? 1 : 0,
     height: animatedTheme.get().borderWidth.thick,
@@ -202,6 +205,7 @@ const styles = StyleSheet.create(theme => ({
     position: 'absolute',
     left: 0,
     bottom: 0,
+    transformOrigin: 'left',
   },
   trailing: {
     flexGrow: 1,
