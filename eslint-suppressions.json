@@ -220,26 +220,6 @@
       "count": 8
     }
   },
-  "src/features/receipts/hooks/useReceiptPhotoConsent.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/hooks/useReceiptReview.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
-  "src/features/receipts/offline/receiptCheckIn.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
-  "src/features/receipts/screens/useReceiptScan.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/recipes/components/ActiveFilterChipsRow.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1

@@ -6,7 +6,7 @@ import {
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
-  useReceiptDraftStore,
+  settleSavedCheckIn,
   type CheckInLineOutcome,
 } from '../store/receiptDraftStore';
 import { forgetReceipt } from './forgetReceipt';
@@ -63,12 +63,8 @@ export function settleReceiptCheckIn(
   checkInId: string,
   outcomes: readonly CheckInLineOutcome[],
 ): void {
-  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
-  if (!draft?.checkIn?.ids.includes(checkInId)) return;
-  settleCheckIn(checkInId, outcomes);
-  if (!useReceiptDraftStore.getState().draft) {
-    forgetReceipt(cache, draft.parseId ?? draft.serverParse?.id);
-  }
+  const ended = settleSavedCheckIn(checkInId, outcomes);
+  if (ended) forgetReceipt(cache, ended.parseId ?? ended.serverParse?.id);
 }
 
 const idOrNull = (value: unknown) => (typeof value === 'string' ? value : null);
@@ -180,7 +176,5 @@ export function refuseReceiptCheckIn(variables: OperationVariables): void {
     index,
     success: false,
   }));
-  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
-  if (!draft?.checkIn?.ids.includes(input.id)) return;
-  settleCheckIn(input.id, receiptLineOutcomes(input, refused));
+  settleSavedCheckIn(input.id, receiptLineOutcomes(input, refused));
 }

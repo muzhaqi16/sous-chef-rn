@@ -34,7 +34,7 @@ import { parseReceiptOnDevice } from './onDeviceReceiptParser';
 import { forgetReceipt } from '../offline/forgetReceipt';
 import {
   storedReceiptPhotoConsent,
-  useReceiptPhotoConsentStore,
+  useSetReceiptPhotoConsent,
 } from '../store/receiptPhotoConsentStore';
 import {
   useReceiptDraft,
@@ -127,6 +127,7 @@ export function useReceiptScan({
   const { t } = useTranslation();
   const draft = useReceiptDraft();
   const { saveDraft, clearDraft, recordPhotoKeys } = useReceiptDraftActions();
+  const keepConsent = useSetReceiptPhotoConsent();
   const client = useApolloClient();
   const deviceModel = useFeatureFlag('deviceReceiptModel');
   // A new scan or a discard ends the saved receipt, and its lookups with it.
@@ -472,7 +473,7 @@ export function useReceiptScan({
     const answer = (consent: 'granted' | 'declined') => () => {
       // The screen closed first (a sign-out): the answer is nobody's.
       if (!open.current) return;
-      useReceiptPhotoConsentStore.getState().setConsent(consent);
+      keepConsent(consent);
       void run(start);
     };
     alertService.alert(

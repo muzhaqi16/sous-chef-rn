@@ -104,6 +104,16 @@ describe('app settings', () => {
     expect(sent(server)).toMatchObject(input);
   });
 
+  it('shows the device switches as the device keeps them', async () => {
+    useReceiptPhotoConsentStore.setState({ consent: 'granted' });
+    useStore.setState({ hapticFeedbackEnabled: false });
+    await openSettings();
+
+    const shown = (testID: string) => screen.getByTestId(testID).props.value;
+    expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(true);
+    expect(shown(profileTestIDs.settingsHapticFeedbackSwitch)).toBe(false);
+  });
+
   it('keeps the device switches on the device', async () => {
     await openSettings();
 

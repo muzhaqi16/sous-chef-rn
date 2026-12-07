@@ -1,4 +1,7 @@
-import { useReceiptPhotoConsentStore } from '../store/receiptPhotoConsentStore';
+import {
+  useReceiptPhotoConsentAnswer,
+  useSetReceiptPhotoConsent,
+} from '../store/receiptPhotoConsentStore';
 
 /**
  * Whether this user lets receipt photos go to the server to be read (null until
@@ -6,7 +9,7 @@ import { useReceiptPhotoConsentStore } from '../store/receiptPhotoConsentStore';
  * answer with `storedReceiptPhotoConsent`, which waits for it to load.
  */
 export function useReceiptPhotoConsent() {
-  const consent = useReceiptPhotoConsentStore(state => state.consent);
-  const setConsent = useReceiptPhotoConsentStore(state => state.setConsent);
+  const consent = useReceiptPhotoConsentAnswer();
+  const setConsent = useSetReceiptPhotoConsent();
   return { consent, setConsent };
 }

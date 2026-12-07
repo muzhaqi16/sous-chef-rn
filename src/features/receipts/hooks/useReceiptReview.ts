@@ -14,7 +14,8 @@ import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveS
 import {
   useReceiptDraft,
   useReceiptDraftActions,
-  useReceiptDraftStore,
+  isReceiptSaved,
+  savedCheckIn,
   type ReceiptLineChoice,
 } from '../store/receiptDraftStore';
 import {
@@ -592,7 +593,7 @@ export function useReceiptReview() {
       resolved.map(entry => entry.index),
       Math.max(1, Math.ceil(resolved.length / LINES_PER_CHECK_IN)),
     );
-    const minted = useReceiptDraftStore.getState().draft?.checkIn;
+    const minted = savedCheckIn();
     if (!minted) return nothingSent;
 
     const toSend: CheckInLineToSend[] = [];
@@ -737,7 +738,7 @@ export function useReceiptReview() {
     finish: () => {
       const parseId = draft?.parseId ?? draft?.serverParse?.id;
       closeReceipt();
-      if (!useReceiptDraftStore.getState().draft) {
+      if (!isReceiptSaved()) {
         forgetReceipt(client.cache, parseId);
       }
     },

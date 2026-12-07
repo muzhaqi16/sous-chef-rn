@@ -430,6 +430,28 @@ registerSessionScopedStore('receiptDraft', () =>
 
 export const useReceiptDraft = () => useReceiptDraftStore(state => state.draft);
 
+/** The check-in ids the saved receipt holds now, read when called. */
+export const savedCheckIn = (): ReceiptCheckIn | undefined =>
+  useReceiptDraftStore.getState().draft?.checkIn;
+
+/** A receipt is still saved on the device. */
+export const isReceiptSaved = (): boolean =>
+  !!useReceiptDraftStore.getState().draft;
+
+/**
+ * Settles check-in `checkInId` on the saved receipt, if it holds it. Returns
+ * the receipt the settle ended, so its lookups can go; null while one stays.
+ */
+export const settleSavedCheckIn = (
+  checkInId: string,
+  outcomes: readonly CheckInLineOutcome[],
+): ReceiptDraft | null => {
+  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
+  if (!draft?.checkIn?.ids.includes(checkInId)) return null;
+  settleCheckIn(checkInId, outcomes);
+  return useReceiptDraftStore.getState().draft ? null : draft;
+};
+
 /** The draft's writes. Stable, so reading them never re-renders. */
 export const useReceiptDraftActions = () =>
   useReceiptDraftStore(useShallow(({ draft: _draft, ...actions }) => actions));
