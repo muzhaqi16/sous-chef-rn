@@ -1,159 +1,118 @@
 import React from 'react';
-import { kitTestIDs } from '#components/testIDs';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
 import {
-  inputOf,
-  landListSeed,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import {
+  aStorageLocation,
+  type StorageLocationSeed,
+} from '#/test-utils/builders/storageLocation';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { operationLog } from '#/test-utils/operationLog';
-import { useStore } from '#store';
-import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { t, type TranslationKey } from '#i18n';
-import { alertService } from '#services/alertService';
-import {
-  ErrorCode,
-  ErrorDisposition,
-  StorageType,
-} from '#graphql/generated/schemaTypes';
+import { kitTestIDs } from '#components/testIDs';
+import { DetailTemplate } from '#components/templates/DetailTemplate';
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
   MarkStorageLocationAsDefaultDocument,
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
-import { StorageLocationCard } from '#features/catalog/ui/StorageLocationCard';
-import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
-import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
-import { DetailTemplate } from '#components/templates/DetailTemplate';
+import { t, type TranslationKey } from '#i18n';
+import { alertService } from '#services/alertService';
+import { useStore } from '#store';
 import { StorageLocationsScreen } from '../StorageLocationsScreen';
-import type { StorageLocationFields } from '#entities/home/homeRows.generated';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-let log = operationLog();
+const HOME_ID = 'h1';
 
-const HOME_ID = 'home-1';
-
-/** A location as the feed lands it; the rest is completed from the SDL. */
-type LocationNode = Pick<
-  StorageLocationFields,
-  'id' | 'name' | 'type' | 'isDefault' | 'sortOrder'
-> & {
-  __typename: 'StorageLocation';
-  parentLocation: { __typename: 'StorageLocation'; id: string } | null;
-};
-
-const location = (
-  id: string,
-  name: string,
-  over: Partial<LocationNode> = {},
-): LocationNode => ({
-  __typename: 'StorageLocation',
-  id,
-  name,
-  type: StorageType.Cabinet,
-  isDefault: false,
-  sortOrder: 0,
-  parentLocation: null,
-  ...over,
+const PANTRY = aStorageLocation({
+  id: 'loc-pantry',
+  name: 'Pantry',
+  type: 'CABINET',
+  isDefault: true,
 });
-
-const PANTRY = location('loc-pantry', 'Pantry', { isDefault: true });
-const KITCHEN = location('loc-kitchen', 'Kitchen', { sortOrder: 1 });
-const FRIDGE = location('loc-fridge', 'Fridge', {
+// The id a stack the pantry builder keeps in "Kitchen" names.
+const KITCHEN = aStorageLocation({
+  id: 'location-Kitchen',
+  name: 'Kitchen',
+  type: 'CABINET',
+  sortOrder: 1,
+});
+const FRIDGE = aStorageLocation({
+  id: 'loc-fridge',
+  name: 'Fridge',
+  type: 'CABINET',
   sortOrder: 2,
-  parentLocation: { __typename: 'StorageLocation', id: KITCHEN.id },
+  parentId: KITCHEN.id,
 });
 
-/** Stacks of the home's pantry, each held in `locationId`. */
-const stacksIn = (locationId: string, count: number) =>
-  Array.from({ length: count }, (_, index) => ({
-    ...stackRow('pantry-1', { id: `stack-${locationId}-${index}` }),
-    storageLocation: { __typename: 'StorageLocation', id: locationId },
-  }));
-
+/** The locations screen of a home keeping food in `held`, `stacked` of its stacks in the kitchen. */
 function openLocations({
   held = [PANTRY, KITCHEN, FRIDGE],
-  homesHeld = true,
-  stacks = [],
-  answers = [],
+  homeHeld = true,
+  stacked = 0,
+  server = new EdgeServer(),
 }: {
-  held?: LocationNode[];
-  /** Whether the feed has read the homes the person reaches. */
-  homesHeld?: boolean;
-  stacks?: ReturnType<typeof stacksIn>;
-  answers?: ReturnType<typeof recordMock>[];
+  held?: readonly StorageLocationSeed[];
+  /** Whether the feed has read the home. */
+  homeHeld?: boolean;
+  stacked?: number;
+  server?: EdgeServer;
 } = {}) {
-  if (homesHeld) {
-    holdHomes([{ id: HOME_ID, name: 'Home' }]);
-    // A nested row lands whole when it is not yet held, so each row lands
-    // before anything that names it.
-    landListSeed(
-      held.map(node => ({
-        ...node,
-        version: 1,
-        homeId: HOME_ID,
-        parentLocation: null,
-      })),
-    );
-    landListSeed(
-      held.flatMap(({ id, parentLocation }) =>
-        parentLocation?.id
-          ? [
-              {
-                __typename: 'StorageLocation',
-                id,
-                parentLocation: {
-                  __typename: 'StorageLocation',
-                  id: parentLocation.id,
-                },
-              },
-            ]
-          : [],
-      ),
-    );
-    landListSeed(stacks);
-  }
-  renderWithApollo(
+  renderOnDevice(
     <StorageLocationsScreen route={{ params: { homeId: HOME_ID } }} />,
     {
-      links: [log.link],
-      operationMocks: answers.map(answer => answer.mock),
+      seed: [
+        anAccount(),
+        ...(homeHeld
+          ? [
+              aHome({ id: HOME_ID, locations: held }),
+              aPantry({
+                id: 'pantry-1',
+                homeId: HOME_ID,
+                items: Array.from({ length: stacked }, (_, index) =>
+                  aPantryItem({
+                    id: `stack-${index}`,
+                    storageLocation: 'Kitchen',
+                  }),
+                ),
+              }),
+            ]
+          : []),
+      ],
+      link: server.link,
     },
   );
+  return server;
 }
 
+/** The names of the location cards, in the order they show. */
+const cardNames = () =>
+  screen
+    .getAllByText(/^(Pantry|Kitchen|Fridge)$/)
+    .map(node => String(node.props.children));
+
+/** The card titled `name`: the nearest ancestor of its title holding its actions. */
 const cardOf = (name: string) => {
-  const card = screen
-    .UNSAFE_getAllByType(StorageLocationCard)
-    .find(each => each.props.location.name === name);
-  if (!card) throw new Error(`no card for ${name}`);
+  let card = screen.getByText(name);
+  while (card.parent && !within(card).queryByText(t('labels.delete'))) {
+    card = card.parent;
+  }
   return card;
 };
 
-const cardNames = () =>
-  screen
-    .UNSAFE_getAllByType(StorageLocationCard)
-    .map(card => card.props.location.name);
-
-const sheet = () => screen.UNSAFE_getByType(StorageLocationSheet);
-
-const VALUES: StorageLocationFormValues = {
-  name: 'Garage shelf',
-  type: StorageType.Cabinet,
-  parentLocationId: null,
-  description: null,
-  temperature: null,
-  color: null,
-  isClimateControlled: null,
-  capacity: null,
-  capacityUnit: null,
+const pressIn = async (name: string, label: string) => {
+  await userEvent.setup().press(within(cardOf(name)).getByText(label));
 };
 
 /** Presses a button of the last alert raised. */
@@ -166,40 +125,31 @@ async function answerAlert(text: string) {
   });
 }
 
-const pressIn = async (name: string, label: string) => {
-  await userEvent.setup().press(within(cardOf(name)).getByText(label));
-};
-
-holdListsInReplica();
+/** Names the location in the open sheet and confirms it with `confirm`. */
+async function nameAndConfirm(name: string, confirm: string) {
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('storageLocationForm.namePlaceholder')),
+    name,
+  );
+  await userEvent.setup().press(screen.getByLabelText(confirm));
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  resetSessionScopedStores();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: HOME_ID,
-    selectedPantryId: 'pantry-1',
-    isOnline: true,
-    apiReachable: true,
-  });
 });
 
+afterEach(() => useStore.setState({ isOnline: true, apiReachable: true }));
+
 describe('the storage locations', () => {
-  it('say they are loading while the homes are not held', () => {
-    openLocations({ homesHeld: false });
+  it('say they are loading while the home is not held', () => {
+    openLocations({ homeHeld: false });
 
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
   });
 
   it('say they are offline rather than that there are none', () => {
     useStore.setState({ isOnline: false, apiReachable: false });
-    openLocations({ homesHeld: false });
+    openLocations({ homeHeld: false });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(
@@ -231,113 +181,125 @@ describe('the storage locations', () => {
 });
 
 describe('a new location', () => {
-  it('is offered when there are none', async () => {
-    openLocations({ held: [] });
+  it.each([
+    ['when there are none', [], t('labels.addLocation'), 'text'],
+    ['from the header', undefined, t('labels.addLocation'), 'label'],
+  ] as const)('is offered %s', async (_, held, label, by) => {
+    openLocations({ held });
 
-    await userEvent.setup().press(screen.getByText(t('labels.addLocation')));
+    await userEvent
+      .setup()
+      .press(
+        by === 'text' ? screen.getByText(label) : screen.getByLabelText(label),
+      );
 
-    expect(sheet().props.visible).toBe(true);
-    expect(sheet().props.initialData).toBeNull();
+    expect(
+      screen.getByText(t('storageLocationSheet.addTitle')),
+    ).toBeOnTheScreen();
   });
 
-  it('is offered from the header', async () => {
-    openLocations();
-
+  it('is sent with what the sheet states, for its home', async () => {
+    const server = openLocations({
+      server: new EdgeServer().holds(CreateStorageLocationDocument),
+    });
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('labels.addLocation')));
 
-    expect(sheet().props.visible).toBe(true);
-  });
+    await nameAndConfirm('Garage shelf', t('labels.create'));
+    await server.receives(CreateStorageLocationDocument);
 
-  it('is sent as the sheet fills it', async () => {
-    const create = recordMock(CreateStorageLocationDocument, { held: true });
-    openLocations({ answers: [create] });
-
-    act(() => {
-      void sheet().props.onSubmit(VALUES);
-    });
-    await log.requested(CreateStorageLocationDocument);
-
-    expect(inputOf(create.fired[0] ?? {})).toMatchObject({
+    expect(
+      server.requestsFor(CreateStorageLocationDocument)[0]?.input,
+    ).toMatchObject({
       name: 'Garage shelf',
       homeId: HOME_ID,
     });
   });
 
-  it('keeps the sheet open when refused', async () => {
-    openLocations({
-      answers: [
-        recordMock(CreateStorageLocationDocument, {
-          data: {
-            createStorageLocation: {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              disposition: ErrorDisposition.Fail,
-              message: 'No',
-              issues: [{ path: 'input.name' }],
-            },
-          },
-        }),
-      ],
+  it('keeps its sheet open when refused', async () => {
+    const server = openLocations({
+      server: new EdgeServer().answers(CreateStorageLocationDocument, {
+        createStorageLocation: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          disposition: 'FAIL',
+          message: 'No',
+          issues: [{ path: 'input.name' }],
+        },
+      }),
     });
+    await userEvent
+      .setup()
+      .press(screen.getByLabelText(t('labels.addLocation')));
 
-    let closes: unknown;
-    await act(async () => {
-      closes = await sheet().props.onSubmit(VALUES);
-    });
+    await nameAndConfirm('Garage shelf', t('labels.create'));
+    await server.answered(CreateStorageLocationDocument);
 
-    expect(closes).toBe(false);
+    expect(
+      screen.getByText(t('storageLocationSheet.addTitle')),
+    ).toBeOnTheScreen();
   });
 });
 
 describe('a location', () => {
   it('is edited in place, keeping its parent', async () => {
-    const update = recordMock(UpdateStorageLocationDocument, { held: true });
-    openLocations({ answers: [update] });
+    const server = openLocations({
+      server: new EdgeServer().holds(UpdateStorageLocationDocument),
+    });
 
     await pressIn('Fridge', t('labels.edit'));
-    expect(sheet().props.initialData).toMatchObject({
-      id: FRIDGE.id,
-      parentLocationId: KITCHEN.id,
-    });
-    act(() => {
-      void sheet().props.onSubmit({ ...VALUES, name: 'Big fridge' });
-    });
-    await log.requested(UpdateStorageLocationDocument);
+    expect(screen.getByDisplayValue('Fridge')).toBeOnTheScreen();
+    await nameAndConfirm('Big fridge', t('labels.update'));
+    await server.receives(UpdateStorageLocationDocument);
 
-    expect(inputOf(update.fired[0] ?? {})).toMatchObject({
+    expect(
+      server.requestsFor(UpdateStorageLocationDocument)[0]?.input,
+    ).toMatchObject({
       id: FRIDGE.id,
       name: 'Big fridge',
+      parentLocationId: KITCHEN.id,
     });
   });
 
   it('is made the default', async () => {
-    const mark = recordMock(MarkStorageLocationAsDefaultDocument, {
-      held: true,
+    const server = openLocations({
+      server: new EdgeServer().holds(MarkStorageLocationAsDefaultDocument),
     });
-    openLocations({ answers: [mark] });
 
     await pressIn('Kitchen', t('labels.setDefault'));
-    await log.requested(MarkStorageLocationAsDefaultDocument);
+    await server.receives(MarkStorageLocationAsDefaultDocument);
 
-    expect(inputOf(mark.fired[0] ?? {})).toEqual({ id: KITCHEN.id });
+    expect(
+      server.requestsFor(MarkStorageLocationAsDefaultDocument)[0]?.input,
+    ).toEqual({
+      id: KITCHEN.id,
+    });
   });
 
   it('is deleted once confirmed when it is empty', async () => {
-    const remove = recordMock(DeleteStorageLocationDocument, { held: true });
-    openLocations({ answers: [remove] });
+    const server = openLocations({
+      server: new EdgeServer().holds(DeleteStorageLocationDocument),
+    });
 
     await pressIn('Fridge', t('labels.delete'));
     await answerAlert(t('labels.delete'));
-    await log.requested(DeleteStorageLocationDocument);
+    await server.receives(DeleteStorageLocationDocument);
 
-    expect(inputOf(remove.fired[0] ?? {})).toEqual({ id: FRIDGE.id });
+    expect(server.requestsFor(DeleteStorageLocationDocument)[0]?.input).toEqual(
+      {
+        id: FRIDGE.id,
+      },
+    );
   });
 
-  const undeletable: Array<
-    [string, string, LocationNode[], TranslationKey, number]
-  > = [
+  const undeletable: [
+    string,
+    string,
+    readonly StorageLocationSeed[],
+    TranslationKey,
+    number,
+  ][] = [
     [
       'the default',
       'Pantry',
@@ -364,12 +326,7 @@ describe('a location', () => {
   it.each(undeletable)(
     'is not deleted when it is %s',
     async (_, name, held, title, stacked) => {
-      const remove = recordMock(DeleteStorageLocationDocument, { held: true });
-      openLocations({
-        held,
-        stacks: stacksIn('loc-kitchen', stacked),
-        answers: [remove],
-      });
+      const server = openLocations({ held, stacked });
 
       await pressIn(name, t('labels.delete'));
 
@@ -378,7 +335,7 @@ describe('a location', () => {
         expect.any(String),
         expect.any(Array),
       );
-      expect(remove.fired).toEqual([]);
+      expect(server.requestsFor(DeleteStorageLocationDocument)).toEqual([]);
     },
   );
 });
