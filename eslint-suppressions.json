@@ -1973,19 +1973,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/__tests__/PantryUsageHistory.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/__tests__/UsageHistoryRow.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/pantry/components/__tests__/usePantryImagePreload.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2432,11 +2419,6 @@
   "src/features/pantry/screens/__tests__/PantryAnalytics.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/screens/__tests__/PantryBatchHistoryScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/pantry/screens/__tests__/PantryItemDetail.test.tsx": {
