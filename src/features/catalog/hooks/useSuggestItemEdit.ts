@@ -12,15 +12,21 @@ import {
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  type ItemClassificationInput,
+  type PackageInfoInput,
+  type ProductDetailsInput,
+  type SuggestibleItemChangesInput,
+} from '#graphql/generated/schemaTypes';
 import {
   buildSuggestibleItemChanges,
   type EditableItemSnapshot,
+  type SuggestedItemChanges,
 } from '#domain/items/suggestItemChanges';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#apollo/utils/versionConflict';
 import { presentFailure } from '#utils/errors/presentFailure';
 
 export type ItemEditResult =
@@ -35,6 +41,48 @@ export type ItemEditResult =
   | { status: 'failed' };
 
 const FAILED: ItemEditResult = { status: 'failed' };
+
+const isEmpty = (group: object) => Object.keys(group).length === 0;
+
+/** The API's input for `changes`: a group goes only where a field in it changed. */
+function changesInput({
+  storageState,
+  tags,
+  primaryUpc,
+  shelfLifeDays,
+  shelfLifeOpenedDays,
+  netWeight,
+  displayUnit,
+  baseDimension,
+  replacesBrandId,
+  ...item
+}: SuggestedItemChanges): SuggestibleItemChangesInput {
+  const classification: ItemClassificationInput = {
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(tags === undefined ? {} : { tags: [...tags] }),
+  };
+  const productDetails: ProductDetailsInput = {
+    ...(primaryUpc === undefined ? {} : { primaryUpc }),
+    ...(shelfLifeDays === undefined ? {} : { shelfLifeDays }),
+    ...(shelfLifeOpenedDays === undefined ? {} : { shelfLifeOpenedDays }),
+  };
+  const packageInfo: PackageInfoInput = {
+    ...(netWeight === undefined
+      ? {}
+      : { netWeight: netWeight.value, netWeightKind: netWeight.kind }),
+    ...(displayUnit === undefined ? {} : { displayUnit }),
+    ...(baseDimension === undefined ? {} : { baseDimension }),
+  };
+  return {
+    ...item,
+    ...(isEmpty(classification) ? {} : { classification }),
+    ...(isEmpty(productDetails) ? {} : { productDetails }),
+    ...(isEmpty(packageInfo) ? {} : { packageInfo }),
+    ...(replacesBrandId === undefined
+      ? {}
+      : { brandOps: { removeBrandIds: [replacesBrandId] } }),
+  };
+}
 
 export function useSuggestItemEdit() {
   const { t } = useTranslation();
@@ -115,7 +163,11 @@ export function useSuggestItemEdit() {
         () =>
           updateItem({
             variables: {
-              input: { id: original.id, version: original.version, ...changes },
+              input: {
+                id: original.id,
+                version: original.version,
+                ...changesInput(changes),
+              },
             },
           }),
         { document: UpdateItemDocument, ...failureCopy, present: 'none' },
@@ -125,7 +177,7 @@ export function useSuggestItemEdit() {
       // read-only answer below takes it.
       if (settled.failure?.code !== ErrorCode.Forbidden) {
         if (settled.failure) {
-          if (isVersionConflictCode(settled.failure.code)) {
+          if (settled.failure.refusal?.kind === 'versionConflict') {
             return { status: 'conflict', failure: settled.failure };
           }
           presentFailure(settled.failure);
@@ -151,7 +203,13 @@ export function useSuggestItemEdit() {
     const settled = await settleMutation(
       () =>
         suggestEdit({
-          variables: { input: { itemId: original.id, note, changes } },
+          variables: {
+            input: {
+              itemId: original.id,
+              note,
+              changes: changesInput(changes),
+            },
+          },
         }),
       { document: CreateItemSuggestionDocument, ...failureCopy },
     );

@@ -1,9 +1,3 @@
-import type {
-  ItemClassificationInput,
-  PackageInfoInput,
-  ProductDetailsInput,
-  SuggestibleItemChangesInput,
-} from '#graphql/generated/schemaTypes';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type {
   AddItemFormData,
@@ -12,7 +6,6 @@ import type {
   ItemType,
   NetWeightKind,
 } from './createItemMapping';
-import { refByIdOrName } from '#utils/refInput';
 
 /**
  * The pre-edit original `buildSuggestibleItemChanges` diffs against. Source it
@@ -53,12 +46,35 @@ export interface EditableItemSnapshot {
   imageUrl?: string;
 }
 
-export interface ItemChangesDiff {
-  changes: SuggestibleItemChangesInput;
-  hasChanges: boolean;
-  /** Dotted keys, e.g. ['name', 'productDetails.primaryUpc'] — tests + telemetry. */
-  changedFields: string[];
+/** A unit or brand as the item takes it: a picked one's id, or a typed name. */
+export type PickedOrTyped = { readonly id: string } | { readonly name: string };
+
+/** What a person proposes to change on an item: each field only where it changed. */
+export interface SuggestedItemChanges {
+  readonly name?: string;
+  readonly description?: string;
+  readonly type?: ItemType;
+  readonly storageState?: StorageState;
+  /** Every tag the item carries after the change; empty removes them all. */
+  readonly tags?: readonly string[];
+  readonly primaryUpc?: string;
+  readonly shelfLifeDays?: number;
+  readonly shelfLifeOpenedDays?: number;
+  readonly netWeight?: { readonly value: number; readonly kind: NetWeightKind };
+  readonly displayUnit?: PickedOrTyped;
+  readonly baseDimension?: BaseDimension;
+  /** The brand it takes, found or made by name; it never drops one by itself. */
+  readonly brand?: PickedOrTyped;
+  /** The brand the new one replaces. */
+  readonly replacesBrandId?: string;
 }
+
+export interface ItemChangesDiff {
+  changes: SuggestedItemChanges;
+  hasChanges: boolean;
+}
+
+type Draft<T> = { -readonly [K in keyof T]: T[K] };
 
 /** Trim, then collapse empty strings to undefined so '' and absent compare equal. */
 const norm = (value: unknown): string | undefined => {
@@ -81,88 +97,64 @@ const sameTagSet = (a: readonly string[], b: readonly string[]): boolean => {
 };
 
 /**
- * Emits ONLY changed fields (an unchanged one reads to the admin as a request);
- * absent is "no change", so a removal goes in the note. Never `media`, `tagOps`,
- * `categoryOps`, `unit*`, `storeSkuOps` or `packageInfo.defaultConsume*`.
+ * ONLY changed fields (an unchanged one reads to the admin as a request);
+ * absent is "no change", so a removal goes in the note. Photos, categories and
+ * the item's own units are not proposed here.
  */
 export function buildSuggestibleItemChanges(
   original: EditableItemSnapshot,
   formData: AddItemFormData,
 ): ItemChangesDiff {
-  const changes: SuggestibleItemChangesInput = {};
-  const changedFields: string[] = [];
+  const changes: Draft<SuggestedItemChanges> = {};
 
   const name = norm(formData.name);
-  if (name && name !== norm(original.name)) {
-    changes.name = name;
-    changedFields.push('name');
-  }
+  if (name && name !== norm(original.name)) changes.name = name;
 
   const description = norm(formData.description);
   if (description && description !== norm(original.description)) {
     changes.description = description;
-    changedFields.push('description');
   }
 
   if (formData.type && formData.type !== original.type) {
     changes.type = formData.type;
-    changedFields.push('type');
   }
 
-  const classification: ItemClassificationInput = {};
   if (
     formData.storageState &&
     formData.storageState !== original.storageState
   ) {
-    classification.storageState = formData.storageState;
-    changedFields.push('classification.storageState');
+    changes.storageState = formData.storageState;
   }
   // `tags` is prefilled, so an empty list genuinely means "remove them all" —
   // unlike the scalars above, [] is a meaningful value the server applies.
   const nextTags = dedupe(formData.tags ?? []);
-  if (!sameTagSet(nextTags, original.tags)) {
-    classification.tags = nextTags;
-    changedFields.push('classification.tags');
-  }
-  if (Object.keys(classification).length > 0) {
-    changes.classification = classification;
-  }
+  if (!sameTagSet(nextTags, original.tags)) changes.tags = nextTags;
 
-  const productDetails: ProductDetailsInput = {};
   const primaryUpc = norm(formData.primaryUpc);
   if (primaryUpc && primaryUpc !== norm(original.primaryUpc)) {
-    productDetails.primaryUpc = primaryUpc;
-    changedFields.push('productDetails.primaryUpc');
+    changes.primaryUpc = primaryUpc;
   }
   if (
     formData.shelfLifeDays != null &&
     formData.shelfLifeDays !== original.shelfLifeDays
   ) {
-    productDetails.shelfLifeDays = formData.shelfLifeDays;
-    changedFields.push('productDetails.shelfLifeDays');
+    changes.shelfLifeDays = formData.shelfLifeDays;
   }
   if (
     formData.shelfLifeOpenedDays != null &&
     formData.shelfLifeOpenedDays !== original.shelfLifeOpenedDays
   ) {
-    productDetails.shelfLifeOpenedDays = formData.shelfLifeOpenedDays;
-    changedFields.push('productDetails.shelfLifeOpenedDays');
-  }
-  if (Object.keys(productDetails).length > 0) {
-    changes.productDetails = productDetails;
+    changes.shelfLifeOpenedDays = formData.shelfLifeOpenedDays;
   }
 
-  const packageInfo: PackageInfoInput = {};
-  // PackageInfoInput.netWeight is a single Float but the form collects a list
-  // (dual-label packaging), so only the first entry is diffable. Extra rows are
-  // ignored — AddItemForm caps the list at one entry in edit modes.
+  // An item holds one net weight but the form collects a list (dual-label
+  // packaging), so only the first entry is diffable. Extra rows are ignored —
+  // AddItemForm caps the list at one entry in edit modes.
   const netWeight = formData.netWeights?.[0];
   // The form's size is a package size, so a size sent says so: a product whose
   // figure was a serving would otherwise keep reading the new one as a serving.
   if (netWeight?.value != null && netWeight.value !== original.netWeight) {
-    packageInfo.netWeight = netWeight.value;
-    packageInfo.netWeightKind = 'PACKAGE';
-    changedFields.push('packageInfo.netWeight');
+    changes.netWeight = { value: netWeight.value, kind: 'PACKAGE' };
   }
   // A free-typed unit leaves `unitId` undefined, so the name goes instead (the
   // server finds-or-creates it); an explicit id wins. Diffing only the id would
@@ -170,49 +162,33 @@ export function buildSuggestibleItemChanges(
   const unitName = norm(netWeight?.unitName);
   if (netWeight?.unitId) {
     if (netWeight.unitId !== original.displayUnitId) {
-      packageInfo.displayUnit = { id: netWeight.unitId };
-      changedFields.push('packageInfo.displayUnit');
+      changes.displayUnit = { id: netWeight.unitId };
     }
   } else if (unitName && unitName !== norm(original.displayUnitName)) {
-    packageInfo.displayUnit = { name: unitName };
-    changedFields.push('packageInfo.displayUnit');
+    changes.displayUnit = { name: unitName };
   }
   if (
     formData.baseDimension &&
     formData.baseDimension !== original.baseDimension
   ) {
-    packageInfo.baseDimension = formData.baseDimension;
-    changedFields.push('packageInfo.baseDimension');
-  }
-  if (Object.keys(packageInfo).length > 0) {
-    changes.packageInfo = packageInfo;
+    changes.baseDimension = formData.baseDimension;
   }
 
-  // `brand` resolves an id, else finds-or-creates by name, so a free-typed brand
-  // is expressible. It never removes the item's brand: replacing one pairs it
-  // with brandOps.removeBrandIds.
+  // A brand is a picked id, else a typed name the server finds or makes. Taking
+  // one never drops the item's brand, so a replacement names the one it drops.
   const brandName = norm(formData.brandName);
-  const brandChanged = formData.brandId
-    ? formData.brandId !== original.brandId
-    : !!brandName && brandName !== norm(original.brandName);
-  const brand = brandChanged
-    ? refByIdOrName(formData.brandId, brandName)
-    : undefined;
-
-  if (brand) {
-    changes.brand = brand;
-    changedFields.push('brand');
-    if (original.brandId) {
-      changes.brandOps = { removeBrandIds: [original.brandId] };
-      changedFields.push('brandOps.removeBrandIds');
+  if (formData.brandId) {
+    if (formData.brandId !== original.brandId) {
+      changes.brand = { id: formData.brandId };
     }
+  } else if (brandName && brandName !== norm(original.brandName)) {
+    changes.brand = { name: brandName };
+  }
+  if (changes.brand && original.brandId) {
+    changes.replacesBrandId = original.brandId;
   }
 
-  return {
-    changes,
-    hasChanges: changedFields.length > 0,
-    changedFields,
-  };
+  return { changes, hasChanges: Object.keys(changes).length > 0 };
 }
 
 /** The scanned barcode's own pack, as the scan reported it. */

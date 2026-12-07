@@ -122,11 +122,6 @@
       "count": 5
     }
   },
-  "src/domain/items/suggestItemChanges.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
   "src/domain/reviewPrompt.ts": {
     "sous-chef/domain-imports": {
       "count": 5

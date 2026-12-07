@@ -166,6 +166,55 @@ describe('useSuggestItemEdit', () => {
     ]);
   });
 
+  it('sends each change under the group the API names it in', async () => {
+    const { mock, fired } = recordMock(CreateItemSuggestionDocument, {
+      data: suggestionPayload(NOTE),
+    });
+    const { result } = renderHook([mock]);
+
+    await drained(() =>
+      result.current.submitEdit(
+        snapshot({ brandId: 'brand-1', brandName: 'Acme', tags: ['dairy'] }),
+        form({
+          storageState: StorageState.Frozen,
+          tags: ['organic'],
+          primaryUpc: '012345678905',
+          shelfLifeOpenedDays: 5,
+          baseDimension: 'MASS',
+          netWeights: [{ value: 750, unitName: 'ounce', unitId: 'unit-oz' }],
+          brandId: 'brand-2',
+          brandName: 'Globex',
+        }),
+      ),
+    );
+
+    await drainTimers();
+    expect(fired).toEqual([
+      {
+        input: {
+          itemId: 'item-1',
+          note: NOTE,
+          changes: {
+            name: 'Skim Milk',
+            classification: { storageState: 'FROZEN', tags: ['organic'] },
+            productDetails: {
+              primaryUpc: '012345678905',
+              shelfLifeOpenedDays: 5,
+            },
+            packageInfo: {
+              netWeight: 750,
+              netWeightKind: 'PACKAGE',
+              displayUnit: { id: 'unit-oz' },
+              baseDimension: 'MASS',
+            },
+            brand: { id: 'brand-2' },
+            brandOps: { removeBrandIds: ['brand-1'] },
+          },
+        },
+      },
+    ]);
+  });
+
   // The server collapses a byte-identical pending suggestion onto the existing
   // one and drops the new note — the echoed note is the only way to tell.
   it('detects the idempotent duplicate collapse via the echoed note', async () => {

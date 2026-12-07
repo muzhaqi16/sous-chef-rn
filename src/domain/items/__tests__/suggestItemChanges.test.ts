@@ -1,10 +1,4 @@
 import {
-  BaseDimension,
-  ItemType,
-  NetWeightKind,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
-import {
   buildInitialDataFromSnapshot,
   buildSuggestibleItemChanges,
   withScannedPack,
@@ -21,10 +15,10 @@ const snapshot = (
   canSuggest: true,
   name: 'Whole Milk',
   description: 'One gallon of whole milk',
-  type: ItemType.Food,
+  type: 'FOOD',
   brandId: 'brand-1',
   brandName: 'Acme',
-  storageState: StorageState.Ambient,
+  storageState: 'AMBIENT',
   tags: ['organic', 'dairy'],
   primaryUpc: '012345678905',
   shelfLifeDays: 14,
@@ -32,7 +26,7 @@ const snapshot = (
   netWeight: 500,
   displayUnitId: 'unit-g',
   displayUnitName: 'gram',
-  baseDimension: BaseDimension.Mass,
+  baseDimension: 'MASS',
   imageUrl: 'https://example.com/milk.png',
   ...overrides,
 });
@@ -43,15 +37,15 @@ const unchangedForm = (
 ): AddItemFormData => ({
   name: 'Whole Milk',
   description: 'One gallon of whole milk',
-  type: ItemType.Food,
+  type: 'FOOD',
   brandId: 'brand-1',
   brandName: 'Acme',
-  storageState: StorageState.Ambient,
+  storageState: 'AMBIENT',
   tags: ['organic', 'dairy'],
   primaryUpc: '012345678905',
   shelfLifeDays: 14,
   shelfLifeOpenedDays: 7,
-  baseDimension: BaseDimension.Mass,
+  baseDimension: 'MASS',
   netWeights: [{ value: 500, unitName: 'gram', unitId: 'unit-g' }],
   ...overrides,
 });
@@ -62,7 +56,6 @@ describe('buildSuggestibleItemChanges', () => {
 
     expect(diff.hasChanges).toBe(false);
     expect(diff.changes).toEqual({});
-    expect(diff.changedFields).toEqual([]);
   });
 
   it('emits only the changed scalar, leaving siblings out', () => {
@@ -72,7 +65,6 @@ describe('buildSuggestibleItemChanges', () => {
     );
 
     expect(diff.changes).toEqual({ name: 'Skim Milk' });
-    expect(diff.changedFields).toEqual(['name']);
   });
 
   it('treats whitespace-only edits as unchanged', () => {
@@ -93,15 +85,13 @@ describe('buildSuggestibleItemChanges', () => {
     expect(diff.changes.name).toBeUndefined();
   });
 
-  it('groups only the changed key inside productDetails', () => {
+  it('states only the changed shelf life', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({ shelfLifeDays: 21 }),
     );
 
-    expect(diff.changes.productDetails).toEqual({ shelfLifeDays: 21 });
-    expect(diff.changes.classification).toBeUndefined();
-    expect(diff.changes.packageInfo).toBeUndefined();
+    expect(diff.changes).toEqual({ shelfLifeDays: 21 });
   });
 
   it('replaces the tag set when tags change', () => {
@@ -110,9 +100,7 @@ describe('buildSuggestibleItemChanges', () => {
       unchangedForm({ tags: ['organic', 'grass-fed'] }),
     );
 
-    expect(diff.changes.classification).toEqual({
-      tags: ['organic', 'grass-fed'],
-    });
+    expect(diff.changes).toEqual({ tags: ['organic', 'grass-fed'] });
   });
 
   it('ignores tag reordering and duplicates', () => {
@@ -130,20 +118,21 @@ describe('buildSuggestibleItemChanges', () => {
       unchangedForm({ tags: undefined }),
     );
 
-    expect(diff.changes.classification).toEqual({ tags: [] });
+    expect(diff.changes).toEqual({ tags: [] });
   });
 
-  // `brand` is additive and never displaces what's already there, so swapping a
-  // brand needs the explicit removal alongside it — otherwise the item approves
-  // with BOTH brands attached.
-  it('pairs a brand swap with the removal of the old one', () => {
+  // Taking a brand never displaces the item's, so a swap names the old one —
+  // otherwise the item approves with BOTH brands attached.
+  it('pairs a brand swap with the brand it replaces', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({ brandId: 'brand-2', brandName: 'Globex' }),
     );
 
-    expect(diff.changes.brand).toEqual({ id: 'brand-2' });
-    expect(diff.changes.brandOps).toEqual({ removeBrandIds: ['brand-1'] });
+    expect(diff.changes).toEqual({
+      brand: { id: 'brand-2' },
+      replacesBrandId: 'brand-1',
+    });
   });
 
   it('omits the removal when the item had no brand to displace', () => {
@@ -152,8 +141,7 @@ describe('buildSuggestibleItemChanges', () => {
       unchangedForm({ brandId: 'brand-2', brandName: 'Globex' }),
     );
 
-    expect(diff.changes.brand).toEqual({ id: 'brand-2' });
-    expect(diff.changes).not.toHaveProperty('brandOps');
+    expect(diff.changes).toEqual({ brand: { id: 'brand-2' } });
   });
 
   // brandName is find-or-create server-side — the only way to name a brand the
@@ -164,8 +152,10 @@ describe('buildSuggestibleItemChanges', () => {
       unchangedForm({ brandId: undefined, brandName: 'Typed Brand' }),
     );
 
-    expect(diff.changes.brand).toEqual({ name: 'Typed Brand' });
-    expect(diff.changes.brandOps).toEqual({ removeBrandIds: ['brand-1'] });
+    expect(diff.changes).toEqual({
+      brand: { name: 'Typed Brand' },
+      replacesBrandId: 'brand-1',
+    });
   });
 
   it('treats a re-typed identical brand name as unchanged', () => {
@@ -185,9 +175,8 @@ describe('buildSuggestibleItemChanges', () => {
       }),
     );
 
-    expect(diff.changes.packageInfo).toEqual({
-      netWeight: 750,
-      netWeightKind: NetWeightKind.Package,
+    expect(diff.changes).toEqual({
+      netWeight: { value: 750, kind: 'PACKAGE' },
     });
   });
 
@@ -200,10 +189,7 @@ describe('buildSuggestibleItemChanges', () => {
       unchangedForm({ netWeights: [{ value: 500, unitName: 'punnet' }] }),
     );
 
-    expect(diff.changes.packageInfo).toEqual({
-      displayUnit: { name: 'punnet' },
-    });
-    expect(diff.changedFields).toContain('packageInfo.displayUnit');
+    expect(diff.changes).toEqual({ displayUnit: { name: 'punnet' } });
   });
 
   it('refers to the display unit by id when the picker resolved it', () => {
@@ -214,9 +200,7 @@ describe('buildSuggestibleItemChanges', () => {
       }),
     );
 
-    expect(diff.changes.packageInfo).toEqual({
-      displayUnit: { id: 'unit-oz' },
-    });
+    expect(diff.changes).toEqual({ displayUnit: { id: 'unit-oz' } });
   });
 
   it('does not treat a re-typed identical unit name as a change', () => {
@@ -230,66 +214,47 @@ describe('buildSuggestibleItemChanges', () => {
 
   // Photos go live additively via confirmItemImageUpload without waiting for
   // review, so the diff has no reason to carry them.
-  it('never includes media, even when an image is present', () => {
+  it('proposes no photo, even when an image is present', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({ name: 'Skim Milk', imageUrl: 'https://x/new.png' }),
     );
 
-    expect(diff.changes).not.toHaveProperty('media');
+    expect(diff.changes).toEqual({ name: 'Skim Milk' });
   });
 
-  // classification.tags already set-replaces the prefilled list, so tagOps
-  // would only restate it in more fields.
-  it('expresses a tag change through classification.tags alone', () => {
-    const diff = buildSuggestibleItemChanges(
-      snapshot(),
-      unchangedForm({ tags: ['brand-new'] }),
-    );
-
-    expect(diff.changes.classification).toEqual({ tags: ['brand-new'] });
-    expect(diff.changes).not.toHaveProperty('tagOps');
-  });
-
-  // Categories reach SuggestibleItemChangesInput through `categoryOps`, and the
-  // form has no category editor to diff against.
-  it('never includes categoryOps', () => {
+  // The form has no category editor to diff against.
+  it('proposes no categories', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({ name: 'Skim Milk', categoryIds: ['cat-1'] }),
     );
 
-    expect(diff.changes).not.toHaveProperty('categoryOps');
-    expect(diff.changedFields).toEqual(['name']);
+    expect(diff.changes).toEqual({ name: 'Skim Milk' });
   });
 
-  it('collects several changes across groups in one diff', () => {
+  it('collects several changes in one diff', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({
         name: 'Skim Milk',
-        storageState: StorageState.Frozen,
+        storageState: 'FROZEN',
         primaryUpc: '999999999999',
       }),
     );
 
     expect(diff.changes).toEqual({
       name: 'Skim Milk',
-      classification: { storageState: StorageState.Frozen },
-      productDetails: { primaryUpc: '999999999999' },
+      storageState: 'FROZEN',
+      primaryUpc: '999999999999',
     });
-    expect(diff.changedFields).toEqual([
-      'name',
-      'classification.storageState',
-      'productDetails.primaryUpc',
-    ]);
   });
 });
 
 describe('buildInitialDataFromSnapshot — what a net weight measures', () => {
   it('seeds a PACKAGE weight into the package-size field', () => {
     const initial = buildInitialDataFromSnapshot(
-      snapshot({ netWeightKind: NetWeightKind.Package }),
+      snapshot({ netWeightKind: 'PACKAGE' }),
     );
 
     expect(initial.netWeights).toEqual([
@@ -304,7 +269,7 @@ describe('buildInitialDataFromSnapshot — what a net weight measures', () => {
     expect(initial.netWeights).toHaveLength(1);
   });
 
-  for (const kind of [NetWeightKind.Serving, NetWeightKind.Reference]) {
+  for (const kind of ['SERVING', 'REFERENCE'] as const) {
     it(`does not present a ${kind} weight as a package size`, () => {
       // A serving size and a 100g nutrition basis are not package contents;
       // seeding either would show it as one and submit an edit as one.
@@ -323,7 +288,7 @@ describe('withScannedPack', () => {
       snapshot({ netWeight: 1000, displayUnitId: 'unit-g', brandId: 'b-1' }),
       {
         netWeight: 30,
-        netWeightKind: NetWeightKind.Serving,
+        netWeightKind: 'SERVING',
         displayUnit: { id: 'unit-g', name: 'g' },
         brandId: 'b-pack',
         brandName: 'Pack Brand',
@@ -332,7 +297,7 @@ describe('withScannedPack', () => {
 
     expect(original).toMatchObject({
       netWeight: 30,
-      netWeightKind: NetWeightKind.Serving,
+      netWeightKind: 'SERVING',
       displayUnitId: 'unit-g',
       displayUnitName: 'g',
       brandId: 'b-pack',
