@@ -274,6 +274,10 @@ and the write path are the app's own.
   app's `navigationRef`. A tab asks once its navigator has committed, so its
   first request is awaited with `server.requested` outside `act`
   (`__tests__/harness/resyncOnScreen.test.tsx`).
+- **A session that refreshes**: `refreshes: true` runs the app's own token
+  refresh where `jest.setup.js` mocks it, over the app's links, and the
+  session holds `DEVICE_REFRESH_TOKEN`; the server answers `RefreshTokenDocument`
+  (`__tests__/harness/tokenRefreshOnDevice.test.tsx`).
 
 ### Apollo testing patterns
 

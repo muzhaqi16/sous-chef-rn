@@ -41,10 +41,18 @@ export interface DeviceClientOptions {
    * outside it (the session); trying again opens it.
    */
   storeOpens?: boolean;
+  /**
+   * The session refreshes as the app's does: the app's refresh runs where
+   * jest.setup.js mocks it, and the session holds `DEVICE_REFRESH_TOKEN`.
+   */
+  refreshes?: boolean;
 }
 
 /** A session token that never expires, so no request waits on a refresh. */
 const SESSION_TOKEN = 'e30.eyJleHAiOjQxMDI0NDQ4MDB9.device';
+
+/** The refresh token a session holds when it refreshes (`refreshes`). */
+export const DEVICE_REFRESH_TOKEN = 'device-refresh';
 
 // Loaded at first use, so a suite that builds no device client never loads the
 // app's client and its links.
@@ -111,7 +119,7 @@ const app = () => ({
 
 type DeviceState = Pick<
   ReturnType<typeof useStore.getState>,
-  'isOnline' | 'apiReachable' | 'accessToken'
+  'isOnline' | 'apiReachable' | 'accessToken' | 'refreshToken'
 >;
 
 let built: ApolloClient[] = [];
@@ -292,6 +300,7 @@ export function deviceClient({
   server = new EdgeServer(),
   resync = false,
   storeOpens = true,
+  refreshes = false,
 }: DeviceClientOptions = {}): ApolloClient {
   watchStore(!storeOpens);
   if (storeOpens) {
@@ -302,10 +311,58 @@ export function deviceClient({
   }
   // The client restores the replica into the first cache a process builds;
   // each test's device is a launch of its own.
-  return launch(server, resync, client => {
-    if (storeOpens) attachReplicaForSeeds(client.cache);
-    else launchRestores(client);
+  const client = launch(server, resync, opened => {
+    if (storeOpens) attachReplicaForSeeds(opened.cache);
+    else launchRestores(opened);
   });
+  if (refreshes) {
+    refreshAsTheAppDoes();
+    const { user, refreshToken } = useStore.getState();
+    if (user && !refreshToken) {
+      useStore.setState({ refreshToken: DEVICE_REFRESH_TOKEN });
+    }
+  }
+  return client;
+}
+
+type RefreshModule = typeof import('#apollo/links/refreshToken');
+
+/** Puts back the mocks `refreshAsTheAppDoes` delegated; null while none is. */
+let refreshRestored: (() => void) | null = null;
+
+/**
+ * Each mock jest.setup.js stands in for the refresh module calls the module's
+ * own export, so the bridge, the auth link and the socket refresh as the app
+ * does, from a refresh state each test starts clear.
+ */
+function refreshAsTheAppDoes(): void {
+  if (refreshRestored) return;
+  const own = jest.requireActual<RefreshModule>('#apollo/links/refreshToken');
+  const stood = jest.requireMock<RefreshModule>('#apollo/links/refreshToken');
+  const restores = [
+    delegate(stood.attemptTokenRefresh, own.attemptTokenRefresh),
+    delegate(stood.proactiveTokenRefresh, own.proactiveTokenRefresh),
+    delegate(stood.getRefreshState, own.getRefreshState),
+    delegate(stood.clearRefreshState, own.clearRefreshState),
+  ];
+  refreshRestored = () => {
+    for (const restore of restores) restore();
+    own.clearRefreshState();
+  };
+}
+
+/** `stand` calls `own` until the returned restore puts its own body back. */
+function delegate<A extends unknown[], R>(
+  stand: (...args: A) => R,
+  own: (...args: A) => R,
+): () => void {
+  const mock = jest.mocked(stand);
+  const before = mock.getMockImplementation();
+  mock.mockImplementation(own);
+  return () => {
+    if (before) mock.mockImplementation(before);
+    else mock.mockReset();
+  };
 }
 
 /**
@@ -442,8 +499,9 @@ function launchRestores(client: ApolloClient): void {
 export const drainQueue = (): Promise<void> => app().queueManager.whenIdle();
 
 beforeEach(() => {
-  const { isOnline, apiReachable, accessToken } = useStore.getState();
-  atStart = { isOnline, apiReachable, accessToken };
+  const { isOnline, apiReachable, accessToken, refreshToken } =
+    useStore.getState();
+  atStart = { isOnline, apiReachable, accessToken, refreshToken };
 });
 
 // Its own hooks run after the seeds' (they load first), so nothing here reads
@@ -485,6 +543,7 @@ afterEach(async () => {
   await feedEngine.whenSettled();
   useStore.setState({
     accessToken: atStart.accessToken,
+    refreshToken: atStart.refreshToken,
     isOnline: atStart.isOnline,
   });
   await queueManager.whenIdle();
@@ -497,6 +556,8 @@ afterEach(async () => {
   useStore.setState({ apiReachable: atStart.apiReachable });
   apolloCachePersistence.clear();
   cancelProactiveRefresh();
+  refreshRestored?.();
+  refreshRestored = null;
   clearTokenRefreshBridge();
   clearApolloResetBridge();
   clearApolloClient();

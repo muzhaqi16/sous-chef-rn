@@ -87,6 +87,12 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
    */
   storeOpens?: boolean;
   /**
+   * The session refreshes as the app's does: the app's own refresh runs where
+   * jest.setup.js mocks it, sending the `RefreshToken` mutation over the app's
+   * links (`realLinks`), and the session holds `DEVICE_REFRESH_TOKEN`. Opt-in.
+   */
+  refreshes?: boolean;
+  /**
    * Where the device lays out each view as it mounts (`onLayout`), and where
    * it measures one. Unstated, it reports no layout and measures each at a
    * row's rect.
@@ -103,6 +109,7 @@ type DeviceSetup = Pick<
   | 'feed'
   | 'resync'
   | 'storeOpens'
+  | 'refreshes'
   | 'layout'
 >;
 
@@ -380,6 +387,7 @@ function deviceSetUp({
   feed = false,
   resync = false,
   storeOpens = true,
+  refreshes = false,
   layout,
 }: DeviceSetup) {
   rendered = true;
@@ -389,13 +397,14 @@ function deviceSetUp({
     overrideBuildFlags(buildFlags);
     flagsStated = true;
   }
-  const appClient = realLinks || feed || resync || !storeOpens;
+  const appClient = realLinks || feed || resync || !storeOpens || refreshes;
   const client = appClient
     ? deviceClient({
         seed,
         server: { link },
         resync: resync && resyncHost(),
         storeOpens,
+        refreshes,
       })
     : bareClient(seed, link);
   deviceClients.push(client);
@@ -433,6 +442,7 @@ export function renderOnDevice(
     feed = false,
     resync,
     storeOpens,
+    refreshes,
     layout,
     ...options
   }: DeviceOptions = {},
@@ -445,6 +455,7 @@ export function renderOnDevice(
     feed,
     resync,
     storeOpens,
+    refreshes,
     layout,
   });
   const view = render(ui, { ...options, wrapper: device.wrapper });
