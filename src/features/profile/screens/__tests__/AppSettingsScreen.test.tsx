@@ -5,23 +5,15 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import type { AccountFields } from '#entities/user/accountRows.generated';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useReceiptPhotoConsentStore } from '#features/receipts/store/receiptPhotoConsentStore';
 import { profileTestIDs } from '#features/profile/testIDs';
@@ -29,42 +21,29 @@ import { AppSettingsScreen } from '../AppSettingsScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-const ME = 'user-1';
-
-let log = operationLog();
-
-type Settings = NonNullable<AccountFields['settings']>;
-
-const SETTINGS: Settings = {
-  __typename: 'UserSettings',
-  id: 'settings-1',
-  theme: AppTheme.System,
-  compactMode: false,
-  showTutorials: false,
-  shareUsageData: true,
-  shareWithPartners: false,
-  personalizedAds: false,
-  preferredUnitSystem: UnitSystem.Imperial,
-  deviceUnitSystem: UnitSystem.Imperial,
-  language: 'en',
-  timezone: 'UTC',
-  preferredCurrency: 'USD',
-  storeMode: false,
-  budgetAndPrices: true,
-};
-
-async function openSettings({
-  answers = [],
-}: { answers?: ReturnType<typeof recordMock>[] } = {}) {
-  seedAccount({ id: ME, settings: SETTINGS });
-  renderWithApollo(<AppSettingsScreen />, {
-    links: [log.link],
-    operationMocks: answers.map(each => each.mock),
+/** The screen over an account reading in imperial, prices on, tips off. */
+async function openSettings(server = new EdgeServer()) {
+  renderOnDevice(<AppSettingsScreen />, {
+    seed: [
+      anAccount({
+        id: 'user-1',
+        readsIn: 'IMPERIAL',
+        pricesOn: true,
+        settings: { showTutorials: false, storeMode: false, language: 'en' },
+      }),
+    ],
+    link: server.link,
   });
   await act(async () => undefined);
+  return server;
 }
 
-const saved = () => recordMock(UpdateUserPreferencesDocument, { held: true });
+/** A server that keeps every settings write unanswered, as a slow one would. */
+const saving = () => new EdgeServer().holds(UpdateUserPreferencesDocument);
+
+/** What the first settings write sent. */
+const sent = (server: EdgeServer) =>
+  server.requestsFor(UpdateUserPreferencesDocument)[0]?.input;
 
 const flip = (testID: string, value: boolean) => {
   fireEvent(screen.getByTestId(testID), 'valueChange', value);
@@ -80,22 +59,10 @@ async function answerAlert(text: string) {
   });
 }
 
-afterEach(() => {
-  dropReplicaForSeeds();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  log = operationLog();
   useReceiptPhotoConsentStore.setState({ consent: null });
   useStore.setState({
-    user: {
-      id: ME,
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
     hapticFeedbackEnabled: true,
     showNavigationLabels: true,
     userConsent: null,
@@ -106,8 +73,7 @@ beforeEach(() => {
 
 describe('app settings', () => {
   it('names the unit system chosen, and saves another picked', async () => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+    const server = await openSettings(saving());
     const picker = screen.getByTestId(profileTestIDs.settingsUnitSystemPicker);
     expect(picker.props.accessibilityValue).toEqual({
       text: t('settings.unitImperial'),
@@ -116,10 +82,10 @@ describe('app settings', () => {
 
     await user.press(picker);
     await user.press(screen.getByText(t('settings.unitMetric')));
-    await log.requested(UpdateUserPreferencesDocument);
+    await server.receives(UpdateUserPreferencesDocument);
 
-    expect(inputOf(update.fired[0] ?? {})).toMatchObject({
-      regional: { preferredUnitSystem: UnitSystem.Metric },
+    expect(sent(server)).toMatchObject({
+      regional: { preferredUnitSystem: 'METRIC' },
     });
   });
 
@@ -129,14 +95,13 @@ describe('app settings', () => {
       { ui: { showTutorials: true } },
     ],
     [profileTestIDs.settingsStoreModeSwitch, { shopping: { storeMode: true } }],
-  ])('saves the switch %s', async (testID, sent) => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+  ])('saves the switch %s', async (testID, input) => {
+    const server = await openSettings(saving());
 
     flip(testID, true);
-    await log.requested(UpdateUserPreferencesDocument);
+    await server.receives(UpdateUserPreferencesDocument);
 
-    expect(inputOf(update.fired[0] ?? {})).toMatchObject(sent);
+    expect(sent(server)).toMatchObject(input);
   });
 
   it('keeps the device switches on the device', async () => {
@@ -169,15 +134,14 @@ describe('app settings', () => {
   });
 
   it('replays the tips, turning them on, and says so', async () => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+    const server = await openSettings(saving());
 
     await userEvent
       .setup()
       .press(screen.getByTestId(profileTestIDs.settingsReplayTips));
-    await log.requested(UpdateUserPreferencesDocument);
+    await server.receives(UpdateUserPreferencesDocument);
 
-    expect(inputOf(update.fired[0] ?? {})).toMatchObject({
+    expect(sent(server)).toMatchObject({
       ui: { showTutorials: true },
     });
     expect(toastService.success).toHaveBeenCalledWith(
@@ -186,25 +150,23 @@ describe('app settings', () => {
   });
 
   it('resets to defaults once confirmed, and says so', async () => {
-    const update = recordMock(UpdateUserPreferencesDocument, {
-      data: {
+    const server = await openSettings(
+      new EdgeServer().answers(UpdateUserPreferencesDocument, {
         updateSettings: {
           __typename: 'UpdateSettingsPayload',
-          userSettings: SETTINGS,
+          userSettings: { __typename: 'UserSettings', id: 'settings-1' },
         },
-      },
-    });
-    await openSettings({ answers: [update] });
+      }),
+    );
 
     // The reset is the last switch, and has no id of its own.
     const reset = screen.getAllByRole('switch').at(-1);
     if (!reset) throw new Error('no reset switch');
     fireEvent(reset, 'valueChange', true);
     await answerAlert(t('settings.resetSection'));
-    await log.landed(UpdateUserPreferencesDocument);
-    await act(async () => undefined);
+    await server.answered(UpdateUserPreferencesDocument);
 
-    expect(update.fired).toHaveLength(1);
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toHaveLength(1);
     expect(toastService.success).toHaveBeenCalledWith(
       t('settings.resetSuccess'),
     );

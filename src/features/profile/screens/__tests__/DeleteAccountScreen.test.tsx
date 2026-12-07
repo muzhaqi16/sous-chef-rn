@@ -182,15 +182,18 @@ describe('DeleteAccountScreen - error state', () => {
     expect(screen.getByText('Something went wrong.')).toBeTruthy();
   });
 
-  it('shows retry button on error', async () => {
-    openOn(
-      new EdgeServer().fails(
-        CanDeleteAccountDocument,
-        new Error('Network error'),
-      ),
+  it('asks again on a retry after an error', async () => {
+    const server = new EdgeServer().fails(
+      CanDeleteAccountDocument,
+      new Error('Network error'),
     );
+    openOn(server);
     await drainTimers();
-    expect(screen.getByText('Retry')).toBeTruthy();
+
+    await userEvent.setup().press(screen.getByText('Retry'));
+    await drainTimers();
+
+    expect(server.requestsFor(CanDeleteAccountDocument)).toHaveLength(2);
   });
 });
 

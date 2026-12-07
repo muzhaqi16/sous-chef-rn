@@ -15,7 +15,7 @@ export function useDeleteAccount() {
     data,
     loading: checkingEligibility,
     error: eligibilityError,
-    refetch: refetchEligibility,
+    refetch,
   } = useQuery(CanDeleteAccountDocument, {
     fetchPolicy: 'network-only',
     refetchOn: false,
@@ -47,7 +47,9 @@ export function useDeleteAccount() {
     eligibilityErrorMessage: eligibilityError
       ? errorCopy(eligibilityError, t, t('account.deleteGenericError'))
       : null,
-    refetchEligibility,
+    refetchEligibility: (): void => {
+      void refetch();
+    },
     deleteAccount,
   };
 }

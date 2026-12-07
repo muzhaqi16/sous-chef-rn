@@ -2226,27 +2226,9 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/__tests__/useAccountCurrencySync.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/profile/hooks/__tests__/useBrandLists.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/profile/hooks/__tests__/useBudgetAndPricesCarryOver.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/profile/hooks/__tests__/useDietaryProfile.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/profile/hooks/__tests__/useDietarySharing.test.ts": {
@@ -2254,19 +2236,9 @@
       "count": 3
     }
   },
-  "src/features/profile/hooks/__tests__/useHeldRestrictions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/profile/hooks/__tests__/useReachAnnouncements.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "src/features/profile/hooks/__tests__/useRestrictionsInPlay.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/profile/hooks/__tests__/useScreenedAnswersFollowServer.test.ts": {
@@ -2297,11 +2269,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/useDeleteAccount.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/useLanguagePreference.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -2327,11 +2294,6 @@
       "count": 2
     }
   },
-  "src/features/profile/screens/__tests__/AppSettingsScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/profile/screens/__tests__/BrandListScreen.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 2
@@ -2352,19 +2314,9 @@
       "count": 6
     }
   },
-  "src/features/profile/screens/__tests__/DietaryProfileScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/profile/screens/__tests__/MyReportsScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    }
-  },
-  "src/features/profile/screens/__tests__/PersonalInformationScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
     }
   },
   "src/features/profile/screens/__tests__/ProfilePhotoUploadScreen.test.tsx": {

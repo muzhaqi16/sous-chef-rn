@@ -126,6 +126,37 @@ describe('useChangePassword', () => {
     });
   });
 
+  // Signed out, or another person signed in, while the change was on its way.
+  it('adopts no session for a sender no longer signed in', async () => {
+    const server = changed({
+      accessToken: NEW_ACCESS,
+      refreshToken: 'new-refresh',
+    }).holds(ChangePasswordDocument);
+    const result = changing(server);
+
+    const pending = result.current.changePassword(INPUT);
+    await server.receives(ChangePasswordDocument);
+    const other = token('other');
+    useStore.getState().setAuth(
+      {
+        id: 'user-2',
+        email: 'sam@example.com',
+      } as unknown as LoginUserFragment,
+      other,
+      'other-refresh',
+    );
+    await server.release(ChangePasswordDocument);
+    await drainTimers();
+
+    expect(await pending).toEqual({
+      status: 'completed',
+      staysSignedIn: false,
+      storedSignInDropped: false,
+    });
+    expect(useStore.getState().accessToken).toBe(other);
+    expect(renewStoredSignIn).not.toHaveBeenCalled();
+  });
+
   // An older server, or a session it could not issue: today's behaviour.
   it('leaves the session alone when no new one comes back', async () => {
     const result = changing(changed(null));
