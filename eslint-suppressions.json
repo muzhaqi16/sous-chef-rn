@@ -661,11 +661,6 @@
       "count": 7
     }
   },
-  "src/features/catalog/hooks/__tests__/useStoreSearch.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/catalog/hooks/__tests__/useStoreShelfPrices.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
@@ -692,16 +687,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/hooks/__tests__/useUsualStoreWrites.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 11
-    }
-  },
-  "src/features/catalog/hooks/__tests__/useUsualStores.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/catalog/hooks/useBrandAutocomplete.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -718,14 +703,6 @@
   "src/features/catalog/hooks/useCreateStorageLocation.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    }
-  },
-  "src/features/catalog/hooks/useCreateStore.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 3
     }
   },
   "src/features/catalog/hooks/useItemAutocomplete.ts": {
@@ -778,11 +755,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/hooks/useStoreSearch.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/useSuggestItemEdit.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -807,19 +779,6 @@
       "count": 5
     }
   },
-  "src/features/catalog/hooks/useUsualStoreWrites.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
-  "src/features/catalog/hooks/useUsualStores.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
   "src/features/catalog/screens/StorageLocationsScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -827,11 +786,6 @@
   },
   "src/features/catalog/screens/StorePickerScreen.tsx": {
     "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/screens/UsualStoresScreen.tsx": {
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -846,11 +800,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/catalog/screens/__tests__/UsualStoresScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/catalog/ui/AddItemForm/AddItemForm.tsx": {
@@ -1038,14 +987,6 @@
     },
     "sous-chef/presentation-imports": {
       "count": 1
-    }
-  },
-  "src/features/catalog/ui/autocomplete/__tests__/StoreAutocompleteField.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/catalog/ui/entryGallery.ts": {

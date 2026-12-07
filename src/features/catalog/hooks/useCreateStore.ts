@@ -2,16 +2,12 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
-import type { CreateStoreInput } from '#graphql/generated/schemaTypes';
+import type { NewStore } from '#entities/store/domain/store';
 import { useUser } from '#store/useAppStore';
-import { storeOwnerOf } from '#entities/store/heldStores';
-import type { StoreFields } from '#entities/store/storeRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import type { CreateStoreInputs } from '#features/catalog/offline/localWrites';
-import { createStoreWrite } from '#features/catalog/offline/localWrites';
-
-/** A store to add; the hook mints its id. */
-export type NewStore = Omit<CreateStoreInput, 'id'>;
+import {
+  createStoreWrite,
+  creatingStore,
+} from '#features/catalog/offline/localWrites';
 
 /** The store a create names: the one on file when it merged, else the new one. */
 export interface CreatedStore {
@@ -32,30 +28,12 @@ export function useCreateStore() {
     fallback: t('errors.generic'),
   });
 
-  /** A name alone is a label, owned as the API owns it; a located store is shared. */
-  const labelOf = (id: string, store: NewStore): StoreFields | undefined => {
-    if (store.address || store.storeNumber) return undefined;
-    const owner = storeOwnerOf(
-      heldReplica(),
-      store.homeId ?? null,
-      user?.id ?? null,
-    );
-    return owner
-      ? {
-          id,
-          name: store.name,
-          address: null,
-          storeNumber: null,
-          chain: null,
-          ...owner,
-        }
-      : undefined;
-  };
-
   const createStore = async (store: NewStore): Promise<CreatedStore | null> => {
     const id = generateEntityId();
-    const inputs: CreateStoreInputs = { label: labelOf(id, store) };
-    const settled = await create.send({ input: { ...store, id } }, inputs);
+    const settled = await create.send(
+      { input: { ...store, id } },
+      creatingStore(id, store, user?.id ?? null),
+    );
     if (settled.status === 'failed') return null;
     // Answered: the store on file, merged or new; queued: the minted id.
     const answered = appliedPayload(settled.data)?.store;

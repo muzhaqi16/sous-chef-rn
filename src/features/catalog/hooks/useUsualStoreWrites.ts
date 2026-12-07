@@ -4,24 +4,17 @@ import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { storeChoiceTarget, type StoreChoice } from '#domain/stores';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
-import {
-  heldStore,
-  usualStoreIdOf,
-  useStoreOwner,
-  type HeldStore,
-} from '#entities/store/heldStores';
-import type { UsualStoreFields } from '#entities/store/storeRows.generated';
-import { useUser } from '#store/useAppStore';
+import { useStoreOwner } from '#entities/store/storeData';
 import type {
-  AddUsualStoreInputs,
   PinUsualStoreInputs,
   UsualStoreInputs,
 } from '#features/catalog/offline/localWrites';
 import {
+  addingUsualStore,
   addUsualStoreWrite,
   removeUsualStoreWrite,
   updateUsualStoreWrite,
+  usualStoreInputs,
 } from '#features/catalog/offline/localWrites';
 
 /**
@@ -34,8 +27,7 @@ import {
 export function useUsualStoreWrites(homeId: string | null) {
   const { t } = useTranslation();
   const client = useApolloClient();
-  const user = useUser();
-  const owner = useStoreOwner(homeId, user?.id ?? null);
+  const owner = useStoreOwner(homeId);
 
   // A household keeps at most 20 it added or pinned.
   const overTheLimit = {
@@ -75,43 +67,12 @@ export function useUsualStoreWrites(homeId: string | null) {
   };
 
   const inputsOf = (choice: StoreChoice): UsualStoreInputs | null =>
-    owner ? { owner, id: usualStoreIdOf(owner, choice) } : null;
-
-  /** A picked store's row, its store as the device holds it, until the answer states it. */
-  const pickedRow = (
-    { owner: held, id }: UsualStoreInputs,
-    choice: StoreChoice,
-  ): UsualStoreFields => {
-    const store: HeldStore | null = choice.store
-      ? heldStore(choice.store.id) ?? {
-          __typename: 'Store',
-          ...choice.store,
-          address: null,
-          storeNumber: null,
-          chain: null,
-        }
-      : null;
-    return {
-      id,
-      ...held,
-      addedVia: UsualStoreSource.Picked,
-      pinned: false,
-      lastUsedAt: new Date().toISOString(),
-      store,
-      chain: choice.chain
-        ? { __typename: 'StoreChain', ...choice.chain }
-        : store?.chain ?? null,
-    };
-  };
+    owner ? usualStoreInputs(owner, choice) : null;
 
   return {
     add: (choice: StoreChoice) => {
       const inputs = inputsOf(choice);
       if (!inputs) return Promise.resolve(false);
-      const adding: AddUsualStoreInputs = {
-        ...inputs,
-        row: pickedRow(inputs, choice),
-      };
       return kept(
         addStore.send(
           {
@@ -120,7 +81,7 @@ export function useUsualStoreWrites(homeId: string | null) {
               target: storeChoiceTarget(choice),
             },
           },
-          adding,
+          addingUsualStore(inputs, choice),
         ),
       );
     },

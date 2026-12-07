@@ -2,7 +2,6 @@ import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useTranslation, type TranslateFn, type TranslationKey } from '#i18n';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { SubScreen } from '#components/templates/SubScreen';
 import { deleteAction } from '#components/organisms/SwipeableItem/commonActions';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
@@ -14,6 +13,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { toastService } from '#services/toastService';
 import { formatMonthDay } from '#utils/formatters/date';
 import { storeChoiceName } from '#domain/stores';
+import type { UsualStoreSource } from '#entities/store/domain/store';
 import {
   useUsualStores,
   type UsualStoreRow,
@@ -24,10 +24,10 @@ import { StoreRow } from '#features/catalog/ui/StoreRow';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
 const ADDED_VIA: Record<UsualStoreSource, TranslationKey> = {
-  [UsualStoreSource.Receipt]: 'usualStores.addedViaReceipt',
-  [UsualStoreSource.Purchase]: 'usualStores.addedViaPurchase',
-  [UsualStoreSource.ListStore]: 'usualStores.addedViaListStore',
-  [UsualStoreSource.Picked]: 'usualStores.addedViaPicked',
+  RECEIPT: 'usualStores.addedViaReceipt',
+  PURCHASE: 'usualStores.addedViaPurchase',
+  LIST_STORE: 'usualStores.addedViaListStore',
+  PICKED: 'usualStores.addedViaPicked',
 };
 
 /** Pinned; else not compared; else how it came and when it was last used. */

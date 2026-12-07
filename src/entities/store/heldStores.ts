@@ -130,7 +130,11 @@ const withHeldStores = (
   });
 };
 
-const readUsualStores = (
+/**
+ * An owner's usual stores, each naming its store's held row over its copy, so
+ * a rename shows at once; null until the owner's scope is held.
+ */
+export const readUsualStores = (
   store: RowStore,
   owner: StoreOwner,
 ): UsualStoreRow[] | null => {
@@ -148,7 +152,7 @@ const readUsualStores = (
 
 // A scope's full read always writes its root, the home or the account, so a
 // scope that holds no usual store still reads as held once it lands.
-const USUAL_STORE_READS = [
+export const USUAL_STORE_READS = [
   USUAL_STORE_TABLE.name,
   STORE_TABLE.name,
   HOME_TABLE.name,
@@ -156,25 +160,10 @@ const USUAL_STORE_READS = [
 ];
 
 /**
- * An owner's usual stores, each naming its store's held row over its copy, so
- * a rename shows at once; null until the owner's scope is held.
- */
-export const useHeldUsualStores = (
-  owner: StoreOwner | null,
-): UsualStoreRow[] | null =>
-  useTableRead(
-    owner ? heldReplica() : null,
-    USUAL_STORE_READS,
-    `usual-stores:${owner?.ownerHomeId ?? ''}:${owner?.ownerUserId ?? ''}`,
-    open => (owner ? readUsualStores(open, owner) : null),
-    null,
-  );
-
-/**
  * Every store the device holds: the ones owned, and those usual stores name,
  * each once, its held row over a copy.
  */
-const readHeldStores = (store: RowStore): HeldStore[] => {
+export const readHeldStores = (store: RowStore): HeldStore[] => {
   const byId = new Map<string, HeldStore>();
   for (const { store: named } of rowDb(store)
     .select({ store: usualStoreRows.store })

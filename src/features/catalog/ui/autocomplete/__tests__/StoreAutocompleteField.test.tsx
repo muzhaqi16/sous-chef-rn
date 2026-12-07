@@ -1,235 +1,202 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { CreateOutcome } from '#graphql/generated/schemaTypes';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-  type RecordedMock,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { landStores, storeRow } from '#/test-utils/fixtures/storeFixtures';
-import { SearchStoresDocument } from '#operations/store/store.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aStore } from '#/test-utils/builders/store';
 import { useStore } from '#store';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
-import { useStandardBottomSheet } from '#hooks/ui/useStandardBottomSheet';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { StoreAutocompleteField } from '../StoreAutocompleteField';
 
-jest.mock('#services/errorService');
-// Spied, not replaced: the picker's `visible` is what the person sees, and the
-// gorhom mock renders the sheet's content whether it is presented or not.
-jest.mock('#hooks/ui/useStandardBottomSheet', () => {
-  const actual = jest.requireActual<
-    typeof import('#hooks/ui/useStandardBottomSheet')
-  >('#hooks/ui/useStandardBottomSheet');
-  return {
-    ...actual,
-    useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
-  };
-});
+interface Found {
+  name: string;
+  address?: string | null;
+  storeNumber?: string | null;
+}
 
-const pickerVisible = () =>
-  jest.mocked(useStandardBottomSheet).mock.calls.at(-1)?.[0].visible;
-
-const found = (
-  ...names: string[]
-): MockDataFor<typeof SearchStoresDocument> => ({
-  stores: {
-    edges: names.map((name, index) => ({
-      node: { id: `store-${index}`, name, address: null },
-    })),
-    totalCount: names.length,
-  },
-});
-
-/** Answers the store search for `term` only; a `held` one, never. */
-const searchFor = (
-  term: string,
-  stores: MockDataFor<typeof SearchStoresDocument>,
-  { held = false }: { held?: boolean } = {},
-): RecordedMock =>
-  recordMock(SearchStoresDocument, {
-    data: stores,
-    held,
-    match: vars => vars.search === term,
-  });
-
-const created = recordMock(CreateStoreDocument, {
-  dataFor: (vars): MockDataFor<typeof CreateStoreDocument> => ({
-    createStore: {
-      __typename: 'CreateStorePayload',
-      outcome: CreateOutcome.Created,
-      store: {
-        id: String(inputOf(vars).id),
-        name: String(inputOf(vars).name),
-        address: null,
+/**
+ * The API: the store search answers each term `found` names, and holds a
+ * `held` one; a create makes the store it was sent, under the id it minted.
+ */
+const api = (
+  found: Readonly<Record<string, readonly Found[]>>,
+  held?: string,
+) => {
+  const server = new EdgeServer()
+    .answersFrom(SearchStoresDocument, ({ search }) => {
+      const stores = typeof search === 'string' ? found[search] ?? [] : [];
+      return {
+        stores: {
+          edges: stores.map(
+            ({ name, address = null, storeNumber = null }, index) => ({
+              node: { id: `store-${index}`, name, address, storeNumber },
+            }),
+          ),
+          totalCount: stores.length,
+        },
+      };
+    })
+    .answersFrom(CreateStoreDocument, ({ input }) => ({
+      createStore: {
+        __typename: 'CreateStorePayload',
+        outcome: 'CREATED',
+        store: {
+          id: String(Object(input).id),
+          name: String(Object(input).name),
+          address: null,
+        },
       },
-    },
-  }),
-});
+    }));
+  return held
+    ? server.holds(SearchStoresDocument, {
+        when: ({ search }) => search === held,
+      })
+    : server;
+};
 
-function renderField(variant: 'inline' | 'modal', ...searches: RecordedMock[]) {
+const FIELD = 'store-field';
+
+function renderField(
+  variant: 'inline' | 'modal',
+  server: EdgeServer,
+  seed = [aStore({ id: 'label-1', name: 'Corner Grocer' })],
+) {
   const onChangeText = jest.fn();
   const onStoreSelected = jest.fn();
-  renderWithApollo(
+  renderOnDevice(
     <StoreAutocompleteField
       variant={variant}
       value=""
       onChangeText={onChangeText}
       onStoreSelected={onStoreSelected}
-      testID="store-field"
+      testID={FIELD}
     />,
-    { operationMocks: [...searches.map(s => s.mock), created.mock] },
+    { seed, link: server.link },
   );
   return { onChangeText, onStoreSelected };
 }
 
-async function expectAddedAndPicked(
+/** Types `term`, and waits for its search to be sent and answered. */
+async function typeAndSearch(server: EdgeServer, term: string, nth = 1) {
+  fireEvent.changeText(screen.getByTestId(FIELD), term);
+  await server.requested(SearchStoresDocument, nth);
+  await server.answered(SearchStoresDocument, nth);
+}
+
+/** Taps the offer of `name`, and waits for the store it makes. */
+async function addOffered(server: EdgeServer, name: string) {
+  fireEvent.press(screen.getByText(`Add ${name}`));
+  await server.answered(CreateStoreDocument);
+  await act(async () => undefined);
+}
+
+function expectAddedAndPicked(
+  server: EdgeServer,
   name: string,
   { onChangeText, onStoreSelected }: ReturnType<typeof renderField>,
 ) {
-  await drainTimers();
-  expect(created.fired).toHaveLength(1);
-  const [create] = created.fired;
-  const id = String(inputOf(create ?? {}).id);
-  expect(create).toEqual({ input: { id, name } });
-  await drainTimers();
+  const [create] = server.requestsFor(CreateStoreDocument);
+  const id = String(Object(create?.input).id);
+  expect(server.requestsFor(CreateStoreDocument)).toEqual([
+    { input: { id, name } },
+  ]);
   expect(onStoreSelected).toHaveBeenLastCalledWith(id, name);
   expect(onChangeText).toHaveBeenLastCalledWith(name);
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+const pickerShown = () =>
+  screen.queryByTestId(catalogTestIDs.autocompleteSearch(FIELD)) !== null;
 
 afterEach(() => {
-  jest.useRealTimers();
-  dropReplicaForSeeds();
-});
-
-beforeEach(() => {
-  created.fired.length = 0;
-  useStore.setState({ isOnline: true });
-  openReplicaForSeeds();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('StoreAutocompleteField', () => {
   it('offers a name no store has, adds it as the pick and closes', async () => {
     // A blank term lists the held stores, so a list left open shows this one.
-    landStores({
-      stores: [storeRow({ id: 'label-1', name: 'Corner Grocer' })],
-    });
-    const field = renderField('inline', searchFor('East End', found()));
+    const server = api({ 'East End': [] });
+    const field = renderField('inline', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'East End');
-    await drainTimers();
-    fireEvent.press(screen.getByText('Add East End'));
+    await typeAndSearch(server, 'East End');
+    await addOffered(server, 'East End');
 
-    await expectAddedAndPicked('East End', field);
+    expectAddedAndPicked(server, 'East End', field);
     expect(screen.queryByText('Corner Grocer')).toBeNull();
   });
 
   // The inline list shows 6 rows; the offer sits outside that cut.
   it('offers the name past a full list of similar stores', async () => {
-    const field = renderField(
-      'inline',
-      searchFor(
-        'Fresh Market',
-        found(
-          'Fresh Market East',
-          'Fresh Market West',
-          'Fresh Market North',
-          'Fresh Market South',
-          'Fresh Market Plaza',
-          'Fresh Market Downtown',
-          'Fresh Market Uptown',
-          'Fresh Market Express',
-        ),
-      ),
-    );
+    const server = api({
+      'Fresh Market': [
+        'East',
+        'West',
+        'North',
+        'South',
+        'Plaza',
+        'Downtown',
+        'Uptown',
+        'Express',
+      ].map(branch => ({ name: `Fresh Market ${branch}` })),
+    });
+    const field = renderField('inline', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'Fresh Market');
-    await drainTimers();
+    await typeAndSearch(server, 'Fresh Market');
     expect(screen.getByText('Fresh Market East')).toBeTruthy();
     expect(screen.queryByText('Fresh Market Express')).toBeNull();
-    fireEvent.press(screen.getByText('Add Fresh Market'));
+    await addOffered(server, 'Fresh Market');
 
-    await expectAddedAndPicked('Fresh Market', field);
+    expectAddedAndPicked(server, 'Fresh Market', field);
   });
 
   it('offers no new store when one of that name is listed', async () => {
-    renderField('inline', searchFor('east end', found('East End')));
+    const server = api({ 'east end': [{ name: 'East End' }] });
+    renderField('inline', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'east end');
+    await typeAndSearch(server, 'east end');
 
-    await drainTimers();
     expect(screen.getByText('East End')).toBeTruthy();
     expect(screen.queryByText(/^Add /)).toBeNull();
   });
 
   // A store with no address is its own label beside a branch of that name.
   it('offers the name when only a branch of that name is listed', async () => {
-    const branch: MockDataFor<typeof SearchStoresDocument> = {
-      stores: {
-        edges: [
-          { node: { id: 'store-0', name: 'Kroger', address: '7516 Meade St' } },
-        ],
-        totalCount: 1,
-      },
-    };
-    const field = renderField('inline', searchFor('Kroger', branch));
+    const server = api({
+      Kroger: [{ name: 'Kroger', address: '7516 Meade St' }],
+    });
+    const field = renderField('inline', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'Kroger');
-    await drainTimers();
-    fireEvent.press(screen.getByText('Add Kroger'));
+    await typeAndSearch(server, 'Kroger');
+    await addOffered(server, 'Kroger');
 
-    await expectAddedAndPicked('Kroger', field);
+    expectAddedAndPicked(server, 'Kroger', field);
   });
 
   it('tells branches apart by address, else by store number', async () => {
-    const branches: MockDataFor<typeof SearchStoresDocument> = {
-      stores: {
-        edges: [
-          {
-            node: {
-              id: 'store-0',
-              name: 'Giant Eagle',
-              address: '7516 Meade St',
-              storeNumber: '12',
-            },
-          },
-          {
-            node: {
-              id: 'store-1',
-              name: 'Giant Eagle',
-              address: null,
-              storeNumber: '1234',
-            },
-          },
-        ],
-        totalCount: 2,
-      },
-    };
-    renderField('inline', searchFor('Giant Eagle', branches));
+    const server = api({
+      'Giant Eagle': [
+        { name: 'Giant Eagle', address: '7516 Meade St', storeNumber: '12' },
+        { name: 'Giant Eagle', storeNumber: '1234' },
+      ],
+    });
+    renderField('inline', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'Giant Eagle');
+    await typeAndSearch(server, 'Giant Eagle');
 
-    await drainTimers();
     expect(screen.getByText('7516 Meade St')).toBeTruthy();
     expect(screen.getByText('Store #1234')).toBeTruthy();
   });
 
   it('asks for more letters only until two are typed', async () => {
-    renderField('modal', searchFor('Corner Shop', found()));
+    const server = api({ 'Corner Shop': [] });
+    renderField('modal', server);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'Corner Shop');
+    await typeAndSearch(server, 'Corner Shop');
 
-    await drainTimers();
     expect(screen.getByText('Add Corner Shop')).toBeTruthy();
     expect(
       screen.queryByText('Type at least 2 characters to search'),
@@ -237,32 +204,57 @@ describe('StoreAutocompleteField', () => {
   });
 
   it('offers nothing while the search for the typed name runs', async () => {
-    const running = searchFor('East End', found(), { held: true });
-    renderField('inline', searchFor('Ea', found('Eastgate')), running);
-    const input = screen.getByTestId('store-field');
+    const server = api({ Ea: [{ name: 'Eastgate' }] }, 'East End');
+    renderField('inline', server);
 
-    fireEvent.changeText(input, 'Ea');
-    await drainTimers();
+    await typeAndSearch(server, 'Ea');
     expect(screen.getByText('Eastgate')).toBeTruthy();
-    fireEvent.changeText(input, 'East End');
-    await drainTimers();
-    expect(running.fired).toHaveLength(1);
+    fireEvent.changeText(screen.getByTestId(FIELD), 'East End');
+    await server.requested(SearchStoresDocument, 2);
+    await server.receives(SearchStoresDocument, 2);
 
     // The held rows stay while the new search runs, with no offer under them.
     expect(screen.getByText('Eastgate')).toBeTruthy();
     expect(screen.queryByText(/^Add /)).toBeNull();
   });
 
+  // Its label is the household's row at once, so the next search finds it.
+  it('offline, offers a typed name, and lists it as held once added', async () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    // The create waits in the queue, unsent.
+    const server = new EdgeServer().answers(CreateStoreDocument, {
+      createStore: null,
+    });
+    const { onStoreSelected } = renderField('inline', server, [
+      anAccount({ id: 'user-1' }),
+      aHome({ id: 'home-1' }),
+    ]);
+    const picked = new Promise<void>(resolve => {
+      onStoreSelected.mockImplementation((_id: unknown, name: unknown) => {
+        if (name === 'East End') resolve();
+      });
+    });
+    const field = screen.getByTestId(FIELD);
+
+    fireEvent.changeText(field, 'East End');
+    fireEvent.press(screen.getByText('Add East End'));
+    await act(() => picked);
+    fireEvent.changeText(field, 'East');
+
+    expect(screen.getByText('East End')).toBeTruthy();
+    expect(server.requestsFor(SearchStoresDocument)).toEqual([]);
+  });
+
   it('opens the picker on the offer alone, and closes it on the add', async () => {
-    const field = renderField('modal', searchFor('East End', found()));
+    const server = api({ 'East End': [] });
+    const field = renderField('modal', server, []);
 
-    fireEvent.changeText(screen.getByTestId('store-field'), 'East End');
-    await drainTimers();
-    const offer = screen.getByText('Add East End');
-    expect(pickerVisible()).toBe(true);
-    fireEvent.press(offer);
+    expect(pickerShown()).toBe(false);
+    await typeAndSearch(server, 'East End');
+    expect(pickerShown()).toBe(true);
+    await addOffered(server, 'East End');
 
-    await expectAddedAndPicked('East End', field);
-    expect(pickerVisible()).toBe(false);
+    expectAddedAndPicked(server, 'East End', field);
+    expect(pickerShown()).toBe(false);
   });
 });

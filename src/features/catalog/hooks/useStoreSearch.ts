@@ -13,7 +13,7 @@ import {
   type FoundOption,
   type StoreOption,
 } from '#domain/stores';
-import { useAllHeldStores } from '#entities/store/heldStores';
+import { useAllHeldStores } from '#entities/store/storeData';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { useAutocompleteSearch } from './useAutocompleteSearch';
 import { useUsualStores } from './useUsualStores';

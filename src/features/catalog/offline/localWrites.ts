@@ -10,7 +10,16 @@ import type { ConflictRead } from '#apollo/pendingWrites/types';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import type { LocalStorageLocation } from '#entities/storageLocation/storageLocations';
-import { usualStoresOf, type StoreOwner } from '#entities/store/heldStores';
+import type { StoreChoice } from '#domain/stores';
+import type { NewStore } from '#entities/store/domain/store';
+import {
+  heldStore,
+  storeOwnerOf,
+  usualStoreIdOf,
+  usualStoresOf,
+  type HeldStore,
+  type StoreOwner,
+} from '#entities/store/heldStores';
 import {
   STORE_TABLE,
   USUAL_STORE_TABLE,
@@ -18,6 +27,8 @@ import {
   type StoreFields,
   type UsualStoreFields,
 } from '#entities/store/storeRows.generated';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
 import { StorageLocationForConflictDocument } from './storageLocationConflict.generated';
 import {
   defineRowWrite,
@@ -75,6 +86,31 @@ export type CreateStoreInputs = {
 };
 
 /**
+ * A store's create under `id`: a name alone, a label, is its owner's row,
+ * owned as the API owns it; a located store is shared, and no one's row.
+ */
+export const creatingStore = (
+  id: string,
+  store: NewStore,
+  userId: string | null,
+): CreateStoreInputs => {
+  if (store.address || store.storeNumber) return {};
+  const owner = storeOwnerOf(heldReplica(), store.homeId ?? null, userId);
+  return owner
+    ? {
+        label: {
+          id,
+          name: store.name,
+          address: null,
+          storeNumber: null,
+          chain: null,
+          ...owner,
+        },
+      }
+    : {};
+};
+
+/**
  * A typed store: a label shows at once under its minted id. Its answer lands
  * it, or names the store on file it merged into, and the minted row goes.
  */
@@ -93,12 +129,51 @@ export type UsualStoreInputs = {
   id: string;
 };
 
+/** A usual-store write's subject: `owner`'s usual store of `choice`. */
+export const usualStoreInputs = (
+  owner: StoreOwner,
+  choice: StoreChoice,
+): UsualStoreInputs => ({ owner, id: usualStoreIdOf(owner, choice) });
+
 export type AddUsualStoreInputs = UsualStoreInputs & {
   /** The row it adds, where the owner holds none for its target. */
   row: UsualStoreFields;
 };
 
 export type PinUsualStoreInputs = UsualStoreInputs & { pinned: boolean };
+
+/**
+ * A picked store's add: its row shows at once, naming its store as the device
+ * holds it, until the answer states it.
+ */
+export const addingUsualStore = (
+  inputs: UsualStoreInputs,
+  choice: StoreChoice,
+): AddUsualStoreInputs => {
+  const store: HeldStore | null = choice.store
+    ? heldStore(choice.store.id) ?? {
+        __typename: 'Store',
+        ...choice.store,
+        address: null,
+        storeNumber: null,
+        chain: null,
+      }
+    : null;
+  return {
+    ...inputs,
+    row: {
+      id: inputs.id,
+      ...inputs.owner,
+      addedVia: UsualStoreSource.Picked,
+      pinned: false,
+      lastUsedAt: new Date().toISOString(),
+      store,
+      chain: choice.chain
+        ? { __typename: 'StoreChain', ...choice.chain }
+        : store?.chain ?? null,
+    },
+  };
+};
 
 /** An owner's list holds at most this many; a full answer may leave some out. */
 const MAX_USUAL_STORES = 20;
