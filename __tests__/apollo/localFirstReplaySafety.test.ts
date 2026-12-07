@@ -70,7 +70,6 @@ const REPLAY_SAFETY_BASELINE: Record<
   UpdateDietaryProfile: 'absolute-update',
   UpdateFavoriteRecipe: 'absolute-update',
   UpdateNotificationPreferences: 'absolute-update',
-  UpdateUserPreferences: 'absolute-update',
   UpdateUserProfile: 'absolute-update',
   // A household's usual stores: each sets one row, named by the household and
   // an existing store or chain (`target`), to added, pinned or removed. The SDL
