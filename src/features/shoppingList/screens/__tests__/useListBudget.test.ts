@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -10,7 +11,6 @@ import {
   aShoppingList,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   CollaboratorRole,
@@ -102,16 +102,20 @@ it("offers its controls to the list's owner", () => {
 
 // The API gates the budget, store and tracking on EDIT, not on ownership.
 it("offers them to a home's member on a list another member made", () => {
-  const memberOfHome: Seed = {
-    land: () =>
-      holdHomes(
-        [{ id: 'home-1', name: 'Home', role: MembershipRole.Member }],
-        'user-2',
-      ),
-  };
   const { result } = onBudget(
-    { home: { id: 'home-1', name: 'Home' } },
-    { person: 'user-2', also: [memberOfHome] },
+    {
+      home: { id: 'home-1', name: 'Home' },
+      owner: { id: 'user-2', name: 'Alex' },
+    },
+    {
+      also: [
+        aHome({
+          id: 'home-1',
+          role: MembershipRole.Member,
+          members: [{ userId: 'user-2', name: 'Alex' }],
+        }),
+      ],
+    },
   );
 
   expect(result.current.canEdit).toBe(true);

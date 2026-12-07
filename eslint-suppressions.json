@@ -4618,7 +4618,7 @@
   },
   "src/features/shoppingList/screens/__tests__/ListSettings.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/PurchaseHistoryScreen.test.tsx": {
@@ -4670,11 +4670,6 @@
       "count": 2
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/__tests__/useListBudget.test.ts": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },

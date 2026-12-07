@@ -6,13 +6,13 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { aHome } from '#/test-utils/builders/home';
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   aShoppingList,
   type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
 import { memoryIntents } from '#/test-utils/memoryPlatform';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t, type TranslationKey } from '#i18n';
@@ -50,7 +50,7 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const USER_ID = 'u1';
+const USER_ID = 'user-1';
 const ME = { id: USER_ID, name: 'Sam' };
 const ALEX = { id: 'u2', name: 'Alex' };
 const FAMILY = { id: 'h1', name: 'Family' };
@@ -63,13 +63,11 @@ const WEEKLY: ShoppingListSeed = {
   owner: ME,
 };
 
-/** The homes the feed has read: Family, owned by another account. */
-const familyHeld: Seed = { land: () => holdHomes([FAMILY]) };
+/** Family, which the person owns. */
+const familyHeld = aHome(FAMILY);
 
 /** Family, where the person is a member in `role`. */
-const inFamilyAs = (role: MembershipRole): Seed => ({
-  land: () => holdHomes([{ ...FAMILY, role }], USER_ID),
-});
+const inFamilyAs = (role: MembershipRole) => aHome({ ...FAMILY, role });
 
 const aTemplate = (id: string, name: string) =>
   aShoppingList({ id, name, status: ListStatus.Template, templateName: name });
