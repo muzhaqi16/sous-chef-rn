@@ -4,10 +4,8 @@ import {
   STORAGE_LOCATION_TABLE,
 } from '#entities/home/homeRows.generated';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import {
-  readHeldLocations,
-  type HeldLocation,
-} from '#entities/storageLocation/heldLocations';
+import { readHeldLocations } from '#entities/storageLocation/heldLocations';
+import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { holdsKind, REACH_TABLE } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
@@ -33,7 +31,7 @@ export function useRowStorageLocations(
     open => holdsKind(open, HOME_KIND),
     false,
   );
-  const locations = useTableRead<HeldLocation[] | undefined>(
+  const locations = useTableRead<StorageLocation[] | undefined>(
     homeId && held ? store : null,
     [STORAGE_LOCATION_TABLE.name, PANTRY_ITEM_TABLE.name],
     `locations:${homeId ?? ''}`,

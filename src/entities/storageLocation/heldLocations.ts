@@ -6,20 +6,36 @@ import {
 import { pantryItemRows } from '#entities/pantryItem/pantryRows.generated';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
+import type { StorageLocation } from './domain/storageLocation';
 
-/** A home's location as the device holds it, with what the rows derive. */
-export type HeldLocation = StorageLocationRow & {
-  /** The stacks held in it, in any of the home's pantries. */
-  itemCount: number;
-  /** Its parent's name, as the parent's row holds it. */
-  parentName: string | null;
-};
+/** A location's row as the app reads it, with what the rows derive. */
+const toStorageLocation = (
+  row: StorageLocationRow,
+  itemCount: number,
+  parentName: string | null,
+): StorageLocation => ({
+  id: row.id,
+  homeId: row.homeId,
+  name: row.name,
+  type: row.type,
+  isDefault: row.isDefault,
+  temperature: row.temperature,
+  description: row.description,
+  color: row.color,
+  capacity: row.capacity,
+  capacityUnit: row.capacityUnit,
+  isClimateControlled: row.isClimateControlled,
+  sortOrder: row.sortOrder,
+  parentLocation: row.parentLocation && { id: row.parentLocation.id },
+  parentName,
+  itemCount,
+});
 
 /** A home's locations in their order, each counting the stacks held in it. */
 export function readHeldLocations(
   store: RowStore,
   homeId: string,
-): HeldLocation[] {
+): StorageLocation[] {
   const db = rowDb(store);
   const ofHome = eq(storageLocationRows.homeId, homeId);
   const locations = db
@@ -50,11 +66,13 @@ export function readHeldLocations(
       .all()
       .map(({ id, n }) => [id, n]),
   );
-  return locations.map(location => ({
-    ...location,
-    itemCount: counts.get(location.id) ?? 0,
-    parentName: location.parentLocation
-      ? names.get(location.parentLocation.id) ?? null
-      : null,
-  }));
+  return locations.map(location =>
+    toStorageLocation(
+      location,
+      counts.get(location.id) ?? 0,
+      location.parentLocation
+        ? names.get(location.parentLocation.id) ?? null
+        : null,
+    ),
+  );
 }

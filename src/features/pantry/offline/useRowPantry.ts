@@ -1,9 +1,7 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
-import {
-  readHeldLocations,
-  type HeldLocation,
-} from '#entities/storageLocation/heldLocations';
+import { readHeldLocations } from '#entities/storageLocation/heldLocations';
+import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import {
   isDueBy,
   pantryCountsOf,
@@ -33,7 +31,7 @@ import { useTableRead } from '#replica/useLiveRows';
 export type PantryRead = PantryRow & {
   stats: ReturnType<typeof pantryCountsOf>;
   items: PantryItem[];
-  storageLocations: HeldLocation[];
+  storageLocations: StorageLocation[];
 };
 
 /** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
@@ -210,7 +208,7 @@ export function useRowPantryCounts(
 }
 
 /** A pantry's storage locations, read once from the replica with no watcher. */
-export function heldPantryLocations(pantryId: string): HeldLocation[] {
+export function heldPantryLocations(pantryId: string): StorageLocation[] {
   const store = heldReplica();
   if (!store) return [];
   const held = rowDb(store)

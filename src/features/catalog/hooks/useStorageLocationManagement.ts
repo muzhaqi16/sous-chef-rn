@@ -1,20 +1,22 @@
 import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/app/useDataState';
-import type { HeldLocation } from '#entities/storageLocation/heldLocations';
+import type {
+  StorageLocation,
+  StorageLocationChanges,
+} from '#entities/storageLocation/domain/storageLocation';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';
-import type { UpdateStorageLocationInput } from '#graphql/generated/schemaTypes';
+import { useUpdateStorageLocation } from '#features/catalog/offline/storageLocationData';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useTranslation } from '#i18n';
 import {
   deleteStorageLocationWrite,
   markStorageLocationAsDefaultWrite,
-  updateStorageLocationWrite,
 } from '#features/catalog/offline/localWrites';
 
 /** Flat storage-location node, as the replica holds it. */
-type FlatStorageLocation = HeldLocation;
+type FlatStorageLocation = StorageLocation;
 
 /** Flat node augmented with the nested children built by {@link buildTreeFromFlatList}. */
 type StorageLocationTreeNode = FlatStorageLocation & {
@@ -84,7 +86,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   // true` once gone, `NotFoundError` only for a row that never existed).
 
   // Each write below settles its own failure and toasts it — no `onError`.
-  const update = useLocalWrite(updateStorageLocationWrite, {
+  const update = useUpdateStorageLocation({
     fallback: t('errors.codes.genericRetry'),
     present: 'toast',
     // Else the stale version stays held and every retry conflicts again.
@@ -110,12 +112,12 @@ export function useStorageLocationManagement(homeId: string | undefined) {
 
   const updateLocation = async (
     id: string,
-    input: Omit<UpdateStorageLocationInput, 'id'>,
+    changes: StorageLocationChanges,
   ) => {
-    // Input names ARE the StorageLocation field names except `parentLocationId`:
+    // Change names ARE the location's field names except `parentLocationId`:
     // the tree builder and delete guard read the nested `parentLocation`, so
     // writing the flat field alone moves nothing.
-    const { parentLocationId, ...directFields } = input;
+    const { parentLocationId, ...directFields } = changes;
     const nextParent =
       parentLocationId === undefined
         ? undefined
@@ -136,7 +138,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
     // for exactly this reason; ticking Default in the EDIT sheet has to as well,
     // or two rows read as default until the next fetch.
     const displaced =
-      input.isDefault === true
+      changes.isDefault === true
         ? locations.find(location => location.isDefault && location.id !== id)
         : undefined;
 
@@ -145,12 +147,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
       fields,
       displacedId: displaced?.id,
     };
-    // The lock: an edit that crossed another answers VERSION_CONFLICT.
-    const version = locations.find(location => location.id === id)?.version;
-    const settled = await update.send(
-      { input: { ...input, id, ...(version !== undefined && { version }) } },
-      inputs,
-    );
+    const settled = await update.updateLocation(id, changes, inputs);
     // Covers BOTH outcomes that keep the edit: the server confirmed it, or the
     // queue took it. The only consumer reads truthiness.
     return !settled.failure;
@@ -198,7 +195,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
     tree,
     state,
     creating,
-    updating: update.sending,
+    updating: update.updating,
 
     // Actions
     createLocation,

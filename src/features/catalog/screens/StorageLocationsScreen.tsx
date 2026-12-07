@@ -13,7 +13,7 @@ import {
   type StorageLocationInitialData,
 } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
-import type { HeldLocation } from '#entities/storageLocation/heldLocations';
+import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -28,7 +28,7 @@ type RouteParams = {
 };
 
 /** Flat storage-location node, as the replica holds it — the richest shape. */
-type FlatStorageLocationNode = HeldLocation;
+type FlatStorageLocationNode = StorageLocation;
 
 /**
  * What the render/edit/delete handlers take: flat rows and the derived tree
