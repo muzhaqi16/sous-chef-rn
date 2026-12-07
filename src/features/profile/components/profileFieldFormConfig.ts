@@ -4,7 +4,7 @@ import {
   nameRule,
   normalizeSmartPunctuation,
 } from '#utils/validation/common';
-import { ProfileVisibility } from '#graphql/generated/schemaTypes';
+import { PROFILE_VISIBILITIES } from '#entities/user/domain/account';
 import type { KeyUnder } from '#i18n';
 import { isOwnKey } from '#utils/isOwnKey';
 
@@ -86,10 +86,8 @@ const genderRule = string().oneOf(
   msg('invalidGender'),
 );
 
-// profile visibility rule — derived from the schema so a hand-typed member can
-// never drift out of the enum the server accepts.
 const profileVisibilityRule = string().oneOf(
-  Object.values(ProfileVisibility),
+  PROFILE_VISIBILITIES,
   msg('invalidVisibility'),
 );
 

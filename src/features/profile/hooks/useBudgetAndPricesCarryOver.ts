@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useAccountRow } from '#entities/user/accountRow';
+import { useAccount } from '#entities/user/accountData';
 import { useAppStore, useUser } from '#store/useAppStore';
 import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
 
@@ -10,7 +10,7 @@ import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
  */
 export function useBudgetAndPricesCarryOver(): void {
   const user = useUser();
-  const answer = useAccountRow(user?.id ?? null)?.settings?.budgetAndPrices;
+  const answer = useAccount().account?.settings?.budgetAndPrices;
   const deviceOn = useAppStore(state =>
     user ? state.userPreferences[user.id]?.budgetAndPrices === true : false,
   );

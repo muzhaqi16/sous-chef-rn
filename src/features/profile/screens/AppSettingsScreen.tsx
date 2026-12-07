@@ -10,7 +10,7 @@ import {
   useAppSettings,
   type AppSettings,
 } from '#features/profile/hooks/useAppSettings';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { UnitSystem } from '#entities/user/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { AppPressable } from '#components/atoms/AppPressable';
 import {
@@ -140,10 +140,10 @@ export const AppSettingsScreen: React.FC = () => {
   // `ModalPicker`, NOT `@react-native-picker/picker`: on Android its dropdown is
   // an Activity-themed DIALOG that follows the OS `uiMode`, not the app's theme
   // (so do `Alert.alert` and the date pickers).
-  const unitSystemOptions = [
-    { label: t('settings.unitMetric'), value: UnitSystem.Metric },
-    { label: t('settings.unitImperial'), value: UnitSystem.Imperial },
-    { label: t('settings.unitSystemDefault'), value: UnitSystem.System },
+  const unitSystemOptions: { label: string; value: UnitSystem }[] = [
+    { label: t('settings.unitMetric'), value: 'METRIC' },
+    { label: t('settings.unitImperial'), value: 'IMPERIAL' },
+    { label: t('settings.unitSystemDefault'), value: 'SYSTEM' },
   ];
   const selectedUnitLabel =
     unitSystemOptions.find(o => o.value === settings.preferredUnitSystem)

@@ -12,19 +12,20 @@ import {
 } from './settingsConfig';
 import { getValidationSchemaForField } from '#features/profile/components/profileFieldFormConfig';
 import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
-import { ProfileVisibility } from '#graphql/generated/schemaTypes';
+import {
+  PROFILE_VISIBILITIES,
+  type ProfileVisibility,
+} from '#entities/user/domain/account';
 import { extractDateString } from '#utils/dateUtils';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 
-const PROFILE_VISIBILITIES: ReadonlySet<string> = new Set(
-  Object.values(ProfileVisibility),
-);
+const VISIBILITIES: ReadonlySet<string> = new Set(PROFILE_VISIBILITIES);
 
 // The picker hands back a string; only a member the schema defines is sent.
 const isProfileVisibility = (value: string): value is ProfileVisibility =>
-  PROFILE_VISIBILITIES.has(value);
+  VISIBILITIES.has(value);
 
 export const PersonalInformationScreen: React.FC = () => {
   const { t } = useTranslation();
@@ -109,7 +110,7 @@ export const PersonalInformationScreen: React.FC = () => {
       case 'profileVisibility':
         return {
           // What the server creates a profile with.
-          value: profile?.profileVisibility ?? ProfileVisibility.Private,
+          value: profile?.profileVisibility ?? 'PRIVATE',
           onSave: v => {
             if (isProfileVisibility(v)) {
               void updateProfile({ profileVisibility: v });

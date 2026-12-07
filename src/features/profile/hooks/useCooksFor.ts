@@ -1,7 +1,6 @@
-import { useAccountRow } from '#entities/user/accountRow';
-import { useUser } from '#store/useAppStore';
+import { useAccount } from '#entities/user/accountData';
 
 /** How many people the user cooks for, from their profile; null when not answered. */
 export function useCooksFor(): number | null {
-  return useAccountRow(useUser()?.id ?? null)?.dietaryProfile?.cooksFor ?? null;
+  return useAccount().account?.dietaryProfile?.cooksFor ?? null;
 }

@@ -2760,17 +2760,7 @@
       "count": 2
     }
   },
-  "src/features/profile/components/profileFieldFormConfig.ts": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/__tests__/useAccountCurrencySync.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/profile/hooks/__tests__/useAppSettings.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
     }
@@ -2841,14 +2831,6 @@
   "src/features/profile/hooks/useAccountCurrencySync.ts": {
     "sous-chef/store-access": {
       "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/profile/hooks/useAppSettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
     }
   },
   "src/features/profile/hooks/useBrandLists.ts": {
@@ -2862,14 +2844,6 @@
   "src/features/profile/hooks/useBudgetAndPricesCarryOver.ts": {
     "sous-chef/store-access": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/profile/hooks/useCooksFor.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/profile/hooks/useCurrencyPreference.ts": {
@@ -2903,11 +2877,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/useProfileData.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/useReportContent.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2918,15 +2887,7 @@
       "count": 7
     }
   },
-  "src/features/profile/hooks/useUpdateProfile.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/profile/screens/AppSettingsScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 8
     }
@@ -2944,11 +2905,6 @@
   "src/features/profile/screens/ImageCropScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/profile/screens/PersonalInformationScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/profile/screens/ProfilePhotoUploadScreen.tsx": {
@@ -3026,11 +2982,6 @@
   },
   "src/features/profile/screens/__tests__/useMyReports.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/profile/screens/settingsConfig.ts": {
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },

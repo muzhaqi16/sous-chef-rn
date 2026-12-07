@@ -1,9 +1,9 @@
-import { useAccount } from '#hooks/settings/useAccount';
+import { useAccount } from '#entities/user/accountData';
 import { useUser } from '#store/useAppStore';
 
-/** The signed-in person's profile, from the account's row. */
+/** The signed-in person's profile, from the account's row, and their email. */
 export const useProfileData = () => {
-  const user = useUser();
+  const email = useUser()?.email ?? null;
   const { account, loading, refetch } = useAccount();
-  return { user, profile: account?.profile ?? null, loading, refetch };
+  return { email, profile: account?.profile ?? null, loading, refetch };
 };

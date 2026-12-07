@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAccountRow } from '#entities/user/accountRow';
+import { useAccount } from '#entities/user/accountData';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -13,7 +13,7 @@ import { useStore } from '#store';
  */
 export function useAccountCurrencySync(): void {
   const user = useUser();
-  const currency = useAccountRow(user?.id ?? null)?.settings?.preferredCurrency;
+  const currency = useAccount().account?.settings?.preferredCurrency;
   const table = useQuery(
     GetCurrenciesDocument,
     user?.id ? { fetchPolicy: 'cache-first' } : skipToken,

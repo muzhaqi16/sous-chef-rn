@@ -43,7 +43,7 @@ export const ProfileScreen = () => {
     goBack,
   } = useAppNavigation();
   const changesNotSaved = useChangesNotSaved().changes.length;
-  const { profile, user, loading } = useProfileData();
+  const { profile, email, loading } = useProfileData();
   const { sections, BiometricModal, logout } = useConfigurableSettings();
   const [moreOpen, setMoreOpen] = useState(false);
   const scrollY = useSharedValue(0);
@@ -109,7 +109,7 @@ export const ProfileScreen = () => {
       <ProfileHero
         avatarUrl={profile?.avatar}
         name={headerName}
-        subtitle={user?.email ?? ''}
+        subtitle={email ?? ''}
         onAvatarPress={handleAvatarPress}
         scrollY={scrollY}
       />

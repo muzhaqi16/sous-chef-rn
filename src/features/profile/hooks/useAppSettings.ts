@@ -1,18 +1,18 @@
 import { useMirroredSettings } from '#store/useAppStore';
-import { useAccount } from '#hooks/settings/useAccount';
-import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
-import { MIRRORED_SETTINGS, type SettingValues } from '#domain/serverSettings';
+import { useAccount } from '#entities/user/accountData';
+import type { AccountSettings } from '#entities/user/domain/account';
 import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
 import { useTranslation } from '#i18n';
+import { MIRRORED_SETTINGS } from '#domain/serverSettings';
 
-/** The screen's settings; language and the zone each have their own owner. */
-export type AppSettings = Omit<SettingValues, 'language' | 'timezone'>;
+/** The screen's settings; the currency has its own owner. */
+export type AppSettings = Omit<AccountSettings, 'preferredCurrency'>;
 
 /** What a user with no settings row reads: the server's defaults. */
 const DEFAULT_SETTINGS: AppSettings = {
-  theme: AppTheme.System,
+  theme: 'SYSTEM',
   compactMode: false,
-  preferredUnitSystem: UnitSystem.System,
+  preferredUnitSystem: 'SYSTEM',
   ...MIRRORED_SETTINGS,
 };
 
@@ -25,7 +25,10 @@ export const useAppSettings = () => {
   const mirrored = useMirroredSettings();
 
   // The account's row once held; before it, the store's mirror of it.
-  const current: AppSettings = settings ?? { ...DEFAULT_SETTINGS, ...mirrored };
+  const current: AppSettings = settings ?? {
+    ...DEFAULT_SETTINGS,
+    ...mirrored,
+  };
 
   /** Single-key convenience over {@link useUpdateSettings}. */
   const updateAppSetting = async <K extends keyof AppSettings>(
@@ -35,10 +38,10 @@ export const useAppSettings = () => {
 
   const resetToDefaults = async () => {
     const defaultSettings: Partial<AppSettings> = {
-      theme: AppTheme.System,
+      theme: 'SYSTEM',
       compactMode: false,
       showTutorials: true,
-      preferredUnitSystem: UnitSystem.System,
+      preferredUnitSystem: 'SYSTEM',
     };
 
     return updateSettings(defaultSettings, t('errors.resetSettingsFailed'));
