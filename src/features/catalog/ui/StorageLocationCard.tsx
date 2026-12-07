@@ -11,16 +11,17 @@ import { commonStyles } from '#styles/commonStyles';
 import { Badge } from '#components/atoms/Badge';
 import { Text } from '#components/atoms/Text';
 import { STORAGE_TYPE_LABEL_KEYS } from '#features/catalog/components/storageLocationFormConfig';
-import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** Key paths, not resolved strings — `t` is only available inside the
  *  component, and resolving at module load would freeze the language. */
 const TEMPERATURE_LABEL_KEYS: Record<StorageState, TranslationKey | null> = {
-  [StorageState.Refrigerated]: 'storageState.REFRIGERATED',
-  [StorageState.Frozen]: 'storageState.FROZEN',
-  [StorageState.Ambient]: 'storageState.AMBIENT',
-  [StorageState.None]: null,
+  REFRIGERATED: 'storageState.REFRIGERATED',
+  FROZEN: 'storageState.FROZEN',
+  AMBIENT: 'storageState.AMBIENT',
+  NONE: null,
 };
 
 /** The storage-location fields this card renders. */
@@ -69,7 +70,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
   // the raw `storageLocationForm.undefined` key.
   const typeKey =
     knownEntry(STORAGE_TYPE_LABEL_KEYS, location.type) ??
-    STORAGE_TYPE_LABEL_KEYS[StorageType.Custom];
+    STORAGE_TYPE_LABEL_KEYS.CUSTOM;
   const typeLabel = t(`storageLocationForm.${typeKey}`);
   const temperatureLabelKey = location.temperature
     ? TEMPERATURE_LABEL_KEYS[location.temperature]

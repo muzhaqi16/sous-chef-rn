@@ -3,32 +3,24 @@ import {
   StorageLocationForm,
   type StorageLocationFormValues,
 } from '#features/catalog/ui/StorageLocationForm';
-import type { StorageLocation } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { Sheet } from '#components/templates/Sheet';
 
-/**
- * The subset of {@link StorageLocation} fields the sheet actually reads to
- * populate the form. Narrower than the full schema type so callers (and
- * tests) don't have to build a full StorageLocation just to seed three
- * fields.
- */
-export type StorageLocationInitialData = Partial<
-  Pick<
-    StorageLocation,
-    | 'capacity'
-    | 'capacityUnit'
-    | 'color'
-    | 'description'
-    | 'isClimateControlled'
-    | 'isDefault'
-    | 'parentLocationId'
-    | 'temperature'
-  >
-> & {
-  id: string;
-  name: string;
-  type: StorageLocation['type'];
-};
+/** The location the sheet edits, as far as its form reads it. */
+export interface StorageLocationInitialData {
+  readonly id: string;
+  readonly name: string;
+  readonly type: StorageType;
+  readonly capacity?: number | null;
+  readonly capacityUnit?: string | null;
+  readonly color?: string | null;
+  readonly description?: string | null;
+  readonly isClimateControlled?: boolean;
+  readonly isDefault?: boolean;
+  readonly parentLocationId?: string | null;
+  readonly temperature?: StorageState | null;
+}
 
 interface StorageLocationSheetProps {
   visible: boolean;
@@ -38,7 +30,7 @@ interface StorageLocationSheetProps {
   availableLocations: Array<{
     id: string;
     name: string;
-    type: StorageLocation['type'];
+    type: StorageType;
   }>;
   isSubmitting?: boolean;
 }

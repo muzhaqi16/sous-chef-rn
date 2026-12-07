@@ -5,7 +5,7 @@ import { useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
-import { StorageType } from '#graphql/generated/schemaTypes';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -76,7 +76,7 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
   const create = handleSubmit(async ({ name }) => {
     const result = await executeCreateLocation(onCreateLocation, {
       name,
-      type: StorageType.Custom,
+      type: 'CUSTOM',
     });
     if (result.failed) {
       setError('name', { message: t('addStorageLocation.createFailed') });

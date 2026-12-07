@@ -341,14 +341,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/components/storageLocationFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/__tests__/useBrandAutocomplete.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -467,11 +459,6 @@
       "count": 2
     }
   },
-  "src/features/catalog/hooks/useStorageLocationAutocomplete.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/catalog/hooks/useStorageLocationManagement.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -568,14 +555,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/AddStorageLocationSheet/AddStorageLocationSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/GalleryHero.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -622,38 +601,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/StorageLocationCard.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/StorageLocationForm.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/StorageLocationIcon.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/StorageLocationSheet/StorageLocationSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/UnitEntryList/__tests__/UnitEntryList.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -693,11 +640,6 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/autocomplete/StorageLocationAutocompleteField.tsx": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -857,11 +799,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/AddToPantrySheet/StoragePage.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/pantry/components/modals/restockFormConfig.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -869,14 +806,6 @@
   },
   "src/features/pantry/components/useStockCheckEntry.ts": {
     "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/context/PantryModalsContext.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
