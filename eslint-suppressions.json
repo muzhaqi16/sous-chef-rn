@@ -1430,11 +1430,6 @@
       "count": 8
     }
   },
-  "src/features/profile/ui/HouseholdAlertLine.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/receipts/__tests__/helpers/receiptFixtures.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2430,14 +2425,6 @@
   "src/hooks/settings/__tests__/useUpdateSettings.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/hooks/settings/useAccount.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/hooks/settings/useFeatureHint.ts": {
