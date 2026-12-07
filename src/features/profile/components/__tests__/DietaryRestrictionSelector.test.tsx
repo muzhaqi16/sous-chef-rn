@@ -156,6 +156,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: Diet.Vegan,
         intolerance: null,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
       {
@@ -163,6 +164,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: Diet.GlutenFree,
         intolerance: null,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
     ];
@@ -188,6 +190,7 @@ describe('DietaryRestrictionSelector', () => {
             diet: Diet.Vegetarian,
             intolerance: null,
             healthGoal: null,
+            item: null,
             severity: RestrictionSeverity.Preference,
           },
         ]}
@@ -213,6 +216,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: null,
         intolerance: Intolerance.Dairy,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
     ];
@@ -232,6 +236,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: null,
         intolerance: Intolerance.Peanut,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Allergy,
       },
       {
@@ -239,6 +244,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: null,
         intolerance: Intolerance.Dairy,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Intolerance,
       },
     ];
@@ -259,6 +265,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: null,
         intolerance: null,
         healthGoal: HealthGoal.LowCarb,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
     ];
@@ -286,6 +293,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: Diet.Vegetarian,
         intolerance: null,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
     ];
@@ -306,6 +314,7 @@ describe('DietaryRestrictionSelector', () => {
         diet: Diet.Vegetarian,
         intolerance: null,
         healthGoal: null,
+        item: null,
         severity: RestrictionSeverity.Preference,
       },
     ];
@@ -330,11 +339,17 @@ describe('DietaryRestrictionSelector', () => {
         existingRestrictions={[
           {
             id: 'r-bacon',
+            diet: null,
+            intolerance: null,
+            healthGoal: null,
             item: { id: 'bacon', name: 'Bacon' },
             severity: RestrictionSeverity.Preference,
           },
           {
             id: 'r-shrimp',
+            diet: null,
+            intolerance: null,
+            healthGoal: null,
             item: { id: 'shrimp', name: 'Shrimp' },
             severity: RestrictionSeverity.Allergy,
           },

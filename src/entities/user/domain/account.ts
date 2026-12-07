@@ -35,6 +35,7 @@ export type ProfileChanges = Partial<AccountProfile>;
 
 /** How the app looks and reads for the person, on every device they use. */
 export interface AccountSettings {
+  readonly id: string;
   readonly theme: AppTheme;
   readonly compactMode: boolean;
   readonly showTutorials: boolean;
@@ -44,6 +45,8 @@ export interface AccountSettings {
   readonly budgetAndPrices: boolean | null;
   /** The ISO code money is kept and shown in. */
   readonly preferredCurrency: string;
+  /** The IANA zone the account is timed in; "UTC" until a device writes its own. */
+  readonly timezone: string;
 }
 
 /** What a person eats and plans for: daily goals and cooking limits. */

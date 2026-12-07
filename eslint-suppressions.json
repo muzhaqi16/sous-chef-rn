@@ -2525,14 +2525,6 @@
       "count": 1
     }
   },
-  "src/features/profile/components/DietaryRestrictionSelector.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
   "src/features/profile/components/MacroTargetsSheet/__tests__/MacroTargetsSheet.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -2649,22 +2641,6 @@
       "count": 1
     }
   },
-  "src/features/profile/hooks/useDietaryProfile.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
-  "src/features/profile/hooks/useHeldRestrictions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/hooks/useLanguagePreference.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -2688,11 +2664,6 @@
   "src/features/profile/screens/DeleteAccountScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
-    }
-  },
-  "src/features/profile/screens/DietaryProfileScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
     }
   },
   "src/features/profile/screens/ImageCropScreen.tsx": {
@@ -2788,24 +2759,8 @@
       "count": 3
     }
   },
-  "src/features/profile/ui/AvoidFoodSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/ui/HouseholdAlertLine.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/profile/ui/ReligiousDietPicker.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },

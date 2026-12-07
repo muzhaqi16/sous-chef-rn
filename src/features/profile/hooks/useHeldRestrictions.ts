@@ -1,12 +1,8 @@
 import { canAlert } from '#domain/dietary';
-import { useAccountHeld } from '#entities/user/accountRow';
-import type {
-  Diet,
-  Intolerance,
-  ReligiousDiet,
-} from '#graphql/generated/schemaTypes';
+import type { Diet, Intolerance } from '#domain/diet';
+import { useDietaryRestrictions } from '#entities/user/accountData';
+import type { ReligiousDiet } from '#entities/user/domain/account';
 import { useHomeDietaryNeedsRead } from '#features/home/hooks/useHomeDietaryNeedsRead';
-import { useOwnRestrictions } from '#features/profile/offline/useRowRestrictions';
 
 /**
  * A restriction that screens what is suggested: a diet, a religious diet (the
@@ -37,11 +33,10 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
   restrictions: HeldRestriction[];
   complete: boolean;
 } {
-  const own = useOwnRestrictions();
-  const ownHeld = useAccountHeld();
+  const own = useDietaryRestrictions();
   const shared = useHomeDietaryNeedsRead(homeId);
   const all: HeldRestriction[] = [
-    ...own,
+    ...own.restrictions,
     ...(shared.needs ?? []).flatMap(member =>
       // A home never lists a member's religious diet.
       member.restrictions.map(restriction => ({
@@ -65,6 +60,6 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
 
   return {
     restrictions: [...byKey.values()],
-    complete: ownHeld && (!homeId || shared.needs !== undefined),
+    complete: own.held && (!homeId || shared.needs !== undefined),
   };
 }

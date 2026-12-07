@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { SEVERITY_LABEL_KEYS } from '#domain/dietary';
-import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
+import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
 import { Text } from '#components/atoms/Text';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { Sheet } from '#components/templates/Sheet';
@@ -14,9 +14,9 @@ import { useOpening } from '#hooks/ui/useOpening';
 
 /** Mildest first: avoiding a food is the common case, so it leads. */
 const SEVERITIES: RestrictionSeverity[] = [
-  RestrictionSeverity.Preference,
-  RestrictionSeverity.Intolerance,
-  RestrictionSeverity.Allergy,
+  'PREFERENCE',
+  'INTOLERANCE',
+  'ALLERGY',
 ];
 
 interface AvoidFoodSheetProps {
@@ -43,9 +43,7 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   onPick,
 }) => {
   const { t } = useTranslation();
-  const [severity, setSeverity] = useState<RestrictionSeverity>(
-    RestrictionSeverity.Preference,
-  );
+  const [severity, setSeverity] = useState<RestrictionSeverity>('PREFERENCE');
   const [saving, setSaving] = useState(false);
 
   const handlePick = async (food: { id: string; name: string }) => {
