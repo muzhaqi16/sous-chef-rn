@@ -1,13 +1,11 @@
 import React from 'react';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { aPantry } from '#/test-utils/builders/pantry';
 import {
-  type MockDataFor,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { requirePlatform } from '#platform/install';
@@ -25,18 +23,14 @@ import { Sheet } from '#components/templates/Sheet';
 import { AddDetailsSheet } from '../AddDetailsSheet';
 
 type Props = React.ComponentProps<typeof AddDetailsSheet>;
-type SearchedUnit = NonNullable<
-  MockDataFor<typeof SearchUnitsDocument>['searchUnits']
->[number];
 
-const unit = (
-  id: string,
-  name: string,
-  symbol: string,
-  type: UnitType,
-): SearchedUnit => ({
-  ...asAbbreviation({ __typename: 'Unit', id, name, symbol, type }),
-  localizedNameForms: { __typename: 'PluralForms', one: name, other: name },
+const unit = (id: string, name: string, symbol: string, type: UnitType) => ({
+  id,
+  name,
+  symbol,
+  type,
+  localizedSymbolForms: { one: symbol, other: symbol },
+  localizedNameForms: { one: name, other: name },
 });
 
 /** What the unit search finds: cans and packs to count by, ounces to size them. */
@@ -62,17 +56,19 @@ const LOCATIONS = [
   location('loc-shelf', 'Garage shelf', StorageState.None),
 ];
 
-let log = operationLog();
+let server = new EdgeServer();
 
 const onClose = jest.fn();
 const onSuccess = jest.fn();
 
-function renderSheet(
-  over: Partial<Props> = {},
-  answers: ReturnType<typeof recordMock>[] = [],
-) {
+function renderSheet(over: Partial<Props> = {}) {
+  server.answersFrom(SearchUnitsDocument, ({ query }) => ({
+    searchUnits: SEARCHED.filter(
+      searched => typeof query === 'string' && searched.name.startsWith(query),
+    ),
+  }));
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
-  return renderWithApollo(
+  return renderOnDevice(
     <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
       <AddDetailsSheet
         pantryId="pantry-1"
@@ -82,21 +78,14 @@ function renderSheet(
         {...over}
       />
     </Sheet>,
-    {
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        recordMock(SearchUnitsDocument, {
-          dataFor: ({ query }) => ({
-            searchUnits: SEARCHED.filter(
-              searched =>
-                typeof query === 'string' && !!searched.name?.startsWith(query),
-            ),
-          }),
-        }).mock,
-      ],
-    },
+    { seed: [aPantry({ id: 'pantry-1' })], link: server.link },
   );
+}
+
+/** The add the server was sent, held unanswered. */
+async function sentAdd() {
+  await server.receives(CreatePantryItemDocument);
+  return server.requestsFor(CreatePantryItemDocument)[0];
 }
 
 const tab = (title: string) => screen.getByRole('tab', { name: title });
@@ -111,15 +100,16 @@ let searches = 0;
 async function pickUnit(fieldTestID: string, typed: string, name: string) {
   searches += 1;
   fireEvent.changeText(screen.getByTestId(fieldTestID), typed);
-  await log.requested(SearchUnitsDocument, searches);
-  await log.landed(SearchUnitsDocument, searches);
+  // Outside `act`: the debounced term sends its search once `act` lets go.
+  await server.requested(SearchUnitsDocument, searches);
+  await server.answered(SearchUnitsDocument, searches);
   // Through `userEvent`, whose act settles the validation the pick starts.
   await userEvent.setup().press(screen.getByText(name));
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
+  server = new EdgeServer().holds(CreatePantryItemDocument);
   searches = 0;
   useStore.setState({
     isOnline: true,
@@ -168,8 +158,7 @@ describe('the sheet', () => {
 describe('adding', () => {
   it('refuses an unnamed item on its field, from any page, and says so aloud', async () => {
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({}, [create]);
+    renderSheet();
     fireEvent.press(tab(t('addToPantry.pageStock')));
 
     await submit();
@@ -179,34 +168,30 @@ describe('adding', () => {
       tab(t('addToPantry.pageMain')).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(announce).toHaveBeenCalledWith(t('errors.itemNameRequired'));
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
     announce.mockRestore();
   });
 
   it('says it is adding while the item is created, and reports success once it lands', async () => {
-    const create = recordMock(CreatePantryItemDocument, {
-      held: true,
-      data: {
-        createPantryItem: {
-          __typename: 'CreatePantryItemPayload',
-          pantryItem: { id: 'stack-1' },
-        },
+    server.answers(CreatePantryItemDocument, {
+      createPantryItem: {
+        __typename: 'CreatePantryItemPayload',
+        pantryItem: { id: 'stack-1' },
       },
     });
-    renderSheet({ prefilledItemName: 'Olive Oil' }, [create]);
+    renderSheet({ prefilledItemName: 'Olive Oil' });
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
+    const sent = await sentAdd();
 
     expect(
       screen.getByTestId(pantryTestIDs.addDetailsSubmitButton),
     ).toBeDisabled();
-    expect(create.fired[0]).toMatchObject({
+    expect(sent).toMatchObject({
       input: { item: { inline: { name: 'Olive Oil' } } },
     });
 
-    create.release();
-    await log.landed(CreatePantryItemDocument);
+    await server.release(CreatePantryItemDocument);
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 });
@@ -350,8 +335,7 @@ describe('what one package holds', () => {
   });
 
   it('sends the size in the unit it was picked in', async () => {
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({ prefilledItemName: 'Tuna' }, [create]);
+    renderSheet({ prefilledItemName: 'Tuna' });
     await countInCans();
     fireEvent.changeText(
       screen.getByTestId(pantryTestIDs.addDetailsSizeInput),
@@ -360,16 +344,14 @@ describe('what one package holds', () => {
     await pickUnit(pantryTestIDs.addDetailsSizeUnitPicker, 'oun', 'ounce');
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
 
-    expect(create.fired[0]).toMatchObject({
+    expect(await sentAdd()).toMatchObject({
       input: { netWeight: { netWeight: 5, netWeightUnitId: 'oz' } },
     });
   });
 
   it('sends a count inside a count as portions of it', async () => {
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({ prefilledItemName: 'Soda' }, [create]);
+    renderSheet({ prefilledItemName: 'Soda' });
     fireEvent.press(tab(t('labels.details')));
     await pickUnit(pantryTestIDs.addDetailsUnitPicker, 'pa', 'pack');
     fireEvent.changeText(
@@ -379,9 +361,8 @@ describe('what one package holds', () => {
     await pickUnit(pantryTestIDs.addDetailsSizeUnitPicker, 'can', 'can');
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
 
-    expect(create.fired[0]).toMatchObject({
+    expect(await sentAdd()).toMatchObject({
       input: {
         measurementProfile: {
           portionUnitId: 'can',
@@ -400,8 +381,7 @@ describe('units typed, not picked', () => {
         { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
       ],
     });
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({ prefilledItemName: 'Soda' }, [create]);
+    renderSheet({ prefilledItemName: 'Soda' });
     fireEvent.press(tab(t('labels.details')));
     fireEvent.changeText(
       screen.getByTestId(pantryTestIDs.addDetailsUnitPicker),
@@ -418,9 +398,8 @@ describe('units typed, not picked', () => {
     );
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
 
-    expect(create.fired[0]).toMatchObject({
+    expect(await sentAdd()).toMatchObject({
       input: {
         amount: { measured: { unit: { id: 'pack' } } },
         measurementProfile: {
@@ -470,8 +449,7 @@ describe('where it is kept', () => {
   // Typing reached the form only after a pause, so a location saved straight
   // after typing it was dropped.
   it('keeps a location typed and saved at once', async () => {
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({ prefilledItemName: 'Oats' }, [create]);
+    renderSheet({ prefilledItemName: 'Oats' });
     fireEvent.press(tab(t('labels.storage')));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('addToPantry.storageLocationPlaceholder')),
@@ -479,16 +457,14 @@ describe('where it is kept', () => {
     );
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
 
-    expect(create.fired[0]).toMatchObject({
+    expect(await sentAdd()).toMatchObject({
       input: { storage: { location: { name: 'Attic' } } },
     });
   });
 
   it('sends a new location by its name, not the last one picked', async () => {
-    const create = recordMock(CreatePantryItemDocument, { held: true });
-    renderSheet({ prefilledItemName: 'Oats' }, [create]);
+    renderSheet({ prefilledItemName: 'Oats' });
     pickLocation('Chest', 'Chest freezer');
     fireEvent.changeText(
       screen.getByPlaceholderText(t('addToPantry.storageLocationPlaceholder')),
@@ -497,9 +473,8 @@ describe('where it is kept', () => {
     fireEvent.press(screen.getByText(t('labels.addNamed', { name: 'Attic' })));
 
     await submit();
-    await log.requested(CreatePantryItemDocument);
 
-    expect(create.fired[0]).toMatchObject({
+    expect(await sentAdd()).toMatchObject({
       input: { storage: { location: { name: 'Attic' } } },
     });
   });
