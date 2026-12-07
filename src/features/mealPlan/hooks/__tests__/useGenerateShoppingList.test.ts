@@ -1,5 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useShoppingListLines } from '#entities/shoppingList/shoppingListData';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -12,7 +11,14 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  answerReach,
+  answerScope,
+  reachRead,
+  reachReads,
+} from '#/test-utils/builders/feed';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
@@ -33,6 +39,9 @@ import { useGenerateShoppingList } from '../useGenerateShoppingList';
 const PLAN_ID = 'plan-1';
 const PLAN_NAME = 'Week One';
 const RECIPE_NAME = 'Sunday Stew';
+
+const PLAN_SCOPE = { kind: SyncScopeKind.MealPlan, id: PLAN_ID };
+const RECIPE_SCOPE = { kind: SyncScopeKind.Recipe, id: 'recipe-1' };
 
 /** A line of `recipe-1`, in pieces, naming its item unless stated. */
 const ingredient = (
@@ -116,14 +125,20 @@ function renderGenerate(
   {
     server = serving(),
     planId = PLAN_ID,
-  }: { server?: EdgeServer; planId?: string | null } = {},
+    feed = false,
+  }: {
+    server?: EdgeServer;
+    planId?: string | null;
+    /** The change feed runs, reading what the account reaches. */
+    feed?: boolean;
+  } = {},
 ) {
   const view = renderHookOnDevice(
     () => ({
       generate: useGenerateShoppingList(planId).generateShoppingList,
       picked: useShoppingListLines('list-9'),
     }),
-    { seed, link: server.link },
+    { seed, link: server.link, feed },
   );
   const generate = async (
     options: Parameters<
@@ -140,11 +155,7 @@ function renderGenerate(
   return { ...view, server, generate };
 }
 
-// Called through: the engine is not started here, so a catch-up reads nothing.
-let catchUp: jest.SpiedFunction<typeof feedEngine.catchUp>;
-
 beforeEach(() => {
-  catchUp = jest.spyOn(feedEngine, 'catchUp');
   useStore.setState({
     user: {
       id: 'user-1',
@@ -160,7 +171,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  catchUp.mockRestore();
   jest.clearAllMocks();
 });
 
@@ -183,10 +193,10 @@ describe('generating a shopping list from a meal plan', () => {
   describe('a planned recipe the feed has not read yet', () => {
     it('refuses offline without asking the feed, sending nothing', async () => {
       useStore.setState({ apiReachable: false });
-      const { generate, server } = renderGenerate([thePlan()]);
+      const { generate, server } = renderGenerate([thePlan()], { feed: true });
 
       expect(await generate()).toBeNull();
-      expect(catchUp).not.toHaveBeenCalled();
+      expect(reachReads(server)).toEqual([]);
       sendsNothing(server);
       expect(toastService.error).toHaveBeenCalledWith(
         t('generateShoppingList.recipesNotHeld'),
@@ -194,20 +204,26 @@ describe('generating a shopping list from a meal plan', () => {
     });
 
     it('catches the feed up once online, and builds from the recipe it brings', async () => {
-      catchUp.mockImplementation(() => seedDevice(stew(twoLines())));
-      const { generate } = renderGenerate([thePlan()]);
+      const server = serving();
+      answerScope(server, stew(twoLines()));
+      answerReach(server, [PLAN_SCOPE]);
+      const { generate } = renderGenerate([thePlan()], { server, feed: true });
+      await reachRead(server);
+      // The server took the plan: its recipe joins what the account reaches.
+      answerReach(server, [PLAN_SCOPE, RECIPE_SCOPE]);
 
       const response = await generate();
 
-      expect(catchUp).toHaveBeenCalledTimes(1);
+      expect(reachReads(server)).toHaveLength(2);
       expect(response).toMatchObject({ lineCount: 2 });
     });
 
     it('refuses online once the feed brings none of it, sending nothing', async () => {
-      const { generate, server } = renderGenerate([thePlan()]);
+      const { generate, server } = renderGenerate([thePlan()], { feed: true });
+      await reachRead(server);
 
       expect(await generate()).toBeNull();
-      expect(catchUp).toHaveBeenCalledTimes(1);
+      expect(reachReads(server)).toHaveLength(2);
       sendsNothing(server);
       expect(toastService.error).toHaveBeenCalledWith(
         t('generateShoppingList.recipesNotHeld'),
@@ -272,13 +288,14 @@ describe('generating a shopping list from a meal plan', () => {
   });
 
   it('adds nothing for a recipe the device removed, asking the feed for nothing', async () => {
-    const { generate, server } = renderGenerate([
-      thePlan(),
-      aRemovedRecipe('recipe-1'),
-    ]);
+    const { generate, server } = renderGenerate(
+      [thePlan(), aRemovedRecipe('recipe-1')],
+      { feed: true },
+    );
+    await reachRead(server);
 
     expect(await generate()).toBeNull();
-    expect(catchUp).not.toHaveBeenCalled();
+    expect(reachReads(server)).toHaveLength(1);
     sendsNothing(server);
     expect(toastService.info).toHaveBeenCalledWith(
       t('generateShoppingList.nothingToAdd'),
@@ -288,17 +305,21 @@ describe('generating a shopping list from a meal plan', () => {
   // Straight after an import a recipe's lines name no item; the server links
   // them on a background job, and the feed brings the links.
   it('builds from a held recipe as it stands, leaving out a line not linked yet', async () => {
-    const { generate } = renderGenerate([
-      thePlan(),
-      stew([
-        ingredient('ri-1', 'item-1', 3),
-        ingredient('ri-2', 'item-2', 1, { linked: false }),
-      ]),
-    ]);
+    const { generate, server } = renderGenerate(
+      [
+        thePlan(),
+        stew([
+          ingredient('ri-1', 'item-1', 3),
+          ingredient('ri-2', 'item-2', 1, { linked: false }),
+        ]),
+      ],
+      { feed: true },
+    );
+    await reachRead(server);
 
     const response = await generate();
 
-    expect(catchUp).not.toHaveBeenCalled();
+    expect(reachReads(server)).toHaveLength(1);
     expect(response).toMatchObject({ lineCount: 1 });
   });
 

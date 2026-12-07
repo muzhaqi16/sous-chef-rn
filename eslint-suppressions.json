@@ -447,11 +447,6 @@
       "count": 2
     }
   },
-  "src/features/mealPlan/hooks/__tests__/useGenerateShoppingList.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/offline/mealPlanRowFeed.ts": {
     "sous-chef/store-access": {
       "count": 3
@@ -540,11 +535,6 @@
   "src/features/pantry/screens/usePantryScreen.ts": {
     "sous-chef/store-access": {
       "count": 3
-    }
-  },
-  "src/features/profile/hooks/__tests__/useReachAnnouncements.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
     }
   },
   "src/features/profile/hooks/useAccountCurrencySync.ts": {
@@ -1051,7 +1041,7 @@
   },
   "src/features/today/screens/__tests__/useTodayOverview.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 2
+      "count": 1
     }
   },
   "src/hooks/apollo/useApolloErrorLogger.ts": {

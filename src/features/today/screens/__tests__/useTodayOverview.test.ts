@@ -29,10 +29,14 @@ import {
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
-import { reachRead, reachReads } from '#/test-utils/builders/feed';
-import { FeatureFlagName } from '#graphql/generated/schemaTypes';
+import {
+  answerReach,
+  reachChangedElsewhere,
+  reachRead,
+  reachReads,
+} from '#/test-utils/builders/feed';
+import { FeatureFlagName, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { heldReplicaWrites } from '#replica/heldReplica';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { useTodayOverview } from '../useTodayOverview';
@@ -406,14 +410,15 @@ describe('a home with no pantry', () => {
   });
 
   it('shows no counts once the pantry that had them is deleted', async () => {
-    const { result } = renderOverview();
+    const { result, server } = renderOverview({ feed: true });
     await shows(result, overview => overview.counts !== null);
 
-    act(() => {
-      heldReplicaWrites()?.applyServer({
-        removed: [{ table: 'pantry', id: 'p1' }],
-      });
-    });
+    answerReach(server, [
+      { kind: SyncScopeKind.Home, id: 'h1' },
+      { kind: SyncScopeKind.ShoppingList, id: 'l1' },
+      { kind: SyncScopeKind.MealPlan, id: 'mp1' },
+    ]);
+    await reachChangedElsewhere(server);
 
     await shows(result, overview => overview.counts === null);
     expect(result.current.overview.state).toBe('ready');
