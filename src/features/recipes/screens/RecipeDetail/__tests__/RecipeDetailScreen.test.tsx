@@ -7,30 +7,23 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
 import { anAccount } from '#/test-utils/builders/account';
-import { seedDevice } from '#/test-utils/builders/seed';
-import { operationLog } from '#/test-utils/operationLog';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  landRecipes,
-  landSaves,
-  recipeIngredientRead,
-  recipeRead,
-  recipeRow,
-  savedRow,
-} from '#/test-utils/fixtures/recipeFixtures';
-import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
+  aRecipe,
+  aRecipeAnswer,
+  theSaves,
+  type RecipeSeed,
+  type SaveSeed,
+} from '#/test-utils/builders/recipe';
 import {
-  holdListsInReplica,
-  landLists,
-  ownShoppingList,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import type { CatalogFetchStatus } from '#entities/recipe/domain/recipe';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
@@ -40,8 +33,6 @@ import {
   Diet,
   DietaryAlertState,
   ExternalSource,
-  ExternalSyncStatus,
-  RecipeStatus,
 } from '#graphql/generated/schemaTypes';
 import { hasTipFact } from '#store/tipAccessors';
 import { formatMonthDayYear } from '#utils/formatters/date';
@@ -51,10 +42,8 @@ import {
   ForkRecipeDocument,
   OpenCatalogRecipeDocument,
   GetRecipeDocument,
-  RecipeFiguresDocument,
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
-  GetRecipeReviewsDocument,
   UpdateFavoriteRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
@@ -62,13 +51,12 @@ import { SaveRecipeSheet } from '#features/recipes/components/modals/SaveRecipeS
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
-import { RecipeSubstitutesDocument } from '#features/recipes/hooks/useRecipeSubstitutes.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { isRecord } from '#utils/isRecord';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { kitTestIDs } from '#components/testIDs';
 import { RecipeDetail } from '../index';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The route is the boundary: the screen reads which recipe from it.
@@ -90,76 +78,81 @@ const mockNav = jest
 
 const ME = 'user-1';
 
-let log = operationLog();
+type RecipeAnswer = AnswerOf<typeof GetRecipeDocument>['recipe'];
+
+/** Ana's published lasagna for four, 45 minutes. */
+const LASAGNA: RecipeSeed = {
+  id: 'recipe-1',
+  name: 'Lasagna',
+  servings: 4,
+  totalTimeMinutes: 45,
+  status: 'PUBLISHED',
+};
+
+/** `seed` as the server answers it, with what the builder does not state. */
+const answerOf = (
+  seed: Partial<RecipeSeed>,
+  more: NonNullable<RecipeAnswer> = {},
+): RecipeAnswer => ({
+  ...aRecipeAnswer({ ...LASAGNA, ...seed }).recipe,
+  ...more,
+});
 
 interface Visit {
-  recipe?: ReturnType<typeof recipeRead> | null;
+  /** The recipe the server answers; Lasagna unless stated, null for none. */
+  recipe?: RecipeAnswer;
   /** The person's save of it on the device; none unless stated. */
-  saved?: Partial<SavedRecipeRow> | null;
-  /** The recipe cannot be read. */
+  saved?: Omit<SaveSeed, 'recipeId'> | null;
+  /** The recipe's reads fail. */
   readFails?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
-  /** Answers to the recipe's later reads; the first is answered once. */
-  rereads?: ReturnType<typeof recordMock>[];
   /** How the screen was reached; recipe-1 by its id unless stated. */
   params?: Record<string, unknown>;
   /** Whether to wait for the recipe's read. */
   awaitRead?: boolean;
+  /** What else the device holds. */
+  seed?: readonly Seed[];
+  /** Requests pass through the app's own links (`renderOnDevice`). */
+  realLinks?: boolean;
 }
 
-/** The detail screen opened on recipe-1, its reads answered. */
-async function openRecipe({
-  recipe = recipeRead(),
-  saved = null,
-  readFails = false,
-  answers = [],
-  rereads = [],
-  params = { recipeId: 'recipe-1' },
-  awaitRead = true,
-}: Visit = {}) {
+/** The detail screen opened on recipe-1, its read answered. */
+async function openRecipe(
+  {
+    recipe = answerOf({}),
+    saved = null,
+    readFails = false,
+    params = { recipeId: 'recipe-1' },
+    awaitRead = true,
+    seed = [],
+    realLinks = false,
+  }: Visit = {},
+  server = new EdgeServer(),
+) {
   mockRoute.params = params;
-  const cache = makeCache();
-  holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }], ME);
-  const read = readFails
-    ? recordMock(GetRecipeDocument, {
-        error: new Error('Network request failed'),
-        maxUsageCount: 1,
-      })
-    : recordMock(GetRecipeDocument, {
-        data: { recipe },
-        maxUsageCount: rereads.length > 0 ? 1 : 10,
-      });
-  landLists([ownShoppingList('list-1', 'Groceries')]);
-  landSaves(saved ? [savedRow({ id: 'saved-1', folder: null, ...saved })] : []);
-  const view = renderWithApollo(
-    <RecipeDetail route={{ params: mockRoute.params }} />,
-    {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        read.mock,
-        ...rereads.map(answer => answer.mock),
-        recordMock(GetRecipeReviewsDocument, { held: true }).mock,
-        recordMock(RecipeFiguresDocument, { held: true }).mock,
-        recordMock(RecipeDietaryAlertsDocument, { held: true }).mock,
-        recordMock(RecipeSubstitutesDocument, { held: true }).mock,
-        recordMock(RecipeMissingIngredientsDocument, { held: true }).mock,
-        recordMock(MyFeatureFlagsDocument, {
-          data: { me: { id: 'user-1', featureFlags: [] } },
-        }).mock,
-      ],
-    },
-  );
-  if (awaitRead) await log.landed(GetRecipeDocument);
-  return { ...view, cache, read };
+  if (readFails) {
+    server.fails(GetRecipeDocument, new Error('Network request failed'));
+  }
+  server
+    .answers(GetRecipeDocument, { recipe })
+    .answers(MyFeatureFlagsDocument, { me: { id: ME, featureFlags: [] } });
+  renderOnDevice(<RecipeDetail route={{ params: mockRoute.params }} />, {
+    seed: [
+      aHome({ id: 'h1', pantries: ['p1'] }),
+      aShoppingList({ id: 'list-1', name: 'Groceries' }),
+      theSaves(
+        ...(saved ? [{ recipeId: 'recipe-1', folder: null, ...saved }] : []),
+      ),
+      ...seed,
+    ],
+    link: server.link,
+    realLinks,
+  });
+  if (awaitRead) await server.answered(GetRecipeDocument);
+  return server;
 }
-
-holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   // A fresh session: no catalog recipe was opened on this device before.
   resetSessionScopedStores();
   useStore.setState({
@@ -169,9 +162,7 @@ beforeEach(() => {
       emailVerified: true,
       onBoarded: true,
     },
-    selectedHomeId: 'h1',
     selectedPantryId: 'p1',
-    isHomeSelectionReady: true,
     isOnline: true,
     apiReachable: true,
   });
@@ -184,8 +175,10 @@ async function pressHeaderAction(testID: string) {
     await userEvent.setup().press(shown);
     return;
   }
+  // An overflowed action runs once the menu has closed.
   fireEvent.press(screen.getByTestId(kitTestIDs.headerMoreButton));
   fireEvent.press(screen.getByTestId(testID));
+  await act(() => Promise.resolve());
 }
 
 /** Whether the header offers an action, shown or in its "more" menu. */
@@ -204,20 +197,22 @@ function pull() {
   });
 }
 
-const MINE: ReturnType<typeof recipeRead>['createdBy'] = {
-  __typename: 'User',
-  id: ME,
-  displayName: 'Sam',
-  profile: null,
-};
-
 describe('a recipe', () => {
-  it('shows its title, servings, time and diets', async () => {
+  it("shows its title, servings, time, diets and its provider's notice", async () => {
     await openRecipe({
-      recipe: recipeRead({
-        diets: [Diet.Vegetarian],
-        description: 'A classic.',
-      }),
+      recipe: answerOf(
+        { diets: [Diet.Vegetarian], description: 'A classic.' },
+        {
+          dataAttributions: [
+            {
+              source: ExternalSource.Spoonacular,
+              notice: 'Recipe data by Spoonacular',
+              licenseUrl: null,
+              sourceUrl: null,
+            },
+          ],
+        },
+      ),
     });
 
     expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
@@ -227,6 +222,7 @@ describe('a recipe', () => {
     expect(screen.getByText(t('labels.min', { count: 45 }))).toBeTruthy();
     expect(screen.getByText(t('labels.vegetarian'))).toBeTruthy();
     expect(screen.getByText('A classic.')).toBeTruthy();
+    expect(screen.getByText('Recipe data by Spoonacular')).toBeTruthy();
   });
 
   it("shows its row's name offline when the device does not hold it", async () => {
@@ -242,29 +238,11 @@ describe('a recipe', () => {
   });
 
   it('names no time when it takes none', async () => {
-    await openRecipe({ recipe: recipeRead({ totalTimeMinutes: 0 }) });
+    await openRecipe({ recipe: answerOf({ totalTimeMinutes: 0 }) });
 
     expect(
       screen.queryByText(t('labels.min', { count: 0 })),
     ).not.toBeOnTheScreen();
-  });
-
-  it("shows its provider's notice", async () => {
-    await openRecipe({
-      recipe: recipeRead({
-        dataAttributions: [
-          {
-            __typename: 'DataAttribution',
-            source: ExternalSource.Spoonacular,
-            notice: 'Recipe data by Spoonacular',
-            licenseUrl: null,
-            sourceUrl: null,
-          },
-        ],
-      }),
-    });
-
-    expect(screen.getByText('Recipe data by Spoonacular')).toBeTruthy();
   });
 
   it('says a recipe with no record is not found', async () => {
@@ -281,7 +259,10 @@ describe('a recipe', () => {
 });
 
 describe('cooking it', () => {
-  const saved = (cookedCount: number, lastCookedAt: string | null): Visit => ({
+  const saved = (
+    cookedCount: number,
+    lastCookedAt: string | null,
+  ): Pick<Visit, 'saved'> => ({
     saved: {
       folder: 'Weeknights',
       tags: ['quick'],
@@ -292,15 +273,19 @@ describe('cooking it', () => {
     },
   });
 
-  it('offers to mark a recipe never cooked', async () => {
+  it('offers to mark a recipe never cooked, with no saved details', async () => {
     await openRecipe();
 
     expect(screen.getByText(t('recipes.markCooked'))).toBeTruthy();
+    expect(screen.queryByText(t('recipes.none'))).not.toBeOnTheScreen();
   });
 
-  it('says how often it was cooked, and when last', async () => {
+  it("shows a saved recipe's folder, tags and notes, how often it was cooked, and when last", async () => {
     await openRecipe(saved(3, '2026-10-05T12:00:00.000Z'));
 
+    expect(screen.getByText('Weeknights')).toBeTruthy();
+    expect(screen.getAllByText('quick').length).toBeGreaterThan(0);
+    expect(screen.getByText('double cheese')).toBeTruthy();
     expect(
       screen.getByText(
         t('recipes.cookedSummary', {
@@ -321,123 +306,113 @@ describe('cooking it', () => {
 
   // The dialog is opened through the cook control before its confirm is pressed.
   it('is marked cooked from its dialog, for who the person cooks for', async () => {
-    const cooked = recordMock(MarkRecipeAsCookedDocument, { held: true });
     // The review it asks for finds nothing to draw, so the cook goes ahead.
-    const review = recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: { matchRecipeIngredientsToPantry: [] },
-    });
-    seedDevice(anAccount({ dietaryProfile: { id: 'profile-1', cooksFor: 2 } }));
-    await openRecipe({ answers: [cooked, review] });
+    const server = new EdgeServer().answers(
+      MatchRecipeIngredientsToPantryDocument,
+      { matchRecipeIngredientsToPantry: [] },
+    );
+    await openRecipe(
+      {
+        seed: [anAccount({ dietaryProfile: { id: 'profile-1', cooksFor: 2 } })],
+      },
+      server,
+    );
     const user = userEvent.setup();
 
     await user.press(screen.getByText(t('recipes.markCooked')));
     // The cook sheet is presented with its form.
     expect(screen.UNSAFE_getByType(MarkCookedModal).props.visible).toBe(true);
     await user.press(screen.getByTestId(recipesTestIDs.cookConfirm));
-    await log.requested(MarkRecipeAsCookedDocument);
+    await server.requested(MarkRecipeAsCookedDocument);
 
-    expect(review.fired[0]).toMatchObject({ servings: 2 });
-    expect(cooked.fired[0]).toMatchObject({
+    expect(
+      server.requestsFor(MatchRecipeIngredientsToPantryDocument)[0],
+    ).toMatchObject({ servings: 2 });
+    expect(server.requestsFor(MarkRecipeAsCookedDocument)[0]).toMatchObject({
       input: { recipeId: 'recipe-1', servings: 2 },
     });
   });
 
   it('clears its rating when its own star is pressed again', async () => {
-    const rated = recordMock(UpdateFavoriteRecipeDocument, { held: true });
-    await openRecipe({ ...saved(0, null), answers: [rated] });
+    const server = await openRecipe(saved(0, null));
     const [fourth] = screen.getAllByLabelText(
       t('a11y.rateStars', { count: 4 }),
     );
     if (!fourth) throw new Error('no fourth star');
 
     await userEvent.setup().press(fourth);
-    await log.requested(UpdateFavoriteRecipeDocument);
+    await server.requested(UpdateFavoriteRecipeDocument);
 
-    expect(rated.fired[0]).toMatchObject({
+    expect(server.requestsFor(UpdateFavoriteRecipeDocument)[0]).toMatchObject({
       input: { recipeId: 'recipe-1', personalRating: null },
     });
-  });
-
-  it("shows a saved recipe's folder, tags and notes", async () => {
-    await openRecipe(saved(0, null));
-
-    expect(screen.getByText('Weeknights')).toBeTruthy();
-    expect(screen.getAllByText('quick').length).toBeGreaterThan(0);
-    expect(screen.getByText('double cheese')).toBeTruthy();
-  });
-
-  it('shows no saved details for a recipe not saved', async () => {
-    await openRecipe();
-
-    expect(screen.queryByText(t('recipes.none'))).not.toBeOnTheScreen();
   });
 });
 
 describe("one's own recipe", () => {
   it('is edited and published from its header, and never forked or reported', async () => {
-    const published = recordMock(UpdateRecipeDocument, { held: true });
-    await openRecipe({
-      recipe: recipeRead({ createdBy: MINE, status: RecipeStatus.Draft }),
-      answers: [published],
+    const server = await openRecipe({
+      recipe: answerOf(
+        { status: 'DRAFT' },
+        { createdBy: { id: ME, displayName: 'Sam', profile: null } },
+      ),
     });
 
     await pressHeaderAction(recipesTestIDs.editButton);
     expect(mockNav.toRecipeEdit).toHaveBeenCalledWith({ recipeId: 'recipe-1' });
     await pressHeaderAction(recipesTestIDs.publishButton);
-    await log.requested(UpdateRecipeDocument);
+    await server.requested(UpdateRecipeDocument);
 
-    expect(published.fired[0]).toMatchObject({
-      input: { status: RecipeStatus.Published },
+    expect(server.requestsFor(UpdateRecipeDocument)[0]).toMatchObject({
+      input: { status: 'PUBLISHED' },
     });
     expect(headerOffers(recipesTestIDs.forkButton)).toBe(false);
     expect(headerOffers(recipesTestIDs.reportButton)).toBe(false);
   });
 });
 
+/** The `input` a request sent. */
+const inputOf = (variables: Record<string, unknown>) => {
+  const input: unknown = variables.input;
+  return isRecord(input) ? input : {};
+};
+
 describe("someone else's recipe", () => {
-  it('is forked into a recipe of ones own, which opens', async () => {
-    const forked = recordMock(ForkRecipeDocument, {
-      dataFor: (variables): MockDataFor<typeof ForkRecipeDocument> => ({
+  it('is forked into a recipe of ones own, which opens, and can be reported', async () => {
+    const server = new EdgeServer().answersFrom(
+      ForkRecipeDocument,
+      variables => ({
         forkRecipe: {
           __typename: 'ForkRecipePayload',
-          recipe: {
-            __typename: 'Recipe',
-            id: String(inputOf(variables).newRecipeId),
-          },
+          recipe: { id: String(inputOf(variables).newRecipeId) },
         },
       }),
-    });
-    await openRecipe({ answers: [forked] });
+    );
+    await openRecipe({}, server);
 
     await pressHeaderAction(recipesTestIDs.forkButton);
-    await log.landed(ForkRecipeDocument);
+    await server.answered(ForkRecipeDocument);
 
     // The fork mints its id, so the copy opens before the server answers.
-    const [sent] = forked.fired;
+    const [sent] = server.requestsFor(ForkRecipeDocument);
     expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
       recipeId: sent && inputOf(sent).newRecipeId,
     });
     expect(headerOffers(recipesTestIDs.editButton)).toBe(false);
-  });
-
-  it('can be reported', async () => {
-    await openRecipe();
-
     expect(headerOffers(recipesTestIDs.reportButton)).toBe(true);
   });
 });
 
 describe('saving it', () => {
   it('saves to Favorites from the heart, once while that save is out', async () => {
-    const saved = recordMock(AddRecipeToFavoritesDocument, { held: true });
-    await openRecipe({ answers: [saved] });
+    const server = await openRecipe();
     const heart = screen.getByLabelText(t('recipes.favoriteA11y'));
 
     fireEvent.press(heart);
-    await log.requested(AddRecipeToFavoritesDocument);
+    await server.requested(AddRecipeToFavoritesDocument);
     fireEvent.press(heart);
 
-    expect(saved.fired).toEqual([
+    expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([
       {
         input: expect.objectContaining({
           recipeId: 'recipe-1',
@@ -449,12 +424,18 @@ describe('saving it', () => {
 
   it('shows it saved at once offline, from the device', async () => {
     useStore.setState({ apiReachable: false });
-    landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna' })]);
-    // No payload and no error: the offline queue took the save.
-    const queued = recordMock(AddRecipeToFavoritesDocument, {
-      data: { addRecipeToFavorites: null },
-    });
-    await openRecipe({ answers: [queued], awaitRead: false });
+    const server = new EdgeServer().fails(
+      AddRecipeToFavoritesDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    await openRecipe(
+      {
+        seed: [anAccount(), aRecipe({ id: 'recipe-1', name: 'Lasagna' })],
+        awaitRead: false,
+        realLinks: true,
+      },
+      server,
+    );
 
     fireEvent.press(screen.getByLabelText(t('recipes.favoriteA11y')));
     await act(() => Promise.resolve());
@@ -478,27 +459,26 @@ describe('saving it', () => {
   });
 
   it('manages a favorite from its heart rather than saving it again', async () => {
-    const saved = recordMock(AddRecipeToFavoritesDocument, { held: true });
-    await openRecipe({ saved: { folder: 'Favorites' }, answers: [saved] });
+    const server = await openRecipe({ saved: { folder: 'Favorites' } });
 
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('recipes.unfavoriteA11y')));
 
-    expect(saved.fired).toEqual([]);
+    expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
   });
 });
 
 describe('a recipe it cannot read', () => {
   it('says so, offering a retry that reads it again', async () => {
-    await openRecipe({
-      readFails: true,
-      rereads: [recordMock(GetRecipeDocument, { held: true })],
-    });
+    const server = await openRecipe({ readFails: true });
+    const failed = server.requestsFor(GetRecipeDocument).length;
+    server.recovers(GetRecipeDocument);
 
     await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
+    await server.answered(GetRecipeDocument, failed + 1);
 
-    await expect(log.requested(GetRecipeDocument, 2)).resolves.toBeUndefined();
+    expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
   });
 
   it('says offline that it needs the connection', async () => {
@@ -509,12 +489,11 @@ describe('a recipe it cannot read', () => {
   });
 
   it('keeps one on screen while it is read again', async () => {
-    await openRecipe({
-      rereads: [recordMock(GetRecipeDocument, { held: true })],
-    });
+    const server = await openRecipe();
+    server.holds(GetRecipeDocument);
 
     pull();
-    await log.requested(GetRecipeDocument, 2);
+    await server.receives(GetRecipeDocument, 2);
 
     expect(screen.getAllByText('Lasagna').length).toBeGreaterThan(0);
   });
@@ -523,7 +502,7 @@ describe('a recipe it cannot read', () => {
 describe('its source', () => {
   it('says so when its link cannot be opened', async () => {
     await openRecipe({
-      recipe: recipeRead({ source: 'Grandma', sourceUrl: 'notaurl' }),
+      recipe: answerOf({ source: 'Grandma' }, { sourceUrl: 'notaurl' }),
     });
 
     expect(
@@ -540,11 +519,27 @@ describe('its source', () => {
   });
 });
 
-describe('its ingredients', () => {
-  const GARLIC = recipeIngredientRead('ing-1', 'Garlic');
-  const ONION = recipeIngredientRead('ing-2', 'Onion');
-  const WITH_BOTH = recipeRead({ ingredients: [GARLIC, ONION] });
+/** The ingredients the pantry lacks, as the API answers. */
+const missingAnswer = (
+  ids: string[],
+): AnswerOf<typeof RecipeMissingIngredientsDocument> => ({
+  recipe: {
+    id: 'recipe-1',
+    missingIngredientsConnection: {
+      edges: ids.map(id => ({ node: { id } })),
+    },
+  },
+});
 
+describe('its ingredients', () => {
+  const WITH_BOTH = answerOf({
+    lines: [
+      { id: 'ing-1', name: 'Garlic' },
+      { id: 'ing-2', name: 'Onion' },
+    ],
+  });
+
+  /** The lines a request adds, by id. */
   const lineIdsOf = (variables: Record<string, unknown>) => {
     const items: unknown = inputOf(variables).items;
     return Array.isArray(items)
@@ -553,36 +548,32 @@ describe('its ingredients', () => {
         )
       : [];
   };
-  const listedAnswer = () =>
-    recordMock(AddItemToShoppingListDocument, {
-      dataFor: (
-        variables,
-      ): MockDataFor<typeof AddItemToShoppingListDocument> => ({
-        addItemsToShoppingList: {
-          __typename: 'AddItemsToShoppingListPayload',
-          results: lineIdsOf(variables).map(id => ({
-            __typename: 'AddShoppingListItemOutcome',
-            success: true,
-            item: { __typename: 'ShoppingListItem', id },
-          })),
-        },
-      }),
-    });
 
   beforeEach(() => {
     useStore.setState({ selectedShoppingListId: 'list-1' });
   });
 
   it('adds one to the list on a tap, then says it is on the list', async () => {
-    const added = listedAnswer();
-    await openRecipe({ recipe: WITH_BOTH, answers: [added] });
+    const server = new EdgeServer().answersFrom(
+      AddItemToShoppingListDocument,
+      variables => ({
+        addItemsToShoppingList: {
+          __typename: 'AddItemsToShoppingListPayload',
+          results: lineIdsOf(variables).map(id => ({
+            success: true,
+            item: { id },
+          })),
+        },
+      }),
+    );
+    await openRecipe({ recipe: WITH_BOTH }, server);
 
     await userEvent
       .setup()
       .press(screen.getByTestId(recipesTestIDs.ingredientTile(0)));
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(added.fired).toHaveLength(1);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toHaveLength(1);
     expect(
       screen.getByTestId(recipesTestIDs.ingredientTile(0)).props
         .accessibilityLabel,
@@ -590,49 +581,29 @@ describe('its ingredients', () => {
   });
 
   it('opens what a flagged one means for the household instead of adding it', async () => {
-    const added = recordMock(AddItemToShoppingListDocument, {
-      held: true,
-    });
-    await openRecipe({
-      recipe: WITH_BOTH,
-      answers: [
-        added,
-        recordMock(RecipeDietaryAlertsDocument, {
-          data: {
-            recipe: {
-              __typename: 'Recipe',
-              version: 1,
-              id: 'recipe-1',
-              ingredientsConnection: {
-                __typename: 'RecipeIngredientConnection',
-                edges: [
-                  {
-                    __typename: 'RecipeIngredientEdge',
-                    node: {
-                      __typename: 'RecipeIngredient',
-                      id: 'ing-1',
-                      dietaryAlerts: [
-                        {
-                          __typename: 'DietaryAlert',
-                          state: DietaryAlertState.Contains,
-                        },
-                      ],
-                    },
-                  },
-                ],
+    const server = new EdgeServer().answers(RecipeDietaryAlertsDocument, {
+      recipe: {
+        id: 'recipe-1',
+        ingredientsConnection: {
+          edges: [
+            {
+              node: {
+                id: 'ing-1',
+                dietaryAlerts: [{ state: DietaryAlertState.Contains }],
               },
             },
-          },
-        }),
-      ],
+          ],
+        },
+      },
     });
-    await log.landed(RecipeDietaryAlertsDocument);
+    await openRecipe({ recipe: WITH_BOTH }, server);
+    await server.answered(RecipeDietaryAlertsDocument);
 
     await userEvent
       .setup()
       .press(screen.getByTestId(recipesTestIDs.ingredientTile(0)));
 
-    expect(added.fired).toEqual([]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
 
   it.each([
@@ -643,21 +614,23 @@ describe('its ingredients', () => {
     ],
     ['all of them when it lacks all', ['ing-1', 'ing-2'], t('recipes.addAll')],
   ])('offers to add %s', async (_, lacked, offered) => {
-    await openRecipe({
-      recipe: WITH_BOTH,
-      answers: [missing(lacked)],
-    });
-    await log.landed(RecipeMissingIngredientsDocument);
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missingAnswer(lacked),
+    );
+    await openRecipe({ recipe: WITH_BOTH }, server);
+    await server.answered(RecipeMissingIngredientsDocument);
 
     expect(screen.getByText(offered)).toBeTruthy();
   });
 
   it('names a new list after the recipe', async () => {
-    await openRecipe({
-      recipe: WITH_BOTH,
-      answers: [missing(['ing-1', 'ing-2'])],
-    });
-    await log.landed(RecipeMissingIngredientsDocument);
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missingAnswer(['ing-1', 'ing-2']),
+    );
+    await openRecipe({ recipe: WITH_BOTH }, server);
+    await server.answered(RecipeMissingIngredientsDocument);
     const user = userEvent.setup();
 
     await user.press(screen.getByText(t('recipes.addAll')));
@@ -671,37 +644,18 @@ describe('its ingredients', () => {
   });
 
   it('offers no add when the pantry holds them all', async () => {
-    await openRecipe({ recipe: WITH_BOTH, answers: [missing([])] });
-    await log.landed(RecipeMissingIngredientsDocument);
+    const server = new EdgeServer().answers(
+      RecipeMissingIngredientsDocument,
+      missingAnswer([]),
+    );
+    await openRecipe({ recipe: WITH_BOTH }, server);
+    await server.answered(RecipeMissingIngredientsDocument);
 
     expect(screen.queryByText(t('recipes.addAll'))).not.toBeOnTheScreen();
     expect(
       screen.queryByText(t('recipes.addMissing', { count: 0 })),
     ).not.toBeOnTheScreen();
   });
-});
-
-/** The ingredients the pantry lacks, as the API answers. */
-const missing = (ids: string[]) =>
-  recordMock(RecipeMissingIngredientsDocument, {
-    data: missingAnswer(ids),
-  });
-
-const missingAnswer = (
-  ids: string[],
-): MockDataFor<typeof RecipeMissingIngredientsDocument> => ({
-  recipe: {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'recipe-1',
-    missingIngredientsConnection: {
-      __typename: 'RecipeIngredientConnection',
-      edges: ids.map(id => ({
-        __typename: 'RecipeIngredientEdge',
-        node: { __typename: 'RecipeIngredient', id },
-      })),
-    },
-  },
 });
 
 describe('a catalog recipe', () => {
@@ -711,55 +665,36 @@ describe('a catalog recipe', () => {
     name: 'Pho',
     imageUrl: null,
   };
-  const opened = (
-    recipe: ReturnType<typeof recipeRead>,
-    options: { held?: boolean; maxUsageCount?: number } = {},
-  ) =>
-    recordMock(OpenCatalogRecipeDocument, {
-      ...options,
-      data: {
-        upsertExternalRecipe: {
-          __typename: 'UpsertExternalRecipePayload',
-          recipe,
-          created: true,
-        },
+  /** Pho as the API holds it once opened: no one in the app wrote it. */
+  const pho = (catalog: CatalogFetchStatus = 'SYNCED') =>
+    answerOf({ id: 'recipe-9', name: 'Pho', catalog }, { createdBy: null });
+  /** The server opens Pho as `recipe`. */
+  const opens = (server: EdgeServer, recipe = pho()) =>
+    server.answers(OpenCatalogRecipeDocument, {
+      upsertExternalRecipe: {
+        __typename: 'UpsertExternalRecipePayload',
+        recipe,
+        created: true,
       },
     });
-  const PHO_READ = recipeRead({
-    id: 'recipe-9',
-    name: 'Pho',
-    isExternal: true,
-    createdBy: null,
-  });
-  const awaitingFetch = (syncStatus: ExternalSyncStatus) =>
-    recipeRead({
-      ...PHO_READ,
-      sourceMapping: {
-        __typename: 'RecipeSourceMapping',
-        id: 'map-1',
-        syncStatus,
-      },
-    });
-  const cannotOpen = () =>
-    recordMock(OpenCatalogRecipeDocument, {
-      error: new Error('Network request failed'),
-    });
+  const cannotOpen = (server: EdgeServer) =>
+    server.fails(
+      OpenCatalogRecipeDocument,
+      new Error('Network request failed'),
+    );
 
   it('shows its row while the API opens it, then reads the recipe it opened', async () => {
-    const open = opened(PHO_READ, { held: true });
-    await openRecipe({
-      params: { catalog: PHO },
-      recipe: PHO_READ,
-      answers: [open],
-      awaitRead: false,
-    });
-    await log.requested(OpenCatalogRecipeDocument);
+    const server = opens(new EdgeServer()).holds(OpenCatalogRecipeDocument);
+    await openRecipe(
+      { params: { catalog: PHO }, recipe: pho(), awaitRead: false },
+      server,
+    );
+    await server.requested(OpenCatalogRecipeDocument);
     expect(screen.getAllByText('Pho').length).toBeGreaterThan(0);
     // Reviews belong to a recipe the API holds.
     expect(screen.queryByText(t('recipes.reviews'))).not.toBeOnTheScreen();
 
-    open.release();
-    await log.landed(OpenCatalogRecipeDocument);
+    await server.release(OpenCatalogRecipeDocument);
     // The open settles a few promise turns after its answer lands.
     await act(async () => undefined);
 
@@ -767,16 +702,13 @@ describe('a catalog recipe', () => {
     expect(
       screen.getByText(t('labels.servingsCount', { count: 4 })),
     ).toBeTruthy();
-    expect(open.fired).toHaveLength(1);
+    expect(server.requestsFor(OpenCatalogRecipeDocument)).toHaveLength(1);
   });
 
   it('says why it could not be opened', async () => {
-    await openRecipe({
-      params: { catalog: PHO },
-      answers: [cannotOpen()],
-      awaitRead: false,
-    });
-    await log.landed(OpenCatalogRecipeDocument);
+    const server = cannotOpen(new EdgeServer());
+    await openRecipe({ params: { catalog: PHO }, awaitRead: false }, server);
+    await server.answered(OpenCatalogRecipeDocument);
     // The open settles a few promise turns after its answer lands.
     await act(async () => undefined);
 
@@ -788,11 +720,8 @@ describe('a catalog recipe', () => {
 
   it('reads the recipe this device opened before while the API opens it again', async () => {
     recordOpenedCatalogRecipe(PHO, 'recipe-9');
-    await openRecipe({
-      params: { catalog: PHO },
-      recipe: PHO_READ,
-      answers: [opened(PHO_READ, { held: true })],
-    });
+    const server = opens(new EdgeServer()).holds(OpenCatalogRecipeDocument);
+    await openRecipe({ params: { catalog: PHO }, recipe: pho() }, server);
 
     expect(
       screen.getByText(t('labels.servingsCount', { count: 4 })),
@@ -801,12 +730,9 @@ describe('a catalog recipe', () => {
 
   it('reads the recipe this device opened before when the API cannot open it now', async () => {
     recordOpenedCatalogRecipe(PHO, 'recipe-9');
-    await openRecipe({
-      params: { catalog: PHO },
-      recipe: PHO_READ,
-      answers: [cannotOpen()],
-    });
-    await log.landed(OpenCatalogRecipeDocument);
+    const server = cannotOpen(new EdgeServer());
+    await openRecipe({ params: { catalog: PHO }, recipe: pho() }, server);
+    await server.answered(OpenCatalogRecipeDocument);
     await act(async () => undefined);
 
     expect(
@@ -820,25 +746,29 @@ describe('a catalog recipe', () => {
       { provider: ExternalSource.Edamam, externalId: PHO.externalId },
       'recipe-9',
     );
-    const { read } = await openRecipe({
-      params: { catalog: PHO },
-      recipe: PHO_READ,
-      answers: [opened(PHO_READ, { held: true })],
-      awaitRead: false,
-    });
-    await log.requested(OpenCatalogRecipeDocument);
+    const server = opens(new EdgeServer()).holds(OpenCatalogRecipeDocument);
+    await openRecipe(
+      { params: { catalog: PHO }, recipe: pho(), awaitRead: false },
+      server,
+    );
+    await server.requested(OpenCatalogRecipeDocument);
 
     // A recipe the device found would be read as the screen mounts.
-    expect(read.fired).toEqual([]);
+    expect(server.requestsFor(GetRecipeDocument)).toEqual([]);
   });
 
   it("carries the row's photo into its hero while it opens", async () => {
-    await openRecipe({
-      params: { catalog: { ...PHO, imageUrl: 'https://img.example/pho.jpg' } },
-      answers: [opened(PHO_READ, { held: true })],
-      awaitRead: false,
-    });
-    await log.requested(OpenCatalogRecipeDocument);
+    const server = opens(new EdgeServer()).holds(OpenCatalogRecipeDocument);
+    await openRecipe(
+      {
+        params: {
+          catalog: { ...PHO, imageUrl: 'https://img.example/pho.jpg' },
+        },
+        awaitRead: false,
+      },
+      server,
+    );
+    await server.requested(OpenCatalogRecipeDocument);
 
     expect(
       screen.UNSAFE_getByProps({ sharedTransitionTag: 'recipe-image-999' }),
@@ -854,15 +784,7 @@ describe('a catalog recipe', () => {
     ['not saved, asks to be saved', false, 'recipes.catalogPendingSubtitle'],
   ] as const)('not yet fetched and %s', async (_, isSaved, said) => {
     await openRecipe({
-      recipe: recipeRead({
-        isExternal: true,
-        createdBy: null,
-        sourceMapping: {
-          __typename: 'RecipeSourceMapping',
-          id: 'map-1',
-          syncStatus: ExternalSyncStatus.Pending,
-        },
-      }),
+      recipe: answerOf({ catalog: 'PENDING' }, { createdBy: null }),
       saved: isSaved ? {} : null,
     });
 
@@ -872,38 +794,36 @@ describe('a catalog recipe', () => {
   });
 
   it.each([
-    ['not yet fetched', ExternalSyncStatus.Pending],
-    ['its source could not find', ExternalSyncStatus.NotFound],
-  ])('is opened again on a pull while %s', async (_, syncStatus) => {
-    await openRecipe({
-      params: { catalog: PHO },
-      recipe: awaitingFetch(syncStatus),
-      answers: [opened(awaitingFetch(syncStatus))],
-      awaitRead: false,
-    });
-    await log.landed(OpenCatalogRecipeDocument);
+    ['not yet fetched', 'PENDING'],
+    ['its source could not find', 'NOT_FOUND'],
+  ] as const)('is opened again on a pull while %s', async (_, catalog) => {
+    const server = opens(new EdgeServer(), pho(catalog));
+    await openRecipe(
+      { params: { catalog: PHO }, recipe: pho(catalog), awaitRead: false },
+      server,
+    );
+    await server.answered(OpenCatalogRecipeDocument);
     // The open settles a few promise turns after its answer lands.
     await act(async () => undefined);
 
     pull();
 
-    await log.landed(OpenCatalogRecipeDocument, 2);
+    await server.answered(OpenCatalogRecipeDocument, 2);
     await act(async () => undefined);
   });
 
   it('keeps one not yet fetched on screen when opening it again fails', async () => {
-    const stub = awaitingFetch(ExternalSyncStatus.Pending);
-    await openRecipe({
-      params: { catalog: PHO },
-      recipe: stub,
-      answers: [opened(stub, { maxUsageCount: 1 }), cannotOpen()],
-      awaitRead: false,
-    });
-    await log.landed(OpenCatalogRecipeDocument);
+    const server = opens(new EdgeServer(), pho('PENDING'));
+    await openRecipe(
+      { params: { catalog: PHO }, recipe: pho('PENDING'), awaitRead: false },
+      server,
+    );
+    await server.answered(OpenCatalogRecipeDocument);
     await act(async () => undefined);
 
+    cannotOpen(server);
     pull();
-    await log.landed(OpenCatalogRecipeDocument, 2);
+    await server.answered(OpenCatalogRecipeDocument, 2);
     await act(async () => undefined);
 
     expect(screen.getByText(t('recipes.catalogPendingSubtitle'))).toBeTruthy();
@@ -911,18 +831,14 @@ describe('a catalog recipe', () => {
   });
 
   it('reads one opened by its id again on a pull, never opening it from its row', async () => {
-    const stub = awaitingFetch(ExternalSyncStatus.Pending);
-    const open = recordMock(OpenCatalogRecipeDocument, { held: true });
-    await openRecipe({
+    const server = await openRecipe({
       params: { recipeId: 'recipe-9', catalog: PHO },
-      recipe: stub,
-      answers: [open],
-      rereads: [recordMock(GetRecipeDocument, { data: { recipe: stub } })],
+      recipe: pho('PENDING'),
     });
 
     pull();
-    await log.landed(GetRecipeDocument, 2);
+    await server.answered(GetRecipeDocument, 2);
 
-    expect(open.fired).toEqual([]);
+    expect(server.requestsFor(OpenCatalogRecipeDocument)).toEqual([]);
   });
 });

@@ -318,11 +318,6 @@
       "count": 1
     }
   },
-  "src/features/recipes/screens/RecipeDetail/__tests__/RecipeDetailScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/recipes/screens/RecipeDetail/useRecipeDetail.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -360,11 +355,6 @@
     },
     "sous-chef/no-version-outside-data": {
       "count": 4
-    }
-  },
-  "src/features/recipes/screens/__tests__/RecipeMain.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
     }
   },
   "src/features/recipes/screens/__tests__/registration.test.ts": {
