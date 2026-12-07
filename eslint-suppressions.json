@@ -1543,22 +1543,9 @@
       "count": 9
     }
   },
-  "src/features/mealPlan/hooks/__tests__/useMealTemplateEditor.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/mealPlan/hooks/useMealTemplateEditor.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 4
     }
   },
   "src/features/mealPlan/offline/mealPlanRowFeed.ts": {
@@ -1571,11 +1558,6 @@
       "count": 2
     }
   },
-  "src/features/mealPlan/screens/MealTemplateBuilderScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/screens/__tests__/MealPlanMain.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -1586,14 +1568,6 @@
   },
   "src/features/mealPlan/screens/__tests__/MealTemplateBuilderScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
-  "src/features/mealPlan/screens/mealTemplateBuilderFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 6
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },

@@ -5,38 +5,21 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import type { DocumentNode } from 'graphql';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-  seedQuery,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  landRecipes,
-  recipeRead,
-  recipeRow,
-} from '#/test-utils/fixtures/recipeFixtures';
-import {
-  landTemplates,
-  templateDinner,
-  templateRow,
-} from '#/test-utils/fixtures/mealPlanFixtures';
-import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { MealType, TemplateCategory } from '#graphql/generated/schemaTypes';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import { alertService } from '#services/alertService';
+import { isRecord } from '#utils/isRecord';
 import {
   CreateMealTemplateItemDocument,
   CreateMealTemplateDocument,
@@ -57,33 +40,47 @@ const mockNav = jest
 
 const ME = 'user-1';
 
-let log = operationLog();
+/** Week A, for three, with Lasagna for dinner on its second day. */
+const weekA = (description = 'Easy week'): Seed =>
+  aMealTemplate({
+    id: 'tpl-1',
+    name: 'Week A',
+    description,
+    servings: 3,
+    tags: ['quick'],
+    meals: [
+      aTemplateMeal({
+        id: 'item-1',
+        dayOffset: 1,
+        servings: 4,
+        recipe: { id: 'recipe-1' },
+        customMealName: null,
+      }),
+    ],
+  });
 
-const TEMPLATE = templateRow({
-  id: 'tpl-1',
-  name: 'Week A',
-  description: 'Easy week',
-  category: TemplateCategory.Weekly,
-  defaultServings: 3,
-  tags: ['quick'],
-});
+/** The id the device minted for what it sent, as the server reads it. */
+const mintedIdOf = ({ input }: { input?: unknown }) =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
 
-const LASAGNA_ITEM = templateDinner({
-  id: 'item-1',
-  templateId: 'tpl-1',
-  dayOffset: 1,
-  servings: 4,
-  recipe: { __typename: 'Recipe', version: 1, id: 'recipe-1' },
-});
+/** A server that makes each template it is sent. */
+const creating = () =>
+  new EdgeServer().answersFrom(CreateMealTemplateDocument, variables => ({
+    createMealTemplate: {
+      __typename: 'CreateMealTemplatePayload',
+      mealTemplate: { id: mintedIdOf(variables) },
+    },
+  }));
 
 interface Visit {
   /** The template being edited, as the device holds it; none opens a new one. */
-  template?: typeof TEMPLATE | null;
+  template?: Seed | null;
   /** Edits a template the device does not hold. */
   unheld?: boolean;
   cooksFor?: number | null;
+  /** Whether the account's row lands only when the test says. */
   profileHeld?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
 }
 
 function openBuilder({
@@ -91,43 +88,36 @@ function openBuilder({
   unheld = false,
   cooksFor = 4,
   profileHeld = false,
-  answers = [],
+  server = creating(),
 }: Visit = {}) {
-  const cache = makeCache();
-  // A recipe the person can pick, held as its own page left it.
-  seedQuery(cache, {
-    query: GetRecipeDocument,
-    variables: {
-      id: 'recipe-2',
-      ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-    },
-    data: { recipe: recipeRead({ id: 'recipe-2', name: 'Pho' }) },
+  const account = anAccount({
+    id: ME,
+    dietaryProfile: { id: 'profile-1', cooksFor },
   });
-  // The recipe a planned meal names, held as its row.
-  landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna' })]);
-  if (template) landTemplates([template], [LASAGNA_ITEM]);
   const editing = template !== null || unheld;
-  const accountLands = () =>
-    seedAccount({
-      id: ME,
-      dietaryProfile: {
-        __typename: 'DietaryProfile',
-        id: 'profile-1',
-        cooksFor,
-      },
-    });
-  if (!profileHeld) accountLands();
-  const view = renderWithApollo(
+  renderOnDevice(
     <MealTemplateBuilderScreen
       route={{ params: editing ? { templateId: 'tpl-1' } : undefined }}
     />,
     {
-      cache,
-      links: [log.link],
-      operationMocks: answers.map(answer => answer.mock),
+      seed: [
+        // The recipe a saved meal names, and one the person can pick.
+        aRecipe({ id: 'recipe-1', name: 'Lasagna' }),
+        aRecipe({ id: 'recipe-2', name: 'Pho' }),
+        ...(template ? [template] : []),
+        ...(profileHeld ? [] : [account]),
+      ],
+      link: server.link,
     },
   );
-  return { ...view, cache, accountLands: () => act(() => accountLands()) };
+  return {
+    server,
+    accountLands: () => {
+      act(() => {
+        seedDevice(account);
+      });
+    },
+  };
 }
 
 const counter = (label: string) =>
@@ -138,16 +128,22 @@ const setCounter = (label: string, value: string) => {
   fireEvent.changeText(counter(label), value);
 };
 
-const sent = (write: ReturnType<typeof recordMock>) => {
-  const [first] = write.fired;
-  if (!first) throw new Error('nothing was sent');
-  return inputOf(first);
+/** The input of the first `document` the server received. */
+const sentInput = (
+  server: EdgeServer,
+  document: DocumentNode,
+): Record<string, unknown> => {
+  const [first] = server.requestsFor(document);
+  const input = first?.input;
+  if (!isRecord(input)) throw new Error('nothing was sent');
+  return input;
 };
+
+const save = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.save')));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  log = operationLog();
   useStore.setState({
     user: {
       id: ME,
@@ -158,10 +154,6 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
 });
 
 describe('a new template', () => {
@@ -214,8 +206,7 @@ describe('a new template', () => {
   });
 
   it('names a picked recipe and takes its meal type, keeping no typed name', async () => {
-    const created = recordMock(CreateMealTemplateDocument, { held: true });
-    openBuilder({ answers: [created] });
+    const { server } = openBuilder();
     const user = userEvent.setup();
     await user.type(
       screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
@@ -225,7 +216,7 @@ describe('a new template', () => {
     act(() => {
       screen
         .UNSAFE_getByType(AddMealSheet)
-        .props.onAddRecipe('recipe-2', MealType.Lunch);
+        .props.onAddRecipe('recipe-2', 'LUNCH');
     });
     expect(
       screen.getByTestId(mealPlanTestIDs.templateItemRecipe),
@@ -237,13 +228,13 @@ describe('a new template', () => {
       screen.getByTestId(mealPlanTestIDs.templateNameInput),
       'Week B',
     );
-    await user.press(screen.getByLabelText(t('labels.save')));
-    await log.requested(CreateMealTemplateDocument);
+    await save();
+    await server.answered(CreateMealTemplateDocument);
 
-    expect(sent(created)).toMatchObject({
+    expect(sentInput(server, CreateMealTemplateDocument)).toMatchObject({
       items: [
         expect.objectContaining({
-          mealType: MealType.Lunch,
+          mealType: 'LUNCH',
           meal: { recipeId: 'recipe-2' },
         }),
       ],
@@ -251,15 +242,7 @@ describe('a new template', () => {
   });
 
   it('is made with its meals, its tags tidied, and then left', async () => {
-    const created = recordMock(CreateMealTemplateDocument, {
-      dataFor: (variables): MockDataFor<typeof CreateMealTemplateDocument> => ({
-        createMealTemplate: {
-          __typename: 'CreateMealTemplatePayload',
-          mealTemplate: { id: String(inputOf(variables).id) },
-        },
-      }),
-    });
-    openBuilder({ answers: [created] });
+    const { server } = openBuilder();
     const user = userEvent.setup();
     await user.type(
       screen.getByTestId(mealPlanTestIDs.templateItemNameInput),
@@ -278,11 +261,10 @@ describe('a new template', () => {
       ' quick , easy ,',
     );
 
-    await user.press(screen.getByLabelText(t('labels.save')));
-    await log.landed(CreateMealTemplateDocument);
-    await act(async () => undefined);
+    await save();
+    await server.answered(CreateMealTemplateDocument);
 
-    expect(sent(created)).toMatchObject({
+    expect(sentInput(server, CreateMealTemplateDocument)).toMatchObject({
       name: 'Week B',
       tags: ['quick', 'easy'],
       items: [
@@ -294,12 +276,28 @@ describe('a new template', () => {
     });
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
+
+  it('stays open when the server refuses it', async () => {
+    const { server } = openBuilder({
+      server: new EdgeServer().fails(CreateMealTemplateDocument, {
+        message: 'raw server English',
+        extensions: { code: 'FORBIDDEN' },
+      }),
+    });
+    await userEvent
+      .setup()
+      .type(screen.getByTestId(mealPlanTestIDs.templateNameInput), 'Week B');
+
+    await save();
+    await server.answered(CreateMealTemplateDocument);
+
+    expect(mockNav.goBack).not.toHaveBeenCalled();
+  });
 });
 
 describe('an edited template', () => {
   it('opens filled, its meals named by their recipes', async () => {
-    openBuilder({ template: TEMPLATE });
-    await act(async () => undefined);
+    openBuilder({ template: weekA() });
 
     expect(screen.getByText(t('labels.editTemplate'))).toBeTruthy();
     expect(screen.getByDisplayValue('Week A')).toBeTruthy();
@@ -309,43 +307,75 @@ describe('an edited template', () => {
       screen.getByText(
         t('mealTemplateBuilder.itemSummary', {
           day: 2,
-          meal: t(MEAL_TYPE_LABEL_KEYS[MealType.Dinner]),
+          meal: t(MEAL_TYPE_LABEL_KEYS.DINNER),
           servings: 4,
         }),
       ),
     ).toBeTruthy();
   });
 
-  it('keeps what was typed when the feed brings the template again', async () => {
-    openBuilder({ template: TEMPLATE });
-    await act(async () => undefined);
-    const user = userEvent.setup();
-    await user.type(screen.getByDisplayValue('Week A'), ' plus');
+  it('keeps what was typed when the feed brings the template again, and shows the rest as brought', async () => {
+    openBuilder({ template: weekA() });
+    await userEvent.setup().type(screen.getByDisplayValue('Week A'), ' plus');
 
     act(() => {
-      landListRows([
-        {
-          table: 'meal_template',
-          row: { ...TEMPLATE, description: 'Easy week, again', version: 2 },
-        },
-      ]);
+      seedDevice(weekA('Easy week, again'));
     });
     await act(async () => undefined);
 
     expect(screen.getByDisplayValue('Week A plus')).toBeTruthy();
+    expect(screen.getByDisplayValue('Easy week, again')).toBeTruthy();
+  });
+
+  it('saves only what was changed, then leaves', async () => {
+    const server = new EdgeServer().answers(UpdateMealTemplateDocument, {
+      updateMealTemplate: {
+        __typename: 'UpdateMealTemplatePayload',
+        mealTemplate: { id: 'tpl-1' },
+      },
+    });
+    openBuilder({ template: weekA(), server });
+    await userEvent.setup().type(screen.getByDisplayValue('Week A'), ' plus');
+
+    await save();
+    await server.answered(UpdateMealTemplateDocument);
+
+    expect(sentInput(server, UpdateMealTemplateDocument)).toEqual({
+      id: 'tpl-1',
+      version: 1,
+      name: 'Week A plus',
+    });
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the template as held when a save made elsewhere refuses it', async () => {
+    const server = new EdgeServer().fails(UpdateMealTemplateDocument, {
+      message: 'raw server English',
+      extensions: { code: 'VERSION_CONFLICT' },
+    });
+    openBuilder({ template: weekA(), server });
+    await userEvent.setup().type(screen.getByDisplayValue('Week A'), ' plus');
+
+    await save();
+    await server.answered(UpdateMealTemplateDocument);
+    await act(async () => undefined);
+
+    expect(screen.getByDisplayValue('Week A')).toBeTruthy();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('errors.changedElsewhereTitle'),
+      t('errors.changedElsewhereLatestShown'),
+    );
+    expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
   it('saves an edited meal in place, keeping its recipe, and clears the form', async () => {
-    const updated = recordMock(UpdateMealTemplateItemDocument, {
-      data: {
-        updateMealTemplateItem: {
-          __typename: 'UpdateMealTemplateItemPayload',
-          mealTemplateItem: { id: 'item-1' },
-        },
+    const server = new EdgeServer().answers(UpdateMealTemplateItemDocument, {
+      updateMealTemplateItem: {
+        __typename: 'UpdateMealTemplateItemPayload',
+        mealTemplateItem: { id: 'item-1' },
       },
     });
-    openBuilder({ template: TEMPLATE, answers: [updated] });
-    await act(async () => undefined);
+    openBuilder({ template: weekA(), server });
     const user = userEvent.setup();
 
     await user.press(screen.getByText('Lasagna'));
@@ -353,19 +383,21 @@ describe('an edited template', () => {
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
     );
-    await log.landed(UpdateMealTemplateItemDocument);
-    await act(async () => undefined);
+    await server.answered(UpdateMealTemplateItemDocument);
 
-    expect(sent(updated)).toMatchObject({ id: 'item-1', servings: 6 });
-    expect(sent(updated)).not.toHaveProperty('meal');
+    expect(sentInput(server, UpdateMealTemplateItemDocument)).toEqual({
+      id: 'item-1',
+      version: 1,
+      servings: 6,
+    });
     expect(screen.getByText(t('mealTemplateBuilder.addMeal'))).toBeTruthy();
   });
 
   it('adds a meal on the day typed, and removes a saved one', async () => {
-    const added = recordMock(CreateMealTemplateItemDocument, { held: true });
-    const removed = recordMock(DeleteMealTemplateItemDocument, { held: true });
-    openBuilder({ template: TEMPLATE, answers: [added, removed] });
-    await act(async () => undefined);
+    const server = new EdgeServer()
+      .holds(CreateMealTemplateItemDocument)
+      .holds(DeleteMealTemplateItemDocument);
+    openBuilder({ template: weekA(), server });
     const user = userEvent.setup();
 
     await user.type(
@@ -376,34 +408,20 @@ describe('an edited template', () => {
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
     );
-    await log.requested(CreateMealTemplateItemDocument);
-    expect(sent(added)).toMatchObject({ templateId: 'tpl-1', dayOffset: 2 });
+    await server.requested(CreateMealTemplateItemDocument);
+    expect(sentInput(server, CreateMealTemplateItemDocument)).toMatchObject({
+      templateId: 'tpl-1',
+      dayOffset: 2,
+      meal: { customMealName: 'Toast' },
+    });
 
     await user.press(
       screen.getByLabelText(t('a11y.removeNamed', { name: 'Lasagna' })),
     );
-    await log.requested(DeleteMealTemplateItemDocument);
-    expect(sent(removed)).toMatchObject({ id: 'item-1' });
-  });
-
-  it('is saved, then left', async () => {
-    const updated = recordMock(UpdateMealTemplateDocument, {
-      data: {
-        updateMealTemplate: {
-          __typename: 'UpdateMealTemplatePayload',
-          mealTemplate: { id: 'tpl-1' },
-        },
-      },
+    await server.requested(DeleteMealTemplateItemDocument);
+    expect(sentInput(server, DeleteMealTemplateItemDocument)).toEqual({
+      id: 'item-1',
     });
-    openBuilder({ template: TEMPLATE, answers: [updated] });
-    await act(async () => undefined);
-
-    await userEvent.setup().press(screen.getByLabelText(t('labels.save')));
-    await log.landed(UpdateMealTemplateDocument);
-    await act(async () => undefined);
-
-    expect(sent(updated)).toMatchObject({ id: 'tpl-1', name: 'Week A' });
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
   // A blank form here would save over the template it could not read.
@@ -418,7 +436,7 @@ describe('an edited template', () => {
 
     act(() => {
       useStore.setState({ apiReachable: true });
-      landTemplates([TEMPLATE], [LASAGNA_ITEM]);
+      seedDevice(weekA());
     });
     await act(async () => undefined);
 

@@ -54,3 +54,21 @@ export interface NewMealTemplate {
   readonly homeId?: string;
   readonly meals?: readonly NewTemplateMeal[];
 }
+
+/** What an edit changes on a template: a field left out stays, and a null clears it. */
+export interface MealTemplateChanges {
+  readonly name?: string;
+  readonly description?: string | null;
+  readonly category?: TemplateCategory;
+  /** How many a meal serves when it does not say. */
+  readonly servings?: number;
+  readonly tags?: readonly string[];
+}
+
+/** What an edit changes on a template's meal: a field left out stays. */
+export interface TemplateMealChanges {
+  readonly dayOffset?: number;
+  readonly mealType?: MealType;
+  readonly meal?: MealReference;
+  readonly servings?: number;
+}

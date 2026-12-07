@@ -1,11 +1,25 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
-import { commaTagsRule, lazyMessage } from '#utils/validation/common';
+import type { FieldNamesMarkedBoolean } from 'react-hook-form';
 import {
-  MealType,
-  TemplateCategory,
-  type MealRefInput,
-} from '#graphql/generated/schemaTypes';
+  commaTagsRule,
+  lazyMessage,
+  parseCommaTags,
+} from '#utils/validation/common';
+import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { startingServings } from '#domain/servings';
+import {
+  TEMPLATE_CATEGORIES,
+  type MealReference,
+  type MealType,
+  type TemplateCategory,
+} from '#entities/mealPlan/domain/mealPlan';
+import type {
+  MealTemplate,
+  MealTemplateChanges,
+  NewMealTemplate,
+  NewTemplateMeal,
+  TemplateMealChanges,
+} from '#entities/mealPlan/domain/mealTemplate';
 import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
 import { MAX_TEMPLATE_TAGS } from '#utils/validation/entryLimits';
 
@@ -18,6 +32,11 @@ export interface TemplateFormValues {
   tags: string;
 }
 
+/** react-hook-form's `formState.dirtyFields` for the template's form. */
+type TemplateFormDirty = Partial<
+  Readonly<FieldNamesMarkedBoolean<TemplateFormValues>>
+>;
+
 /** One meal added to the template — its own form, on the same screen. */
 export interface TemplateItemFormValues {
   itemDay: string;
@@ -29,8 +48,13 @@ export interface TemplateItemFormValues {
   itemServings: string;
 }
 
+/** react-hook-form's `formState.dirtyFields` for the meal's form. */
+type TemplateItemFormDirty = Partial<
+  Readonly<FieldNamesMarkedBoolean<TemplateItemFormValues>>
+>;
+
 /** The meal an item already holds, as the builder mirrors it. */
-export interface ItemMeal {
+interface ItemMeal {
   recipeId: string | null;
   customMealName: string;
 }
@@ -39,9 +63,7 @@ export const templateSchema: ObjectSchema<TemplateFormValues> = object({
   name: string()
     .trim()
     .required(lazyMessage('mealTemplateBuilder.nameRequiredMessage')),
-  category: mixed<TemplateCategory>()
-    .oneOf(Object.values(TemplateCategory))
-    .required(),
+  category: mixed<TemplateCategory>().oneOf(TEMPLATE_CATEGORIES).required(),
   defaultServings: string().defined(),
   description: string().defined(),
   tags: commaTagsRule(MAX_TEMPLATE_TAGS),
@@ -49,7 +71,7 @@ export const templateSchema: ObjectSchema<TemplateFormValues> = object({
 
 export const templateItemSchema: ObjectSchema<TemplateItemFormValues> = object({
   itemDay: string().defined(),
-  itemMealType: mixed<MealType>().oneOf(Object.values(MealType)).required(),
+  itemMealType: mixed<MealType>().oneOf(MEAL_TYPE_ORDER).required(),
   // A recipe names the meal itself, so only a custom meal needs a name.
   itemName: string()
     .trim()
@@ -89,10 +111,24 @@ export const templateItemDefaults = (
   itemServings: String(startingServings(cooksFor, DEFAULT_PLAN_SERVINGS)),
 });
 
-/** `MealRefInput` is @oneOf: a saved recipe, else the custom name. */
+/** The template's form, filled from the template as the device holds it. */
+export const templateFormValues = (
+  template: MealTemplate,
+): TemplateFormValues => ({
+  name: template.name,
+  category: template.category,
+  description: template.description ?? '',
+  defaultServings: String(template.servings),
+  tags: template.tags.join(', '),
+});
+
+const servingsOf = (typed: string): number =>
+  parseInt(typed) || DEFAULT_PLAN_SERVINGS;
+
+/** A meal names a saved recipe, else the custom name. */
 export function mealRefOf(
   values: Pick<TemplateItemFormValues, 'itemRecipeId' | 'itemName'>,
-): MealRefInput {
+): MealReference {
   return values.itemRecipeId
     ? { recipeId: values.itemRecipeId }
     : { customMealName: values.itemName.trim() };
@@ -102,15 +138,73 @@ export function mealRefOf(
  * The ref an item edit sends, or undefined when the meal is unchanged: an
  * omitted `meal` leaves the server's recipe link untouched.
  */
-export function changedMealRef(
+function changedMealRef(
   original: ItemMeal,
   values: Pick<TemplateItemFormValues, 'itemRecipeId' | 'itemName'>,
-): MealRefInput | undefined {
+): MealReference | undefined {
   const next = mealRefOf(values);
-  if (next.recipeId) {
+  if ('recipeId' in next) {
     return next.recipeId === original.recipeId ? undefined : next;
   }
   const unchanged =
     !original.recipeId && next.customMealName === original.customMealName;
   return unchanged ? undefined : next;
+}
+
+/** The template the form states, made with the meals given. */
+export const newMealTemplate = (
+  values: TemplateFormValues,
+  meals: readonly NewTemplateMeal[],
+): NewMealTemplate => ({
+  name: values.name.trim(),
+  category: values.category,
+  description: values.description.trim() || undefined,
+  servings: servingsOf(values.defaultServings),
+  tags: parseCommaTags(values.tags),
+  meals,
+});
+
+/** What a save changes: each field the person changed, in the app's values. */
+export const templateChanges = (
+  values: TemplateFormValues,
+  dirty: TemplateFormDirty,
+): MealTemplateChanges => ({
+  ...(dirty.name && { name: values.name.trim() }),
+  ...(dirty.category && { category: values.category }),
+  ...(dirty.description && {
+    description: values.description.trim() || null,
+  }),
+  ...(dirty.defaultServings && {
+    servings: servingsOf(values.defaultServings),
+  }),
+  ...(dirty.tags && { tags: parseCommaTags(values.tags) }),
+});
+
+/** The meal the item's form states. */
+export const templateMealOf = (
+  values: TemplateItemFormValues,
+): NewTemplateMeal & { servings: number } => ({
+  dayOffset: parseInt(values.itemDay) || 0,
+  mealType: values.itemMealType,
+  meal: mealRefOf(values),
+  servings: servingsOf(values.itemServings),
+});
+
+/**
+ * What an item edit changes: each field the person changed, and the meal when
+ * it now names another than `original`.
+ */
+export function templateMealChanges(
+  values: TemplateItemFormValues,
+  dirty: TemplateItemFormDirty,
+  original: ItemMeal | undefined,
+): TemplateMealChanges {
+  const stated = templateMealOf(values);
+  const meal = original && changedMealRef(original, values);
+  return {
+    ...(dirty.itemDay && { dayOffset: stated.dayOffset }),
+    ...(dirty.itemMealType && { mealType: stated.mealType }),
+    ...(dirty.itemServings && { servings: stated.servings }),
+    ...(meal && { meal }),
+  };
 }

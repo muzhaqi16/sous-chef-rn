@@ -17,7 +17,7 @@ import { updateMealPlanItemWrite, updateMealPlanWrite } from './localWrites';
 import { heldMealPlan, heldPlanMeal } from './useRowMealPlans';
 
 /** A write on a row the device holds no version of: it fails unsent. */
-const unread = (typename: string, settle: SettleOptions) =>
+export const unread = (typename: string, settle: SettleOptions) =>
   settleMutation(
     () => Promise.reject(new UnreadVersionError(typename)),
     settle,
