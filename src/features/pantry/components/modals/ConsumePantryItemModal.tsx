@@ -23,7 +23,7 @@ import {
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
-import { UsagePurpose } from '#graphql/generated/schemaTypes';
+import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
@@ -62,12 +62,12 @@ const PURPOSE_OPTIONS: Array<{
   labelKey: TranslationKey;
   value: UsagePurpose;
 }> = [
-  { labelKey: 'consumeItem.purposeCooking', value: UsagePurpose.Cooking },
-  { labelKey: 'labels.mealPrep', value: UsagePurpose.MealPrep },
-  { labelKey: 'usagePurpose.SNACK', value: UsagePurpose.Snack },
-  { labelKey: 'labels.general', value: UsagePurpose.General },
-  { labelKey: 'usagePurpose.GIFT', value: UsagePurpose.Gift },
-  { labelKey: 'consumeItem.purposeTransfer', value: UsagePurpose.Transfer },
+  { labelKey: 'consumeItem.purposeCooking', value: 'COOKING' },
+  { labelKey: 'labels.mealPrep', value: 'MEAL_PREP' },
+  { labelKey: 'usagePurpose.SNACK', value: 'SNACK' },
+  { labelKey: 'labels.general', value: 'GENERAL' },
+  { labelKey: 'usagePurpose.GIFT', value: 'GIFT' },
+  { labelKey: 'consumeItem.purposeTransfer', value: 'TRANSFER' },
 ];
 
 export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({

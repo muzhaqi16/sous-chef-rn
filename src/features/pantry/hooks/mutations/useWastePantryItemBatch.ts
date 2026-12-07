@@ -6,7 +6,7 @@
 
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import type { WasteBatchInputs } from '#features/pantry/offline/localWrites';
-import type { WasteReason } from '#graphql/generated/schemaTypes';
+import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';

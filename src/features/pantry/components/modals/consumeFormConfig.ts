@@ -1,5 +1,8 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
-import { UsagePurpose } from '#graphql/generated/schemaTypes';
+import {
+  USAGE_PURPOSES,
+  type UsagePurpose,
+} from '#entities/pantryItem/domain/usage';
 import { heldToStock } from '#features/pantry/utils/judgeDeduction';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import type { PantryActionSharedState } from '#features/pantry/types';
@@ -16,7 +19,7 @@ export interface ConsumeFormValues {
 
 export const consumeDefaults: ConsumeFormValues = {
   quantityInput: null,
-  purpose: UsagePurpose.General,
+  purpose: 'GENERAL',
   notes: '',
 };
 
@@ -29,6 +32,6 @@ export const untypedQuantity = ({
 // The amount is held to the stock in `useForm`'s `context`.
 export const consumeSchema: ObjectSchema<ConsumeFormValues> = object({
   quantityInput: heldToStock('consume', untypedQuantity),
-  purpose: mixed<UsagePurpose>().oneOf(Object.values(UsagePurpose)).defined(),
+  purpose: mixed<UsagePurpose>().oneOf(USAGE_PURPOSES).defined(),
   notes: string().defined(),
 });

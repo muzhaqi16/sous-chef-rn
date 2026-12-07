@@ -2114,11 +2114,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/BatchWasteSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/FractionQuickSelect.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2166,14 +2161,6 @@
   "src/features/pantry/components/UnitPicker.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/UsageHistoryRow.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     },
     "sous-chef/presentation-imports": {
       "count": 1
@@ -2269,9 +2256,6 @@
   },
   "src/features/pantry/components/analyticsTabs/shared.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -2350,22 +2334,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/ConsumePantryItemModal.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/modals/RecordWastePantryItemModal.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/RestockPantryItemModal.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -2373,14 +2341,6 @@
   },
   "src/features/pantry/components/modals/__tests__/CorrectPackageSizeModal.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/modals/consumeFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -2393,14 +2353,6 @@
     }
   },
   "src/features/pantry/components/modals/restockFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/modals/wasteFormConfig.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
@@ -2598,16 +2550,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/mutations/useWastePantryItemBatch.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/useBatchWaste.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/useConversionPreview.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -2661,9 +2603,6 @@
     }
   },
   "src/features/pantry/hooks/usePantryItemActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/view-model-imports": {
       "count": 2
     }
@@ -2720,11 +2659,6 @@
     }
   },
   "src/features/pantry/hooks/usePantrySettings.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/usePantryUsageHistory.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
@@ -2843,11 +2777,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/types.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/ui/PackageContentsFields.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2916,11 +2845,6 @@
     }
   },
   "src/features/pantry/utils/pantryPermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/utils/wasteReasons.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

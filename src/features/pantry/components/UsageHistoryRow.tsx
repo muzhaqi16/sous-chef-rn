@@ -4,7 +4,7 @@ import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
+import type { AdjustmentKind } from '#entities/pantryItem/domain/usage';
 import { formatDate } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
@@ -16,9 +16,9 @@ import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
 /** Local copy for the kinds the server writes itself. */
 const SYSTEM_REASON_KEY: Record<AdjustmentKind, TranslationKey | null> = {
   // A person's own words; nothing to substitute.
-  [AdjustmentKind.User]: null,
-  [AdjustmentKind.StackMerge]: 'adjustQuantity.systemReason.stackMerged',
-  [AdjustmentKind.StackPurged]: 'adjustQuantity.systemReason.stackPurged',
+  USER: null,
+  STACK_MERGE: 'adjustQuantity.systemReason.stackMerged',
+  STACK_PURGED: 'adjustQuantity.systemReason.stackPurged',
 };
 
 /**
@@ -33,7 +33,7 @@ const correctionText = (usage: UsageRecord, t: Translate): string | null => {
   if (key) return t(key);
   // A kind this build does not know reaches neither arm: its reason is the
   // server's, not a person's, so it stays off the screen.
-  if (kind !== AdjustmentKind.User) return null;
+  if (kind !== 'USER') return null;
   return usage.adjustmentReason ?? null;
 };
 
@@ -47,7 +47,7 @@ export const UsageHistoryRow: React.FC<{
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
 
-  const isAdjustment = usage.purpose === UsagePurpose.Adjustment;
+  const isAdjustment = usage.purpose === 'ADJUSTMENT';
   // Only a purchase carries one; 0 is a price, null is unknown.
   const pricePaid =
     !showsCost || usage.totalCost == null ? null : money(usage.totalCost);
@@ -58,7 +58,7 @@ export const UsageHistoryRow: React.FC<{
   const stated = usage.statedAmount
     ? formatReading(readingOf(usage.statedAmount, readingSystem))
     : null;
-  const isRestock = usage.purpose === UsagePurpose.Restock;
+  const isRestock = usage.purpose === 'RESTOCK';
   // `string`: the wire can carry a purpose this client's enum predates;
   // `enumKeyCoverage.test.ts` guards the members it does know.
   const purposeKey: string = `usagePurpose.${usage.purpose}`;

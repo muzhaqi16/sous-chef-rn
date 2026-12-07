@@ -12,11 +12,11 @@ import { TopItemsBarChart as BaseTopItemsBarChart } from '#features/pantry/compo
 import type { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
 import type { Translate } from '#i18n/types';
 import { isOwnKey } from '#utils/isOwnKey';
-import {
+import type {
   UsagePurpose,
   UsageSource,
   WasteReason,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/usage';
 
 // Wrapped only so `uniProps` type-checks at the call sites; no static theme
 // mapping — every theme read happens via `uniProps={t => ({ … })}`.
@@ -34,38 +34,38 @@ export interface SharedTabProps {
 // The server can send a member newer than this build's codegen; with no copy
 // here it reads as unknown, never as the raw member.
 const PURPOSE_LABEL_KEYS: Record<UsagePurpose, TranslationKey> = {
-  [UsagePurpose.Adjustment]: 'pantryAnalytics.purposeAdjustment',
-  [UsagePurpose.Cooking]: 'pantryAnalytics.purposeCooking',
-  [UsagePurpose.General]: 'labels.general',
-  [UsagePurpose.Gift]: 'usagePurpose.GIFT',
-  [UsagePurpose.MealPrep]: 'labels.mealPrep',
-  [UsagePurpose.Restock]: 'pantryAnalytics.purposeRestock',
-  [UsagePurpose.Snack]: 'usagePurpose.SNACK',
-  [UsagePurpose.Transfer]: 'usagePurpose.TRANSFER',
-  [UsagePurpose.Waste]: 'pantryAnalytics.purposeWaste',
+  ADJUSTMENT: 'pantryAnalytics.purposeAdjustment',
+  COOKING: 'pantryAnalytics.purposeCooking',
+  GENERAL: 'labels.general',
+  GIFT: 'usagePurpose.GIFT',
+  MEAL_PREP: 'labels.mealPrep',
+  RESTOCK: 'pantryAnalytics.purposeRestock',
+  SNACK: 'usagePurpose.SNACK',
+  TRANSFER: 'usagePurpose.TRANSFER',
+  WASTE: 'pantryAnalytics.purposeWaste',
 };
 
 const SOURCE_LABEL_KEYS: Record<UsageSource, TranslationKey> = {
-  [UsageSource.Manual]: 'pantryAnalytics.sourceManual',
-  [UsageSource.RecipeAuto]: 'pantryAnalytics.sourceRecipeAuto',
-  [UsageSource.RecipeManual]: 'pantryAnalytics.sourceRecipeManual',
-  [UsageSource.Transfer]: 'usagePurpose.TRANSFER',
-  [UsageSource.Waste]: 'pantryAnalytics.purposeWaste',
+  MANUAL: 'pantryAnalytics.sourceManual',
+  RECIPE_AUTO: 'pantryAnalytics.sourceRecipeAuto',
+  RECIPE_MANUAL: 'pantryAnalytics.sourceRecipeManual',
+  TRANSFER: 'usagePurpose.TRANSFER',
+  WASTE: 'pantryAnalytics.purposeWaste',
 };
 
 const REASON_LABEL_KEYS: Record<WasteReason, TranslationKey> = {
-  [WasteReason.Burnt]: 'pantryAnalytics.reasonBurnt',
-  [WasteReason.CookingFail]: 'labels.cookingFail',
-  [WasteReason.Expired]: 'pantryAnalytics.reasonExpired',
-  [WasteReason.GaveAway]: 'labels.gaveAway',
-  [WasteReason.Mold]: 'labels.mold',
-  [WasteReason.Other]: 'itemType.OTHER',
-  [WasteReason.Overstock]: 'labels.overstock',
-  [WasteReason.Pest]: 'labels.pest',
-  [WasteReason.Spilled]: 'pantryAnalytics.reasonSpilled',
-  [WasteReason.Spoiled]: 'pantryAnalytics.reasonSpoiled',
-  [WasteReason.Taste]: 'pantryAnalytics.reasonTaste',
-  [WasteReason.UnknownLoss]: 'labels.unknownLoss',
+  BURNT: 'pantryAnalytics.reasonBurnt',
+  COOKING_FAIL: 'labels.cookingFail',
+  EXPIRED: 'pantryAnalytics.reasonExpired',
+  GAVE_AWAY: 'labels.gaveAway',
+  MOLD: 'labels.mold',
+  OTHER: 'itemType.OTHER',
+  OVERSTOCK: 'labels.overstock',
+  PEST: 'labels.pest',
+  SPILLED: 'pantryAnalytics.reasonSpilled',
+  SPOILED: 'pantryAnalytics.reasonSpoiled',
+  TASTE: 'pantryAnalytics.reasonTaste',
+  UNKNOWN_LOSS: 'labels.unknownLoss',
 };
 
 interface ItemTotal {

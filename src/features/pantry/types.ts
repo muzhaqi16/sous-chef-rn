@@ -1,10 +1,12 @@
 import type {
-  AdjustmentKind,
   ItemCondition,
   StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
+import type {
+  AdjustmentKind,
   UsagePurpose,
   WasteReason,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/usage';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';

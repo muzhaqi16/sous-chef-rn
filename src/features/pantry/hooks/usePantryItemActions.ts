@@ -5,10 +5,7 @@ import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
-import {
-  TopLevelErrorCode,
-  UsagePurpose,
-} from '#graphql/generated/schemaTypes';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import type { StatedUse, StatedWaste } from '#features/pantry/types';
 import { toDateKey } from '#utils/dateUtils';
@@ -102,7 +99,7 @@ export function usePantryItemActions({
       quantity,
       usageUnitId,
       usage: {
-        purpose: UsagePurpose.Waste,
+        purpose: 'WASTE',
         notes: notes || undefined,
         wasteReason,
         isComposted,
