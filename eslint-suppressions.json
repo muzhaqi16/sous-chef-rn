@@ -1444,11 +1444,6 @@
       "count": 3
     }
   },
-  "src/features/notifications/hooks/__tests__/useInvitationActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/notifications/hooks/__tests__/useNotificationSettings.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
