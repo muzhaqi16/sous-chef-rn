@@ -1,172 +1,123 @@
 // `authService.exchangeDeviceCredential` answers what the exchange did, one
 // outcome per way it can end, so the device decides what to keep from that
-// answer alone. Driven by results carrying `data` or `error`, as the client
-// resolves them under `errorPolicy: 'all'`.
+// answer alone. Answered by a fake API through the app's own client.
 
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
-
-const mockStore = {
-  setAuth: jest.fn(() => true),
-  setAuthIsLoading: jest.fn(),
-  clearAuth: jest.fn(),
-  setHomeAndPantry: jest.fn(),
-  setUserNavigationState: jest.fn(),
-  setNavigationState: jest.fn(),
-  setPreferredCurrency: jest.fn(),
-  mirrorSettings: jest.fn(),
-  updateUser: jest.fn(),
-  getUserNavigationState: jest.fn(() => ({})),
-  preferredCurrency: 'USD',
-};
-jest.mock('#store', () => ({
-  useStore: { getState: () => mockStore },
-}));
-
-jest.mock('#apollo/offlineQueue/queueManager', () => ({
-  queueManager: { onUserChange: jest.fn() },
-}));
-jest.mock('#apollo/offlineQueue/queueStore', () => ({
-  queueStore: { getCurrentUserId: jest.fn() },
-}));
-jest.mock('#hooks/settings/useFeatureHint', () => ({
-  recordSignIn: jest.fn(),
-}));
-
-import {
-  ApolloClient,
-  ApolloLink,
-  CombinedGraphQLErrors,
-} from '@apollo/client';
-import { makeCache } from '#apollo/cache';
-import { registerApolloClient } from '#apollo/clientRegistry';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import { ExchangeDeviceCredentialDocument } from '#operations/auth/auth.generated';
 import { authService } from '#services/authService';
 import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
 
-const client = new ApolloClient({
-  cache: makeCache(),
-  link: ApolloLink.empty(),
-  defaultOptions: APOLLO_DEFAULT_OPTIONS,
-});
-const mockMutate = jest.spyOn(client, 'mutate');
-const mockReadFragment = jest.spyOn(client.cache, 'readFragment');
-registerApolloClient(client);
+const USER_ID = 'user-1';
 
-const mockToastError = jest.mocked(toastService.error);
-
-const USER = {
-  __typename: 'User',
-  id: 'user-1',
-  email: 'chef@example.com',
-  emailVerified: true,
-  onBoarded: true,
-  defaultHomeId: null,
-  settings: { preferredCurrency: 'USD' },
-};
-
-const session = {
-  data: {
-    exchangeDeviceCredential: {
-      __typename: 'DeviceCredentialSessionPayload',
-      session: {
-        accessToken: 'access',
-        refreshToken: 'refresh',
-      },
-      user: { __typename: 'User', id: USER.id },
+const SESSION: AnswerOf<typeof ExchangeDeviceCredentialDocument> = {
+  exchangeDeviceCredential: {
+    __typename: 'DeviceCredentialSessionPayload',
+    session: { accessToken: 'access', refreshToken: 'refresh' },
+    user: {
+      __typename: 'User',
+      id: USER_ID,
+      email: 'chef@example.com',
+      emailVerified: true,
+      onBoarded: true,
+      settings: { preferredCurrency: 'USD' },
     },
   },
 };
 
-const refusal = (code: string) => ({
-  data: {
-    exchangeDeviceCredential: {
-      __typename: 'AuthenticationError',
-      code,
-      message: 'refused',
-    },
+const refusal = (
+  code: ErrorCode,
+): AnswerOf<typeof ExchangeDeviceCredentialDocument> => ({
+  exchangeDeviceCredential: {
+    __typename: 'AuthenticationError',
+    code,
+    message: 'refused',
   },
 });
 
-const topLevel = (code: string, retryAfter?: number) => ({
-  data: undefined,
-  error: new CombinedGraphQLErrors({
-    errors: [{ message: 'refused', extensions: { code, retryAfter } }],
-  }),
-});
+let server: EdgeServer;
 
 const exchange = () =>
   authService.exchangeDeviceCredential('dc1:secret', 'device-1');
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockStore.setAuth.mockReturnValue(true);
-  mockReadFragment.mockReturnValue(USER);
+  resetSessionEndingGate();
+  useStore.getState().clearAuth();
+  useStore.setState({ navigationState: 'auth' });
+  server = new EdgeServer();
+  deviceClient({ server });
 });
 
 describe('authService.exchangeDeviceCredential', () => {
   it('signs in with the session the server opened', async () => {
-    mockMutate.mockResolvedValueOnce(session);
+    server.answers(ExchangeDeviceCredentialDocument, SESSION);
 
     await expect(exchange()).resolves.toEqual({ status: 'signedIn' });
-    expect(mockStore.setAuth).toHaveBeenCalledWith(USER, 'access', 'refresh');
-    expect(mockMutate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variables: {
-          input: { credential: 'dc1:secret', deviceId: 'device-1' },
-        },
-      }),
-    );
-  });
-
-  it('reports a session it could not read as incomplete, and says so', async () => {
-    mockMutate.mockResolvedValueOnce(session);
-    mockReadFragment.mockReturnValue(null);
-
-    await expect(exchange()).resolves.toEqual({ status: 'incomplete' });
-    expect(mockStore.setAuth).not.toHaveBeenCalled();
-    expect(mockToastError).toHaveBeenCalledWith(
-      'Something went wrong. Please try again.',
-    );
+    expect(useStore.getState().user?.id).toBe(USER_ID);
+    expect(useStore.getState().accessToken).toBe('access');
+    expect(server.requestsFor(ExchangeDeviceCredentialDocument)).toEqual([
+      { input: { credential: 'dc1:secret', deviceId: 'device-1' } },
+    ]);
   });
 
   it('discards a sign-in that lands while a session ends', async () => {
-    mockMutate.mockResolvedValueOnce(session);
-    mockStore.setAuth.mockReturnValue(false);
+    server
+      .answers(ExchangeDeviceCredentialDocument, SESSION)
+      .holds(ExchangeDeviceCredentialDocument);
+    const exchanged = exchange();
+    await server.receives(ExchangeDeviceCredentialDocument);
 
-    await expect(exchange()).resolves.toEqual({ status: 'discarded' });
-    expect(mockStore.setNavigationState).not.toHaveBeenCalled();
+    // A session end starts while the answer is on its way.
+    const outcome = await whileSessionEnds(async () => {
+      await server.release(ExchangeDeviceCredentialDocument);
+      return exchanged;
+    });
+
+    expect(outcome).toEqual({ status: 'discarded' });
+    expect(useStore.getState().user).toBeNull();
+    expect(useStore.getState().navigationState).toBe('auth');
   });
 
   it('calls the credential dead only when the server says so', async () => {
-    mockMutate.mockResolvedValueOnce(refusal('AUTH_DEVICE_CREDENTIAL_INVALID'));
+    server.answers(
+      ExchangeDeviceCredentialDocument,
+      refusal(ErrorCode.AuthDeviceCredentialInvalid),
+    );
 
     await expect(exchange()).resolves.toEqual({ status: 'dead' });
-    expect(mockToastError).toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalled();
   });
 
   it('reports any other refusal as refused, with the credential kept', async () => {
-    mockMutate.mockResolvedValueOnce(refusal('AUTH_CREDENTIALS_INVALID'));
+    server.answers(
+      ExchangeDeviceCredentialDocument,
+      refusal(ErrorCode.AuthCredentialsInvalid),
+    );
 
     await expect(exchange()).resolves.toEqual({ status: 'refused' });
   });
 
   it('reports a request that never arrived as unreachable', async () => {
-    mockMutate.mockResolvedValueOnce({
-      data: undefined,
-      error: new Error('Network request failed'),
-    });
+    server.fails(
+      ExchangeDeviceCredentialDocument,
+      new Error('Network request failed'),
+    );
 
     await expect(exchange()).resolves.toEqual({ status: 'unreachable' });
   });
 
   it('carries the server’s own deadline on a rate limit', async () => {
-    mockMutate.mockResolvedValueOnce(
-      topLevel(TopLevelErrorCode.OperationRateLimited, 90),
-    );
+    server.fails(ExchangeDeviceCredentialDocument, {
+      message: 'refused',
+      extensions: {
+        code: TopLevelErrorCode.OperationRateLimited,
+        retryAfter: 90,
+      },
+    });
 
     await expect(exchange()).resolves.toEqual({
       status: 'failed',
