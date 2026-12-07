@@ -1940,22 +1940,6 @@
       "count": 4
     }
   },
-  "src/features/pantry/components/analytics/DateRangeFilter.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/analyticsTabs/LedgerTab.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/analyticsTabs/UsageTab.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1968,14 +1952,6 @@
   },
   "src/features/pantry/components/analyticsTabs/shared.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/charts/TrendLineChart.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -2068,14 +2044,6 @@
   "src/features/pantry/hooks/__tests__/useOperationUnits.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/features/pantry/hooks/__tests__/usePantryAnalytics.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
     }
   },
   "src/features/pantry/hooks/__tests__/usePantryIntake.test.ts": {
@@ -2189,11 +2157,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/usePantryAnalytics.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/usePantryIntake.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2294,11 +2257,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/pantry/screens/__tests__/PantryAnalytics.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
     }
   },
   "src/features/pantry/screens/__tests__/PantryItemDetail.test.tsx": {

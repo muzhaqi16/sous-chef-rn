@@ -8,7 +8,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
-import { PeriodGranularity } from '#graphql/generated/schemaTypes';
+import type { PeriodGranularity } from '#features/pantry/domain/analytics';
 import { safeParseDate } from '#utils/dateUtils';
 import { formatMonthDay, formatMonthYear } from '#utils/formatters/date';
 import {
@@ -37,7 +37,7 @@ const formatPeriod = (
 ): string => {
   const date = safeParseDate(label);
   if (!date) return '';
-  return granularity === PeriodGranularity.Monthly
+  return granularity === 'MONTHLY'
     ? formatMonthYear(date)
     : formatMonthDay(date);
 };
@@ -88,17 +88,17 @@ export const LedgerTab: React.FC<
     ledgerData?.topRestockedItems ?? [],
   ).map(item => ({ label: item.itemName, value: item.count }));
 
-  const granularityOptions = [
+  const granularityOptions: { value: PeriodGranularity; label: string }[] = [
     {
-      value: PeriodGranularity.Daily,
+      value: 'DAILY',
       label: t('pantryAnalytics.granularityDaily'),
     },
     {
-      value: PeriodGranularity.Weekly,
+      value: 'WEEKLY',
       label: t('labels.weekly'),
     },
     {
-      value: PeriodGranularity.Monthly,
+      value: 'MONTHLY',
       label: t('labels.monthly'),
     },
   ];

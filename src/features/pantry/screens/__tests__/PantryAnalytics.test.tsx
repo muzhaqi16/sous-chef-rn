@@ -4,23 +4,23 @@ import React from 'react';
 import { RefreshControl } from 'react-native';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import type { DeepPartial } from '@apollo/client/utilities';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  type MockDataFor,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { DateRange, PeriodGranularity } from '#graphql/generated/schemaTypes';
 import {
   GetPantryLedgerAnalyticsDocument,
   GetPantryUsageAnalyticsDocument,
   GetPantryWasteAnalyticsDocument,
+  type GetPantryLedgerAnalyticsQuery,
+  type GetPantryWasteAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
 import { PantryAnalytics } from '../PantryAnalytics';
-import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: with no navigator, the screen is focused while
@@ -34,9 +34,8 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
-type UsageAnswer = MockDataFor<typeof GetPantryUsageAnalyticsDocument>;
-type WasteAnswer = MockDataFor<typeof GetPantryWasteAnalyticsDocument>;
-type LedgerAnswer = MockDataFor<typeof GetPantryLedgerAnalyticsDocument>;
+type WasteAnswer = DeepPartial<GetPantryWasteAnalyticsQuery>;
+type LedgerAnswer = DeepPartial<GetPantryLedgerAnalyticsQuery>;
 type Waste = NonNullable<NonNullable<WasteAnswer['pantry']>['wasteAnalytics']>;
 type Ledger = NonNullable<
   NonNullable<LedgerAnswer['pantry']>['ledgerAnalytics']
@@ -44,19 +43,11 @@ type Ledger = NonNullable<
 type Summary = NonNullable<Ledger['summary']>;
 type Costs = NonNullable<Ledger['costAnalytics']>;
 
-const usage = (): UsageAnswer => ({
-  pantry: {
-    id: 'p1',
-    usageAnalytics: {
-      totalUsageCount: 42,
-      averageUsageCountPerDay: 2.5,
-      usageTrend: [],
-      usageByPurpose: [],
-      usageBySource: [],
-      topUsedItems: [],
-    },
-  },
-});
+const READS = [
+  GetPantryUsageAnalyticsDocument,
+  GetPantryWasteAnalyticsDocument,
+  GetPantryLedgerAnalyticsDocument,
+];
 
 /** A period's waste: nothing costed, nothing listed, unless stated. */
 const waste = (stated: Waste = {}): WasteAnswer => ({
@@ -104,58 +95,56 @@ const ledger = ({
   },
 });
 
-type Spent = NonNullable<Costs['totalSpent']>[number];
-type UnitCost = NonNullable<Costs['averageCostPerUnit']>[number];
-
-const spent = (amount: number, currencyCode: string): Spent =>
-  money(amount, currencyCode);
+const spent = (amount: number, currencyCode: string) => ({
+  amount,
+  currencyCode,
+});
 
 const unitCost = (
   amount: number,
   currencyCode: string,
   unitSymbol: string | null,
-): UnitCost => ({
-  __typename: 'UnitCostAverage',
-  cost: money(amount, currencyCode),
-  unitSymbol,
-  unit: null,
-});
-
-let log = operationLog();
+) => ({ cost: spent(amount, currencyCode), unitSymbol, unit: null });
 
 interface Open {
   ledgerAnswer?: LedgerAnswer;
   wasteAnswer?: WasteAnswer;
-  /** Answers that take precedence over the period's. */
-  answers?: ReturnType<typeof recordMock>[];
+  pricesOn?: boolean;
+  /** States what the server does beyond answering each tab's period. */
+  server?: (server: EdgeServer) => EdgeServer;
 }
 
 /** The screen once every tab's period has been read. */
 async function openAnalytics({
   ledgerAnswer = ledger(),
   wasteAnswer = waste(),
-  answers = [],
+  pricesOn = true,
+  server: stating = server => server,
 }: Open = {}) {
-  const reads = {
-    usage: recordMock(GetPantryUsageAnalyticsDocument, { data: usage() }),
-    waste: recordMock(GetPantryWasteAnalyticsDocument, { data: wasteAnswer }),
-    ledger: recordMock(GetPantryLedgerAnalyticsDocument, {
-      data: ledgerAnswer,
-    }),
-  };
-  renderWithApollo(<PantryAnalytics route={{ params: { pantryId: 'p1' } }} />, {
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      reads.usage.mock,
-      reads.waste.mock,
-      reads.ledger.mock,
-    ],
+  const server = stating(
+    new EdgeServer()
+      .answers(GetPantryUsageAnalyticsDocument, {
+        pantry: {
+          id: 'p1',
+          usageAnalytics: {
+            totalUsageCount: 42,
+            averageUsageCountPerDay: 2.5,
+            usageTrend: [],
+            usageByPurpose: [],
+            usageBySource: [],
+            topUsedItems: [],
+          },
+        },
+      })
+      .answers(GetPantryWasteAnalyticsDocument, wasteAnswer)
+      .answers(GetPantryLedgerAnalyticsDocument, ledgerAnswer),
+  );
+  renderOnDevice(<PantryAnalytics route={{ params: { pantryId: 'p1' } }} />, {
+    seed: [anAccount({ pricesOn })],
+    link: server.link,
   });
-  await log.landed(GetPantryUsageAnalyticsDocument);
-  await log.landed(GetPantryWasteAnalyticsDocument);
-  await log.landed(GetPantryLedgerAnalyticsDocument);
-  return reads;
+  for (const read of READS) await server.answered(read);
+  return server;
 }
 
 const openTab = (title: string) =>
@@ -163,48 +152,42 @@ const openTab = (title: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({
-    isOnline: true,
-    apiReachable: true,
-    budgetAndPrices: true,
-  });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('the screen', () => {
   it('reads the pantry it was opened on, over the last month', async () => {
-    const reads = await openAnalytics();
+    const server = await openAnalytics();
 
-    expect(reads.usage.fired).toEqual([
+    expect(server.requestsFor(GetPantryUsageAnalyticsDocument)).toEqual([
       {
         pantryId: 'p1',
-        filter: { dateRange: DateRange.LastMonth, topItemsLimit: 10 },
+        filter: { dateRange: 'LAST_MONTH', topItemsLimit: 10 },
       },
     ]);
   });
 
   it('reads every tab again over a picked range', async () => {
-    const reads = await openAnalytics();
+    const server = await openAnalytics();
 
     fireEvent.press(screen.getByText(t('dateRange.week')));
-    await log.landed(GetPantryLedgerAnalyticsDocument, 2);
+    for (const read of READS) await server.answered(read, 2);
 
-    for (const read of [reads.usage, reads.waste, reads.ledger]) {
-      expect(read.fired.at(-1)).toMatchObject({
-        filter: { dateRange: DateRange.LastWeek },
+    for (const read of READS) {
+      expect(server.requestsFor(read).at(-1)).toMatchObject({
+        filter: { dateRange: 'LAST_WEEK' },
       });
     }
   });
 
   it('refreshes every tab on a pull', async () => {
-    await openAnalytics();
+    const server = await openAnalytics();
 
     act(() => {
       screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
-    await log.landed(GetPantryUsageAnalyticsDocument, 2);
-    await log.landed(GetPantryWasteAnalyticsDocument, 2);
-    await log.landed(GetPantryLedgerAnalyticsDocument, 2);
+
+    for (const read of READS) await server.answered(read, 2);
   });
 
   it('titles its three tabs', async () => {
@@ -230,11 +213,8 @@ describe('usage', () => {
 
   it('says a failed read failed, never that nothing was used', async () => {
     await openAnalytics({
-      answers: [
-        recordMock(GetPantryUsageAnalyticsDocument, {
-          error: new Error('500'),
-        }),
-      ],
+      server: server =>
+        server.fails(GetPantryUsageAnalyticsDocument, new Error('500')),
     });
 
     expect(screen.queryByText(t('labels.noDataAvailable'))).toBeNull();
@@ -244,24 +224,18 @@ describe('usage', () => {
 describe('offline', () => {
   beforeEach(() => useStore.setState({ apiReachable: false }));
 
-  const failed = () => [
-    recordMock(GetPantryUsageAnalyticsDocument, {
-      error: new Error('offline'),
-    }),
-    recordMock(GetPantryWasteAnalyticsDocument, {
-      error: new Error('offline'),
-    }),
-    recordMock(GetPantryLedgerAnalyticsDocument, {
-      error: new Error('offline'),
-    }),
-  ];
+  const failed = (server: EdgeServer) =>
+    READS.reduce(
+      (refusing, read) => refusing.fails(read, new Error('offline')),
+      server,
+    );
 
   it.each([
     { tab: 'usage', title: () => t('labels.usage') },
     { tab: 'waste', title: () => t('pantryAnalytics.tabWaste') },
     { tab: 'ledger', title: () => t('pantryAnalytics.tabLedger') },
   ])('says the $tab tab needs a connection, never zeros', async ({ title }) => {
-    await openAnalytics({ answers: failed() });
+    await openAnalytics({ server: failed });
 
     openTab(title());
 
@@ -366,50 +340,41 @@ describe('the ledger', () => {
   });
 
   it('reads the ledger again by a picked period', async () => {
-    const reads = await openAnalytics();
+    const server = await openAnalytics();
     openTab(t('pantryAnalytics.tabLedger'));
 
     fireEvent.press(screen.getByText(t('labels.monthly')));
-    await log.landed(GetPantryLedgerAnalyticsDocument, 2);
+    await server.answered(GetPantryLedgerAnalyticsDocument, 2);
 
-    expect(reads.ledger.fired.at(-1)).toMatchObject({
-      granularity: PeriodGranularity.Monthly,
-    });
+    expect(
+      server.requestsFor(GetPantryLedgerAnalyticsDocument).at(-1),
+    ).toMatchObject({ granularity: 'MONTHLY' });
   });
 
-  // `periodLabel` is the API's bucket key, formatted as a local date.
-  it.each([
-    {
-      by: 'week',
-      granularity: PeriodGranularity.Weekly,
-      label: '2024-01-08',
-      shown: 'Jan 8',
-    },
+  // `periodLabel` is the API's bucket key, formatted as a local date; the
+  // ledger reads weekly until a period is picked.
+  it.each<{ by: string; picked?: () => string; label: string; shown: string }>([
+    { by: 'week', label: '2024-01-08', shown: 'Jan 8' },
     {
       by: 'month',
-      granularity: PeriodGranularity.Monthly,
+      picked: () => t('labels.monthly'),
       label: '2024-01',
       shown: 'Jan 2024',
     },
-  ])('labels each period by its $by', async ({ granularity, label, shown }) => {
+  ])('labels each period by its $by', async ({ picked, label, shown }) => {
     const period = {
       periodLabel: label,
       additionCount: 5,
       consumptionCount: 3,
       wasteCount: 1,
     };
-    await openAnalytics({
-      answers: [
-        recordMock(GetPantryLedgerAnalyticsDocument, {
-          match: vars => vars.granularity === granularity,
-          data: ledger({ periodData: [period] }),
-        }),
-      ],
+    const server = await openAnalytics({
+      ledgerAnswer: ledger({ periodData: [period] }),
     });
     openTab(t('pantryAnalytics.tabLedger'));
-    if (granularity === PeriodGranularity.Monthly) {
-      fireEvent.press(screen.getByText(t('labels.monthly')));
-      await log.landed(GetPantryLedgerAnalyticsDocument, 2);
+    if (picked) {
+      fireEvent.press(screen.getByText(picked()));
+      await server.answered(GetPantryLedgerAnalyticsDocument, 2);
     }
 
     expect(screen.getByText(shown)).toBeTruthy();
@@ -506,10 +471,9 @@ describe('the ledger', () => {
 });
 
 describe('with budget & prices off', () => {
-  beforeEach(() => useStore.setState({ budgetAndPrices: false }));
-
   it('shows no spend or cost in the ledger, and still its movements', async () => {
     await openAnalytics({
+      pricesOn: false,
       ledgerAnswer: ledger({
         summary: { additionCount: 50 },
         costAnalytics: {
@@ -529,6 +493,7 @@ describe('with budget & prices off', () => {
 
   it('shows no value lost in the waste tab, and still what was wasted', async () => {
     await openAnalytics({
+      pricesOn: false,
       wasteAnswer: waste({
         valueByCurrency: [spent(12.5, 'USD')],
         topWastedItems: [

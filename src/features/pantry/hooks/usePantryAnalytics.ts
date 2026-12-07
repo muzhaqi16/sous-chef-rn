@@ -1,32 +1,22 @@
 import { useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
+import type {
+  DateRange,
+  LedgerAnalytics,
+  PeriodGranularity,
+  UsageAnalytics,
+  WasteAnalytics,
+} from '#features/pantry/domain/analytics';
 import {
   GetPantryUsageAnalyticsDocument,
   GetPantryWasteAnalyticsDocument,
   GetPantryLedgerAnalyticsDocument,
-  type GetPantryUsageAnalyticsQuery,
-  type GetPantryWasteAnalyticsQuery,
-  type GetPantryLedgerAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
-import {
-  PeriodGranularity,
-  DateRange,
-  type AnalyticsFilters,
-} from '#graphql/generated/schemaTypes';
+import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
-
-type UsageAnalytics = NonNullable<
-  GetPantryUsageAnalyticsQuery['pantry']
->['usageAnalytics'];
-type WasteAnalytics = NonNullable<
-  GetPantryWasteAnalyticsQuery['pantry']
->['wasteAnalytics'];
-type LedgerAnalytics = NonNullable<
-  GetPantryLedgerAnalyticsQuery['pantry']
->['ledgerAnalytics'];
 
 interface UsePantryAnalyticsOptions {
   pantryId: string | undefined;
@@ -58,8 +48,8 @@ interface UsePantryAnalyticsReturn {
 
 export function usePantryAnalytics({
   pantryId,
-  initialDateRange = DateRange.LastMonth,
-  ledgerGranularity: initialLedgerGranularity = PeriodGranularity.Weekly,
+  initialDateRange = 'LAST_MONTH',
+  ledgerGranularity: initialLedgerGranularity = 'WEEKLY',
 }: UsePantryAnalyticsOptions): UsePantryAnalyticsReturn {
   const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRange>(initialDateRange);
@@ -130,9 +120,12 @@ export function usePantryAnalytics({
     await Promise.allSettled([refetchUsage(), refetchWaste(), refetchLedger()]);
   };
 
-  const usageAnalytics = usageQueryData?.pantry?.usageAnalytics ?? null;
-  const wasteAnalytics = wasteQueryData?.pantry?.wasteAnalytics ?? null;
-  const ledgerAnalytics = ledgerQueryData?.pantry?.ledgerAnalytics ?? null;
+  const usageAnalytics: UsageAnalytics | null =
+    usageQueryData?.pantry?.usageAnalytics ?? null;
+  const wasteAnalytics: WasteAnalytics | null =
+    wasteQueryData?.pantry?.wasteAnalytics ?? null;
+  const ledgerAnalytics: LedgerAnalytics | null =
+    ledgerQueryData?.pantry?.ledgerAnalytics ?? null;
 
   const toCopy = (error: unknown) =>
     error ? errorCopy(error, t, t('errors.codes.genericRetry')) : undefined;
