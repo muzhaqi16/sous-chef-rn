@@ -24,11 +24,6 @@
       "count": 3
     }
   },
-  "__tests__/core-portability/signOutWithoutHostSteps.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "__tests__/pantryTrackingFixtures.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1

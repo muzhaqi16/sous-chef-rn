@@ -1,24 +1,22 @@
 /**
  * A host that registers no session steps — the web app — signs out through the
- * same core, and nothing of the session survives it: tokens, the cache, queued
- * writes and session-scoped stores. In node, with every React Native package
- * unloadable, so the sign-out also needs nothing from a device.
+ * same core, and nothing of the session survives it: tokens, what the client
+ * read, queued writes and session-scoped stores. In node, with every React
+ * Native package unloadable, so the sign-out also needs nothing from a device.
  */
-import { gql } from '@apollo/client';
-import { createApolloClient } from '#apollo/client';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { QueueStatus } from '#apollo/offlineQueue/types';
+import { applyAccountSettings } from '#entities/user/accountData';
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
+import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
+import { LoginDocument } from '#operations/auth/auth.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { requirePlatform } from '#platform/install';
 import { authService } from '#services/authService';
 import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { deviceClient, drainQueue } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 
-const USER = {
-  id: 'user-1',
-  email: 'chef@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
+const SIGN_IN = { email: 'chef@example.com', password: 'Kitchen42x' };
 
 /** An access token the refresh scheduler can read, expiring in an hour. */
 const ACCESS_TOKEN = [
@@ -29,52 +27,62 @@ const ACCESS_TOKEN = [
   'signature',
 ].join('.');
 
-const PROBE = gql`
-  query SignOutProbe {
-    signOutProbe
-  }
-`;
+/**
+ * Signs the account in, answers a recipe's missing ingredients, and loses the
+ * first change of settings in transit; a stated currency asks no default.
+ */
+const answering = () =>
+  new EdgeServer()
+    .answers(LoginDocument, {
+      login: {
+        __typename: 'AuthPayload',
+        session: { accessToken: ACCESS_TOKEN, refreshToken: 'refresh-token' },
+        user: {
+          __typename: 'User',
+          id: 'user-1',
+          email: SIGN_IN.email,
+          emailVerified: true,
+          onBoarded: true,
+          settings: { preferredCurrency: 'USD' },
+        },
+      },
+    })
+    .answers(RecipeMissingIngredientsDocument, {
+      recipe: {
+        id: 'r1',
+        missingIngredientsConnection: { edges: [{ node: { id: 'flour' } }] },
+      },
+    })
+    .fails(
+      UpdateUserPreferencesDocument,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    )
+    .answers(UpdateUserPreferencesDocument, {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { id: 'settings-1', user: { id: 'user-1' } },
+      },
+    });
 
-const PROBE_WRITE = gql`
-  mutation SignOutProbeWrite {
-    signOutProbeWrite
-  }
-`;
-
-const realFetch = globalThis.fetch;
-
-beforeAll(() => {
-  // The refresh-token revoke is sent on every sign-out. Here it finds no
-  // network and stays parked, as it does offline.
-  globalThis.fetch = jest.fn(() =>
-    Promise.reject(new TypeError('Network request failed')),
-  );
-});
-
-afterAll(() => {
-  globalThis.fetch = realFetch;
-});
-
-it('leaves no tokens, cache, queued writes or session-scoped state', async () => {
-  const client = createApolloClient();
-  const store = useStore.getState();
-  store.setAuth(USER, ACCESS_TOKEN, 'refresh-token');
-  store.setHomeAndPantry('home-1', 'pantry-1');
-  client.cache.writeQuery({ query: PROBE, data: { signOutProbe: 'held' } });
-  queueStore.setCurrentUserId(USER.id);
-  queueStore.addMutation({
-    id: 'queued-1',
-    userId: USER.id,
-    operationName: 'SignOutProbeWrite',
-    mutation: PROBE_WRITE,
-    variables: {},
-    status: QueueStatus.PENDING,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    retryCount: 0,
-    maxRetries: 3,
-    requiresAuth: true,
+const readMissing = (client: ReturnType<typeof deviceClient>) =>
+  client.query({
+    query: RecipeMissingIngredientsDocument,
+    variables: { id: 'r1' },
+    fetchPolicy: 'cache-first',
   });
+
+it('leaves no tokens, read answers, queued writes or session-scoped state', async () => {
+  const server = answering();
+  const client = deviceClient({ server });
+  await authService.login(SIGN_IN);
+  useStore.getState().setHomeAndPantry('home-1', 'pantry-1');
+  await readMissing(client);
+  await applyAccountSettings(
+    client,
+    { theme: 'DARK' },
+    { fallback: '', present: 'none' },
+  );
   useNotificationStore.getState().noteOpenedFromPush('n-1');
 
   // Each one held, so an assertion below cannot pass on an empty start.
@@ -82,10 +90,6 @@ it('leaves no tokens, cache, queued writes or session-scoped state', async () =>
   await expect(
     requirePlatform('secureStore').loadSessionTokens(),
   ).resolves.toMatchObject({ status: 'ok' });
-  expect(client.cache.readQuery({ query: PROBE })).toEqual({
-    signOutProbe: 'held',
-  });
-  expect(queueStore.getMutationsForUser(USER.id)).toHaveLength(1);
   expect(useNotificationStore.getState().openedFromPush).toBe('n-1');
 
   await authService.logout();
@@ -99,7 +103,12 @@ it('leaves no tokens, cache, queued writes or session-scoped state', async () =>
   await expect(
     requirePlatform('secureStore').loadSessionTokens(),
   ).resolves.toEqual({ status: 'absent' });
-  expect(client.cache.readQuery({ query: PROBE })).toBeNull();
-  expect(queueStore.getMutationsForUser(USER.id)).toEqual([]);
   expect(useNotificationStore.getState().openedFromPush).toBeNull();
+  // What was read is asked of the server again.
+  await readMissing(client);
+  expect(server.requestsFor(RecipeMissingIngredientsDocument)).toHaveLength(2);
+  // The same account signing in again finds no change waiting to be sent.
+  await authService.login(SIGN_IN);
+  await drainQueue();
+  expect(server.requestsFor(UpdateUserPreferencesDocument)).toHaveLength(1);
 });
