@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
   aPantryItem,
@@ -9,7 +10,9 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
+import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { usePantryItemDetailData } from '../usePantryItemDetailData';
 
@@ -39,6 +42,47 @@ const refusing = (code: string) =>
     message: 'refused',
     extensions: { code },
   });
+
+/** The id the device minted for the stack its first create sent. */
+const mintedBy = (server: EdgeServer): string => {
+  const [request] = server.requestsFor(CreatePantryItemDocument);
+  const input: unknown = request?.input;
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('id' in input) ||
+    typeof input.id !== 'string'
+  ) {
+    throw new Error('no create was sent');
+  }
+  return input.id;
+};
+
+/**
+ * The person adds Milk to the pantry, then opens the stack `opened()` names:
+ * the one held at first, the new one once the test points at it.
+ */
+const addingThenOpening = (
+  server: EdgeServer,
+  opened: () => string,
+  realLinks = false,
+) =>
+  renderHookOnDevice(
+    () => ({
+      intake: usePantryIntake('pantry-1'),
+      detail: usePantryItemDetailData(opened()),
+    }),
+    {
+      seed: [anAccount(), pantryHolding()],
+      link: server.link,
+      realLinks,
+    },
+  );
+
+const MILK_ADDED = {
+  item: { id: 'item-milk' },
+  amount: { measured: { quantity: 1 } },
+};
 
 const detailOver = (server: EdgeServer, held = true) =>
   renderHookOnDevice(() => usePantryItemDetailData('pi-1'), {
@@ -86,12 +130,6 @@ describe('usePantryItemDetailData', () => {
 });
 
 describe('usePantryItemDetailData: a stack the server holds nothing for', () => {
-  afterEach(() => {
-    act(() => {
-      unconfirmedCreates.confirm('pi-1');
-    });
-  });
-
   it('reads an answered null as removed', async () => {
     const server = holdingNothing();
     const { result } = detailOver(server, false);
@@ -148,38 +186,61 @@ describe('usePantryItemDetailData: a stack the server holds nothing for', () => 
     expect(result.current.deletedOnServer).toBe(true);
   });
 
-  it('asks nothing about a create the server has not acknowledged, and trusts the answer once it has', async () => {
-    unconfirmedCreates.mark('pi-1');
-    const server = holdingNothing();
-    const { result } = detailOver(server, false);
-
-    expect(result.current.isUnconfirmed).toBe(true);
-    expect(result.current.itemLoading).toBe(false);
-    expect(result.current.deletedOnServer).toBe(false);
-    expect(server.requestsFor(GetPantryItemDocument)).toEqual([]);
-
-    act(() => {
-      unconfirmedCreates.confirm('pi-1');
-    });
+  it('asks nothing about a stack its create has not reached the server for, and trusts the answer once it has', async () => {
+    let shown = 'pi-1';
+    const server = holdingNothing().holds(CreatePantryItemDocument);
+    server.answersFrom(CreatePantryItemDocument, () => ({
+      createPantryItem: {
+        __typename: 'CreatePantryItemPayload',
+        pantryItem: { id: mintedBy(server) },
+      },
+    }));
+    const { result, rerender } = addingThenOpening(server, () => shown);
     await server.answered(GetPantryItemDocument);
 
+    act(() => {
+      void result.current.intake.addItem('Milk', MILK_ADDED);
+    });
+    await server.receives(CreatePantryItemDocument);
+    shown = mintedBy(server);
+    rerender(undefined);
+
+    expect(result.current.detail).toMatchObject({
+      isUnconfirmed: true,
+      itemLoading: false,
+      deletedOnServer: false,
+    });
     expect(server.requestsFor(GetPantryItemDocument)).toEqual([{ id: 'pi-1' }]);
-    expect(result.current.deletedOnServer).toBe(true);
+
+    await server.release(CreatePantryItemDocument);
+    await server.answered(GetPantryItemDocument, 2);
+
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([
+      { id: 'pi-1' },
+      { id: shown },
+    ]);
+    expect(result.current.detail.deletedOnServer).toBe(true);
   });
 
-  // A skipped query keeps serving its last answer, so the null is still held
-  // when the id is claimed.
-  it('does not read a held null as removed while the create is unconfirmed', async () => {
-    const server = holdingNothing();
-    const { result } = detailOver(server, false);
+  it('asks nothing about a stack whose create waits to be sent', async () => {
+    let shown = 'pi-1';
+    const server = holdingNothing().fails(
+      CreatePantryItemDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    const { result, rerender } = addingThenOpening(server, () => shown, true);
     await server.answered(GetPantryItemDocument);
-    expect(result.current.deletedOnServer).toBe(true);
 
-    act(() => {
-      unconfirmedCreates.mark('pi-1');
+    await act(async () => {
+      await result.current.intake.addItem('Milk', MILK_ADDED);
     });
+    shown = mintedBy(server);
+    rerender(undefined);
 
-    expect(result.current.isUnconfirmed).toBe(true);
-    expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.detail).toMatchObject({
+      isUnconfirmed: true,
+      deletedOnServer: false,
+    });
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([{ id: 'pi-1' }]);
   });
 });

@@ -13,21 +13,20 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import {
-  makeQueuedMutation,
-  queuedMutationFor,
-} from '#/test-utils/queuedMutation';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
+import { Button } from '#components/molecules/Button';
 import {
   CreatePantryItemUsageDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { changeLanguage, t } from '#i18n';
 import { useStore } from '#store';
 import { toDateKey } from '#domain/dateKey';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { useRecordPantryUsage } from '../../hooks/mutations/useRecordPantryUsage';
 import {
   PantryActionsProvider,
   type PantryItemActions,
@@ -102,10 +101,49 @@ function renderCard(
   );
 }
 
-// A test that queues a write leaves none behind.
-afterEach(() => {
-  queueStore.clearQueueForUser('user-1');
-});
+type StackWrites = ReturnType<typeof useUpdatePantryItem> &
+  ReturnType<typeof useRecordPantryUsage>;
+
+let sending: Promise<unknown> = Promise.resolve();
+
+/** The card, beside a control that makes `change` to its stack. */
+function Changing({
+  change,
+}: {
+  change: (writes: StackWrites) => Promise<unknown>;
+}) {
+  const writes = { ...useUpdatePantryItem(), ...useRecordPantryUsage() };
+  return (
+    <PantryActionsProvider actions={defaultActions}>
+      <PantryItemCard pantryItemId="pantry-1" />
+      <Button
+        title="Change"
+        onPress={() => {
+          sending = change(writes);
+        }}
+      />
+    </PantryActionsProvider>
+  );
+}
+
+/** The person makes `change` while the transport fails: it waits in the queue. */
+async function changeOffline(
+  change: (writes: StackWrites) => Promise<unknown>,
+) {
+  const lost = new NetworkRequestError('Network request failed');
+  const server = new EdgeServer()
+    .fails(UpdatePantryItemDocument, lost)
+    .fails(CreatePantryItemUsageDocument, lost);
+  renderOnDevice(<Changing change={change} />, {
+    seed: [anAccount(), held()],
+    link: server.link,
+    realLinks: true,
+  });
+  fireEvent.press(screen.getByText('Change'));
+  await act(async () => {
+    await sending;
+  });
+}
 
 describe('PantryItemCard', () => {
   beforeEach(() => {
@@ -271,51 +309,33 @@ describe('PantryItemCard', () => {
     expect(screen.getByText('Add to cart')).toBeTruthy();
   });
 
-  it('says a row with a write waiting to reach the server is syncing', () => {
-    queueStore.setCurrentUserId('user-1');
-    queueStore.addMutation(
-      makeQueuedMutation({
-        ...queuedMutationFor(UpdatePantryItemDocument),
-        variables: { input: { id: 'pantry-1' } },
-      }),
+  it('says a row with a write waiting to reach the server is syncing', async () => {
+    await changeOffline(({ updatePantryItem }) =>
+      updatePantryItem('pantry-1', { storageNotes: 'Top shelf' }),
     );
-    renderCard();
 
-    expect(screen.getByText(t('status.syncing'))).toBeTruthy();
+    expect(screen.getByText(t('status.syncing'))).toBeVisible();
   });
 
   // USE-05 offline: only the server turns 4 oz into the stack's pounds, so the
   // row shows the use as entered, waiting, and moves no stock.
-  it('shows a queued use only the server can convert as the amount entered', () => {
+  it('shows a queued use only the server can convert as the amount entered', async () => {
     useStore
       .getState()
       .setCachedUnits([aUnit({ symbol: 'oz', type: 'WEIGHT' })]);
-    queueStore.setCurrentUserId('user-1');
-    queueStore.addMutation(
-      makeQueuedMutation({
-        ...queuedMutationFor(CreatePantryItemUsageDocument),
-        variables: {
-          input: {
-            pantryItemId: 'pantry-1',
-            amount: { quantity: 4 },
-            usageUnitId: 'unit-oz',
-          },
-        },
-        pendingWrite: {
-          id: 'use-1',
-          inputs: {
-            delta: null,
-            stated: { amount: 4, unitId: 'unit-oz' },
-            now: '2026-11-15T15:00:00.000Z',
-          },
-        },
+    await changeOffline(({ recordUsage }) =>
+      recordUsage({
+        pantryItemId: 'pantry-1',
+        quantity: 4,
+        usageUnitId: 'unit-oz',
+        usage: { purpose: 'COOKING' },
+        fallback: '',
       }),
     );
-    renderCard();
 
     expect(
       screen.getByText(t('pantryScreen.pendingAmount', { amount: '4 oz' })),
-    ).toBeTruthy();
+    ).toBeVisible();
     useStore.getState().setCachedUnits([]);
   });
 
