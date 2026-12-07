@@ -5,7 +5,7 @@ import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { isResourceNotFoundError } from '#features/pantry/utils/notFound';
+import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
 import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
 
 /** The detail screen's item, its batches, and what the server says about both. */
