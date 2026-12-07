@@ -1263,11 +1263,6 @@
       "count": 1
     }
   },
-  "src/hooks/settings/__tests__/useFeatureFlag.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/hooks/settings/useFeatureHint.ts": {
     "sous-chef/store-access": {
       "count": 10

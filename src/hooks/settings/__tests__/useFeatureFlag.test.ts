@@ -1,148 +1,147 @@
-import { useApolloClient } from '@apollo/client/react';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { useUser } from '#store/useAppStore';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useFeatureFlag, useServerFeatureFlagsRead } from '../useFeatureFlag';
 
-jest.mock('#store/useAppStore', () => ({
-  ...jest.requireActual('#store/useAppStore'),
-  useUser: jest.fn(() => ({ id: 'user-1' })),
-}));
+const USER = 'user-1';
 
-const flags = (featureFlags: { flag: FeatureFlagName; enabled: boolean }[]) =>
-  recordMock(MyFeatureFlagsDocument, {
-    data: { me: { id: 'user-1', featureFlags } },
+const flags = (
+  ...featureFlags: { flag: FeatureFlagName; enabled: boolean }[]
+): AnswerOf<typeof MyFeatureFlagsDocument> => ({
+  me: { id: USER, featureFlags },
+});
+
+/** `hook` on the device of a signed-in person, or of nobody signed in. */
+function renderSignedIn<T>(
+  hook: () => T,
+  server: EdgeServer,
+  { signedIn = true, resync = false } = {},
+) {
+  return renderHookOnDevice(hook, {
+    seed: signedIn ? [anAccount({ id: USER })] : [],
+    link: server.link,
+    resync,
   });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest
-    .mocked(useUser)
-    .mockReturnValue({ id: 'user-1' } as ReturnType<typeof useUser>);
-});
+}
 
 describe('useFeatureFlag', () => {
   it('is on where the server turns it on for this user', async () => {
-    const { result } = renderHookWithApollo(
+    const server = new EdgeServer().answers(
+      MyFeatureFlagsDocument,
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: true }),
+    );
+    const { result } = renderSignedIn(
       () => useFeatureFlag('recipeCaptureUrl'),
-      {
-        operationMocks: [
-          flags([{ flag: FeatureFlagName.RecipeCaptureUrl, enabled: true }])
-            .mock,
-        ],
-      },
+      server,
     );
 
-    await drainTimers();
+    await server.answered(MyFeatureFlagsDocument);
     expect(result.current).toBe(true);
   });
 
   it('is off where the server turns it off', async () => {
-    const answer = flags([
-      { flag: FeatureFlagName.RecipeCaptureUrl, enabled: false },
-    ]);
-    const { result } = renderHookWithApollo(
+    const server = new EdgeServer().answers(
+      MyFeatureFlagsDocument,
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: false }),
+    );
+    const { result } = renderSignedIn(
       () => useFeatureFlag('recipeCaptureUrl'),
-      { operationMocks: [answer.mock] },
+      server,
     );
 
-    await drainTimers();
-    expect(answer.fired).toHaveLength(1);
+    await server.answered(MyFeatureFlagsDocument);
     expect(result.current).toBe(false);
   });
 
   // The query selects no `state`: an UPGRADE_REQUIRED feature arrives as
   // `enabled: false`, so it stays hidden until there is a paywall to offer.
   it('hides a feature that needs a plan the user does not hold', async () => {
-    const answer = flags([
-      { flag: FeatureFlagName.RecipeCaptureUrl, enabled: true },
-      { flag: FeatureFlagName.RecipeCapturePhoto, enabled: false },
-    ]);
-    const { result } = renderHookWithApollo(
+    const server = new EdgeServer().answers(
+      MyFeatureFlagsDocument,
+      flags(
+        { flag: FeatureFlagName.RecipeCaptureUrl, enabled: true },
+        { flag: FeatureFlagName.RecipeCapturePhoto, enabled: false },
+      ),
+    );
+    const { result } = renderSignedIn(
       () => ({
         url: useFeatureFlag('recipeCaptureUrl'),
         photo: useFeatureFlag('recipeCapturePhoto'),
       }),
-      { operationMocks: [answer.mock] },
+      server,
     );
 
-    await drainTimers();
-    expect(result.current.url).toBe(true);
-    expect(result.current.photo).toBe(false);
+    await server.answered(MyFeatureFlagsDocument);
+    expect(result.current).toEqual({ url: true, photo: false });
   });
 
   it('keeps its last answer through a re-read that fails', async () => {
-    const answered = flags([
-      { flag: FeatureFlagName.RecipeCaptureUrl, enabled: true },
-    ]);
-    const failed = recordMock(MyFeatureFlagsDocument, {
-      error: new Error('Network request failed'),
+    const server = new EdgeServer().answers(
+      MyFeatureFlagsDocument,
+      flags({ flag: FeatureFlagName.RecipeCaptureUrl, enabled: true }),
+    );
+    const { result } = renderSignedIn(
+      () => useFeatureFlag('recipeCaptureUrl'),
+      server,
+      { resync: true },
+    );
+    await server.answered(MyFeatureFlagsDocument);
+    expect(result.current).toBe(true);
+
+    server.fails(
+      MyFeatureFlagsDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    act(() => {
+      memoryLifecycle().moveTo('background');
+      memoryLifecycle().moveTo('active');
     });
-    const { result } = renderHookWithApollo(
-      () => ({
-        enabled: useFeatureFlag('recipeCaptureUrl'),
-        client: useApolloClient(),
-      }),
-      { operationMocks: [{ ...answered.mock, maxUsageCount: 1 }, failed.mock] },
-    );
-    await drainTimers();
-    expect(result.current.enabled).toBe(true);
 
-    await drained(() =>
-      result.current.client
-        .refetchQueries({ include: [MyFeatureFlagsDocument] })
-        .catch(() => undefined),
-    );
-
-    expect(failed.fired).toHaveLength(1);
-    expect(result.current.enabled).toBe(true);
+    await server.answered(MyFeatureFlagsDocument, 2);
+    expect(result.current).toBe(true);
   });
 
   it('is off before the server has answered', () => {
-    const { result } = renderHookWithApollo(
+    const { result } = renderSignedIn(
       () => useFeatureFlag('ingredientPaste'),
-      { operationMocks: [] },
+      new EdgeServer(),
     );
 
     expect(result.current).toBe(false);
   });
 
   it('asks nothing while signed out, and offers nothing', () => {
-    jest.mocked(useUser).mockReturnValue(null);
-    const answer = flags([
-      { flag: FeatureFlagName.IngredientPaste, enabled: true },
-    ]);
-
-    const { result } = renderHookWithApollo(
-      () => useFeatureFlag('ingredientPaste'),
-      { operationMocks: [answer.mock] },
+    const server = new EdgeServer().answers(
+      MyFeatureFlagsDocument,
+      flags({ flag: FeatureFlagName.IngredientPaste, enabled: true }),
     );
 
-    expect(answer.fired).toEqual([]);
+    const { result } = renderSignedIn(
+      () => useFeatureFlag('ingredientPaste'),
+      server,
+      { signedIn: false },
+    );
+
+    expect(server.requestsFor(MyFeatureFlagsDocument)).toEqual([]);
     expect(result.current).toBe(false);
   });
 });
 
 describe('useServerFeatureFlagsRead', () => {
   it("reads the server's flags for a signed-in user", async () => {
-    const read = flags([]);
-    renderHookWithApollo(() => useServerFeatureFlagsRead(), {
-      operationMocks: [read.mock],
-    });
-    await drainTimers();
+    const server = new EdgeServer().answers(MyFeatureFlagsDocument, flags());
 
-    expect(read.fired).toHaveLength(1);
+    renderSignedIn(() => useServerFeatureFlagsRead(), server);
+
+    await server.answered(MyFeatureFlagsDocument);
+    expect(server.requestsFor(MyFeatureFlagsDocument)).toHaveLength(1);
   });
 });
