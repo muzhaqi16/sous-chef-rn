@@ -5,10 +5,9 @@ import {
   usePantryState,
   useIsHomeSelectionReady,
   useSetIsHomeSelectionReady,
-  useAppStore,
+  useHoldsSessionTokens,
 } from '#store/useAppStore';
-import { useStore } from '#store';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import { markHomeDataInitialized } from '#store/accessors';
 import { defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
 import type { HomeListing } from '#entities/home/domain/home';
@@ -38,7 +37,7 @@ export const useDefaultHome = () => {
     selectedPantryId,
     setSelectedPantryId,
   } = usePantryState();
-  const canAttemptQueries = useAppStore(holdsSessionTokens);
+  const canAttemptQueries = useHoldsSessionTokens();
 
   // Track if we've already initialized defaults to prevent cascading re-renders
   const hasInitializedRef = useRef(false);
@@ -93,13 +92,7 @@ export const useDefaultHome = () => {
   // on. Read non-reactively: a reactive read re-renders PantryMainScreen when it
   // flips.
   useEffect(() => {
-    const {
-      hasInitializedHomeData: hasInitialized,
-      setHasInitializedHomeData,
-    } = useStore.getState();
-    if (canAttemptQueries && !hasInitialized) {
-      setHasInitializedHomeData(true);
-    }
+    if (canAttemptQueries) markHomeDataInitialized();
   }, [canAttemptQueries]);
 
   const homesList = homes ?? NO_HOMES;

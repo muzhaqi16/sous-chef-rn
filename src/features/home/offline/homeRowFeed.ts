@@ -13,7 +13,7 @@ import {
   USUAL_STORE_TABLE,
 } from '#entities/store/storeRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { selectedHomeId } from '#store/accessors';
 import {
   HomeReplicaChangesDocument,
   HomeReplicaSnapshotDocument,
@@ -32,7 +32,7 @@ const HOME_ROWS: RowFeedSpec = {
     ...heldUnder(store, STORE_TABLE.name, 'ownerHomeId', [id]),
     ...heldUnder(store, USUAL_STORE_TABLE.name, 'ownerHomeId', [id]),
   ],
-  isOnScreen: id => useStore.getState().selectedHomeId === id,
+  isOnScreen: id => selectedHomeId() === id,
   evicted: dropHome,
 };
 

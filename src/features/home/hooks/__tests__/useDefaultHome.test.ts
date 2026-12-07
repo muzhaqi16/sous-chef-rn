@@ -55,6 +55,7 @@ afterEach(() =>
     accessToken: null,
     refreshToken: null,
     selectedPantryId: null,
+    hasInitializedHomeData: false,
   }),
 );
 
@@ -204,6 +205,21 @@ describe('the account default on a restart', () => {
 
 // The server makes a first created or joined home the default itself; a sync
 // sent from here raced the create and was refused.
+describe('the reference data', () => {
+  it('may warm once the session holds its tokens', () => {
+    selecting([defaultIs('home-1'), aHome(home('home-1'))]);
+
+    expect(useStore.getState().hasInitializedHomeData).toBe(true);
+  });
+
+  it('waits while the session holds none', () => {
+    useStore.setState({ accessToken: null, refreshToken: null });
+    selecting([defaultIs('home-1'), aHome(home('home-1'))]);
+
+    expect(useStore.getState().hasInitializedHomeData).toBe(false);
+  });
+});
+
 it('selects a first home with no account default here, sending nothing', () => {
   const server = new EdgeServer();
 

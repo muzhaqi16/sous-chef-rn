@@ -81,3 +81,13 @@ export const retireGettingStarted = (userId: string): void => {
 export const hideGettingStarted = (userId: string): void => {
   useStore.getState().hideGettingStarted(userId);
 };
+
+/** The pantry the app shows; null before one is picked. */
+export const selectedPantryId = (): string | null =>
+  useStore.getState().selectedPantryId;
+
+/** The session can read its data: the reference-data warmers may start. */
+export const markHomeDataInitialized = (): void => {
+  const store = useStore.getState();
+  if (!store.hasInitializedHomeData) store.setHasInitializedHomeData(true);
+};

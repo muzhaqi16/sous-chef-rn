@@ -234,31 +234,6 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/useDefaultHome.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
-  "src/features/home/hooks/useHomeSelection.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/home/hooks/useMarkHomeAsDefault.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/home/offline/homeRowFeed.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/home/screens/JoinHomeByCodeScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
     "sous-chef/store-access": {
       "count": 6

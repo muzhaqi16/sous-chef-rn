@@ -16,7 +16,10 @@ import {
   useSetIsHomeSelectionReady,
   useSetSelectedPantryId,
 } from '#store/useAppStore';
-import { useStore } from '#store';
+import {
+  selectedHomeId as selectedHomeIdNow,
+  selectedPantryId as selectedPantryIdNow,
+} from '#store/accessors';
 import type { HomeListing } from '#entities/home/domain/home';
 import { heldDefaultPantryId } from '#entities/home/homeData';
 
@@ -67,10 +70,8 @@ export function useHomeSelection({
     // Read at call time, not from the render closure: `createHome`'s
     // `onCompleted` calls this before React re-renders, so the closure still
     // holds the pre-create selection and a rollback would deselect the new home.
-    const {
-      selectedHomeId: previousHomeId,
-      selectedPantryId: previousPantryId,
-    } = useStore.getState();
+    const previousHomeId = selectedHomeIdNow();
+    const previousPantryId = selectedPantryIdNow();
 
     // Closed for the transition so the pantry read cannot take the outgoing id.
     setIsHomeSelectionReady(false);

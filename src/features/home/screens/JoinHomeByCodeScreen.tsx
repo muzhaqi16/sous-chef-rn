@@ -15,7 +15,10 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
 import { trackJoined } from '#services/telemetry/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useStore } from '#store';
+import {
+  useSetSelectedHomeId,
+  useSetSelectedShoppingListId,
+} from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -33,6 +36,8 @@ export const JoinHomeByCodeScreen: React.FC<
 > = ({ route }) => {
   const { t } = useTranslation();
   const { goBack, toPantryMain, toShoppingListMain } = useAppNavigation();
+  const setSelectedHomeId = useSetSelectedHomeId();
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
   const initialCode = route.params?.joinCode ?? '';
   const linkedList = route.params?.list;
 
@@ -90,11 +95,11 @@ export const JoinHomeByCodeScreen: React.FC<
         // An unknown home would read as one the user left, and be swapped
         // back out for the account default.
         if (outcome.homeKnown) {
-          useStore.getState().setSelectedHomeId(outcome.homeId);
+          setSelectedHomeId(outcome.homeId);
         }
         goBack();
         if (outcome.landingListId) {
-          useStore.getState().setSelectedShoppingListId(outcome.landingListId);
+          setSelectedShoppingListId(outcome.landingListId);
           toShoppingListMain();
         } else {
           toPantryMain();

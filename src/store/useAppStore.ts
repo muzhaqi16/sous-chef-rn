@@ -272,3 +272,7 @@ export const useSetSelectedMealPlanId = () =>
 /** What the account's Getting started card holds on this device. */
 export const useGettingStartedRecord = (userId: string | undefined) =>
   useAppStore(state => (userId ? state.gettingStarted[userId] : undefined));
+
+/** Shows a home; its pantry, list and plan are picked apart. */
+export const useSetSelectedHomeId = () =>
+  useAppStore(state => state.setSelectedHomeId);
