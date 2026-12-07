@@ -7,7 +7,8 @@ import {
   useCurrencyDecimalPlaces,
   useStoredCurrency,
 } from '#store/useAppStore';
-import { DEFAULT_CURRENCY, formatCurrency } from '#utils/formatters/number';
+import { formatCurrency } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 
 /**
  * Money at its currency's `decimalPlaces`, the precision the server stores it

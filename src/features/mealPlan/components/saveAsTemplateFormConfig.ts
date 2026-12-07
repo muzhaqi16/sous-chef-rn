@@ -9,7 +9,7 @@ import {
   lazyMessage,
   parseCommaTags,
 } from '#utils/validation/common';
-import { MAX_TEMPLATE_TAGS } from '#utils/validation/entryLimits';
+import { MAX_TEMPLATE_TAGS } from '#domain/entryLimits';
 
 export interface SaveAsTemplateFormValues {
   name: string;

@@ -19,7 +19,7 @@ import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItem
 import { _setToastDispatch } from '#services/toastService';
 import type { ToastOptions } from '#platform/presenters';
 import { useStore } from '#store';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import {
   createApolloTestWrapper,
   inputOf,

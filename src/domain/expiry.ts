@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
-import { fromDateKey, toDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
 
 /** Where a date came from: the label, or a shelf-life guess. */
 export type ExpiryKind = 'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE';

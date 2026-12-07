@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { extractNodes } from '#utils/connectionUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/app/useDataState';

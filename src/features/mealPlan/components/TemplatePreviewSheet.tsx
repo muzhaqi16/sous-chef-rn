@@ -25,7 +25,7 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOpening } from '#hooks/ui/useOpening';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { reportValidationErrors } from '#utils/validation/common';
 import {

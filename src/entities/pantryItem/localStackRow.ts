@@ -3,7 +3,7 @@ import { StorageType } from '#graphql/generated/schemaTypes';
 import { cachedRecord } from '#replica/cachedRecord';
 import type { RowRead } from '#replica/rowWrites';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,

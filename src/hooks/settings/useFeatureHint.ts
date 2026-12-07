@@ -1,5 +1,5 @@
 import { storeApi } from '#store';
-import { trackFunnelStep } from '#domain/growthEvents';
+import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import { featureHintKey } from '#store/slices/tutorialSlice';
 
 /**

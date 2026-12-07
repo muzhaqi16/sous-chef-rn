@@ -14,7 +14,7 @@ import { logger } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
 import { getDeviceId } from '#services/auth/deviceId';
 import { generateId } from '#utils/generateId';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { backoffDelay } from '#utils/backoff';
 import { requirePlatform } from '#platform/install';
 import { env as buildEnv } from '#config/env';

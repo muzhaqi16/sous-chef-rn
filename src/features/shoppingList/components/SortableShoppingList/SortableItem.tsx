@@ -22,7 +22,7 @@ import { useSlideAnimation } from '#hooks/animations/useSlideAnimation';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { useFirstShopRowTargets } from '#features/shoppingList/context/FirstShopTourContext';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { readingNotation } from '#domain/measure';
 import { useSortableListActions } from './SortableListActionsContext';

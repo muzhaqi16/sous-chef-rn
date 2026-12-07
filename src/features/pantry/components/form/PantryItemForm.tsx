@@ -45,7 +45,7 @@ import {
   type PageName,
 } from '#features/catalog/ui/AddItemForm/fields';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 
 interface PantryItemFormProps {

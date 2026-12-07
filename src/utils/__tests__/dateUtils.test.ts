@@ -1,12 +1,11 @@
 import { spawnSync } from 'child_process';
 import {
-  addDaysToKey,
-  daysBetweenKeys,
   extractDateString,
   keepDayInsidePlan,
   safeParseDate,
   type PlanBounds,
 } from '../dateUtils';
+import { addDaysToKey, daysBetweenKeys } from '#domain/dateKey';
 
 describe('extractDateString', () => {
   it('extracts from ISO string with timezone offset', () => {
@@ -100,7 +99,7 @@ let zoneResults: unknown[] = [];
 
 /**
  * Jest's sandboxed `process.env` never reaches the zone the runtime reads, so
- * the real module runs in a Node process, which follows `process.env.TZ` as it
+ * the real modules run in a Node process, which follows `process.env.TZ` as it
  * changes; one process serves every zone. `body` is the source of a function
  * taking the module's exports. Called while the suite is collected, this returns
  * a reader of that function's JSON-able result, for use inside a test.
@@ -115,9 +114,12 @@ beforeAll(() => {
     ({ timeZone, body }) => `[${JSON.stringify(timeZone)}, ${body}]`,
   );
   const script = `
-    const dateUtils = await import(${JSON.stringify(
-      require.resolve('../dateUtils.ts'),
-    )});
+    const dateUtils = {
+      ...(await import(${JSON.stringify(require.resolve('../dateUtils.ts'))})),
+      ...(await import(${JSON.stringify(
+        require.resolve('../../domain/dateKey.ts'),
+      )})),
+    };
     const results = [${cases.join(',')}].map(([timeZone, read]) => {
       process.env.TZ = timeZone;
       return read(dateUtils);

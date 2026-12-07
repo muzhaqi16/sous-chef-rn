@@ -3,7 +3,7 @@ import { TelemetryService } from './TelemetryService';
 import type { LogEntry, TelemetryConfig } from './types';
 import { requirePlatform } from '#platform/install';
 import { Environment } from '#utils/environment';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { markMetric } from '#utils/measureMarks';
 
 const createTelemetryConfig = (): TelemetryConfig => {

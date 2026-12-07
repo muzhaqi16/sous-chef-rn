@@ -1,6 +1,6 @@
 import type { Translate } from '#i18n/types';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { DEFAULT_CURRENCY } from '#domain/currency';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** An amount and the currency it is in, as the API states every amount. */
 export interface Money {

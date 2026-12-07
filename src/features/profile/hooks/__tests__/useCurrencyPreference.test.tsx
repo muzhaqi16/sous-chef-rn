@@ -8,7 +8,7 @@ import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { useCurrencyPreference } from '../useCurrencyPreference';

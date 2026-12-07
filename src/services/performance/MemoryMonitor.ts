@@ -4,7 +4,7 @@ import type { MemorySnapshot, MemoryWarning } from './types';
 import { MemoryWarningLevel, DEFAULT_PERFORMANCE_CONFIG } from './types';
 import { usePerformanceStore } from '#services/performance/performanceStore';
 import { logger } from '#utils/environment';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /**
  * Memory Monitor Service

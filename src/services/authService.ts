@@ -22,7 +22,7 @@ import {
   isStaleSignInTokenCode,
 } from '#apollo/utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
-import { trackFunnelStep } from '#domain/growthEvents';
+import { trackFunnelStep } from '#services/telemetry/growthEvents';
 import {
   attributeInstallTo,
   registrationAcquisition,

@@ -11,8 +11,8 @@ import {
   type StorageState,
 } from '#entities/pantryItem/domain/pantryItem';
 import { ITEM_CONDITION_OPTIONS } from '#features/pantry/utils/itemEnumLabels';
-import { fromDateKey, toDateKey } from '#utils/dateUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { parseDecimalInput } from '#utils/parseDecimalInput';

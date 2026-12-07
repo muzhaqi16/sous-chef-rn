@@ -232,11 +232,6 @@
       "count": 1
     }
   },
-  "src/domain/__tests__/invitationRefusal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/domain/acquisition.ts": {
     "sous-chef/domain-imports": {
       "count": 6
@@ -250,29 +245,14 @@
       "count": 2
     }
   },
-  "src/domain/expiry.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
-  "src/domain/growthEvents.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
   "src/domain/intakeDraft.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
-  "src/domain/invitationRefusal.ts": {
-    "sous-chef/domain-imports": {
-      "count": 3
+      "count": 1
     }
   },
   "src/domain/items/createItemMapping.ts": {
     "sous-chef/domain-imports": {
-      "count": 4
+      "count": 3
     },
     "sous-chef/store-access": {
       "count": 5
@@ -284,21 +264,6 @@
     }
   },
   "src/domain/measure.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
-  "src/domain/money.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
-  "src/domain/nutrition.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
-  "src/domain/regionCurrency.ts": {
     "sous-chef/domain-imports": {
       "count": 1
     }
@@ -319,11 +284,6 @@
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
       "count": 3
-    }
-  },
-  "src/domain/stores.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
     }
   },
   "src/features/auth/hooks/__tests__/useRememberMe.test.ts": {
@@ -759,11 +719,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/NutritionSummary.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/PhotoCredit.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1160,11 +1115,6 @@
   "src/features/onboarding/ui/OwedAccountSetup.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/pantry/components/NutritionDetailList.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/pantry/components/PantryDetailInfo.tsx": {

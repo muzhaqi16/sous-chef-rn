@@ -5,7 +5,7 @@ import { contentsOf, statedContents } from '#domain/stockAmount';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { refByIdOrName } from '#utils/refInput';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import type { AddPantryItemFormData } from '#features/pantry/types';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 

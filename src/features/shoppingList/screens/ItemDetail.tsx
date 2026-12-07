@@ -37,10 +37,10 @@ import {
 import { totalFromUnitPrice } from '#entities/shoppingList/domain/purchasePrice';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { purchaseDay } from '#utils/dateUtils';
+import { purchaseDay } from '#domain/dateKey';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useReportPhotoHeaderAction } from '#features/catalog/ui/useReportPhotoHeaderAction';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import type { LineOrigin } from '#entities/shoppingList/domain/listLine';
 import type { TranslationKey } from '#i18n';

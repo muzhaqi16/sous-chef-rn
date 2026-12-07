@@ -5,7 +5,7 @@ import {
   trackFunnelStep,
   trackInviteShared,
   trackJoined,
-} from '#domain/growthEvents';
+} from '#services/telemetry/growthEvents';
 
 const signedInAs = (id: string) =>
   useStore.setState({

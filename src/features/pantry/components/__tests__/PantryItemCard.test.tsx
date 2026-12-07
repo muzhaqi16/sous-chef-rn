@@ -27,7 +27,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { changeLanguage, t } from '#i18n';
 import { useStore } from '#store';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import {
   PantryActionsProvider,
   type PantryItemActions,

@@ -10,7 +10,7 @@ import {
   useFormatCurrency,
   usePreferredCurrency,
 } from '#hooks/settings/useMoney';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import { useStore } from '#store';
 import { useAccountCurrencySync } from '../useAccountCurrencySync';
 

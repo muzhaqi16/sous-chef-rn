@@ -24,7 +24,7 @@ import {
 import { StorageLocationAdvancedSection } from '#features/catalog/components/StorageLocationAdvancedSection';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { reportValidationErrors } from '#utils/validation/common';
 
 /** Fields the form reads to seed its initial state. */

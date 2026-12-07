@@ -20,7 +20,7 @@ import {
   type FormatMoney,
 } from '#hooks/settings/useMoney';
 import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
-import { isCalendarDayInstant, purchaseDay } from '#utils/dateUtils';
+import { isCalendarDayInstant, purchaseDay } from '#domain/dateKey';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { personName } from '#utils/formatters/memberFormatters';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';

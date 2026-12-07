@@ -7,7 +7,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { formatMonthDay } from '#utils/formatters/date';
 import { formatCurrency } from '#utils/formatters/number';
 import {

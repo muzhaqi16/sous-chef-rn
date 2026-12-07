@@ -4,7 +4,7 @@ import type {
   MembershipStatus,
 } from '#entities/home/domain/home';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /**
  * Loose `Membership` shape: different queries select different subsets, so every

@@ -3,14 +3,12 @@
  */
 
 import type {
-  MacroSummary,
   NutritionHighlight,
   NutrientEntry,
   NutrientCategory,
 } from '#types/nutrition';
 import type { Translate, TranslationKey } from '#i18n/types';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 
 /** A recipe's figures per serving, in `NutritionFacts`' names and units. */
 export type RecipeNutritionFacts = Pick<
@@ -102,47 +100,6 @@ export function hasNutritionData<T extends NutritionSummaryFacts>(
     facts.totalFat,
     facts.dietaryFiber,
   ].some(amount => amount !== null);
-}
-
-// =============================================================================
-// SERVING
-// =============================================================================
-
-/** The serving the figures are stated for, or null when the row names none. */
-export function formatServing(
-  facts: Pick<NutritionFactsValues, 'servingSize' | 'servingUnit'>,
-): string | null {
-  const { servingSize, servingUnit } = facts;
-  const unit = servingUnit?.trim();
-  if (servingSize === null || servingSize <= 0 || !unit) return null;
-  return `${formatQuantityForDisplay(servingSize)} ${unit}`;
-}
-
-// =============================================================================
-// MACRO EXTRACTION
-// =============================================================================
-
-/** Calories, protein, carbs and fat, as the API stores them. */
-export function extractMacroSummary(
-  facts: NutritionSummaryFacts | null,
-): MacroSummary {
-  if (!facts) {
-    return {
-      calories: null,
-      protein: null,
-      carbs: null,
-      fat: null,
-      servingSize: null,
-    };
-  }
-
-  return {
-    calories: facts.calories,
-    protein: facts.protein,
-    carbs: facts.totalCarbs,
-    fat: facts.totalFat,
-    servingSize: formatServing(facts),
-  };
 }
 
 // =============================================================================

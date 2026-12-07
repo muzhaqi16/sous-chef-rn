@@ -1,4 +1,4 @@
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 
 describe('isOwnKey', () => {
   const table = { firstName: 1, lastName: 2 };

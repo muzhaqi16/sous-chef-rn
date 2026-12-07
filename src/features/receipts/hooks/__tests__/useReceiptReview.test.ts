@@ -50,7 +50,7 @@ import {
   UnitType,
   UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { t } from '#i18n';
 import {
   useReceiptDraftStore,

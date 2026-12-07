@@ -5,7 +5,7 @@ import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { filterByTerm, identity } from '#hooks/search/useLocalSearch';
-import { MAX_TAG_LENGTH, MAX_TAGS } from '#utils/validation/entryLimits';
+import { MAX_TAG_LENGTH, MAX_TAGS } from '#domain/entryLimits';
 import { Chip } from '#components/molecules/Chip';
 
 export interface TagInputProps {

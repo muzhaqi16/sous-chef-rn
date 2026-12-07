@@ -18,7 +18,7 @@ import {
   formatMonthDayYear,
   formatWeekdayMonthDay,
 } from '#utils/formatters/date';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';

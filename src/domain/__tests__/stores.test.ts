@@ -2,12 +2,12 @@ import { t } from '#i18n';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import {
   chainOption,
-  describeStoreOption,
   storeBranchLabel,
   storeChoiceKey,
   storeChoiceTarget,
   storeOption,
 } from '../stores';
+import { describeStoreOption } from '#utils/formatters/storeOption';
 
 const wilkinsburg = {
   id: 's-aldi-w',

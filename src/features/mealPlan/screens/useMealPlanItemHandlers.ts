@@ -6,7 +6,7 @@ import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItem
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import type { ActiveMealPlan } from './useActiveMealPlan';
 
 interface UseMealPlanItemHandlersOptions {

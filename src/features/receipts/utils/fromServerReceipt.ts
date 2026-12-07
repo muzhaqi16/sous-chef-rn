@@ -1,5 +1,5 @@
 import type { RECEIPT_LINE_KINDS } from '@muzhaqi16/receipt-rules';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import type { Money } from '#domain/money';
 import type { PrintedStore } from '../store/receiptDraftStore';

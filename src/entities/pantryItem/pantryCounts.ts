@@ -3,7 +3,7 @@ import {
   StorageState,
   type StorageType,
 } from '#graphql/generated/schemaTypes';
-import { addDaysToKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import { isLowOnStock } from './domain/stockDisplay';
 
 // A pantry's counts as the API counts them (`PantryItemAggregationRepository`,

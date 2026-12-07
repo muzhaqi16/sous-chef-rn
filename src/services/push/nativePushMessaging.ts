@@ -18,7 +18,7 @@ import {
 } from '@react-native-firebase/messaging';
 import { t } from '#i18n';
 import { logger } from '#utils/environment';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { showLocalNotification } from '#services/notifications/localNotificationHelper';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
 import { registerTelemetryStateLoader } from '#services/telemetry/telemetryState';

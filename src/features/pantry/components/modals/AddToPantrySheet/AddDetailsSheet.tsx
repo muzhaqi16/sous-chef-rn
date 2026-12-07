@@ -29,7 +29,7 @@ import { takesContents } from '#domain/stockAmount';
 import type { UnitType } from '#domain/measure';
 import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 import {
   addPantryItemSchema,
   addPantryItemDefaults,

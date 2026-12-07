@@ -29,7 +29,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
 
 interface ShoppingListDetailsStepProps {
   shoppingListId: string | undefined;

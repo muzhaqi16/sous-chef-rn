@@ -1,5 +1,5 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';

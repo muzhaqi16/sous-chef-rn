@@ -6,7 +6,7 @@ import type {
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { ImageFile } from '#types/media';
 import { useStore } from '#store';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { refByIdOrName } from '#utils/refInput';
 
 /** What kind of thing an item is: a food, a drink, a household product. */

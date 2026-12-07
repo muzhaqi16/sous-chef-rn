@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { useTranslation } from '#i18n';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
 import { unitLabel } from '#utils/formatQuantity';

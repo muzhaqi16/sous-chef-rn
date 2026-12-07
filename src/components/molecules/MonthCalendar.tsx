@@ -14,7 +14,8 @@ import { Text, type TextTone } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { useThemeEpoch } from '#hooks/ui/useThemeEpoch';
 import { useTranslation } from '#i18n';
-import { fromDateKey, toDateKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
 import {
   formatCalendarMonthShort,
   formatCalendarMonthYear,

@@ -44,7 +44,7 @@ import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow } from '#replica/useRow';
 import { useUserId } from '#store/useAppStore';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { generateEntityId } from '#utils/generateEntityId';
 import {

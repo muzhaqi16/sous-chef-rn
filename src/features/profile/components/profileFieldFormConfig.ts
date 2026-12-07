@@ -6,7 +6,7 @@ import {
 } from '#utils/validation/common';
 import { PROFILE_VISIBILITIES } from '#entities/user/domain/account';
 import type { KeyUnder } from '#i18n';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 
 const msg = (
   key: KeyUnder<'profileValidation'>,

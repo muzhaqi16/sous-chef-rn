@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client/react';
 import { AddCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { trackInviteShared } from '#domain/growthEvents';
+import { trackInviteShared } from '#services/telemetry/growthEvents';
 
 /** Invite someone to a list by email; the feed brings the collaborator's row. */
 export function useInviteCollaborator(listId: string) {

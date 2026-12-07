@@ -3,7 +3,8 @@ import { act } from '@testing-library/react-native';
 import { useApolloClient } from '@apollo/client/react';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { addDaysToKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { aHome } from '#/test-utils/builders/home';
 import {

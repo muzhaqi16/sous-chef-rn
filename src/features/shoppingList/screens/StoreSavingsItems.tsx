@@ -14,7 +14,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { describeStoreOption } from '#domain/stores';
+import { describeStoreOption } from '#utils/formatters/storeOption';
 import {
   useStoreSavingsLines,
   type SavingsLine,

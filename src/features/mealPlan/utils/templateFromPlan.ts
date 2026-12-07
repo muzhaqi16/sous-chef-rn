@@ -1,5 +1,5 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { daysBetweenKeys } from '#utils/dateUtils';
+import { daysBetweenKeys } from '#domain/dateKey';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlan,

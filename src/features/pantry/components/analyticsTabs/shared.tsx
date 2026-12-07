@@ -11,7 +11,7 @@ import { TrendLineChart as BaseTrendLineChart } from '#features/pantry/component
 import { TopItemsBarChart as BaseTopItemsBarChart } from '#features/pantry/components/charts/TopItemsBarChart';
 import type { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
 import type { Translate } from '#i18n/types';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 import type {
   UsagePurpose,
   UsageSource,

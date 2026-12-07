@@ -2,7 +2,7 @@ import { t as tGlobal, useTranslation } from '#i18n';
 import { HomeType } from '#graphql/generated/schemaTypes';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { errorService } from '#services/errorService';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/app/useDataState';

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { errorService } from '#services/errorService';
 import type { Recipe, SavedRecipe } from '#entities/recipe/domain/recipe';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { SaveToFavoritesOptions } from '#features/recipes/offline/localWrites';
 import { useSaveRecipe } from '#features/recipes/offline/recipeData';
 import { toastService } from '#services/toastService';

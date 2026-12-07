@@ -5,7 +5,7 @@
  */
 import { StorageState } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
-import { addDaysToKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 
 export interface HeldStock {
   /** Every stack the pantry holds. */

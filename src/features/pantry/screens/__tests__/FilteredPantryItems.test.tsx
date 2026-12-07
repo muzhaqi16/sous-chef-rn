@@ -19,7 +19,7 @@ import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';

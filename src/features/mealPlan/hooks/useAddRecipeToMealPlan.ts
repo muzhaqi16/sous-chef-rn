@@ -3,7 +3,7 @@ import { useMealPlans } from './useMealPlans';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 
 interface UseAddRecipeToMealPlanOptions {
   planId?: string | null;

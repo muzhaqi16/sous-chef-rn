@@ -19,7 +19,8 @@ import {
 } from '#features/recipes/store/catalogFetchTimes';
 import { ExternalSource } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { addDaysToKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import { useCatalogIdeas, useSuggestionsRead } from '../discoveryData';
 
 let log = operationLog();

@@ -1,4 +1,4 @@
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { isRecord } from '#utils/isRecord';
 import {
   TopLevelErrorCode,

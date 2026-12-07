@@ -10,7 +10,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#utils/errors/graphqlErrors';

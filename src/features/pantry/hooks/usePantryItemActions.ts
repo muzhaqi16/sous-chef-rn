@@ -7,7 +7,7 @@ import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import type { StatedUse, StatedWaste } from '#features/pantry/types';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { stockAmountOf, type RestockContents } from '#domain/stockAmount';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
 import {

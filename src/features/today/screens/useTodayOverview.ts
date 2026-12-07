@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { fromDateKey } from '#utils/dateUtils';
+import { fromDateKey } from '#domain/dateKey';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useToday } from '#hooks/app/useToday';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';

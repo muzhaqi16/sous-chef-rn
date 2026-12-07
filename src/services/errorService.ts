@@ -7,8 +7,8 @@ import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { isNetworkError } from '#utils/isNetworkError';
 import { serializeError } from '#utils/errorSerialization';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { isOwnKey } from '#utils/isOwnKey';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { isOwnKey } from '#domain/isOwnKey';
 import {
   GraphQLNetworkError,
   refusalEnvelopeOf,

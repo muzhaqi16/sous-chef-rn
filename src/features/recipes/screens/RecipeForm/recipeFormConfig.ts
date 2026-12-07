@@ -17,7 +17,7 @@ import type {
   RecipeFormState,
   StepFormState,
 } from '../../types';
-import { MAX_TAGS } from '#utils/validation/entryLimits';
+import { MAX_TAGS } from '#domain/entryLimits';
 
 // The API's URL scalar takes an absolute http(s) URL of at most 2048 characters
 // and refuses anything else before any resolver runs, with no field to report

@@ -9,7 +9,7 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { extractNodes } from '#utils/connectionUtils';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { GetPendingListInvitesDocument } from './usePendingListInvites.generated';
 import { useAnswerListInvite } from './useAnswerListInvite';

@@ -32,7 +32,7 @@ import {
   validationFieldName,
 } from '#utils/errors/mutationPayload';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { ImageFile } from '#types/media';
 import { requirePlatform } from '#platform/install';
 

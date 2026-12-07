@@ -28,7 +28,7 @@ import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { SubScreen } from '#components/templates/SubScreen';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 export const ProfileScreen = () => {
   const { t } = useTranslation();

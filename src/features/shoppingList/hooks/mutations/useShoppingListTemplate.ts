@@ -10,7 +10,7 @@ import { listFromTemplate } from '#features/shoppingList/utils/listFromTemplate'
 import { useCopyShoppingList } from './useCopyShoppingList';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { markShoppingListAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { ListStatus } from '#graphql/generated/schemaTypes';

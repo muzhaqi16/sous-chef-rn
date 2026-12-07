@@ -21,7 +21,7 @@ import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {

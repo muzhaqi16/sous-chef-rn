@@ -21,7 +21,7 @@ import type {
   TemplateMealChanges,
 } from '#entities/mealPlan/domain/mealTemplate';
 import { DEFAULT_PLAN_SERVINGS } from './createMealPlanFormConfig';
-import { MAX_TEMPLATE_TAGS } from '#utils/validation/entryLimits';
+import { MAX_TEMPLATE_TAGS } from '#domain/entryLimits';
 
 /** The template itself. */
 export interface TemplateFormValues {

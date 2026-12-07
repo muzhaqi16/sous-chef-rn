@@ -3,7 +3,7 @@ import type {
   StockAmountInput,
 } from '#graphql/generated/schemaTypes';
 import { boughtAmountOf, stockAmountOf, type HeldUnit } from './stockAmount';
-import { MAX_QUANTITY } from '#utils/validation/entryLimits';
+import { MAX_QUANTITY } from '#domain/entryLimits';
 
 /** Facts about this acquisition. Shopping requests are deliberately not evidence. */
 export interface IntakeFacts {

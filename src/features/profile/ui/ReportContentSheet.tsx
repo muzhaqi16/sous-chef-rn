@@ -14,7 +14,7 @@ import { Text } from '#components/atoms/Text';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { RadioRow } from '#components/molecules/RadioRow';
 import { toastService } from '#services/toastService';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useReportContent } from '#features/profile/hooks/useReportContent';
 import { REPORT_TYPE_LABEL_KEYS } from '#features/profile/utils/reportLabels';

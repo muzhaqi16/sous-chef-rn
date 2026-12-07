@@ -1,5 +1,5 @@
 import { Telemetry } from '#services/telemetry';
-import { accountAcquisition, sourceLabel } from './acquisition';
+import { accountAcquisition, sourceLabel } from '#domain/acquisition';
 
 /**
  * A new account's steps to activation; each names where its install came from,

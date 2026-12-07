@@ -19,7 +19,7 @@ import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { useStore } from '#store';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { useReceiptPhotoConsentStore } from '../../store/receiptPhotoConsentStore';

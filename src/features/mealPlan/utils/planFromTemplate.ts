@@ -1,6 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { addDaysToKey } from '#utils/dateUtils';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { addDaysToKey } from '#domain/dateKey';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
   MealPlanType,

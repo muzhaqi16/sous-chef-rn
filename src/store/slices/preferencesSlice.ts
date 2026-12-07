@@ -9,7 +9,7 @@ import type {
   PantrySortDirection,
 } from './preferenceTypes';
 import type { RootState } from '../index';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import {
   MIRRORED_SETTINGS,
   type MirroredSettings,

@@ -26,7 +26,7 @@ import {
 } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
-import { fromDateKey, toDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
 import type { ScanAmountFormValues } from './scanAmountFormConfig';
 
 interface ScanAmountSectionProps {

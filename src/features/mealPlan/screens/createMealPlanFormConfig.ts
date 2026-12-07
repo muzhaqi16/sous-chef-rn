@@ -6,7 +6,7 @@ import {
   type MealPlanType,
   type NewMealPlan,
 } from '#entities/mealPlan/domain/mealPlan';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { lazyMessage } from '#utils/validation/common';
 
 export const PERSONAL_VALUE = '__personal__';

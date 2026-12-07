@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';

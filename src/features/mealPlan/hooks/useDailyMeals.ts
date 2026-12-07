@@ -3,7 +3,7 @@ import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabel
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 
 // Shown, even empty, once a day has any meal, so each slot offers its own add;
 // Brunch and Dessert appear only when they hold a meal.

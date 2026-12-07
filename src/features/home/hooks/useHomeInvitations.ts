@@ -16,7 +16,10 @@ import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import { t } from '#i18n';
-import { trackInviteShared, trackJoined } from '#domain/growthEvents';
+import {
+  trackInviteShared,
+  trackJoined,
+} from '#services/telemetry/growthEvents';
 import { errorService, localizedErrorMessage } from '#services/errorService';
 
 const addInviteToHomeCache = createAddToParentConnectionUpdater(

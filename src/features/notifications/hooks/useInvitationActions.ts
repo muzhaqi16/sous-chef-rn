@@ -1,8 +1,8 @@
 import type { InMemoryCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
-import { invitationRefusalCopy } from '#domain/invitationRefusal';
-import { trackJoined } from '#domain/growthEvents';
+import { invitationRefusalCopy } from '#apollo/utils/invitationRefusal';
+import { trackJoined } from '#services/telemetry/growthEvents';
 import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
@@ -26,7 +26,7 @@ import {
   appliedPayload,
   extractMutationPayload,
 } from '#utils/errors/mutationPayload';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 

@@ -9,7 +9,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { useAddRecipeToMealPlan } from '../useAddRecipeToMealPlan';
 
 /** The device's day `offset` days from today, at `hours:minutes`. */

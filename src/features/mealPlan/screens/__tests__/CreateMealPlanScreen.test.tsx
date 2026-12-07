@@ -12,7 +12,7 @@ import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';

@@ -11,7 +11,7 @@ import { resetSessionScopedStores } from './sessionScopedStores';
 import { logger } from '#utils/environment';
 import { getApolloResetBridge } from './apolloResetBridge';
 import { MIRRORED_SETTINGS } from '#domain/serverSettings';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import { isRecord } from '#utils/isRecord';
 
 const secureStore = () => requirePlatform('secureStore');

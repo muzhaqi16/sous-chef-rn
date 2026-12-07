@@ -35,7 +35,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { unitLabel } from '#utils/formatQuantity';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { HeldDataGate } from '#components/templates/HeldDataGate';

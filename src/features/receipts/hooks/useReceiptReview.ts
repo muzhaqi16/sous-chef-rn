@@ -79,8 +79,8 @@ import {
   storeChoiceName,
   type StoreChoice,
 } from '#domain/stores';
-import { toDateKey } from '#utils/dateUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { toDateKey } from '#domain/dateKey';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { resolveCurrency } from '#domain/money';

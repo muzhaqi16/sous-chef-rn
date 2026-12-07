@@ -1,6 +1,6 @@
 import Fraction from 'fraction.js';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { getResolvedLanguage } from '#i18n';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */

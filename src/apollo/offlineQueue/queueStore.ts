@@ -11,7 +11,7 @@ import {
   withoutSubjects,
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 import { isRecord } from '#utils/isRecord';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';

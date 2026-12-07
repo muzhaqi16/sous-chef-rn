@@ -32,7 +32,7 @@ import { getInviteDisplayName } from '#features/home/utils/inviteFormatters';
 import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
-import { trackInviteShared } from '#domain/growthEvents';
+import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { canManageHome } from '#features/home/utils/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';

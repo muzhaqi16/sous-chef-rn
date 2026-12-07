@@ -15,7 +15,7 @@ import { RIPPLE } from '#constants/ripple';
 import { Text } from '#components/atoms/Text';
 import { Sheet } from '#components/templates/Sheet';
 import { kitTestIDs } from '#components/testIDs';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** A single option for a `modal` setting row. */
 export interface SettingOption {

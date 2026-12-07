@@ -12,7 +12,7 @@ import { Badge } from '#components/atoms/Badge';
 import { Text } from '#components/atoms/Text';
 import { STORAGE_TYPE_LABEL_KEYS } from '#features/catalog/components/storageLocationFormConfig';
 import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** Key paths, not resolved strings — `t` is only available inside the
  *  component, and resolving at module load would freeze the language. */

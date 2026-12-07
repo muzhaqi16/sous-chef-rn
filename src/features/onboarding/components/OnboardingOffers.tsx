@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { shareUrl } from '#native/share';
-import { trackInviteShared } from '#domain/growthEvents';
+import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';

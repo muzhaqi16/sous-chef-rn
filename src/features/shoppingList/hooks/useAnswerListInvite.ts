@@ -1,8 +1,8 @@
 import type { InMemoryCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
-import { invitationRefusalCopy } from '#domain/invitationRefusal';
-import { trackJoined } from '#domain/growthEvents';
+import { invitationRefusalCopy } from '#apollo/utils/invitationRefusal';
+import { trackJoined } from '#services/telemetry/growthEvents';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import {
   settleMutation,

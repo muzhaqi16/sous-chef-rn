@@ -6,7 +6,7 @@ import {
   quantityCapMessage,
   withinQuantityCap,
 } from '#utils/validation/common';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
 import { parseFractionalInput } from '#utils/fractionUtils';
 
 /**

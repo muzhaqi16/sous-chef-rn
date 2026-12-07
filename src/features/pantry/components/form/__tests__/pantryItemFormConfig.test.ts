@@ -1,7 +1,7 @@
 import { aUnit } from '#/test-utils/builders/pantry';
 import type { PantryItemChanges } from '#entities/pantryItem/domain/pantryItem';
 import { t } from '#i18n';
-import { fromDateKey } from '#utils/dateUtils';
+import { fromDateKey } from '#domain/dateKey';
 import {
   editItemSchema,
   pantryItemChanges,

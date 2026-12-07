@@ -17,7 +17,7 @@ import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Screen } from '#components/templates/Screen';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 

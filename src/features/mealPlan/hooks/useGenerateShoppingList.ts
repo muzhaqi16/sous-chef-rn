@@ -19,7 +19,7 @@ import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { t as tGlobal, useTranslation } from '#i18n';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { CollectionCoverage } from '#utils/connectionUtils';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 

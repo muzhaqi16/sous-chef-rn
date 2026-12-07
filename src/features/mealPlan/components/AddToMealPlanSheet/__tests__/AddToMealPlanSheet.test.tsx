@@ -12,7 +12,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { t } from '#i18n';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 

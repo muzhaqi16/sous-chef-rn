@@ -4,7 +4,8 @@ import { useMoney, usePreferredCurrency } from '#hooks/settings/useMoney';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { DEFAULT_CURRENCY, UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 
 describe('resolveCurrency', () => {
   it('prefers the currency the API named for the figure', () => {

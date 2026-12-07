@@ -32,7 +32,8 @@ import {
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import {
   ExpiryKind,
   BatchStatus,

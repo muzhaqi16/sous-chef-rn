@@ -1,7 +1,5 @@
-import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { formatDistance } from '#utils/formatters/number';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** A store, or a whole chain ("any ALDI"), as a household picks or keeps one. */
 export type StoreChoice =
@@ -129,24 +127,3 @@ export const storeChoiceName = (choice: StoreChoice, t: Translate): string =>
   choice.store
     ? choice.store.name
     : t('labels.anyStore', { chain: choice.chain.name });
-
-/** What a store's row reads: its name, then its branch and distance. */
-export const describeStoreOption = (
-  option: FoundOption,
-  t: Translate,
-  readingSystem: ReadingSystem,
-): { title: string; subtitle: string | undefined } => {
-  const parts = [
-    storeBranchLabel(option, t),
-    option.distanceKm === null
-      ? undefined
-      : formatDistance(option.distanceKm, readingSystem, t),
-  ].filter(part => part !== undefined);
-  return {
-    title:
-      'place' in option.choice
-        ? option.choice.place.name
-        : storeChoiceName(option.choice, t),
-    subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
-  };
-};

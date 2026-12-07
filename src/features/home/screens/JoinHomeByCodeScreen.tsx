@@ -13,13 +13,13 @@ import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useJoinHomeByCode } from '#features/home/hooks/useJoinHomeByCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
-import { trackJoined } from '#domain/growthEvents';
+import { trackJoined } from '#services/telemetry/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { SubScreen } from '#components/templates/SubScreen';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
 
 /**

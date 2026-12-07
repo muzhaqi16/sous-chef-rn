@@ -10,7 +10,7 @@ import {
   formatQuantityWithUnit,
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { purchaseDay } from '#utils/dateUtils';
+import { purchaseDay } from '#domain/dateKey';
 import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import { useMoney } from '#hooks/settings/useMoney';
 import {

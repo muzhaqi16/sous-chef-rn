@@ -33,7 +33,7 @@ import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import type { AddItemFieldRefusal } from '#features/catalog/types';
 import { isNetworkError } from '#utils/isNetworkError';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
 import { storeApi } from '#store';
 import { useSelectedHomeId } from '#store/useAppStore';

@@ -15,7 +15,7 @@ import { OPENSTREETMAP_COPYRIGHT } from '#domain/openStreetMap';
 import { storeBranchLabel } from '#domain/stores';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
 import { useToday } from '#hooks/app/useToday';
-import { fromDateKey, toDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
 import { useReceiptMoney } from '../hooks/useReceiptCurrency';
 import type { ReceiptReview } from '../hooks/useReceiptReview';
 import { receiptsTestIDs } from '../testIDs';

@@ -15,7 +15,7 @@ import {
   type RecipeStepInput,
   type UpdateRecipeInput,
 } from '#graphql/generated/schemaTypes';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { isRecord } from '#utils/isRecord';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { DEFAULT_RECIPE_FOLDER } from '#features/recipes/utils/folders';

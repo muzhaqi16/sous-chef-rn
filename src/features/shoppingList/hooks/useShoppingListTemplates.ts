@@ -5,7 +5,7 @@
  * do not offer the option, so list settings reads nothing extra.
  */
 
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useRowTemplates } from '#features/shoppingList/offline/useRowListReads';
 
 export interface ShoppingListTemplateOption {

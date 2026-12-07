@@ -23,7 +23,7 @@ import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePagin
 import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import {
   useEditList,
   usePurchaseListLine,

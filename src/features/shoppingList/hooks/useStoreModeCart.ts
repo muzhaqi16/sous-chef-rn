@@ -1,5 +1,5 @@
 import { useTranslation } from '#i18n';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import {
   matchScannedLine,

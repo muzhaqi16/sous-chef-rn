@@ -1,6 +1,6 @@
 import chroma from 'chroma-js';
 import { TONE_COLOR, type TextTone } from '#components/atoms/Text';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 import { darkTheme, lightTheme, type ThemeColors } from '../themes';
 
 const AA_BODY = 4.5;
