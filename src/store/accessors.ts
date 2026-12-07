@@ -1,0 +1,21 @@
+import type { MirroredSettings } from '#domain/serverSettings';
+import { useStore } from './index';
+
+// The store OUTSIDE React, by name. Read while rendering, one never re-renders
+// when its value changes: a component or hook reads `useAppStore`'s named hooks.
+// Each reads when called, never as a module loads.
+
+/** The signed-in account's id; null when no one is signed in. */
+export const signedInUserId = (): string | null =>
+  useStore.getState().user?.id ?? null;
+
+/** The account's settings as the store mirrors them. */
+export const mirroredSettings = (): MirroredSettings => {
+  const { showTutorials, storeMode, budgetAndPrices } = useStore.getState();
+  return { showTutorials, storeMode, budgetAndPrices };
+};
+
+/** Mirrors the settings given; the others keep their values. */
+export const mirrorSettings = (values: Partial<MirroredSettings>): void => {
+  useStore.getState().mirrorSettings(values);
+};

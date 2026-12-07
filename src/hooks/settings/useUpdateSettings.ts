@@ -5,7 +5,11 @@ import {
   type UpdateUserPreferencesMutationVariables,
 } from '#operations/auth/user.generated';
 import { heldAccountRow } from '#entities/user/accountRow';
-import { useStore } from '#store';
+import {
+  mirrorSettings,
+  mirroredSettings,
+  signedInUserId,
+} from '#store/accessors';
 import {
   mirroredFrom,
   refusedMirror,
@@ -41,14 +45,14 @@ export async function applyAccountSettings({
   ) => Promise<{ data?: unknown; error?: unknown }>;
   settle: WriteSettle;
 }): Promise<boolean> {
-  const userId = useStore.getState().user?.id;
+  const userId = signedInUserId() ?? undefined;
   const settings = userId ? heldAccountRow(userId)?.settings : null;
   // The store's mirror is no cached row, so its refusal is put back here.
   const previous = snapshotFields<SettingValues>(
-    settings ?? mirroredFrom(useStore.getState()),
+    settings ?? mirroredSettings(),
     updates,
   );
-  useStore.getState().mirrorSettings(mirroredFrom(updates));
+  mirrorSettings(mirroredFrom(updates));
 
   const settled = await sendLocalWrite(
     cache,
@@ -60,15 +64,13 @@ export async function applyAccountSettings({
   );
   const landed = settled.status !== 'failed';
   if (!landed) {
-    useStore
-      .getState()
-      .mirrorSettings(
-        refusedMirror(
-          mirroredFrom(previous),
-          mirroredFrom(updates),
-          mirroredFrom(useStore.getState()),
-        ),
-      );
+    mirrorSettings(
+      refusedMirror(
+        mirroredFrom(previous),
+        mirroredFrom(updates),
+        mirroredSettings(),
+      ),
+    );
   }
   return landed;
 }

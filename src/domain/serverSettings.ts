@@ -1,7 +1,22 @@
-import type {
-  UpdateSettingsInput,
-  UserSettings,
-} from '#graphql/generated/schemaTypes';
+import type { AppTheme, UnitSystem } from '#entities/user/domain/account';
+
+/** The account settings the app writes, under the server's names. */
+export interface SettingValues {
+  theme: AppTheme;
+  compactMode: boolean;
+  showTutorials: boolean;
+  preferredUnitSystem: UnitSystem;
+  /** A language tag, such as 'en' or 'en-US'. */
+  language: string;
+  /** An IANA time zone, such as America/New_York. */
+  timezone: string;
+  storeMode: boolean;
+  /** Null until the user answers the price prompt or flips the switch. */
+  budgetAndPrices: boolean | null;
+}
+
+/** An `updateSettings` input group. */
+type SettingGroup = 'ui' | 'regional' | 'shopping';
 
 /**
  * Every account setting the app writes, by the `updateSettings` input group
@@ -17,11 +32,12 @@ const SETTING_GROUPS = {
   timezone: 'regional',
   storeMode: 'shopping',
   budgetAndPrices: 'shopping',
-} satisfies Partial<Record<keyof UserSettings, keyof UpdateSettingsInput>>;
+} satisfies Record<keyof SettingValues, SettingGroup>;
 
-export type SettingKey = keyof typeof SETTING_GROUPS;
-/** The writable settings, as the server states them. */
-export type SettingValues = Pick<UserSettings, SettingKey>;
+export type SettingKey = keyof SettingValues;
+
+/** A change as `updateSettings` takes it: each setting in its group. */
+type GroupedSettings = Partial<Record<SettingGroup, Partial<SettingValues>>>;
 
 export const SETTING_KEYS = Object.keys(SETTING_GROUPS).filter(
   (key): key is SettingKey => key in SETTING_GROUPS,
@@ -53,10 +69,8 @@ export const MIRRORED_SETTINGS: MirroredSettings = {
 /** The `updateSettings` input for a change, each setting in its group. */
 export function settingsInput(
   updates: Partial<SettingValues>,
-): UpdateSettingsInput {
-  const input: Partial<
-    Record<keyof UpdateSettingsInput, Record<string, unknown>>
-  > = {};
+): GroupedSettings {
+  const input: GroupedSettings = {};
   for (const key of SETTING_KEYS) {
     if (!(key in updates)) continue;
     const group = SETTING_GROUPS[key];
