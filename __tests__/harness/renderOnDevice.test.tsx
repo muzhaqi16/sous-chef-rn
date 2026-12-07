@@ -17,6 +17,7 @@ import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrit
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {
@@ -86,6 +87,25 @@ describe('renderOnDevice', () => {
     expect(result.current.displayItems.map(unit => unit.name)).toEqual([
       'pound',
     ]);
+  });
+});
+
+describe('a build flag', () => {
+  it('reads as the test states it', () => {
+    const { result } = renderHookOnDevice(
+      () => useFeatureFlag('storeShelfPrices'),
+      { buildFlags: { storeShelfPrices: false } },
+    );
+
+    expect(result.current).toBe(false);
+  });
+
+  it('reads as the build has it in the next test', () => {
+    const { result } = renderHookOnDevice(() =>
+      useFeatureFlag('storeShelfPrices'),
+    );
+
+    expect(result.current).toBe(true);
   });
 });
 

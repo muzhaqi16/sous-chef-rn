@@ -18,6 +18,8 @@ import { Observable } from 'rxjs';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { FeatureFlag } from '#config/featureFlags';
+import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
 import { completeAnswer, type MockPart } from '../apolloMockProvider';
 import { attachReplicaForSeeds } from '../listRowSeed';
 import { operationLog } from '../operationLog';
@@ -267,10 +269,30 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
   seed?: readonly Seed[];
   /** Where requests go: an `EdgeServer`'s link, or another fake's. */
   link?: ApolloLink;
+  /** The build's flags this test states; each test starts with the build's own. */
+  buildFlags?: Partial<Record<FeatureFlag, boolean>>;
 }
 
+// Only a test that stated flags resets them, so a test that mocks
+// useFeatureFlag whole never reaches the seam.
+let flagsStated = false;
+
+afterEach(() => {
+  if (!flagsStated) return;
+  flagsStated = false;
+  overrideBuildFlags();
+});
+
 /** The device's providers over `link`, its replica holding `seed`. */
-function deviceWrapper(seed: readonly Seed[], link: ApolloLink) {
+function deviceWrapper(
+  seed: readonly Seed[],
+  link: ApolloLink,
+  buildFlags: DeviceOptions['buildFlags'],
+) {
+  if (buildFlags) {
+    overrideBuildFlags(buildFlags);
+    flagsStated = true;
+  }
   seedDevice(...seed);
   const cache = makeCache();
   attachReplicaForSeeds(cache);
@@ -292,9 +314,17 @@ function deviceWrapper(seed: readonly Seed[], link: ApolloLink) {
  */
 export function renderOnDevice(
   ui: ReactElement,
-  { seed = [], link = new EdgeServer().link, ...options }: DeviceOptions = {},
+  {
+    seed = [],
+    link = new EdgeServer().link,
+    buildFlags,
+    ...options
+  }: DeviceOptions = {},
 ) {
-  return render(ui, { ...options, wrapper: deviceWrapper(seed, link) });
+  return render(ui, {
+    ...options,
+    wrapper: deviceWrapper(seed, link, buildFlags),
+  });
 }
 
 /** `renderHook` on a device, as `renderOnDevice` renders a component. */
@@ -303,7 +333,10 @@ export function renderHookOnDevice<T>(
   {
     seed = [],
     link = new EdgeServer().link,
+    buildFlags,
   }: Omit<DeviceOptions, keyof RenderOptions> = {},
 ) {
-  return renderHook(hook, { wrapper: deviceWrapper(seed, link) });
+  return renderHook(hook, {
+    wrapper: deviceWrapper(seed, link, buildFlags),
+  });
 }

@@ -624,16 +624,6 @@
       "count": 1
     }
   },
-  "src/features/barcode/hooks/__tests__/useAddScannedItem.create.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/hooks/__tests__/useAddScannedItem.shoppingList.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/barcode/hooks/__tests__/useProductBrandListings.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -860,11 +850,6 @@
     },
     "sous-chef/no-version-outside-data": {
       "count": 2
-    }
-  },
-  "src/features/catalog/hooks/useListedStoreIds.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 6
     }
   },
   "src/features/catalog/hooks/useNotSuggested.ts": {
@@ -1627,22 +1612,9 @@
       "count": 3
     }
   },
-  "src/features/notifications/hooks/__tests__/useNotificationActionData.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/notifications/hooks/__tests__/useNotificationDetail.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/notifications/hooks/__tests__/useNotificationHistory.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/notifications/hooks/__tests__/useNotificationSettings.test.ts": {
@@ -1656,14 +1628,6 @@
   "src/features/notifications/hooks/__tests__/useNotificationSync.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    }
-  },
-  "src/features/notifications/hooks/__tests__/useNotifications.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/notifications/hooks/useDeviceTimezoneSync.ts": {
@@ -2197,14 +2161,6 @@
   "src/features/pantry/hooks/__tests__/useRecipeSuggestionsForItem.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useSoonestDatedItem.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/pantry/hooks/__tests__/useStockCheck.test.ts": {
@@ -3058,11 +3014,6 @@
   "src/features/recipes/hooks/__tests__/useRecipeFormWrites.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/features/recipes/hooks/__tests__/useRecipeIngredientMatching.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
     }
   },
   "src/features/recipes/hooks/__tests__/useRecipeSavedMetadata.test.ts": {
