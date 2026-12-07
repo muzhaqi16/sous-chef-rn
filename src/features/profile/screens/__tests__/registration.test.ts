@@ -1,7 +1,6 @@
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackScreen: <T>(config: T): T => config,
 }));
-jest.mock('../ProfileScreen', () => ({ ProfileScreen: () => null }));
 
 import { expectDeclaresLinkingIntent } from '#/test-utils/screenRegistration';
 import { profileScreens } from '../registration';

@@ -2525,19 +2525,9 @@
       "count": 1
     }
   },
-  "src/features/profile/components/MacroTargetsSheet/__tests__/MacroTargetsSheet.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/profile/components/MyReportRow.tsx": {
     "sous-chef/presentation-imports": {
       "count": 6
-    }
-  },
-  "src/features/profile/components/__tests__/AddBrandSheet.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/profile/components/__tests__/DietaryRestrictionSelector.test.tsx": {
@@ -2560,16 +2550,6 @@
       "count": 3
     }
   },
-  "src/features/profile/hooks/__tests__/useChangePassword.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/profile/hooks/__tests__/useCurrencyPreference.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/profile/hooks/__tests__/useDietaryProfile.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -2586,11 +2566,6 @@
   "src/features/profile/hooks/__tests__/useHeldRestrictions.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
-    }
-  },
-  "src/features/profile/hooks/__tests__/useLanguagePreference.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
     }
   },
   "src/features/profile/hooks/__tests__/useReachAnnouncements.test.ts": {
@@ -2681,11 +2656,6 @@
       "count": 1
     }
   },
-  "src/features/profile/screens/__tests__/ChangePasswordValidation.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/profile/screens/__tests__/ChangesNotSavedScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6
@@ -2714,11 +2684,6 @@
   "src/features/profile/screens/__tests__/ProfileScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 8
-    }
-  },
-  "src/features/profile/screens/__tests__/registration.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/profile/screens/__tests__/useMyReports.test.ts": {
