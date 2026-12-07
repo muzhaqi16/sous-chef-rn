@@ -60,11 +60,11 @@ const SET_UP: readonly Seed[] = [
 const dispatch = jest.fn();
 
 function runner(seed: readonly Seed[], server = answering()) {
-  const rendered = renderOnDevice(
+  const view = renderOnDevice(
     <OnboardingSetupRunner navigation={{ dispatch }} />,
     { seed, link: server.link },
   );
-  return { ...rendered, server };
+  return { ...view, server };
 }
 
 const status = () => useOnboardingSetupStore.getState().setup;

@@ -662,7 +662,7 @@ export function renderWithApollo(
   const capture = (client: ApolloClient) => {
     probe.client = client;
   };
-  const rendered = render(ui, {
+  const view = render(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
       // MockedProvider renders one element and nothing else.
       <Provider>
@@ -676,7 +676,7 @@ export function renderWithApollo(
   });
   const { client } = probe;
   if (!client) throw new Error('renderWithApollo: the provider never mounted');
-  return { ...rendered, client };
+  return { ...view, client };
 }
 
 export interface RecordedMock {

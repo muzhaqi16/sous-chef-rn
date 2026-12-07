@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 import type { FieldDef } from '../../../src/components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '../../../src/components/molecules/DynamicFormFields';
@@ -29,16 +29,16 @@ function Wrapper({ fields }: { fields: FieldDef<TestForm>[] }) {
 
 describe('DynamicFormFields', () => {
   it('renders without crashing with empty fields', () => {
-    const { toJSON } = render(<Wrapper fields={[]} />);
-    expect(toJSON()).toBeTruthy();
+    render(<Wrapper fields={[]} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders a field with no component (empty fragment)', () => {
     const fields: FieldDef<TestForm>[] = [
       { name: 'name', label: 'Name', placeholder: 'Enter name' },
     ];
-    const { toJSON } = render(<Wrapper fields={fields} />);
-    expect(toJSON()).toBeTruthy();
+    render(<Wrapper fields={fields} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders field with custom component', () => {
@@ -49,7 +49,7 @@ describe('DynamicFormFields', () => {
     const fields: FieldDef<TestForm>[] = [
       { name: 'name', label: 'Custom Field', component: CustomInput },
     ];
-    const { getByText } = render(<Wrapper fields={fields} />);
-    expect(getByText('Custom Field')).toBeTruthy();
+    render(<Wrapper fields={fields} />);
+    expect(screen.getByText('Custom Field')).toBeTruthy();
   });
 });

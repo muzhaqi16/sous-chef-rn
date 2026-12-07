@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render, userEvent } from '@testing-library/react-native';
+import { render, userEvent, screen } from '@testing-library/react-native';
 import { RecipeTagsSection } from '../RecipeTagsSection';
 import type {
   Diet,
@@ -67,74 +67,64 @@ beforeEach(() => {
 
 describe('RecipeTagsSection', () => {
   it('renders section title', () => {
-    const { getByText } = render(<RecipeTagsSection {...defaultProps} />);
-    expect(getByText('Tags & Dietary Info')).toBeTruthy();
+    render(<RecipeTagsSection {...defaultProps} />);
+    expect(screen.getByText('Tags & Dietary Info')).toBeTruthy();
   });
 
   it('renders all three chip groups', () => {
-    const { getByText } = render(<RecipeTagsSection {...defaultProps} />);
-    expect(getByText('Diets')).toBeTruthy();
-    expect(getByText('Health Goals')).toBeTruthy();
-    expect(getByText('Intolerances')).toBeTruthy();
+    render(<RecipeTagsSection {...defaultProps} />);
+    expect(screen.getByText('Diets')).toBeTruthy();
+    expect(screen.getByText('Health Goals')).toBeTruthy();
+    expect(screen.getByText('Intolerances')).toBeTruthy();
   });
 
   it('shows placeholder when no items selected', () => {
-    const { getAllByText } = render(<RecipeTagsSection {...defaultProps} />);
-    expect(getAllByText('Tap to select...')).toHaveLength(3);
+    render(<RecipeTagsSection {...defaultProps} />);
+    expect(screen.getAllByText('Tap to select...')).toHaveLength(3);
   });
 
   it('shows chips when diets are selected', () => {
-    const { getByText } = render(
-      <RecipeTagsSection {...defaultProps} diets={['VEGAN']} />,
-    );
-    expect(getByText('Vegan')).toBeTruthy();
+    render(<RecipeTagsSection {...defaultProps} diets={['VEGAN']} />);
+    expect(screen.getByText('Vegan')).toBeTruthy();
   });
 
   it('opens diets sheet when diets group is pressed', async () => {
     const user = userEvent.setup();
-    const { getByText, getByTestId, queryByTestId } = render(
-      <RecipeTagsSection {...defaultProps} />,
-    );
+    render(<RecipeTagsSection {...defaultProps} />);
 
-    expect(queryByTestId('sheet-Diets')).toBeNull();
+    expect(screen.queryByTestId('sheet-Diets')).toBeNull();
 
-    await user.press(getByText('Diets'));
+    await user.press(screen.getByText('Diets'));
 
-    expect(getByTestId('sheet-Diets')).toBeTruthy();
+    expect(screen.getByTestId('sheet-Diets')).toBeTruthy();
   });
 
   it('opens health goals sheet when pressed', async () => {
     const user = userEvent.setup();
-    const { getByText, getByTestId } = render(
-      <RecipeTagsSection {...defaultProps} />,
-    );
+    render(<RecipeTagsSection {...defaultProps} />);
 
-    await user.press(getByText('Health Goals'));
-    expect(getByTestId('sheet-Health Goals')).toBeTruthy();
+    await user.press(screen.getByText('Health Goals'));
+    expect(screen.getByTestId('sheet-Health Goals')).toBeTruthy();
   });
 
   it('opens intolerances sheet when pressed', async () => {
     const user = userEvent.setup();
-    const { getByText, getByTestId } = render(
-      <RecipeTagsSection {...defaultProps} />,
-    );
+    render(<RecipeTagsSection {...defaultProps} />);
 
-    await user.press(getByText('Intolerances'));
-    expect(getByTestId('sheet-Intolerances')).toBeTruthy();
+    await user.press(screen.getByText('Intolerances'));
+    expect(screen.getByTestId('sheet-Intolerances')).toBeTruthy();
   });
 
   it('labels an enum value from its key', () => {
-    const { getByText } = render(
+    render(
       <RecipeTagsSection {...defaultProps} healthGoals={['HIGH_PROTEIN']} />,
     );
-    expect(getByText('High Protein')).toBeTruthy();
+    expect(screen.getByText('High Protein')).toBeTruthy();
   });
 
   it('renders multiple selected chips', () => {
-    const { getByText } = render(
-      <RecipeTagsSection {...defaultProps} diets={['VEGAN', 'KETO']} />,
-    );
-    expect(getByText('Vegan')).toBeTruthy();
-    expect(getByText('Keto')).toBeTruthy();
+    render(<RecipeTagsSection {...defaultProps} diets={['VEGAN', 'KETO']} />);
+    expect(screen.getByText('Vegan')).toBeTruthy();
+    expect(screen.getByText('Keto')).toBeTruthy();
   });
 });

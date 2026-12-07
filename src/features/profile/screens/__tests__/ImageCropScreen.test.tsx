@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { ComponentProps } from 'react';
-import { render, userEvent } from '@testing-library/react-native';
+import { render, userEvent, screen } from '@testing-library/react-native';
 import { Image } from 'react-native';
 import { kitTestIDs } from '#components/testIDs';
 import { ImageCropScreen } from '../ImageCropScreen';
@@ -56,29 +56,27 @@ beforeEach(() => {
 
 describe('ImageCropScreen', () => {
   it('renders crop photo title', () => {
-    const { getAllByText } = render(<ImageCropScreen {...defaultProps} />);
+    render(<ImageCropScreen {...defaultProps} />);
     // Title and button both have 'Crop Photo' text
-    expect(getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows loading instructions initially', () => {
-    const { getByText } = render(<ImageCropScreen {...defaultProps} />);
-    expect(getByText('Loading image...')).toBeTruthy();
+    render(<ImageCropScreen {...defaultProps} />);
+    expect(screen.getByText('Loading image...')).toBeTruthy();
   });
 
   it('renders crop button', () => {
-    const { getAllByText } = render(<ImageCropScreen {...defaultProps} />);
+    render(<ImageCropScreen {...defaultProps} />);
     // The button and header both say 'Crop Photo'
-    expect(getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Crop Photo').length).toBeGreaterThanOrEqual(2);
   });
 
   it('closes rather than goes back, being presented from the bottom', async () => {
     const user = userEvent.setup();
-    const { getByTestId, queryByTestId } = render(
-      <ImageCropScreen {...defaultProps} />,
-    );
-    expect(queryByTestId(kitTestIDs.headerBackButton)).toBeNull();
-    await user.press(getByTestId(kitTestIDs.headerCloseButton));
+    render(<ImageCropScreen {...defaultProps} />);
+    expect(screen.queryByTestId(kitTestIDs.headerBackButton)).toBeNull();
+    await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
     expect(mockGoBack).toHaveBeenCalled();
   });
 });

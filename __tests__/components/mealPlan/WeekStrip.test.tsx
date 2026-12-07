@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render, userEvent } from '@testing-library/react-native';
+import { render, userEvent, screen } from '@testing-library/react-native';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
 
 describe('WeekStrip', () => {
@@ -21,37 +21,35 @@ describe('WeekStrip', () => {
   };
 
   it('renders without crashing', () => {
-    const { toJSON } = render(<WeekStrip {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
+    render(<WeekStrip {...defaultProps} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders 7 day numbers', () => {
-    const { getByText } = render(<WeekStrip {...defaultProps} />);
-    expect(getByText('10')).toBeTruthy();
-    expect(getByText('11')).toBeTruthy();
-    expect(getByText('12')).toBeTruthy();
+    render(<WeekStrip {...defaultProps} />);
+    expect(screen.getByText('10')).toBeTruthy();
+    expect(screen.getByText('11')).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy();
   });
 
   it('renders day labels', () => {
-    const { getByText } = render(<WeekStrip {...defaultProps} />);
-    expect(getByText('Mon')).toBeTruthy();
-    expect(getByText('Tue')).toBeTruthy();
+    render(<WeekStrip {...defaultProps} />);
+    expect(screen.getByText('Mon')).toBeTruthy();
+    expect(screen.getByText('Tue')).toBeTruthy();
   });
 
   it('calls onSelectDate when a day is pressed', async () => {
     const user = userEvent.setup();
     const onSelectDate = jest.fn();
-    const { getByText } = render(
-      <WeekStrip {...defaultProps} onSelectDate={onSelectDate} />,
-    );
-    await user.press(getByText('12'));
+    render(<WeekStrip {...defaultProps} onSelectDate={onSelectDate} />);
+    await user.press(screen.getByText('12'));
     expect(onSelectDate).toHaveBeenCalled();
   });
 
   it('renders meal dots when daysWithMeals provided', () => {
-    const { toJSON } = render(
+    render(
       <WeekStrip {...defaultProps} daysWithMeals={new Set(['2025-03-10'])} />,
     );
-    expect(toJSON()).toBeTruthy();
+    expect(screen.toJSON()).toBeTruthy();
   });
 });

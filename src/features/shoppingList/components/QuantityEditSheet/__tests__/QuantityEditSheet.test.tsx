@@ -91,7 +91,7 @@ const defaultProps = {
  */
 const renderWithInit = (props: QuantityEditSheetProps = defaultProps) => {
   const view = renderOnDevice(<QuantityEditSheet {...props} visible={false} />);
-  view.rerender(<QuantityEditSheet {...props} visible={true} />);
+  screen.rerender(<QuantityEditSheet {...props} visible={true} />);
   return view;
 };
 

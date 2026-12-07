@@ -160,9 +160,9 @@ describe('bar actions put their outermost glyph on the page gutter', () => {
     const gapOf = () =>
       Number(ancestorStyleWith(screen.getByTestId('icon-action'), 'gap').gap);
 
-    const header = render(<Header title="Title" rightActions={ACTIONS} />);
+    render(<Header title="Title" rightActions={ACTIONS} />);
     const barGap = gapOf();
-    header.unmount();
+    screen.unmount();
     render(<TabScreenHeader title="Title" actions={ACTIONS} />);
 
     expect(barGap + 2 * GLYPH_SLACK).toBe(

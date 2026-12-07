@@ -1,41 +1,35 @@
 'use no memo';
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { AnalyticsSummaryCard } from '#features/pantry/components/analytics/AnalyticsSummaryCard';
 
 describe('AnalyticsSummaryCard', () => {
   it('renders title and value', () => {
-    const { getByText } = render(
-      <AnalyticsSummaryCard title="Total Items" value={42} />,
-    );
-    expect(getByText('Total Items')).toBeTruthy();
-    expect(getByText('42')).toBeTruthy();
+    render(<AnalyticsSummaryCard title="Total Items" value={42} />);
+    expect(screen.getByText('Total Items')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
   });
 
   it('renders subtitle when provided', () => {
-    const { getByText } = render(
+    render(
       <AnalyticsSummaryCard
         title="Total Items"
         value={42}
         subtitle="in pantry"
       />,
     );
-    expect(getByText('in pantry')).toBeTruthy();
+    expect(screen.getByText('in pantry')).toBeTruthy();
   });
 
   it('renders string value', () => {
-    const { getByText } = render(
-      <AnalyticsSummaryCard title="Status" value="Active" />,
-    );
-    expect(getByText('Active')).toBeTruthy();
+    render(<AnalyticsSummaryCard title="Status" value="Active" />);
+    expect(screen.getByText('Active')).toBeTruthy();
   });
 
   it('renders without optional props', () => {
-    const { getByText } = render(
-      <AnalyticsSummaryCard title="Count" value={0} />,
-    );
-    expect(getByText('Count')).toBeTruthy();
-    expect(getByText('0')).toBeTruthy();
+    render(<AnalyticsSummaryCard title="Count" value={0} />);
+    expect(screen.getByText('Count')).toBeTruthy();
+    expect(screen.getByText('0')).toBeTruthy();
   });
 });

@@ -43,14 +43,18 @@ beforeEach(() => {
   });
 });
 
-const render = (item: Args[0], image: Args[1], gallery: Args[2] = NO_GALLERY) =>
+const renderAction = (
+  item: Args[0],
+  image: Args[1],
+  gallery: Args[2] = NO_GALLERY,
+) =>
   renderHookOnDevice(
     () => useReportPhotoHeaderAction(item, image, gallery, 'report-photo'),
     { link: server.link },
   ).result;
 
 const actions = (item: Args[0], image: Args[1], gallery?: Args[2]) =>
-  render(item, image, gallery).current.actions;
+  renderAction(item, image, gallery).current.actions;
 
 /** Presses `action` and confirms the report it asks about: what the server received. */
 async function reportsSent(action: { onPress: () => void } | undefined) {
@@ -153,7 +157,7 @@ describe('useReportPhotoHeaderAction', () => {
     });
 
     it('follows the photo on screen', async () => {
-      const result = render(PUBLIC_ITEM, null, pendingFirst);
+      const result = renderAction(PUBLIC_ITEM, null, pendingFirst);
       expect(result.current.actions[0]?.mark).toBe('time-outline');
 
       act(() => result.current.onPageChange(1));
@@ -177,7 +181,7 @@ describe('useReportPhotoHeaderAction', () => {
 
     // Not the entry's lead photo: the one the user swiped to and called wrong.
     it('reports the photo on the page shown', async () => {
-      const result = render(
+      const result = renderAction(
         PUBLIC_ITEM,
         { source: 'CATALOG', catalogImageId: 'front' },
         three,
@@ -196,7 +200,7 @@ describe('useReportPhotoHeaderAction', () => {
     });
 
     it("offers nothing over the household's own leading upload, and reports the page after it", async () => {
-      const result = render(
+      const result = renderAction(
         PUBLIC_ITEM,
         { source: 'HOUSEHOLD', catalogImageId: null },
         { ...three, leadImageUrl: 'https://cdn.test/household.jpg' },

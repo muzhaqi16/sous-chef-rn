@@ -40,7 +40,7 @@ const languageOf = (variables: Record<string, unknown>): unknown => {
     : undefined;
 };
 
-const render = (server: EdgeServer) =>
+const renderPreference = (server: EdgeServer) =>
   renderHookOnDevice(() => useLanguagePreference(), { link: server.link })
     .result;
 
@@ -52,7 +52,7 @@ beforeEach(() => {
 describe('useLanguagePreference', () => {
   it('switches the language at once and saves it to the account', async () => {
     const server = saving();
-    const result = render(server);
+    const result = renderPreference(server);
 
     await act(async () => {
       const selected = result.current.selectLanguage('fr');
@@ -67,7 +67,7 @@ describe('useLanguagePreference', () => {
   });
 
   it('keeps a change the queue holds', async () => {
-    const result = render(queueing());
+    const result = renderPreference(queueing());
 
     await act(async () => {
       await result.current.selectLanguage('fr');
@@ -78,7 +78,7 @@ describe('useLanguagePreference', () => {
   });
 
   it('puts back a refused language and says so', async () => {
-    const result = render(refusing());
+    const result = renderPreference(refusing());
 
     await act(async () => {
       await result.current.selectLanguage('fr');
@@ -90,7 +90,7 @@ describe('useLanguagePreference', () => {
 
   it('goes back to following the device when a first pick is refused', async () => {
     useStore.setState({ language: undefined });
-    const result = render(refusing());
+    const result = renderPreference(refusing());
 
     await act(async () => {
       await result.current.selectLanguage('fr');
@@ -115,7 +115,7 @@ describe('useLanguagePreference', () => {
       .holds(UpdateUserPreferencesDocument, {
         when: variables => languageOf(variables) === 'fr',
       });
-    const result = render(server);
+    const result = renderPreference(server);
 
     await act(async () => {
       const both = Promise.all([
