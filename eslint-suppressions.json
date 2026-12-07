@@ -2134,22 +2134,16 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/pantry/components/PantryItemDetailSheets.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/pantry/components/PantryItemInfoSections.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -2277,11 +2271,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/AddToPantrySheet/AddDetailsSheet.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
   "src/features/pantry/components/modals/AddToPantrySheet/AddToPantrySheet.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -2295,20 +2284,9 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/AddToPantrySheet/MainDetailsPage.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/AddToPantrySheet/StoragePage.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/pantry/components/modals/AddToPantrySheet/__tests__/AddDetailsSheet.test.tsx": {
@@ -2327,9 +2305,6 @@
     }
   },
   "src/features/pantry/components/modals/AddToPantrySheet/addPantryItemFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/presentation-imports": {
       "count": 1
     }
@@ -2623,11 +2598,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/usePantryItemSubmission.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/usePantryItemSuggestions.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -2635,7 +2605,7 @@
   },
   "src/features/pantry/hooks/usePantryItemTransformation.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 5
+      "count": 2
     }
   },
   "src/features/pantry/hooks/usePantryManagement.ts": {
@@ -2821,11 +2791,6 @@
   },
   "src/features/pantry/utils/__tests__/summarizeBatchPricing.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/utils/itemEnumLabels.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },

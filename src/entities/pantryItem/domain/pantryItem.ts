@@ -20,6 +20,15 @@ export const STORAGE_STATES: readonly StorageState[] = [
 /** How a stack is holding up. */
 export type ItemCondition = 'EXPIRED' | 'FAIR' | 'GOOD' | 'SPOILED';
 
+/** How a stack came into the pantry. */
+export type AcquisitionMethod =
+  | 'BARCODE_SCAN'
+  | 'GIFTED'
+  | 'HOMEGROWN'
+  | 'OTHER'
+  | 'PURCHASED'
+  | 'SHOPPING_LIST';
+
 /** The unit a stack is held in, with the fractions it is shown in. */
 export interface StackUnit extends Unit {
   readonly commonFractions: readonly number[] | null;

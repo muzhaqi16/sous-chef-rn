@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { DetailSection } from '#components/molecules/DetailSection';
 import { currentReading, formatReading } from '#domain/measure';
 import { hasNutritionData, toShownNutrition } from '#domain/nutrition';
@@ -64,9 +63,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
     ? formatReading(packageSizeReading)
     : formatNetWeightDisplay(item.netWeight, item.netWeightUnit);
 
-  const activeBatches = batches.filter(
-    batch => batch.status === BatchStatus.Active,
-  );
+  const activeBatches = batches.filter(batch => batch.status === 'ACTIVE');
   const [soleBatch] = activeBatches;
   const soleWeighedBatchId =
     activeBatches.length === 1 && soleBatch?.netWeight != null

@@ -21,7 +21,6 @@ import {
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
-import { ItemCondition } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PantryDetailInfoProps {
@@ -77,8 +76,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const conditionLabel = formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =
-    item.condition === ItemCondition.Spoiled ||
-    item.condition === ItemCondition.Expired;
+    item.condition === 'SPOILED' || item.condition === 'EXPIRED';
   const conditionTone = isCriticalCondition ? 'danger' : 'warning';
 
   // The server derives both from the active batches; `costPerUnit` is a display

@@ -1,8 +1,8 @@
-import type { StorageState } from '#graphql/generated/schemaTypes';
-import {
-  type AcquisitionMethod,
+import type {
+  AcquisitionMethod,
   ItemCondition,
-} from '#graphql/generated/schemaTypes';
+  StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   acquisitionMethodLabelKey,
   conditionLabelKey,
@@ -179,7 +179,7 @@ export const formatCondition = (
   condition: ItemCondition | null | undefined,
   t: Translate,
 ): string | null => {
-  if (!condition || condition === ItemCondition.Good) return null;
+  if (!condition || condition === 'GOOD') return null;
   return t(conditionLabelKey(condition));
 };
 

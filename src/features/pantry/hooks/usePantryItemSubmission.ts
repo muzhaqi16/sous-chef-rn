@@ -1,5 +1,4 @@
 import { useTranslation } from '#i18n';
-import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { contentsOf, statedContents } from '#domain/stockAmount';
@@ -81,9 +80,7 @@ export function usePantryItemSubmission({
         ? undefined
         : { amount: costValue, currencyCode: preferredCurrency };
     const purchase =
-      storeId ||
-      costValue !== undefined ||
-      acquisitionMethod !== AcquisitionMethod.Purchased
+      storeId || costValue !== undefined || acquisitionMethod !== 'PURCHASED'
         ? {
             storeId: storeId ?? undefined,
             costPerUnit: cost,

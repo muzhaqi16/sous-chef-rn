@@ -1,5 +1,4 @@
 import React from 'react';
-import { EntryImageSource } from '#graphql/generated/schemaTypes';
 import { EntryPhotoSheet } from '#features/catalog/ui/EntryPhotoSheet';
 import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoViewer';
 import { useEntryPhoto } from '#features/catalog/hooks/useEntryPhoto';
@@ -128,7 +127,7 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
           visible={active?.type === 'photo'}
           onDismiss={() => close('photo')}
           entryPhoto={entryPhoto}
-          hasHouseholdPhoto={item.image?.source === EntryImageSource.Household}
+          hasHouseholdPhoto={item.image?.source === 'HOUSEHOLD'}
           onPickItemPhoto={
             pickableIndex >= 0
               ? () => open({ type: 'viewer', index: pickableIndex })

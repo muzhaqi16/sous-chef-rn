@@ -8,10 +8,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PagerView, { type PagerViewRef } from 'react-native-pager-view';
 import { StyleSheet } from 'react-native-unistyles';
 import { usePantryItemSubmission } from '#features/pantry/hooks/usePantryItemSubmission';
-import {
+import type {
+  ItemCondition,
   StorageState,
-  type ItemCondition,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/pantryItem';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import {
@@ -26,7 +26,7 @@ import { StockSettingsPage } from './StockSettingsPage';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator';
 import { takesContents } from '#domain/stockAmount';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { isOwnKey } from '#utils/isOwnKey';
@@ -208,7 +208,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   ) => {
     setSelectedStorageLocationId(locationId);
     // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.temperature && location.temperature !== StorageState.None) {
+    if (location?.temperature && location.temperature !== 'NONE') {
       setStorageState(location.temperature);
     }
   };
