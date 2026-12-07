@@ -11,13 +11,12 @@ import {
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
 import { TagPicker } from '#features/recipes/components/TagPicker';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
 import { SavedRecipeCard } from '#features/recipes/components/SavedRecipeCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
-import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
+import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useRecipeFolders } from '#features/recipes/hooks/useRecipeFolders';
 import { useRecipeTags } from '#features/recipes/screens/useRecipeTags';
@@ -34,7 +33,7 @@ import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
-const keyExtractor = (item: SavedRecipeRow) => item.id;
+const keyExtractor = (item: SavedRecipeListing) => item.id;
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
@@ -51,23 +50,7 @@ const SavedRecipesContent: React.FC = () => {
   const [showFolderPicker, setShowFolderPicker] = useState(false);
   const [showTagPicker, setShowTagPicker] = useState(false);
 
-  const {
-    saves: recipes,
-    loading,
-    hasResult,
-    skipped,
-    refetch,
-  } = useSavedRecipes();
-
-  // Classified on the held set, not the filtered one: a search that matches
-  // nothing is a different situation from no saves, and neither is the device
-  // not holding them yet.
-  const dataState = useDataState({
-    loading,
-    hasResult,
-    skipped,
-    isEmpty: recipes.length === 0,
-  });
+  const { saves: recipes, dataState, refetch } = useSavedRecipes();
 
   const { folders, unavailable: foldersUnavailable } = useRecipeFolders();
   const { tags: availableTags } = useRecipeTags();
@@ -108,7 +91,7 @@ const SavedRecipesContent: React.FC = () => {
           description: t('recipes.savedRecipesEmptyDescription'),
         };
 
-  const flashListRef = useRef<FlashListRef<SavedRecipeRow>>(null);
+  const flashListRef = useRef<FlashListRef<SavedRecipeListing>>(null);
   const perfCallbacks = useFlashListPerformance(flashListRef, {
     componentName: 'SavedRecipes',
     hasRealContent: filteredRecipes.length > 0,
@@ -196,7 +179,7 @@ const SavedRecipesContent: React.FC = () => {
       />
     ) : null;
 
-  const renderItem = ({ item }: { item: SavedRecipeRow }) => (
+  const renderItem = ({ item }: { item: SavedRecipeListing }) => (
     <SavedRecipeCard
       saved={item}
       onPress={handleItemPress}

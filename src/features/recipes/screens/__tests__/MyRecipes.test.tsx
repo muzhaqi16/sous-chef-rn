@@ -1,79 +1,92 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+import { anAccount } from '#/test-utils/builders/account';
+import { aRecipe, noOtherRecipes } from '#/test-utils/builders/recipe';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
+import { t } from '#i18n';
 import { useStore } from '#store';
 import { MyRecipes } from '../MyRecipes';
 
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
-
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: jest.fn(() => false),
-}));
 
-beforeEach(() => {
-  openReplicaForSeeds();
-  useStore.setState({
-    user: {
-      id: 'author-1',
-      email: 'a@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    isOnline: true,
-    apiReachable: null,
+const openMine = (seed: Seed[]) =>
+  renderOnDevice(<MyRecipes />, {
+    seed: [anAccount({ id: 'author-1' }), ...seed],
   });
+
+const goOffline = () =>
+  useStore.setState({ isOnline: false, apiReachable: null });
+
+const searchFor = (term: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('recipes.myRecipesSearchPlaceholder')),
+    term,
+  );
+
+const BOS_SOUP = aRecipe({
+  id: 'r-3',
+  name: 'Soup',
+  author: { id: 'someone-else', name: 'Bo' },
 });
 
 afterEach(() => {
-  useStore.setState({ user: null, isOnline: true, apiReachable: null });
-  dropReplicaForSeeds();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('MyRecipes', () => {
-  it('offline with none of them held, says so instead of "no recipes"', () => {
-    useStore.setState({ isOnline: false });
-    renderWithApollo(<MyRecipes />);
+  it("lists the person's recipes the device holds, offline too, and no one else's", () => {
+    goOffline();
+    openMine([
+      aRecipe({ id: 'r-1', name: 'Pasta' }),
+      aRecipe({ id: 'r-2', name: 'Salad' }),
+      BOS_SOUP,
+    ]);
 
-    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-    expect(screen.queryByText('No recipes yet')).toBeNull();
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.getByText('Salad')).toBeOnTheScreen();
+    expect(screen.queryByText('Soup')).toBeNull();
   });
 
-  it('shows the held recipes offline', () => {
-    useStore.setState({ isOnline: false });
-    landRecipes([recipeRow({ id: 'r-1', name: 'Apple pie' })]);
-    renderWithApollo(<MyRecipes />);
+  it('waits while the device does not hold every recipe', () => {
+    openMine([]);
 
-    expect(screen.getByText('Apple pie')).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
   });
 
-  it('a search matching none of them says no results, not an empty library', () => {
-    landRecipes([recipeRow({ id: 'r-1', name: 'Apple pie' })]);
-    renderWithApollo(<MyRecipes />);
+  it('says offline, never "no recipes", while the device holds none', () => {
+    goOffline();
+    openMine([]);
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search my recipes...'),
-      'Banana',
-    );
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeOnTheScreen();
+    expect(screen.queryByText(t('recipes.myRecipesEmptyTitle'))).toBeNull();
+  });
 
-    expect(screen.getByText('No results for "Banana"')).toBeTruthy();
-    expect(screen.queryByText('Apple pie')).toBeNull();
+  it('says there are none once the device holds every recipe it reaches', () => {
+    openMine([noOtherRecipes()]);
+
+    expect(
+      screen.getByText(t('recipes.myRecipesEmptyTitle')),
+    ).toBeOnTheScreen();
+  });
+
+  it('searches them on the device by name or description, and names a term none matches', () => {
+    openMine([
+      aRecipe({ id: 'r-1', name: 'Pasta bake' }),
+      aRecipe({ id: 'r-2', name: 'Salad', description: 'With pasta' }),
+      aRecipe({ id: 'r-3', name: 'Soup' }),
+    ]);
+
+    searchFor('pasta');
+    expect(screen.getByText('Pasta bake')).toBeOnTheScreen();
+    expect(screen.getByText('Salad')).toBeOnTheScreen();
+    expect(screen.queryByText('Soup')).toBeNull();
+
+    searchFor('Banana');
+    expect(
+      screen.getByText(t('empty.noResultsFor', { query: 'Banana' })),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(t('recipes.myRecipesEmptyTitle'))).toBeNull();
   });
 });

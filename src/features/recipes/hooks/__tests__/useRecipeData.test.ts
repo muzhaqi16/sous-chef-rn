@@ -1,6 +1,6 @@
 import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import type { DocumentNode } from 'graphql';
+import { getOperationAST, type DocumentNode } from 'graphql';
 import { Observable } from 'rxjs';
 import {
   aRecipe,
@@ -14,7 +14,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { operationLog } from '#/test-utils/operationLog';
 import type { CatalogFetchStatus } from '#entities/recipe/domain/recipe';
 import {
   GetRecipeDocument,
@@ -43,22 +42,35 @@ const NO_PARAMS: UseRecipeDataParams = {
   openFailure: null,
 };
 
-/** A network that answers nothing: every request fails as offline does. */
-const unreachable = new ApolloLink(
-  () =>
-    new Observable(observer => {
-      observer.error(new Error('Network request failed'));
-    }),
-);
+/** Where requests go, and how a test awaits a document's first answer. */
+interface Network {
+  link: ApolloLink;
+  answered(document: DocumentNode): Promise<void>;
+}
 
-/** `link` behind a log, so a test awaits an answer itself. */
-function logged(link: ApolloLink) {
-  const log = operationLog();
+/** A network that answers nothing: every request fails as offline does. */
+function unreachable(): Network {
+  const told = new Map<string, () => void>();
+  const failures = new Map<string, Promise<void>>();
+  const failureOf = (name: string) => {
+    const known = failures.get(name);
+    if (known) return known;
+    const failure = new Promise<void>(resolve => told.set(name, resolve));
+    failures.set(name, failure);
+    return failure;
+  };
+  const nameOf = (document: DocumentNode) =>
+    getOperationAST(document)?.name?.value ?? '';
   return {
-    link: ApolloLink.from([log.link, link]),
-    /** Resolves, with what it renders, once the `nth` answer has landed. */
-    answered: (document: DocumentNode, nth = 1) =>
-      act(() => log.answered(document, nth)),
+    link: new ApolloLink(
+      operation =>
+        new Observable(observer => {
+          observer.error(new Error('Network request failed'));
+          void failureOf(operation.operationName ?? '');
+          told.get(operation.operationName ?? '')?.();
+        }),
+    ),
+    answered: document => act(() => failureOf(nameOf(document))),
   };
 }
 
@@ -66,21 +78,23 @@ function renderData(
   params: Partial<UseRecipeDataParams>,
   {
     seed = [],
-    link = new EdgeServer().link,
-  }: { seed?: Seed[]; link?: ApolloLink } = {},
+    network = new EdgeServer(),
+  }: { seed?: Seed[]; network?: Network } = {},
 ) {
-  const network = logged(link);
   const rendered = renderHookOnDevice(
     () => useRecipeData({ ...NO_PARAMS, ...params }),
     { seed, link: network.link },
   );
-  return { ...rendered, answered: network.answered };
+  return {
+    ...rendered,
+    answered: (document: DocumentNode) => network.answered(document),
+  };
 }
 
 /** A recipe no held scope reaches, as the server answers it. */
 async function renderAnswered(seed: RecipeSeed, answer = aRecipeAnswer(seed)) {
   const server = new EdgeServer().answers(GetRecipeDocument, answer);
-  const rendered = renderData({ recipeId: seed.id }, { link: server.link });
+  const rendered = renderData({ recipeId: seed.id }, { network: server });
   await rendered.answered(GetRecipeDocument);
   return { server, ...rendered };
 }
@@ -124,7 +138,7 @@ describe('useRecipeData', () => {
       const server = new EdgeServer();
       const { result } = renderData(
         { recipeId: 'r1', hint: HINT },
-        { link: server.link },
+        { network: server },
       );
       await server.receives(GetRecipeDocument);
 
@@ -139,7 +153,7 @@ describe('useRecipeData', () => {
       );
       const { result, answered } = renderData(
         { recipeId: 'r1', hint: HINT },
-        { link: server.link },
+        { network: server },
       );
 
       await answered(GetRecipeDocument);
@@ -180,7 +194,7 @@ describe('useRecipeData', () => {
     it('reports a failed read online, whatever the row it was opened from shows', async () => {
       const { result, answered } = renderData(
         { recipeId: 'r1', hint: HINT },
-        { link: unreachable },
+        { network: unreachable() },
       );
 
       await answered(GetRecipeDocument);
@@ -282,7 +296,7 @@ describe('useRecipeData', () => {
               lines: [{ id: 'l1', name: 'Leek' }],
             }),
           ],
-          link: server.link,
+          network: server,
         },
       );
 
@@ -304,7 +318,7 @@ describe('useRecipeData', () => {
       );
       const { result } = renderData(
         { recipeId: 'r1' },
-        { seed: [aRemovedRecipe('r1')], link: server.link },
+        { seed: [aRemovedRecipe('r1')], network: server },
       );
 
       expect(result.current.displayData).toBeNull();
@@ -481,9 +495,8 @@ describe('useRecipeData', () => {
       name: 'Row',
     };
 
-    const openThenClear = async (link: ApolloLink) => {
+    const openThenClear = async (network: Network) => {
       let params: UseRecipeDataParams = { ...NO_PARAMS, recipeId: 'r1' };
-      const network = logged(link);
       const rendered = renderHookOnDevice(() => useRecipeData(params), {
         link: network.link,
       });
@@ -502,7 +515,7 @@ describe('useRecipeData', () => {
         GetRecipeDocument,
         aRecipeAnswer({ id: 'r1' }),
       );
-      const { result, clear } = await openThenClear(server.link);
+      const { result, clear } = await openThenClear(server);
       expect(result.current.backendRecipe?.id).toBe('r1');
 
       clear();
@@ -520,7 +533,7 @@ describe('useRecipeData', () => {
     });
 
     it('surfaces none of the previous recipe’s error', async () => {
-      const { result, clear } = await openThenClear(unreachable);
+      const { result, clear } = await openThenClear(unreachable());
       expect(result.current.error).not.toBeNull();
 
       clear();

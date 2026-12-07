@@ -14,10 +14,10 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { reviewSchema, type ReviewFormValues } from './reviewFormConfig';
-import type { RecipeReviewRow } from '#entities/recipe/recipeRows.generated';
+import type { RecipeReview } from '#entities/recipe/domain/recipe';
 
 /** The person's own review, which the form edits. */
-type ExistingReview = Pick<RecipeReviewRow, 'rating' | 'comment'>;
+type ExistingReview = Pick<RecipeReview, 'rating' | 'comment'>;
 
 interface WriteReviewSheetProps {
   visible: boolean;

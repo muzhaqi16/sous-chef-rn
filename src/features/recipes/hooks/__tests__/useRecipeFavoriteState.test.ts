@@ -1,4 +1,3 @@
-import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRecipe, aRecipeAnswer, theSaves } from '#/test-utils/builders/recipe';
@@ -7,7 +6,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { operationLog } from '#/test-utils/operationLog';
 import {
   AddRecipeToFavoritesDocument,
   GetRecipeDocument,
@@ -32,7 +30,6 @@ function renderFavorite(
   { seed = [], server = queued() }: { seed?: Seed[]; server?: EdgeServer } = {},
 ) {
   const onSaved = jest.fn();
-  const log = operationLog();
   const rendered = renderHookOnDevice(
     () => {
       const data = useRecipeData({
@@ -51,7 +48,7 @@ function renderFavorite(
     },
     {
       seed: [anAccount({ id: 'user-1' }), theSaves(), ...seed],
-      link: ApolloLink.from([log.link, server.link]),
+      link: server.link,
     },
   );
   /**
@@ -66,9 +63,9 @@ function renderFavorite(
     act(() => {
       rendered.result.current.handleSaveRecipe(...args);
     });
-    await act(() => log.answered(AddRecipeToFavoritesDocument));
+    await server.answered(AddRecipeToFavoritesDocument);
   };
-  const opened = () => act(() => log.answered(GetRecipeDocument));
+  const opened = () => server.answered(GetRecipeDocument);
   return { ...rendered, server, onSaved, save, opened };
 }
 

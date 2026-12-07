@@ -9,26 +9,39 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import type {
   Recipe,
+  RecipeCard,
   RecipeIngredient,
   RecipeListing,
   SavedRecipe,
+  SavedRecipeListing,
 } from '#entities/recipe/domain/recipe';
 import {
   RecipeIngredient_RowFragmentDoc,
   Recipe_RowFragmentDoc,
 } from '#entities/recipe/recipe.generated';
 import {
+  readAuthored,
+  readListedSaves,
   rowFirst,
   rowFirstNow,
   useHeldRecipe,
+  useHoldsRecipes,
+  useHoldsSaves,
   useSaveOf,
 } from '#entities/recipe/heldRecipes';
-import type {
-  RecipeFields,
-  RecipeIngredientFields,
+import {
+  RECIPE_TABLE,
+  type RecipeFields,
+  type RecipeIngredientFields,
 } from '#entities/recipe/recipeRows.generated';
-import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
-import { savedCardOf } from '#entities/recipe/savedRecipeCard';
+import {
+  SAVED_RECIPE_TABLE,
+  type SavedRecipeRow,
+} from '#entities/recipe/savedRecipeRows.generated';
+import {
+  savedCardOf,
+  type SavedRecipeCopy,
+} from '#entities/recipe/savedRecipeCard';
 import {
   GetRecipeDocument,
   RecipeFiguresDocument,
@@ -52,6 +65,9 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useTranslation } from '#i18n';
+import { heldReplica } from '#replica/heldReplica';
+import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
+import { useTableRead } from '#replica/useLiveRows';
 import { extractNodes } from '#utils/connectionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 
@@ -209,6 +225,8 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   description: row.description,
   imageUrl: row.imageUrl,
   servings: row.servings,
+  prepTimeMinutes: row.prepTimeMinutes,
+  cookTimeMinutes: row.cookTimeMinutes,
   totalTimeMinutes: row.totalTimeMinutes,
   healthScore: row.healthScore,
   caloriesPerServing: row.caloriesPerServing,
@@ -262,6 +280,8 @@ const toRecipeIngredient = (line: FiguredLine): RecipeIngredient => ({
 });
 
 const toSavedRecipe = (row: SavedRecipeRow): SavedRecipe => ({
+  id: row.id,
+  recipeId: row.recipeId,
   folder: row.folder,
   tags: row.tags,
   notes: row.notes,
@@ -269,6 +289,60 @@ const toSavedRecipe = (row: SavedRecipeRow): SavedRecipe => ({
   cookedCount: row.cookedCount,
   lastCookedAt: row.lastCookedAt,
 });
+
+const toRecipeCard = (card: SavedRecipeCopy): RecipeCard => ({
+  id: card.id,
+  name: card.name,
+  description: card.description,
+  imageUrl: card.imageUrl,
+  servings: card.servings,
+  prepTimeMinutes: card.prepTimeMinutes,
+  cookTimeMinutes: card.cookTimeMinutes,
+  totalTimeMinutes: card.totalTimeMinutes,
+});
+
+const toSavedRecipeListing = (row: SavedRecipeRow): SavedRecipeListing => ({
+  ...toSavedRecipe(row),
+  recipe: row.recipe ? toRecipeCard(row.recipe) : null,
+});
+
+/**
+ * The person's saves, newest first, each with its recipe's card; undefined
+ * until the account is held. A save keeps its value while its row is unchanged.
+ */
+export function useSavedRecipeList():
+  | readonly SavedRecipeListing[]
+  | undefined {
+  const held = useHoldsSaves();
+  const saves = useTableRead<MappedRows<SavedRecipeListing>>(
+    held ? heldReplica() : null,
+    [SAVED_RECIPE_TABLE.name, RECIPE_TABLE.name],
+    'saveListings',
+    (store, previous) =>
+      mapRows(readListedSaves(store), previous, toSavedRecipeListing),
+    NO_MAPPED_ROWS,
+  );
+  return held ? saves.values : undefined;
+}
+
+/**
+ * The recipes the person wrote, newest published first; undefined until the
+ * device holds every recipe they reach. A recipe keeps its value while its row
+ * is unchanged.
+ */
+export function useAuthoredRecipeList(
+  userId: string | null,
+): readonly Recipe[] | undefined {
+  const held = useHoldsRecipes();
+  return useTableRead<MappedRows<Recipe> | undefined>(
+    held && userId ? heldReplica() : null,
+    RECIPE_TABLE.name,
+    `authoredRecipes:${userId ?? ''}`,
+    (store, previous) =>
+      mapRows(userId ? readAuthored(store, userId) : [], previous, toRecipe),
+    undefined,
+  )?.values;
+}
 
 /**
  * A recipe as its screens show it, held row first (`useRecipeRows`):

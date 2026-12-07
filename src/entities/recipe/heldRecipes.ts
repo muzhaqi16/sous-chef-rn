@@ -7,7 +7,6 @@ import type { RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
 import {
   RECIPE_INGREDIENT_TABLE,
-  RECIPE_REVIEW_TABLE,
   RECIPE_TABLE,
   recipeIngredientRows,
   recipeReviewRows,
@@ -17,9 +16,7 @@ import {
   type RecipeRow,
 } from './recipeRows.generated';
 import {
-  REVIEW_HELPFUL_TABLE,
   SAVED_RECIPE_TABLE,
-  reviewHelpfulRows,
   savedRecipeRows,
   type SavedRecipeRow,
 } from './savedRecipeRows.generated';
@@ -46,7 +43,10 @@ export const readRecipeLines = (
     .orderBy(asc(recipeIngredientRows.sortOrder), asc(recipeIngredientRows.id))
     .all();
 
-const readReviews = (store: RowStore, recipeId: string): RecipeReviewRow[] =>
+export const readReviews = (
+  store: RowStore,
+  recipeId: string,
+): RecipeReviewRow[] =>
   rowDb(store)
     .select()
     .from(recipeReviewRows)
@@ -65,7 +65,7 @@ const readSaves = (store: RowStore): SavedRecipeRow[] =>
  * The saves with their recipes' cards: a held recipe's row wins, else the copy
  * the save carries; a save of a recipe the device removed shows nowhere.
  */
-const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
+export const readListedSaves = (store: RowStore): SavedRecipeRow[] => {
   const saves = readSaves(store);
   const ids = saves.map(save => save.recipeId);
   const recipes = new Map(
@@ -96,7 +96,7 @@ export const readSaveOf = (
     .where(eq(savedRecipeRows.recipeId, recipeId))
     .get() ?? null;
 
-const readAuthored = (store: RowStore, userId: string): RecipeRow[] =>
+export const readAuthored = (store: RowStore, userId: string): RecipeRow[] =>
   rowDb(store)
     .select()
     .from(recipeRows)
@@ -109,9 +109,9 @@ const readAuthored = (store: RowStore, userId: string): RecipeRow[] =>
  * held, which a pending delete or the server's removal left; else `null`, an
  * online read's to answer.
  */
-type Standing<T> = { row: T } | 'removed' | null;
+export type Standing<T> = { row: T } | 'removed' | null;
 
-const standingOf = <T>(
+export const standingOf = <T>(
   row: T | null,
   id: string,
   held: ReadonlySet<string>,
@@ -222,40 +222,34 @@ export function rowFirstNow<T>(
   );
 }
 
-/** The recipes the person wrote, from the device; undefined until held. */
-export function useAuthoredRecipes(userId: string | null) {
-  const store = heldReplica();
-  const held = useTableRead(
-    store,
+/** Whether the device holds every recipe the person reaches. */
+export const useHoldsRecipes = (): boolean =>
+  useTableRead(
+    heldReplica(),
     [RECIPE_TABLE.name, REACH_TABLE],
     'recipes-held',
     open => holdsKind(open, RECIPE_KIND),
     false,
   );
-  return useTableRead<RecipeRow[] | undefined>(
-    held && userId ? store : null,
-    RECIPE_TABLE.name,
-    `authored:${userId ?? ''}`,
-    open => (userId ? readAuthored(open, userId) : []),
-    undefined,
+
+/** Whether the device holds the account, and with it every save. */
+export const useHoldsSaves = (): boolean =>
+  useTableRead(
+    heldReplica(),
+    [SAVED_RECIPE_TABLE.name, REACH_TABLE],
+    'saves-held',
+    open => holdsKind(open, ACCOUNT_KIND),
+    false,
   );
-}
 
 /**
  * The person's saves, newest first, each with its recipe's card; undefined
  * until the account is held.
  */
 export function useHeldSaves(): SavedRecipeRow[] | undefined {
-  const store = heldReplica();
-  const held = useTableRead(
-    store,
-    [SAVED_RECIPE_TABLE.name, REACH_TABLE],
-    'saves-held',
-    open => holdsKind(open, ACCOUNT_KIND),
-    false,
-  );
+  const held = useHoldsSaves();
   const saves = useTableRead(
-    held ? store : null,
+    held ? heldReplica() : null,
     [SAVED_RECIPE_TABLE.name, RECIPE_TABLE.name],
     'saves',
     readListedSaves,
@@ -283,45 +277,6 @@ export const useSavedRecipeIds = (): ReadonlySet<string> =>
     open => new Set(readSaves(open).map(save => save.recipeId)),
     new Set<string>(),
   );
-
-/**
- * A recipe's reviews where the device holds it, newest first: its scope holds
- * every review the server counts. Else the online read's to answer
- * (`rowFirst`). With the reviews the person voted helpful.
- */
-export function useHeldReviews(recipeId: string | null) {
-  const store = heldReplica();
-  const standing = useTableRead<Standing<RecipeReviewRow[]>>(
-    store,
-    [RECIPE_TABLE.name, RECIPE_REVIEW_TABLE.name],
-    `reviews:${recipeId ?? ''}`,
-    open =>
-      recipeId
-        ? standingOf(
-            readRecipe(open, recipeId) ? readReviews(open, recipeId) : null,
-            recipeId,
-            scopesReadOf(open, RECIPE_KIND),
-          )
-        : null,
-    null,
-  );
-  const voted = useTableRead<ReadonlySet<string>>(
-    store,
-    REVIEW_HELPFUL_TABLE.name,
-    'voted',
-    open =>
-      new Set(
-        rowDb(open)
-          .select()
-          .from(reviewHelpfulRows)
-          .where(eq(reviewHelpfulRows.isHelpful, true))
-          .all()
-          .map(vote => vote.reviewId),
-      ),
-    new Set<string>(),
-  );
-  return { standing, voted };
-}
 
 /** A recipe as the device holds it now, outside React. */
 export const heldRecipe = (id: string): RecipeRow | null => {

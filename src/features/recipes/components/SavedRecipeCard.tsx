@@ -1,11 +1,11 @@
 import React from 'react';
-import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
+import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
 import { RecipeCardView, type RecipeCardAction } from './RecipeCardView';
 import { recipeTotalMinutes } from '#features/recipes/utils/recipeTime';
 import { useTranslation } from '#i18n';
 
 interface SavedRecipeCardProps {
-  saved: SavedRecipeRow;
+  saved: Pick<SavedRecipeListing, 'recipeId' | 'recipe'>;
   onPress: (recipeId: string) => void;
   onRemove?: (recipeId: string) => void;
 }

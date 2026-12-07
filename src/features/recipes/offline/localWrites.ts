@@ -38,7 +38,7 @@ import {
 } from '#entities/recipe/recipeRows.generated';
 import {
   savedCardOf,
-  type SavedRecipeCard,
+  type SavedRecipeCopy,
 } from '#entities/recipe/savedRecipeCard';
 import {
   REVIEW_HELPFUL_TABLE,
@@ -640,7 +640,7 @@ export interface SaveToFavoritesOptions {
 export type AddFavoriteInputs = {
   options: SaveToFavoritesOptions;
   /** The recipe as the screen showed it, for one the device holds no row of. */
-  card?: SavedRecipeCard | null;
+  card?: SavedRecipeCopy | null;
   now: string;
 };
 

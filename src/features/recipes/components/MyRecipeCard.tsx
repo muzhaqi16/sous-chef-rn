@@ -1,11 +1,11 @@
 import React from 'react';
-import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
+import type { Recipe } from '#entities/recipe/domain/recipe';
 import { RecipeCardView, type RecipeCardAction } from './RecipeCardView';
 import { recipeTotalMinutes } from '#features/recipes/utils/recipeTime';
 
 interface MyRecipeCardProps {
   recipe: Pick<
-    RecipeRow,
+    Recipe,
     | 'id'
     | 'name'
     | 'imageUrl'

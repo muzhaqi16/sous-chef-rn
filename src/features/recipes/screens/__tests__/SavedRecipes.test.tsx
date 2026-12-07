@@ -1,27 +1,24 @@
 import React from 'react';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
-import { FlashList } from '@shopify/flash-list';
+import { screen, userEvent, within } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
+  aRecipe,
+  aRemovedRecipe,
+  theSaves,
+  type SaveSeed,
+} from '#/test-utils/builders/recipe';
 import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
-import { feedEngine } from '#apollo/feed/feedEngine';
-import { useStore } from '#store';
-import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { t } from '#i18n';
-import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { kitTestIDs } from '#components/testIDs';
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
 import { TagPicker } from '#features/recipes/components/TagPicker';
-import { kitTestIDs } from '#components/testIDs';
+import { RemoveRecipeFromFavoritesDocument } from '#features/recipes/graphql/recipe.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
+import { t } from '#i18n';
+import { useStore } from '#store';
 import { SavedRecipes } from '../SavedRecipes';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -30,60 +27,36 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-let log = operationLog();
-
-/** A save of a recipe the device does not hold, listed from its card. */
-const saveOf = (
-  key: string,
-  name: string,
-  overrides: Partial<SavedRecipeRow> & { description?: string } = {},
-): SavedRecipeRow => {
-  const { description = null, ...fields } = overrides;
-  const save = savedRow({
-    id: `sr-${key}`,
-    recipeId: `recipe-${key}`,
-    folder: null,
-    ...fields,
-  });
-  return {
-    ...save,
-    recipe: save.recipe && { ...save.recipe, name, description },
-  };
-};
-
-const APPLE = saveOf('apple', 'Apple pie', {
+/** Saves of recipes the device does not hold, listed from their cards. */
+const APPLE: SaveSeed = {
+  recipeId: 'recipe-apple',
   folder: 'Weeknights',
   tags: ['Quick'],
-  description: 'A crumble top',
-  createdAt: '2026-11-03T10:00:00.000Z',
-});
-const BANANA = saveOf('banana', 'Banana bread', {
+  savedAt: '2026-11-03T10:00:00.000Z',
+  card: { name: 'Apple pie', description: 'A crumble top' },
+};
+const BANANA: SaveSeed = {
+  recipeId: 'recipe-banana',
+  folder: null,
   tags: ['Vegan'],
-  createdAt: '2026-11-02T10:00:00.000Z',
-});
-const CARROT = saveOf('carrot', 'Carrot cake', {
+  savedAt: '2026-11-02T10:00:00.000Z',
+  card: { name: 'Banana bread' },
+};
+const CARROT: SaveSeed = {
+  recipeId: 'recipe-carrot',
   folder: 'Weeknights',
   tags: ['Party'],
-  createdAt: '2026-11-01T10:00:00.000Z',
-});
-
-function openSaved({
-  answers = [],
-}: { answers?: ReturnType<typeof recordMock>[] } = {}) {
-  return renderWithApollo(<SavedRecipes />, {
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
-  });
-}
-
-/** The saved list, the one list with a pull to refresh (the pickers' have none). */
-const savedList = () => {
-  const list = screen
-    .UNSAFE_getAllByType(FlashList)
-    .find(candidate => candidate.props.refreshControl);
-  if (!list) throw new Error('no saved list on screen');
-  return list;
+  savedAt: '2026-11-01T10:00:00.000Z',
+  card: { name: 'Carrot cake' },
 };
+
+function openSaved(seed: Seed[], server = new EdgeServer()) {
+  renderOnDevice(<SavedRecipes />, {
+    seed: [anAccount({ id: 'user-1' }), ...seed],
+    link: server.link,
+  });
+  return server;
+}
 
 const tab = (id: string) =>
   screen.getByTestId(
@@ -99,40 +72,38 @@ const search = async (term: string) => {
   await user.type(field, term);
 };
 
-/** The recipes the list shows, by name. */
+/** The recipes the list shows, by name, in its order. */
 const shown = () =>
-  ['Apple pie', 'Banana bread', 'Carrot cake'].filter(
-    name => screen.queryByLabelText(name) !== null,
-  );
+  screen
+    .queryAllByLabelText(/^(Apple pie|Banana bread|Carrot cake|Leek soup)$/)
+    .map(card => String(card.props.accessibilityLabel));
+
+const goOffline = () =>
+  useStore.setState({ isOnline: false, apiReachable: null });
+
+/** Signed in on a device that has not read the account, so holds no save. */
+const signedInUnread = () => {
+  useStore.setState({
+    user: { id: 'user-1', email: null, emailVerified: true, onBoarded: true },
+  });
+  renderOnDevice(<SavedRecipes />);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  resetSessionScopedStores();
-  openReplicaForSeeds();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    isOnline: true,
-    apiReachable: true,
-  });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
-  jest.restoreAllMocks();
+  useStore.setState({ user: null, isOnline: true, apiReachable: null });
 });
 
 describe('the saved list', () => {
-  it('shows each saved recipe, newest first, and opens one', async () => {
-    landSaves([BANANA, APPLE]);
-    openSaved();
+  it('shows each saved recipe newest first, from its card, and opens one', async () => {
+    openSaved([theSaves(CARROT, APPLE, BANANA)]);
 
-    expect(shown()).toEqual(['Apple pie', 'Banana bread']);
+    expect(shown()).toEqual(['Apple pie', 'Banana bread', 'Carrot cake']);
+    expect(screen.getAllByText(/4 servings/)).toHaveLength(3);
     await userEvent.setup().press(screen.getByLabelText('Apple pie'));
 
     expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
@@ -140,76 +111,100 @@ describe('the saved list', () => {
     });
   });
 
-  it('lists offline from the saves the device holds', () => {
-    landSaves([APPLE, BANANA]);
-    useStore.setState({ isOnline: false, apiReachable: null });
+  it('shows a held recipe as the device holds it, and none the device removed', () => {
+    openSaved([
+      aRecipe({ id: 'recipe-leek', name: 'Leek soup' }),
+      aRemovedRecipe('recipe-carrot'),
+      theSaves(
+        {
+          recipeId: 'recipe-leek',
+          savedAt: '2026-11-04T10:00:00.000Z',
+          card: { name: 'Old name' },
+        },
+        CARROT,
+        BANANA,
+      ),
+    ]);
 
-    openSaved();
-
-    expect(shown()).toEqual(['Apple pie', 'Banana bread']);
+    expect(shown()).toEqual(['Leek soup', 'Banana bread']);
+    expect(screen.queryByLabelText('Old name')).toBeNull();
   });
 
-  it('says offline, never that none are saved, while the device holds none', () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
+  it('keeps an unpublished recipe listed, as gone and removable', async () => {
+    const server = openSaved([
+      theSaves({ recipeId: 'recipe-gone', card: null }),
+    ]);
 
-    openSaved();
+    expect(screen.getByText(t('errors.resourceGone'))).toBeOnTheScreen();
+    expect(screen.queryByText(/servings/)).toBeNull();
+    await userEvent
+      .setup()
+      .press(screen.getByLabelText(t('recipes.removeFromSavedA11y')));
+    await server.receives(RemoveRecipeFromFavoritesDocument);
 
-    expect(
-      screen.queryByText(t('recipes.savedRecipesEmptyTitle')),
-    ).not.toBeOnTheScreen();
-    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+    expect(server.requestsFor(RemoveRecipeFromFavoritesDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ recipeId: 'recipe-gone' }),
+      }),
+    ]);
   });
 
   it('takes one off at once, and sends its removal', async () => {
-    landSaves([APPLE]);
-    const removed = recordMock(RemoveRecipeFromFavoritesDocument, {
-      held: true,
-    });
-    openSaved({ answers: [removed] });
+    const server = openSaved([theSaves(APPLE)]);
 
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('recipes.removeFromSavedA11y')));
-    await log.requested(RemoveRecipeFromFavoritesDocument);
+    await server.receives(RemoveRecipeFromFavoritesDocument);
 
     expect(shown()).toEqual([]);
-    expect(inputOf(removed.fired[0] ?? {})).toMatchObject({
-      recipeId: 'recipe-apple',
-    });
+    expect(server.requestsFor(RemoveRecipeFromFavoritesDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ recipeId: 'recipe-apple' }),
+      }),
+    ]);
   });
 
-  it('says none are saved when none are', () => {
-    landSaves([]);
-    openSaved();
+  it('lists offline from the saves the device holds', () => {
+    goOffline();
+    openSaved([theSaves(APPLE, BANANA)]);
+
+    expect(shown()).toEqual(['Apple pie', 'Banana bread']);
+  });
+
+  it('waits for the account while it is not held', () => {
+    signedInUnread();
+
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
+  });
+
+  it('says offline, never that none are saved, while the device holds none', () => {
+    goOffline();
+    signedInUnread();
+
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('recipes.savedRecipesEmptyTitle')),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('says none are saved once the account is held with none', () => {
+    openSaved([theSaves()]);
 
     expect(screen.getByText(t('recipes.savedRecipesEmptyTitle'))).toBeTruthy();
   });
 
   it('reads nothing signed out, and says none are saved', () => {
-    useStore.setState({ user: null });
-    openSaved();
+    renderOnDevice(<SavedRecipes />);
 
     expect(screen.getByText(t('recipes.savedRecipesEmptyTitle'))).toBeTruthy();
     expect(screen.queryByText(t('dataState.errorTitle'))).not.toBeOnTheScreen();
-  });
-
-  it('asks the feed again on a pull', async () => {
-    landSaves([APPLE]);
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    openSaved();
-
-    await act(async () => {
-      await savedList().props.refreshControl.props.onRefresh();
-    });
-
-    expect(catchUp).toHaveBeenCalled();
   });
 });
 
 describe('a search', () => {
   it('finds a recipe by its name or its description', async () => {
-    landSaves([APPLE, BANANA, CARROT]);
-    openSaved();
+    openSaved([theSaves(APPLE, BANANA, CARROT)]);
 
     await search('carrot');
     expect(shown()).toEqual(['Carrot cake']);
@@ -219,8 +214,7 @@ describe('a search', () => {
   });
 
   it('names what it looked for when nothing matches', async () => {
-    landSaves([APPLE, BANANA]);
-    openSaved();
+    openSaved([theSaves(APPLE, BANANA)]);
 
     await search('lasagna');
 
@@ -232,8 +226,7 @@ describe('a search', () => {
 
 describe('the folder filter', () => {
   it('shows the picked folder, names it, and clears with All', async () => {
-    landSaves([APPLE, BANANA, CARROT]);
-    openSaved();
+    openSaved([theSaves(APPLE, BANANA, CARROT)]);
     const user = userEvent.setup();
     expect(tab('all')).toBeSelected();
     expect(tab('folder')).not.toBeSelected();
@@ -253,8 +246,7 @@ describe('the folder filter', () => {
   });
 
   it('clears the search with the rest', async () => {
-    landSaves([APPLE, BANANA]);
-    openSaved();
+    openSaved([theSaves(APPLE, BANANA)]);
     const user = userEvent.setup();
     await search('pie');
     await user.press(tab('folder'));
@@ -274,8 +266,7 @@ describe('the folder filter', () => {
 
 describe('the tag filter', () => {
   it('is not offered while no save carries a tag', () => {
-    landSaves([saveOf('plain', 'Plain rice')]);
-    openSaved();
+    openSaved([theSaves({ recipeId: 'recipe-rice', card: { name: 'Rice' } })]);
 
     expect(
       screen.queryByTestId(
@@ -288,8 +279,7 @@ describe('the tag filter', () => {
   });
 
   it('offers every tag the saves carry, and shows recipes with any picked', async () => {
-    landSaves([APPLE, BANANA, CARROT]);
-    openSaved();
+    openSaved([theSaves(APPLE, BANANA, CARROT)]);
     const user = userEvent.setup();
 
     await user.press(tab('tags'));

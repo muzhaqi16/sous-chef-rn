@@ -11,16 +11,22 @@ import type {
   RecipeStatus,
   RevisionStatus,
 } from '#entities/recipe/domain/recipe';
-import type { GetRecipeQuery } from '#features/recipes/graphql/recipe.generated';
+import type {
+  GetRecipeQuery,
+  GetRecipeReviewsQuery,
+} from '#features/recipes/graphql/recipe.generated';
 import {
   SyncScopeKind,
   type Diet,
   type Intolerance,
 } from '#graphql/generated/schemaTypes';
-import type {
-  RecipeIngredientRow,
-  RecipeRow,
+import {
+  RECIPE_REVIEW_TABLE,
+  type RecipeIngredientRow,
+  type RecipeReviewRow,
+  type RecipeRow,
 } from '#entities/recipe/recipeRows.generated';
+import { REVIEW_HELPFUL_TABLE } from '#entities/recipe/savedRecipeRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { reachOf } from '#replica/localReplica';
 import type { MockPart } from '../apolloMockProvider';
@@ -28,6 +34,7 @@ import {
   recipeIngredientRead,
   recipeLineRow,
   recipeRead,
+  recipeReviewRow,
   recipeRow,
   savedRow,
 } from '../fixtures/recipeFixtures';
@@ -68,6 +75,10 @@ export interface RecipeSeed {
   /** Where the author's last edit stands, and the moderator's note on it. */
   lastEdit?: { status: RevisionStatus; note?: string | null } | null;
   lines?: readonly RecipeLineSeed[];
+  /** The person who wrote it; Ana (`author-1`) unless said. */
+  author?: { id: string; name?: string };
+  /** The stars of every review the server counts; unrated unless said. */
+  ratings?: readonly number[];
 }
 
 /** The person's save of a recipe; filed in Favorites, never cooked, unless said. */
@@ -79,6 +90,21 @@ export interface SaveSeed {
   personalRating?: number | null;
   cookedCount?: number;
   lastCookedAt?: string | null;
+  /** When it was saved: the Saved list shows the newest first. */
+  savedAt?: string;
+  /**
+   * What the save copies of a recipe the device does not hold: a recipe for
+   * four named "Recipe" unless said; null once the recipe is unpublished.
+   */
+  card?: CardSeed | null;
+}
+
+export interface CardSeed {
+  name?: string;
+  description?: string | null;
+  photo?: string | null;
+  servings?: number;
+  totalTimeMinutes?: number | null;
 }
 
 const unitOf = (symbol: string) =>
@@ -121,6 +147,13 @@ const recipeFields = (
   | 'originalAuthor'
   | 'pendingRevision'
   | 'latestRevision'
+  | 'averageRating'
+  | 'totalReviews'
+  | 'rating1Count'
+  | 'rating2Count'
+  | 'rating3Count'
+  | 'rating4Count'
+  | 'rating5Count'
 > => ({
   id: seed.id,
   name: seed.name ?? 'Recipe',
@@ -159,6 +192,41 @@ const recipeFields = (
         reviewNote: seed.lastEdit.note ?? null,
       }
     : null,
+  ...countsOf(seed.ratings ?? []),
+});
+
+/** A recipe's counts over its reviews, as the server works them out. */
+const countsOf = (ratings: readonly number[]) => {
+  const rated = (stars: number) =>
+    ratings.filter(rating => rating === stars).length;
+  return {
+    averageRating:
+      ratings.length === 0
+        ? null
+        : ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length,
+    totalReviews: ratings.length,
+    rating1Count: rated(1),
+    rating2Count: rated(2),
+    rating3Count: rated(3),
+    rating4Count: rated(4),
+    rating5Count: rated(5),
+  };
+};
+
+const authoredBy = ({
+  id,
+  name,
+}: NonNullable<RecipeSeed['author']>): Pick<
+  RecipeRow,
+  'createdBy' | 'createdById'
+> => ({
+  createdBy: {
+    __typename: 'User',
+    id,
+    displayName: name ?? null,
+    profile: null,
+  },
+  createdById: id,
 });
 
 const reachedRecipes = (): readonly string[] => {
@@ -173,8 +241,12 @@ const reachedRecipes = (): readonly string[] => {
 export const aRecipe = (seed: RecipeSeed): Seed => ({
   land() {
     const reached = reachedRecipes();
+    const author = seed.author ? authoredBy(seed.author) : {};
     landListRows([
-      { table: 'recipe', row: { ...recipeRow(recipeFields(seed)) } },
+      {
+        table: 'recipe',
+        row: { ...recipeRow({ ...recipeFields(seed), ...author }) },
+      },
       ...(seed.lines ?? []).map((line, sortOrder) => ({
         table: 'recipe_ingredient',
         row: {
@@ -210,10 +282,28 @@ export const aRemovedRecipe = (id: string): Seed => ({
 export const theSaves = (...saves: readonly SaveSeed[]): Seed => ({
   land() {
     landListRows(
-      saves.map(({ tags = [], folder = 'Favorites', ...save }) => ({
-        table: 'saved_recipe',
-        row: { ...savedRow({ ...save, folder, tags: [...tags] }) },
-      })),
+      saves.map(
+        ({ tags = [], folder = 'Favorites', savedAt, card, ...save }) => {
+          const row = savedRow({
+            ...save,
+            folder,
+            tags: [...tags],
+            ...(savedAt ? { createdAt: savedAt, updatedAt: savedAt } : {}),
+          });
+          const copy =
+            card === undefined || !row.recipe
+              ? row.recipe
+              : card && {
+                  ...row.recipe,
+                  name: card.name ?? row.recipe.name,
+                  description: card.description ?? null,
+                  imageUrl: card.photo ?? null,
+                  servings: card.servings ?? row.recipe.servings,
+                  totalTimeMinutes: card.totalTimeMinutes ?? null,
+                };
+          return { table: 'saved_recipe', row: { ...row, recipe: copy } };
+        },
+      ),
     );
     holdScopes(SyncScopeKind.User, ['user-1']);
   },
@@ -255,3 +345,114 @@ export const aRecipeAnswer = (
     },
   };
 };
+
+/**
+ * The device has read every recipe the person reaches: those a test seeds with
+ * `aRecipe`, and none else.
+ */
+export const noOtherRecipes = (): Seed => ({
+  land() {
+    holdScopes(SyncScopeKind.Recipe, reachedRecipes());
+  },
+});
+
+/** A review: Ana's four stars, uncommented, unvoted and unverified unless said. */
+export interface ReviewSeed {
+  id: string;
+  recipeId: string;
+  /** Who wrote it; null once they deleted their account. */
+  author?: { id: string; name?: string | null; avatar?: string | null } | null;
+  rating?: number;
+  comment?: string | null;
+  helpfulCount?: number;
+  verified?: boolean;
+  writtenAt?: string;
+  /** The server's version, which an edit sends as its lock; 1 unless said. */
+  version?: number;
+}
+
+const reviewOf = ({
+  id,
+  recipeId,
+  author,
+  rating,
+  comment,
+  helpfulCount,
+  verified,
+  writtenAt,
+  version,
+}: ReviewSeed): RecipeReviewRow =>
+  recipeReviewRow({
+    id,
+    recipeId,
+    ...(author === undefined
+      ? {}
+      : {
+          userId: author?.id ?? null,
+          user: author && {
+            __typename: 'User',
+            id: author.id,
+            displayName: author.name ?? null,
+            profile: author.avatar
+              ? {
+                  __typename: 'UserProfile',
+                  id: `profile-${author.id}`,
+                  displayName: null,
+                  avatar: author.avatar,
+                }
+              : null,
+          },
+        }),
+    ...(rating === undefined ? {} : { rating }),
+    ...(comment === undefined ? {} : { comment }),
+    ...(helpfulCount === undefined ? {} : { helpful: helpfulCount }),
+    ...(verified === undefined ? {} : { verified }),
+    ...(writtenAt ? { createdAt: writtenAt, updatedAt: writtenAt } : {}),
+    ...(version === undefined ? {} : { version }),
+  });
+
+/**
+ * Reviews of recipes the device holds (`aRecipe`), as their scopes land them.
+ * Landed again, each is the server's newer copy.
+ */
+export const theReviews = (...reviews: readonly ReviewSeed[]): Seed => ({
+  land() {
+    landListRows(
+      reviews.map(review => ({
+        table: RECIPE_REVIEW_TABLE.name,
+        row: { ...reviewOf(review) },
+      })),
+    );
+  },
+});
+
+/** The helpful votes `voterId` holds on the reviews named. */
+export const theHelpfulVotes = (
+  voterId: string,
+  ...reviewIds: readonly string[]
+): Seed => ({
+  land() {
+    landListRows(
+      reviewIds.map(reviewId => ({
+        table: REVIEW_HELPFUL_TABLE.name,
+        row: { id: `user:${voterId}:${reviewId}`, reviewId, isHelpful: true },
+      })),
+    );
+  },
+});
+
+/** A recipe no held scope reaches, as the server answers `GetRecipeReviews`. */
+export const aReviewsAnswer = (
+  recipeId: string,
+  reviews: readonly Omit<ReviewSeed, 'recipeId'>[],
+): MockPart<Unmasked<GetRecipeReviewsQuery>> => ({
+  recipe: {
+    id: recipeId,
+    reviewsConnection: {
+      totalCount: reviews.length,
+      edges: reviews.map(review => ({
+        node: reviewOf({ ...review, recipeId }),
+      })),
+    },
+  },
+});

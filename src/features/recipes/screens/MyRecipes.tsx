@@ -6,11 +6,10 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useDeleteRecipe } from '#features/recipes/hooks/useDeleteRecipe';
 import { MyRecipeCard } from '#features/recipes/components/MyRecipeCard';
-import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
+import type { Recipe } from '#entities/recipe/domain/recipe';
 import { useRecipeManagement } from './useRecipeManagement';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
@@ -23,7 +22,7 @@ import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
-const keyExtractor = (item: RecipeRow) => item.id;
+const keyExtractor = (item: Recipe) => item.id;
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
@@ -37,16 +36,14 @@ const MyRecipesContent: React.FC = () => {
   const {
     recipes: filteredRecipes,
     isEmpty,
-    loading,
-    hasResult,
-    skipped,
+    dataState,
     refetch,
   } = useRecipeManagement(searchQuery);
 
   // Instrumented like PantryContent/SortableList so this list reports
   // `flashlist_initial_load_ms` and blank-cell episodes instead of being
   // invisible to every metric we have.
-  const flashListRef = useRef<FlashListRef<RecipeRow>>(null);
+  const flashListRef = useRef<FlashListRef<Recipe>>(null);
   const perfCallbacks = useFlashListPerformance(flashListRef, {
     componentName: 'MyRecipes',
     hasRealContent: filteredRecipes.length > 0,
@@ -58,7 +55,6 @@ const MyRecipesContent: React.FC = () => {
     perfCallbacks.onDataReferenceChange,
   );
 
-  const dataState = useDataState({ loading, hasResult, skipped, isEmpty });
   // A result is every recipe the person wrote, so no match is the answer.
   const noMatch = useNoMatchCopy(searchQuery.trim(), true);
 
@@ -96,7 +92,7 @@ const MyRecipesContent: React.FC = () => {
   const handleRefresh = () =>
     executeRefreshWithFinally(() => refetch(), setRefreshing);
 
-  const renderItem = ({ item }: { item: RecipeRow }) => (
+  const renderItem = ({ item }: { item: Recipe }) => (
     <MyRecipeCard
       recipe={item}
       onPress={handleItemPress}

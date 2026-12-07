@@ -38,6 +38,8 @@ export interface Recipe {
   readonly description: string | null;
   readonly imageUrl: string | null;
   readonly servings: number;
+  readonly prepTimeMinutes: number | null;
+  readonly cookTimeMinutes: number | null;
   readonly totalTimeMinutes: number | null;
   readonly healthScore: number | null;
   readonly caloriesPerServing: number | null;
@@ -84,6 +86,19 @@ export interface Recipe {
 /** What a list shows of a recipe. */
 export type RecipeListing = Pick<Recipe, 'name' | 'imageUrl'>;
 
+/** What a recipe's card shows, and a search over cards matches. */
+export type RecipeCard = Pick<
+  Recipe,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'imageUrl'
+  | 'servings'
+  | 'prepTimeMinutes'
+  | 'cookTimeMinutes'
+  | 'totalTimeMinutes'
+>;
+
 /** One of a recipe's lines, with what only the server works out for it. */
 export interface RecipeIngredient {
   readonly id: string;
@@ -115,12 +130,51 @@ export interface RecipeIngredient {
 
 /** The person's save of a recipe, and what they filed with it. */
 export interface SavedRecipe {
+  readonly id: string;
+  readonly recipeId: string;
   readonly folder: string | null;
   readonly tags: readonly string[];
   readonly notes: string | null;
   readonly personalRating: number | null;
   readonly cookedCount: number;
   readonly lastCookedAt: string | null;
+}
+
+/**
+ * A save as the Saved list shows it, with its recipe's card: the held
+ * recipe's, else the copy the save carries; null once it is unpublished.
+ */
+export interface SavedRecipeListing extends SavedRecipe {
+  readonly recipe: RecipeCard | null;
+}
+
+/** Who wrote a review. */
+export interface ReviewAuthor {
+  readonly id: string;
+  /** Null when they share no name with the reader. */
+  readonly name: string | null;
+  readonly avatarUrl: string | null;
+}
+
+/** A review of a recipe. */
+export interface RecipeReview {
+  readonly id: string;
+  /** 1 to 5 stars. */
+  readonly rating: number;
+  readonly comment: string | null;
+  /** How many people voted it helpful. */
+  readonly helpfulCount: number;
+  /** Its author logged cooking the recipe. */
+  readonly isVerified: boolean;
+  readonly createdAt: string;
+  /** Null once its author deleted their account: it still counts toward the rating. */
+  readonly author: ReviewAuthor | null;
+}
+
+/** What an edit changes of the person's own review. */
+export interface ReviewChanges {
+  readonly rating?: number;
+  readonly comment?: string;
 }
 
 /** How the pantry covers one of a recipe's lines, as the server matched it. */
