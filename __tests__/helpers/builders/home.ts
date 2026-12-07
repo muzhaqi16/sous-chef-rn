@@ -25,6 +25,8 @@ export interface HomeSeed {
   role?: MembershipRole;
   /** Whether the signed-in person shares their diet with it; not by default. */
   sharesDietaryNeeds?: boolean;
+  /** What the signed-in person shares with it; the home sees it only while they share. */
+  restrictions?: readonly HeldRestriction[];
   /** Its pantries, the first its default. */
   pantries?: readonly string[];
   /** The others in it. */
@@ -51,6 +53,7 @@ export const aHome = ({
   name = 'Home',
   role,
   sharesDietaryNeeds = false,
+  restrictions,
   pantries = [],
   members = [],
 }: HomeSeed): Seed => ({
@@ -68,6 +71,7 @@ export const aHome = ({
         name,
         role,
         rights: { sharesDietaryNeeds },
+        restrictions,
         pantries,
         members: members.map(member => ({
           id: `member-${id}-${member.userId}`,

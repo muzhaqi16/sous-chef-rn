@@ -32,6 +32,8 @@ export interface HeldHome {
   membershipId?: string;
   /** The home's other members, as their rows hold them. */
   members?: readonly HeldMember[];
+  /** What the viewer shares with the home, which lists it only while they share. */
+  restrictions?: readonly HeldRestriction[];
   /** Pantry rights other than the role's, and whether the viewer shares their diet. */
   rights?: Partial<
     Record<
@@ -108,7 +110,7 @@ type SharedRestriction = DietaryNeed['restrictions'][number];
 
 /** The home's `dietaryNeeds`: each member who states restrictions, with them. */
 const dietaryNeedsOf = (
-  members: readonly HeldMember[],
+  members: readonly Pick<HeldMember, 'id' | 'restrictions'>[],
 ): HomeFields['dietaryNeeds'] =>
   members.flatMap(({ id, restrictions }): DietaryNeed[] =>
     restrictions
@@ -150,6 +152,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
         rights,
         membershipId = `member-${id}`,
         members = [],
+        restrictions,
       }) => {
         const owner = role === MembershipRole.Owner;
         // A guest holds only the pantry rights granted to it, none by default.
@@ -165,7 +168,12 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
               name,
               createdAt: SEEDED_AT,
               updatedAt: SEEDED_AT,
-              dietaryNeeds: dietaryNeedsOf(members),
+              dietaryNeeds: dietaryNeedsOf([
+                ...(rights?.sharesDietaryNeeds
+                  ? [{ id: membershipId, restrictions }]
+                  : []),
+                ...members,
+              ]),
             },
           },
           {
