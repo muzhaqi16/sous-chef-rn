@@ -101,6 +101,8 @@ export interface PantryItemSeed {
   remainingPortions?: number | null;
   /** What one package holds, in its net weight unit. */
   netWeight?: number | null;
+  /** What one package holds, as the server states it. */
+  packageSize?: MeasureSeed | null;
   /** The unopened packages among what it holds; all of them unless said. */
   fullPackages?: number;
   /** The unit its last use was stated in, by its symbol. */
@@ -128,6 +130,9 @@ export interface PantryItemSeed {
   isLowStock?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
+  /** How far Still good moves a passed date, and the kind of date it makes. */
+  stillGoodStepDays?: number | null;
+  stillGoodKind?: ExpiryKind | null;
   image?: Partial<ImageSet>;
   /** The name of the location it is kept in. */
   storageLocation?: string | null;
@@ -346,6 +351,7 @@ const stackFields = (item: PantryItemSeed) => {
     portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
     remainingPortions: item.remainingPortions ?? null,
     netWeight: item.netWeight ?? null,
+    packageSize: item.packageSize ? measureRow(item.packageSize) : null,
     stockBreakdown: {
       __typename: 'StockBreakdown',
       fullPackages: item.fullPackages ?? item.heldQuantity ?? quantity,
@@ -361,6 +367,8 @@ const stackFields = (item: PantryItemSeed) => {
     isLowStock: item.isLowStock ?? false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
+    stillGoodStepDays: item.stillGoodStepDays ?? null,
+    stillGoodKind: item.stillGoodKind ?? null,
     ...itemFields(item),
     storageLocation: item.storageLocation
       ? {
