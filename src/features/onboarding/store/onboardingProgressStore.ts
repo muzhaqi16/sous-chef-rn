@@ -139,6 +139,25 @@ registerSessionScopedStore('onboardingSetup', () =>
   useOnboardingSetupStore.setState({ setup: { kind: 'reading' } }),
 );
 
+/** How this launch's setup stands, as it changes. */
+export const useOnboardingSetupStatus = () =>
+  useOnboardingSetupStore(state => state.setup);
+
+/** Records how this launch's setup stands. */
+export const useSetOnboardingSetupStatus = () =>
+  useOnboardingSetupStore(state => state.setSetupStatus);
+
+/** How this launch's setup stands, read when called. */
+export const onboardingSetupStatus = (): OnboardingSetupStatus =>
+  useOnboardingSetupStore.getState().setup;
+
+/** Records how this launch's setup stands, from outside React. */
+export const recordOnboardingSetupStatus = (
+  setup: OnboardingSetupStatus,
+): void => {
+  useOnboardingSetupStore.getState().setSetupStatus(setup);
+};
+
 /** The steps' writers. `useShallow`: the selector returns a fresh object. */
 export const useRecordOnboardingProgress = () =>
   useOnboardingProgressStore(
@@ -150,6 +169,21 @@ export const useRecordOnboardingProgress = () =>
       recordReachedStep: state.recordReachedStep,
     })),
   );
+
+/** What the steps recorded in this onboarding, for its summary. */
+export const useOnboardingAnswers = () =>
+  useOnboardingProgressStore(
+    useShallow(state => ({
+      cooksFor: state.cooksFor,
+      dietarySaved: state.dietarySaved,
+      receiptItems: state.receiptItems,
+      stapleItems: state.stapleItems,
+    })),
+  );
+
+/** How many items the receipt step added. */
+export const useOnboardingReceiptItems = () =>
+  useOnboardingProgressStore(state => state.receiptItems);
 
 /**
  * Resolves once the device copy has loaded. A write before then is saved over

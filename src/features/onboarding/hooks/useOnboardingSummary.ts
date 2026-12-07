@@ -1,10 +1,9 @@
-import { useShallow } from 'zustand/react/shallow';
 import {
   useSelectedHomeId,
   useSelectedPantryId,
   useSelectedShoppingListId,
 } from '#store/useAppStore';
-import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
+import { useOnboardingAnswers } from '#features/onboarding/store/onboardingProgressStore';
 
 /** What the "All set!" screen may say the user set up. */
 export interface OnboardingSummary {
@@ -28,14 +27,7 @@ export function useOnboardingSummary(): OnboardingSummary {
   const homeId = useSelectedHomeId();
   const pantryId = useSelectedPantryId();
   const shoppingListId = useSelectedShoppingListId();
-  const progress = useOnboardingProgressStore(
-    useShallow(state => ({
-      cooksFor: state.cooksFor,
-      dietarySaved: state.dietarySaved,
-      receiptItems: state.receiptItems,
-      stapleItems: state.stapleItems,
-    })),
-  );
+  const progress = useOnboardingAnswers();
   return {
     homeAndPantry: !!homeId && !!pantryId,
     shoppingList: !!shoppingListId,

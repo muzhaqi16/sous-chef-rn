@@ -20,8 +20,8 @@ import {
 } from '#features/onboarding/hooks/useOnboardingSetup';
 import { useStaplesSelection } from '#features/onboarding/hooks/useStaplesSelection';
 import {
-  useOnboardingProgressStore,
-  useOnboardingSetupStore,
+  useOnboardingReceiptItems,
+  useOnboardingSetupStatus,
   type OnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -63,7 +63,7 @@ const SetupPending = ({
   onNext: () => void;
 }) => {
   const { t } = useTranslation();
-  const setupStatus = useOnboardingSetupStore(state => state.setup);
+  const setupStatus = useOnboardingSetupStatus();
   const setup = useOnboardingSetup();
   const { refetch: refetchInvites } = useOnboardingInvites();
 
@@ -108,7 +108,7 @@ const KitchenChoices = ({
 }) => {
   const { t } = useTranslation();
   const offline = useIsApiUnavailable();
-  const receiptItems = useOnboardingProgressStore(state => state.receiptItems);
+  const receiptItems = useOnboardingReceiptItems();
   const staples = useStaplesSelection();
   const canScan = appConfig.features.receipts !== false;
   const added = receiptItems > 0;

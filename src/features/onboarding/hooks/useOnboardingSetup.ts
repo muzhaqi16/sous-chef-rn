@@ -16,11 +16,13 @@ import {
 } from '#features/pantry/hooks/useCreatePantry';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
-import { useOnboardingSetupStore } from '#features/onboarding/store/onboardingProgressStore';
+import { recordOnboardingSetupStatus } from '#features/onboarding/store/onboardingProgressStore';
 import {
-  useAppStore,
   useHasUnverifiedEmail,
+  useSetSelectedHomeId,
   useSetSelectedPantryId,
+  useSetSelectedShoppingListId,
+  useSetUserPreference,
   useUser,
 } from '#store/useAppStore';
 
@@ -141,10 +143,9 @@ export function startOnboardingSetup(
   run: ReturnType<typeof useOnboardingSetup>['run'],
   createMissingHome: boolean,
 ): void {
-  const { setSetupStatus } = useOnboardingSetupStore.getState();
-  setSetupStatus({ kind: 'running', createMissingHome });
+  recordOnboardingSetupStatus({ kind: 'running', createMissingHome });
   void run({ createMissingHome }).then(outcome => {
-    setSetupStatus(
+    recordOnboardingSetupStatus(
       outcome.status === 'done'
         ? { kind: 'done' }
         : { kind: 'failed', message: outcome.message, createMissingHome },
@@ -178,12 +179,10 @@ export function useOnboardingSetup() {
   const { createShoppingList } = useCreateShoppingList(
     t('errors.createShoppingListFailed'),
   );
-  const setUserPreference = useAppStore(state => state.setUserPreference);
-  const setSelectedHomeId = useAppStore(state => state.setSelectedHomeId);
+  const setUserPreference = useSetUserPreference();
+  const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedPantryId = useSetSelectedPantryId();
-  const setSelectedShoppingListId = useAppStore(
-    state => state.setSelectedShoppingListId,
-  );
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   const home = homesHeld?.[0];
   const homesState = useDataState({
