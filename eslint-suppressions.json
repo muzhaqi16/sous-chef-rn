@@ -2094,11 +2094,6 @@
       "count": 3
     }
   },
-  "src/features/shoppingList/hooks/useAnswerListInvite.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useListSettings.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -2218,11 +2213,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 5
-    }
-  },
-  "src/features/shoppingList/screens/useInviteByToken.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/shoppingList/screens/useShoppingListItemDetail.ts": {

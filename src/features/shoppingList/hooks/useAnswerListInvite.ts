@@ -12,11 +12,8 @@ import {
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
-import {
-  ErrorCode,
-  type AcceptShoppingListInviteInput,
-  type DeclineShoppingListInviteInput,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type { InviteReference } from '#features/shoppingList/domain/invite';
 import {
   AcceptShoppingListInviteDocument,
   DeclineShoppingListInviteDocument,
@@ -98,7 +95,7 @@ export function useAnswerListInvite() {
   });
 
   const options = (
-    reference: AcceptShoppingListInviteInput,
+    reference: InviteReference,
     document: DocumentNode,
     fallback: string,
   ): SettleOptions => {
@@ -122,7 +119,7 @@ export function useAnswerListInvite() {
   };
 
   const acceptListInvite = async (
-    reference: AcceptShoppingListInviteInput,
+    reference: InviteReference,
   ): Promise<ListInviteAnswer> => {
     const settled = await settleMutation(
       () => accept({ variables: { input: reference } }),
@@ -139,7 +136,7 @@ export function useAnswerListInvite() {
   };
 
   const declineListInvite = async (
-    reference: DeclineShoppingListInviteInput,
+    reference: InviteReference,
   ): Promise<ListInviteAnswer> => {
     const settled = await settleMutation(
       () => decline({ variables: { input: reference } }),

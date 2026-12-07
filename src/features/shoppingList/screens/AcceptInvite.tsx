@@ -39,8 +39,7 @@ export const AcceptInvite: React.FC = () => {
     inviteState,
     retry,
     inviteRole,
-    shoppingListInviteDisplay,
-    homeInviteDisplay,
+    inviteDisplay,
     accept,
     decline,
   } = useInviteByToken(token);
@@ -75,27 +74,18 @@ export const AcceptInvite: React.FC = () => {
   };
 
   const isHome = invitationType === 'home';
-  const invite = isHome
-    ? {
-        inviterName: homeInviteDisplay?.inviterName,
-        inviter: homeInviteDisplay?.inviter,
-      }
-    : {
-        inviterName: shoppingListInviteDisplay?.inviterName,
-        inviter: shoppingListInviteDisplay?.invitedBy,
-      };
   // An invite names its inviter itself: the invitee shares nothing with them
   // yet, so `User.displayName` gives only a name the inviter chose.
-  const inviterName =
-    firstNonBlank(invite.inviterName, personName(invite.inviter)) ??
-    t('labels.someone');
+  const inviterLabel = firstNonBlank(
+    inviteDisplay?.inviterName,
+    personName(inviteDisplay?.inviter),
+  );
+  const inviterName = inviterLabel ?? t('labels.someone');
 
-  const entityName = isHome
-    ? homeInviteDisplay?.home.name ?? t('labels.home')
-    : shoppingListInviteDisplay?.shoppingList.name ?? t('labels.shoppingList');
-  const description = isHome
-    ? null
-    : shoppingListInviteDisplay?.shoppingList.description;
+  const entityName =
+    inviteDisplay?.name ??
+    (isHome ? t('labels.home') : t('labels.shoppingList'));
+  const description = inviteDisplay?.description;
 
   return (
     <Screen
