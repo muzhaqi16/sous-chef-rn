@@ -4,7 +4,11 @@ import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  aFeedPage,
   answerReach,
+  answerScope,
+  listensForPokes,
+  reachChangedElsewhere,
   reachRead,
   reachReads,
   snapshotReads,
@@ -33,6 +37,8 @@ import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.g
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
+import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
+import { useRecommendedRecipeReading } from '#features/recipes/offline/recommendedRecipeData';
 import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
@@ -40,6 +46,7 @@ import {
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
 import { useShoppingListState } from '#store/useAppStore';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -451,6 +458,24 @@ describe("on the app's links", () => {
   });
 });
 
+describe('a partial answer', () => {
+  it('states an error beside the data, so a field it nulled reads as failed', async () => {
+    const server = new EdgeServer().answers(
+      RecommendedRecipeDocument,
+      { recipe: null },
+      { errors: [{ message: 'Internal error', path: ['recipe'] }] },
+    );
+    const { result } = renderHookOnDevice(
+      () => useRecommendedRecipeReading('r-1'),
+      { link: server.link },
+    );
+
+    await server.answered(RecommendedRecipeDocument);
+
+    expect(result.current).toEqual({ recipe: undefined, gone: false });
+  });
+});
+
 describe("the device's feed", () => {
   const signedIn = anAccount({ id: 'user-1' });
   const lakeHouse = aHome({ id: 'h1', name: 'Lake house' });
@@ -516,22 +541,101 @@ describe("the device's feed", () => {
     expect(names(result)).toEqual(['Lake house']);
   });
 
+  it('ends the wait on the reach once the pull its pass owes is answered', async () => {
+    const server = new EdgeServer()
+      .answers(HomeReplicaChangesDocument, {
+        syncChanges: [aFeedPage('h1', { cursor: 'c2' })],
+      })
+      .holds(HomeReplicaChangesDocument);
+    answerReach(server, [{ kind: SyncScopeKind.Home, id: 'h1', cursor: 'c2' }]);
+    renderHookOnDevice(useHomes, {
+      seed: [signedIn, lakeHouse],
+      link: server.link,
+      feed: true,
+    });
+    await server.receives(HomeReplicaChangesDocument);
+
+    const reading = reachRead(server);
+
+    await server.release(HomeReplicaChangesDocument);
+
+    await expect(reading).resolves.toBeUndefined();
+  });
+
+  it('reads the reach again once another device changes it', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(useHomes, {
+      seed: [signedIn, lakeHouse, flat],
+      link: server.link,
+      feed: true,
+    });
+    await reachRead(server);
+    answerReach(server, [{ kind: SyncScopeKind.Home, id: 'h1' }]);
+
+    await reachChangedElsewhere(server);
+    await reachRead(server, 2);
+
+    expect(names(result)).toEqual(['Lake house']);
+  });
+
+  it('reads in full a scope the server holds and the device does not', async () => {
+    const server = new EdgeServer();
+    answerScope(server, flat);
+    const { result } = renderHookOnDevice(useHomes, {
+      seed: [signedIn, lakeHouse],
+      link: server.link,
+      feed: true,
+    });
+
+    await reachRead(server);
+
+    expect(names(result)).toEqual(['Flat', 'Lake house']);
+    expect(snapshotReads(server)).toHaveLength(1);
+  });
+
+  it("opens its live channel over the server's socket with the session's token", async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(useIsLiveChannelOpen, {
+      seed: [signedIn],
+      link: server.link,
+      feed: true,
+    });
+
+    await listensForPokes(server);
+
+    const { accessToken } = useStore.getState();
+    expect(result.current).toBe(true);
+    expect(server.sockets()).toEqual([
+      {
+        params: expect.objectContaining({
+          authorization: `Bearer ${accessToken}`,
+        }),
+        token: accessToken,
+        open: true,
+      },
+    ]);
+
+    await server.closesSockets();
+
+    expect(result.current).toBe(false);
+    expect(server.sockets()).toEqual([
+      expect.objectContaining({ open: false }),
+    ]);
+  });
+
   describe('once its test has ended', () => {
     // Its home moved, and the pull for it is never answered.
     const stuck = new EdgeServer();
     answerReach(stuck, [{ kind: SyncScopeKind.Home, id: 'h1', cursor: 'c2' }]);
 
-    it('leaves a pull in flight, which a wait for the read of the reach outlasts', async () => {
+    it('leaves a pull in flight', async () => {
       renderHookOnDevice(useHomes, {
         seed: [signedIn, lakeHouse],
         link: stuck.link,
         feed: true,
       });
 
-      await expect(reachRead(stuck)).rejects.toThrow(
-        "the feed's pass did not end",
-      );
-      expect(stuck.requestsFor(HomeReplicaChangesDocument)).toHaveLength(1);
+      await stuck.receives(HomeReplicaChangesDocument);
     });
 
     it('runs nothing of it, and the next feed reads the reach afresh', async () => {

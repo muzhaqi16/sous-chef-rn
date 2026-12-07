@@ -4,9 +4,10 @@ import {
   type TypedDocumentNode,
 } from '@apollo/client';
 import type { Unmasked } from '@apollo/client/masking';
-import type { DocumentNode, GraphQLFormattedError } from 'graphql';
+import { parse, type DocumentNode, type GraphQLFormattedError } from 'graphql';
 import { Observable } from 'rxjs';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { isRecord } from '#utils/isRecord';
 import { operationCounts } from '../operationCounts';
 import { completeAnswer, type DeepPartial } from '../schemaCompletion';
 
@@ -76,6 +77,128 @@ export type AnswerOf<TDocument> = TDocument extends TypedDocumentNode<
 // Each server by its link, for a renderer handed only the link.
 const serving = new WeakMap<ApolloLink, EdgeServer>();
 
+/** What a partial answer sends beside its data. */
+export interface AnswerOptions {
+  /**
+   * Errors beside the data, as a resolver that failed while the rest of the
+   * answer stood (`path` names its field): for every request, or by its
+   * variables (none for an empty list).
+   */
+  errors?:
+    | readonly GraphQLFormattedError[]
+    | ((variables: OperationVariables) => readonly GraphQLFormattedError[]);
+}
+
+interface Answer extends AnswerOptions {
+  data: (variables: OperationVariables) => unknown;
+}
+
+/** What the server sends a request: an answer, or a transport failure. */
+interface Reply {
+  next(result: {
+    data: Record<string, unknown> | null;
+    errors?: readonly GraphQLFormattedError[];
+  }): void;
+  fail(error: Error): void;
+  complete(): void;
+}
+
+/** A message of graphql-ws's protocol, as either end sends it. */
+interface SocketMessage {
+  type: string;
+  id?: string;
+  payload?: unknown;
+}
+
+const isSocketMessage = (value: unknown): value is SocketMessage =>
+  isRecord(value) && typeof value.type === 'string';
+
+/** The server's end of the sockets the device dials. */
+interface SocketServer {
+  dialled(socket: EdgeSocket): void;
+  hears(socket: EdgeSocket, message: SocketMessage): void;
+}
+
+/**
+ * A WebSocket to an `EdgeServer`, as graphql-ws dials it: it opens, carries
+ * each message a microtask later as a network would, and closes from either
+ * end. The device holds `subscribed` on it, by id, each with its document.
+ */
+class EdgeSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState: number = EdgeSocket.CONNECTING;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose:
+    | ((event: { code: number; reason: string; wasClean: boolean }) => void)
+    | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+
+  /** What the device sent as the connection opened (`connection_init`). */
+  params: Record<string, unknown> = {};
+  acknowledged = false;
+  readonly subscribed = new Map<
+    string,
+    { request: Received; query: DocumentNode }
+  >();
+
+  constructor(private readonly server: SocketServer) {
+    server.dialled(this);
+    queueMicrotask(() => {
+      if (this.readyState !== EdgeSocket.CONNECTING) return;
+      this.readyState = EdgeSocket.OPEN;
+      this.onopen?.();
+    });
+  }
+
+  send(data: string): void {
+    const message: unknown = JSON.parse(data);
+    if (isSocketMessage(message)) this.server.hears(this, message);
+  }
+
+  close(code = 1000, reason = ''): void {
+    if (this.readyState === EdgeSocket.CLOSED) return;
+    this.readyState = EdgeSocket.CLOSED;
+    this.subscribed.clear();
+    queueMicrotask(() => {
+      this.onclose?.({ code, reason, wasClean: true });
+    });
+  }
+
+  /** Sends `message` to the device. */
+  deliver(message: SocketMessage): void {
+    queueMicrotask(() => {
+      if (this.readyState !== EdgeSocket.OPEN) return;
+      this.onmessage?.({ data: JSON.stringify(message) });
+    });
+  }
+}
+
+/** A socket the device dialled, as the server saw it. */
+export interface SocketSeen {
+  /** What the device sent as the connection opened (`connection_init`). */
+  params: Record<string, unknown>;
+  /** The access token it presented (`authorization: Bearer …`), or null. */
+  token: string | null;
+  /** Acknowledged, and not closed since. */
+  open: boolean;
+}
+
+const tokenOf = ({ authorization }: Record<string, unknown>): string | null =>
+  typeof authorization === 'string' && authorization.startsWith('Bearer ')
+    ? authorization.slice('Bearer '.length)
+    : null;
+
+const errorsOf = (
+  { errors }: AnswerOptions,
+  variables: OperationVariables,
+): readonly GraphQLFormattedError[] =>
+  (typeof errors === 'function' ? errors(variables) : errors) ?? [];
+
 /**
  * An answer built from the request's variables. Conditional, so the document
  * resolves it before the callback is checked and its `__typename`s stay
@@ -95,6 +218,11 @@ type AnswerFrom<TData> = TData extends unknown
  * one without stands. A held or refused request is still `received`, and a
  * refusal counts as its answer for `answered`. Its waits are plain promises;
  * `renderOnDevice`'s server runs them inside `act`.
+ *
+ * Subscriptions reach it over a socket the device dials with its `WebSocket`
+ * (`deviceClient` passes it as the app's `webSocketImpl`): each is answered as
+ * a request is, and a test pushes events to it (`pushes`), reads the sockets
+ * the device opened (`sockets`) and closes them (`closesSockets`).
  */
 export class EdgeServer {
   readonly received: Received[] = [];
@@ -104,15 +232,14 @@ export class EdgeServer {
 
   private readonly log = operationCounts();
 
-  private readonly stated = new Map<
-    string,
-    (variables: OperationVariables) => unknown
-  >();
+  private readonly stated = new Map<string, Answer>();
 
-  private readonly unstated = new Map<
-    string,
-    (variables: OperationVariables) => unknown
-  >();
+  private readonly matched: Array<{
+    matches: (request: Received) => boolean;
+    answer: Answer;
+  }> = [];
+
+  private readonly unstated = new Map<string, Answer>();
 
   private readonly refusals = new Map<
     string,
@@ -123,43 +250,43 @@ export class EdgeServer {
 
   private readonly waiting: Array<{ name: string; send: () => void }> = [];
 
+  private readonly dialled: EdgeSocket[] = [];
+
+  private readonly socketEnd: SocketServer = {
+    dialled: socket => {
+      this.dialled.push(socket);
+    },
+    hears: (socket, message) => {
+      this.hears(socket, message);
+    },
+  };
+
+  /** The WebSocket the device dials this server with (`webSocketImpl`). */
+  readonly WebSocket = socketTo(this.socketEnd);
+
   readonly link = ApolloLink.from([
     this.log.link,
     new ApolloLink(
       operation =>
         new Observable(observer => {
-          const name = operation.operationName ?? '';
-          const request = { operation: name, variables: operation.variables };
-          this.received.push(request);
-          const send = () => {
-            const refusal = take(this.refusals.get(name), operation.variables);
-            if (refusal instanceof Error) {
-              this.failed.push(request);
-              observer.error(refusal);
-              return;
-            }
-            if (refusal) {
-              this.failed.push(request);
-              observer.next({ data: null, errors: refusal });
-              observer.complete();
-              return;
-            }
-            const answer = this.stated.get(name) ?? this.unstated.get(name);
-            if (!answer) return;
-            observer.next({
-              data: completeAnswer(
-                operation.query,
-                operation.variables,
-                answer(operation.variables),
-              ),
-            });
-            observer.complete();
-          };
-          if (take(this.holding.get(name), operation.variables)) {
-            this.waiting.push({ name, send });
-          } else {
-            send();
-          }
+          this.serve(
+            {
+              operation: operation.operationName ?? '',
+              variables: operation.variables,
+            },
+            operation.query,
+            {
+              next: result => {
+                observer.next(result);
+              },
+              fail: error => {
+                observer.error(error);
+              },
+              complete: () => {
+                observer.complete();
+              },
+            },
+          );
         }),
     ),
   ]);
@@ -180,8 +307,12 @@ export class EdgeServer {
   answers<TData, TVariables extends OperationVariables>(
     document: TypedDocumentNode<TData, TVariables>,
     data: DeepPartial<Unmasked<TData>>,
+    options: AnswerOptions = {},
   ): this {
-    this.stated.set(operationNameOf(document), () => data);
+    this.stated.set(operationNameOf(document), {
+      ...options,
+      data: () => data,
+    });
     return this;
   }
 
@@ -192,8 +323,22 @@ export class EdgeServer {
   answersFrom<TData, TVariables extends OperationVariables>(
     document: TypedDocumentNode<TData, TVariables>,
     answer: AnswerFrom<TData>,
+    options: AnswerOptions = {},
   ): this {
-    this.stated.set(operationNameOf(document), answer);
+    this.stated.set(operationNameOf(document), { ...options, data: answer });
+    return this;
+  }
+
+  /**
+   * Answers each request `matches` accepts that no answer stated for its
+   * document covers, completed from the SDL by the request's own document:
+   * for a fake that answers a family of documents (a scope read in full).
+   */
+  answersMatching(
+    matches: (request: Received) => boolean,
+    answer: (variables: OperationVariables) => unknown,
+  ): this {
+    this.matched.push({ matches, answer: { data: answer } });
     return this;
   }
 
@@ -205,7 +350,7 @@ export class EdgeServer {
     document: TypedDocumentNode<TData, TVariables>,
     answer: AnswerFrom<TData>,
   ): this {
-    this.unstated.set(operationNameOf(document), answer);
+    this.unstated.set(operationNameOf(document), { data: answer });
     return this;
   }
 
@@ -297,6 +442,56 @@ export class EdgeServer {
     });
   }
 
+  /**
+   * Sends `data` to each subscription to `document` the device holds, as the
+   * server publishing an event; completed from the SDL by the subscription's
+   * own document and variables.
+   */
+  pushes<TData, TVariables extends OperationVariables>(
+    document: TypedDocumentNode<TData, TVariables>,
+    data: DeepPartial<Unmasked<TData>>,
+  ): Promise<void> {
+    const name = operationNameOf(document);
+    const held = this.dialled.flatMap(socket =>
+      [...socket.subscribed]
+        .filter(([, { request }]) => request.operation === name)
+        .map(([id, subscription]) => ({ socket, id, ...subscription })),
+    );
+    if (held.length === 0) {
+      return Promise.reject(new Error(`The device holds no ${name}`));
+    }
+    return this.within(async () => {
+      for (const { socket, id, request, query } of held) {
+        socket.deliver({
+          id,
+          type: 'next',
+          payload: { data: completeAnswer(query, request.variables, data) },
+        });
+      }
+      await Promise.resolve();
+    });
+  }
+
+  /** Each socket the device dialled, oldest first. */
+  sockets(): SocketSeen[] {
+    return this.dialled.map(socket => ({
+      params: socket.params,
+      token: tokenOf(socket.params),
+      open: socket.acknowledged && socket.readyState === EdgeSocket.OPEN,
+    }));
+  }
+
+  /**
+   * Closes each open socket from the server's end, normally: the device's
+   * live channel closes, and it dials again once its backoff allows.
+   */
+  closesSockets(): Promise<void> {
+    return this.within(async () => {
+      for (const socket of this.dialled) socket.close(1000, 'Normal Closure');
+      await Promise.resolve();
+    });
+  }
+
   /** The variables of each request for `document`, oldest first. */
   requestsFor(document: DocumentNode): Record<string, unknown>[] {
     const name = operationNameOf(document);
@@ -304,4 +499,100 @@ export class EdgeServer {
       .filter(request => request.operation === name)
       .map(request => request.variables);
   }
+
+  /** Answers, refuses or holds `request`, as the rules for it say. */
+  private serve(request: Received, query: DocumentNode, reply: Reply): void {
+    const { operation: name, variables } = request;
+    this.received.push(request);
+    const send = () => {
+      const refusal = take(this.refusals.get(name), variables);
+      if (refusal instanceof Error) {
+        this.failed.push(request);
+        reply.fail(refusal);
+        return;
+      }
+      if (refusal) {
+        this.failed.push(request);
+        reply.next({ data: null, errors: refusal });
+        reply.complete();
+        return;
+      }
+      const answer =
+        this.stated.get(name) ??
+        this.matched.find(({ matches }) => matches(request))?.answer ??
+        this.unstated.get(name);
+      if (!answer) return;
+      const errors = errorsOf(answer, variables);
+      reply.next({
+        data: completeAnswer(query, variables, answer.data(variables)),
+        ...(errors.length > 0 && { errors }),
+      });
+      reply.complete();
+    };
+    if (take(this.holding.get(name), variables)) {
+      this.waiting.push({ name, send });
+    } else {
+      send();
+    }
+  }
+
+  /** What the device sends on a socket: graphql-ws's side of the protocol. */
+  private hears(socket: EdgeSocket, { type, id, payload }: SocketMessage) {
+    if (type === 'connection_init') {
+      socket.params = isRecord(payload) ? payload : {};
+      socket.acknowledged = true;
+      socket.deliver({ type: 'connection_ack' });
+    } else if (type === 'ping') {
+      socket.deliver({ type: 'pong' });
+    } else if (type === 'complete' && id !== undefined) {
+      socket.subscribed.delete(id);
+    } else if (type === 'subscribe' && id !== undefined && isRecord(payload)) {
+      this.subscribe(socket, id, payload);
+    }
+  }
+
+  private subscribe(
+    socket: EdgeSocket,
+    id: string,
+    { operationName, query, variables }: Record<string, unknown>,
+  ): void {
+    if (typeof query !== 'string') return;
+    const request = {
+      operation: typeof operationName === 'string' ? operationName : '',
+      variables: isRecord(variables) ? variables : {},
+    };
+    const document = parse(query);
+    socket.subscribed.set(id, { request, query: document });
+    this.log.note('requested', request.operation);
+    const ended = () => {
+      socket.subscribed.delete(id);
+      this.log.note('answered', request.operation);
+    };
+    this.serve(request, document, {
+      next: result => {
+        socket.deliver({ id, type: 'next', payload: result });
+      },
+      fail: error => {
+        ended();
+        socket.deliver({
+          id,
+          type: 'error',
+          payload: [{ message: error.message }],
+        });
+      },
+      complete: () => {
+        ended();
+        socket.deliver({ id, type: 'complete' });
+      },
+    });
+  }
+}
+
+/** `EdgeSocket` as graphql-ws constructs it, dialling `server`. */
+function socketTo(server: SocketServer) {
+  return class extends EdgeSocket {
+    constructor() {
+      super(server);
+    }
+  };
 }

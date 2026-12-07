@@ -2,11 +2,13 @@
  * The app's own client over a fake API: its whole link chain (offline read,
  * answer ordering, held field, queue, auth, error, retry) in front of an
  * `EdgeServer`'s link, registered as the app's client, its replica holding the
- * seeds. It loads in node with nothing React Native installed, and after each
- * test it undoes what it started.
+ * seeds. Its subscriptions ride the app's socket link, dialling the server's
+ * `WebSocket`. It loads in node with nothing React Native installed, and after
+ * each test it undoes what it started.
  */
 import { ApolloLink, type ApolloClient } from '@apollo/client';
 import { Kind, OperationTypeNode } from 'graphql';
+import * as graphqlWs from 'graphql-ws';
 import { Observable } from 'rxjs';
 import { useStore } from '#store';
 import { attachReplicaForSeeds } from '../listRowSeed';
@@ -44,6 +46,9 @@ const app = () => ({
   ...jest.requireActual<typeof import('#apollo/links/apiReachabilityBreaker')>(
     '#apollo/links/apiReachabilityBreaker',
   ),
+  ...jest.requireActual<typeof import('#apollo/links/wsLink')>(
+    '#apollo/links/wsLink',
+  ),
   ...jest.requireActual<
     typeof import('#apollo/offline/ApolloCachePersistence')
   >('#apollo/offline/ApolloCachePersistence'),
@@ -74,6 +79,37 @@ type DeviceState = Pick<
 
 let built: ApolloClient[] = [];
 let disconnects: Array<() => void> = [];
+/** Whether a test's client dials the server's socket, set back after it. */
+let socketSet = false;
+/** What the app's project mocks graphql-ws's client with, put back after. */
+let wsClientMock:
+  | { implementation: typeof graphqlWs.createClient | undefined }
+  | undefined;
+
+/**
+ * The app's Jest project mocks graphql-ws (`__mocks__/graphql-ws.js`), so no
+ * test dials by accident; a device client dials its server with the library.
+ */
+function dialWithGraphqlWs(): void {
+  const { createClient } = graphqlWs;
+  if (!jest.isMockFunction(createClient) || wsClientMock) return;
+  wsClientMock = { implementation: createClient.getMockImplementation() };
+  createClient.mockImplementation(
+    jest.requireActual<typeof graphqlWs>('graphql-ws').createClient,
+  );
+}
+
+function stopDialling(): void {
+  const { createClient } = graphqlWs;
+  if (!jest.isMockFunction(createClient) || !wsClientMock) return;
+  if (wsClientMock.implementation) {
+    createClient.mockImplementation(wsClientMock.implementation);
+  } else {
+    createClient.mockReset();
+  }
+  wsClientMock = undefined;
+}
+
 /** The reads sent and not yet answered, each with what ends it. */
 const unanswered = new Set<() => void>();
 let fetchBefore: typeof globalThis.fetch | undefined;
@@ -101,12 +137,17 @@ function answerHealth(healthUrl: string): void {
   };
 }
 
-const isWrite = (operation: ApolloLink.Operation): boolean =>
-  operation.query.definitions.some(
-    definition =>
-      definition.kind === Kind.OPERATION_DEFINITION &&
-      definition.operation === OperationTypeNode.MUTATION,
-  );
+const isOperation =
+  (type: OperationTypeNode) =>
+  (operation: ApolloLink.Operation): boolean =>
+    operation.query.definitions.some(
+      definition =>
+        definition.kind === Kind.OPERATION_DEFINITION &&
+        definition.operation === type,
+    );
+
+const isWrite = isOperation(OperationTypeNode.MUTATION);
+const isSubscription = isOperation(OperationTypeNode.SUBSCRIPTION);
 
 /**
  * `link`, where a read still unanswered as its test ends fails then, as the
@@ -163,11 +204,24 @@ export function deviceClient({
     getHealthUrl,
     queueManager,
     registerQueueFailureHandler,
+    setWebSocketTransport,
+    wsLink,
   } = app();
   seedDevice(...seed);
   answerHealth(getHealthUrl());
+  const edge = EdgeServer.serving(server.link);
+  const requests = endingWithTheTest(server.link);
+  if (edge) {
+    dialWithGraphqlWs();
+    // The host's seam (`webSocket`), set on the module the transport rides.
+    // No keep-alive ping: a test's socket stays open on its own.
+    setWebSocketTransport({ webSocketImpl: edge.WebSocket, keepAliveMs: 0 });
+    socketSet = true;
+  }
   const client = createApolloClient({
-    transport: endingWithTheTest(server.link),
+    transport: edge
+      ? ApolloLink.split(isSubscription, wsLink, requests)
+      : requests,
   });
   // The client restores the replica into the first cache a process builds;
   // each test's device is a launch of its own.
@@ -208,14 +262,25 @@ afterEach(async () => {
     clearApolloClient,
     clearApolloResetBridge,
     clearTokenRefreshBridge,
+    disposeWebSocket,
+    enableAutoReconnect,
     feedEngine,
     queueManager,
     queueStore,
+    setWebSocketTransport,
   } = app();
   for (const disconnect of disconnects) disconnect();
   disconnects = [];
   for (const client of ended) client.refetchEventManager?.disconnect();
   for (const end of [...unanswered]) end();
+  if (socketSet) {
+    // As a session end drops it, then the transport a launch dials with.
+    disposeWebSocket();
+    stopDialling();
+    setWebSocketTransport({ webSocketImpl: globalThis.WebSocket });
+    enableAutoReconnect();
+    socketSet = false;
+  }
   await feedEngine.whenSettled();
   useStore.setState({
     accessToken: atStart.accessToken,

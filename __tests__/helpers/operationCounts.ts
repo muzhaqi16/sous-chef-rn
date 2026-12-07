@@ -78,5 +78,7 @@ export function operationCounts() {
     /** How many times the operation has been sent so far. */
     sent: (document: DocumentNode) =>
       counts.get(`requested:${operationNameOf(document)}`) ?? 0,
+    /** Counts what reached the server past `link` (over a socket). */
+    note: count,
   };
 }

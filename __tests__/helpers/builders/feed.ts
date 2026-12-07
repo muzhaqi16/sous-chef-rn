@@ -2,13 +2,27 @@
  * What the feed answers, in the shapes its documents take, for a fake server
  * to answer with: what the account reaches (`aFeedScopes`, or `answerReach`
  * on a server), one scope's page of changes (`aFeedPage`) and a scope read
- * whole (`aFeedSnapshot`); and the wait for a read of the reach (`reachRead`).
+ * whole (`aFeedSnapshot`, or `answerScope` from a seed); a poke from another
+ * device (`reachChangedElsewhere`); and the wait for a read of the reach
+ * (`reachRead`).
  */
-import { FeedScopesDocument } from '#apollo/feed/feed.generated';
-import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import type { ApolloClient, OperationVariables } from '@apollo/client';
+import {
+  FeedPokesDocument,
+  FeedScopesDocument,
+} from '#apollo/feed/feed.generated';
+import {
+  SyncPageStatus,
+  SyncPokeKind,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import type { RowTable } from '#replica/rowTables';
+import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { withDeadline } from '../cacheWaits';
-import { HELD_CURSOR, keptPositions } from '../listRowSeed';
+import { HELD_CURSOR, keptPositions, type KeptPosition } from '../listRowSeed';
 import type { AnswerOf, EdgeServer, Received } from './edgeServer';
+import type { Seed } from './seed';
 
 /** A scope the account reaches. */
 export interface ReachedScopeSeed {
@@ -56,16 +70,26 @@ export const snapshotReads = (server: EdgeServer): Received[] =>
 
 const SCOPE_KINDS: readonly SyncScopeKind[] = Object.values(SyncScopeKind);
 
+/** The scopes each server holds that the device may not (`answerScope`). */
+const heldByServer = new WeakMap<
+  EdgeServer,
+  Array<KeptPosition & { rows: unknown[] }>
+>();
+
 /**
  * Until a test states the reach, the server answers each read of it with the
  * scopes of the kinds asked that the device holds as it asks, each at the
- * position it holds: none left, nothing moved.
+ * position it holds (none left, nothing moved), and those it answers in full.
  */
 export const answerHeldReach = (server: EdgeServer): void => {
   server.answersUnstated(FeedScopesDocument, variables => {
     const asked: unknown = variables.kinds;
+    const held = keptPositions();
+    const elsewhere = (heldByServer.get(server) ?? []).filter(
+      scope => !held.some(({ id }) => id === scope.id),
+    );
     return aFeedScopes(
-      keptPositions().flatMap(({ id, kind, cursor }) => {
+      [...held, ...elsewhere].flatMap(({ id, kind, cursor }) => {
         const known = SCOPE_KINDS.find(scopeKind => scopeKind === kind);
         return known && Array.isArray(asked) && asked.includes(known)
           ? [{ kind: known, id, cursor }]
@@ -74,6 +98,197 @@ export const answerHeldReach = (server: EdgeServer): void => {
     );
   });
 };
+
+/**
+ * What the change feed's hook subscribes to, for a test that renders nothing;
+ * returns the unsubscribe.
+ */
+export function subscribeToPokes(client: ApolloClient): () => void {
+  const subscription = client
+    .subscribe({
+      query: FeedPokesDocument,
+      variables: { kinds: [...SCOPE_KINDS] },
+    })
+    .subscribe({ next: () => undefined });
+  return () => {
+    subscription.unsubscribe();
+  };
+}
+
+/** Waits until the device listens for the server's pokes, over its socket. */
+export const listensForPokes = (server: EdgeServer): Promise<void> =>
+  server.receives(FeedPokesDocument);
+
+/**
+ * Another device changed what the account reaches: once the device listens,
+ * the server pokes it over its socket, as the API does.
+ */
+export async function reachChangedElsewhere(server: EdgeServer): Promise<void> {
+  await listensForPokes(server);
+  await server.pushes(FeedPokesDocument, {
+    mySyncPokes: {
+      kind: SyncPokeKind.ReachChanged,
+      scope: null,
+      originDeviceId: null,
+      originOperationId: null,
+      work: null,
+    },
+  });
+}
+
+// Loaded at first use, past any mock a suite makes of them.
+const replicaModules = () => ({
+  ...jest.requireActual<typeof import('#replica/rowStore')>(
+    '#replica/rowStore',
+  ),
+  ...jest.requireActual<typeof import('#replica/rowWrites')>(
+    '#replica/rowWrites',
+  ),
+  ...jest.requireActual<typeof import('#replica/rowTables')>(
+    '#replica/rowTables',
+  ),
+  ...jest.requireActual<typeof import('#replica/heldReplica')>(
+    '#replica/heldReplica',
+  ),
+  ...jest.requireActual<typeof import('#platform/install')>(
+    '#platform/install',
+  ),
+  ...jest.requireActual<typeof import('#apollo/feed/feedRegistry')>(
+    '#apollo/feed/feedRegistry',
+  ),
+  ...jest.requireActual<
+    typeof import('#apollo/pendingWrites/localWriteRegistry')
+  >('#apollo/pendingWrites/localWriteRegistry'),
+});
+
+/** `row` as an answer states it: its columns, each lifted one back in place. */
+function answerRowOf(
+  table: RowTable<unknown, unknown>,
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const answer: Record<string, unknown> = { __typename: table.typename };
+  for (const { name } of table.columns) answer[name] = row[name];
+  for (const { name, path } of table.lifted) {
+    const [root, ...rest] = path;
+    if (root === undefined || answer[root] !== undefined) continue;
+    let nested: unknown = row[name];
+    for (const key of [...rest].reverse()) nested = { [key]: nested };
+    answer[root] = row[name] === null && rest.length > 0 ? null : nested;
+  }
+  return answer;
+}
+
+let scratchStores = 0;
+
+/** The scopes `seed` holds, each with its rows as the feed answers them. */
+function scopesOf(seed: Seed): Array<KeptPosition & { rows: unknown[] }> {
+  const modules = replicaModules();
+  const { RowStore, RowWrites, schemaOf, decodeRow, holdReplica } = modules;
+  const tables = modules.REPLICA_SCOPES.flatMap(scope => scope.tables);
+  scratchStores += 1;
+  const name = `server-scopes-${scratchStores}`;
+  const store = RowStore.open(name, schemaOf(tables));
+  const device = modules.heldReplica();
+  const deviceWrites = modules.heldReplicaWrites();
+  const state = useStore.getState();
+  holdReplica({
+    store,
+    writes: new RowWrites(store, tables, modules.ROW_MUTATORS),
+  });
+  try {
+    seed.land();
+    return store
+      .read('SELECT scope_id, kind, cursor, snapshot_at FROM sync_cursor')
+      .flatMap(({ scope_id: id, kind, cursor }) => {
+        const scope = modules.REPLICA_SCOPES.find(held => held.kind === kind);
+        if (!scope || typeof cursor !== 'string') return [];
+        const rows = scope.tables.flatMap(table =>
+          store.read(`SELECT * FROM ${table.name}`).flatMap(row => {
+            const decoded = decodeRow(table, row);
+            return isRecord(decoded) ? [answerRowOf(table, decoded)] : [];
+          }),
+        );
+        return [
+          { id: String(id), kind: scope.kind, cursor, snapshotAt: 0, rows },
+        ];
+      });
+  } finally {
+    holdReplica(
+      device && deviceWrites ? { store: device, writes: deviceWrites } : null,
+    );
+    useStore.setState(state, true);
+    store.close();
+    modules.requirePlatform('rowDatabase').remove(name);
+  }
+}
+
+const inputOf = (variables: OperationVariables): Record<string, unknown> =>
+  isRecord(variables.input) ? variables.input : {};
+
+/** The scopes a pull asks for, each at the cursor it holds. */
+const pulledScopes = (
+  variables: OperationVariables,
+): Array<{ id: string; cursor: string | null }> => {
+  const { scopes } = inputOf(variables);
+  return Array.isArray(scopes)
+    ? scopes.flatMap((scope: unknown) =>
+        isRecord(scope) && typeof scope.id === 'string'
+          ? [
+              {
+                id: scope.id,
+                cursor: typeof scope.cursor === 'string' ? scope.cursor : null,
+              },
+            ]
+          : [],
+      )
+    : [];
+};
+
+/**
+ * The server answers a pull or a read in full of the scopes it holds: a pull
+ * from another position than the scope's is told to read it whole, a scope
+ * asked beside them has nothing new, and a read in full is the scope's rows.
+ */
+function answerHeldScopes(server: EdgeServer): void {
+  const scope = (id: unknown) =>
+    heldByServer.get(server)?.find(held => held.id === id);
+  server.answersMatching(
+    ({ operation, variables }) =>
+      operation.endsWith('Changes') &&
+      pulledScopes(variables).some(({ id }) => scope(id)),
+    variables => ({
+      syncChanges: pulledScopes(variables).map(({ id, cursor }) => {
+        const held = scope(id);
+        return held && held.cursor !== cursor
+          ? aFeedPage(id, { status: SyncPageStatus.ResyncRequired })
+          : aFeedPage(id, { cursor });
+      }),
+    }),
+  );
+  server.answersMatching(
+    ({ operation, variables }) =>
+      operation.endsWith('Snapshot') &&
+      scope(inputOf(variables).id)?.kind === inputOf(variables).kind,
+    variables => {
+      const held = scope(inputOf(variables).id);
+      return aFeedSnapshot(held?.rows ?? [], { cursor: held?.cursor });
+    },
+  );
+}
+
+/**
+ * The server holds each scope `seed` holds, as a device the seed landed on
+ * would: what the account reaches includes them until a test states it, a
+ * pull of one the device does not hold is told to read it whole, and that
+ * read is answered with its rows. A seed holding two scopes of a kind answers
+ * each with the rows of both. Called before the device renders: the seed
+ * lands in a replica of its own, held in the device's place while it lands.
+ */
+export function answerScope(server: EdgeServer, seed: Seed): void {
+  const held = heldByServer.get(server);
+  if (!held) answerHeldScopes(server);
+  heldByServer.set(server, [...(held ?? []), ...scopesOf(seed)]);
+}
 
 // Loaded at first use, so a suite that never waits on the feed never loads it.
 const feed = () =>

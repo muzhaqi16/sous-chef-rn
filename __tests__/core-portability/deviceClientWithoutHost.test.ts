@@ -1,12 +1,14 @@
 /**
  * The app's own client over an `EdgeServer`, in node with every React Native
- * package unloadable: a read goes through the app's links to the server, and
- * once its test has ended nothing it started is left running.
+ * package unloadable: a read goes through the app's links to the server, a
+ * subscription over the server's socket, and once its test has ended nothing
+ * it started is left running.
  */
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { useStore } from '#store';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import { listensForPokes, subscribeToPokes } from '#/test-utils/builders/feed';
 
 const countByType = (resources: string[]) =>
   resources.reduce<Record<string, number>>((counts, type) => {
@@ -37,6 +39,11 @@ it("reads through the app's links from the server", async () => {
   expect(server.requestsFor(RecipeMissingIngredientsDocument)).toEqual([
     expect.objectContaining({ id: 'r1' }),
   ]);
+
+  // A subscription dials the server's socket, which stays open.
+  subscribeToPokes(client);
+  await listensForPokes(server);
+  expect(server.sockets()).toEqual([expect.objectContaining({ open: true })]);
 
   // The API goes and comes back: a resync waits out its settle window.
   useStore.setState({ apiReachable: false });
