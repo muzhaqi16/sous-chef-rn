@@ -8,7 +8,7 @@ import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
-import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
+import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
 
 /** The stack's latest uses, and how many it has in all. */
 interface RecentUsage {

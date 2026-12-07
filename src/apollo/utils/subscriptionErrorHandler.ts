@@ -1,7 +1,7 @@
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
 import { serializeError } from '#utils/errorSerialization';
-import { getTopLevelGraphQLError } from '#utils/errors/graphqlErrors';
+import { getTopLevelGraphQLError } from '#apollo/utils/graphqlErrors';
 import {
   isArmorRejection,
   isNonIterableSubscriptionResolver,

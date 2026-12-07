@@ -24,7 +24,7 @@ import { presentFailure } from '#utils/errors/presentFailure';
 import {
   asDisposition,
   getTopLevelGraphQLError,
-} from '#utils/errors/graphqlErrors';
+} from '#apollo/utils/graphqlErrors';
 import { getRateLimitMessage, isRateLimitError } from '#apollo/utils/rateLimit';
 import { Telemetry } from '#services/telemetry';
 import { operationNameOf } from './documentOperation';

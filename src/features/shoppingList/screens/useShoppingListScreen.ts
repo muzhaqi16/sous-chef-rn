@@ -6,7 +6,7 @@ import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpe
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
 import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
+import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
 import { useShoppingListsQuery } from '../hooks/useShoppingListsQuery';
 import { useShoppingListSelection } from '../hooks/useShoppingListSelection';

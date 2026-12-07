@@ -12,7 +12,7 @@ import { isOwnKey } from '#domain/isOwnKey';
 import {
   GraphQLNetworkError,
   refusalEnvelopeOf,
-} from '#utils/errors/graphqlErrors';
+} from '#apollo/utils/graphqlErrors';
 import {
   CombinedGraphQLErrors,
   CombinedProtocolErrors,

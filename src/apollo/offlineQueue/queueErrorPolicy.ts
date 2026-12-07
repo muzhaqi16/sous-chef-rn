@@ -13,7 +13,7 @@ import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
-import { asDisposition, refusalEnvelopeOf } from '#utils/errors/graphqlErrors';
+import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   isErrorTypename,
   type MutationErrorTypename,

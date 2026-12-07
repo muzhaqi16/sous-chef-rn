@@ -11,7 +11,7 @@ import {
   isDeadCursorError,
   refusalEnvelopeOf,
   RESOURCE_ACCESS_LOST_CODES,
-} from '#utils/errors/graphqlErrors';
+} from '#apollo/utils/graphqlErrors';
 import { getRateLimitDetails } from '#apollo/utils/rateLimit';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 

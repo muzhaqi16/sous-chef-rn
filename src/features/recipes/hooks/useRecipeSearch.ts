@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import { errorService } from '#services/errorService';
-import { isDeadCursorError } from '#utils/errors/graphqlErrors';
+import { isDeadCursorError } from '#apollo/utils/graphqlErrors';
 import { isRateLimitError } from '#apollo/utils/rateLimit';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { catalogIngredientNames } from '#domain/catalogRecipes';

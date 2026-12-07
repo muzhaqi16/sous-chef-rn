@@ -5,7 +5,7 @@ import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { filterByTerm, matchesTerm } from '#hooks/search/useLocalSearch';
 import { ErrorCode, StorePlaceCategory } from '#graphql/generated/schemaTypes';
 import { SearchStoresDocument } from '#operations/store/store.generated';
-import { getTopLevelGraphQLError } from '#utils/errors/graphqlErrors';
+import { getTopLevelGraphQLError } from '#apollo/utils/graphqlErrors';
 import {
   chainOption,
   placeOption,

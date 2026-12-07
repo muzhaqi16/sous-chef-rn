@@ -13,7 +13,7 @@ jest.mock('#utils/errors/versionConflict', () => ({
 }));
 
 import { errorService, localizedErrorMessage } from '../errorService';
-import { GraphQLNetworkError } from '#utils/errors/graphqlErrors';
+import { GraphQLNetworkError } from '#apollo/utils/graphqlErrors';
 import { Telemetry } from '#services/telemetry';
 import { logger } from '#utils/environment';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
