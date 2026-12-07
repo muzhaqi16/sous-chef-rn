@@ -768,14 +768,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/usePantryIntake.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
   "src/features/pantry/hooks/usePantryItemSelection.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1

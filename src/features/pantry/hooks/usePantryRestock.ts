@@ -5,6 +5,7 @@ import {
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
+import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
@@ -13,7 +14,6 @@ import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
 import type {
   PackageSizeInput,
-  PantryItemSourceInput,
   RestockPantryItemInput,
   StockAmountInput,
 } from '#graphql/generated/schemaTypes';
@@ -57,7 +57,7 @@ interface Bought {
    * The product, for an add when nothing sizes the packages. `itemId` is the
    * catalog item's, for the row shown meanwhile when `source` names a variation.
    */
-  item: { source: PantryItemSourceInput; name: string; itemId?: string };
+  item: { source: NewStackItem; name: string; itemId?: string };
 }
 
 /** What went in: an amount as stated, or a count bought (`boughtAmountOf`). */

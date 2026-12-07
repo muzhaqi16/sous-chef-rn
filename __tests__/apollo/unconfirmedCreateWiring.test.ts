@@ -156,7 +156,7 @@ describe('unconfirmed-create wiring (pantry items)', () => {
   it('finds the create paths at all, so the checks below are not vacuous', () => {
     expect(creators).toEqual(
       expect.arrayContaining([
-        'src/features/pantry/hooks/usePantryIntake.ts',
+        'src/features/pantry/offline/pantryIntake.ts',
         'src/features/receipts/hooks/useReceiptCheckIn.ts',
         'src/features/shoppingList/hooks/useMoveToPantry.ts',
       ]),
