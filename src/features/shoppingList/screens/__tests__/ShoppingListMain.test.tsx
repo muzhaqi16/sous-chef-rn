@@ -622,17 +622,19 @@ describe('an empty list', () => {
     expect(screen.getByLabelText('Oats')).toBeTruthy();
   });
 
-  it('is not one a search matched nothing on, which says so', async () => {
+  it('is not one a search matched nothing on, which says so and adds what was searched for', async () => {
     await openListTab({ lines: [MILK] });
+    const user = userEvent.setup();
 
-    await userEvent
-      .setup()
-      .type(screen.getByTestId(shoppingListTestIDs.searchInput), 'Zuc');
+    await user.type(screen.getByTestId(shoppingListTestIDs.searchInput), 'Zuc');
 
     expect(listCalledEmpty()).not.toBeOnTheScreen();
     expect(
       screen.getByText(t('empty.noResultsFor', { query: 'Zuc' })),
     ).toBeTruthy();
+    await user.press(screen.getByText(t('labels.addItem')));
+    await addSheetOpened();
+    expect(shell.menuOpen).toBeFalsy();
   });
 
   it('is not one whose lines are still coming', async () => {
