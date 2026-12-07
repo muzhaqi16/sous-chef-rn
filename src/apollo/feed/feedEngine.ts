@@ -15,8 +15,7 @@ import { backoffDelay } from '#utils/backoff';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 import type { FeedPokesSubscription } from './feed.generated';
 import { FeedScopesDocument } from './feed.generated';
 import {
@@ -224,7 +223,7 @@ export class FeedEngine {
   }
 
   private mayAsk(): boolean {
-    if (isApiUnavailable(useStore.getState())) return false;
+    if (isApiUnavailable()) return false;
     const wait = this.notBefore - Date.now();
     if (wait <= 0) return true;
     this.wakeIn(wait);

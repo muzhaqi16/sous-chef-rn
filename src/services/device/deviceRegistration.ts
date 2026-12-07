@@ -25,8 +25,7 @@ import {
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
 import { rereadAccountRow } from '#entities/user/accountRow';
-import { useStore } from '#store';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import { holdsSessionTokens } from '#store/sessionAccessors';
 import { backoffDelay, sleep } from '#utils/backoff';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 
@@ -305,8 +304,7 @@ async function registerDeviceWithRetry(
   const generation = sessionGeneration;
   // Scheduled on idle, so a session can end before the first attempt runs too.
   const sessionEnded = () =>
-    generation !== sessionGeneration ||
-    !holdsSessionTokens(useStore.getState());
+    generation !== sessionGeneration || !holdsSessionTokens();
   let attempts = 0;
   while (attempts < maxRetries) {
     if (sessionEnded()) return 'sessionEnded';

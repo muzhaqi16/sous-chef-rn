@@ -4,19 +4,9 @@
       "count": 3
     }
   },
-  "src/apollo/feed/feedEngine.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/apollo/links/apiReachabilityBreaker.ts": {
     "sous-chef/store-access": {
       "count": 8
-    }
-  },
-  "src/apollo/links/authLink.ts": {
-    "sous-chef/store-access": {
-      "count": 4
     }
   },
   "src/apollo/links/clientReleaseLink.ts": {
@@ -27,16 +17,6 @@
   "src/apollo/links/errorLink.ts": {
     "sous-chef/store-access": {
       "count": 4
-    }
-  },
-  "src/apollo/links/networkStatusLink.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/apollo/links/offlineReadLink.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/apollo/links/refreshToken.ts": {
@@ -77,16 +57,6 @@
   "src/apollo/refetchEvents.ts": {
     "sous-chef/store-access": {
       "count": 6
-    }
-  },
-  "src/apollo/utils/fromServer.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/apollo/utils/settleMutation.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/app/mobileStartupHost.ts": {
@@ -1182,11 +1152,6 @@
   "src/services/biometric/deviceCredential.ts": {
     "sous-chef/store-access": {
       "count": 10
-    }
-  },
-  "src/services/device/deviceRegistration.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/services/haptic/HapticService.ts": {

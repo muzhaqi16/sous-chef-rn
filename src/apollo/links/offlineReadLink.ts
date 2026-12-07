@@ -1,11 +1,10 @@
 import { ApolloLink, Observable } from '@apollo/client';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { Kind, OperationTypeNode } from 'graphql';
-import { useStore } from '#store';
 import {
   isApiUnavailable,
   shouldTreatAsOffline,
-} from '#store/slices/networkSlice';
+} from '#store/networkAccessors';
 import { logger } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
@@ -20,8 +19,7 @@ import { isRecord } from '#utils/isRecord';
  */
 export const createOfflineReadLink = () => {
   return new ApolloLink((operation, forward) => {
-    const state = useStore.getState();
-    if (!isApiUnavailable(state)) {
+    if (!isApiUnavailable()) {
       return forward(operation);
     }
 
@@ -66,7 +64,7 @@ export const createOfflineReadLink = () => {
     }
 
     // Cache miss, circuit-open-only — forward as an organic probe.
-    if (!shouldTreatAsOffline(state)) {
+    if (!shouldTreatAsOffline()) {
       logger.info(
         `🔌 Offline link: cache miss for ${operationName} while the circuit is open — forwarding as a probe`,
       );

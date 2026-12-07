@@ -1,5 +1,6 @@
 import { SetContextLink } from '@apollo/client/link/context';
-import { useStore } from '#store';
+import { sessionAccessToken } from '#store/sessionAccessors';
+import { deferTokenRefresh, isDeviceOnline } from '#store/networkAccessors';
 import { env } from '#config/env';
 import { LogoutCleanup } from '../logoutCleanup';
 import { getDeviceId } from '#services/auth/deviceId';
@@ -92,7 +93,7 @@ export const authLink = new SetContextLink(
 
     // Get the access token for authentication (if available)
     let token =
-      useStore.getState().accessToken ??
+      sessionAccessToken() ??
       (typeof signInToken === 'string' ? signInToken : null);
 
     // A sign-out call takes whatever token is still stored. Rotating here would
@@ -113,11 +114,11 @@ export const authLink = new SetContextLink(
     // and an API outage still reports `isOnline`. Only refreshToken.ts confirms
     // it, server-side, and it keeps the cache on a network failure.
     if (token && isTokenExpiringSoon(token, REFRESH_BUFFER_MS)) {
-      if (!useStore.getState().isOnline) {
+      if (!isDeviceOnline()) {
         // Offline: skip the refresh attempt (it would only retry-and-fail, adding
         // latency to every request). Defer — the request hits cache or fails at
         // the network layer, and we re-auth when back online.
-        useStore.getState().setNeedsTokenRefresh(true);
+        deferTokenRefresh();
       } else if (isTokenExpired(token)) {
         // Awaiting the SINGLE-FLIGHT refresh stops N concurrent operations each
         // presenting the same dead JWT and each drawing a rotation. A failure

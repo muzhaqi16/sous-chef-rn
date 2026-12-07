@@ -32,8 +32,7 @@ import { refusalOf, refusalOfMember } from './refusal';
 import { toastService } from '#services/toastService';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
-import { storeApi } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
  * Settling a write: the one place a mutation's outcome is read and a failure
@@ -367,7 +366,7 @@ function describe(
 function reportMutationFailure(error: unknown, operation: string): void {
   if (
     (isNetworkError(error) || isOfflineRejectedError(error)) &&
-    isApiUnavailable(storeApi.getState())
+    isApiUnavailable()
   ) {
     return;
   }
