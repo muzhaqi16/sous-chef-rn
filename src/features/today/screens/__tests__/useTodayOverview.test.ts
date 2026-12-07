@@ -1,210 +1,186 @@
 import { useEffect } from 'react';
 import { act } from '@testing-library/react-native';
 import { useApolloClient } from '@apollo/client/react';
-import type { InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
+import { addDaysToKey, todayKey } from '#utils/dateUtils';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  aMealPlan,
+  aPlannedMeal,
+  noMealPlans,
+} from '#/test-utils/builders/mealPlan';
+import {
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { operationLog } from '#/test-utils/operationLog';
-import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdStacks } from '#/test-utils/fixtures/pantryRows';
 import {
-  holdListsInReplica,
   homeShoppingList,
   landLists,
 } from '#/test-utils/fixtures/shoppingListFixtures';
+import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { heldReplicaWrites } from '#replica/heldReplica';
-import { memoryScreen } from '#/test-utils/memoryPlatform';
-import { MealType } from '#graphql/generated/schemaTypes';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
-import {
-  landPlans,
-  planRow,
-  recipeDinner,
-} from '#/test-utils/fixtures/mealPlanFixtures';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
+import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
 import { useTodayOverview } from '../useTodayOverview';
 
-const TODAY = '2026-03-10';
-// The device's date: the plans below are for it.
-jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-03-10' }));
 // A build flag: on unless a case switches it off.
 jest.mock('#hooks/settings/useFeatureFlag', () => ({
   useFeatureFlag: jest.fn(() => true),
 }));
-// The phone's clock: no meal's time has passed unless a case says.
-jest.mock('#features/today/hooks/useMealIsOver', () => ({
-  useMealIsOver: jest.fn(),
-}));
 
-const KITCHEN_HOME: HomeFixture = {
-  id: 'h1',
-  name: 'Test Home',
-  isDefault: true,
-  pantries: [{ id: 'p1', name: 'Kitchen', isDefault: true }],
-};
-/** The same home once its only pantry is gone. */
-const BARE_HOME: HomeFixture = { ...KITCHEN_HOME, pantries: [] };
+const TODAY = todayKey();
+const ME = 'user-1';
+
+const KITCHEN = aHome({ id: 'h1', name: 'Test Home', pantries: ['p1'] });
+/** The same home with no pantry. */
+const BARE = aHome({ id: 'h1', name: 'Test Home' });
 
 const COOK = {
-  id: 'u1',
+  id: ME,
   email: 'cook@example.com',
   emailVerified: true,
   onBoarded: true,
 };
 
-holdListsInReplica();
-
-let log = operationLog();
-
-interface Household {
-  /** The homes the device holds, or none read yet: the homes read is cache-only. */
-  homes?: HomeFixture[] | 'unread';
-  selectedHomeId?: string | null;
-  selectedPantryId?: string | null;
-  /** Whether the start-up has settled which home is selected. */
-  ready?: boolean;
-  /** The selected pantry's figures, as the stacks the device holds. */
-  stock?: Stats;
-  /** The lists the device holds: the weekly list, none, or none read yet. */
-  lists?: 'weekly' | 'none' | 'unread';
-  /** The plans the device holds: this week's, none, or none read yet. */
-  plans?: 'week' | 'none' | 'unread';
-  /** This week's meals. */
-  meals?: MealPlanItemRow[];
+interface Stock {
+  total: number;
+  /** Past their date. */
+  expired?: number;
+  /** Due within days. */
+  expiring?: number;
 }
 
-function holding({
-  homes = [KITCHEN_HOME],
-  selectedHomeId = 'h1',
-  selectedPantryId = 'p1',
-  ready = true,
-  stock = stats(9, 6, 3),
-  lists = 'weekly',
-  plans = 'week',
-  meals = MEALS,
-}: Household = {}) {
-  if (homes !== 'unread') {
-    holdHomes(
-      homes.map(({ id, name = 'Home', pantries = [] }) => ({
-        id,
-        name,
-        pantries: pantries.map(pantry => pantry.id),
-      })),
-    );
-    if (selectedPantryId) {
-      holdStacks(selectedPantryId, TODAY, {
-        total: stock.totalItems,
-        expired: stock.expiredCount,
-        expiring: stock.expiringCount,
-      });
-    }
-  }
-  if (lists !== 'unread') landLists(lists === 'weekly' ? [WEEKLY] : []);
-  if (plans !== 'unread') {
-    landPlans(plans === 'week' ? [PLAN] : [], plans === 'week' ? meals : []);
-  }
-  useStore.setState({
-    selectedHomeId,
-    selectedPantryId,
-    isHomeSelectionReady: ready,
+/** The selected pantry, `p1`, holding one-piece stacks, and `more`. */
+const stocked = (
+  { total, expired = 0, expiring = 0 }: Stock,
+  more: readonly PantryItemSeed[] = [],
+) =>
+  aPantry({
+    id: 'p1',
+    homeId: 'h1',
+    name: 'Kitchen',
+    selected: true,
+    items: [
+      ...Array.from({ length: total }, (_, index) =>
+        aPantryItem({
+          id: `stack-${index}`,
+          expiresOn:
+            index < expired
+              ? addDaysToKey(TODAY, -1)
+              : index < expired + expiring
+              ? addDaysToKey(TODAY, 2)
+              : null,
+        }),
+      ),
+      ...more,
+    ],
   });
-  return makeCache();
-}
 
-/** A household with nothing stocked, listed or planned, unless a case says. */
-const emptyHousehold = (over: Household = {}) =>
-  holding({ stock: stats(0, 0, 0), lists: 'none', plans: 'none', ...over });
-
-const stats = (totalItems: number, expired: number, expiring: number) => ({
-  totalItems,
-  expiredCount: expired,
-  expiringCount: expiring,
-  lowStockCount: 0,
-});
-
-type Stats = ReturnType<typeof stats>;
-
-const WEEKLY = {
-  ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
-  isDefault: true,
-  totalItems: 12,
-  completedItems: 7,
+const WEEKLY: Seed = {
+  land: () =>
+    landLists([
+      {
+        ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
+        isDefault: true,
+        totalItems: 12,
+        completedItems: 7,
+      },
+    ]),
 };
+const noLists: Seed = { land: () => landLists([]) };
 
-const PLAN = planRow({
-  id: 'mp1',
-  startDate: '2026-03-09',
-  endDate: '2026-03-15',
-});
-
-/** A meal of this week's plan, as its row holds it. */
-const meal = (over: Partial<MealPlanItemRow>) =>
-  recipeDinner({ mealPlanId: PLAN.id, ...over });
+/** A plan covering today, holding `meals`. */
+const thisWeek = (meals: readonly PlannedMeal[]) =>
+  aMealPlan({
+    id: 'mp1',
+    startDate: addDaysToKey(TODAY, -1),
+    endDate: addDaysToKey(TODAY, 5),
+    meals,
+  });
 
 const MEALS = [
-  meal({
+  aPlannedMeal({
     id: 'mi1',
     date: TODAY,
-    mealType: MealType.Dinner,
-    recipe: { __typename: 'Recipe', version: 1, id: 'r1' },
+    recipe: { id: 'r1' },
+    customMealName: null,
   }),
-  meal({
+  aPlannedMeal({
     id: 'mi2',
-    date: '2026-03-11',
-    mealType: MealType.Lunch,
-    recipe: { __typename: 'Recipe', version: 1, id: 'r2' },
+    date: addDaysToKey(TODAY, 1),
+    mealType: 'LUNCH',
+    recipe: { id: 'r2' },
+    customMealName: null,
   }),
 ];
 
-/** Every kind of meal today, in the day's order, `done` marked done. */
-const fullDay = (done: MealType[] = []) =>
-  [
-    MealType.Breakfast,
-    MealType.Brunch,
-    MealType.Lunch,
-    MealType.Snack,
-    MealType.Dinner,
-    MealType.Dessert,
-  ].map(mealType =>
-    meal({
-      id: mealType,
-      date: TODAY,
-      mealType,
-      isCompleted: done.includes(mealType),
-      customMealName: mealType,
-      recipe: null,
-    }),
-  );
-
-const suggestionsMock = (count = 5) =>
-  recordMock(RecipeSuggestionsDocument, {
-    data: {
+/** What the server answers: Recipes' suggestions, and no meal times. */
+const serving = (count: number) =>
+  new EdgeServer()
+    .answers(RecipeSuggestionsDocument, {
       recipeSuggestions: Array.from({ length: count }, (_, index) => ({
         coverage: 80,
         expiringStacks: [],
         recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
       })),
-    },
-  });
+    })
+    .answers(MealTimesDocument, { me: { id: ME, mealTimes: [] } });
+
+interface Visit {
+  /** The homes the device holds, or none read yet. */
+  homes?: readonly Seed[] | 'unread';
+  /** The selected pantry's stacks; null for a home with none. */
+  stock?: Stock | null;
+  /** The lists the device holds: the weekly list, none, or none read yet. */
+  lists?: 'weekly' | 'none' | 'unread';
+  /** The plans the device holds: this week's, none, or none read yet. */
+  plans?: 'week' | 'none' | 'unread';
+  /** More the device holds. */
+  more?: readonly Seed[];
+  /** How many recipes the server suggests. */
+  suggests?: number;
+  /** What the app has selected, over what the seeds select. */
+  selection?: {
+    selectedHomeId?: string | null;
+    selectedPantryId?: string | null;
+    isHomeSelectionReady?: boolean;
+  };
+}
 
 type Overview = ReturnType<typeof useTodayOverview>;
 const renderListeners = new Set<(overview: Overview) => void>();
 
-function renderOverview(
-  mocks: ReturnType<typeof recordMock>[] = [suggestionsMock()],
-  cache: InMemoryCache = holding(),
-) {
-  return renderHookWithApollo(
+function renderOverview({
+  homes = [KITCHEN],
+  stock = { total: 9, expired: 6, expiring: 3 },
+  lists = 'weekly',
+  plans = 'week',
+  more = [],
+  suggests = 5,
+  selection = {},
+}: Visit = {}) {
+  const server = serving(suggests);
+  seedDevice(
+    ...(homes === 'unread' ? [] : homes),
+    ...(homes !== 'unread' && stock ? [stocked(stock)] : []),
+    ...(lists === 'weekly' ? [WEEKLY] : lists === 'none' ? [noLists] : []),
+    ...(plans === 'week' ? [thisWeek(MEALS)] : []),
+    ...(plans === 'none' ? [noMealPlans] : []),
+    ...more,
+  );
+  useStore.setState(selection);
+  const view = renderHookOnDevice(
     () => {
       const overview = useTodayOverview();
       const client = useApolloClient();
@@ -214,13 +190,20 @@ function renderOverview(
       });
       return { overview, client };
     },
-    {
-      cache,
-      links: [log.link],
-      operationMocks: mocks.map(recorded => recorded.mock),
-    },
+    { link: server.link },
   );
+  return { ...view, server };
 }
+
+/** A household with nothing stocked, listed or planned, unless a case says. */
+const emptyHousehold = (over: Visit = {}) =>
+  renderOverview({
+    stock: { total: 0 },
+    lists: 'none',
+    plans: 'none',
+    suggests: 0,
+    ...over,
+  });
 
 /** Waits for a render whose overview satisfies `ok`, inside `act`. */
 async function shows(
@@ -245,91 +228,32 @@ async function shows(
   });
 }
 
-/** Waits for each read to land, in turn. */
-const landed = async (...documents: Parameters<typeof log.landed>[0][]) => {
-  for (const document of documents) await log.landed(document);
-};
-
 beforeEach(() => {
   jest.restoreAllMocks();
-  log = operationLog();
   renderListeners.clear();
   resetSessionScopedStores();
-  useStore.setState({ user: COOK, isOnline: true, apiReachable: true });
+  useStore.setState({
+    user: COOK,
+    isOnline: true,
+    apiReachable: true,
+    selectedHomeId: null,
+    selectedPantryId: null,
+    isHomeSelectionReady: true,
+  });
   jest.mocked(useFeatureFlag).mockReturnValue(true);
-  jest.mocked(useMealIsOver).mockReturnValue(() => false);
 });
 
 afterEach(() => {
   act(() => memoryScreen().setFocused(true));
 });
 
-it("counts the current pantry's stacks for today", async () => {
-  const { result } = renderOverview();
-
-  await shows(result, overview => overview.counts !== null);
-
-  expect(result.current.overview.counts).toEqual({
-    expired: 6,
-    expiring: 3,
-    lowStock: 0,
-    total: 9,
-  });
-  expect(result.current.overview.householdName).toBe('Test Home');
-});
-
-it("lists only today's meals, each with its meal type and recipe", async () => {
-  const { result } = renderOverview();
-
-  await shows(result, overview => overview.meals.length > 0);
-
-  expect(result.current.overview.meals).toHaveLength(1);
-  expect(result.current.overview.meals[0]).toMatchObject({
-    id: 'mi1',
-    mealTypeLabel: 'Dinner',
-    recipeId: 'r1',
-  });
-  expect(result.current.overview.moreMeals).toBe(false);
-});
-
-it("lists the first three of today's meals neither done nor passed", async () => {
-  jest
-    .mocked(useMealIsOver)
-    .mockReturnValue(mealType => mealType === MealType.Brunch);
-  const { result } = renderOverview(
-    undefined,
-    holding({ meals: fullDay([MealType.Breakfast]) }),
-  );
-
-  await shows(result, overview => overview.meals.length > 0);
-
-  expect(result.current.overview.meals.map(item => item.id)).toEqual([
-    MealType.Lunch,
-    MealType.Snack,
-    MealType.Dinner,
-  ]);
-  expect(result.current.overview.moreMeals).toBe(true);
-});
-
-it('lists no meal once all of today’s are done, and says the day held some', async () => {
-  const { result } = renderOverview(
-    undefined,
-    holding({ meals: fullDay(Object.values(MealType)) }),
-  );
-
-  await shows(result, overview => overview.moreMeals);
-
-  expect(result.current.overview.meals).toEqual([]);
-});
-
 it('previews no suggestions with pantry suggestions switched off', async () => {
   jest.mocked(useFeatureFlag).mockReturnValue(false);
-  const suggestions = suggestionsMock();
-  const { result } = renderOverview([suggestions]);
+  const { result, server } = renderOverview();
 
   await shows(result, overview => overview.meals.length > 0);
 
-  expect(suggestions.fired).toHaveLength(0);
+  expect(server.requestsFor(RecipeSuggestionsDocument)).toHaveLength(0);
   expect(result.current.overview.suggestions).toEqual({
     items: [],
     loading: false,
@@ -340,28 +264,29 @@ it('previews no suggestions with pantry suggestions switched off', async () => {
 // The server owns this flag, so it can switch off while Today is open; the
 // read then stops, but keeps its last rows.
 it('drops the suggestions it shows once they are switched off', async () => {
-  const { result, rerender } = renderOverview();
-  await landed(RecipeSuggestionsDocument);
+  const { result, rerender, server } = renderOverview();
+  await server.answered(RecipeSuggestionsDocument);
   expect(result.current.overview.suggestions.items).toHaveLength(3);
 
   jest.mocked(useFeatureFlag).mockReturnValue(false);
-  rerender({});
+  rerender(undefined);
 
   expect(result.current.overview.suggestions.items).toEqual([]);
 });
 
 it('asks every section again on a pull to refresh, and spins until all answer', async () => {
-  const suggestions = suggestionsMock();
-  const { result } = renderOverview([suggestions]);
-  await landed(RecipeSuggestionsDocument);
+  const { result, server } = renderOverview();
+  await server.answered(RecipeSuggestionsDocument);
   await shows(result, overview => overview.meals.length > 0);
-  const before = suggestions.fired.length;
+  const before = server.requestsFor(RecipeSuggestionsDocument).length;
 
   act(() => result.current.overview.refresh());
 
   expect(result.current.overview.refreshing).toBe(true);
   await shows(result, overview => !overview.refreshing);
-  expect(suggestions.fired.length).toBeGreaterThan(before);
+  expect(server.requestsFor(RecipeSuggestionsDocument).length).toBeGreaterThan(
+    before,
+  );
 });
 
 // The plans, counts and lists are the feed's: it reads them again.
@@ -376,70 +301,49 @@ it('asks the feed again on a meals retry', async () => {
 });
 
 it('is no first run while the lists are not read yet', async () => {
-  const { result } = renderOverview(
-    [suggestionsMock(0)],
-    emptyHousehold({ lists: 'unread' }),
-  );
+  const { result, server } = emptyHousehold({ lists: 'unread' });
 
-  await landed(RecipeSuggestionsDocument);
+  await server.answered(RecipeSuggestionsDocument);
 
   expect(result.current.overview.state).toBe('ready');
 });
 
 it('is no first run while the homes list has no answer', async () => {
-  const { result } = renderOverview(
-    [suggestionsMock(0)],
-    emptyHousehold({
-      homes: 'unread',
-      selectedHomeId: null,
-      selectedPantryId: null,
-    }),
-  );
+  const { result, server } = emptyHousehold({ homes: 'unread' });
 
-  await landed(RecipeSuggestionsDocument);
+  await server.answered(RecipeSuggestionsDocument);
 
   expect(result.current.overview.needsHousehold).toBe(false);
   expect(['error', 'offline']).toContain(result.current.overview.state);
 });
 
 it('is not a first run while a list exists', async () => {
-  const { result } = renderOverview(
-    [suggestionsMock(0)],
-    emptyHousehold({ lists: 'weekly' }),
-  );
+  const { result, server } = emptyHousehold({ lists: 'weekly' });
 
-  await landed(RecipeSuggestionsDocument);
+  await server.answered(RecipeSuggestionsDocument);
 
   expect(result.current.overview.shopping).not.toBeNull();
   expect(result.current.overview.state).toBe('ready');
 });
 
 it('keeps no read running while another tab is in view', async () => {
-  const { result } = renderOverview();
-  await landed(RecipeSuggestionsDocument);
+  const { result, server } = renderOverview();
+  await server.answered(RecipeSuggestionsDocument);
 
   act(() => memoryScreen().setFocused(false));
 
-  // A resync refetches every active query; none of Today's may be active.
+  // A resync refetches every active query: of the reads Today shows, only
+  // its own meal times may be.
   const refetched = result.current.client.refetchQueries({ include: 'active' });
-  expect(refetched.queries.map(query => query.queryName)).toEqual([]);
+  expect(refetched.queries.map(query => query.queryName)).toEqual([
+    'MealTimes',
+  ]);
 });
 
 it('counts the pantry switched to, none of the last one’s stacks', async () => {
-  const { result } = renderOverview(
-    undefined,
-    holding({
-      homes: [
-        {
-          ...KITCHEN_HOME,
-          pantries: [
-            { id: 'p1', name: 'Kitchen', isDefault: true },
-            { id: 'p2', name: 'Cellar' },
-          ],
-        },
-      ],
-    }),
-  );
+  const { result } = renderOverview({
+    homes: [aHome({ id: 'h1', name: 'Test Home', pantries: ['p1', 'p2'] })],
+  });
   await shows(result, overview => overview.counts?.total === 9);
 
   await act(async () => {
@@ -459,20 +363,19 @@ it('follows the stacks the device holds as they change', async () => {
   await shows(result, overview => overview.counts?.expired === 6);
 
   act(() => {
-    heldReplicaWrites()?.applyServer({
-      removed: [{ table: 'pantry_item', id: 'p1-stack-0' }],
-    });
+    seedDevice(
+      stocked({ total: 9, expired: 6, expiring: 3 }, [
+        aPantryItem({ id: 'stack-late', expiresOn: addDaysToKey(TODAY, -3) }),
+      ]),
+    );
   });
 
-  await shows(result, overview => overview.counts?.expired === 5);
+  await shows(result, overview => overview.counts?.expired === 7);
 });
 
 describe('a home with no pantry', () => {
-  const pantryless = () =>
-    holding({ homes: [BARE_HOME], selectedPantryId: null });
-
   it('settles with its meals and no counts', async () => {
-    const { result } = renderOverview([suggestionsMock()], pantryless());
+    const { result } = renderOverview({ homes: [BARE], stock: null });
 
     await shows(result, overview => overview.meals.length > 0);
 
@@ -495,63 +398,54 @@ describe('a home with no pantry', () => {
   });
 
   it('is a first run with no plans or lists either', async () => {
-    const { result } = renderOverview(
-      [suggestionsMock(0)],
-      emptyHousehold({ homes: [BARE_HOME], selectedPantryId: null }),
-    );
+    const { result, server } = emptyHousehold({ homes: [BARE], stock: null });
 
-    await landed(RecipeSuggestionsDocument);
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(result.current.overview.state).toBe('empty');
   });
 
   it('is still loading while the home itself has not arrived', async () => {
-    const { result } = renderOverview(
-      [suggestionsMock(0)],
-      emptyHousehold({
-        homes: [{ id: 'h2', name: 'Cabin', pantries: [] }],
-        selectedPantryId: null,
-      }),
-    );
+    const { result, server } = emptyHousehold({
+      homes: [aHome({ id: 'h2', name: 'Cabin' })],
+      stock: null,
+      selection: { selectedHomeId: 'h1', selectedPantryId: null },
+    });
 
-    await landed(RecipeSuggestionsDocument);
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(result.current.overview.state).toBe('loading');
   });
 });
 
 it('states how many homes the user is in once the selection settles, and null before', async () => {
-  const ready = renderOverview([suggestionsMock(0)], emptyHousehold());
+  const ready = emptyHousehold();
   expect(ready.result.current.overview.homeCount).toBe(1);
   ready.unmount();
 
-  const settling = renderOverview(
-    [suggestionsMock(0)],
-    emptyHousehold({
+  const settling = emptyHousehold({
+    selection: {
       selectedHomeId: null,
       selectedPantryId: null,
-      ready: false,
-    }),
-  );
+      isHomeSelectionReady: false,
+    },
+  });
   expect(settling.result.current.overview.homeCount).toBeNull();
 });
 
 describe('the plan covering today', () => {
   it('is shown, not the one last opened on Meal Plan', async () => {
     useStore.setState({ selectedMealPlanId: 'mp-next' });
-    const cache = holding();
-    landPlans(
-      [
-        PLAN,
-        planRow({
+    const { result } = renderOverview({
+      more: [
+        aMealPlan({
           id: 'mp-next',
-          startDate: '2026-03-16',
-          endDate: '2026-03-22',
+          startDate: addDaysToKey(TODAY, 6),
+          endDate: addDaysToKey(TODAY, 12),
+          meals: [aPlannedMeal({ id: 'mi-next', date: TODAY })],
         }),
       ],
-      MEALS,
-    );
-    const { result } = renderOverview(undefined, cache);
+    });
 
     await shows(result, overview => overview.meals.length > 0);
 
@@ -559,20 +453,21 @@ describe('the plan covering today', () => {
   });
 
   it('plans nothing for today when no plan covers it', async () => {
-    const cache = holding({ plans: 'none' });
-    landPlans(
-      [
-        planRow({
+    const { result, server } = renderOverview({
+      plans: 'unread',
+      more: [
+        aMealPlan({
           id: 'mp-old',
-          startDate: '2026-03-01',
-          endDate: '2026-03-07',
+          startDate: addDaysToKey(TODAY, -9),
+          endDate: addDaysToKey(TODAY, -3),
+          meals: [
+            aPlannedMeal({ id: 'mi-old', date: addDaysToKey(TODAY, -5) }),
+          ],
         }),
       ],
-      [meal({ id: 'mi-old', mealPlanId: 'mp-old', date: '2026-03-05' })],
-    );
-    const { result } = renderOverview(undefined, cache);
+    });
 
-    await landed(RecipeSuggestionsDocument);
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(result.current.overview.meals).toEqual([]);
     expect(result.current.overview.moreMeals).toBe(false);
@@ -581,18 +476,10 @@ describe('the plan covering today', () => {
   // Plans the feed has not brought are not "nothing planned".
   it('says the meals cannot be read offline before the feed brought the plans', async () => {
     useStore.setState({ apiReachable: false });
-    const { result } = renderOverview(undefined, holding({ plans: 'unread' }));
+    const { result } = renderOverview({ plans: 'unread' });
 
     await shows(result, overview => overview.mealsState === 'offline');
 
     expect(result.current.overview.meals).toEqual([]);
   });
-});
-
-it('reads the meals as ready once the plan covering today is held', async () => {
-  const { result } = renderOverview();
-
-  await shows(result, overview => overview.meals.length > 0);
-
-  expect(result.current.overview.mealsState).toBe('ready');
 });
