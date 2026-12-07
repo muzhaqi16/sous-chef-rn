@@ -1,9 +1,4 @@
 {
-  "__tests__/App.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/domain/dietary.ts": {
     "sous-chef/domain-imports": {
       "count": 2
