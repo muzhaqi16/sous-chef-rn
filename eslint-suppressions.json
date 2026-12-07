@@ -19,11 +19,6 @@
       "count": 3
     }
   },
-  "__tests__/pantryTrackingFixtures.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/apollo/feed/feedEngine.ts": {
     "sous-chef/store-access": {
       "count": 2
