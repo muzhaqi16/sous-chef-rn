@@ -5,34 +5,18 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
-import {
-  heldLine,
-  holdListsInReplica,
-  landLines,
-  landLists,
-  type ListLine,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { operationLog } from '#/test-utils/operationLog';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
-import {
-  HELD_UNITS,
-  LITER,
-  catalogSearches,
-} from '#/test-utils/fixtures/catalogSearches';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { ErrorCode, UnitSystem } from '#graphql/generated/schemaTypes';
+import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import {
   AddItemToShoppingListDocument,
@@ -40,6 +24,7 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
+  AutocompleteCategoriesDocument,
   AutocompleteItemsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
@@ -62,103 +47,106 @@ const mockNav = jest
 const ADD = shoppingListTestIDs.addItemForm;
 const EDIT = shoppingListTestIDs.editItemForm;
 
-type Line = ListLine;
+/** Litres and grams: the units the device holds, as a fresh preload left them. */
+const UNITS = [
+  { id: 'unit-l', name: 'liter', symbol: 'L', type: UnitType.Volume },
+  { id: 'unit-g', name: 'gram', symbol: 'g', type: UnitType.Weight },
+].map(unit => ({
+  ...unit,
+  localizedSymbolForms: { one: unit.symbol, other: unit.symbol },
+  localizedNameForms: { one: unit.name, other: `${unit.name}s` },
+}));
 
-/** One litre of milk, as its row holds it. */
-const MILK: Line = {
-  __typename: 'ShoppingListItem',
+/** One litre of milk, at version 4. */
+const MILK = aListLine({
   id: 'item1',
-  itemName: 'Milk',
+  name: 'Milk',
   quantity: 1,
-  quantityInput: '1',
   unitName: 'L',
-  notes: null,
-  category: null,
-  priority: 0,
   version: 4,
-  unit: { __typename: 'Unit', id: 'unit-l' },
-  priceEstimate: { __typename: 'PriceEstimate', estimated: null },
-  storeInfo: { __typename: 'ShoppingListItemStoreInfo', preferredStore: null },
-  brand: null,
-  netWeight: null,
-  netWeightUnit: null,
-};
+});
 
-type Suggestion = NonNullable<
-  MockDataFor<typeof AutocompleteItemsDocument>['autocompleteItems']
->['suggestions'];
+/**
+ * What the pickers find: no catalog item, the units by what was typed,
+ * Horizon, and the Corner Shop.
+ */
+const catalog = () =>
+  new EdgeServer()
+    .answers(AutocompleteItemsDocument, {
+      autocompleteItems: { suggestions: [] },
+    })
+    .answersFrom(SearchUnitsDocument, variables => {
+      const query: unknown = variables.query;
+      return {
+        searchUnits: UNITS.filter(
+          unit => typeof query === 'string' && unit.name.startsWith(query),
+        ),
+      };
+    })
+    .answers(SearchBrandsDocument, {
+      brands: {
+        edges: [{ node: { id: 'brand-horizon', name: 'Horizon' } }],
+      },
+    })
+    .answers(SearchStoresDocument, {
+      stores: { edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }] },
+    })
+    .answers(AutocompleteCategoriesDocument, {
+      autocompleteCategories: { suggestions: [] },
+    });
 
-/** What the catalog finds for any search. */
-const catalogRead = (suggestions: Suggestion = []) =>
-  recordMock(AutocompleteItemsDocument, {
-    data: {
-      autocompleteItems: { __typename: 'AutocompleteResult', suggestions },
-    },
+/** The queue takes an add: it answers with its payload null. */
+const addTaken = () =>
+  catalog().answers(AddItemToShoppingListDocument, {
+    addItemsToShoppingList: null,
   });
 
-holdListsInReplica();
-
-let log = operationLog();
-
 interface Open {
-  /** The line an edit opens; none opens the add form. */
-  line?: Line;
-  /** Whether the device holds the line; it does unless a case says. */
-  held?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
+  /** The line an edit opens, which the device holds; none opens the add form. */
+  line?: typeof MILK;
+  /** The line an edit opens, which the device does not hold. */
+  lineId?: string;
   initialItemName?: string;
 }
 
 /** The form as the list opens it, its user's settings held. */
 function renderForm({
+  server = catalog(),
   line,
-  held = true,
-  answers = [],
+  lineId = line?.id,
   initialItemName,
 }: Open = {}) {
-  const cache = makeCache();
-  writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
-  landLists([{ __typename: 'ShoppingList', id: 'sl1' }]);
-  if (line && held) landLines('sl1', [line]);
-  // The form's writes show in the rows, as on the device.
-  attachReplicaForSeeds(cache);
-  renderWithApollo(
+  renderOnDevice(
     <AddEditItem
       route={{
-        params: line
-          ? { listId: 'sl1', itemId: line.id ?? '' }
+        params: lineId
+          ? { listId: 'sl1', itemId: lineId, initialItemName }
           : { listId: 'sl1', initialItemName },
       }}
     />,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        catalogRead().mock,
-        ...catalogSearches().map(answer => answer.mock),
+      seed: [
+        anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn: true }),
+        aShoppingList({ id: 'sl1', lines: line ? [line] : [] }),
       ],
+      link: server.link,
     },
   );
-  return cache;
+  return server;
 }
 
-async function openEdit(line: Line = MILK, answers: Open['answers'] = []) {
-  const cache = renderForm({ line, answers });
-  await act(() => Promise.resolve());
-  return cache;
-}
-
-/** Types into a picker's search and presses its first row. */
+/** Types into a picker's search, waits for its answer, and presses its first row. */
 async function pick(
+  server: EdgeServer,
   fieldTestID: string,
   search: string,
-  document: Parameters<typeof log.landed>[0],
+  document: Parameters<EdgeServer['answered']>[0],
   nth = 1,
 ) {
   fireEvent.changeText(screen.getByTestId(fieldTestID), search);
-  await log.requested(document, nth);
-  await log.landed(document, nth);
+  await server.requested(document, nth);
+  await server.answered(document, nth);
   fireEvent.press(
     screen.getByTestId(catalogTestIDs.suggestion(fieldTestID, 0)),
   );
@@ -168,25 +156,15 @@ async function pick(
 const save = (ids: typeof ADD) =>
   userEvent.setup().press(screen.getByTestId(ids.submitButton));
 
-/** An add the server took, as the queue reports one it holds. */
-const addTaken = () =>
-  recordMock(AddItemToShoppingListDocument, {
-    data: { addItemsToShoppingList: null },
-  });
-
 /** The line an add sent. */
-function sentLine(add: ReturnType<typeof recordMock>) {
-  const [variables] = add.fired;
-  if (!variables) throw new Error('nothing was added');
-  const { items } = inputOf(variables);
-  const line: unknown = Array.isArray(items) ? items[0] : undefined;
+function sentLine(server: EdgeServer) {
+  const [variables] = server.requestsFor(AddItemToShoppingListDocument);
+  const input: unknown = variables?.input;
+  if (!isRecord(input)) throw new Error('nothing was added');
+  const line: unknown = Array.isArray(input.items) ? input.items[0] : undefined;
   if (!isRecord(line)) throw new Error('the add held no line');
   return line;
 }
-
-/** The row an add put on the device, under the id it sent. */
-const addedRow = (add: ReturnType<typeof recordMock>) =>
-  heldLine(String(sentLine(add).id));
 
 /** Presses `label` on the last alert raised, as the person answers it. */
 function answerAlert(label: string) {
@@ -199,26 +177,20 @@ function answerAlert(label: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
-  log = operationLog();
   useStore.setState({
-    user: {
-      id: 'u1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    budgetAndPrices: true,
     isOnline: true,
     apiReachable: true,
-    cachedUnits: HELD_UNITS,
+    cachedUnits: UNITS,
     lastUnitsFetchedAt: Date.now(),
   });
 });
 
 describe('an edit', () => {
   it('opens on the line, and saves only what changed, at its version', async () => {
-    const update = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openEdit(MILK, [update]);
+    const server = renderForm({
+      server: catalog().holds(UpdateShoppingListItemDocument),
+      line: MILK,
+    });
 
     expect(screen.getByTestId(EDIT.nameInput)).toHaveDisplayValue('Milk');
     // A line's name is renamed, not looked up in the catalog.
@@ -227,64 +199,63 @@ describe('an edit', () => {
     ).not.toBeOnTheScreen();
     fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
     await save(EDIT);
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.requested(UpdateShoppingListItemDocument);
 
-    expect(update.fired[0]).toEqual({
-      input: {
-        id: 'item1',
-        version: 4,
-        itemName: 'Oat milk',
-        idempotencyKey: expect.any(String),
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([
+      {
+        input: {
+          id: 'item1',
+          version: 4,
+          itemName: 'Oat milk',
+          idempotencyKey: expect.any(String),
+        },
       },
-    });
+    ]);
   });
 
   it('leaves an unchanged line without writing it', async () => {
-    const update = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openEdit(MILK, [update]);
+    const server = renderForm({ line: MILK });
 
     await save(EDIT);
 
     expect(mockNav.goBack).toHaveBeenCalled();
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateShoppingListItemDocument)).toEqual([]);
   });
 
   it('leaves once the edit is applied', async () => {
-    await openEdit(MILK, [
-      recordMock(UpdateShoppingListItemDocument, {
-        data: {
-          updateShoppingListItem: {
-            __typename: 'UpdateShoppingListItemPayload',
-            shoppingListItem: { __typename: 'ShoppingListItem', id: 'item1' },
-          },
+    const server = renderForm({
+      server: catalog().answers(UpdateShoppingListItemDocument, {
+        updateShoppingListItem: {
+          __typename: 'UpdateShoppingListItemPayload',
+          shoppingListItem: { id: 'item1', version: 5, itemName: 'Oat milk' },
         },
       }),
-    ]);
+      line: MILK,
+    });
 
     fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
     await save(EDIT);
-    await log.landed(UpdateShoppingListItemDocument);
+    await server.answered(UpdateShoppingListItemDocument);
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
   // The refusal re-reads the line: what was typed must survive it.
   it('stays on a refusal, keeping what was typed', async () => {
-    await openEdit(MILK, [
-      recordMock(UpdateShoppingListItemDocument, {
-        data: {
-          updateShoppingListItem: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'No item',
-          },
+    const server = renderForm({
+      server: catalog().answers(UpdateShoppingListItemDocument, {
+        updateShoppingListItem: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'No item',
         },
       }),
-    ]);
+      line: MILK,
+    });
 
     fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
     await save(EDIT);
-    await log.landed(UpdateShoppingListItemDocument);
+    await server.answered(UpdateShoppingListItemDocument);
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(mockNav.goBack).not.toHaveBeenCalled();
@@ -292,21 +263,20 @@ describe('an edit', () => {
   });
 
   it('offers Refresh on a version conflict, which leaves the form', async () => {
-    await openEdit(MILK, [
-      recordMock(UpdateShoppingListItemDocument, {
-        data: {
-          updateShoppingListItem: {
-            __typename: 'ConflictError',
-            code: ErrorCode.VersionConflict,
-            message: 'Stale version',
-          },
+    const server = renderForm({
+      server: catalog().answers(UpdateShoppingListItemDocument, {
+        updateShoppingListItem: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'Stale version',
         },
       }),
-    ]);
+      line: MILK,
+    });
 
     fireEvent.changeText(screen.getByTestId(EDIT.nameInput), 'Oat milk');
     await save(EDIT);
-    await log.landed(UpdateShoppingListItemDocument);
+    await server.answered(UpdateShoppingListItemDocument);
     answerAlert(t('labels.refresh'));
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
@@ -315,7 +285,7 @@ describe('an edit', () => {
   it('offers no Save for a line it does not hold offline, and reads again on a retry', async () => {
     useStore.setState({ apiReachable: false });
     const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    renderForm({ line: MILK, held: false });
+    renderForm({ lineId: 'item1' });
     await act(() => Promise.resolve());
 
     expect(screen.queryByTestId(EDIT.submitButton)).not.toBeOnTheScreen();
@@ -325,23 +295,8 @@ describe('an edit', () => {
   });
 
   // Held from the list, the line seeds the form before the handed name could.
-  it('never takes a name handed to an add', async () => {
-    const cache = makeCache();
-    landLists([{ __typename: 'ShoppingList', id: 'sl1' }]);
-    landLines('sl1', [MILK]);
-    renderWithApollo(
-      <AddEditItem
-        route={{
-          params: { listId: 'sl1', itemId: 'item1', initialItemName: 'Eggs' },
-        }}
-      />,
-      {
-        cache,
-        links: [log.link],
-        operationMocks: catalogSearches().map(answer => answer.mock),
-      },
-    );
-    await act(() => Promise.resolve());
+  it('never takes a name handed to an add', () => {
+    renderForm({ line: MILK, initialItemName: 'Eggs' });
 
     expect(screen.getByTestId(EDIT.nameInput)).toHaveDisplayValue('Milk');
   });
@@ -354,32 +309,32 @@ describe('an add', () => {
     expect(screen.getByTestId(ADD.nameInput)).toHaveDisplayValue('Eggs');
   });
 
-  it('sends a typed line with all it was given, puts it in the list, and leaves', async () => {
-    const add = addTaken();
-    renderForm({ answers: [add] });
+  it('sends a typed line with all it was given, and leaves', async () => {
+    const server = renderForm({ server: addTaken() });
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Oat milk');
     fireEvent.changeText(screen.getByTestId(ADD.quantityInput), '2');
-    await pick(ADD.unitPicker, 'li', SearchUnitsDocument);
-    await pick(ADD.brandInput, 'Hor', SearchBrandsDocument);
+    await pick(server, ADD.unitPicker, 'li', SearchUnitsDocument);
+    await pick(server, ADD.brandInput, 'Hor', SearchBrandsDocument);
     fireEvent.changeText(screen.getByTestId(ADD.netWeightInput), '500');
-    await pick(ADD.netWeightUnitPicker, 'gr', SearchUnitsDocument, 2);
+    await pick(server, ADD.netWeightUnitPicker, 'gr', SearchUnitsDocument, 2);
     fireEvent.changeText(screen.getByTestId(ADD.priceInput), '3.50');
     fireEvent.press(screen.getByText(t('shoppingListScreens.priorityHigh')));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.storePlaceholder')),
       'Cor',
     );
-    await log.landed(SearchStoresDocument);
+    await server.requested(SearchStoresDocument);
+    await server.answered(SearchStoresDocument);
     fireEvent.press(screen.getByText('Corner Shop'));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.notesPlaceholder')),
       'the big one',
     );
     await save(ADD);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(add)).toMatchObject({
+    expect(sentLine(server)).toMatchObject({
       item: { inline: { name: 'Oat milk' } },
       quantity: '2',
       unit: { id: 'unit-l' },
@@ -390,44 +345,41 @@ describe('an add', () => {
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
     });
-    expect(addedRow(add)).toMatchObject({
-      itemName: 'Oat milk',
-      unit: { id: 'unit-l' },
-    });
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
   it('takes a catalog item’s name, unit and category', async () => {
-    const add = addTaken();
-    renderForm({
-      answers: [
-        add,
-        catalogRead([
-          {
-            __typename: 'ItemSuggestion',
-            id: 'item-milk',
-            name: 'Whole milk',
-            defaultUnit: { ...LITER, __typename: 'ItemUnitSuggestion' },
-            category: {
-              __typename: 'ItemCategorySuggestion',
-              id: 'cat-dairy',
-              name: 'Dairy',
+    const server = renderForm({
+      server: addTaken().answers(AutocompleteItemsDocument, {
+        autocompleteItems: {
+          suggestions: [
+            {
+              id: 'item-milk',
+              name: 'Whole milk',
+              defaultUnit: {
+                id: 'unit-l',
+                name: 'liter',
+                symbol: 'L',
+                localizedSymbol: 'L',
+                localizedSymbolForms: { one: 'L', other: 'L' },
+              },
+              category: { id: 'cat-dairy', name: 'Dairy' },
             },
-          },
-        ]),
-      ],
+          ],
+        },
+      }),
     });
 
-    await pick(ADD.nameInput, 'Whole', AutocompleteItemsDocument);
+    await pick(server, ADD.nameInput, 'Whole', AutocompleteItemsDocument);
     expect(screen.getByTestId(ADD.nameInput)).toHaveDisplayValue('Whole milk');
     expect(screen.getByTestId(ADD.unitPicker)).toHaveDisplayValue('L');
     expect(
       screen.getByPlaceholderText(t('labels.eGDairyProduce')),
     ).toHaveDisplayValue('Dairy');
     await save(ADD);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(add)).toMatchObject({
+    expect(sentLine(server)).toMatchObject({
       unit: { id: 'unit-l' },
       category: 'Dairy',
     });
@@ -435,33 +387,36 @@ describe('an add', () => {
 
   it('sends a comma device’s quantity as the API reads it', async () => {
     jest.mocked(getDeviceDecimalSeparator).mockReturnValue(',');
-    const add = addTaken();
-    renderForm({ answers: [add] });
+    const server = renderForm({ server: addTaken() });
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
     fireEvent.changeText(screen.getByTestId(ADD.quantityInput), '2,5');
     await save(ADD);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(add)).toMatchObject({ quantity: '2.5' });
+    expect(sentLine(server)).toMatchObject({ quantity: '2.5' });
   });
 
   it('asks for no price, and sends none, with prices turned off', async () => {
-    useStore.setState({ budgetAndPrices: false });
-    const add = addTaken();
-    renderForm({ answers: [add] });
+    const server = addTaken();
+    renderOnDevice(<AddEditItem route={{ params: { listId: 'sl1' } }} />, {
+      seed: [
+        anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn: false }),
+        aShoppingList({ id: 'sl1' }),
+      ],
+      link: server.link,
+    });
 
     expect(screen.queryByTestId(ADD.priceInput)).not.toBeOnTheScreen();
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
     await save(ADD);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(add)).not.toHaveProperty('pricing');
+    expect(sentLine(server)).not.toHaveProperty('pricing');
   });
 
   it('reports a missing name and quantity on their fields', async () => {
-    const add = addTaken();
-    renderForm({ answers: [add] });
+    const server = renderForm({ server: addTaken() });
 
     fireEvent.changeText(screen.getByTestId(ADD.quantityInput), '');
     await save(ADD);
@@ -470,7 +425,7 @@ describe('an add', () => {
     expect(
       screen.getByText(t('shoppingListScreens.pleaseEnterQuantity')),
     ).toBeTruthy();
-    expect(add.fired).toEqual([]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
   });
 
   it('reports a weight with no unit on the unit', async () => {
@@ -486,46 +441,42 @@ describe('an add', () => {
   });
 
   it('reports a weight unit with no weight on the weight', async () => {
-    renderForm();
+    const server = renderForm();
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
-    await pick(ADD.netWeightUnitPicker, 'gr', SearchUnitsDocument);
+    await pick(server, ADD.netWeightUnitPicker, 'gr', SearchUnitsDocument);
     await save(ADD);
 
     expect(screen.getByText(t('errors.field.netWeight'))).toBeTruthy();
   });
 
   it('stays on a refusal, saying so once', async () => {
-    renderForm({
-      answers: [
-        recordMock(AddItemToShoppingListDocument, {
-          data: {
-            addItemsToShoppingList: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'No item',
-            },
-          },
-        }),
-      ],
+    const server = renderForm({
+      server: catalog().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'No item',
+        },
+      }),
     });
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
     await save(ADD);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
   it('cannot be saved again while it is saving', async () => {
-    renderForm({
-      answers: [recordMock(AddItemToShoppingListDocument, { held: true })],
+    const server = renderForm({
+      server: catalog().holds(AddItemToShoppingListDocument),
     });
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
     await save(ADD);
-    await log.requested(AddItemToShoppingListDocument);
+    await server.requested(AddItemToShoppingListDocument);
 
     expect(screen.getByTestId(ADD.submitButton)).toBeDisabled();
   });

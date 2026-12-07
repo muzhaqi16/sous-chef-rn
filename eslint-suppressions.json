@@ -2145,7 +2145,7 @@
   },
   "src/features/shoppingList/screens/__tests__/AddEditItem.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 7
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/ItemDetail.test.tsx": {
