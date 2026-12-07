@@ -9,11 +9,11 @@ import {
   MyDeviceCredentialsDocument,
   RevokeDeviceCredentialDocument,
 } from '#operations/auth/auth.generated';
-import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { authService } from '#services/authService';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import type {
   PostSignInGate,
+  SigningInAccount,
   StoredSignInRenewal,
 } from '#services/auth/sessionHost';
 import { toastService } from '#services/toastService';
@@ -371,7 +371,7 @@ async function shouldOfferRememberMe(
 
 /** Biometric enrolment for an eligible account, else the remember-me offer. */
 export async function resolvePostSignInGate(
-  user: LoginUserFragment,
+  user: SigningInAccount,
   email: string,
   offerRememberMe: boolean,
   signInToken: string,

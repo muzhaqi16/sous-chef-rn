@@ -2566,11 +2566,6 @@
       "count": 4
     }
   },
-  "src/services/auth/sessionHost.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    }
-  },
   "src/services/authService.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
@@ -2590,9 +2585,6 @@
     }
   },
   "src/services/biometric/deviceCredential.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 10
     }
