@@ -14,10 +14,7 @@ import {
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
 import { readExpiry, stillGoodMove } from '#domain/expiry';
-import {
-  StockCheckAnswer,
-  type ExpiryKind,
-} from '#graphql/generated/schemaTypes';
+import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
@@ -320,7 +317,7 @@ export function usePantryItemDetailActions({
           name: item.itemName ?? '',
           stillGood: move,
         },
-        choice: { answer: StockCheckAnswer.StillGood },
+        choice: { answer: 'STILL_GOOD' },
       },
     ]);
     const [first] = refused;

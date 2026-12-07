@@ -1,11 +1,10 @@
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { heldReplica } from '#replica/heldReplica';
-import {
-  StockCheckAnswer,
-  type StockConfidence,
-  type StockDoubtReason,
-  type WasteReason,
-} from '#graphql/generated/schemaTypes';
+import type {
+  StockConfidence,
+  StockDoubtReason,
+} from '#entities/pantryItem/domain/stockCheck';
+import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { errorService } from '#services/errorService';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -67,15 +66,15 @@ export interface StockCheckRow {
  * with `contents`, the packages found and what they hold, as a recount does.
  */
 export type StockCheckChoice =
-  | { answer: typeof StockCheckAnswer.StillHave }
-  | { answer: typeof StockCheckAnswer.StillGood }
+  | { answer: 'STILL_HAVE' }
+  | { answer: 'STILL_GOOD' }
   | {
-      answer: typeof StockCheckAnswer.SomeLeft;
+      answer: 'SOME_LEFT';
       quantity: number;
       contents?: { amount: number; unitId: string };
     }
-  | { answer: typeof StockCheckAnswer.UsedUp }
-  | { answer: typeof StockCheckAnswer.ThrewOut; reason: WasteReason };
+  | { answer: 'USED_UP' }
+  | { answer: 'THREW_OUT'; reason: WasteReason };
 
 export interface StockCheckAnswered {
   /** Rows the server refused, each with why and the field it names: to look at again. */
@@ -92,13 +91,13 @@ export interface StockCheckAnswered {
  */
 const heldAfter = (choice: StockCheckChoice): number | null => {
   switch (choice.answer) {
-    case StockCheckAnswer.SomeLeft:
+    case 'SOME_LEFT':
       return choice.quantity;
-    case StockCheckAnswer.UsedUp:
-    case StockCheckAnswer.ThrewOut:
+    case 'USED_UP':
+    case 'THREW_OUT':
       return 0;
-    case StockCheckAnswer.StillHave:
-    case StockCheckAnswer.StillGood:
+    case 'STILL_HAVE':
+    case 'STILL_GOOD':
     default:
       return null;
   }
@@ -202,9 +201,9 @@ export function useStockCheckAnswer() {
         pantryItemId: row.id,
         itemName: row.name,
         held: heldAfter(choice),
-        ...(choice.answer === StockCheckAnswer.SomeLeft &&
+        ...(choice.answer === 'SOME_LEFT' &&
           choice.contents && { remainingNetWeight: choice.contents.amount }),
-        ...(choice.answer === StockCheckAnswer.StillGood &&
+        ...(choice.answer === 'STILL_GOOD' &&
           row.stillGood && { stillGood: { ...row.stillGood, today } }),
       })),
     };
@@ -222,7 +221,7 @@ export function useStockCheckAnswer() {
             pantryItemId: row.id,
             answer: choice.answer,
             expectedVersion: row.version,
-            ...(choice.answer === StockCheckAnswer.SomeLeft
+            ...(choice.answer === 'SOME_LEFT'
               ? {
                   quantity: choice.quantity,
                   ...(choice.contents
@@ -233,7 +232,7 @@ export function useStockCheckAnswer() {
                     : {}),
                 }
               : {}),
-            ...(choice.answer === StockCheckAnswer.ThrewOut
+            ...(choice.answer === 'THREW_OUT'
               ? { wasteReason: choice.reason }
               : {}),
           })),

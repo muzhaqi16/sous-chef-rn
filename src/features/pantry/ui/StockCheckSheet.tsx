@@ -15,10 +15,10 @@ import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import type { Translate } from '#i18n/types';
-import {
+import type {
   StockCheckAnswer,
   StockDoubtReason,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/stockCheck';
 import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
@@ -41,7 +41,7 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 /** A row whose date has come is vouched for, Still good, rather than only held. */
 const stillOf = (row: StockCheckRow): StockCheckAnswer =>
-  row.stillGood ? StockCheckAnswer.StillGood : StockCheckAnswer.StillHave;
+  row.stillGood ? 'STILL_GOOD' : 'STILL_HAVE';
 
 /**
  * The row's held answer: as picked once picked, since a Still good's save moves
@@ -51,9 +51,7 @@ const heldAnswerOf = (
   row: StockCheckRow,
   picked: StockCheckAnswer | null,
 ): StockCheckAnswer =>
-  picked === StockCheckAnswer.StillGood || picked === StockCheckAnswer.StillHave
-    ? picked
-    : stillOf(row);
+  picked === 'STILL_GOOD' || picked === 'STILL_HAVE' ? picked : stillOf(row);
 
 /** The two first answers; Gone is Used up, a correction to zero. */
 const choicesOf = (
@@ -65,11 +63,11 @@ const choicesOf = (
     {
       key: held,
       label:
-        held === StockCheckAnswer.StillGood
+        held === 'STILL_GOOD'
           ? 'pantryScreen.stockCheckStillGood'
           : 'pantryScreen.stockCheckStillHave',
     },
-    { key: StockCheckAnswer.UsedUp, label: 'pantryScreen.stockCheckGone' },
+    { key: 'USED_UP', label: 'pantryScreen.stockCheckGone' },
   ];
 };
 
@@ -81,12 +79,12 @@ const shownChoice = (
   switch (picked) {
     case null:
       return null;
-    case StockCheckAnswer.UsedUp:
-    case StockCheckAnswer.ThrewOut:
-      return StockCheckAnswer.UsedUp;
-    case StockCheckAnswer.StillHave:
-    case StockCheckAnswer.StillGood:
-    case StockCheckAnswer.SomeLeft:
+    case 'USED_UP':
+    case 'THREW_OUT':
+      return 'USED_UP';
+    case 'STILL_HAVE':
+    case 'STILL_GOOD':
+    case 'SOME_LEFT':
     default:
       return heldAnswerOf(row, picked);
   }
@@ -101,28 +99,28 @@ const refinementOf = (
   picked: StockCheckAnswer | null,
 ): { to: StockCheckAnswer; label: TranslationKey; opens: boolean } | null => {
   switch (picked) {
-    case StockCheckAnswer.StillHave:
-    case StockCheckAnswer.StillGood:
+    case 'STILL_HAVE':
+    case 'STILL_GOOD':
       return {
-        to: StockCheckAnswer.SomeLeft,
+        to: 'SOME_LEFT',
         label: 'pantryScreen.stockCheckOnlySomeLeft',
         opens: true,
       };
-    case StockCheckAnswer.SomeLeft:
+    case 'SOME_LEFT':
       return {
         to: stillOf(row),
         label: 'pantryScreen.stockCheckAllThere',
         opens: false,
       };
-    case StockCheckAnswer.UsedUp:
+    case 'USED_UP':
       return {
-        to: StockCheckAnswer.ThrewOut,
+        to: 'THREW_OUT',
         label: 'pantryScreen.stockCheckThrewItOut',
         opens: true,
       };
-    case StockCheckAnswer.ThrewOut:
+    case 'THREW_OUT':
       return {
-        to: StockCheckAnswer.UsedUp,
+        to: 'USED_UP',
         label: 'pantryScreen.stockCheckUsedUp',
         opens: false,
       };
@@ -144,7 +142,7 @@ const evidenceOf = (row: StockCheckRow, t: Translate): string[] => {
       })
     : null;
   const reasons = row.reasons.flatMap(reason => {
-    if (reason === StockDoubtReason.NotConfirmedRecently && confirmed) {
+    if (reason === 'NOT_CONFIRMED_RECENTLY' && confirmed) {
       return [];
     }
     const key = reasonLabel(reason);
@@ -160,13 +158,13 @@ const evidenceOf = (row: StockCheckRow, t: Translate): string[] => {
 /** Why the server doubts a stack, in the app's words; null for one this build predates. */
 const reasonLabel = (reason: StockDoubtReason): TranslationKey | null => {
   switch (reason) {
-    case StockDoubtReason.NotConfirmedRecently:
+    case 'NOT_CONFIRMED_RECENTLY':
       return 'pantryScreen.stockDoubtNotConfirmed';
-    case StockDoubtReason.PastExpiry:
+    case 'PAST_EXPIRY':
       return 'pantryScreen.stockDoubtPastExpiry';
-    case StockDoubtReason.PastPredictedRunOut:
+    case 'PAST_PREDICTED_RUN_OUT':
       return 'pantryScreen.stockDoubtPastRunOut';
-    case StockDoubtReason.PredictedRunOutSoon:
+    case 'PREDICTED_RUN_OUT_SOON':
       return 'pantryScreen.stockDoubtRunOutSoon';
     default:
       return null;
@@ -277,8 +275,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       { keepDefaultValues: true },
     );
     for (const { pantryItemId, why, field } of refused) {
-      const counted =
-        values.rows[pantryItemId]?.answer === StockCheckAnswer.SomeLeft;
+      const counted = values.rows[pantryItemId]?.answer === 'SOME_LEFT';
       setError(`rows.${pantryItemId}.${refusedField(field, counted)}`, {
         message: why,
       });
@@ -363,7 +360,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 />
               </View>
             ) : null}
-            {picked === StockCheckAnswer.SomeLeft ? (
+            {picked === 'SOME_LEFT' ? (
               <>
                 <Controller
                   control={control}
@@ -400,7 +397,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 ) : null}
               </>
             ) : null}
-            {picked === StockCheckAnswer.ThrewOut ? (
+            {picked === 'THREW_OUT' ? (
               <CollapsibleChipPicker
                 label={t('recordWaste.wasteReason')}
                 options={WASTE_REASON_OPTIONS.map(({ labelKey, value }) => ({
