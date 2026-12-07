@@ -204,8 +204,11 @@ const creatingStore = (
   }));
 
 /** The kitchen of home-1, holding `held`, as the account's open pantry. */
-const kitchen = (held: readonly PantryItemSeed[] = []): Seed[] => [
-  aHome({ id: 'home-1', pantries: [PANTRY] }),
+const kitchen = (
+  held: readonly PantryItemSeed[] = [],
+  storesRead = true,
+): Seed[] => [
+  aHome({ id: 'home-1', pantries: [PANTRY], storesRead }),
   aPantry({
     id: PANTRY,
     name: 'Kitchen',
@@ -225,6 +228,8 @@ interface Options {
   held?: readonly PantryItemSeed[];
   /** Whether the home and its pantry are known when the review opens. */
   pantryKnown?: boolean;
+  /** Whether the household's stores have been read; else only its rows are held. */
+  storesRead?: boolean;
   /** Anything else the device holds: a list, the household's stores. */
   seed?: readonly Seed[];
   /** Waits for the matcher's first answer, or its refusal. */
@@ -241,6 +246,7 @@ async function setup({
   receipt = kroger(),
   held = [],
   pantryKnown = true,
+  storesRead = true,
   seed = [],
   matched = false,
 }: Options = {}) {
@@ -256,7 +262,7 @@ async function setup({
     {
       seed: [
         anAccount({ id: 'user-1', settings: { preferredCurrency: 'USD' } }),
-        ...(pantryKnown ? kitchen(held) : []),
+        ...(pantryKnown ? kitchen(held, storesRead) : []),
         receipt,
         ...seed,
       ],
@@ -1776,12 +1782,16 @@ describe('useReceiptReview', () => {
           }),
       },
       { when: 'of a store the household already has', known: ['store-27'] },
-    ])('learns nothing $when', async ({ known, api }) => {
-      const { learned, storeIds } = await confirmed({
+      // An Undo then could remove a store the household already had.
+      { when: "while the household's stores were never read", unread: true },
+    ])('learns nothing $when', async ({ known = [], api, unread }) => {
+      const { learned, storeIds, checkIns } = await confirmed({
         api: api?.(),
         seed: knowing(known),
+        storesRead: !unread,
       });
 
+      expect(checkIns()).toHaveLength(1);
       expect(learned).toBeNull();
       expect(storeIds()).toEqual(known);
     });

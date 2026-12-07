@@ -2,7 +2,7 @@
 import type { MembershipRole } from '#entities/home/domain/home';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
-import { reachOf } from '#replica/localReplica';
+import { deletePosition, reachOf } from '#replica/localReplica';
 import { useStore } from '#store';
 import { holdHomes, type HeldRestriction } from '../fixtures/homeRows';
 import { holdScopes } from '../listRowSeed';
@@ -37,6 +37,12 @@ export interface HomeSeed {
   defaultPantry?: string | null;
   /** Whether the feed has read the pantries the person reaches; it has unless stated. */
   pantriesRead?: boolean;
+  /**
+   * Whether the feed has read the home's own scope, its stores and usual stores
+   * among it; it has unless stated. Unread, the home is reached and its rows
+   * held, as after an update that drops every read position.
+   */
+  storesRead?: boolean;
   /** The others in it. */
   members?: readonly HomeMemberSeed[];
 }
@@ -66,6 +72,7 @@ export const aHome = ({
   pantries = [],
   defaultPantry,
   pantriesRead = true,
+  storesRead = true,
   members = [],
 }: HomeSeed): Seed => ({
   land() {
@@ -100,6 +107,7 @@ export const aHome = ({
     );
     // `holdHomes` states the whole reach; the homes seeded before stay in it.
     holdScopes(SyncScopeKind.Home, [...homes]);
+    if (!storesRead) heldReplica()?.transaction(tx => deletePosition(tx, id));
     if (pantriesRead) holdScopes(SyncScopeKind.Pantry, [...homePantries]);
     useStore.setState({ selectedHomeId: id, isHomeSelectionReady: true });
   },
