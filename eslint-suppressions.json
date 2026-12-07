@@ -1950,11 +1950,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/components/__tests__/PantryEmptyState.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/__tests__/PantryFilterChangeKeepsCells.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2119,21 +2114,6 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useAddPantryItemToShoppingList.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useConversionPreview.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useConvertAvailableQuantity.test.ts": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },
@@ -2487,11 +2467,6 @@
       "count": 2
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/utils/__tests__/summarizeBatchPricing.test.ts": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },

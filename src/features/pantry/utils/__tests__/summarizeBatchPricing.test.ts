@@ -1,6 +1,11 @@
+import type { Money } from '#domain/money';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
-import { money } from '#/test-utils/fixtures/money';
+
+const money = (amount: number, currencyCode = 'USD'): Money => ({
+  amount,
+  currencyCode,
+});
 
 const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
   status: 'ACTIVE' as const,

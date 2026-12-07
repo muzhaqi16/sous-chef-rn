@@ -1,12 +1,12 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { t } from '#i18n';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { PantryEmptyState } from '../PantryEmptyState';
 
 const renderEmpty = (state: { noPantries: boolean; pantriesHidden: boolean }) =>
-  renderWithApollo(
+  renderOnDevice(
     <PantryEmptyState
       showSkeletons={false}
       searchQuery=""
@@ -30,7 +30,7 @@ describe('PantryEmptyState offline', () => {
 
   // The device holds every stack of the pantry, so a miss offline is an answer.
   it('says no results for a search nothing held matches', () => {
-    renderWithApollo(
+    renderOnDevice(
       <PantryEmptyState
         showSkeletons={false}
         searchQuery="kale"

@@ -1,15 +1,30 @@
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
 import { useConversionPreview } from '../useConversionPreview';
 
 // 1 1/4 cup of this item weighs 177.4412 g.
 const CUP_PER_GRAM = 1.25 / 177.4412;
-interface Props {
-  inputQuantity: number | null;
+type Options = Parameters<typeof useConversionPreview>[0];
+
+/** The preview over `options`, its amount typed by `type`. */
+function preview(
+  options: Omit<Options, 'inputQuantity'>,
+  server = new EdgeServer(),
+) {
+  let inputQuantity: number | null = null;
+  const hook = renderHookOnDevice(
+    () => useConversionPreview({ ...options, inputQuantity }),
+    { link: server.link },
+  );
+  const type = (quantity: number) => {
+    inputQuantity = quantity;
+    hook.rerender(undefined);
+  };
+  return { result: hook.result, type };
 }
 
 beforeEach(() => {
@@ -22,96 +37,65 @@ afterEach(() => {
 
 describe('useConversionPreview', () => {
   it('formats both sides of a locally converted preview', async () => {
-    const { result, rerender } = renderHookWithApollo<
-      ReturnType<typeof useConversionPreview>,
-      Props
-    >(
-      ({ inputQuantity }) =>
-        useConversionPreview({
-          pantryItemId: 'pi1',
-          inputQuantity,
-          selectedUnitId: 'cup',
-          selectedUnit: { symbol: 'cup' },
-          trackingUnitId: 'g',
-          trackingUnit: { symbol: 'g' },
-          conversionRatio: CUP_PER_GRAM,
-        }),
-      {
-        operationMocks: [],
-        initialProps: { inputQuantity: null },
-      },
-    );
+    const { result, type } = preview({
+      pantryItemId: 'pi1',
+      selectedUnitId: 'cup',
+      selectedUnit: { symbol: 'cup' },
+      trackingUnitId: 'g',
+      trackingUnit: { symbol: 'g' },
+      conversionRatio: CUP_PER_GRAM,
+    });
 
-    rerender({ inputQuantity: 1.25 });
+    type(1.25);
 
     expect(result.current.previewText).toBe('1 1/4 cup ≈ 177.441 g');
   });
 
   it("writes each side in its own unit's notation", () => {
-    const { result, rerender } = renderHookWithApollo<
-      ReturnType<typeof useConversionPreview>,
-      Props
-    >(
-      ({ inputQuantity }) =>
-        useConversionPreview({
-          pantryItemId: 'pi1',
-          inputQuantity,
-          selectedUnitId: 'g',
-          selectedUnit: { symbol: 'g' },
-          selectedDisplayAsFraction: false,
-          trackingUnitId: 'kg',
-          trackingUnit: { symbol: 'kg' },
-          trackingDisplayAsFraction: false,
-          conversionRatio: 1000,
-        }),
-      {
-        operationMocks: [],
-        initialProps: { inputQuantity: null },
-      },
-    );
+    const { result, type } = preview({
+      pantryItemId: 'pi1',
+      selectedUnitId: 'g',
+      selectedUnit: { symbol: 'g' },
+      selectedDisplayAsFraction: false,
+      trackingUnitId: 'kg',
+      trackingUnit: { symbol: 'kg' },
+      trackingDisplayAsFraction: false,
+      conversionRatio: 1000,
+    });
 
-    rerender({ inputQuantity: 250 });
+    type(250);
 
     expect(result.current.previewText).toBe('250 g ≈ 0.25 kg');
   });
 
   it('asks the server once the input holds still, for the latest amount only', async () => {
-    const convert = recordMock(ConvertQuantityDocument, {
-      dataFor: vars => ({
-        convertQuantity: { value: Number(vars.quantity) * 14.787 },
-      }),
-    });
-    const { result, rerender } = renderHookWithApollo<
-      ReturnType<typeof useConversionPreview>,
-      Props
-    >(
-      ({ inputQuantity }) =>
-        useConversionPreview({
-          pantryItemId: 'pi1',
-          inputQuantity,
-          selectedUnitId: 'tbsp',
-          selectedUnit: { symbol: 'tbsp' },
-          selectedDisplayAsFraction: false,
-          trackingUnitId: 'ml',
-          trackingUnit: { symbol: 'mL' },
-          trackingDisplayAsFraction: false,
-          conversionRatio: null,
-        }),
+    const server = new EdgeServer().answersFrom(
+      ConvertQuantityDocument,
+      vars => ({ convertQuantity: { value: Number(vars.quantity) * 14.787 } }),
+    );
+    const { result, type } = preview(
       {
-        operationMocks: [convert.mock],
-        initialProps: { inputQuantity: null },
+        pantryItemId: 'pi1',
+        selectedUnitId: 'tbsp',
+        selectedUnit: { symbol: 'tbsp' },
+        selectedDisplayAsFraction: false,
+        trackingUnitId: 'ml',
+        trackingUnit: { symbol: 'mL' },
+        trackingDisplayAsFraction: false,
+        conversionRatio: null,
       },
+      server,
     );
 
-    rerender({ inputQuantity: 1 });
-    rerender({ inputQuantity: 2 });
+    type(1);
+    type(2);
     expect(result.current.previewLoading).toBe(true);
     expect(result.current.convertedValue).toBeNull();
 
     await drainTimers();
     expect(result.current.previewText).toBe('2 tbsp ≈ 29.574 mL');
     expect(result.current.previewLoading).toBe(false);
-    expect(convert.fired).toEqual([
+    expect(server.requestsFor(ConvertQuantityDocument)).toEqual([
       expect.objectContaining({ quantity: 2, fromUnitId: 'tbsp' }),
     ]);
   });
