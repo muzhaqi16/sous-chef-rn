@@ -74,6 +74,15 @@ function take<T>(
 }
 
 /**
+ * An answer built from the request's variables. Conditional, so the document
+ * resolves it before the callback is checked and its `__typename`s stay
+ * literal; a plain function type there widens them to `string`.
+ */
+type AnswerFrom<TData> = TData extends unknown
+  ? (variables: OperationVariables) => MockPart<Unmasked<TData>>
+  : never;
+
+/**
  * The API at the network's edge. It receives every request and answers only
  * what a test states (`answers`), so the device shows each other write as it
  * made it; a test asserts what the server received. A request can also be
@@ -163,7 +172,7 @@ export class EdgeServer {
    */
   answersFrom<TData, TVariables extends OperationVariables>(
     document: TypedDocumentNode<TData, TVariables>,
-    answer: (variables: OperationVariables) => MockPart<Unmasked<TData>>,
+    answer: AnswerFrom<TData>,
   ): this {
     this.stated.set(operationNameOf(document), answer);
     return this;

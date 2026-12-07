@@ -1,7 +1,13 @@
 /** The homes the person is in, in the app's terms. */
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import {
+  SyncScopeKind,
+  type MembershipRole,
+} from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
+import { reachOf } from '#replica/localReplica';
 import { useStore } from '#store';
 import { holdHomes } from '../fixtures/homeRows';
+import { holdScopes } from '../listRowSeed';
 import type { Seed } from './seed';
 
 /** Someone else in the home. */
@@ -28,10 +34,15 @@ type StoreState = ReturnType<typeof useStore.getState>;
 let before: Pick<StoreState, 'selectedHomeId' | 'isHomeSelectionReady'> | null =
   null;
 
+const reached = (kind: string): readonly string[] => {
+  const store = heldReplica();
+  return [...((store && reachOf(store, kind)) ?? [])];
+};
+
 /**
  * A home the signed-in person (`anAccount({ id: 'user-1' })`) is in, its
- * owner unless `role` says otherwise, held whole and selected; the selection
- * goes after the test.
+ * owner unless `role` says otherwise, held whole beside any other a test
+ * seeds, and selected (the last one landed); the selection goes after the test.
  */
 export const aHome = ({
   id,
@@ -43,6 +54,11 @@ export const aHome = ({
   land() {
     const { selectedHomeId, isHomeSelectionReady } = useStore.getState();
     before ??= { selectedHomeId, isHomeSelectionReady };
+    const homes = new Set([...reached(SyncScopeKind.Home), id]);
+    const homePantries = new Set([
+      ...reached(SyncScopeKind.Pantry),
+      ...pantries,
+    ]);
     holdHomes([
       {
         id,
@@ -57,6 +73,9 @@ export const aHome = ({
         })),
       },
     ]);
+    // `holdHomes` states the whole reach; the homes seeded before stay in it.
+    holdScopes(SyncScopeKind.Home, [...homes]);
+    holdScopes(SyncScopeKind.Pantry, [...homePantries]);
     useStore.setState({ selectedHomeId: id, isHomeSelectionReady: true });
   },
 });

@@ -12,6 +12,8 @@ export interface AccountSeed {
   readsIn?: ReadingSystem;
   /** Whether the person turned prices and budgets on; off unless stated. */
   pricesOn?: boolean;
+  /** The profile the person cooks from; none unless stated. */
+  dietaryProfile?: { id: string; cooksFor: number | null } | null;
 }
 
 type StoreState = ReturnType<typeof useStore.getState>;
@@ -30,6 +32,7 @@ export const anAccount = ({
   id,
   readsIn = 'METRIC',
   pricesOn = false,
+  dietaryProfile,
 }: AccountSeed = {}): Seed => ({
   land() {
     const state = useStore.getState();
@@ -44,7 +47,12 @@ export const anAccount = ({
       deviceUnitSystem: readsIn,
       budgetAndPrices: pricesOn,
     };
-    writeUserSettings(settings);
+    writeUserSettings(settings, {
+      dietaryProfile: dietaryProfile && {
+        __typename: 'DietaryProfile',
+        ...dietaryProfile,
+      },
+    });
     useStore.getState().mirrorSettings(mirroredFrom(settings));
   },
 });
