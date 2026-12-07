@@ -3221,11 +3221,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/useListSavings.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/hooks/useListSettings.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
