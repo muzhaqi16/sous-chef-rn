@@ -17,14 +17,6 @@
       "count": 5
     }
   },
-  "src/domain/reviewPrompt.ts": {
-    "sous-chef/domain-imports": {
-      "count": 5
-    },
-    "sous-chef/store-access": {
-      "count": 6
-    }
-  },
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
       "count": 2

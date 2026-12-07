@@ -13,7 +13,7 @@ import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { CookRecipeInputs } from '#features/recipes/offline/localWrites';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
-import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
+import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { generateEntityId } from '#utils/generateEntityId';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';

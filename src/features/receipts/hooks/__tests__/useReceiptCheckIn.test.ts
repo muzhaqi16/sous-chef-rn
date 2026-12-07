@@ -4,7 +4,7 @@ import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
-import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
+import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   EdgeServer,
@@ -23,7 +23,7 @@ import type { ReceiptLineChoice } from '../../store/receiptDraftStore';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
 import { useReceiptCheckIn, type ReceiptToCheckIn } from '../useReceiptCheckIn';
 
-jest.mock('#domain/reviewPrompt');
+jest.mock('#services/telemetry/reviewPrompt');
 
 const PANTRY_ID = 'pantry-1';
 

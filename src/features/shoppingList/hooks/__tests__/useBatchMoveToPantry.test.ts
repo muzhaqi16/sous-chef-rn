@@ -8,14 +8,14 @@ import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
+import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { MovePurchasedItemsToPantryDocument } from '../useBatchMoveToPantry.generated';
 import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
 
 // The OS review sheet waits out four seconds of quiet toasts, a clock this
 // test does not run; `reviewPrompt.test.ts` holds that wait.
-jest.mock('#domain/reviewPrompt');
+jest.mock('#services/telemetry/reviewPrompt');
 
 type Line = {
   __typename: 'MovePurchasedLineOutcome';
