@@ -1022,11 +1022,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/__tests__/selectionFollowsReach.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
   "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
     "sous-chef/store-access": {
       "count": 3
