@@ -9,18 +9,18 @@ import {
 
 interface TestItem {
   id: string;
-  itemName?: string | null;
-  expiresOn?: string | null;
+  name: string;
+  expiresOn: string | null;
   quantity: number;
-  createdAt?: string;
+  createdAt: string;
 }
 
 const makeItem = (
   overrides: Partial<TestItem> & { id: string; quantity: number },
 ): TestItem => ({
-  itemName: null,
+  name: '',
   expiresOn: null,
-  createdAt: undefined,
+  createdAt: '2024-01-01',
   ...overrides,
 });
 
@@ -102,13 +102,13 @@ describe('usePantrySorting', () => {
     );
 
     const items: TestItem[] = [
-      makeItem({ id: '1', itemName: 'Cheese', quantity: 1 }),
-      makeItem({ id: '2', itemName: 'Apple', quantity: 2 }),
-      makeItem({ id: '3', itemName: 'Banana', quantity: 3 }),
+      makeItem({ id: '1', name: 'Cheese', quantity: 1 }),
+      makeItem({ id: '2', name: 'Apple', quantity: 2 }),
+      makeItem({ id: '3', name: 'Banana', quantity: 3 }),
     ];
 
     const sorted = result.current.sortItems(items);
-    expect(sorted.map(i => i.itemName)).toEqual(['Apple', 'Banana', 'Cheese']);
+    expect(sorted.map(i => i.name)).toEqual(['Apple', 'Banana', 'Cheese']);
   });
 
   it('sorts items by quantity descending', () => {
@@ -213,21 +213,21 @@ describe('usePantrySorting', () => {
     const items: TestItem[] = [
       {
         id: 'b',
-        itemName: 'B',
+        name: 'B',
         expiresOn: '2024-02-01',
         quantity: 2,
         createdAt: '2024-02-01',
       },
       {
         id: 'c',
-        itemName: 'C',
+        name: 'C',
         expiresOn: '2024-03-01',
         quantity: 3,
         createdAt: '2024-03-01',
       },
       {
         id: 'a',
-        itemName: 'A',
+        name: 'A',
         expiresOn: '2024-01-01',
         quantity: 1,
         createdAt: '2024-01-01',

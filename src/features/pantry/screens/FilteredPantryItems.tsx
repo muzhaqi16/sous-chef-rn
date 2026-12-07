@@ -47,7 +47,7 @@ import {
 } from '#features/pantry/context/FilteredItemsActionsContext';
 import type { Translate } from '#i18n/types';
 import { compareExpiry, readExpiry } from '#domain/expiry';
-import type { ExpiryKind } from '#domain/expiry';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
@@ -60,21 +60,8 @@ type FilteredPantryItemsParams = {
   mode?: FilteredPantryItemsMode;
 };
 
-// Structurally compatible with `usePantryManagement`'s stacks, so they flow
-// through without casts.
-interface FilteredItem {
-  id: string;
-  /** The CATALOG item, which is what a shopping-list add sends. Not `id`. */
-  itemId: string;
-  itemName: string;
-  quantity: number;
-  heldQuantity: number;
-  displayAmount: { quantity: number; unit: { symbol: string } };
-  unit: { id: string; symbol: string } | null;
-  isLowStock: boolean;
-  expiresOn: string | null;
-  expiryKind: ExpiryKind | null;
-}
+// A shopping-list add sends the CATALOG item, `itemId`, never the stack's `id`.
+type FilteredItem = PantryItem;
 
 interface ModeConfig {
   title: string;
@@ -187,8 +174,8 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
         tone="primary"
         onPress={() =>
           handleAddToList(item.itemId, {
-            itemName: item.itemName,
-            unitId: item.unit?.id,
+            itemName: item.name,
+            unitId: item.unit.id,
           })
         }
         accessibilityLabel={t('labels.addToShoppingList')}
@@ -333,7 +320,7 @@ const FilteredPantryItemsContent: React.FC<
     rows: () =>
       filteredItems.map(item => ({
         itemId: item.itemId,
-        display: { itemName: item.itemName, unitId: item.unit.id },
+        display: { itemName: item.name, unitId: item.unit.id },
       })),
     homeId: selectedHomeId ?? undefined,
   });

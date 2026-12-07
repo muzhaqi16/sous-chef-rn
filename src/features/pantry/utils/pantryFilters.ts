@@ -14,7 +14,7 @@ export type LocationFilter = BuiltInLocationFilter | string;
 export function filterByLocation<
   T extends {
     storageState?: StorageState | null;
-    storageLocation?: { id: string } | null;
+    storageLocationId: string | null;
   },
 >(items: T[], locationFilter: LocationFilter): T[] {
   if (locationFilter === 'all') return items;
@@ -32,7 +32,7 @@ export function filterByLocation<
       case 'unassigned':
         return item.storageState === 'NONE';
       default:
-        return item.storageLocation?.id === locationFilter;
+        return item.storageLocationId === locationFilter;
     }
   });
 }

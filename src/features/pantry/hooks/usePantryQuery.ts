@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { logger } from '#utils/environment';
 import type {
@@ -17,9 +18,7 @@ import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 export type PantryQueryOptions = Pick<StandDownOptions, 'skip'>;
 
 /** One stack as the pantry list shows it. */
-export type PantryListItemNode = ReturnType<
-  typeof usePantryQuery
->['state']['pantryItems'][number];
+export type PantryListItemNode = PantryItem;
 
 /** The pantry screen's read, from the stacks the device holds, filtered and ordered as asked. */
 export function usePantryQuery(

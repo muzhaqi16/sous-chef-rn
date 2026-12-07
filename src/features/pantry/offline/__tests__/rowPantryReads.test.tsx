@@ -21,6 +21,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { isRecord } from '#utils/isRecord';
+import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import { PantryReplicaChangesDocument } from '../pantryReplica.generated';
 import { useHeldPantryCounts } from '../../hooks/useHeldPantryCounts';
 import { useHeldStacks } from '../../hooks/useHeldStacks';
@@ -55,7 +56,12 @@ const stack = (
   over: Record<string, unknown> = {},
 ) => ({
   table: 'pantry_item',
+  // Held whole: what a list shows is a stack the device holds all of.
   row: {
+    ...PANTRY_ITEM_DEFAULTS.fields,
+    brand: null,
+    netWeightUnit: null,
+    portionUnit: null,
     __typename: 'PantryItem',
     id,
     version: 1,
@@ -170,7 +176,7 @@ afterEach(() => {
 });
 
 const names = (result: { current: ReturnType<typeof usePantryQuery> }) =>
-  result.current.state.pantryItems.map(item => item.itemName);
+  result.current.state.pantryItems.map(item => item.name);
 
 it('lists the stacks newest added first, with the counts derived by the API’s rules', () => {
   const { result } = renderHookWithApollo(() => usePantryQuery('pantry-1'), {
@@ -369,6 +375,7 @@ describe('over whole feed rows', () => {
 
     expect([...result.current.existingCatalogIds].sort()).toEqual([
       'item-milk',
+      'item-s-rice',
       'item-yogurt',
     ]);
     expect(result.current.hasLoaded).toBe(true);

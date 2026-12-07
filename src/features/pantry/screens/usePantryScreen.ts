@@ -73,7 +73,7 @@ export function usePantryScreen() {
   const pantryItems = useLocalSearch(
     filterByLocation(rawPantryItems, locationFilter),
     searchQuery,
-    ['itemName'],
+    ['name'],
   );
 
   // 5. Create storage location + tab construction + count merging

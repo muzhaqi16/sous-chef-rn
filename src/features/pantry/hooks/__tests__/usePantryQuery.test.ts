@@ -1,103 +1,89 @@
-import {
-  PantryItemOrderField,
-  SortOrder,
-} from '#graphql/generated/schemaTypes';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
-import type { RootState } from '#store/index';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { useIsPantryQueryComplete } from '#store/useAppStore';
 import { usePantryQuery } from '../usePantryQuery';
 
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-10' }));
-
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: () => false,
-}));
-
-const mockSetIsPantryQueryComplete = jest.fn();
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: jest.fn(
-    <T>(selector: (state: RootState) => T): T =>
-      selector({
-        isHomeSelectionReady: true,
-        setIsPantryQueryComplete: mockSetIsPantryQueryComplete,
-      } as Partial<RootState> as RootState),
-  ),
-  useIsHomeSelectionReady: jest.fn(() => true),
-  useSetIsPantryQueryComplete: jest.fn(() => mockSetIsPantryQueryComplete),
-}));
-
-holdListsInReplica();
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  landPantry({
+/** The signed-in person's home, its pantry holding oats and milk. */
+const STOCKED = [
+  anAccount({ id: 'user-1' }),
+  aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+  aPantry({
     id: 'pantry-1',
+    homeId: 'home-1',
     items: [
-      { id: 'i-oats', itemName: 'Oats' },
-      { id: 'i-milk', itemName: 'Milk' },
+      aPantryItem({ id: 'i-oats', name: 'Oats' }),
+      aPantryItem({ id: 'i-milk', name: 'Milk' }),
     ],
-  });
-});
+  }),
+];
 
-const names = (items: ReadonlyArray<{ itemName: string }>) =>
-  items.map(({ itemName }) => itemName);
+/** The read, and whether it says the pantry read settled. */
+const readOver = (read: () => ReturnType<typeof usePantryQuery>) =>
+  renderHookOnDevice(
+    () => ({ read: read(), settled: useIsPantryQueryComplete() }),
+    { seed: STOCKED },
+  );
+
+const names = (items: readonly { name: string }[]) =>
+  items.map(({ name }) => name);
 
 describe('usePantryQuery', () => {
   it('reads nothing with no pantry', () => {
-    const { result } = renderHookWithApollo(() => usePantryQuery(undefined));
+    const { result } = readOver(() => usePantryQuery(undefined));
 
-    expect(result.current.state.pantryItems).toEqual([]);
-    expect(result.current.state.loading).toBe(false);
-    expect(result.current.state.skipped).toBe(true);
-    expect(mockSetIsPantryQueryComplete).toHaveBeenCalledWith(false);
+    expect(result.current.read.state).toMatchObject({
+      pantryItems: [],
+      loading: false,
+      skipped: true,
+    });
+    expect(result.current.settled).toBe(false);
   });
 
   it('shows the stacks the pantry holds, and says the read settled', () => {
-    const { result } = renderHookWithApollo(() => usePantryQuery('pantry-1'));
+    const { result } = readOver(() => usePantryQuery('pantry-1'));
 
-    expect(names(result.current.state.pantryItems).sort()).toEqual([
+    expect(names(result.current.read.state.pantryItems).sort()).toEqual([
       'Milk',
       'Oats',
     ]);
-    expect(result.current.state.totalCount).toBe(2);
-    expect(result.current.state.loading).toBe(false);
-    expect(mockSetIsPantryQueryComplete).toHaveBeenCalledWith(true);
+    expect(result.current.read.state.totalCount).toBe(2);
+    expect(result.current.read.state.loading).toBe(false);
+    expect(result.current.settled).toBe(true);
   });
 
   it('filters and orders as asked', () => {
-    const { result } = renderHookWithApollo(() =>
-      usePantryQuery('pantry-1', { search: 'oat' }, [
-        { field: PantryItemOrderField.ItemName, direction: SortOrder.Asc },
-      ]),
+    const byName = [{ field: 'ITEM_NAME', direction: 'ASC' }] as const;
+    const { result } = readOver(() =>
+      usePantryQuery('pantry-1', null, [...byName]),
     );
-    const ordered = renderHookWithApollo(() =>
-      usePantryQuery('pantry-1', null, [
-        { field: PantryItemOrderField.ItemName, direction: SortOrder.Asc },
-      ]),
+    const searched = readOver(() =>
+      usePantryQuery('pantry-1', { search: 'oat' }, [...byName]),
     );
 
-    expect(names(result.current.state.pantryItems)).toEqual(['Oats']);
-    expect(names(ordered.result.current.state.pantryItems)).toEqual([
+    expect(names(result.current.read.state.pantryItems)).toEqual([
       'Milk',
+      'Oats',
+    ]);
+    expect(names(searched.result.current.read.state.pantryItems)).toEqual([
       'Oats',
     ]);
   });
 
   it('stands down while skipped, and reads once the skip lifts', () => {
-    const { result, rerender } = renderHookWithApollo(
-      ({ skip }: { skip: boolean }) =>
-        usePantryQuery('pantry-1', null, null, { skip }),
-      { initialProps: { skip: true } },
+    let skip = true;
+    const { result, rerender } = readOver(() =>
+      usePantryQuery('pantry-1', null, null, { skip }),
     );
 
-    expect(result.current.state.skipped).toBe(true);
-    expect(result.current.state.pantryItems).toEqual([]);
+    expect(result.current.read.state.skipped).toBe(true);
+    expect(result.current.read.state.pantryItems).toEqual([]);
 
-    rerender({ skip: false });
+    skip = false;
+    rerender(undefined);
 
-    expect(result.current.state.skipped).toBe(false);
-    expect(result.current.state.pantryItems).toHaveLength(2);
+    expect(result.current.read.state.skipped).toBe(false);
+    expect(result.current.read.state.pantryItems).toHaveLength(2);
   });
 });

@@ -4,19 +4,19 @@ import { filterByLocation } from '../pantryFilters';
 interface Stack {
   id: string;
   storageState: StorageState | null;
-  storageLocation: { id: string } | null;
+  storageLocationId: string | null;
 }
 
 describe('filterByLocation', () => {
   const items: Stack[] = [
-    { id: '1', storageState: 'REFRIGERATED', storageLocation: null },
-    { id: '2', storageState: 'FROZEN', storageLocation: null },
-    { id: '3', storageState: 'AMBIENT', storageLocation: null },
-    { id: '4', storageState: null, storageLocation: null },
+    { id: '1', storageState: 'REFRIGERATED', storageLocationId: null },
+    { id: '2', storageState: 'FROZEN', storageLocationId: null },
+    { id: '3', storageState: 'AMBIENT', storageLocationId: null },
+    { id: '4', storageState: null, storageLocationId: null },
     {
       id: '5',
       storageState: 'REFRIGERATED',
-      storageLocation: { id: 'loc-1' },
+      storageLocationId: 'loc-1',
     },
   ];
 
@@ -52,7 +52,7 @@ describe('filterByLocation', () => {
   it('filters by unassigned (NONE), which has its own tab now', () => {
     const withNone: Stack[] = [
       ...items,
-      { id: '6', storageState: 'NONE', storageLocation: null },
+      { id: '6', storageState: 'NONE', storageLocationId: null },
     ];
     expect(filterByLocation(withNone, 'unassigned').map(i => i.id)).toEqual([
       '6',

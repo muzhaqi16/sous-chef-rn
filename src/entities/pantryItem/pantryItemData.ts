@@ -8,6 +8,7 @@ import { heldReplica } from '#replica/heldReplica';
 import { holdsScope, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
@@ -60,6 +61,7 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   isLowStock: row.isLowStock,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
+  storageLocationId: row.storageLocation?.id ?? null,
   storageLocationName: row.storageLocation?.name ?? null,
   fullPackages: row.stockBreakdown.fullPackages,
   activeBatchCount: row.activeBatchCount,
@@ -75,6 +77,7 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   tags: row.tags,
   minQuantity: row.minQuantity,
   restockQuantity: row.restockQuantity,
+  createdAt: row.createdAt,
 });
 
 const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
@@ -202,6 +205,22 @@ export function usePantryItemsIn(
   );
   return read?.values;
 }
+
+/**
+ * A pantry's stacks the device holds whole, inside a read already open on the
+ * replica, for a reader that filters, orders and counts them itself.
+ */
+export const readPantryItemsIn = (
+  store: RowStore,
+  pantryId: string,
+): PantryItem[] =>
+  rowDb(store)
+    .select()
+    .from(pantryItemRows)
+    .where(eq(pantryItemRows.pantryId, pantryId))
+    .all()
+    .filter(heldWhole)
+    .map(toPantryItem);
 
 /** A pantry's stacks of one catalog item the device holds whole, live, oldest first. */
 export function usePantryItemsOf(

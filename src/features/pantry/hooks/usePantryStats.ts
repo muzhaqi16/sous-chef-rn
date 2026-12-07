@@ -4,7 +4,7 @@ import type { LocationCounts } from './pantryDataTypes';
 /** Minimal pantry-item shape this hook reads when counting client-side. */
 interface PantryStatsItem {
   storageState?: StorageState | null;
-  storageLocation?: { id: string } | null;
+  storageLocationId?: string | null;
 }
 
 interface UsePantryStatsOptions {
@@ -93,7 +93,7 @@ export function usePantryStats(options: UsePantryStatsOptions): {
           break;
       }
 
-      const customLocationId = item.storageLocation?.id;
+      const customLocationId = item.storageLocationId;
       if (customLocationId) {
         customLocationCounts[customLocationId] =
           (customLocationCounts[customLocationId] ?? 0) + 1;

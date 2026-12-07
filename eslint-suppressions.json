@@ -1251,11 +1251,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/PantryContent.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/PantryDetailInfo.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1279,11 +1274,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/__tests__/PantryContent.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/components/__tests__/PantryDetailInfo.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -1292,19 +1282,9 @@
       "count": 3
     }
   },
-  "src/features/pantry/components/__tests__/PantryFilterChangeKeepsCells.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/__tests__/PantryItemCard.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/pantry/components/__tests__/usePantryImagePreload.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/pantry/components/analyticsTabs/UsageTab.tsx": {
@@ -1347,21 +1327,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/pantryDisplay/renderItem.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    }
-  },
-  "src/features/pantry/components/pantryDisplay/types.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/usePantryImagePreload.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/useStockCheckEntry.ts": {
     "sous-chef/store-access": {
       "count": 1
@@ -1373,14 +1338,6 @@
     },
     "sous-chef/presentation-imports": {
       "count": 1
-    }
-  },
-  "src/features/pantry/hooks/__tests__/usePantryQuery.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/pantry/hooks/__tests__/useStockCheck.test.ts": {
@@ -1436,7 +1393,7 @@
   },
   "src/features/pantry/hooks/usePantryQuery.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/pantry/hooks/usePantryRead.ts": {

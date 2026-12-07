@@ -2,14 +2,13 @@
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  heldStacks,
-  landPantry,
-  type PantryItemFixture,
-} from '#/test-utils/fixtures/pantryFixtures';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { t } from '#i18n';
 
 import {
@@ -26,14 +25,6 @@ import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
-
-/** The rows the screen hands over, each readable by its card from the replica. */
-function stocked(rows: PantryItemFixture[]) {
-  landPantry({ id: 'p1', items: rows });
-  return heldStacks('p1');
-}
-
-holdListsInReplica();
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {
@@ -52,29 +43,52 @@ const props = (over: Partial<PantryContentProps> = {}): PantryContentProps => ({
   ...over,
 });
 
+interface ContentProps {
+  over: Partial<PantryContentProps>;
+  /** The held stacks the screen hands over, by id; all of them unless said. */
+  shown?: readonly string[];
+  sheetOpen: boolean;
+}
+
 /** The content as the pantry tab mounts it, under the app's backdrop. */
-function renderContent(
-  over: Partial<PantryContentProps> = {},
-  rows: PantryItemFixture[] = [],
-) {
-  const items = stocked(rows);
-  const ui = (next: Partial<PantryContentProps>, sheetOpen = false) => (
+function Content({ over, shown, sheetOpen }: ContentProps) {
+  const held = usePantryItemsIn('p1') ?? [];
+  const items = shown ? held.filter(({ id }) => shown.includes(id)) : held;
+  return (
     <OverlayBackdropProvider>
       <Sheet open={sheetOpen} />
-      <PantryContent {...props({ items, ...over, ...next })} />
+      <PantryContent {...props({ items, ...over })} />
     </OverlayBackdropProvider>
   );
-  const view = renderWithApollo(ui({}), { cache: makeCache() });
+}
+
+function renderContent(
+  over: Partial<PantryContentProps> = {},
+  stacks: readonly PantryItemSeed[] = [],
+) {
+  const ui = (
+    next: Partial<PantryContentProps>,
+    sheetOpen = false,
+    shown?: readonly string[],
+  ) => (
+    <Content over={{ ...over, ...next }} shown={shown} sheetOpen={sheetOpen} />
+  );
+  const view = renderOnDevice(ui({}), {
+    seed: [aPantry({ id: 'p1', items: stacks })],
+  });
   return {
-    items,
     /** The same content with props the screen has since changed. */
-    update: (next: Partial<PantryContentProps>, sheetOpen = false) => {
-      view.rerender(ui(next, sheetOpen));
+    update: (
+      next: Partial<PantryContentProps>,
+      sheetOpen = false,
+      shown?: readonly string[],
+    ) => {
+      view.rerender(ui(next, sheetOpen, shown));
     },
   };
 }
 
-const MILK: PantryItemFixture[] = [{ id: 'i1', itemName: 'Milk' }];
+const MILK = [aPantryItem({ id: 'i1', name: 'Milk' })];
 
 const shownNames = () =>
   screen
@@ -128,10 +142,10 @@ describe('waiting on rows', () => {
 });
 
 describe('the order of the rows', () => {
-  const unsorted: PantryItemFixture[] = [
-    { id: 'i1', itemName: 'Rice' },
-    { id: 'i2', itemName: 'Beans' },
-    { id: 'i3', itemName: 'Apples' },
+  const unsorted = [
+    aPantryItem({ id: 'i1', name: 'Rice' }),
+    aPantryItem({ id: 'i2', name: 'Beans' }),
+    aPantryItem({ id: 'i3', name: 'Apples' }),
   ];
   const byName = {
     initialSortOption: PantrySortOption.NAME,
@@ -185,24 +199,22 @@ describe('switching what the list shows', () => {
 
 // Each write behind a sheet would re-render every mounted row unseen.
 describe('rows behind a sheet', () => {
-  const twoRows: PantryItemFixture[] = [
-    { id: 'i1', itemName: 'Milk' },
-    { id: 'i2', itemName: 'Rice' },
+  const twoRows = [
+    aPantryItem({ id: 'i1', name: 'Milk' }),
+    aPantryItem({ id: 'i2', name: 'Rice' }),
   ];
 
   it('hold still while a sheet covers them, and catch up once it closes', () => {
-    const { items, update } = renderContent({}, twoRows);
-    const [milk] = items;
-    if (!milk) throw new Error('no first row');
+    const { update } = renderContent({}, twoRows);
 
-    update({ items }, true);
-    update({ items: [milk] }, true);
+    update({}, true);
+    update({}, true, ['i1']);
     expect(shownNames()).toEqual(['Milk', 'Rice']);
 
-    update({ items: [milk] }, false);
+    update({}, false, ['i1']);
     expect(shownNames()).toEqual(['Milk']);
 
-    update({ items: [milk] }, true);
+    update({}, true, ['i1']);
     expect(shownNames()).toEqual(['Milk']);
   });
 });

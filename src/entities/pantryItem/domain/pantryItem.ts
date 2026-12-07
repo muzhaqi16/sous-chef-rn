@@ -75,7 +75,8 @@ export interface PantryItem {
   readonly isLowStock: boolean;
   readonly expiresOn: string | null;
   readonly expiryKind: ExpiryKind | null;
-  /** The name of the location it is kept in, when it has one. */
+  /** The location it is kept in, when it has one, and its name. */
+  readonly storageLocationId: string | null;
   readonly storageLocationName: string | null;
   /** The unopened packages among what it holds. */
   readonly fullPackages: number;
@@ -96,6 +97,8 @@ export interface PantryItem {
   readonly minQuantity: number | null;
   /** What a restock of it brings it up to. */
   readonly restockQuantity: number | null;
+  /** When it was added. */
+  readonly createdAt: string;
 }
 
 /**

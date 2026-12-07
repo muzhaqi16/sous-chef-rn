@@ -10,6 +10,8 @@ import {
   type CountedStack,
 } from '#entities/pantryItem/pantryCounts';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { readPantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import {
   PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
@@ -35,7 +37,7 @@ import { useTableRead } from '#replica/useLiveRows';
 /** One pantry as the device holds it, with its stacks and its home's locations. */
 export type PantryRead = PantryRow & {
   stats: ReturnType<typeof pantryCountsOf>;
-  items: PantryItemRow[];
+  items: PantryItem[];
   storageLocations: HeldLocation[];
 };
 
@@ -56,15 +58,15 @@ const counted = (row: PantryItemRow): CountedStack => ({
 });
 
 /** Every word of `search`, any order, ignoring case and punctuation, in the name or notes. */
-function matchesSearch(row: PantryItemRow, search: string): boolean {
+function matchesSearch(stack: PantryItem, search: string): boolean {
   const words = (text: string) =>
     text
       .toLocaleLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
   const held = new Set([
-    ...words(row.itemName),
-    ...words(row.storageNotes ?? ''),
+    ...words(stack.name),
+    ...words(stack.storageNotes ?? ''),
   ]);
   const heldText = [...held].join(' ');
   return words(search).every(word => heldText.includes(word));
@@ -72,29 +74,29 @@ function matchesSearch(row: PantryItemRow, search: string): boolean {
 
 /** The filters as the API applies them, on the stacks held. */
 function filtered(
-  rows: readonly PantryItemRow[],
+  stacks: readonly PantryItem[],
   filters: PantryItemFilters | null | undefined,
   today: string,
-): PantryItemRow[] {
-  if (!filters) return [...rows];
+): PantryItem[] {
+  if (!filters) return [...stacks];
   const { search, tags } = filters;
-  return rows.filter(
-    row =>
+  return stacks.filter(
+    stack =>
       (!filters.storageLocationId ||
-        row.storageLocation?.id === filters.storageLocationId) &&
-      (!filters.storageState || row.storageState === filters.storageState) &&
-      (!filters.itemId || row.itemId === filters.itemId) &&
-      (!filters.condition || row.condition === filters.condition) &&
-      (!filters.lowStock || row.isLowStock) &&
+        stack.storageLocationId === filters.storageLocationId) &&
+      (!filters.storageState || stack.storageState === filters.storageState) &&
+      (!filters.itemId || stack.itemId === filters.itemId) &&
+      (!filters.condition || stack.condition === filters.condition) &&
+      (!filters.lowStock || stack.isLowStock) &&
       // Expiring here has no lower bound: the expired come with it.
       (!filters.expiringSoon ||
         isDueBy(
-          counted(row),
+          stack,
           filters.today ?? today,
           filters.expirationDays ?? undefined,
         )) &&
-      (!tags?.length || tags.every(tag => row.tags.includes(tag))) &&
-      (!search || matchesSearch(row, search)),
+      (!tags?.length || tags.every(tag => stack.tags.includes(tag))) &&
+      (!search || matchesSearch(stack, search)),
   );
 }
 
@@ -102,17 +104,17 @@ type Comparable = string | number | null;
 
 function orderValueOf(
   field: PantryItemOrderField,
-): (row: PantryItemRow) => Comparable {
+): (stack: PantryItem) => Comparable {
   switch (field) {
     case PantryItemOrderField.AddedAt:
     case PantryItemOrderField.CreatedAt:
-      return row => row.createdAt;
+      return stack => stack.createdAt;
     case PantryItemOrderField.CurrentQuantity:
-      return row => row.heldQuantity;
+      return stack => stack.heldQuantity;
     case PantryItemOrderField.ExpiresOn:
-      return row => row.expiresOn;
+      return stack => stack.expiresOn;
     case PantryItemOrderField.ItemName:
-      return row => row.itemName.toLocaleLowerCase();
+      return stack => stack.name.toLocaleLowerCase();
   }
 }
 
@@ -125,16 +127,16 @@ const NEWEST_ADDED: PantryItemOrder[] = [
  * added first, and ties by id.
  */
 function ordered(
-  rows: PantryItemRow[],
+  stacks: PantryItem[],
   orderBy: PantryItemOrder[] | null | undefined,
-): PantryItemRow[] {
+): PantryItem[] {
   const keys = (orderBy?.length ? orderBy : NEWEST_ADDED).map(
     ({ field, direction }) => ({
       valueOf: orderValueOf(field),
       sign: direction === SortOrder.Asc ? 1 : -1,
     }),
   );
-  return rows.sort((a, b) => {
+  return stacks.sort((a, b) => {
     for (const { valueOf, sign } of keys) {
       const [x, y] = [valueOf(a), valueOf(b)];
       if (x === y) continue;
@@ -146,13 +148,6 @@ function ordered(
     return a.id.localeCompare(b.id);
   });
 }
-
-const stacksOf = (store: RowStore, pantryId: string): PantryItemRow[] =>
-  rowDb(store)
-    .select()
-    .from(pantryItemRows)
-    .where(eq(pantryItemRows.pantryId, pantryId))
-    .all();
 
 /**
  * One pantry from the replica: its stacks as the filters and order ask, its
@@ -172,11 +167,11 @@ function readPantry(
     .where(eq(pantryRows.id, pantryId))
     .get();
   if (!pantry) return undefined;
-  const stacks = stacksOf(store, pantryId);
+  const stacks = readPantryItemsIn(store, pantryId);
   const storageLocations = readHeldLocations(store, pantry.homeId);
   return {
     ...pantry,
-    stats: pantryCountsOf(stacks.map(counted), today, storageLocations),
+    stats: pantryCountsOf(stacks, today, storageLocations),
     items: ordered(filtered(stacks, filters, today), orderBy),
     storageLocations,
   };
@@ -241,7 +236,7 @@ function readPantryCounts(store: RowStore, pantryId: string, today: string) {
     .where(eq(pantryRows.id, pantryId))
     .get();
   if (!held) return undefined;
-  return pantryCountsOf(stacksOf(store, pantryId).map(counted), today, []);
+  return pantryCountsOf(readPantryItemsIn(store, pantryId), today, []);
 }
 
 /**
