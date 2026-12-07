@@ -7,7 +7,7 @@
  * returning the pending Set itself would re-render every visible row whenever
  * any queue entry changed.
  */
-import { act } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -29,22 +29,21 @@ async function watchWhileAChangeWaits(id: string | undefined) {
     UpdateBrandListDocument,
     new NetworkRequestError('Network request failed'),
   );
-  const { result } = renderHookOnDevice(
-    () => ({ pending: useIsPendingSync(id), lists: useBrandLists() }),
-    {
-      seed: [
-        anAccount({ id: 'user-1', brandLists: [{ id: LIST, name: 'Avoid' }] }),
-      ],
-      link: server.link,
-      realLinks: true,
-    },
-  );
-  expect(result.current.pending).toBe(false);
+  // Its own root, so only the queue's change can re-render it.
+  const watched = renderHook(() => useIsPendingSync(id));
+  const { result } = renderHookOnDevice(() => useBrandLists(), {
+    seed: [
+      anAccount({ id: 'user-1', brandLists: [{ id: LIST, name: 'Avoid' }] }),
+    ],
+    link: server.link,
+    realLinks: true,
+  });
+  expect(watched.result.current).toBe(false);
 
   await act(async () => {
-    await result.current.lists.setEnabled(LIST, false);
+    await result.current.setEnabled(LIST, false);
   });
-  return result.current.pending;
+  return watched.result.current;
 }
 
 describe('useIsPendingSync', () => {
