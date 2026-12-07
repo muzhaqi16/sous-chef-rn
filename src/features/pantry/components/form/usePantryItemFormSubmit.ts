@@ -18,17 +18,14 @@ import {
   useUpdatePantryItem,
   useUpdatePantryItemQuantity,
 } from '#features/pantry/offline/pantryData';
+import { usePantryUnitChange } from '#features/pantry/offline/unitChangeData';
 import {
   pantryItemChanges,
   type PantryItemFormDirty,
   type PantryItemFormValues,
   type UnitSelection,
 } from './pantryItemFormConfig';
-import {
-  runUnitChange,
-  type UnitChangeDeps,
-  type UnitChangeField,
-} from './unitChangeFlow';
+import { runUnitChange, type UnitChangeField } from './unitChangeFlow';
 
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
@@ -38,8 +35,6 @@ export interface UsePantryItemFormSubmitParams {
   trackingUnit: UnitSelection;
   netWeightUnitId: string | null;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
-  /** Previews and makes a unit change, bound to this item. */
-  unitChange: Pick<UnitChangeDeps, 'preview' | 'change'>;
   /** Reports a problem the user can fix on the field it concerns. */
   reportFieldError: (
     field: UnitChangeField | 'netWeightUnit',
@@ -64,6 +59,7 @@ function packageSizeOf(values: PantryItemFormValues) {
 export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
   const { updatePantryItem } = useUpdatePantryItem();
   const { updateQuantity } = useUpdatePantryItemQuantity();
+  const unitChange = usePantryUnitChange();
 
   const handleSave = async (typed: PantryItemFormValues) => {
     const typedQuantity = parseFractionalInput(typed.quantityInput ?? '');
@@ -124,7 +120,10 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
       if (unitChanged) {
         // The net weight is one package when a measure becomes a count.
         const changed = await runUnitChange(
-          { ...params.unitChange, reportFieldError: params.reportFieldError },
+          {
+            preview: request => unitChange.preview(itemId, request),
+            reportFieldError: params.reportFieldError,
+          },
           {
             unitId,
             // What the field shows, never the stored value it rounds: a

@@ -29,7 +29,6 @@ import {
   editedAmount,
   type EditedStack,
 } from '#entities/pantryItem/domain/editedAmount';
-import { usePantryUnitChange } from '#features/pantry/hooks/usePantryUnitChange';
 import { reportValidationErrors } from '#utils/validation/common';
 import {
   TAB_FIELDS,
@@ -184,8 +183,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     revalidateNetWeight();
   };
 
-  const unitChange = usePantryUnitChange();
-
   const { handleSave } = usePantryItemFormSubmit({
     itemId,
     currentPantryId,
@@ -194,10 +191,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     trackingUnit,
     netWeightUnitId: firstNonBlank(watchedValues.netWeightUnitId) ?? null,
     resolveUnitId,
-    unitChange: {
-      preview: request => unitChange.preview({ ...request, id: itemId }),
-      change: request => unitChange.change({ ...request, id: itemId }),
-    },
     reportFieldError: (field, message) => {
       setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field)));
       setError(field, { type: 'server', message }, { shouldFocus: false });

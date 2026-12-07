@@ -3,61 +3,28 @@ import type { AlertButton } from '#platform/presenters';
 import { errorService } from '#services/errorService';
 import { isTranslationKey, t } from '#i18n';
 import {
-  ErrorCode,
-  PantryUnitChangeMethod,
-  PantryUnitChangeResolution,
-} from '#graphql/generated/schemaTypes';
-import {
   formatAmountWithUnit,
   formatQuantityWithUnit,
   resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
-import type {
-  ChangeOutcome,
-  PreviewOutcome,
-  UnitChangePreview,
-  UnitChangeRequest,
-} from '#features/pantry/hooks/usePantryUnitChange';
-
-/**
- * What a preview asks of the user:
- * - `summary`: nothing — confirm the before and after;
- * - `estimate`: the route is approximate, so the estimate or an amount;
- * - `recount`: no route, so an amount in the new unit;
- * - `packageSize`: a measure becoming a count, so the size of one package;
- * - `refused`: the change cannot be made; the reason is shown.
- */
-type UnitChangeMode =
-  | 'summary'
-  | 'estimate'
-  | 'recount'
-  | 'packageSize'
-  | 'refused';
-
-/** @internal Test seam. */
-export function unitChangeMode(preview: UnitChangePreview): UnitChangeMode {
-  const { refusal } = preview;
-  if (preview.conflictingPantryItemId) return 'refused';
-  if (refusal?.field === 'packageSize') return 'packageSize';
-  if (refusal?.code === ErrorCode.UnitChangeNeedsResolution) return 'estimate';
-  if (preview.method === null) {
-    return !refusal || refusal.field === 'quantity' ? 'recount' : 'refused';
-  }
-  return refusal ? 'refused' : 'summary';
-}
+import {
+  unitChangeMode,
+  type ChangeOutcome,
+  type PreviewOutcome,
+  type PreviewUnit,
+  type UnitChangePreview,
+  type UnitChangeRequest,
+} from '#features/pantry/domain/unitChange';
 
 /** The form fields a unit change reports on. */
 export type UnitChangeField = 'unit' | 'quantityInput' | 'netWeight';
 
 type PackageSize = NonNullable<UnitChangeRequest['packageSize']>;
-type ChangeRequest = Omit<UnitChangeRequest, 'id'>;
 
 export interface UnitChangeDeps {
-  preview: (request: ChangeRequest) => Promise<PreviewOutcome>;
-  change: (
-    request: ChangeRequest & { version: number },
-  ) => Promise<ChangeOutcome>;
+  /** Previews moving this stack as asked, with a way to make that change. */
+  preview: (request: UnitChangeRequest) => Promise<PreviewOutcome>;
   reportFieldError: (field: UnitChangeField, message: string) => void;
 }
 
@@ -71,13 +38,12 @@ export interface UnitChangeTarget {
   shownBefore?: string;
 }
 
-/** A request and what the server says it would do. */
+/** A request, what the server says it would do, and the way to make it. */
 interface Option {
-  request: ChangeRequest;
+  request: UnitChangeRequest;
   preview: UnitChangePreview;
+  change: (request: UnitChangeRequest) => Promise<ChangeOutcome>;
 }
-
-type PreviewUnit = UnitChangePreview['toUnit'];
 
 const amountText = (quantity: number | null | undefined, unit: PreviewUnit) =>
   formatQuantityWithUnit(quantity, unit, {
@@ -141,7 +107,7 @@ function summaryMessage(
       after: shownAfter(preview),
     }),
   ];
-  if (preview.method === PantryUnitChangeMethod.Recount) {
+  if (preview.method === 'RECOUNT') {
     lines.push(t('unitChange.recountNote'));
   } else if (preview.exact !== null) {
     lines.push(t(preview.exact ? 'unitChange.exact' : 'unitChange.estimate'));
@@ -300,15 +266,13 @@ async function decide(
         [{ label: t('unitChange.title'), value: setChoice.value }],
       );
     case 'estimate': {
+      const converting: Option = {
+        ...convert,
+        request: { ...convert.request, resolution: 'CONVERT' },
+      };
       const estimate = {
         label: t('unitChange.convertToAbout', { amount: shownAfter(preview) }),
-        value: {
-          ...convert,
-          request: {
-            ...convert.request,
-            resolution: PantryUnitChangeResolution.Convert,
-          },
-        },
+        value: converting,
       };
       const lead = [
         t('unitChange.estimateChoice', {
@@ -383,11 +347,11 @@ async function decide(
 
 async function previewed(
   deps: UnitChangeDeps,
-  request: ChangeRequest,
+  request: UnitChangeRequest,
 ): Promise<Option | PreviewOutcome['status']> {
   const outcome = await deps.preview(request);
   return outcome.status === 'ready'
-    ? { request, preview: outcome.preview }
+    ? { request, preview: outcome.preview, change: outcome.change }
     : outcome.status;
 }
 
@@ -404,9 +368,9 @@ export async function runUnitChange(
   deps: UnitChangeDeps,
   target: UnitChangeTarget,
 ): Promise<boolean> {
-  const setRequest: ChangeRequest = {
+  const setRequest: UnitChangeRequest = {
     unitId: target.unitId,
-    resolution: PantryUnitChangeResolution.Recount,
+    resolution: 'RECOUNT',
     quantity: target.amount,
   };
 
@@ -452,10 +416,7 @@ export async function runUnitChange(
     const chosen = await decide(deps, convert, set, target, notice);
     if (!chosen) return false;
 
-    const result = await deps.change({
-      ...chosen.request,
-      version: chosen.preview.version,
-    });
+    const result = await chosen.change(chosen.request);
     if (result.status === 'changed') return true;
     if (result.status === 'failed') {
       deps.reportFieldError(formFieldOf(result.field), result.message);
