@@ -3,7 +3,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useUser } from '#store/useAppStore';
-import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
+import type { NewHome } from '#entities/home/domain/home';
 import { useTranslation } from '#i18n';
 import { createHomeWrite } from '#features/home/offline/localWrites';
 
@@ -29,11 +29,16 @@ export function useCreateHome() {
 
   /** `fallback` is the copy for a failure its code does not describe. */
   const createHome = async (
-    fields: Omit<CreateHomeInput, 'id' | 'createDefaultPantry'>,
+    home: NewHome,
     fallback: string = t('errors.createHomeFailed'),
   ): Promise<CreateHomeOutcome> => {
     const id = generateEntityId();
-    const input = { ...fields, id, createDefaultPantry: false };
+    const input = {
+      ...home,
+      tags: home.tags?.slice(),
+      id,
+      createDefaultPantry: false,
+    };
 
     const inputs: CreateHomeInputs = {
       home: input,

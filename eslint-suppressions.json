@@ -1185,11 +1185,6 @@
       "count": 3
     }
   },
-  "src/features/home/hooks/useCreateHome.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/home/hooks/useDefaultHome.ts": {
     "sous-chef/store-access": {
       "count": 4

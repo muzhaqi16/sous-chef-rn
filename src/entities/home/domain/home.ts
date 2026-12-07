@@ -6,6 +6,26 @@ export interface Home {
   readonly name: string;
 }
 
+/** What a home is for: a household, one person's own, a holiday place. */
+export type HomeType =
+  | 'BOAT'
+  | 'HOUSEHOLD'
+  | 'OFFICE'
+  | 'OTHER'
+  | 'PERSONAL'
+  | 'VACATION';
+
+/** What a new home starts with; its create mints the id. */
+export interface NewHome {
+  readonly name: string;
+  readonly description?: string;
+  readonly type?: HomeType;
+  readonly isPublic?: boolean;
+  /** Opens its join code at once, which needs a verified email. */
+  readonly allowJoinCode?: boolean;
+  readonly tags?: readonly string[];
+}
+
 /** What a home's settings change: its name, and whether its join code admits anyone. */
 export type HomeChanges = {
   readonly name?: string;
