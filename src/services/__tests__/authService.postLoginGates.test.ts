@@ -17,6 +17,7 @@ import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { useStore } from '#store';
+import { recordApiReachability } from '#store/networkAccessors';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import {
   LoginDocument,
@@ -240,6 +241,24 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
         isInternetReachable: false,
         networkType: 'none',
       });
+    });
+
+    await signIn(listing());
+
+    expect(server.requestsFor(MyDeviceCredentialsDocument)).toEqual([]);
+    expect(memoryKeychain.slotOf(INPUT.email)).toBe('dc1:secret');
+    expect(state().navigationState).toBe('main_app');
+  });
+
+  it('is kept, and not asked about, when the API is found down as the sign-in lands', async () => {
+    // The device keeps its link; the breaker, open from a failure, records
+    // the API down as the sign-in's answer lands, and the API is back before
+    // its next probe: only the check's own guard leaves the server unasked.
+    useStore.setState({ apiReachable: null });
+    const unsubscribe = useStore.subscribe(({ apiReachable }) => {
+      if (apiReachable !== true) return;
+      unsubscribe();
+      recordApiReachability(false);
     });
 
     await signIn(listing());
