@@ -85,11 +85,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/hooks/__tests__/useResolveUnit.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/hooks/__tests__/useSuggestItemEdit.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -117,11 +112,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 8
-    }
-  },
-  "src/features/catalog/hooks/useResolveUnit.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
     }
   },
   "src/features/catalog/hooks/useSuggestItemEdit.ts": {
@@ -162,11 +152,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/NetWeightEntryList/__tests__/NetWeightEntryList.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/PhotoCredit.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -177,24 +162,11 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/UnitEntryList/__tests__/UnitEntryList.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/__tests__/EntryPhotoSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/autocomplete/UnitAutocompleteField.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },

@@ -1,5 +1,5 @@
 import { useLazyQuery } from '@apollo/client/react';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { useCachedUnits, useIsApiUnavailable } from '#store/useAppStore';
 import type { CachedUnit as HeldUnit } from '#store/slices/appSlice';
