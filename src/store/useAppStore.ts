@@ -304,3 +304,11 @@ export const useAuthIsLoading = () => useAppStore(state => state.authIsLoading);
 /** When a refused stored sign-in may be tried again; past it, at once. */
 export const useBiometricHeldUntil = () =>
   useAppStore(state => state.biometricRetryAt);
+
+/** The session holds an access token; a rotation does not change it. */
+export const useHasSessionAccessToken = () =>
+  useAppStore(state => !!state.accessToken);
+
+/** The token requests carry, each rotation included; null when none is held. */
+export const useSessionAccessToken = () =>
+  useAppStore(state => state.accessToken);
