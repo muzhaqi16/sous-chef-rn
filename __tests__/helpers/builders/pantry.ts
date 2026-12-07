@@ -147,8 +147,12 @@ export interface PantrySeed {
   name?: string;
   description?: string | null;
   homeId?: string;
-  /** The places its home keeps food in. */
-  locations?: readonly { id: string; name: string }[];
+  /** The places its home keeps food in, at no set temperature unless said. */
+  locations?: readonly {
+    id: string;
+    name: string;
+    temperature?: StorageState;
+  }[];
   items?: readonly PantryItemSeed[];
   /** The pantry the app has selected; the selection goes after the test. */
   selected?: boolean;

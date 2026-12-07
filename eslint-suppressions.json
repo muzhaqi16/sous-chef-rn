@@ -2319,22 +2319,9 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/form/__tests__/PantryItemForm.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/form/__tests__/QuantitySection.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/pantry/components/form/__tests__/combinedEditReplay.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 10
     }
   },
   "src/features/pantry/components/form/usePantryItemFormData.ts": {
