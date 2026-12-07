@@ -1,8 +1,8 @@
+import type { NewPantry } from '#entities/pantryItem/domain/pantry';
 import type { CreatePantryInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
-import type { CreatePantryInput } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { createPantryWrite } from '#features/pantry/offline/localWrites';
@@ -16,8 +16,6 @@ export interface PantryWriteOutcome {
 /** A create also hands back the id it minted — the row's id, queued or not. */
 export interface CreatePantryOutcome extends PantryWriteOutcome {
   id: string;
-  /** The raw write, for a caller still reading refusals itself. */
-  result: { data?: unknown; error?: unknown };
 }
 
 /**
@@ -34,26 +32,19 @@ export function useCreatePantry() {
     present: 'none',
   });
 
-  const create = async (
-    fields: Omit<CreatePantryInput, 'id'>,
-  ): Promise<CreatePantryOutcome> => {
+  const create = async ({
+    tags,
+    ...fields
+  }: NewPantry): Promise<CreatePantryOutcome> => {
     const id = generateEntityId();
-    const input = { ...fields, id };
-    const today = todayKey();
-    const inputs: CreatePantryInputs = { pantry: input, today };
+    const input = { ...fields, ...(tags ? { tags: [...tags] } : {}), id };
+    const inputs: CreatePantryInputs = { pantry: input, today: todayKey() };
 
-    let result: CreatePantryOutcome['result'] = {};
-    const settled = await createPantry.send({ input }, inputs, {
-      run: async (mutate, write) => {
-        const answer = await mutate(write);
-        result = answer;
-        return answer;
-      },
-    });
+    const settled = await createPantry.send({ input }, inputs);
     if (settled.status === 'failed') {
-      return { status: 'rejected', failure: settled.failure, result, id };
+      return { status: 'rejected', failure: settled.failure, id };
     }
-    return { status: 'ok', result, id };
+    return { status: 'ok', id };
   };
 
   return { createPantry: create, creating: createPantry.sending };

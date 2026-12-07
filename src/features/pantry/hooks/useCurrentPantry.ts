@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { usePantryState } from '#store/useAppStore';
 import { defaultPantryOf } from '#domain/homePantries';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
-import type { PantryRow } from '#entities/pantryItem/pantryRows.generated';
+import type { Pantry } from '#entities/pantryItem/domain/pantry';
 
-const NO_PANTRIES: readonly PantryRow[] = [];
+const NO_PANTRIES: readonly Pantry[] = [];
 
 /**
  * Resolution order: the selected pantry, the home's default, the first, then a

@@ -306,6 +306,7 @@ describe('creating a pantry', () => {
           name: 'Garage',
           description: 'User created pantry',
           isDefault: true,
+          tags: ['user-created'],
         },
       },
     ]);

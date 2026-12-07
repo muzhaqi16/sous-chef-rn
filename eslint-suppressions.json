@@ -1414,24 +1414,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/useCreatePantry.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/pantry/hooks/useCurrentHome.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/hooks/useCurrentPantry.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/useHeldStacks.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
