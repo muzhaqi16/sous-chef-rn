@@ -604,9 +604,6 @@ async function logout(options?: LogoutOptions): Promise<void> {
   }
 }
 
-/** @internal The sign-in commit, for `failingHostSteps.test.ts`. */
-export { handleLogin };
-
 export const authService = {
   login,
   register,

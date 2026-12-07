@@ -9,23 +9,21 @@ import {
   sessionHost,
   type SessionHost,
 } from '#services/auth/sessionHost';
-import { authService, handleLogin } from '#services/authService';
+import { LoginDocument } from '#operations/auth/auth.generated';
+import { authService } from '#services/authService';
 import { errorService } from '#services/errorService';
-import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { useStore } from '#store';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 
 const EMAIL = 'chef@example.com';
 
 const USER = {
-  __typename: 'User',
   id: 'user-1',
   email: EMAIL,
   emailVerified: true,
   onBoarded: true,
-  defaultHomeId: null,
-  settings: { preferredCurrency: 'USD' },
-} as unknown as LoginUserFragment;
+};
 
 /** An access token the refresh scheduler can read, expiring in an hour. */
 const ACCESS_TOKEN = [
@@ -83,9 +81,18 @@ beforeAll(() => {
   );
 });
 
-// The app's client, sending to a server that answers nothing it is not told.
+// The app's client, sending to a server that issues the session a sign-in
+// asks for; a stated currency asks no default of it.
 beforeEach(() => {
-  deviceClient();
+  deviceClient({
+    server: new EdgeServer().answers(LoginDocument, {
+      login: {
+        __typename: 'AuthPayload',
+        session: { accessToken: ACCESS_TOKEN, refreshToken: 'refresh-token' },
+        user: { ...USER, settings: { preferredCurrency: 'USD' } },
+      },
+    }),
+  });
 });
 
 afterAll(() => {
@@ -114,17 +121,8 @@ describe.each(HOSTS)('a host whose steps %s', (_, host) => {
   it('opens the session the server issued and routes into the app', async () => {
     const signInsBefore = useStore.getState().loginCounts[USER.id] ?? 0;
 
-    // `login()` reports success exactly when this resolves true.
     await expect(
-      handleLogin(
-        {
-          user: USER,
-          account: null,
-          accessToken: ACCESS_TOKEN,
-          refreshToken: 'refresh-token',
-        },
-        { email: EMAIL },
-      ),
+      authService.login({ email: EMAIL, password: 'Kitchen42x' }),
     ).resolves.toBe(true);
 
     const state = useStore.getState();
