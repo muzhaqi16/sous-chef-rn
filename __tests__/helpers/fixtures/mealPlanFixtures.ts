@@ -71,25 +71,6 @@ export const planRow = (overrides: Partial<MealPlanRow> = {}): MealPlanRow => ({
   ...overrides,
 });
 
-/** A plan with every meal, as a copy, template cut or derive reads it. */
-export type PlanSource = MealPlanRow & {
-  servings: number;
-  mealPlanItems: MealPlanItemRow[];
-};
-
-/** A week's plan with every meal, as a copy, template cut or derive reads it. */
-export const planSource = (overrides: Partial<PlanSource> = {}): PlanSource => {
-  const plan = planRow(overrides);
-  return {
-    ...plan,
-    servings: overrides.servings ?? plan.planServings,
-    mealPlanItems: overrides.mealPlanItems ?? [
-      recipeDinner(),
-      leftoversLunch(),
-    ],
-  };
-};
-
 /** A template's meal on its first day, as its row holds it. */
 export const templateDinner = (
   overrides: Partial<MealTemplateItemRow> = {},
@@ -157,9 +138,3 @@ export function landTemplates(
     templates.map(template => template.id),
   );
 }
-
-/** `plan` and its meals land, as the feed holds a plan the person reaches. */
-export const landPlanSource = (plan: PlanSource = planSource()): void => {
-  const { mealPlanItems, servings, ...row } = plan;
-  landPlans([{ ...row, planServings: servings }], mealPlanItems);
-};
