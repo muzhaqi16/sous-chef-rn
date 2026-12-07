@@ -1,19 +1,54 @@
-import type {
-  MeasurementProfileInput,
-  PackageSizeInput,
-  Scalars,
-  StockAmountInput,
-} from '#graphql/generated/schemaTypes';
 import type { UnitType } from '#domain/measure';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
+
+/** One package's net content: 500 g. */
+export interface PackageSize {
+  readonly netWeight: number;
+  readonly netWeightUnitId: string;
+}
+
+/**
+ * How an item is portioned: a count's portions per tracking unit (10 cans to
+ * the case), or a density for converting between weight and volume.
+ */
+export interface MeasurementProfile {
+  readonly densityOverride?: number | null;
+  readonly portionUnitId?: string | null;
+  readonly portionsPerTrackingUnit?: number | null;
+  readonly wholePortionsOnly?: boolean | null;
+}
+
+/**
+ * What a create, a restock or a move records, as stated: an amount in a unit
+ * (500 g, 2 pieces), or a count of packages (2 packs of 500 g). The API owns
+ * the package arithmetic.
+ */
+export type StockAmount =
+  | {
+      readonly measured: {
+        /** A number, or text such as "1 1/2". */
+        readonly quantity: number | string;
+        readonly unitId?: string | null;
+      };
+      readonly packages?: never;
+    }
+  | {
+      readonly packages: {
+        readonly count: number;
+        readonly size?: PackageSize | null;
+        /** The COUNT unit packages are counted in. */
+        readonly unitId?: string | null;
+      };
+      readonly measured?: never;
+    };
 
 /**
  * A quantity as an input states it: a number, or text such as "1 1/2", read
  * as the API reads it. Null for text that reads as no number.
  */
 export const flexibleQuantityValue = (
-  quantity: Scalars['FlexibleQuantity']['input'],
+  quantity: number | string,
 ): number | null =>
   typeof quantity === 'number' ? quantity : parseStoredQuantityText(quantity);
 
@@ -21,7 +56,7 @@ interface StockAmountOptions {
   /** Records `quantity` as that many whole packages, not an amount in a unit. */
   asPackages?: boolean;
   /** One package's net content; omitted, the API's own size for the item. */
-  packageSize?: PackageSizeInput | null;
+  packageSize?: PackageSize | null;
   /**
    * The unit `quantity` is in: a measured amount's, or the COUNT unit packages
    * are counted in. Omitted, the write's default unit.
@@ -36,7 +71,7 @@ interface StockAmountOptions {
 export function stockAmountOf(
   quantity: number,
   { asPackages = false, packageSize, unitId }: StockAmountOptions = {},
-): StockAmountInput {
+): StockAmount {
   if (asPackages) {
     return {
       packages: {
@@ -96,8 +131,8 @@ export function statedContents(
  * Whether a portion may be split stays the server's, seeded from the item.
  */
 export function contentsOf(contents: PackageContents | null): {
-  packageSize: PackageSizeInput | null;
-  measurementProfile?: MeasurementProfileInput;
+  packageSize: PackageSize | null;
+  measurementProfile?: MeasurementProfile;
 } {
   if (!contents) return { packageSize: null };
   if (contents.unitType === 'COUNT') {
@@ -119,8 +154,8 @@ export function contentsOf(contents: PackageContents | null): {
 
 /** What a restock states for one package; `packageSize` makes it a count of packages. */
 export interface RestockContents {
-  packageSize: PackageSizeInput | null;
-  measurementProfile?: MeasurementProfileInput;
+  packageSize: PackageSize | null;
+  measurementProfile?: MeasurementProfile;
   packagePortions?: number;
 }
 
@@ -144,7 +179,7 @@ interface BoughtOptions {
   /** Null or omitted when the pantry holds none, or the cache cannot say. */
   heldUnit?: HeldUnit;
   /** One package's net content, when the user or the record states it. */
-  packageSize?: PackageSizeInput | null;
+  packageSize?: PackageSize | null;
   /** The COUNT unit the buyer counted in, when they named one. */
   unitId?: string | null;
 }
@@ -158,7 +193,7 @@ interface BoughtOptions {
 export function boughtAmountOf(
   count: number,
   { heldUnit, packageSize, unitId }: BoughtOptions = {},
-): StockAmountInput {
+): StockAmount {
   if (heldUnit?.type === 'COUNT') {
     return packageSize || (unitId != null && unitId !== heldUnit.id)
       ? stockAmountOf(count, { asPackages: true, packageSize, unitId })
@@ -177,7 +212,7 @@ export function boughtAmountOf(
  * sizes packages of a weighed stack (`packagesNeedSizing`), so their row shows
  * the count, never the line's requested amount as if it were the weight.
  */
-export function localQuantity(amount: StockAmountInput): number | null {
+export function localQuantity(amount: StockAmount): number | null {
   return amount.measured
     ? flexibleQuantityValue(amount.measured.quantity)
     : amount.packages.count;
@@ -188,7 +223,7 @@ export function localQuantity(amount: StockAmountInput): number | null {
  * amount: packages in no counted unit, landing on a line that is not counted.
  */
 export const packagesNeedSizing = (
-  amount: StockAmountInput,
+  amount: StockAmount,
   line: { unit?: { type: UnitType } | null },
 ): boolean =>
   !!amount.packages && !amount.packages.unitId && line.unit?.type !== 'COUNT';

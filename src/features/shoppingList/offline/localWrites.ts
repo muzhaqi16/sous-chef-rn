@@ -67,6 +67,7 @@ import {
   moveListCounts,
 } from '#entities/shoppingList/listRowEdits';
 import { cachedRecord } from '#replica/cachedRecord';
+import { localMoveRow } from '#entities/shoppingList/localMove';
 import {
   ListFeed_LineItemFragmentDoc,
   ListFeed_LineUnitFragmentDoc,
@@ -464,6 +465,16 @@ export const deleteShoppingListReminderWrite = defineRowWrite(
   DeleteShoppingListReminderDocument,
   { rows: listFieldsMutator },
 );
+/** What a move shows until the server answers: the stack it makes, under the list on screen. */
+export const moveToPantryInputs = (
+  move: Parameters<typeof localMoveRow>[0],
+  listId: string | undefined,
+): MoveToPantryInputs => ({
+  row: localMoveRow(move),
+  listId,
+  now: new Date().toISOString(),
+});
+
 export const moveShoppingItemToPantryWrite = defineRowWrite(
   MoveShoppingItemToPantryDocument,
   {

@@ -237,11 +237,6 @@
       "count": 2
     }
   },
-  "src/domain/intakeDraft.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
   "src/domain/items/createItemMapping.ts": {
     "sous-chef/domain-imports": {
       "count": 3
@@ -275,7 +270,7 @@
   },
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/auth/hooks/__tests__/useVerifyEmail.test.ts": {
@@ -1619,31 +1614,11 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/components/moveToPantry/MoveToPantryModal.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/moveToPantry/__tests__/MoveToPantryModal.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/moveToPantry/buildMoveToPantryInput.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/components/moveToPantry/useMoveToPantryForm.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/components/moveToPantry/useMoveToPantryItem.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -1665,11 +1640,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/__tests__/useMoveToPantry.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
-    }
-  },
   "src/features/shoppingList/hooks/__tests__/useShoppingListItemForm.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -1687,19 +1657,6 @@
   },
   "src/features/shoppingList/hooks/useListSettings.ts": {
     "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useMoveToPantry.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useMoveToPantryModal.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 2
     }
   },

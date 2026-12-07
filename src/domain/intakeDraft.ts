@@ -1,8 +1,10 @@
-import type {
-  PackageSizeInput,
-  StockAmountInput,
-} from '#graphql/generated/schemaTypes';
-import { boughtAmountOf, stockAmountOf, type HeldUnit } from './stockAmount';
+import {
+  boughtAmountOf,
+  stockAmountOf,
+  type HeldUnit,
+  type PackageSize,
+  type StockAmount,
+} from './stockAmount';
 import { MAX_QUANTITY } from '#domain/entryLimits';
 
 /** Facts about this acquisition. Shopping requests are deliberately not evidence. */
@@ -10,7 +12,7 @@ export interface IntakeFacts {
   quantity?: number | null;
   unitId?: string | null;
   intent?: 'measured' | 'packages' | 'bought';
-  packageSize?: PackageSizeInput | null;
+  packageSize?: PackageSize | null;
 }
 
 /** A fact an acquisition lacks before it can be stocked. */
@@ -26,7 +28,7 @@ export function resolveIntakeDraft({
   heldUnit?: HeldUnit;
   /** The route's API supplies a measured amount's missing unit (a list line's). */
   unitFromRoute?: boolean;
-}): { amount: StockAmountInput | null; unresolved: IntakeField[] } {
+}): { amount: StockAmount | null; unresolved: IntakeField[] } {
   const { quantity, unitId, packageSize, intent = 'bought' } = purchased;
   // Past the API's cap the line would be refused, so it is asked about first.
   if (

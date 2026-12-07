@@ -10,7 +10,8 @@ import {
   moveTargets,
   type MoveTarget,
 } from '#features/shoppingList/utils/moveTargets';
-import { useMoveToPantry, type MoveToPantryInput } from './useMoveToPantry';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
+import { useMoveToPantry } from './useMoveToPantry';
 
 export interface UseMoveToPantryModalOptions {
   currentListId: string | undefined;

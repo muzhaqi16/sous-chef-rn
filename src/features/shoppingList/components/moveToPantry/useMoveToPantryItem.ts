@@ -1,7 +1,15 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useListLine } from '#features/shoppingList/offline/useListLine';
+import type { UnitType } from '#domain/measure';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+
+/** The unit a purchase was recorded in. */
+interface PurchasedUnit {
+  readonly id: string;
+  readonly type: UnitType;
+  readonly symbol: string;
+}
 
 interface UseMoveToPantryItemArgs {
   shoppingListItemId: string | null | undefined;
@@ -14,7 +22,7 @@ export function useMoveToPantryItem({
   skip,
 }: UseMoveToPantryItemArgs) {
   // The line's row, which shows offline too.
-  const line = useListLine(shoppingListItemId ?? null);
+  const line = useListedLine(shoppingListItemId ?? null);
 
   // The unit the purchase was recorded in, which only the server holds.
   const { data: purchaseData, error: purchaseError } = useQuery(
@@ -29,6 +37,15 @@ export function useMoveToPantryItem({
   useApolloErrorLogger(MoveToPantryPurchaseInfoDocument, purchaseError);
 
   const purchaseInfo = line?.purchaseInfo ?? null;
+  const purchase =
+    purchaseData?.shoppingListItem?.purchasesConnection.edges[0]?.node;
+  const purchasedUnit: PurchasedUnit | null = purchase
+    ? {
+        id: purchase.unit.id,
+        type: purchase.unit.type,
+        symbol: purchase.unitSymbol,
+      }
+    : null;
 
   return {
     shoppingListItem: line,
@@ -43,8 +60,6 @@ export function useMoveToPantryItem({
     // What the purchase was recorded in. Only reached when the LINE carries no
     // unit of its own — the two agree otherwise, since the server derives one
     // from the other.
-    purchasedUnit:
-      purchaseData?.shoppingListItem?.purchasesConnection.edges[0]?.node ??
-      null,
+    purchasedUnit,
   };
 }

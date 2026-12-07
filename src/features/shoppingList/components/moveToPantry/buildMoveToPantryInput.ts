@@ -1,7 +1,7 @@
 import type { TranslationKey } from '#i18n';
 import { resolveIntakeDraft, type IntakeField } from '#domain/intakeDraft';
 import { contentsOf } from '#domain/stockAmount';
-import type { MoveToPantryInput } from '#features/shoppingList/hooks/useMoveToPantry';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { toDateKey } from '#domain/dateKey';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';

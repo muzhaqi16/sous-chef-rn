@@ -1,40 +1,17 @@
-import type {
-  MeasurementProfileInput,
-  PriceSource,
-  ReceiptRefInput,
-  StockAmountInput,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
 import type { SheetLine } from '#entities/shoppingList/domain/listLine';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { Telemetry } from '#services/telemetry';
-import { localMoveRow } from '#entities/shoppingList/localMove';
-import type { MoveToPantryInputs } from '#entities/shoppingList/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
-import { moveShoppingItemToPantryWrite } from '#features/shoppingList/offline/localWrites';
+import {
+  moveShoppingItemToPantryWrite,
+  moveToPantryInputs,
+} from '#features/shoppingList/offline/localWrites';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
-
-export interface MoveToPantryInput {
-  pantryId: string;
-  /** What was bought, as stated: the server does any package arithmetic. */
-  amount: StockAmountInput;
-  /** What one package holds as a count: 10 cans to the case. */
-  measurementProfile?: MeasurementProfileInput;
-  storageState?: StorageState;
-  /** YYYY-MM-DD. */
-  expiresOn?: string;
-  removeFromList: boolean;
-  /** The total paid; the server records it exactly and derives the unit price. */
-  totalCost?: number;
-  notes?: string;
-  /** The receipt it was bought on; its day and store go on the purchase and price. */
-  receipt?: ReceiptRefInput;
-  priceSource?: PriceSource;
-}
 
 interface UseMoveToPantryOptions {
   currentListId: string | undefined;
@@ -66,11 +43,10 @@ export function useMoveToPantry({
       input.totalCost === undefined
         ? undefined
         : { amount: input.totalCost, currencyCode: listCurrency ?? preferred };
-    const inputs: MoveToPantryInputs = {
-      row: localMoveRow({ item, ...input, totalCost }),
-      listId: currentListId,
-      now: new Date().toISOString(),
-    };
+    const inputs = moveToPantryInputs(
+      { item, ...input, totalCost },
+      currentListId,
+    );
 
     // Read when the user acts, so a default expiry counts from the day of the
     // move, not the day a queued replay syncs.
@@ -90,8 +66,6 @@ export function useMoveToPantry({
           removeFromList: input.removeFromList,
           totalCost,
           notes: input.notes,
-          receipt: input.receipt,
-          priceSource: input.priceSource,
         },
       },
       inputs,
