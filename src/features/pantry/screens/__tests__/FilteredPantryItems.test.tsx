@@ -294,13 +294,17 @@ describe('the cart', () => {
     expect(rowCarts()).toHaveLength(1);
   });
 
-  it('adds from the header every row the view shows, and no other', async () => {
+  it('adds from the header every row the view shows, and no other, each named as it shows', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    const server = openScreen({ mode: 'expiring' });
+    // The last add held: until the server answers, it is listed as its row names it.
+    const edge = addsAll().holds(AddItemToShoppingListDocument, {
+      when: () => edge.requestsFor(AddItemToShoppingListDocument).length === 3,
+    });
+    const server = openScreen({ mode: 'expiring', server: edge });
 
     fireEvent.press(headerCart());
-    fireEvent.press(screen.getByText('Weekend'));
-    await server.answered(AddItemToShoppingListDocument, 3);
+    fireEvent.press(screen.getByText('Groceries'));
+    await server.receives(AddItemToShoppingListDocument, 3);
 
     const added = server
       .requestsFor(AddItemToShoppingListDocument)
@@ -312,6 +316,8 @@ describe('the cart', () => {
           : [],
       );
     expect(added).toEqual(['catalog-soup', 'catalog-milk', 'catalog-yogurt']);
+    expect(screen.getByText('on Groceries: Yogurt')).toBeVisible();
+    await server.release(AddItemToShoppingListDocument);
   });
 
   it('names a new list after the view', async () => {
