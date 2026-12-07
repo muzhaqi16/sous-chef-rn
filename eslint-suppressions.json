@@ -2027,14 +2027,6 @@
       "count": 3
     }
   },
-  "src/features/recipes/hooks/useAddRecipeRows.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/useCaptureDraft.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2224,7 +2216,7 @@
   },
   "src/features/recipes/utils/recipeShoppingRows.ts": {
     "sous-chef/support-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/components/AddToShoppingListSheet/__tests__/AddToShoppingListSheet.test.tsx": {
@@ -2365,14 +2357,6 @@
       "count": 3
     }
   },
-  "src/features/shoppingList/hooks/useAddShoppingRows.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/hooks/useAnswerListInvite.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2427,7 +2411,7 @@
       "count": 1
     },
     "sous-chef/view-model-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/shoppingList/hooks/useShoppingListItemsQuery.ts": {

@@ -837,7 +837,7 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 
 ## Reference implementations
 
-- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/entities/shoppingList/createShoppingListRow.ts`, the shopping-row create every add site shares), `usePurchaseListLine` (`src/features/shoppingList/offline/listWrites.ts`, a row write that reads its lock as it sends), `entityFieldsMutator` (`src/replica/entityFieldsMutator.ts`, plain field edits).
+- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/features/shoppingList/offline/createShoppingListRow.ts`, the shopping-row create every add site shares), `usePurchaseListLine` (`src/features/shoppingList/offline/listWrites.ts`, a row write that reads its lock as it sends), `entityFieldsMutator` (`src/replica/entityFieldsMutator.ts`, plain field edits).
 - **Replay reconciliation**: `REPLAY_RECONCILERS` in `src/apollo/offlineQueue/replayRegistry.ts`.
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.

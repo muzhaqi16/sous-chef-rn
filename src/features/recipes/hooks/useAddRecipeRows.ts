@@ -1,11 +1,8 @@
-import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-import { appliedPayload } from '#utils/errors/mutationPayload';
 import {
   useAddShoppingRows,
   type AddedBatch,
 } from '#features/shoppingList/hooks/useAddShoppingRows';
-import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import type { RecipeShoppingRow } from '#features/recipes/utils/recipeShoppingRows';
 
 /** What became of the rows sent: every row is added, updated or refused. */
@@ -30,21 +27,17 @@ interface AddTally {
  */
 function tallyBatch(
   tally: AddTally,
-  { sent, answer, failed, wasListed }: AddedBatch<{ id: string }>,
+  { sent, lines, failed, wasListed }: AddedBatch<{ id: string }>,
 ): void {
   if (failed) {
     for (const line of sent) tally.refused.add(line.id);
     return;
   }
-  const lines = appliedPayload(answer)?.results ?? [];
   lines.forEach(line => {
-    if (line.success === false || !line.item) {
+    if (!line.rowId) {
       const refused = sent[line.index];
       if (refused) tally.refused.add(refused.id);
-    } else if (
-      line.outcome === CreateOutcome.Merged &&
-      wasListed(line.item.id)
-    ) {
+    } else if (line.merged && wasListed(line.rowId)) {
       tally.updated += 1;
     }
   });
@@ -72,8 +65,8 @@ export function useAddRecipeRows() {
       line => {
         const display = displays.get(line.id);
         return display
-          ? createLocalShoppingListItem(line.id, {
-              shoppingListId: listId,
+          ? {
+              id: line.id,
               itemName: display.itemName,
               quantity: display.quantity,
               quantityInput: null,
@@ -81,7 +74,7 @@ export function useAddRecipeRows() {
               category: null,
               itemId: display.itemId,
               unitId: undefined,
-            })
+            }
           : null;
       },
       fallback,

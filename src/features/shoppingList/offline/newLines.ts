@@ -1,5 +1,5 @@
 /** New lists and lines in the app's values, as the server takes them and as they show meanwhile. */
-import { ADD_ITEMS_BATCH_LIMIT } from '#entities/shoppingList/createShoppingListRow';
+import { ADD_ITEMS_BATCH_LIMIT } from './createShoppingListRow';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 import {
@@ -15,6 +15,9 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
+
+/** A line as a write sends it, under the id the device minted for it. */
+type SentLine = BatchAddShoppingListItemInput & { id: string };
 
 /** Lines as a write sends them, each with the row it shows until the server answers. */
 export interface LinesToSend<TItem> {
@@ -38,9 +41,9 @@ export const firstWrite = <T>(lines: readonly T[]) => ({
 export function newLines(
   lines: readonly NewListLine[],
   listId: string,
-): LinesToSend<BatchAddShoppingListItemInput> {
+): LinesToSend<SentLine> {
   const rows = new Map<string, LocalShoppingListItem>();
-  const items = lines.map((line): BatchAddShoppingListItemInput => {
+  const items = lines.map((line): SentLine => {
     const item = line.itemId
       ? { itemId: line.itemId }
       : typedItemRef(line.name);
@@ -74,7 +77,7 @@ export function newLines(
       }),
     };
   });
-  return { items, rowOf: item => (item.id ? rows.get(item.id) ?? null : null) };
+  return { items, rowOf: item => rows.get(item.id) ?? null };
 }
 
 /** The create of `list` under `id`, carrying `lines`; a setting it does not carry is left out, never sent null. */

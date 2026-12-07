@@ -7,7 +7,11 @@ import {
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { drained } from '#/test-utils/drainTimers';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
-import { AddedContext, ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  CreateOutcome,
+  ErrorCode,
+} from '#graphql/generated/schemaTypes';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useAddShoppingRows, type AddedBatch } from '../useAddShoppingRows';
@@ -55,7 +59,7 @@ describe('useAddShoppingRows reports a batch once', () => {
     );
 
     expect(reported).toHaveLength(1);
-    expect(reported[0]).toMatchObject({ failed: true, answer: null });
+    expect(reported[0]).toMatchObject({ failed: true, lines: [] });
   });
 
   it.each([
@@ -73,17 +77,28 @@ describe('useAddShoppingRows reports a batch once', () => {
     expect(reported[0]?.failed).toBe(true);
   });
 
-  it('when it lands', async () => {
+  it('when it lands, with the line each one landed on', async () => {
     const reported = await addAnswered(
       new EdgeServer().answers(AddItemToShoppingListDocument, {
         addItemsToShoppingList: {
           __typename: 'AddItemsToShoppingListPayload',
+          results: [
+            {
+              index: 0,
+              success: true,
+              outcome: CreateOutcome.Merged,
+              item: { id: 'sli-9' },
+            },
+          ],
         },
       }),
     );
 
     expect(reported).toHaveLength(1);
-    expect(reported[0]?.failed).toBe(false);
+    expect(reported[0]).toMatchObject({
+      failed: false,
+      lines: [{ index: 0, rowId: 'sli-9', merged: true }],
+    });
   });
 });
 

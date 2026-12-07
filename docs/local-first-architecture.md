@@ -390,7 +390,7 @@ The shopping add path is shared rather than copied:
 - **`useAddShoppingRows`** (`features/shoppingList/hooks/useAddShoppingRows.ts`) is the one door, from
   any feature: `addRow({ listId, row, line, fallback })` for one line, `addRows` for a batch the API
   accepts in slices, each settled on its own and reported once to `onBatch`. Under it,
-  `createShoppingListRow` (`entities/shoppingList/createShoppingListRow.ts`) holds the whole lifecycle
+  `createShoppingListRow` (`features/shoppingList/offline/createShoppingListRow.ts`) holds the whole lifecycle
   of one row: mint the id, hold the row as a pending write, send `AddItemToShoppingList` local-first,
   settle with `settleMutation`. It returns `{ id, outcome, failure, data }`, where `id` is the row the
   line landed on (the server's when it folded the add into a line it held, else the minted id), and never
@@ -947,7 +947,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Pending writes                                     | `src/apollo/pendingWrites/pendingWrites.ts`, `unshownWrites.ts`, `defineRowWrite.ts`, `localWriteRegistry.ts`; `src/replica/rowWrites.ts`; each feature's `offline/localWrites.ts`                               |
 | Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                 |
 | Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                          |
-| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `createShoppingListRow.ts`                                                                                                                 |
+| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `src/features/shoppingList/offline/createShoppingListRow.ts`                                                                                |
 | Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |

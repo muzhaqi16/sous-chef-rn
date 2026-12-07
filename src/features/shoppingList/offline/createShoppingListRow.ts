@@ -19,22 +19,12 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
 import { itemIdOf, type SentItemRef } from '#utils/refInput';
 import { t } from '#i18n';
-import type { AddRowsInputs } from './localWrites';
+import type { AddRowsInputs } from '#entities/shoppingList/localWrites';
+import type { NewLineShown } from '#entities/shoppingList/domain/lineAdd';
 import {
   createLocalShoppingListItem,
   type LocalShoppingListItem,
-  type OptimisticShoppingListItemFields,
-} from './items';
-
-/**
- * What a new row shows until the server answers; its list is the create's, and
- * its item the one the line names unless the row states its own (a line naming
- * a product record still names the item that record is of).
- */
-export type ShoppingRowFields = Omit<
-  OptimisticShoppingListItemFields,
-  'shoppingListId'
->;
+} from '#entities/shoppingList/items';
 
 /** The line as sent, less the id the create mints. */
 export type ShoppingRowLine = Omit<
@@ -46,7 +36,12 @@ export type ShoppingRowLine = Omit<
 
 interface ShoppingRowCreate<TData> {
   listId: string;
-  row: ShoppingRowFields;
+  /**
+   * What the row shows until the server answers; its list is the create's, and
+   * its item the one the line names unless the row states its own (a line
+   * naming a product record still names the item that record is of).
+   */
+  row: NewLineShown;
   line: ShoppingRowLine;
   /** Fires the batch add; `useAddShoppingRows`, the one door, passes it. */
   send: (

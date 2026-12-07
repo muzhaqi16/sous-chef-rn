@@ -8,12 +8,11 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import { localBrand } from '#entities/brand/localBrand';
 import { localUnit } from '#entities/unit/localUnit';
-import { appliedPayload } from '#utils/errors/mutationPayload';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
 import type {
-  ShoppingRowFields,
-  ShoppingRowLine,
-} from '#entities/shoppingList/createShoppingListRow';
+  LineRequest,
+  NewLineShown,
+} from '#entities/shoppingList/domain/lineAdd';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useDataState } from '#hooks/app/useDataState';
 import { alertService } from '#services/alertService';
@@ -162,7 +161,7 @@ export function useShoppingListItemWrites(
 
   const editLine = useEditLineFields();
 
-  const createItem = async (row: ShoppingRowFields, line: ShoppingRowLine) => {
+  const createItem = async (row: NewLineShown, line: LineRequest) => {
     const created = await addRow({
       listId,
       row,
@@ -175,8 +174,7 @@ export function useShoppingListItemWrites(
       alertService.alert(created.failure.title, created.failure.body);
       return false;
     }
-    const [result] = appliedPayload(created.data)?.results ?? [];
-    if (result?.packageSizeCleared) {
+    if (created.packageSizeCleared) {
       toastService.info(t('shoppingListScreens.packageSizeCleared'));
     }
     return created.outcome === 'kept';

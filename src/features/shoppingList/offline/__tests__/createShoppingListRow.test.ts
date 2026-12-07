@@ -7,7 +7,7 @@ import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/sh
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { createShoppingListRow } from '#entities/shoppingList/createShoppingListRow';
+import { createShoppingListRow } from '../createShoppingListRow';
 import {
   heldLine,
   heldLineIds,

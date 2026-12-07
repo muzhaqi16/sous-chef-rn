@@ -1,19 +1,9 @@
-/**
- * One shopping list line as the device shows it until the server answers.
- */
+import type { NewLineShown } from './domain/lineAdd';
 
-export interface OptimisticShoppingListItemFields {
+/** One shopping list line as the device shows it until the server answers. */
+export interface OptimisticShoppingListItemFields extends NewLineShown {
   /** The row names its list by it; `moveToPantry` reads it back. */
-  shoppingListId: string;
-  itemName: string;
-  quantity?: number | null;
-  quantityInput?: string | null;
-  unitName?: string | null;
-  category?: string | null;
-  itemId?: string | null;
-  unitId?: string | null;
-  /** The place the create asks for, which the API keeps; none puts it on top. */
-  sortOrder?: string | null;
+  readonly shoppingListId: string;
 }
 
 /** What a create knows about the line it adds, under its client-minted id. */
