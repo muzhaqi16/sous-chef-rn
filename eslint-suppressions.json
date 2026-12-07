@@ -177,19 +177,9 @@
       "count": 2
     }
   },
-  "src/app/__tests__/startupOrder.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/app/mobileStartupHost.ts": {
     "sous-chef/store-access": {
       "count": 7
-    }
-  },
-  "src/bootstrap/__tests__/useCoreStartup.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
     }
   },
   "src/bootstrap/followDeviceLanguage.ts": {

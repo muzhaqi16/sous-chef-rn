@@ -19,7 +19,6 @@ import { HapticService } from '#services/haptic/HapticService';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
 import * as deviceIdentity from '#services/auth/deviceId';
-import * as queueFailures from '#apollo/offlineQueue/queueFailureHandler';
 import * as keychain from '#native/storage/keychain';
 import { useCoreStartup } from '#bootstrap/useCoreStartup';
 import { useMobileStartupHost } from '../mobileStartupHost';
@@ -66,9 +65,6 @@ beforeEach(() => {
   jest
     .spyOn(deviceIdentity, 'ensureDeviceId')
     .mockImplementation(record('deviceId', Promise.resolve('device-1')));
-  jest
-    .spyOn(queueFailures, 'registerQueueFailureHandler')
-    .mockImplementation(record('queueFailureHandler', undefined));
   jest
     .spyOn(keychain, 'getLastBiometricEmail')
     .mockImplementation(record('storedCredentialCheck', Promise.resolve(null)));
@@ -119,7 +115,6 @@ const steps = () =>
 const START_UP = [
   'launchArguments',
   'deviceId',
-  'queueFailureHandler',
   'storedCredentialCheck',
   'telemetry.configure',
   'telemetry.start',
@@ -179,7 +174,6 @@ it('injects launch arguments before the core reads the session or telemetry', ()
   renderHook(() => useStartupInit());
 
   before('launchArguments', 'deviceId');
-  before('launchArguments', 'queueFailureHandler');
   before('launchArguments', 'telemetry.configure');
 });
 
