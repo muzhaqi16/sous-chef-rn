@@ -1,4 +1,4 @@
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import type { TranslationKey } from '#i18n';
 import type {
   BaseSuggestionItem,

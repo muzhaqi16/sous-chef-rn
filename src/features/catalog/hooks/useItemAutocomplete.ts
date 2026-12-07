@@ -1,50 +1,73 @@
 import { logger } from '#utils/environment';
 import { useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client/react';
-import type { SearchItemsSemanticQuery } from '#operations/item/item.generated';
+import type {
+  AutocompleteItemsQuery,
+  SearchItemsSemanticQuery,
+} from '#operations/item/item.generated';
 import {
   AutocompleteItemsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type {
+  ItemSuggestion,
+  SuggestedUnit,
+} from '#domain/items/itemSuggestion';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import { useAppStore } from '#store/useAppStore';
+import {
+  useAddCachedItemSuggestions,
+  useCachedItemSuggestions,
+} from '#store/useAppStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { onFailedRead } from '#utils/onFailedRead';
 
+type FoundItem =
+  AutocompleteItemsQuery['autocompleteItems']['suggestions'][number];
 type SemanticItem = SearchItemsSemanticQuery['searchItemsSemantic'][number];
+
+// The app's fields alone: the seen-items cache persists what it is given.
+const suggestedUnit = ({
+  id,
+  name,
+  symbol,
+  localizedSymbol,
+  localizedSymbolForms: { one, other },
+}: SuggestedUnit): SuggestedUnit => ({
+  id,
+  name,
+  symbol,
+  localizedSymbol,
+  localizedSymbolForms: { one, other },
+});
+
+const foundItemToSuggestion = (item: FoundItem): ItemSuggestion => ({
+  id: item.id,
+  name: item.name,
+  imageUrl: item.imageUrl,
+  defaultUnit: item.defaultUnit ? suggestedUnit(item.defaultUnit) : null,
+  brands: item.brands.map(({ id, name }) => ({ id, name })),
+  category: item.category
+    ? { id: item.category.id, name: item.category.name }
+    : null,
+});
 
 function semanticItemToSuggestion(node: SemanticItem): ItemSuggestion {
   const primaryCategory =
     node.categories.find(c => c.isPrimary) ?? node.categories[0];
 
   return {
-    __typename: 'ItemSuggestion',
     id: node.id,
     name: node.name,
-    type: node.type,
-    level: node.level,
     imageUrl: node.imageUrl,
-    netWeight: node.netWeight,
-    displayUnit: null,
-    defaultUnit: {
-      ...node.quickAddUnit,
-      __typename: 'ItemUnitSuggestion',
-      isDefault: true,
-      isPreferred: false,
-    },
-    brands: node.brands.map(b => ({
-      __typename: 'BrandSuggestion',
-      id: b.brand.id,
-      name: b.brand.name,
+    defaultUnit: suggestedUnit(node.quickAddUnit),
+    brands: node.brands.map(({ brand }) => ({
+      id: brand.id,
+      name: brand.name,
     })),
     category: primaryCategory
       ? {
-          __typename: 'ItemCategorySuggestion',
           id: primaryCategory.category.id,
           name: primaryCategory.category.name,
-          isPrimary: primaryCategory.isPrimary,
-          type: primaryCategory.category.type,
         }
       : null,
   };
@@ -111,7 +134,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
       : [];
 
   const items: ItemSuggestion[] = hasAutocompleteResults
-    ? autocompleteSuggestions
+    ? autocompleteSuggestions.map(foundItemToSuggestion)
     : semanticSuggestions;
 
   // Never `useDeferredValue(items)`: this is a FlashList `data` in
@@ -122,12 +145,8 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // The catalog is far too large to cache, so we keep the items the user has
   // actually seen via search in a bounded LRU. Online we still hit the API for
   // fresh, full-catalog results; offline we serve those cached items.
-  const cachedItemSuggestions = useAppStore(
-    state => state.cachedItemSuggestions,
-  );
-  const addCachedItemSuggestions = useAppStore(
-    state => state.addCachedItemSuggestions,
-  );
+  const cachedItemSuggestions = useCachedItemSuggestions();
+  const addCachedItemSuggestions = useAddCachedItemSuggestions();
 
   useEffect(() => {
     if (items.length > 0) {

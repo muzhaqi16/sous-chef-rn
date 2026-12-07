@@ -7,7 +7,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
 import { ReportItemForm } from '#features/catalog/ui/ReportItemForm/ReportItemForm';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';

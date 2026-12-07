@@ -176,11 +176,6 @@
       "count": 2
     }
   },
-  "src/features/catalog/hooks/__tests__/useItemAutocomplete.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/catalog/hooks/__tests__/useMarkPrimaryItemImage.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -222,14 +217,6 @@
   "src/features/catalog/hooks/useBrandAutocomplete.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/catalog/hooks/useItemAutocomplete.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/store-access": {
-      "count": 3
     }
   },
   "src/features/catalog/hooks/useItemForEdit.ts": {
@@ -299,32 +286,8 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/AddItemSheet/AddItemSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/AddItemSheet/__tests__/AddItemSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/AddItemSheet/types.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/ItemSuggestionsList.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -353,14 +316,6 @@
       "count": 1
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/autocomplete/ItemAutocompleteField.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -640,11 +595,6 @@
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeForm/RecipeIngredientEditor.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
     }
@@ -1182,16 +1132,6 @@
   "src/services/push/pushNotificationRouting.ts": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/store/index.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    }
-  },
-  "src/store/slices/appSlice.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
     }
   }
 }

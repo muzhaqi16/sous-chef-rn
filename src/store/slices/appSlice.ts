@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { RootState } from '../index';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
 import type { Category } from '#domain/category';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import type { UnitType } from '#domain/measure';
 import { dedupeById } from '#utils/dedupeById';
 import { carriesLabelForms } from '#utils/formatQuantity';
