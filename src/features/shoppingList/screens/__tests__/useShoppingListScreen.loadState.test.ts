@@ -7,6 +7,7 @@ import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { useStore } from '#store';
 import { useShoppingListScreen } from '../useShoppingListScreen';
 
 const ME = anAccount({ id: 'user-1' });
@@ -38,7 +39,9 @@ describe('useShoppingListScreen isLoadingInitial', () => {
     expect(shown.current.state.isLoadingInitial).toBe(false);
   });
 
-  it('is true while the lists are still on their way', () => {
+  // No list is chosen yet, so no lines are asked for: the lists alone load.
+  it('is true while the lists are still on their way, on a first launch', () => {
+    useStore.setState({ selectedShoppingListId: null });
     const shown = renderScreen([ME]);
 
     expect(shown.current.state.isLoadingInitial).toBe(true);
