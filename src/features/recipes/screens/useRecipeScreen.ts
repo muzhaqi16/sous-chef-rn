@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useTranslation } from '#i18n';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';

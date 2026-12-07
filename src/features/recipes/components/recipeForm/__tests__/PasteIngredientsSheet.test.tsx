@@ -2,16 +2,12 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useStore } from '#store';
 import { t } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { pastedLines } from '#features/recipes/utils/pastedIngredients';
 import { PasteIngredientsSheet } from '../PasteIngredientsSheet';
-
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -22,7 +18,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  jest.mocked(useIsApiUnavailable).mockReturnValue(false);
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 function renderSheet(room: number) {
@@ -85,7 +81,7 @@ describe('PasteIngredientsSheet', () => {
   });
 
   it('cannot read lines while the API is unavailable, and says why', () => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(true);
+    useStore.setState({ apiReachable: false });
     renderSheet(10);
 
     paste('2 cups flour');

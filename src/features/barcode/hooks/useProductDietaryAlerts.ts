@@ -6,10 +6,13 @@ import {
   type HouseholdAlert,
   type HouseholdCheck,
 } from '#domain/dietary';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import {
+  useSelectedHomeId,
+  useUser,
+  useIsApiUnavailable,
+} from '#store/useAppStore';
 import {
   ProductDietaryAlertsDocument,
   UseProductDietaryAlerts_ItemFragmentDoc,

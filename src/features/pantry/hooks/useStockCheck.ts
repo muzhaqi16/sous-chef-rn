@@ -9,7 +9,7 @@ import { errorService } from '#services/errorService';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { readingOf, type ReadingSystem } from '#domain/measure';
 import { formatReading } from '#utils/formatQuantity';

@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { errorCopy, errorService } from '#services/errorService';
 import { getDeviceLocale } from '#utils/deviceLocale';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { ParseIngredientLinesDocument } from './useIngredientPaste.generated';
 import {
   toPastedIngredient,

@@ -1,5 +1,6 @@
 'use no memo';
 
+import { useStore } from '#store';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
@@ -49,11 +50,6 @@ jest.mock('#hooks/ui/useStandardBottomSheet', () => {
     useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
   };
 });
-
-const mockIsOffline = jest.fn(() => false);
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => mockIsOffline(),
-}));
 
 interface TestItem {
   id: string;
@@ -273,7 +269,7 @@ describe('BottomSheetAutocompleteInput', () => {
   });
 
   it('shows offline message when not online', () => {
-    mockIsOffline.mockReturnValue(true);
+    useStore.setState({ isOnline: false });
 
     openPicker(
       data => <BottomSheetAutocompleteInput {...defaultProps} data={data} />,
@@ -283,7 +279,7 @@ describe('BottomSheetAutocompleteInput', () => {
     expect(
       screen.getByText('You can still type a custom value and press done'),
     ).toBeTruthy();
-    mockIsOffline.mockReturnValue(false);
+    useStore.setState({ isOnline: true });
   });
 
   it('syncs searchTerm with external value when modal is closed', () => {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
 import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { useHeldMealTemplates } from '#entities/mealPlan/mealTemplateData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 

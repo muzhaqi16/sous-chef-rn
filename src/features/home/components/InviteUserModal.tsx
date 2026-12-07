@@ -11,7 +11,7 @@ import {
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { Icon } from '#components/atoms/Icon';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { localizedErrorMessage } from '#services/errorService';
 import type { Translate } from '#i18n/types';

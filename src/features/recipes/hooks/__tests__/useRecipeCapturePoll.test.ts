@@ -6,7 +6,7 @@ import {
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { RecipeCaptureStatus } from '#graphql/generated/schemaTypes';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useStore } from '#store';
 import { announceWorkSettled } from '#services/subscriptions/settledWork';
 import { RecipeCaptureDocument } from '../useRecipeCapture.generated';
 import { useRecipeCapturePoll } from '../useRecipeCapturePoll';
@@ -17,9 +17,6 @@ import {
 } from '#features/recipes/store/recipeCaptureStore';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
 
 const mockToastSuccess = jest.mocked(toastService.success);
 const mockToastError = jest.mocked(toastService.error);
@@ -57,7 +54,7 @@ afterEach(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(useIsApiUnavailable).mockReturnValue(false);
+  useStore.setState({ isOnline: true, apiReachable: null });
   useRecipeCaptureStore.getState().reset();
   const { id, source, label, createdAt } = entry();
   useRecipeCaptureStore.getState().addReading({ id, source, label, createdAt });
@@ -168,7 +165,7 @@ describe('useRecipeCapturePoll', () => {
   });
 
   it('asks nothing while the API is unreachable', () => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(true);
+    useStore.setState({ apiReachable: false });
     const poll = answering({ status: RecipeCaptureStatus.Pending });
 
     renderHookWithApollo(() => useRecipeCapturePoll(entry()), {
@@ -179,7 +176,7 @@ describe('useRecipeCapturePoll', () => {
   });
 
   it('gives up at the deadline the server keeps', () => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(true);
+    useStore.setState({ apiReachable: false });
     renderHookWithApollo(() => useRecipeCapturePoll(entry()), {
       operationMocks: answerAtOnce([]),
     });

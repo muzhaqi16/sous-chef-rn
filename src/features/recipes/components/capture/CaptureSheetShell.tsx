@@ -6,7 +6,7 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { Text } from '#components/atoms/Text';
 import { AlertBanner } from '#components/molecules/AlertBanner';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useOpening } from '#hooks/ui/useOpening';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 

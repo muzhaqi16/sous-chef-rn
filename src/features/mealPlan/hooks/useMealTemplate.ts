@@ -3,7 +3,7 @@ import {
   useHeldMealTemplate,
   useTemplateMeals,
 } from '#entities/mealPlan/mealTemplateData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 
 /** A template meal and the name its recipe card gives it, once one is held. */

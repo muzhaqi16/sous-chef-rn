@@ -9,7 +9,7 @@ import type {
   SavedRecipe,
 } from '#entities/recipe/domain/recipe';
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
 import type { RecipeRowHint } from './useOpenCatalogRecipe';
 import type { RecipeNutritionFacts } from '#domain/nutrition';

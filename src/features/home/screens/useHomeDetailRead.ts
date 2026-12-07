@@ -5,9 +5,8 @@ import {
   useHomeGone,
   useMembersOf,
 } from '#entities/home/homeData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useDataState } from '#hooks/app/useDataState';
-import { useUserId } from '#store/useAppStore';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
 
 /**

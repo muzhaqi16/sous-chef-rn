@@ -4,6 +4,7 @@ import {
   type MirroredSettings,
 } from '#domain/serverSettings';
 import type { RootState } from '#store/index';
+import { isApiUnavailable } from '#store/slices/networkSlice';
 
 /**
  * Creates a mock module for `jest.mock('#store/useAppStore', () => mockAppStore({...}))`.
@@ -45,6 +46,7 @@ export function mockAppStore(state: Partial<RootState>) {
     useSelectedShoppingListId: jest.fn(() => state.selectedShoppingListId),
     useIsHydrated: jest.fn(() => state.isHydrated),
     useIsOnline: jest.fn(() => state.isOnline),
+    useIsApiUnavailable: jest.fn(() => isApiUnavailable(state as RootState)),
     useMirroredSetting: jest.fn(
       (key: keyof MirroredSettings) =>
         ({ ...MIRRORED_SETTINGS, ...state }[key]),

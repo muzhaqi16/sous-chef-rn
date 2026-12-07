@@ -3,7 +3,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { refusalOf } from '#apollo/utils/refusal';
 import { errorService } from '#services/errorService';
 import { logger } from '#utils/environment';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { fetchPage, type PagedQuery } from '#hooks/utils/fetchPage';
 import type { PaginationState } from '#hooks/utils/types';
 import { useStore } from '#store';

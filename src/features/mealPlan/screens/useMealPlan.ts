@@ -1,4 +1,4 @@
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import {
   useHeldMealPlan,
   usePlannedMeals,

@@ -12,7 +12,7 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { backoffDelay } from '#utils/backoff';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { Telemetry } from '#services/telemetry';
 import { ReceiptParseReadersFragmentDoc } from '#graphql/readers/receiptParseReaders.generated';
 import {

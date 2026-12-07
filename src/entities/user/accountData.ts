@@ -15,7 +15,6 @@ import {
 } from '#domain/serverSettings';
 import { useTranslation } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
@@ -29,7 +28,7 @@ import {
   mirroredSettings,
   signedInUserId,
 } from '#store/accessors';
-import { useUserId } from '#store/useAppStore';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { snapshotFields } from '#utils/snapshotFields';
 import type { Account } from './domain/account';
 import type { BrandList } from './domain/brandList';

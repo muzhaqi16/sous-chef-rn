@@ -6,10 +6,13 @@ import {
   type HouseholdAlert,
 } from '#domain/dietary';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import {
+  useSelectedHomeId,
+  useUser,
+  useIsApiUnavailable,
+} from '#store/useAppStore';
 import { RecipeDietaryAlertsDocument } from './useRecipeDietaryAlerts.generated';
 
 const NO_ALERTS: HouseholdAlert[] = [];

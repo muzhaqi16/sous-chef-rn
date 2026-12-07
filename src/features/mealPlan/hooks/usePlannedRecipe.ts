@@ -1,4 +1,4 @@
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useRecipeSummaries } from '#entities/recipe/recipeData';
 import type { RecipeSummary } from '#entities/recipe/domain/recipe';
 

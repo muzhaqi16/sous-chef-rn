@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
 import type { TabBarAddAction } from '#context/TabBarActionsContext';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import type { CaptureSheetKind } from '#features/recipes/components/capture/captureFormConfig';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useCaptureSources } from '../../hooks/useCaptureSources';

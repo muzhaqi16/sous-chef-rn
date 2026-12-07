@@ -1,5 +1,4 @@
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useUserId } from '#store/useAppStore';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useHomeListings } from '#entities/home/homeData';
 import { useDefaultHomeId } from './useDefaultHomeId';
 

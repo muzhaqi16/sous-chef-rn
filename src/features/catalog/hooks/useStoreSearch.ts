@@ -1,6 +1,6 @@
 import { skipToken, useLazyQuery, useQuery } from '@apollo/client/react';
 import { logger } from '#utils/environment';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { filterByTerm, matchesTerm } from '#hooks/search/useLocalSearch';
 import { ErrorCode, StorePlaceCategory } from '#graphql/generated/schemaTypes';

@@ -15,6 +15,12 @@ jest.mock('#store/useAppStore', () => {
   return {
     useAppStore: <T>(selector: (state: RootState) => T): T =>
       selector(getState()),
+    useIsApiUnavailable: () =>
+      jest
+        .requireActual<typeof import('#store/slices/networkSlice')>(
+          '#store/slices/networkSlice',
+        )
+        .isApiUnavailable(getState()),
   };
 });
 

@@ -27,8 +27,6 @@ let mockHomeId: string | null = 'home-1';
 jest.mock('#store/useAppStore', () => ({
   useSelectedHomeId: () => mockHomeId,
   useUser: () => ({ id: 'u-me' }),
-}));
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
   useIsApiUnavailable: () => false,
 }));
 let mockRestrictionsInPlay: boolean | null = true;

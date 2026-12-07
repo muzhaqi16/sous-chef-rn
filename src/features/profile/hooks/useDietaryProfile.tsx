@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
-import { useUser } from '#store/useAppStore';
+import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useAccount, useDietaryRestrictions } from '#entities/user/accountData';
 import type {
   DietaryProfile,

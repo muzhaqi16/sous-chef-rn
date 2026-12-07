@@ -4,7 +4,6 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 
 export interface PaginationFooterProps {
   /** Fallback indicator trigger when `isFetchingMore` is not supplied. */
@@ -16,6 +15,8 @@ export interface PaginationFooterProps {
   isFetchingMore?: boolean;
   itemCount: number;
   skeletonCount?: number;
+  /** The API cannot be reached (`useIsApiUnavailable`), so no next page can arrive. */
+  networkWithheld: boolean;
   /** Falls back to an ActivityIndicator when absent. */
   SkeletonComponent?: React.ComponentType<{ animated?: boolean }>;
 }
@@ -27,9 +28,9 @@ export const PaginationFooter: React.FC<PaginationFooterProps> = ({
   itemCount,
   skeletonCount = 3,
   SkeletonComponent,
+  networkWithheld,
 }) => {
   const { t } = useTranslation();
-  const networkWithheld = useIsApiUnavailable();
 
   if (itemCount === 0) return null;
 

@@ -150,7 +150,7 @@
   },
   "src/features/catalog/components/__tests__/BottomSheetAutocompleteInput.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/catalog/components/__tests__/ImagePicker.test.tsx": {
@@ -543,9 +543,6 @@
   "src/features/recipes/components/capture/__tests__/CaptureSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/recipes/components/capture/__tests__/PhotoCaptureSheet.test.tsx": {
@@ -553,7 +550,7 @@
       "count": 1
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/recipes/components/capture/__tests__/useCapturePhotos.test.ts": {
@@ -610,9 +607,6 @@
   "src/features/recipes/components/recipeForm/__tests__/PasteIngredientsSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/recipes/hooks/__tests__/useCatalogReadOptions.test.ts": {
@@ -661,9 +655,6 @@
   "src/features/recipes/hooks/__tests__/useRecipeCapturePoll.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/recipes/hooks/__tests__/useRecipeDietaryAlerts.test.ts": {
@@ -671,7 +662,7 @@
       "count": 3
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/recipes/hooks/__tests__/useRecipeFolders.test.ts": {
@@ -724,11 +715,6 @@
       "count": 2
     },
     "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/hooks/useRecipeData.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -970,11 +956,6 @@
     }
   },
   "src/hooks/app/useAppStateLifecycle.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/hooks/app/useIsApiUnavailable.ts": {
     "sous-chef/store-access": {
       "count": 2
     }

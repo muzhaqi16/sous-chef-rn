@@ -1,10 +1,9 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import type { Recipe } from '#entities/recipe/domain/recipe';
 import { useAuthoredRecipeList } from '#features/recipes/offline/recipeData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useDataState } from '#hooks/app/useDataState';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
-import { useUserId } from '#store/useAppStore';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 
 const NO_RECIPES: readonly Recipe[] = [];
 

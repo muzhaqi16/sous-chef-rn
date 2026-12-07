@@ -14,8 +14,7 @@ import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { usePantryQuery } from '#features/pantry/hooks/usePantryQuery';
-import { useSelectedPantryId } from '#store/useAppStore';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useSelectedPantryId, useIsApiUnavailable } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { t as tGlobal, useTranslation } from '#i18n';

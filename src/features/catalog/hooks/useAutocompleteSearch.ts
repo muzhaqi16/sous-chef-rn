@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 export interface AutocompleteSearchConfig<TItem> {
   /** Trigger the query (lazy query call or setState for skip-based) */

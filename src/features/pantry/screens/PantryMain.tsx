@@ -28,12 +28,11 @@ import {
 } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { noteTipFact } from '#hooks/settings/useFeatureHint';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
-import { useAppStore } from '#store/useAppStore';
+import { useAppStore, useIsApiUnavailable } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {

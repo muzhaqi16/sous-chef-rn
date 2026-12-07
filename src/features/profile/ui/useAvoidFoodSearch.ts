@@ -3,7 +3,7 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import type { AvoidableFood } from '#features/profile/domain/avoidableFood';

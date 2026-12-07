@@ -5,7 +5,7 @@ import {
   useRowLineGone,
 } from '#features/shoppingList/offline/useRowListReads';
 import { useDataState } from '#hooks/app/useDataState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 /** The line a detail screen shows: its row, which the feed keeps whole. */
 export function useShoppingListItemDetail(itemId: string, listId: string) {

@@ -3,10 +3,6 @@ import { ActivityIndicator, View } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
-
-const reachable = (apiReachable: boolean) =>
-  useStore.setState({ isOnline: true, apiReachable });
 
 const MockSkeleton: React.FC<{ animated?: boolean }> = ({ animated }) => (
   <View testID="skeleton-item">
@@ -15,22 +11,18 @@ const MockSkeleton: React.FC<{ animated?: boolean }> = ({ animated }) => (
 );
 
 describe('PaginationFooter', () => {
-  beforeEach(() => reachable(true));
-
   describe('with the network withheld', () => {
     it('says why the list stops instead of spinning', () => {
-      reachable(false);
       const { getByText, UNSAFE_queryByType } = render(
-        <PaginationFooter hasMore={true} itemCount={10} />,
+        <PaginationFooter networkWithheld hasMore={true} itemCount={10} />,
       );
       expect(getByText(/nothing more to load/)).toBeTruthy();
       expect(UNSAFE_queryByType(ActivityIndicator)).toBeNull();
     });
 
     it('stays silent when there is no further page', () => {
-      reachable(false);
       const { toJSON } = render(
-        <PaginationFooter hasMore={false} itemCount={10} />,
+        <PaginationFooter networkWithheld hasMore={false} itemCount={10} />,
       );
       expect(toJSON()).toBeNull();
     });
@@ -39,21 +31,33 @@ describe('PaginationFooter', () => {
   describe('spinner fallback (no SkeletonComponent)', () => {
     it('shows spinner when hasMore is true', () => {
       const { UNSAFE_getByType } = render(
-        <PaginationFooter hasMore={true} itemCount={10} />,
+        <PaginationFooter
+          networkWithheld={false}
+          hasMore={true}
+          itemCount={10}
+        />,
       );
       expect(UNSAFE_getByType(ActivityIndicator)).toBeTruthy();
     });
 
     it('renders nothing when no more items', () => {
       const { toJSON } = render(
-        <PaginationFooter hasMore={false} itemCount={10} />,
+        <PaginationFooter
+          networkWithheld={false}
+          hasMore={false}
+          itemCount={10}
+        />,
       );
       expect(toJSON()).toBeNull();
     });
 
     it('renders nothing when hasMore but no items yet', () => {
       const { toJSON } = render(
-        <PaginationFooter hasMore={true} itemCount={0} />,
+        <PaginationFooter
+          networkWithheld={false}
+          hasMore={true}
+          itemCount={0}
+        />,
       );
       expect(toJSON()).toBeNull();
     });
@@ -63,6 +67,7 @@ describe('PaginationFooter', () => {
     it('renders skeleton components when SkeletonComponent is provided', () => {
       const { getAllByTestId } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           itemCount={10}
           SkeletonComponent={MockSkeleton}
@@ -74,6 +79,7 @@ describe('PaginationFooter', () => {
     it('renders custom skeletonCount', () => {
       const { getAllByTestId } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           itemCount={10}
           SkeletonComponent={MockSkeleton}
@@ -86,6 +92,7 @@ describe('PaginationFooter', () => {
     it('renders nothing when hasMore is false even with SkeletonComponent', () => {
       const { toJSON } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={false}
           itemCount={10}
           SkeletonComponent={MockSkeleton}
@@ -97,6 +104,7 @@ describe('PaginationFooter', () => {
     it('renders nothing when itemCount is 0 even with SkeletonComponent', () => {
       const { toJSON } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           itemCount={0}
           SkeletonComponent={MockSkeleton}
@@ -108,6 +116,7 @@ describe('PaginationFooter', () => {
     it('does not render spinner when SkeletonComponent is provided', () => {
       const { UNSAFE_queryByType } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           itemCount={10}
           SkeletonComponent={MockSkeleton}
@@ -121,6 +130,7 @@ describe('PaginationFooter', () => {
     it('renders nothing when more pages exist but no fetch is in flight', () => {
       const { toJSON } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           isFetchingMore={false}
           itemCount={10}
@@ -133,6 +143,7 @@ describe('PaginationFooter', () => {
     it('renders skeletons only while a fetch is in flight', () => {
       const { getAllByTestId } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={true}
           isFetchingMore={true}
           itemCount={10}
@@ -145,6 +156,7 @@ describe('PaginationFooter', () => {
     it('isFetchingMore overrides hasMore=false for the indicator', () => {
       const { UNSAFE_getByType } = render(
         <PaginationFooter
+          networkWithheld={false}
           hasMore={false}
           isFetchingMore={true}
           itemCount={10}

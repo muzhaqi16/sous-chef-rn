@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { ReadingSystem } from '#domain/measure';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { Money } from '#domain/money';

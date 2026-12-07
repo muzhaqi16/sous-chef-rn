@@ -16,7 +16,7 @@ import type { DataState } from '#hooks/app/useDataState';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from './SubScreen';
 import { useScreenListInset } from './useScreenListInset';

@@ -5,7 +5,7 @@ import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { defaultPantryOf } from '#domain/homePantries';
 import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import type {
   DiscoveryDiet,
   RecipeResult,

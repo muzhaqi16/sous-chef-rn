@@ -34,7 +34,7 @@ import {
   useShoppingListModalActions,
   useAnyShoppingListSheetVisible,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
-import { useUser } from '#store/useAppStore';
+import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useNewFeatureTour } from '#features/shoppingList/hooks/useNewFeatureTour';
@@ -50,7 +50,6 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { ShoppingListPermissionsProvider } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useDataState } from '#hooks/app/useDataState';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';

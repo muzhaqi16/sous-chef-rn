@@ -1,6 +1,6 @@
 import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { useHeldMealPlans } from '#entities/mealPlan/mealPlanData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import { resolveCurrentMealPlan } from '#features/mealPlan/utils/mealPlanFilters';

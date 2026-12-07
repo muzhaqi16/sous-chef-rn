@@ -19,7 +19,7 @@ import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import type { ImageFile } from '#types/media';
 import { hasItemLines } from '../utils/hasItemLines';
 import { printedTimeOf } from '../utils/receiptDate';

@@ -1,4 +1,4 @@
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
 import { useRowPantry } from '../offline/useRowPantry';
 

@@ -3,7 +3,7 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
 import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { toListedLine } from '#entities/shoppingList/listedLine';

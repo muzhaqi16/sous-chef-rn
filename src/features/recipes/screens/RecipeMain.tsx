@@ -30,10 +30,9 @@ import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
 import { hasTipFact } from '#hooks/settings/useFeatureHint';
-import { useUserId } from '#store/useAppStore';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
@@ -485,6 +484,7 @@ const RecipeMainInner: React.FC = () => {
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}
+                networkWithheld={offline}
               />
             }
           />

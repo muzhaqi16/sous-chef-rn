@@ -13,9 +13,6 @@ import { PhotoCaptureSheet } from '../PhotoCaptureSheet';
 jest.mock('#hooks/navigation/useAppNavigation');
 
 const mockStart = jest.fn();
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => false,
-}));
 let mockPhotos = {
   pages: [] as string[],
   canAddPage: true,

@@ -9,8 +9,11 @@ import type { Category } from '#domain/category';
 import { useStore } from '#store';
 import { selectUnitsFetchedAt } from '#store/slices/appSlice';
 import { fromServer } from '#apollo/utils/fromServer';
-import { useAppStore, useIsPantryQueryComplete } from '#store/useAppStore';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import {
+  useAppStore,
+  useIsPantryQueryComplete,
+  useIsApiUnavailable,
+} from '#store/useAppStore';
 import { errorService } from '#services/errorService';
 import { scheduleIdle } from '#utils/scheduleIdle';
 

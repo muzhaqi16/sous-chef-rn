@@ -13,7 +13,7 @@ import {
   useListedStoreIds,
   useStoreOwner,
 } from '#entities/store/storeData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 /** A usual store as a row shows it. */
 export interface UsualStoreRow extends StoreOption {

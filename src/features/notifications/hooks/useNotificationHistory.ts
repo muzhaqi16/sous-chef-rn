@@ -5,7 +5,7 @@
  */
 
 import { useDataState, type DataState } from '#hooks/app/useDataState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import type {
   Notification,
   NotificationCategory,

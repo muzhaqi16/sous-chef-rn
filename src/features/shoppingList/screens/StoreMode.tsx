@@ -12,6 +12,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { SortableShoppingList } from '#features/shoppingList/components/SortableShoppingList/SortableList';
 import { StoreModeHeader } from '#features/shoppingList/components/storeMode/StoreModeHeader';
@@ -39,6 +40,7 @@ const StoreModeBody: React.FC<{
   const { openMoveToAisle, openPurchaseAmount, openQuantityEdit } =
     useShoppingListModalActions();
   const showImages = useShowShoppingListImages();
+  const networkWithheld = useIsApiUnavailable();
   const [refreshing, setRefreshing] = useState(false);
 
   // A read, failed or in flight, leaves the lines the trip holds on screen: in
@@ -109,6 +111,7 @@ const StoreModeBody: React.FC<{
             hasMore={state.hasMore}
             isFetchingMore={state.isLoadingMore}
             itemCount={state.rows.length}
+            networkWithheld={networkWithheld}
           />
         }
         refreshing={refreshing}

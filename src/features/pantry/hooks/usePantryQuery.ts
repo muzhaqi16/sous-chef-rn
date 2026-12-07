@@ -7,9 +7,9 @@ import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import {
   useIsHomeSelectionReady,
   useSetIsPantryQueryComplete,
+  useIsApiUnavailable,
 } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 
 export type PantryQueryOptions = Pick<StandDownOptions, 'skip'>;

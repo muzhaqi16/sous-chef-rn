@@ -2,7 +2,7 @@ import {
   useHeldMealTemplate,
   useTemplateMeals,
 } from '#entities/mealPlan/mealTemplateData';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 

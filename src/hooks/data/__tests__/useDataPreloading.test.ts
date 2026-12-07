@@ -63,6 +63,12 @@ jest.mock('#store/useAppStore', () => ({
     selector: (state: typeof mockState & typeof mockNetwork) => unknown,
   ) => selector({ ...mockState, ...mockNetwork }),
   useIsPantryQueryComplete: () => mockState.isPantryQueryComplete,
+  useIsApiUnavailable: () =>
+    jest
+      .requireActual<typeof import('#store/slices/networkSlice')>(
+        '#store/slices/networkSlice',
+      )
+      .isApiUnavailable(mockNetwork),
 }));
 
 jest.mock('#store', () => ({

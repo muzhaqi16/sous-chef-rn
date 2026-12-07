@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { RootState } from './index';
 import { storeApi } from './index';
 import { isSignedIn } from './slices/authSlice';
+import { isApiUnavailable } from './slices/networkSlice';
 import { mirroredFrom, type MirroredSettings } from '#domain/serverSettings';
 
 /** Core store hook. Prefer the named hooks below; use this for one-offs. */
@@ -148,6 +149,11 @@ export const useSelectedShoppingListId = () =>
   useAppStore(selectSelectedShoppingListId);
 export const useIsHydrated = () => useAppStore(selectHydrated);
 export const useIsOnline = () => useAppStore(selectIsOnline);
+/** True when the server cannot be reached: the device is offline or the
+ *  reachability breaker is open. The one offline decision for features, reactive
+ *  over the predicate `offlineReadLink` gates on, so a screen calls "offline"
+ *  what the link did. */
+export const useIsApiUnavailable = (): boolean => useAppStore(isApiUnavailable);
 /** The server refuses this build: nothing works until the user updates. */
 export const useIsClientUpgradeRequired = () =>
   useAppStore(selectClientUpgradeRequired);

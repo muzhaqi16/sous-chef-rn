@@ -15,9 +15,6 @@ import { CaptureSheet, MAX_CAPTURE_TEXT } from '../CaptureSheet';
 jest.mock('#hooks/navigation/useAppNavigation');
 
 const mockStart = jest.fn();
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => false,
-}));
 
 // Wired as the screen wires it: the sheet sends through the capture hook.
 const SheetSendingACapture = ({ onDismiss }: { onDismiss: () => void }) => {

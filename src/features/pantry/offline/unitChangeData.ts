@@ -20,7 +20,7 @@ import {
   type PreviewPantryItemUnitChangeQuery,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';

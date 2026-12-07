@@ -7,9 +7,8 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { Loading } from '#components/molecules/Loading';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useSelectedPantryId } from '#store/useAppStore';
+import { useSelectedPantryId, useIsApiUnavailable } from '#store/useAppStore';
 import {
   OnboardingStepScaffold,
   type StepPrimary,

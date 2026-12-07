@@ -1,6 +1,6 @@
 import { useApolloClient } from '@apollo/client/react';
 import { useDataState } from '#hooks/app/useDataState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { feedEngine } from '#apollo/feed/feedEngine';

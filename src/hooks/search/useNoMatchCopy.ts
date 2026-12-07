@@ -1,5 +1,5 @@
 import { useTranslation } from '#i18n';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 interface NoMatchCopy {
   /** The search ran over only what the device holds, so more may exist. */

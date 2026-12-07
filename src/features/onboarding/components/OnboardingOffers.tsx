@@ -7,7 +7,7 @@ import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useHouseholdInvite } from '#features/onboarding/hooks/useHouseholdInvite';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { StoresOffer } from './StoresOffer';

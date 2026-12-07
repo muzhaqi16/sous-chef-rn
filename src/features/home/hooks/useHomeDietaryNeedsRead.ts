@@ -1,5 +1,5 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useRowHome } from '../offline/useRowHome';
 
 /**
