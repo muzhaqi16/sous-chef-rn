@@ -88,3 +88,110 @@ describe('renderOnDevice', () => {
     ]);
   });
 });
+
+describe('EdgeServer', () => {
+  const pound = { id: 'unit-lb', name: 'pound', symbol: 'lb' };
+
+  const searchUnits = (server: EdgeServer) =>
+    renderHookOnDevice(() => useUnitAutocomplete(), { link: server.link })
+      .result;
+
+  async function type(
+    result: ReturnType<typeof searchUnits>,
+    server: EdgeServer,
+    term: string,
+    nth = 1,
+  ) {
+    act(() => {
+      result.current.handleSearchTermChange(term);
+    });
+    await server.requested(SearchUnitsDocument, nth);
+  }
+
+  const names = (result: ReturnType<typeof searchUnits>) =>
+    result.current.displayItems.map(unit => unit.name);
+
+  it('answers each request from its variables', async () => {
+    const server = new EdgeServer().answersFrom(
+      SearchUnitsDocument,
+      ({ query }) => ({
+        searchUnits: [{ id: `unit-${String(query)}`, name: String(query) }],
+      }),
+    );
+    const result = searchUnits(server);
+
+    await type(result, server, 'cup');
+    await server.answered(SearchUnitsDocument);
+
+    expect(names(result)).toEqual(['cup']);
+  });
+
+  it('keeps a held request in flight until it is released', async () => {
+    const server = new EdgeServer()
+      .answers(SearchUnitsDocument, { searchUnits: [pound] })
+      .holds(SearchUnitsDocument);
+    const result = searchUnits(server);
+
+    await type(result, server, 'po');
+    // Inside `act`, what the request started renders; unheld, its answer would.
+    await server.receives(SearchUnitsDocument);
+
+    expect(result.current.isLoading).toBe(true);
+    expect(names(result)).not.toContain('pound');
+
+    await server.release(SearchUnitsDocument);
+
+    expect(result.current.isLoading).toBe(false);
+    expect(names(result)).toEqual(['pound']);
+  });
+
+  it('fails a request on the transport the times it is told, then answers', async () => {
+    const server = new EdgeServer()
+      .answers(SearchUnitsDocument, { searchUnits: [pound] })
+      .fails(SearchUnitsDocument, new Error('Network request failed'), {
+        times: 1,
+      });
+    const result = searchUnits(server);
+
+    await type(result, server, 'po');
+    await server.answered(SearchUnitsDocument);
+
+    expect(names(result)).not.toContain('pound');
+
+    await type(result, server, 'pou', 2);
+    await server.answered(SearchUnitsDocument, 2);
+
+    expect(names(result)).toEqual(['pound']);
+    expect(server.failed.map(request => request.variables)).toEqual([
+      { query: 'po', limit: 10 },
+    ]);
+  });
+
+  it('refuses the requests it names with GraphQL errors until it recovers', async () => {
+    const server = new EdgeServer()
+      .answers(SearchUnitsDocument, { searchUnits: [pound] })
+      .fails(
+        SearchUnitsDocument,
+        { message: 'refused', extensions: { code: 'RATE_LIMITED' } },
+        { when: ({ query }) => query !== 'pound' },
+      );
+    const result = searchUnits(server);
+
+    await type(result, server, 'po');
+    await server.answered(SearchUnitsDocument);
+    expect(names(result)).not.toContain('pound');
+
+    await type(result, server, 'pound', 2);
+    await server.answered(SearchUnitsDocument, 2);
+    expect(names(result)).toEqual(['pound']);
+
+    server.recovers(SearchUnitsDocument);
+    await type(result, server, 'pou', 3);
+    await server.answered(SearchUnitsDocument, 3);
+
+    expect(names(result)).toEqual(['pound']);
+    expect(server.failed.map(request => request.variables)).toEqual([
+      { query: 'po', limit: 10 },
+    ]);
+  });
+});

@@ -1,6 +1,4 @@
-import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { Observable } from 'rxjs';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
 import {
@@ -8,7 +6,6 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
-import { operationLog } from '#/test-utils/operationLog';
 import type { RecipeResult } from '#features/recipes/domain/discovery';
 import { useStore } from '#store';
 import { todayKey } from '#utils/dateUtils';
@@ -40,60 +37,18 @@ const suggestion = (
   recipe: { id, name: `Recipe ${id}` },
 });
 
-type Ranked = ReturnType<typeof suggestion>[];
-
-/**
- * The API ranking with `answerFor` for the variables asked, or failing with
- * the error it returns; a home a test names is held until released.
- */
-function ranking(
-  answerFor: (variables: Record<string, unknown>) => Ranked | Error,
-  holds: (variables: Record<string, unknown>) => boolean = () => false,
-) {
-  const server = new EdgeServer();
-  const log = operationLog();
-  const waiting: Array<() => void> = [];
-  const ahead = new ApolloLink(
-    (operation, forward) =>
-      new Observable(observer => {
-        const send = () => {
-          const answer = answerFor(operation.variables);
-          if (answer instanceof Error) {
-            observer.error(answer);
-            return;
-          }
-          server.answers(RecipeSuggestionsDocument, {
-            recipeSuggestions: answer,
-          });
-          forward(operation).subscribe(observer);
-        };
-        if (holds(operation.variables)) waiting.push(send);
-        else send();
-      }),
-  );
-  return {
-    server,
-    link: ApolloLink.from([log.link, ahead, server.link]),
-    /** Resolves once the nth ask is sent, a held one included. */
-    requested: (nth: number) => log.requested(RecipeSuggestionsDocument, nth),
-    /** Waits for the nth answer, a failure included, to render. */
-    answered: async (nth = 1) => {
-      await act(async () => {
-        await log.answered(RecipeSuggestionsDocument, nth);
-      });
-    },
-    release: () => {
-      for (const send of waiting.splice(0)) send();
-    },
-  };
-}
+/** The API ranking the suggestions given, for every home. */
+const ranking = (...ranked: ReturnType<typeof suggestion>[]) =>
+  new EdgeServer().answers(RecipeSuggestionsDocument, {
+    recipeSuggestions: ranked,
+  });
 
 const renderSuggestions = (
-  link: ApolloLink,
+  server: EdgeServer,
   { enabled = true, seed = [] }: { enabled?: boolean; seed?: Seed[] } = {},
 ) =>
   renderHookOnDevice(() => useServerRecipeSuggestions(enabled), {
-    link,
+    link: server.link,
     seed,
   });
 
@@ -114,14 +69,14 @@ beforeEach(() => {
 
 describe('useServerRecipeSuggestions', () => {
   it("lists the server's suggestions in its order, as it ranked them", async () => {
-    const api = ranking(() => [
+    const server = ranking(
       suggestion('r-own', 80, { uses: ['Rice', 'Beans'], missing: 2 }),
       suggestion('r-pub', 0),
-    ]);
-    const { result } = renderSuggestions(api.link);
+    );
+    const { result } = renderSuggestions(server);
     expect(result.current.loading).toBe(true);
 
-    await api.answered();
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(listed(result.current.rows)).toEqual(['r-own', 'r-pub']);
     const [first] = result.current.rows;
@@ -153,13 +108,13 @@ describe('useServerRecipeSuggestions', () => {
     "asks for one page on the device's date, for home $home",
     async ({ home, homeId }) => {
       selectHome(home);
-      const api = ranking(() => [suggestion('r-1', 50)]);
-      renderSuggestions(api.link);
+      const server = ranking(suggestion('r-1', 50));
+      renderSuggestions(server);
 
-      await api.answered();
+      await server.answered(RecipeSuggestionsDocument);
 
       // Every surface asks for screening, so members' shared restrictions count.
-      expect(api.server.requestsFor(RecipeSuggestionsDocument)).toEqual([
+      expect(server.requestsFor(RecipeSuggestionsDocument)).toEqual([
         {
           first: 20,
           today: todayKey(),
@@ -171,10 +126,10 @@ describe('useServerRecipeSuggestions', () => {
   );
 
   it('names the stock about to expire that a suggestion uses, by its pantry row', async () => {
-    const api = ranking(() => [
+    const server = ranking(
       suggestion('r-1', 70, { expiring: ['stack-1', 'stack-2', 'stack-gone'] }),
-    ]);
-    const { result } = renderSuggestions(api.link, {
+    );
+    const { result } = renderSuggestions(server, {
       seed: [
         aPantry({
           id: 'pantry-1',
@@ -186,7 +141,7 @@ describe('useServerRecipeSuggestions', () => {
       ],
     });
 
-    await api.answered();
+    await server.answered(RecipeSuggestionsDocument);
 
     const [row] = result.current.rows;
     expect(
@@ -195,19 +150,19 @@ describe('useServerRecipeSuggestions', () => {
   });
 
   it('lists a recipe the device holds as its row, and one it removed nowhere', async () => {
-    const api = ranking(() => [
+    const server = ranking(
       suggestion('r-1', 70),
       suggestion('r-2', 60),
       suggestion('r-3', 50),
-    ]);
-    const { result } = renderSuggestions(api.link, {
+    );
+    const { result } = renderSuggestions(server, {
       seed: [
         aRecipe({ id: 'r-1', name: 'Dal, milder' }),
         aRemovedRecipe('r-2'),
       ],
     });
 
-    await api.answered();
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(
       result.current.rows.map(row =>
@@ -218,54 +173,61 @@ describe('useServerRecipeSuggestions', () => {
 
   it("shows the new home's ranking after a switch, never the old one's meanwhile", async () => {
     selectHome('home-a');
-    const api = ranking(
-      variables => [suggestion(`r-${String(variables.homeId)}`, 40)],
-      variables => variables.homeId === 'home-b',
-    );
-    const { result } = renderSuggestions(api.link);
-    await api.answered();
+    const server = new EdgeServer()
+      .answersFrom(RecipeSuggestionsDocument, ({ homeId }) => ({
+        recipeSuggestions: [suggestion(`r-${String(homeId)}`, 40)],
+      }))
+      .holds(RecipeSuggestionsDocument, {
+        when: ({ homeId }) => homeId === 'home-b',
+      });
+    const { result } = renderSuggestions(server);
+    await server.answered(RecipeSuggestionsDocument);
     expect(listed(result.current.rows)).toEqual(['r-home-a']);
 
     selectHome('home-b');
-    await api.requested(2);
+    await server.requested(RecipeSuggestionsDocument, 2);
 
     expect(result.current.rows).toEqual([]);
     expect(result.current.loading).toBe(true);
 
-    api.release();
-    await api.answered(2);
+    await server.release(RecipeSuggestionsDocument);
+    await server.answered(RecipeSuggestionsDocument, 2);
     expect(listed(result.current.rows)).toEqual(['r-home-b']);
   });
 
   it("keeps no other home's answer when the new home's ask fails", async () => {
     selectHome('home-a');
-    const api = ranking(variables =>
-      variables.homeId === 'home-gone'
-        ? new Error('not a member of this home')
-        : [suggestion('r-a', 90)],
+    const server = ranking(suggestion('r-a', 90)).fails(
+      RecipeSuggestionsDocument,
+      new Error('not a member of this home'),
+      { when: ({ homeId }) => homeId === 'home-gone' },
     );
-    const { result } = renderSuggestions(api.link);
-    await api.answered();
+    const { result } = renderSuggestions(server);
+    await server.answered(RecipeSuggestionsDocument);
     expect(result.current.rows).toHaveLength(1);
 
     selectHome('home-gone');
-    await api.answered(2);
+    await server.answered(RecipeSuggestionsDocument, 2);
 
     expect(result.current.unanswered).toBe(true);
     expect(result.current.rows).toEqual([]);
   });
 
   it.each([
-    { name: 'suggests nothing', answer: (): Ranked | Error => [] },
+    { name: 'suggests nothing', server: () => ranking() },
     {
       name: 'cannot answer',
-      answer: (): Ranked | Error => new Error('network down'),
+      server: () =>
+        new EdgeServer().fails(
+          RecipeSuggestionsDocument,
+          new Error('network down'),
+        ),
     },
-  ])('is unanswered when the server $name', async ({ answer }) => {
-    const api = ranking(answer);
-    const { result } = renderSuggestions(api.link);
+  ])('is unanswered when the server $name', async edge => {
+    const server = edge.server();
+    const { result } = renderSuggestions(server);
 
-    await api.answered();
+    await server.answered(RecipeSuggestionsDocument);
 
     expect(result.current).toMatchObject({
       rows: [],
@@ -276,14 +238,16 @@ describe('useServerRecipeSuggestions', () => {
   });
 
   it('asks again on refresh, and keeps its last answer when that ask fails', async () => {
-    let asked = 0;
-    const api = ranking(() => {
-      asked += 1;
-      return asked === 1 ? [suggestion('r-1', 50)] : new Error('network down');
-    });
-    const { result } = renderSuggestions(api.link);
-    await api.answered();
+    const server = ranking(suggestion('r-1', 50));
+    const { result } = renderSuggestions(server);
+    await server.answered(RecipeSuggestionsDocument);
     expect(result.current.rows).toHaveLength(1);
+    // The server now ranks another recipe first, but the ask never reaches it.
+    server
+      .answers(RecipeSuggestionsDocument, {
+        recipeSuggestions: [suggestion('r-2', 60)],
+      })
+      .fails(RecipeSuggestionsDocument, new Error('network down'));
 
     let refreshed: Promise<void> = Promise.resolve();
     act(() => {
@@ -292,19 +256,19 @@ describe('useServerRecipeSuggestions', () => {
     expect(result.current.refreshing).toBe(true);
     await act(() => refreshed);
 
-    expect(asked).toBe(2);
+    expect(server.requestsFor(RecipeSuggestionsDocument)).toHaveLength(2);
     expect(listed(result.current.rows)).toEqual(['r-1']);
     expect(result.current.refreshing).toBe(false);
     expect(result.current.unanswered).toBe(false);
   });
 
   it('asks for nothing when switched off', async () => {
-    const api = ranking(() => [suggestion('r-1', 50)]);
-    const { result } = renderSuggestions(api.link, { enabled: false });
+    const server = ranking(suggestion('r-1', 50));
+    const { result } = renderSuggestions(server, { enabled: false });
 
     await act(() => result.current.refresh());
 
-    expect(api.server.received).toEqual([]);
+    expect(server.received).toEqual([]);
     expect(result.current).toMatchObject({
       rows: [],
       loading: false,

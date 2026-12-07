@@ -1,7 +1,4 @@
 import React from 'react';
-import { ApolloLink } from '@apollo/client';
-import { getOperationAST } from 'graphql';
-import { Observable } from 'rxjs';
 import {
   act,
   fireEvent,
@@ -96,12 +93,11 @@ function openReviews(
   {
     recipeId = 'r1',
     server = new EdgeServer(),
-    link,
-  }: { recipeId?: string; server?: EdgeServer; link?: ApolloLink } = {},
+  }: { recipeId?: string; server?: EdgeServer } = {},
 ) {
   renderOnDevice(<RecipeReviews recipeId={recipeId} />, {
     seed: [anAccount({ id: ME.id }), ...seed],
-    link: link ?? server.link,
+    link: server.link,
   });
   return server;
 }
@@ -498,30 +494,13 @@ describe('a recipe no held scope reaches', () => {
   });
 
   it('says a read that failed failed, offers no write, and a retry reads them', async () => {
-    const server = serverWith([ITS_REVIEW]);
-    const reviewsRead = getOperationAST(GetRecipeReviewsDocument)?.name?.value;
-    let failed = false;
-    let told = () => {};
-    const readFailed = new Promise<void>(resolve => {
-      told = resolve;
-    });
-    const failsOnce = new ApolloLink((operation, forward) => {
-      if (failed || operation.operationName !== reviewsRead) {
-        return forward(operation);
-      }
-      failed = true;
-      return new Observable(observer => {
-        observer.error(new Error('down'));
-        told();
-      });
-    });
-    openReviews([], {
-      recipeId: 'r9',
-      server,
-      link: ApolloLink.from([failsOnce, server.link]),
-    });
-    // The failed read never reaches the server: it is awaited where it fails.
-    await act(() => readFailed);
+    const server = serverWith([ITS_REVIEW]).fails(
+      GetRecipeReviewsDocument,
+      new Error('down'),
+      { times: 1 },
+    );
+    openReviews([], { recipeId: 'r9', server });
+    await server.answered(GetRecipeReviewsDocument);
 
     expect(screen.getByText(t('dataState.errorTitle'))).toBeOnTheScreen();
     expect(screen.queryByText(t('recipes.noReviews'))).toBeNull();
@@ -529,7 +508,7 @@ describe('a recipe no held scope reaches', () => {
     expect(screen.queryByText(t('recipes.writeReview'))).toBeNull();
 
     await press(screen.getByText(t('labels.tryAgain')));
-    await server.answered(GetRecipeReviewsDocument);
+    await server.answered(GetRecipeReviewsDocument, 2);
 
     expect(reviewers()).toEqual(['Bo']);
     expect(screen.queryByText(t('dataState.errorTitle'))).toBeNull();

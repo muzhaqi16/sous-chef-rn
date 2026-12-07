@@ -1,7 +1,4 @@
-import { ApolloLink } from '@apollo/client';
-import type { DocumentNode } from 'graphql';
 import { act } from '@testing-library/react-native';
-import { Observable } from 'rxjs';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
@@ -9,7 +6,6 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { operationLog } from '#/test-utils/operationLog';
 import type {
   DiscoveryDiet,
   RecipeResult,
@@ -57,45 +53,6 @@ const matches = (count: number, catalogAvailable = true) => ({
   },
 });
 
-/**
- * The API, answering what a test states on the server, failing every request
- * while `down`, and holding every request while `holding` until released.
- */
-function catalogApi() {
-  const server = new EdgeServer();
-  const log = operationLog();
-  const plan = { down: false, holding: false };
-  const waiting: Array<() => void> = [];
-  const ahead = new ApolloLink(
-    (operation, forward) =>
-      new Observable(observer => {
-        const send = () => {
-          if (plan.down) observer.error(new Error('network down'));
-          else forward(operation).subscribe(observer);
-        };
-        if (plan.holding) waiting.push(send);
-        else send();
-      }),
-  );
-  return {
-    server,
-    plan,
-    link: ApolloLink.from([log.link, ahead, server.link]),
-    /** Waits for `document`'s nth answer, a failure included, to render. */
-    answered: async (document: DocumentNode, nth = 1) => {
-      await act(async () => {
-        await log.answered(document, nth);
-      });
-    },
-    release: () => {
-      plan.holding = false;
-      for (const send of waiting.splice(0)) send();
-    },
-  };
-}
-
-type Api = ReturnType<typeof catalogApi>;
-
 /** The person's home with one pantry holding `names`. */
 const pantryHolding = (names: readonly string[]) => [
   anAccount({ id: 'user-1' }),
@@ -117,11 +74,11 @@ interface DiscoveryOptions {
 }
 
 const renderDiscovery = (
-  api: Api,
+  server: EdgeServer,
   { names = [], diet = DIET, enabled = true }: DiscoveryOptions = {},
 ) =>
   renderHookOnDevice(() => useCatalogDiscovery(diet, { enabled }), {
-    link: api.link,
+    link: server.link,
     seed: pantryHolding(names),
   });
 
@@ -139,18 +96,16 @@ const listed = (rows: readonly RecipeResult[]) =>
 
 describe('useCatalogDiscovery', () => {
   it('asks for random catalog recipes, screened by the profile, for an empty pantry', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(2));
-    const { result } = renderDiscovery(api);
+    const server = new EdgeServer();
+    server.answers(RandomCatalogRecipesDocument, draw(2));
+    const { result } = renderDiscovery(server);
 
-    await api.answered(RandomCatalogRecipesDocument);
+    await server.answered(RandomCatalogRecipesDocument);
 
-    expect(api.server.requestsFor(RandomCatalogRecipesDocument)).toEqual([
+    expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([
       { diets: [Diet.Vegan], intolerances: [Intolerance.Dairy], first: 25 },
     ]);
-    expect(api.server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual(
-      [],
-    );
+    expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([]);
     expect(listed(result.current.rows)).toEqual(['1', '2']);
     expect(result.current).toMatchObject({
       mode: 'random',
@@ -161,27 +116,27 @@ describe('useCatalogDiscovery', () => {
   });
 
   it('waits for the profile before it asks for ideas for an empty pantry', () => {
-    const api = catalogApi();
-    const { result } = renderDiscovery(api, { diet: null });
+    const server = new EdgeServer();
+    const { result } = renderDiscovery(server, { diet: null });
 
     expect(result.current).toMatchObject({ mode: 'none', loading: true });
-    expect(api.server.received).toEqual([]);
+    expect(server.received).toEqual([]);
   });
 
   it("asks for what the pantry's items make, naming them as the API counts them", async () => {
-    const api = catalogApi();
-    api.server.answers(CatalogRecipesByIngredientsDocument, matches(1));
-    const { result } = renderDiscovery(api, {
+    const server = new EdgeServer();
+    server.answers(CatalogRecipesByIngredientsDocument, matches(1));
+    const { result } = renderDiscovery(server, {
       names: ['Beans, black', 'Milk', 'milk', 'eggs'],
     });
 
-    await api.answered(CatalogRecipesByIngredientsDocument);
+    await server.answered(CatalogRecipesByIngredientsDocument);
 
     // Split at commas, each once, and sorted as the API sorts them.
-    expect(api.server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual(
-      [{ ingredients: ['beans', 'black', 'eggs', 'milk'], first: 25 }],
-    );
-    expect(api.server.requestsFor(RandomCatalogRecipesDocument)).toEqual([]);
+    expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
+      { ingredients: ['beans', 'black', 'eggs', 'milk'], first: 25 },
+    ]);
+    expect(server.requestsFor(RandomCatalogRecipesDocument)).toEqual([]);
     expect(result.current.mode).toBe('pantry');
     expect(listed(result.current.rows)).toEqual(['1']);
     expect(result.current.hasPantryItems).toBe(true);
@@ -191,21 +146,21 @@ describe('useCatalogDiscovery', () => {
   });
 
   it("names at most 20 of the pantry's items, as the API refuses more", async () => {
-    const api = catalogApi();
-    api.server.answers(CatalogRecipesByIngredientsDocument, matches(1));
-    renderDiscovery(api, { names: ids(25).map(id => `item ${id}`) });
+    const server = new EdgeServer();
+    server.answers(CatalogRecipesByIngredientsDocument, matches(1));
+    renderDiscovery(server, { names: ids(25).map(id => `item ${id}`) });
 
-    await api.answered(CatalogRecipesByIngredientsDocument);
+    await server.answered(CatalogRecipesByIngredientsDocument);
 
-    const [sent] = api.server.requestsFor(CatalogRecipesByIngredientsDocument);
+    const [sent] = server.requestsFor(CatalogRecipesByIngredientsDocument);
     expect(sent?.ingredients).toHaveLength(20);
   });
 
   it('shows 15 recipes at a time', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(25));
-    const { result } = renderDiscovery(api);
-    await api.answered(RandomCatalogRecipesDocument);
+    const server = new EdgeServer();
+    server.answers(RandomCatalogRecipesDocument, draw(25));
+    const { result } = renderDiscovery(server);
+    await server.answered(RandomCatalogRecipesDocument);
     expect(result.current.rows).toHaveLength(15);
     expect(result.current.discoveryHasMore).toBe(true);
 
@@ -216,21 +171,21 @@ describe('useCatalogDiscovery', () => {
   });
 
   it('shows the first screenful of a new list, even one as long as the last', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(25));
+    const server = new EdgeServer();
+    server.answers(RandomCatalogRecipesDocument, draw(25));
     let diet: DiscoveryDiet = DIET;
     const { result, rerender } = renderHookOnDevice(
       () => useCatalogDiscovery(diet),
-      { link: api.link, seed: pantryHolding([]) },
+      { link: server.link, seed: pantryHolding([]) },
     );
-    await api.answered(RandomCatalogRecipesDocument);
+    await server.answered(RandomCatalogRecipesDocument);
     act(() => result.current.loadMoreDiscovery());
     expect(result.current.rows).toHaveLength(25);
 
-    api.server.answers(RandomCatalogRecipesDocument, draw(25, true, 26));
+    server.answers(RandomCatalogRecipesDocument, draw(25, true, 26));
     diet = { diets: [Diet.Vegetarian], intolerances: [] };
     rerender({});
-    await api.answered(RandomCatalogRecipesDocument, 2);
+    await server.answered(RandomCatalogRecipesDocument, 2);
 
     expect(listed(result.current.rows)).toEqual(
       ids(15).map(id => String(25 + id)),
@@ -238,14 +193,15 @@ describe('useCatalogDiscovery', () => {
   });
 
   it('is loading until the API answers', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(1));
-    api.plan.holding = true;
-    const { result } = renderDiscovery(api);
+    const server = new EdgeServer()
+      .answers(RandomCatalogRecipesDocument, draw(1))
+      .holds(RandomCatalogRecipesDocument);
+    const { result } = renderDiscovery(server);
+    await server.receives(RandomCatalogRecipesDocument);
     expect(result.current.loading).toBe(true);
 
-    api.release();
-    await api.answered(RandomCatalogRecipesDocument);
+    await server.release(RandomCatalogRecipesDocument);
+    await server.answered(RandomCatalogRecipesDocument);
 
     expect(result.current.loading).toBe(false);
     expect(result.current.rows).toHaveLength(1);
@@ -271,12 +227,14 @@ describe('useCatalogDiscovery', () => {
       failed: false,
     },
   ])('$name', async ({ down, answer, failed }) => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, answer);
-    api.plan.down = down;
-    const { result } = renderDiscovery(api);
+    const server = new EdgeServer()
+      .answers(RandomCatalogRecipesDocument, answer)
+      .fails(RandomCatalogRecipesDocument, new Error('network down'), {
+        when: () => down,
+      });
+    const { result } = renderDiscovery(server);
 
-    await api.answered(RandomCatalogRecipesDocument);
+    await server.answered(RandomCatalogRecipesDocument);
 
     expect(result.current).toMatchObject({
       loading: false,
@@ -287,50 +245,51 @@ describe('useCatalogDiscovery', () => {
   });
 
   it('asks the API again on refresh, refreshing until it answers', async () => {
-    const api = catalogApi();
-    api.server.answers(CatalogRecipesByIngredientsDocument, matches(1));
-    const { result } = renderDiscovery(api, { names: ['tomato'] });
-    await api.answered(CatalogRecipesByIngredientsDocument);
+    const server = new EdgeServer();
+    server.answers(CatalogRecipesByIngredientsDocument, matches(1));
+    const { result } = renderDiscovery(server, { names: ['tomato'] });
+    await server.answered(CatalogRecipesByIngredientsDocument);
     expect(result.current.refreshing).toBe(false);
 
-    api.plan.holding = true;
+    server.holds(CatalogRecipesByIngredientsDocument);
     let refreshed: Promise<void> = Promise.resolve();
     act(() => {
       refreshed = result.current.refresh();
     });
+    await server.receives(CatalogRecipesByIngredientsDocument, 2);
     expect(result.current.refreshing).toBe(true);
     expect(result.current.loading).toBe(false);
 
-    api.release();
+    await server.release(CatalogRecipesByIngredientsDocument);
     await act(() => refreshed);
 
     expect(
-      api.server.requestsFor(CatalogRecipesByIngredientsDocument),
+      server.requestsFor(CatalogRecipesByIngredientsDocument),
     ).toHaveLength(2);
     expect(result.current.refreshing).toBe(false);
   });
 
   it('keeps its rows when a refresh comes back without the catalog', async () => {
-    const api = catalogApi();
-    api.server.answers(CatalogRecipesByIngredientsDocument, matches(3));
-    const { result } = renderDiscovery(api, { names: ['tomato'] });
-    await api.answered(CatalogRecipesByIngredientsDocument);
+    const server = new EdgeServer();
+    server.answers(CatalogRecipesByIngredientsDocument, matches(3));
+    const { result } = renderDiscovery(server, { names: ['tomato'] });
+    await server.answered(CatalogRecipesByIngredientsDocument);
 
-    api.server.answers(CatalogRecipesByIngredientsDocument, matches(0, false));
+    server.answers(CatalogRecipesByIngredientsDocument, matches(0, false));
     await act(() => result.current.refresh());
 
     expect(
-      api.server.requestsFor(CatalogRecipesByIngredientsDocument),
+      server.requestsFor(CatalogRecipesByIngredientsDocument),
     ).toHaveLength(2);
     expect(result.current.rows).toHaveLength(3);
     expect(result.current.failed).toBe(false);
   });
 
   it('reorders the random draw it holds on refresh, asking for nothing', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(25));
-    const { result } = renderDiscovery(api);
-    await api.answered(RandomCatalogRecipesDocument);
+    const server = new EdgeServer();
+    server.answers(RandomCatalogRecipesDocument, draw(25));
+    const { result } = renderDiscovery(server);
+    await server.answered(RandomCatalogRecipesDocument);
     act(() => result.current.loadMoreDiscovery());
 
     // Falling ranks reverse the draw.
@@ -342,40 +301,36 @@ describe('useCatalogDiscovery', () => {
     await act(() => result.current.refresh());
     random.mockRestore();
 
-    expect(api.server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(
-      1,
-    );
+    expect(server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(1);
     expect(listed(result.current.rows)).toEqual(
       ids(25).reverse().slice(0, 15).map(String),
     );
   });
 
   it('asks the API again on refresh when its random draw came without the catalog', async () => {
-    const api = catalogApi();
-    api.server.answers(RandomCatalogRecipesDocument, draw(0, false));
-    const { result } = renderDiscovery(api);
-    await api.answered(RandomCatalogRecipesDocument);
+    const server = new EdgeServer();
+    server.answers(RandomCatalogRecipesDocument, draw(0, false));
+    const { result } = renderDiscovery(server);
+    await server.answered(RandomCatalogRecipesDocument);
     expect(result.current.failed).toBe(true);
 
     await act(() => result.current.refresh());
 
-    expect(api.server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(
-      2,
-    );
+    expect(server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(2);
   });
 });
 
 describe('useCatalogDiscovery: switched off', () => {
   it('asks for no recipes, but the ingredient picker still sees the pantry', async () => {
-    const api = catalogApi();
-    const { result } = renderDiscovery(api, {
+    const server = new EdgeServer();
+    const { result } = renderDiscovery(server, {
       names: ['tomato'],
       enabled: false,
     });
 
     await act(() => result.current.refresh());
 
-    expect(api.server.received).toEqual([]);
+    expect(server.received).toEqual([]);
     expect(result.current).toMatchObject({
       mode: 'none',
       loading: false,

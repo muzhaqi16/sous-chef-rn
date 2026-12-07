@@ -1,6 +1,4 @@
-import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { Observable } from 'rxjs';
 import {
   aSearchAnswer,
   type SearchResultSeed,
@@ -44,47 +42,19 @@ const pastaWithGarlic: SearchResultSeed = {
   },
 };
 
-/**
- * The API answering each query with `answerFor`'s recipes, a search a test
- * names held until released.
- */
-function api(
-  answerFor: (query: unknown) => SearchResultSeed[],
-  holds: (query: unknown) => boolean = () => false,
-) {
-  const server = new EdgeServer();
-  const waiting: Array<() => void> = [];
-  const ahead = new ApolloLink(
-    (operation, forward) =>
-      new Observable(observer => {
-        const { query } = operation.variables;
-        const send = () => {
-          server.answers(
-            SearchRecipesDocument,
-            aSearchAnswer(answerFor(query)),
-          );
-          forward(operation).subscribe(observer);
-        };
-        if (holds(query)) waiting.push(send);
-        else send();
-      }),
+/** The API answering each query with `answerFor`'s recipes. */
+const api = (answerFor: (query: unknown) => SearchResultSeed[]) =>
+  new EdgeServer().answersFrom(SearchRecipesDocument, ({ query }) =>
+    aSearchAnswer(answerFor(query)),
   );
-  return {
-    server,
-    link: ApolloLink.from([ahead, server.link]),
-    release: () => {
-      for (const send of waiting.splice(0)) send();
-    },
-  };
-}
 
-const renderPicker = (link: ApolloLink) =>
-  renderHookOnDevice(() => useRecipeTextSearch(), { link });
+const renderPicker = (server: EdgeServer) =>
+  renderHookOnDevice(() => useRecipeTextSearch(), { link: server.link });
 
 describe('useRecipeTextSearch', () => {
   it('searches no shorter than three characters', () => {
-    const { server, link } = api(() => [pastaAlForno()]);
-    const { result } = renderPicker(link);
+    const server = api(() => [pastaAlForno()]);
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('ab'));
 
@@ -94,8 +64,8 @@ describe('useRecipeTextSearch', () => {
   });
 
   it('asks for the first page of the trimmed query, and plans a held recipe by its id', async () => {
-    const { server, link } = api(() => [pastaAlForno()]);
-    const { result } = renderPicker(link);
+    const server = api(() => [pastaAlForno()]);
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('  pasta '));
     expect(result.current.searching).toBe(true);
@@ -122,8 +92,8 @@ describe('useRecipeTextSearch', () => {
   });
 
   it("opens a catalog hit through the API by its provider and id, in the API's order", async () => {
-    const { server, link } = api(() => [pastaWithGarlic, pastaAlForno()]);
-    const { result } = renderPicker(link);
+    const server = api(() => [pastaWithGarlic, pastaAlForno()]);
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
     await server.answered(SearchRecipesDocument);
@@ -152,8 +122,8 @@ describe('useRecipeTextSearch', () => {
   });
 
   it('tags a held recipe dairy-free as its catalog hit is tagged', async () => {
-    const { server, link } = api(() => [pastaAlForno([], [Intolerance.Dairy])]);
-    const { result } = renderPicker(link);
+    const server = api(() => [pastaAlForno([], [Intolerance.Dairy])]);
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
     await server.answered(SearchRecipesDocument);
@@ -164,8 +134,8 @@ describe('useRecipeTextSearch', () => {
   });
 
   it('clears results', async () => {
-    const { server, link } = api(() => [pastaAlForno()]);
-    const { result } = renderPicker(link);
+    const server = api(() => [pastaAlForno()]);
+    const { result } = renderPicker(server);
     act(() => result.current.search('pasta'));
     await server.answered(SearchRecipesDocument);
     expect(result.current.results).toHaveLength(1);
@@ -177,18 +147,22 @@ describe('useRecipeTextSearch', () => {
   });
 
   it('shows the newer query when an older one answers last', async () => {
-    const { server, link, release } = api(
-      query => (query === 'pasta' ? [pastaAlForno()] : [pastaWithGarlic]),
-      query => query === 'pasta',
-    );
-    const { result } = renderPicker(link);
+    const server = api(query =>
+      query === 'pasta' ? [pastaAlForno()] : [pastaWithGarlic],
+    ).holds(SearchRecipesDocument, { when: ({ query }) => query === 'pasta' });
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
+    await server.receives(SearchRecipesDocument);
+    expect(result.current.searching).toBe(true);
     act(() => result.current.search('garlic'));
     await server.answered(SearchRecipesDocument);
     expect(result.current.searching).toBe(false);
+    expect(result.current.results.map(item => item.title)).toEqual([
+      'Pasta with Garlic',
+    ]);
 
-    release();
+    await server.release(SearchRecipesDocument);
     await server.answered(SearchRecipesDocument, 2);
 
     expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(2);
@@ -202,19 +176,16 @@ describe('useRecipeTextSearch', () => {
     const report = jest
       .spyOn(errorService, 'reportError')
       .mockImplementation(() => undefined);
-    const server = new EdgeServer();
-    const down = new ApolloLink(
-      () =>
-        new Observable(observer => {
-          observer.error(new Error('network down'));
-        }),
+    const server = new EdgeServer().fails(
+      SearchRecipesDocument,
+      new Error('network down'),
     );
     const told = new Promise<void>(resolve => {
       report.mockImplementation(() => {
         resolve();
       });
     });
-    const { result } = renderPicker(ApolloLink.from([down, server.link]));
+    const { result } = renderPicker(server);
 
     act(() => result.current.search('pasta'));
     await act(() => told);
