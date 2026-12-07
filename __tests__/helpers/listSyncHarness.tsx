@@ -1119,6 +1119,15 @@ export class ListSyncHarness {
     await this.until(view => !view.loading, 'the list loaded');
   }
 
+  /** Renders `hook` over this device's client, beside the list. */
+  renderBeside<T>(hook: () => T) {
+    const client = this.client;
+    return renderHook(hook, {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(ApolloProvider, { client, children }),
+    });
+  }
+
   /** Resolves, inside `act`, once a render satisfies `ok`. */
   async until(ok: (view: ListView) => boolean, what: string): Promise<void> {
     await act(async () => {

@@ -1,13 +1,10 @@
-import { createElement, type ReactNode } from 'react';
-import { ApolloProvider } from '@apollo/client/react';
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import {
   OTHER_USER,
   ListSyncHarness,
   USER,
 } from '#/test-utils/listSyncHarness';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { useConfigurableSettings } from '#features/profile/screens/useConfigurableSettings';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -80,7 +77,7 @@ describe('Unsent changes stay with their account', () => {
 });
 
 describe('Signing out discards unsent changes after a warning', () => {
-  it('warns how many changes have not synced, and leaves none behind', async () => {
+  it('warns how many changes have not synced, and leaves none for the next sign-in', async () => {
     const [milk, eggs] = harness.server.holds('Milk', 'Eggs');
     await harness.boot();
     harness.offline();
@@ -89,11 +86,7 @@ describe('Signing out discards unsent changes after a warning', () => {
     const alert = jest.spyOn(alertService, 'alert').mockImplementation();
     alert.mockClear();
     const logout = jest.spyOn(authService, 'logout');
-    const client = harness.client;
-    const settings = renderHook(() => useConfigurableSettings(), {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(ApolloProvider, { client, children }),
-    });
+    const settings = harness.renderBeside(() => useConfigurableSettings());
 
     act(() => settings.result.current.logout());
 
@@ -112,7 +105,12 @@ describe('Signing out discards unsent changes after a warning', () => {
     });
     settings.unmount();
 
-    expect(queueStore.getMutationsForUser(USER.id)).toEqual([]);
-    expect(queueStore.getRefusedCount()).toBe(0);
+    harness.signIn(USER);
+    await harness.open();
+    await harness.drain();
+    expect(harness.view.bought).toEqual([]);
+    expect(harness.view.pendingCount).toBe(0);
+    expect(harness.view.notSaved.changes).toEqual([]);
+    expect(harness.server.received(UpdateShoppingListItemDocument)).toBe(0);
   });
 });

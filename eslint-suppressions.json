@@ -49,11 +49,6 @@
       "count": 1
     }
   },
-  "__tests__/sync/accountsAndSignOut.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/apollo/feed/feedEngine.ts": {
     "sous-chef/store-access": {
       "count": 2
