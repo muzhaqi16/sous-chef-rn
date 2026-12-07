@@ -68,11 +68,6 @@
       "count": 3
     }
   },
-  "__tests__/harness/pantryBuilders.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "__tests__/integration/logout.integration.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
