@@ -817,11 +817,6 @@
       "count": 2
     }
   },
-  "src/features/notifications/hooks/useUnreadNotificationCount.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 7
-    }
-  },
   "src/features/notifications/screens/__tests__/NotificationDetailScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1

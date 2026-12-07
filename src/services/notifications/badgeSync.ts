@@ -9,7 +9,7 @@ import notifee from 'react-native-notify-kit';
 import {
   UNREAD_COUNT_TABLES,
   unreadNotificationCount,
-} from '#features/notifications/hooks/useUnreadNotificationCount';
+} from '#features/notifications/offline/unreadCount';
 import { heldReplica, subscribeToReplica } from '#replica/heldReplica';
 import { logger } from '#utils/environment';
 

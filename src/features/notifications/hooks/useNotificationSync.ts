@@ -16,7 +16,7 @@ import {
   markNotificationAsReadWrite,
 } from '#features/notifications/offline/localWrites';
 import { heldNotificationNow } from '#features/notifications/offline/notificationData';
-import { unreadCountNow } from './useUnreadNotificationCount';
+import { unreadCountNow } from '#features/notifications/offline/unreadCount';
 
 export function useNotificationSync() {
   const { t } = useTranslation();
