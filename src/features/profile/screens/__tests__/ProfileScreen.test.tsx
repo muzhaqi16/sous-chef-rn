@@ -1,32 +1,20 @@
 import React from 'react';
-import { screen, userEvent } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { anAccount, type ProfileSeed } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import type { AccountFields } from '#entities/user/accountRows.generated';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  makeQueuedMutation,
-  queuedMutationFor,
-} from '#/test-utils/queuedMutation';
+  aRefusedWrite,
+  aWaitingWrite,
+} from '#/test-utils/builders/waitingWrites';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { Environment } from '#utils/environment';
 import { authService } from '#services/authService';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { QueueStatus } from '#apollo/offlineQueue/types';
-import { storage } from '#store/deviceStorage';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { isRecord } from '#utils/isRecord';
-import { ProfileVisibility } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
@@ -34,8 +22,6 @@ import { SettingsSection } from '#components/organisms/SettingsSection';
 import { BiometricSetupModal } from '#features/profile/components/BiometricSetupModal';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { inputOf } from '#/test-utils/apolloMockProvider';
-import { act } from '@testing-library/react-native';
 import { ProfileScreen } from '../ProfileScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -46,71 +32,34 @@ const mockNav = jest
 
 const ME = 'user-1';
 
-let log = operationLog();
+const PROFILE: ProfileSeed = { firstName: 'Ana', lastName: 'Lima' };
 
-type Profile = NonNullable<AccountFields['profile']>;
-
-const profileOf = (overrides: Partial<Profile> = {}): Profile => ({
-  __typename: 'UserProfile',
-  id: 'profile-1',
-  firstName: 'Ana',
-  lastName: 'Lima',
-  displayName: null,
-  bio: null,
-  avatar: null,
-  phone: null,
-  dateOfBirth: null,
-  gender: null,
-  profileVisibility: ProfileVisibility.Private,
-  ...overrides,
-});
-
-async function openProfile({
-  profile = profileOf(),
-  answers = [],
-  currenciesFail = false,
-}: {
-  profile?: Profile;
-  answers?: ReturnType<typeof recordMock>[];
-  currenciesFail?: boolean;
-} = {}) {
-  const cache = makeCache();
-  seedAccount({ id: ME, profile });
-  renderWithApollo(<ProfileScreen />, {
-    cache,
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(each => each.mock),
-      currenciesFail
-        ? recordMock(GetCurrenciesDocument, {
-            error: new Error('Network request failed'),
-          }).mock
-        : recordMock(GetCurrenciesDocument, {
-            data: {
-              currencies: [
-                {
-                  __typename: 'Currency',
-                  id: 'cur-usd',
-                  code: 'USD',
-                  name: 'US Dollar',
-                  symbol: '$',
-                  decimalPlaces: 2,
-                },
-                {
-                  __typename: 'Currency',
-                  id: 'cur-eur',
-                  code: 'EUR',
-                  name: 'Euro',
-                  symbol: '€',
-                  decimalPlaces: 2,
-                },
-              ],
-            },
-          }).mock,
+/** A server that answers the currencies the profile offers. */
+const listingCurrencies = () =>
+  new EdgeServer().answers(GetCurrenciesDocument, {
+    currencies: [
+      { id: 'cur-usd', code: 'USD', name: 'US Dollar', decimalPlaces: 2 },
+      { id: 'cur-eur', code: 'EUR', name: 'Euro', decimalPlaces: 2 },
     ],
+  });
+
+/** The signed-in person's profile screen, over `server`. */
+async function openProfile({
+  profile = PROFILE,
+  canAccessDevTools,
+  server = listingCurrencies(),
+}: {
+  profile?: ProfileSeed;
+  canAccessDevTools?: boolean;
+  server?: EdgeServer;
+} = {}) {
+  renderOnDevice(<ProfileScreen />, {
+    seed: [anAccount({ profile, canAccessDevTools })],
+    link: server.link,
   });
   // The device's biometrics answer a few promise turns after mount.
   await act(async () => undefined);
+  return server;
 }
 
 /** A settings row as its section is handed it, by its key. */
@@ -163,17 +112,8 @@ const FACE_ID = authoritativeBiometryName('FaceID') ?? '';
 
 const signOut = () => jest.spyOn(authService, 'logout').mockResolvedValue();
 
-afterEach(() => {
-  dropReplicaForSeeds();
-});
-
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  log = operationLog();
-  storage.clearAll();
-  queueStore.invalidateCache();
-  queueStore.setCurrentUserId(ME);
   jest.mocked(Environment.shouldEnableDebugFeatures).mockReturnValue(false);
   device();
   useStore.setState({
@@ -198,7 +138,7 @@ describe('the profile screen', () => {
   });
 
   it('names the person by their display name when they have one', async () => {
-    await openProfile({ profile: profileOf({ displayName: 'Annie' }) });
+    await openProfile({ profile: { ...PROFILE, displayName: 'Annie' } });
 
     expect(screen.getByText('Annie')).toBeTruthy();
   });
@@ -225,36 +165,43 @@ describe('the profile screen', () => {
   });
 
   it('switches to a language picked at once, and saves it', async () => {
-    const saved = recordMock(UpdateUserPreferencesDocument, { held: true });
-    await openProfile({ answers: [saved] });
+    const server = await openProfile({
+      server: listingCurrencies().holds(UpdateUserPreferencesDocument),
+    });
 
     await call('language', 'onSave', 'es');
-    await log.requested(UpdateUserPreferencesDocument);
+    await server.receives(UpdateUserPreferencesDocument);
 
     expect(row('language').value).toBe('es');
-    expect(inputOf(saved.fired[0] ?? {})).toMatchObject({
-      regional: { language: 'es' },
-    });
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toMatchObject([
+      { input: { regional: { language: 'es' } } },
+    ]);
   });
 
   it('saves a currency picked', async () => {
-    const saved = recordMock(UpdateUserPreferencesDocument, { held: true });
-    await openProfile({ answers: [saved] });
+    const server = await openProfile({
+      server: listingCurrencies().holds(UpdateUserPreferencesDocument),
+    });
 
-    await log.landed(GetCurrenciesDocument);
+    await server.answered(GetCurrenciesDocument);
     await call('currency', 'onSave', 'EUR');
     // It asks first: prices already held keep their own currency.
     await answerAlert(t('labels.confirm'));
-    await log.requested(UpdateUserPreferencesDocument);
+    await server.receives(UpdateUserPreferencesDocument);
 
-    expect(inputOf(saved.fired[0] ?? {})).toMatchObject({
-      regional: { preferredCurrency: 'EUR' },
-    });
+    expect(server.requestsFor(UpdateUserPreferencesDocument)).toMatchObject([
+      { input: { regional: { preferredCurrency: 'EUR' } } },
+    ]);
   });
 
   it('says when the currencies cannot be read', async () => {
-    await openProfile({ currenciesFail: true });
-    await log.landed(GetCurrenciesDocument);
+    const server = await openProfile({
+      server: new EdgeServer().fails(
+        GetCurrenciesDocument,
+        new Error('Network request failed'),
+      ),
+    });
+    await server.answered(GetCurrenciesDocument);
     await act(async () => undefined);
 
     expect(row('currency').unavailable).toBeTruthy();
@@ -287,15 +234,9 @@ describe('its banners', () => {
   });
 
   it('point at changes not saved, and open them', async () => {
-    queueStore.addMutation(
-      makeQueuedMutation({
-        id: 'change',
-        ...queuedMutationFor(UpdatePantryItemDocument),
-        status: QueueStatus.REFUSED,
-        refusedResource: 'PantryItem',
-      }),
-    );
-    await openProfile();
+    const server = listingCurrencies();
+    await aRefusedWrite(server, { listId: 'l-1', code: 'VALIDATION_FAILED' });
+    await openProfile({ server });
 
     await userEvent
       .setup()
@@ -326,10 +267,7 @@ describe('the developer section', () => {
   });
 
   it('shows for an account with dev-tool access', async () => {
-    useStore.setState(state => ({
-      user: state.user ? { ...state.user, canAccessDevTools: true } : null,
-    }));
-    await openProfile();
+    await openProfile({ canAccessDevTools: true });
 
     expect(developer()).toBeOnTheScreen();
   });
@@ -456,14 +394,9 @@ describe('biometric sign-in', () => {
 describe('signing out with changes waiting', () => {
   it('asks first, and signs out only once confirmed', async () => {
     const logout = signOut();
-    queueStore.addMutation(
-      makeQueuedMutation({
-        id: 'waiting',
-        ...queuedMutationFor(UpdatePantryItemDocument),
-        status: QueueStatus.PENDING,
-      }),
-    );
-    await openProfile();
+    const server = listingCurrencies();
+    await aWaitingWrite(server, { listId: 'l-1' });
+    await openProfile({ server });
 
     await userEvent.setup().press(screen.getByTestId(profileTestIDs.logoutRow));
     expect(logout).not.toHaveBeenCalled();

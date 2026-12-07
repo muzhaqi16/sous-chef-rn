@@ -1287,11 +1287,6 @@
       "count": 2
     }
   },
-  "src/features/profile/hooks/__tests__/useDietarySharing.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/profile/hooks/__tests__/useReachAnnouncements.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -1330,11 +1325,6 @@
   "src/features/profile/screens/ProfilePhotoUploadScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/profile/screens/__tests__/ProfileScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 8
     }
   },
   "src/features/receipts/components/ReceiptLineSheet.tsx": {
