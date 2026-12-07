@@ -6,7 +6,7 @@ import {
   type CreateRecipeCaptureInput,
 } from '#graphql/generated/schemaTypes';
 import type { TranslationKey } from '#i18n';
-import { dailyAllowanceWait, isVerdict } from '#domain/serverJobRefusals';
+import type { Refusal } from '#domain/refusal';
 import type { RecipeCaptureReadersFragment } from '#graphql/readers/recipeCaptureReaders.generated';
 
 type Capture = Pick<
@@ -151,21 +151,24 @@ export function classifyCaptureCreate({
   accepted,
   capture,
   refusedField,
+  refusal,
   error,
 }: {
   accepted: boolean;
   /** The capture the payload wrote to the cache, if it did. */
   capture: Capture | null;
   refusedField: string | null;
+  /** What the server refused, in the app's terms; null when no answer arrived. */
+  refusal: Refusal | null;
   error: unknown;
 }): CaptureCreateResult {
   if (accepted) {
     const outcome = capture ? captureOutcomeOf(capture) : undefined;
     return outcome ? { kind: 'settle', outcome } : { kind: 'poll' };
   }
-  if (dailyAllowanceWait(error) !== null) return { kind: 'limited' };
+  if (refusal?.kind === 'allowanceSpent') return { kind: 'limited' };
   // A refusal, in the payload or not, stands; one that never arrived does not.
-  if (error === undefined || isVerdict(error)) {
+  if (error === undefined || refusal?.standing) {
     const field =
       refusedField !== null && isCaptureField(refusedField)
         ? refusedField

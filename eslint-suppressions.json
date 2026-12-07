@@ -135,11 +135,6 @@
       "count": 6
     }
   },
-  "src/domain/serverJobRefusals.ts": {
-    "sous-chef/domain-imports": {
-      "count": 3
-    }
-  },
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
       "count": 2

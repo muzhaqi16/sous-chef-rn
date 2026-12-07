@@ -5,7 +5,7 @@ import {
   dailyAllowanceWait,
   isUpgradeRequired,
   isVerdict,
-} from '#domain/serverJobRefusals';
+} from '#apollo/utils/serverJobRefusals';
 import {
   getTopLevelGraphQLError,
   isDeadCursorError,

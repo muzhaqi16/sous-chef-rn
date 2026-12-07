@@ -7,7 +7,7 @@ import {
   dailyAllowanceWait,
   isUpgradeRequired,
   isVerdict,
-} from '#domain/serverJobRefusals';
+} from '#apollo/utils/serverJobRefusals';
 import type { ReceiptParseQuery } from '../hooks/useServerReceiptParse.generated';
 import type { ServerParseOutcome } from '../store/receiptDraftStore';
 import { isPlausibleReceiptDay, printedTimeOf } from '../utils/receiptDate';

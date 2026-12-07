@@ -104,6 +104,7 @@ export function useRecipeCapture() {
       accepted,
       capture,
       refusedField: settled.failure?.field ?? null,
+      refusal: settled.failure?.refusal ?? null,
       error: settled.error,
     });
   };
