@@ -1327,9 +1327,6 @@
     }
   },
   "src/features/receipts/hooks/__tests__/useServerReceiptParse.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
     "sous-chef/test-mocks-only-edges": {
       "count": 1
     }
@@ -1363,22 +1360,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/receipts/screens/__tests__/ReceiptScanScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
-  "src/features/receipts/screens/__tests__/useReceiptScan.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
     }
   },
   "src/features/receipts/screens/useReceiptScan.ts": {
