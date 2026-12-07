@@ -1534,11 +1534,6 @@
       "count": 4
     }
   },
-  "src/services/__tests__/authService.accountRow.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/services/__tests__/authService.adoptPasswordChangeSession.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
