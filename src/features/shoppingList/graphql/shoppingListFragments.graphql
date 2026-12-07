@@ -49,28 +49,9 @@ fragment ShoppingListItemDisplayFragment on ShoppingListItem {
   }
 }
 
-# A list's owner as its row holds it.
-# The type of: useRowListReads.ts (a list's ownerships)
-fragment ShoppingListOwnershipFragment on ShoppingListOwnership {
-  id
-  userId
-  user {
-    id
-    email
-    displayName
-    profile {
-      id
-      displayName
-      avatar
-    }
-  }
-}
-
 # A list's collaborator as its screens show it.
 # Spread by: shoppingList.graphql (AddCollaborator), collaboration.graphql
 #   (the invite answers)
-# The type of: useRowListReads.ts (a collaborator row read as this),
-#   ShareList.tsx, the collaborator cards and sheets
 fragment ShoppingListCollaboratorFragment on ShoppingListCollaborator {
   id
   email

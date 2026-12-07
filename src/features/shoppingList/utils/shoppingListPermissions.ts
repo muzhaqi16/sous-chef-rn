@@ -23,9 +23,7 @@ interface HomeMembership {
   role: MembershipRole;
 }
 
-/**
- * Collaborator shape (from ShoppingListCollaboratorFragment)
- */
+/** A collaborator's row, as far as what it may do. */
 interface Collaborator {
   collaboratorId?: string | null;
   collaborator?: { id: string } | null;
