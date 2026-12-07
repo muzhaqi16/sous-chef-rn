@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
@@ -18,7 +18,7 @@ export interface PurchaseAmountItem {
 
 export interface UsePurchaseAmountModalOptions {
   /** Fallback lookup for the initial open, before the device holds the row. */
-  items: ShoppingListItemDisplayFragment[];
+  items: readonly SheetLine[];
   /** Owned by `usePurchaseListLine`; this hook never runs the mutation. */
   recordPurchase: (
     itemId: string,
@@ -54,8 +54,7 @@ export function usePurchaseAmountModal(
   const liveItem = useListLine(selectedItemId);
 
   // The `items` snapshot covers the initial open before the device holds the
-  // row; the Display fragment lacks `priceEstimate`, so that path shows no
-  // estimate until the row arrives.
+  // row; it carries no estimate, so that path shows none until the row arrives.
   const fallbackItem = selectedItemId
     ? items.find(i => i.id === selectedItemId) ?? null
     : null;

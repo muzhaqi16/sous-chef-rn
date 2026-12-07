@@ -1,3 +1,8 @@
+import type { ImageRendition } from '#domain/image';
+import type { UnitType } from '#domain/measure';
+import type { Money } from '#domain/money';
+import type { Aisle } from './aisle';
+
 /** A line on a list, as the list shows it. */
 export interface ShoppingListLine {
   readonly id: string;
@@ -39,4 +44,78 @@ export interface NewListLine {
   /** Where it sits among the list's lines. */
   readonly sortOrder?: string | null;
   readonly source?: PlannedSource;
+}
+
+/** A unit a line is counted or measured in. */
+export interface LineUnit {
+  readonly id: string;
+  readonly name: string;
+  readonly symbol: string;
+  readonly localizedSymbolForms: {
+    readonly one: string;
+    readonly other: string;
+  };
+  readonly type: UnitType;
+}
+
+/** Whether a line is bought, by whom, and what it cost. */
+export interface LinePurchase {
+  readonly isPurchased: boolean;
+  /** When it went into a pantry; a stocked line shows it. */
+  readonly movedToPantryAt: string | null;
+  readonly purchaseDate: string | null;
+  readonly purchasedBy: {
+    readonly id: string;
+    readonly displayName: string | null;
+    readonly profile: {
+      readonly id: string;
+      readonly displayName: string | null;
+      readonly avatar: string | null;
+    } | null;
+  } | null;
+  readonly purchasedPrice: Money | null;
+  readonly purchasedQuantity: number | null;
+}
+
+/** A line as the list's tabs show it; its cell reads the rest by its id. */
+export interface ListedLine {
+  readonly id: string;
+  readonly shoppingList: { readonly id: string };
+  readonly itemName: string | null;
+  readonly quantity: number | null;
+  /** The amount as typed; the API echoes it as a float string. */
+  readonly quantityInput: string | null;
+  readonly updatedAt: string;
+  readonly category: string | null;
+  readonly notes: string | null;
+  /** The unit as typed, for a line naming none of the catalog's. */
+  readonly unitName: string | null;
+  readonly unit: LineUnit | null;
+  readonly sortOrder: string;
+  readonly storeDepartment: Aisle;
+  /** The aisle the person moved it to, over the item's own. */
+  readonly storeDepartmentOverride: Aisle | null;
+  readonly purchaseInfo: LinePurchase;
+  readonly priceEstimate: { readonly estimated: Money | null };
+  /** What a store's shelf price says it costs, or a substitute's. */
+  readonly suggestedPrice: {
+    readonly price: Money;
+    readonly substitute: boolean;
+  } | null;
+  readonly item: {
+    readonly id: string;
+    readonly imageUrl: string | null;
+    readonly images: readonly ImageRendition[];
+    readonly storeDepartment: Aisle;
+  } | null;
+}
+
+/** A line a sheet opens on, as far as the sheet reads it before its row is held. */
+export interface SheetLine {
+  readonly id: string;
+  readonly itemName: string | null;
+  readonly quantity: number | null;
+  readonly unitName: string | null;
+  readonly unit: LineUnit | null;
+  readonly item: { readonly id: string } | null;
 }

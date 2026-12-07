@@ -1,7 +1,7 @@
 import { DataStateView } from '#components/organisms/DataStateView';
 import React, { createContext, useContext, type ReactNode } from 'react';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
 import { AddToShoppingListSheet } from '#features/shoppingList/components/AddToShoppingListSheet/AddToShoppingListSheet';
 import { QuantityEditSheet } from '#features/shoppingList/components/QuantityEditSheet/QuantityEditSheet';
@@ -51,7 +51,7 @@ export function useAnyShoppingListSheetVisible(): boolean {
 interface ShoppingListModalsProviderProps {
   children: ReactNode;
   currentListId: string | undefined;
-  items: ShoppingListItemDisplayFragment[];
+  items: readonly SheetLine[];
   /** Owned by `usePurchaseListLine`, threaded down via the screen facade. */
   recordPurchase: (
     itemId: string,

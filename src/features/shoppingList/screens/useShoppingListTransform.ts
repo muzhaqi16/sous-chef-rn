@@ -1,5 +1,5 @@
 import type { ShoppingListRowItem } from '#features/shoppingList/components/SortableShoppingList/types';
-import type { ShoppingListItemNode } from '../hooks/usePaginatedShoppingItems';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { logger } from '#utils/environment';
 
 const EMPTY_ROW_ITEMS: ShoppingListRowItem[] = [];
@@ -10,18 +10,18 @@ const EMPTY_ROW_ITEMS: ShoppingListRowItem[] = [];
  * own cells; the row read mints a new node on any change, so an edit still shows.
  */
 const wrapItemsCache = new WeakMap<
-  readonly ShoppingListItemNode[],
+  readonly ListedLine[],
   { key: string; result: ShoppingListRowItem[] }
 >();
 // One cache per tab: the same node carries a different `isPurchased` on each
 // while a toggle is in flight.
 const rowCacheByTab = {
-  unpurchased: new WeakMap<ShoppingListItemNode, ShoppingListRowItem>(),
-  purchased: new WeakMap<ShoppingListItemNode, ShoppingListRowItem>(),
+  unpurchased: new WeakMap<ListedLine, ShoppingListRowItem>(),
+  purchased: new WeakMap<ListedLine, ShoppingListRowItem>(),
 };
 
 function wrapItems(
-  items: readonly ShoppingListItemNode[],
+  items: readonly ListedLine[],
   forcePurchasedState: boolean,
 ): ShoppingListRowItem[] {
   if (items.length === 0) return EMPTY_ROW_ITEMS;
@@ -60,13 +60,13 @@ function wrapItems(
 
 /** Pre-filtered node arrays from `useShoppingListManagement`, one per tab. */
 interface MultiSourceTransformOptions {
-  rawUnpurchasedItems: ShoppingListItemNode[];
-  rawPurchasedItems: ShoppingListItemNode[];
+  rawUnpurchasedItems: ListedLine[];
+  rawPurchasedItems: ListedLine[];
 }
 
 /**
  * Wraps both source arrays into the FlashList row shape. No display data is
- * computed here — the row component reads its fields via `useFragment`.
+ * computed here — the row component reads its line's row by id.
  */
 export function useShoppingListTransformMulti(
   options: MultiSourceTransformOptions,

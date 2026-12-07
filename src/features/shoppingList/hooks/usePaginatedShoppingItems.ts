@@ -1,32 +1,9 @@
 import { useEffect } from 'react';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
 import type { HookReturn } from '#hooks/utils/types';
-import type { ShoppingListItemRow } from '#entities/shoppingList/listRows.generated';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import { endSpansAtPaint } from '#utils/measureMarks';
-
-/** A line as the list shows it; the row reads the rest by `id`. */
-export type ShoppingListItemNode = { __typename: 'ShoppingListItem' } & Pick<
-  ShoppingListItemRow,
-  | 'id'
-  | 'itemName'
-  | 'quantity'
-  | 'quantityInput'
-  | 'version'
-  | 'updatedAt'
-  | 'category'
-  | 'notes'
-  | 'unitName'
-  | 'sortOrder'
-  | 'storeDepartment'
-  | 'storeDepartmentOverride'
-  | 'shoppingList'
-  | 'purchaseInfo'
-  | 'unit'
-  | 'priceEstimate'
-  | 'suggestedPrice'
-  | 'item'
->;
 
 interface UsePaginatedShoppingItemsOptions {
   listId: string | null | undefined;
@@ -34,8 +11,8 @@ interface UsePaginatedShoppingItemsOptions {
 }
 
 interface PaginatedShoppingItemsState {
-  unpurchased: ConnectionData<ShoppingListItemNode>;
-  purchased: ConnectionData<ShoppingListItemNode>;
+  unpurchased: ConnectionData<ListedLine>;
+  purchased: ConnectionData<ListedLine>;
   loading: boolean;
   error: Error | undefined;
   isTransitioning: boolean;

@@ -5,7 +5,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
-import type { ShoppingListItemNode } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -16,13 +16,11 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 
 /** A line as the list's own read selects it. */
-const listNodeOf = (line: ShoppingListItemRow): ShoppingListItemNode => ({
-  __typename: 'ShoppingListItem',
+const listNodeOf = (line: ShoppingListItemRow): ListedLine => ({
   id: line.id,
   itemName: line.itemName,
   quantity: line.quantity,
   quantityInput: line.quantityInput,
-  version: line.version,
   updatedAt: line.updatedAt,
   category: line.category,
   notes: line.notes,
@@ -40,13 +38,13 @@ const listNodeOf = (line: ShoppingListItemRow): ShoppingListItemNode => ({
 
 interface KeptNode {
   version: number;
-  node: ShoppingListItemNode;
+  node: ListedLine;
 }
 
 /** A list's tab: its lines, and each line's node with the row version it was read at. */
 interface TabRead {
   listId: string | null;
-  lines: ShoppingListItemNode[];
+  lines: ListedLine[];
   kept: ReadonlyMap<string, KeptNode>;
 }
 
@@ -115,7 +113,7 @@ const readChangedLines = (
     ).map(line => [line.id, listNodeOf(line)]),
   );
   const kept = new Map<string, KeptNode>();
-  const lines: ShoppingListItemNode[] = [];
+  const lines: ListedLine[] = [];
   for (const { id, version } of order) {
     const node = read.get(id) ?? held.get(id)?.node;
     if (!node) continue;
@@ -157,9 +155,9 @@ const loadMore = async () => {};
 
 /** A whole list's lines as one page, as a list the store holds is whole. */
 const pageOf = (
-  items: ShoppingListItemNode[],
+  items: ListedLine[],
   loaded: boolean,
-): ConnectionData<ShoppingListItemNode> => ({
+): ConnectionData<ListedLine> => ({
   items,
   totalCount: loaded ? items.length : undefined,
   hasMore: false,

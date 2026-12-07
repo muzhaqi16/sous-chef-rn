@@ -5,7 +5,7 @@ import type {
   StockAmountInput,
   StorageState,
 } from '#graphql/generated/schemaTypes';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { Telemetry } from '#services/telemetry';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import type { MoveToPantryInputs } from '#entities/shoppingList/localWrites';
@@ -58,7 +58,7 @@ export function useMoveToPantry({
    * minted here as `input.pantryItemId`, so cache and server share one entity.
    */
   const moveToPantry = async (
-    item: ShoppingListItemDisplayFragment,
+    item: SheetLine,
     input: MoveToPantryInput,
   ): Promise<boolean> => {
     const pantryItemId = generateEntityId();

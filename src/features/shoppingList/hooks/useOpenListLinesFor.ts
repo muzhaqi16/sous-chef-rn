@@ -1,13 +1,13 @@
 import type { DataState } from '#hooks/app/useDataState';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
-import type { ShoppingListItemNode } from './usePaginatedShoppingItems';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 
 /** The list's open lines naming one of `itemIds`, from the lines the device holds. */
 export function useOpenListLinesFor(
   listId: string | undefined,
   itemIds: readonly string[],
 ): {
-  lines: ShoppingListItemNode[];
+  lines: ListedLine[];
   loading: boolean;
   /** Some lines naming `itemIds` went unread; the device holds every line. */
   incomplete: boolean;

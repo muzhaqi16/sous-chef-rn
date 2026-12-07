@@ -5,7 +5,7 @@ import {
   type CreateReceiptCheckInInput,
   type ReceiptCheckInLineInput,
 } from '#graphql/generated/schemaTypes';
-import type { ShoppingListItemNode } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -44,7 +44,7 @@ export interface CheckInLineToSend {
   /** The name its pantry row shows until the server answers. */
   itemName: string;
   /** The open list line it ticks off. */
-  listLine?: ShoppingListItemNode;
+  listLine?: ListedLine;
 }
 
 /**

@@ -33,6 +33,8 @@ import { clearPositions } from '#replica/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { heldReplicaWrites } from '#replica/heldReplica';
+import { heldRow } from '#replica/useRow';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import {
@@ -913,8 +915,6 @@ export interface ShownLine {
   category: string | null;
   aisle: StoreDepartment;
   isPurchased: boolean;
-  /** Not shown: the version the edit form sends with a change. */
-  version: number;
 }
 
 export type LineEdit = Omit<UpdateShoppingListItemInput, 'id' | 'version'>;
@@ -949,13 +949,15 @@ export function useListUnderTest(listId: string) {
         category: node.category ?? null,
         aisle: node.storeDepartment,
         isPurchased: node.purchaseInfo.isPurchased,
-        version: node.version,
       }),
     );
   const lines = [...shown(false), ...shown(true)];
   /** The edit form's save, from the line as the list shows it. */
   const editLine = (id: string, edit: LineEdit) => {
-    const line = lines.find(shownLine => shownLine.id === id);
+    // The form sends the version the device holds as it saves.
+    const line = lines.some(shownLine => shownLine.id === id)
+      ? heldRow(SHOPPING_LIST_ITEM_TABLE, id)
+      : null;
     if (!line) throw new Error(`The list shows no line ${id}`);
     return updateItem(
       { ...edit, id, version: line.version },
