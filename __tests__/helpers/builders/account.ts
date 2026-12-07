@@ -4,6 +4,7 @@ import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
 import type {
   AppTheme,
+  ExpirationFrequency,
   HealthGoal,
   ProfileVisibility,
   ReligiousDiet,
@@ -15,6 +16,7 @@ import { landListSeed } from '../apolloMockProvider';
 import {
   writeUserSettings,
   type DietaryProfileRowSeed,
+  type NotificationPreferencesRowSeed,
   type ProfileRowSeed,
 } from '../fixtures/userSettingsFixtures';
 import type { Seed } from './seed';
@@ -55,6 +57,32 @@ export interface DietaryProfileSeed {
   fatTarget?: number | null;
   religiousDiet?: ReligiousDiet | null;
   maxCookTimeMinutes?: number | null;
+}
+
+/** What the person is told of, and when; each one unstated is the server's. */
+export interface NotificationPreferencesSeed {
+  id?: string;
+  emailEnabled?: boolean;
+  pushEnabled?: boolean;
+  expirationNotifications?: boolean;
+  expirationNotificationFrequency?: ExpirationFrequency;
+  expirationDaysThreshold?: number;
+  lowStockAlerts?: boolean;
+  pantryChanges?: boolean;
+  shoppingListUpdates?: boolean;
+  collaborationInvites?: boolean;
+  homeInvites?: boolean;
+  sharedListUpdates?: boolean;
+  recipeRecommendations?: boolean;
+  mealPlanReminders?: boolean;
+  cookingReminders?: boolean;
+  weeklyDigest?: boolean;
+  monthlyReport?: boolean;
+  quietHoursEnabled?: boolean;
+  /** A wall-clock time, `HH:mm`. */
+  quietHoursStart?: string | null;
+  quietHoursEnd?: string | null;
+  quietHoursTimezone?: string | null;
 }
 
 /** One restriction of the person's own: one kind, a preference unless said. */
@@ -100,6 +128,8 @@ export interface AccountSeed {
   profile?: ProfileSeed | null;
   /** The profile the person cooks from; none unless stated. */
   dietaryProfile?: DietaryProfileSeed | null;
+  /** The person's notification choices; null is an account with none. */
+  notifications?: NotificationPreferencesSeed | null;
   /** The person's own restrictions, added in this order. */
   restrictions?: readonly RestrictionSeed[];
   brandLists?: readonly BrandListSeed[];
@@ -143,6 +173,35 @@ const dietaryProfileRow = (
   religiousDiet: null,
   maxCookTimeMinutes: null,
   ...profile,
+});
+
+// What the server writes beside a new account (notificationPreferencesDefaults).
+const notificationPreferencesRow = (
+  preferences: NotificationPreferencesSeed,
+): NotificationPreferencesRowSeed => ({
+  __typename: 'NotificationPreferences',
+  id: 'notification-preferences-1',
+  emailEnabled: false,
+  pushEnabled: false,
+  expirationNotifications: false,
+  expirationNotificationFrequency: 'DAILY_MORNING',
+  expirationDaysThreshold: 3,
+  lowStockAlerts: false,
+  pantryChanges: false,
+  shoppingListUpdates: false,
+  collaborationInvites: true,
+  homeInvites: true,
+  sharedListUpdates: false,
+  recipeRecommendations: false,
+  mealPlanReminders: false,
+  cookingReminders: false,
+  weeklyDigest: false,
+  monthlyReport: false,
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '08:00',
+  quietHoursTimezone: 'UTC',
+  ...preferences,
 });
 
 // The account's feed reads restrictions oldest first.
@@ -197,6 +256,7 @@ export const anAccount = ({
   settings: more = {},
   profile,
   dietaryProfile,
+  notifications,
   restrictions = [],
   brandLists = [],
   defaultHomeId = null,
@@ -221,6 +281,12 @@ export const anAccount = ({
       ...(profile === undefined
         ? {}
         : { profile: profile && profileRow(profile) }),
+      ...(notifications === undefined
+        ? {}
+        : {
+            notificationPreferences:
+              notifications && notificationPreferencesRow(notifications),
+          }),
       defaultHomeId,
       held,
     });

@@ -10,6 +10,10 @@ export type DietaryProfileRowSeed = Partial<
 >;
 /** What a seed states of the person's profile; the rest from the SDL. */
 export type ProfileRowSeed = Partial<NonNullable<AccountFields['profile']>>;
+/** The person's notification choices, as the row holds them. */
+export type NotificationPreferencesRowSeed = NonNullable<
+  AccountFields['notificationPreferences']
+>;
 
 /** Who the settings belong to when a suite has signed nobody in. */
 const SETTINGS_OWNER = {
@@ -23,7 +27,8 @@ const SETTINGS_OWNER = {
  * Seeds the signed-in account's settings whole on its row, so a settings
  * reader answers with no request; with nobody signed in, `user-1` is. Writing
  * it again changes a setting; null seeds an account with no settings row.
- * `dietaryProfile` and `profile`, when stated, land beside them; `held: false`
+ * `dietaryProfile`, `profile` and `notificationPreferences`, when stated, land
+ * beside them; `held: false`
  * leaves the account's feed unread. The suite opens the replica the row lands in.
  */
 export function writeUserSettings(
@@ -31,11 +36,13 @@ export function writeUserSettings(
   {
     dietaryProfile,
     profile,
+    notificationPreferences,
     defaultHomeId = null,
     held = true,
   }: {
     dietaryProfile?: DietaryProfileRowSeed | null;
     profile?: ProfileRowSeed | null;
+    notificationPreferences?: NotificationPreferencesRowSeed | null;
     defaultHomeId?: string | null;
     held?: boolean;
   } = {},
@@ -48,6 +55,9 @@ export function writeUserSettings(
       defaultHomeId,
       ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
       ...(profile === undefined ? {} : { profile }),
+      ...(notificationPreferences === undefined
+        ? {}
+        : { notificationPreferences }),
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
