@@ -645,7 +645,7 @@
     "storeModeDesc": "Fai la spesa corsia per corsia dall'icona del negozio nella lista della spesa",
     "budgetAndPricesDesc": "Prezzi, stime e budget nelle tue liste e nella dispensa, con il budget di ogni lista dietro l'icona del portafoglio. Disattivato, i prezzi restano nascosti; una pressione prolungata su un articolo della lista registra comunque quanto hai pagato.",
     "shareUsageData": "Condividi dati di utilizzo",
-    "shareUsageDataDesc": "Aiuta a migliorare {{appName}} condividendo statistiche anonime",
+    "shareUsageDataDesc": "Aiuta a migliorare {{appName}} condividendo quali schermate apri e quali azioni esegui",
     "resetSection": "Ripristina",
     "resetToDefaults": "Ripristina ai valori predefiniti",
     "resetToDefaultsDesc": "Ripristina tutte le impostazioni ai valori predefiniti",
