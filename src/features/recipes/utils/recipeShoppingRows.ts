@@ -1,7 +1,6 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
-import { AddedContext } from '#graphql/generated/schemaTypes';
 import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
 
 /** A recipe ingredient, as the recipe detail caches it. */
@@ -48,7 +47,7 @@ export function recipeShoppingRows(
 ): RecipeShoppingRow[] {
   return ingredients
     .filter(ingredient => includeOptional || !ingredient.isOptional)
-    .map(ingredient => {
+    .map((ingredient): RecipeShoppingRow => {
       const id = mintId();
       const itemName = firstNonBlank(ingredient.name) ?? unnamed;
       const item = ingredient.item
@@ -75,7 +74,7 @@ export function recipeShoppingRows(
           recipeContext: {
             recipeId,
             recipeIngredientId: ingredient.id,
-            addedContext: AddedContext.FromRecipe,
+            addedContext: 'FROM_RECIPE',
           },
         },
       };
