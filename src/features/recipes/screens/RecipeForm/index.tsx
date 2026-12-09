@@ -142,7 +142,7 @@ export const RecipeFormScreen: React.FC<
     // Compiler.
     const runSave = async () => {
       if (isEditMode && recipeId) {
-        const outcome = await updateRecipe(recipeId, form.buildUpdateInput());
+        const outcome = await updateRecipe(recipeId, form.buildRecipeEdit());
         if (outcome.status === 'ok') {
           setSaved(true);
           return;
@@ -151,7 +151,7 @@ export const RecipeFormScreen: React.FC<
         return;
       }
 
-      const outcome = await createRecipe(form.buildCreateInput());
+      const outcome = await createRecipe(form.buildNewRecipe());
       if (outcome.status === 'ok') {
         // The capture it finished leaves the Recipes tab.
         if (captureId) settleCapture(captureId);

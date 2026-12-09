@@ -17,30 +17,6 @@
       "count": 1
     }
   },
-  "src/features/recipes/hooks/useRecipeFormWrites.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/screens/RecipeForm/recipeFormConfig.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    }
-  },
-  "src/features/recipes/screens/RecipeForm/useRecipeForm.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 4
-    }
-  },
   "src/features/shoppingList/screens/__tests__/ShoppingListMain.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1

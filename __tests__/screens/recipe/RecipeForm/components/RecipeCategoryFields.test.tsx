@@ -47,7 +47,7 @@ describe('RecipeCategoryFields', () => {
     originalAuthor: '',
     capturedFrom: null,
     tags: '',
-    version: null,
+    seen: null,
     ingredientsUnread: false,
   };
 

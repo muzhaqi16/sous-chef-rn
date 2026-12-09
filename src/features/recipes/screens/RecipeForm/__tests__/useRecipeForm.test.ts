@@ -320,7 +320,7 @@ describe('useRecipeForm', () => {
     expect(result.current.errors).toEqual({});
   });
 
-  it('buildCreateInput creates proper input structure', () => {
+  it('buildNewRecipe reads the form as a new recipe', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
@@ -330,16 +330,28 @@ describe('useRecipeForm', () => {
       result.current.addStep('Mix ingredients');
     });
 
-    const input = result.current.buildCreateInput();
+    const recipe = result.current.buildNewRecipe();
 
-    expect(input.name).toBe('Test Recipe');
-    expect(input.metadata?.servings).toBe(6);
-    expect(input.ingredients).toHaveLength(1);
-    // The server numbers the steps by their place; the client sends none.
-    expect(input.instructions).toEqual([{ text: 'Mix ingredients' }]);
+    expect(recipe.name).toBe('Test Recipe');
+    expect(recipe.servings).toBe(6);
+    expect(recipe.lines).toEqual([
+      expect.objectContaining({ name: 'Flour', quantity: 2 }),
+    ]);
+    expect(recipe.steps).toEqual(['Mix ingredients']);
   });
 
-  it('buildUpdateInput creates update structure', () => {
+  it('buildNewRecipe serves four when the servings are left blank', () => {
+    const { result } = renderHook(() => useRecipeForm());
+
+    act(() => {
+      result.current.updateField('name', 'Test Recipe');
+      result.current.updateField('servings', '');
+    });
+
+    expect(result.current.buildNewRecipe().servings).toBe(4);
+  });
+
+  it('buildRecipeEdit reads the form as the edit of a recipe', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
@@ -347,13 +359,13 @@ describe('useRecipeForm', () => {
       result.current.addStep('New step');
     });
 
-    const input = result.current.buildUpdateInput();
+    const { content } = result.current.buildRecipeEdit();
 
-    expect(input.name).toBe('Updated Recipe');
-    expect(input.instructions).toHaveLength(1);
+    expect(content.name).toBe('Updated Recipe');
+    expect(content.steps).toEqual(['New step']);
   });
 
-  it('buildUpdateInput carries tips, tags, and attribution', () => {
+  it('buildRecipeEdit carries tips, tags, and attribution', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
@@ -363,17 +375,17 @@ describe('useRecipeForm', () => {
       result.current.updateField('originalAuthor', 'Grandma');
     });
 
-    const input = result.current.buildUpdateInput();
-    expect(input.tips).toBe('Chill the dough.');
+    const { content } = result.current.buildRecipeEdit();
+    expect(content.tips).toBe('Chill the dough.');
     // Comma field is split, trimmed, and empties dropped.
-    expect(input.tags).toEqual(['quick', 'vegan']);
-    expect(input.attribution).toEqual({ originalAuthor: 'Grandma' });
+    expect(content.tags).toEqual(['quick', 'vegan']);
+    expect(content.originalAuthor).toBe('Grandma');
   });
 
-  it('buildUpdateInput carries nutrition and dietary edits', () => {
-    // Pins: the update input carries nutrition/dietary, as the create input
-    // does. Omitting them silently discards calories and diet edits made in
-    // edit mode on save.
+  it('buildRecipeEdit carries nutrition and dietary edits', () => {
+    // Pins: an edit carries nutrition and dietary tags, as a new recipe does.
+    // Omitting them silently discards calories and diet edits made in edit
+    // mode on save.
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
@@ -384,18 +396,14 @@ describe('useRecipeForm', () => {
       result.current.updateField('intolerances', [Intolerance.Dairy]);
     });
 
-    const input = result.current.buildUpdateInput();
-    expect(input.nutrition).toEqual({ caloriesPerServing: 320 });
-    expect(input.dietary).toEqual({
-      diets: [Diet.Keto],
-      healthGoals: [HealthGoal.HighProtein],
-      intolerances: [Intolerance.Dairy],
-    });
+    const { content } = result.current.buildRecipeEdit();
+    expect(content.caloriesPerServing).toBe(320);
+    expect(content.diets).toEqual([Diet.Keto]);
+    expect(content.healthGoals).toEqual([HealthGoal.HighProtein]);
+    expect(content.intolerances).toEqual([Intolerance.Dairy]);
   });
 
-  it('buildUpdateInput clears emptied optional fields instead of omitting them', () => {
-    // An omitted field is left unchanged by the API, so an emptied one must be
-    // sent as a clear: null for a nullable column, [] for a dietary list.
+  it('buildRecipeEdit reads an emptied field as blank, which a save clears', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
@@ -415,36 +423,35 @@ describe('useRecipeForm', () => {
       result.current.updateField('intolerances', []);
     });
 
-    const input = result.current.buildUpdateInput();
-    expect(input).toEqual(
+    expect(result.current.buildRecipeEdit().content).toEqual(
       expect.objectContaining({
+        name: '',
+        servings: null,
         description: null,
         notes: null,
         tips: null,
-        attribution: { originalAuthor: null },
-        media: { imageUrl: null, videoUrl: null },
-        timing: { prepTimeMinutes: null, cookTimeMinutes: null },
-        nutrition: { caloriesPerServing: null },
-        dietary: { diets: [], healthGoals: [], intolerances: [] },
+        originalAuthor: null,
+        imageUrl: null,
+        videoUrl: null,
+        cuisines: [],
+        prepTimeMinutes: null,
+        cookTimeMinutes: null,
+        caloriesPerServing: null,
+        diets: [],
+        healthGoals: [],
+        intolerances: [],
       }),
     );
-    // [] clears the list; the API refuses null for it.
-    expect(input.metadata?.cuisines).toEqual([]);
-    // NOT NULL columns: the API refuses null, so an empty entry stays omitted.
-    expect(input.name).toBeUndefined();
-    expect(input.metadata?.servings).toBeUndefined();
   });
 
-  it('buildUpdateInput sends an emptied tag field as [], which clears', () => {
-    // The API replaces the whole list and refuses `tags: null`; an omitted
-    // list leaves the stored tags in place.
+  it('buildRecipeEdit reads an emptied tag field as no tags', () => {
     const { result } = renderHook(() => useRecipeForm());
 
     act(() => {
       result.current.updateField('tags', ' , ');
     });
 
-    expect(result.current.buildUpdateInput().tags).toEqual([]);
+    expect(result.current.buildRecipeEdit().content.tags).toEqual([]);
   });
 
   // The server answers on a real clock.
@@ -483,9 +490,14 @@ describe('useRecipeForm', () => {
         HealthGoal.HighProtein,
       ]);
       expect(result.current.state.intolerances).toEqual([Intolerance.Dairy]);
-      // A save sends the version it loaded, so an edit made since is refused.
-      expect(result.current.buildUpdateInput().version).toBe(4);
-      expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
+      // A save is judged from the recipe it loaded, so an edit made since is
+      // refused.
+      expect(result.current.buildRecipeEdit()).toEqual(
+        expect.objectContaining({
+          seen: result.current.editable?.seen,
+          linesUnread: false,
+        }),
+      );
     });
 
     // The API matches a replaced ingredient by name, so a renamed one keeps its
@@ -516,7 +528,7 @@ describe('useRecipeForm', () => {
         result.current.updateIngredient(loaded!.id, { name: 'bread flour' });
       });
 
-      expect(result.current.buildUpdateInput().ingredients?.[0]).toMatchObject({
+      expect(result.current.buildRecipeEdit().content.lines[0]).toMatchObject({
         name: 'bread flour',
         originalText: '2 ½ cups all-purpose flour, sifted',
       });
@@ -606,19 +618,15 @@ describe('useRecipeForm', () => {
       // The status is the recipe's own: a pending edit leaves it PUBLISHED.
       expect(result.current.state.status).toBe(RecipeStatus.Published);
       // The form holds the proposed list, all of it, so its save may replace.
-      expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
+      expect(result.current.buildRecipeEdit().linesUnread).toBe(false);
     });
 
     // A save replaces the whole list with the form's, which holds one page of a
     // recipe over the limit.
     it('populateFromRecipe marks a recipe over the ingredient limit', async () => {
-      const result = await filledFrom(
-        answerOf({}, { version: 7 }, { more: true }),
-      );
+      const result = await filledFrom(answerOf({}, {}, { more: true }));
 
-      expect(result.current.buildUpdateInput()).toEqual(
-        expect.objectContaining({ version: 7, ingredientsUnread: true }),
-      );
+      expect(result.current.buildRecipeEdit().linesUnread).toBe(true);
     });
   });
 

@@ -3,6 +3,7 @@ import type { TranslationKey } from '#i18n';
 import { commaTagsRule, lazyMessage } from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import type { Diet, Intolerance } from '#domain/diet';
+import type { Seen } from '#domain/seen';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
 import type {
@@ -31,6 +32,9 @@ export const httpUrl = (key: TranslationKey) =>
       excludeEmptyString: true,
     })
     .max(2048, lazyMessage(key));
+
+/** What a new recipe serves when its servings are left blank. */
+export const DEFAULT_SERVINGS = 4;
 
 const RECIPE_STATUSES: readonly RecipeStatus[] = [
   'DRAFT',
@@ -135,7 +139,7 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   originalAuthor: string().defined(),
   capturedFrom: mixed<CapturedFrom>().nullable().defined(),
   tags: commaTagsRule(MAX_TAGS),
-  version: number().nullable().defined(),
+  seen: mixed<Seen>().nullable().defined(),
   ingredientsUnread: mixed<boolean>().defined(),
 });
 
@@ -144,7 +148,7 @@ export const recipeFormDefaults = (): RecipeFormState => ({
   description: '',
   imageUrl: '',
   videoUrl: '',
-  servings: '4',
+  servings: String(DEFAULT_SERVINGS),
   prepTimeMinutes: '',
   cookTimeMinutes: '',
   caloriesPerServing: '',
@@ -162,6 +166,6 @@ export const recipeFormDefaults = (): RecipeFormState => ({
   originalAuthor: '',
   capturedFrom: null,
   tags: '',
-  version: null,
+  seen: null,
   ingredientsUnread: false,
 });

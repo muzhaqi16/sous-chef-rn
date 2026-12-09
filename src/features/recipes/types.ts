@@ -1,4 +1,5 @@
 import type { Diet, Intolerance } from '#domain/diet';
+import type { Seen } from '#domain/seen';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
 import type {
@@ -67,8 +68,8 @@ export interface RecipeFormState {
   capturedFrom: CapturedFrom | null;
   // Comma-separated recipe tags (freeform), split into a string[] on save.
   tags: string;
-  // The version the form loaded; null for a new recipe.
-  version: number | null;
+  // The recipe as the form loaded it; null for a new recipe.
+  seen: Seen | null;
   // The recipe is over the ingredient limit, so the form loaded only the first
   // page of its ingredients, which a save would replace the whole list with;
   // false for a new recipe.
