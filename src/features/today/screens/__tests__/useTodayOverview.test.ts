@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { act } from '@testing-library/react-native';
-import { useApolloClient } from '@apollo/client/react';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { todayKey } from '#utils/dateUtils';
@@ -18,8 +17,10 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
+  appForegrounded,
   EdgeServer,
   renderHookOnDevice,
+  settled,
 } from '#/test-utils/builders/renderOnDevice';
 import {
   aListLine,
@@ -169,6 +170,8 @@ interface Visit {
   };
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
+  /** An app foreground re-reads what is shown, as the host connects it. */
+  resync?: boolean;
 }
 
 type Overview = ReturnType<typeof useTodayOverview>;
@@ -184,6 +187,7 @@ function renderOverview({
   suggestionsOn = true,
   selection = {},
   feed = false,
+  resync = false,
 }: Visit = {}) {
   const server = serving(suggests, suggestionsOn);
   seedDevice(
@@ -202,14 +206,13 @@ function renderOverview({
   const view = renderHookOnDevice(
     () => {
       const overview = useTodayOverview();
-      const client = useApolloClient();
       // Told of every committed render, before `result.current` is updated.
       useEffect(() => {
         for (const listener of [...renderListeners]) listener(overview);
       });
-      return { overview, client };
+      return { overview };
     },
-    { link: server.link, feed },
+    { link: server.link, feed, resync },
   );
   return { ...view, server };
 }
@@ -282,17 +285,16 @@ it('previews no suggestions with pantry suggestions switched off', async () => {
 // The server owns this flag, so it can switch off while Today is open; the
 // read then stops, but keeps its last rows.
 it('drops the suggestions it shows once they are switched off', async () => {
-  const { result, server } = renderOverview();
+  const { result, server } = renderOverview({ resync: true });
   await server.answered(RecipeSuggestionsDocument);
   expect(result.current.overview.suggestions.items).toHaveLength(3);
+  const flagReads = server.requestsFor(MyFeatureFlagsDocument).length;
 
   server.answers(MyFeatureFlagsDocument, suggestionsFlag(false));
-  // A resync reads the flags again.
-  await act(async () => {
-    await result.current.client.refetchQueries({
-      include: [MyFeatureFlagsDocument],
-    });
-  });
+  // The person comes back to the app, and the resync reads the flags again.
+  await appForegrounded();
+  await server.answered(MyFeatureFlagsDocument, flagReads + 1);
+  await settled();
 
   expect(result.current.overview.suggestions.items).toEqual([]);
 });
@@ -351,17 +353,25 @@ it('is not a first run while a list exists', async () => {
 });
 
 it('keeps no read running while another tab is in view', async () => {
-  const { result, server } = renderOverview();
+  const { server } = renderOverview({ resync: true });
   await server.answered(RecipeSuggestionsDocument);
-
+  await server.answered(MealTimesDocument);
   act(() => memoryScreen().setFocused(false));
+  const before = server.received.length;
+  const timesReads = server.requestsFor(MealTimesDocument).length;
+  const flagReads = server.requestsFor(MyFeatureFlagsDocument).length;
 
-  // A resync refetches every active query: of the reads Today shows, only
-  // its own meal times may be. The flags read is the session's.
-  const refetched = result.current.client.refetchQueries({ include: 'active' });
+  await appForegrounded();
+  await server.answered(MealTimesDocument, timesReads + 1);
+  await server.answered(MyFeatureFlagsDocument, flagReads + 1);
+  await settled();
+
+  // A resync asks every running read again: of the reads Today shows, only
+  // its own meal times run while hidden. The flags read is the session's.
   expect(
-    refetched.queries
-      .map(query => query.queryName)
+    server.received
+      .slice(before)
+      .map(request => request.operation)
       .filter(name => name !== 'MyFeatureFlags'),
   ).toEqual(['MealTimes']);
 });
