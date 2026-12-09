@@ -57,7 +57,7 @@ import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
-import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
+import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
 import { completeAnswer } from './schemaCompletion';

@@ -7,7 +7,7 @@ import { requirePlatform } from '#platform/install';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
-import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
+import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
 import type {
   SuggestionActions,

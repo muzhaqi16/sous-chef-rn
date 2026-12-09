@@ -2,7 +2,6 @@
  * What each catalog write changes in the replica's rows. The server's answer
  * writes its own rows; `commit` adds what it cannot state.
  */
-import type { OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import { deleteRow } from '#apollo/pendingWrites/rowRemovals';
@@ -52,11 +51,7 @@ import {
   RemoveUsualStoreDocument,
   UpdateUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
-import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
-import {
-  DISMISSED_SUGGESTION_TABLE,
-  type DismissedSuggestionFields,
-} from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { updateSuggestionDismissalWrite } from '#entities/dismissedSuggestion/dismissalWrites';
 
 export type CreateLocationInputs = {
   location: LocalStorageLocation;
@@ -266,59 +261,6 @@ export const STORE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateUsualStoreWrite,
   removeUsualStoreWrite,
 ];
-
-export type SuggestionDismissalInputs = {
-  /** The dismissal's row, under the id the server computes for it. */
-  dismissal: DismissedSuggestionFields;
-};
-
-const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
-  const value: unknown = input;
-  return isRecord(value) && typeof value.dismissed === 'boolean'
-    ? value.dismissed
-    : undefined;
-};
-
-/**
- * A dismissal is its row, and an Undo takes the row away. The answer states
- * neither, so the row it settles is the one the write put or took.
- */
-const dismissalRows: RowMutator<SuggestionDismissalInputs> = {
-  apply: (edit, { variables, inputs: { dismissal } }) => {
-    if (!dismissedOf(variables)) {
-      edit.remove(DISMISSED_SUGGESTION_TABLE, dismissal.id);
-    } else if (!edit.read(DISMISSED_SUGGESTION_TABLE, dismissal.id)) {
-      edit.put(DISMISSED_SUGGESTION_TABLE, dismissal);
-    }
-  },
-  commit: (_read, { variables, inputs: { dismissal } }) =>
-    dismissedOf(variables)
-      ? [{ table: DISMISSED_SUGGESTION_TABLE.name, row: { ...dismissal } }]
-      : [],
-  removes: ({ variables, inputs: { dismissal } }) =>
-    dismissedOf(variables) === false
-      ? [{ table: DISMISSED_SUGGESTION_TABLE.name, id: dismissal.id }]
-      : [],
-};
-
-const itemIdOf = ({ input }: OperationVariables): string | undefined => {
-  const value: unknown = input;
-  return isRecord(value) && typeof value.itemId === 'string'
-    ? value.itemId
-    : undefined;
-};
-
-/** An Undo follows the dismissal it takes back. */
-export const updateSuggestionDismissalWrite = defineRowWrite(
-  UpdateSuggestionDismissalDocument,
-  {
-    orderedBy: ({ variables }) => {
-      const itemId = itemIdOf(variables);
-      return itemId ? `suggestion:${itemId}` : undefined;
-    },
-    rows: dismissalRows,
-  },
-);
 
 // What the storage location writes change in the replica's rows, while it is
 // open. A location is its home's row.

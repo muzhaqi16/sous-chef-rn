@@ -1,467 +1,346 @@
-import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { MockLink } from '@apollo/client/testing';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { createQueueLink } from '#apollo/offlineQueue/queueLink';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { useStore } from '#store';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import {
-  attachReplicaForSeeds,
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
-import {
-  ErrorCode,
-  SuggestionSurface,
-  TopLevelErrorCode,
-} from '#graphql/generated/schemaTypes';
-import { ServerError } from '@apollo/client/errors';
-import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import { heldDismissal } from '#entities/dismissedSuggestion/heldDismissals';
+  EdgeServer,
+  queueDrained,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
+import { t } from '#i18n';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
 
-import { toastService } from '#services/toastService';
+const DOCUMENT = UpdateSuggestionDismissalDocument;
 
-jest.mock('#apollo/offlineQueue/queueManager', () => ({
-  queueManager: {
-    requestDrain: jest.fn(),
-    drainAfterPass: jest.fn(),
-    withdrawUnqueueableWrite: jest.fn(),
-    isDrainHeld: jest.fn(() => false),
-    holdDrain: jest.fn(),
-  },
-}));
+const undoing = (variables: Record<string, unknown>) =>
+  isRecord(variables.input) && variables.input.dismissed === false;
 
-const mockSuccess = toastService.success as jest.Mock;
-const mockError = toastService.error as jest.Mock;
+/** A server that takes each dismissal and Undo, or refuses those `refused` names. */
+const serving = ({ refused }: { refused?: 'dismissal' | 'undo' } = {}) =>
+  new EdgeServer().answersFrom(DOCUMENT, ({ input }) => {
+    const dismissed = isRecord(input) && input.dismissed === true;
+    return refused === (dismissed ? 'dismissal' : 'undo')
+      ? {
+          updateSuggestionDismissal: {
+            __typename: 'NotFoundError',
+            code: 'NOT_FOUND',
+            message: 'unknown item',
+          },
+        }
+      : {
+          updateSuggestionDismissal: {
+            __typename: 'UpdateSuggestionDismissalPayload',
+            itemId: 'item-1',
+            surface: 'PANTRY',
+            dismissed,
+          },
+        };
+  });
 
-const USER = {
-  id: 'user-1',
-  email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-/** The id the server computes for this person's dismissal of item-1. */
-const DISMISSAL_ID = `user:${USER.id}:item-1:${SuggestionSurface.Pantry}`;
-
-/** Whether the device holds the dismissal, which the suggestions leave out. */
-const held = () => heldDismissal(DISMISSAL_ID) !== null;
-
-/** The one write sets either state; each mock answers the sends of one. */
-const setting =
-  (hidden: boolean) =>
-  (variables: Record<string, unknown>): boolean =>
-    isRecord(variables.input) && variables.input.dismissed === hidden;
-
-const dismissed = (surface = SuggestionSurface.Pantry) =>
-  recordMock(UpdateSuggestionDismissalDocument, {
-    match: setting(true),
-    data: {
-      updateSuggestionDismissal: {
-        __typename: 'UpdateSuggestionDismissalPayload',
-        itemId: 'item-1',
-        surface,
-        dismissed: true,
-      },
+/** The pantry sheet's dismissal, and what its suggestions leave out, over `server`. */
+const sheetOver = (
+  server: EdgeServer,
+  {
+    signedIn = true,
+    realLinks = false,
+    stocked = [],
+  }: { signedIn?: boolean; realLinks?: boolean; stocked?: string[] } = {},
+) =>
+  renderHookOnDevice(
+    () => ({
+      dismissal: useSuggestionDismissal('PANTRY'),
+      leftOut: useNotSuggested('PANTRY', 'pantry-1'),
+    }),
+    {
+      seed: [
+        ...(signedIn ? [anAccount({ id: 'user-1' })] : []),
+        aPantry({
+          id: 'pantry-1',
+          items: stocked.map(itemId =>
+            aPantryItem({ id: `stack-${itemId}`, item: { id: itemId } }),
+          ),
+        }),
+      ],
+      link: server.link,
+      realLinks,
     },
-  });
+  ).result;
 
-const activated = () =>
-  recordMock(UpdateSuggestionDismissalDocument, {
-    match: setting(false),
-    data: {
-      updateSuggestionDismissal: {
-        __typename: 'UpdateSuggestionDismissalPayload',
-        itemId: 'item-1',
-        surface: SuggestionSurface.Pantry,
-        dismissed: false,
-      },
-    },
-  });
+type Sheet = ReturnType<typeof sheetOver>;
 
-const refusedDismissal = () =>
-  recordMock(UpdateSuggestionDismissalDocument, {
-    match: setting(true),
-    data: {
-      updateSuggestionDismissal: {
-        __typename: 'NotFoundError',
-        code: ErrorCode.NotFound,
-        message: 'unknown item',
-      },
-    },
-  });
-
-const render = (operationMocks: MockedResponse[]) =>
-  renderHookWithApollo(() => useSuggestionDismissal(SuggestionSurface.Pantry), {
-    operationMocks,
-  });
-
-/** A client over `link`, behind the queue, with the device's rows attached. */
-const renderOver = (link: ApolloLink) => {
-  const cache = makeCache();
-  attachReplicaForSeeds(cache);
-  const client = new ApolloClient({
-    cache,
-    link: ApolloLink.from([createQueueLink(), link]),
-    defaultOptions: APOLLO_DEFAULT_OPTIONS,
-  });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(ApolloProvider, { client, children });
-  return renderHook(() => useSuggestionDismissal(SuggestionSurface.Pantry), {
-    wrapper,
-  });
-};
-
-const dismissItem = (
-  dismissSuggestion: ReturnType<
-    typeof useSuggestionDismissal
-  >['dismissSuggestion'],
-) => {
+const dismissMilk = (sheet: Sheet) => {
   act(() => {
-    dismissSuggestion({ itemId: 'item-1', name: 'Milk' });
+    sheet.current.dismissal.dismissSuggestion({
+      itemId: 'item-1',
+      name: 'Milk',
+    });
   });
 };
 
 const pressUndo = () => {
+  const [, options] = jest.mocked(toastService.success).mock.lastCall ?? [];
   act(() => {
-    mockSuccess.mock.calls[0][1].action.onPress();
+    options?.action?.onPress();
   });
 };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  jest.clearAllMocks();
-  openReplicaForSeeds();
-  useStore.setState({ user: USER });
-});
+const leftOut = (sheet: Sheet) => sheet.current.leftOut.has('item-1');
 
-afterEach(() => {
-  dropReplicaForSeeds();
-  useStore.setState({ user: null, isOnline: true, apiReachable: null });
-  jest.useRealTimers();
+/** Each send's `dismissed`, in the order the server received them. */
+const sent = (server: EdgeServer) =>
+  server
+    .requestsFor(DOCUMENT)
+    .map(({ input }) => (isRecord(input) ? input.dismissed : undefined));
+
+const keys = (server: EdgeServer) =>
+  server
+    .requestsFor(DOCUMENT)
+    .map(({ input }) => (isRecord(input) ? input.idempotencyKey : undefined));
+
+const flushed = () => act(async () => undefined);
+
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 describe('useSuggestionDismissal', () => {
-  it("holds the dismissal under the server's id before sending, and offers Undo", async () => {
-    const { fired, mock } = dismissed();
-    const { result } = render([mock]);
+  it('takes the item out of the suggestions at once, sends the dismissal, and offers Undo', async () => {
+    const server = serving();
+    const sheet = sheetOver(server);
 
-    dismissItem(result.current.dismissSuggestion);
+    dismissMilk(sheet);
 
-    expect(held()).toBe(true);
-    await drainTimers();
-    expect(fired).toContainEqual({
-      input: {
-        itemId: 'item-1',
-        surface: SuggestionSurface.Pantry,
-        dismissed: true,
-        idempotencyKey: expect.any(String),
+    expect(leftOut(sheet)).toBe(true);
+    expect(toastService.success).toHaveBeenCalledWith(
+      t('addItemSheet.dismissed', { name: 'Milk' }),
+      { action: { label: t('labels.undo'), onPress: expect.any(Function) } },
+    );
+    await server.answered(DOCUMENT);
+    await flushed();
+    expect(server.requestsFor(DOCUMENT)).toEqual([
+      {
+        input: {
+          itemId: 'item-1',
+          surface: 'PANTRY',
+          dismissed: true,
+          idempotencyKey: expect.any(String),
+        },
       },
-    });
-    expect(mockSuccess.mock.calls[0][1].action.label).toBeTruthy();
-    expect(mockError).not.toHaveBeenCalled();
+    ]);
+    // The answer states no row, so the dismissal stays as the write put it.
+    expect(leftOut(sheet)).toBe(true);
+    expect(toastService.error).not.toHaveBeenCalled();
   });
 
-  it('keeps it once answered, as the answer states no row', async () => {
-    const { mock } = dismissed();
-    const { result } = render([mock]);
+  it('leaves out what the pantry holds beside what was dismissed', async () => {
+    const server = serving();
+    const sheet = sheetOver(server, { stocked: ['item-2'] });
+    expect([...sheet.current.leftOut]).toEqual(['item-2']);
 
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
+    dismissMilk(sheet);
 
-    expect(held()).toBe(true);
+    expect([...sheet.current.leftOut].sort()).toEqual(['item-1', 'item-2']);
+    await server.answered(DOCUMENT);
+    await flushed();
   });
 
   it('sends one dismissal for a double tap', async () => {
-    const { fired, mock } = dismissed();
-    const { result } = render([mock]);
+    const server = serving();
+    const sheet = sheetOver(server);
 
     act(() => {
-      result.current.dismissSuggestion({ itemId: 'item-1', name: 'Milk' });
-      result.current.dismissSuggestion({ itemId: 'item-1', name: 'Milk' });
+      sheet.current.dismissal.dismissSuggestion({
+        itemId: 'item-1',
+        name: 'Milk',
+      });
+      sheet.current.dismissal.dismissSuggestion({
+        itemId: 'item-1',
+        name: 'Milk',
+      });
     });
+    await server.answered(DOCUMENT);
+    await flushed();
 
-    await drainTimers();
-    expect(fired).toHaveLength(1);
-    expect(mockSuccess).toHaveBeenCalledTimes(1);
+    expect(sent(server)).toEqual([true]);
+    expect(toastService.success).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing before the person is known', async () => {
-    useStore.setState({ user: null });
-    const { fired, mock } = dismissed();
-    const { result } = render([mock]);
+    const server = serving();
+    const sheet = sheetOver(server, { signedIn: false });
 
-    dismissItem(result.current.dismissSuggestion);
+    dismissMilk(sheet);
+    await flushed();
 
-    await drainTimers();
-    expect(fired).toHaveLength(0);
+    expect(leftOut(sheet)).toBe(false);
+    expect(server.requestsFor(DOCUMENT)).toEqual([]);
+    expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('drops the dismissal when the server refuses', async () => {
-    const { mock } = refusedDismissal();
-    const { result } = render([mock]);
+  it('offers the item again when the server refuses the dismissal, and says so', async () => {
+    const server = serving({ refused: 'dismissal' });
+    const sheet = sheetOver(server);
 
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
+    dismissMilk(sheet);
+    await server.answered(DOCUMENT);
+    await flushed();
 
-    expect(held()).toBe(false);
-    expect(mockError).toHaveBeenCalledTimes(1);
+    expect(leftOut(sheet)).toBe(false);
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps a queued dismissal, with nothing reported', async () => {
-    const { mock } = recordMock(UpdateSuggestionDismissalDocument, {
-      data: { updateSuggestionDismissal: null },
-    });
-    const { result } = render([mock]);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-
-    expect(held()).toBe(true);
-    expect(mockError).not.toHaveBeenCalled();
-  });
-
-  it('Undo drops the dismissal at once, then undismisses it', async () => {
-    const dismissal = dismissed();
-    const undismiss = activated();
-    const { result } = render([dismissal.mock, undismiss.mock]);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-    expect(held()).toBe(true);
+  it('Undo offers the item again at once, then sends the undo under its own key', async () => {
+    const server = serving();
+    const sheet = sheetOver(server);
+    dismissMilk(sheet);
+    await server.answered(DOCUMENT);
+    await flushed();
 
     pressUndo();
-    expect(held()).toBe(false);
 
-    await drainTimers();
-    expect(undismiss.fired).toHaveLength(1);
-    expect(held()).toBe(false);
+    expect(leftOut(sheet)).toBe(false);
+    await server.answered(DOCUMENT, 2);
+    await flushed();
+    expect(sent(server)).toEqual([true, false]);
+    const [dismissalKey, undoKey] = keys(server);
+    expect(undoKey).not.toBe(dismissalKey);
+    expect(leftOut(sheet)).toBe(false);
   });
 
-  it('keys each dismissal and each Undo on its own', async () => {
-    const dismissal = dismissed();
-    const undismiss = activated();
-    const { result } = render([dismissal.mock, undismiss.mock]);
+  it('Undo waits for the dismissal on its way before sending', async () => {
+    const server = serving().holds(DOCUMENT, { times: 1 });
+    const sheet = sheetOver(server);
+    dismissMilk(sheet);
+    await server.requested(DOCUMENT);
 
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
     pressUndo();
-    await drainTimers();
+    await flushed();
 
-    const keyOf = (fired: readonly unknown[]) =>
-      (fired[0] as { input: { idempotencyKey: string } }).input.idempotencyKey;
-    expect(keyOf(dismissal.fired)).not.toBe(keyOf(undismiss.fired));
-  });
-
-  it('Undo waits for the dismissal to settle before undismissing', async () => {
-    const dismissal = recordMock(UpdateSuggestionDismissalDocument, {
-      match: setting(true),
-      data: {
-        updateSuggestionDismissal: {
-          __typename: 'UpdateSuggestionDismissalPayload',
-          itemId: 'item-1',
-          surface: SuggestionSurface.Pantry,
-          dismissed: true,
-        },
-      },
-      held: true,
-    });
-    const undismiss = activated();
-    const { result } = render([dismissal.mock, undismiss.mock]);
-
-    dismissItem(result.current.dismissSuggestion);
-    pressUndo();
-    await act(() => jest.advanceTimersByTimeAsync(0));
-
-    expect(held()).toBe(false);
-    expect(undismiss.fired).toHaveLength(0);
-
-    await act(async () => {
-      dismissal.release();
-    });
-    await drainTimers();
-    expect(undismiss.fired).toHaveLength(1);
-    expect(held()).toBe(false);
+    expect(leftOut(sheet)).toBe(false);
+    expect(sent(server)).toEqual([true]);
+    await act(() => server.release(DOCUMENT));
+    await server.answered(DOCUMENT, 2);
+    await flushed();
+    expect(sent(server)).toEqual([true, false]);
+    expect(leftOut(sheet)).toBe(false);
   });
 
   it('Undo of a refused dismissal sends nothing', async () => {
-    const { mock } = refusedDismissal();
-    const undismiss = activated();
-    const { result } = render([mock, undismiss.mock]);
+    const server = serving({ refused: 'dismissal' });
+    const sheet = sheetOver(server);
+    dismissMilk(sheet);
+    await server.answered(DOCUMENT);
+    await flushed();
 
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
     pressUndo();
-    await drainTimers();
+    await flushed();
 
-    expect(undismiss.fired).toHaveLength(0);
-    expect(held()).toBe(false);
+    expect(sent(server)).toEqual([true]);
+    expect(leftOut(sheet)).toBe(false);
   });
 
-  it('Undo that the server refuses brings the dismissal back', async () => {
-    const dismissal = dismissed();
-    const undismiss = recordMock(UpdateSuggestionDismissalDocument, {
-      match: setting(false),
-      data: {
-        updateSuggestionDismissal: {
-          __typename: 'NotFoundError',
-          code: ErrorCode.NotFound,
-          message: 'unknown item',
-        },
-      },
-    });
-    const { result } = render([dismissal.mock, undismiss.mock]);
+  it.each([
+    ['refuses it', () => serving({ refused: 'undo' }), 'unknown item'],
+    [
+      'fails outright',
+      () =>
+        serving().fails(DOCUMENT, new Error('socket closed'), {
+          when: undoing,
+        }),
+      'socket closed',
+    ],
+  ])(
+    'puts the dismissal back when the server %s, saying so in its own words',
+    async (_how, serve, serverText) => {
+      const server = serve();
+      const sheet = sheetOver(server);
+      dismissMilk(sheet);
+      await server.answered(DOCUMENT);
+      await flushed();
 
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-    pressUndo();
-    await drainTimers();
+      pressUndo();
+      await server.answered(DOCUMENT, 2);
+      await flushed();
 
-    expect(held()).toBe(true);
-    expect(mockError).toHaveBeenCalledTimes(1);
-  });
-
-  it('Undo reports a failure it has no code for in its own words', async () => {
-    const dismissal = dismissed();
-    const undismiss = recordMock(UpdateSuggestionDismissalDocument, {
-      match: setting(false),
-      error: new Error('socket closed'),
-    });
-    const { result } = render([dismissal.mock, undismiss.mock]);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-    pressUndo();
-    await drainTimers();
-
-    expect(mockError).toHaveBeenCalledTimes(1);
-    expect(mockError.mock.calls[0][0]).not.toContain('socket closed');
-  });
+      expect(leftOut(sheet)).toBe(true);
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(toastService.error).mock.calls[0]?.[0]).not.toContain(
+        serverText,
+      );
+    },
+  );
 });
 
-describe('useSuggestionDismissal while offline', () => {
-  beforeEach(() => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-  });
-
-  afterEach(() => {
-    queueStore.clearQueueForUser(USER.id);
-  });
-
-  it('waits out a rate limit quietly, keeping the dismissal to send later', async () => {
-    useStore.setState({ isOnline: true, apiReachable: true });
-    queueStore.setCurrentUserId(USER.id);
-    const throttled = new ApolloLink(
-      () =>
-        new Observable(observer => {
-          observer.error(
-            new ServerError('HTTP', {
-              response: new Response('', { status: 429 }),
-              bodyText: JSON.stringify({
-                errors: [
-                  {
-                    message: 'Too many requests',
-                    extensions: {
-                      code: TopLevelErrorCode.OperationRateLimited,
-                      retryAfter: 600,
-                    },
-                  },
-                ],
-              }),
-            }),
-          );
-        }),
-    );
-    const { result } = renderOver(throttled);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-
-    expect(mockError).not.toHaveBeenCalled();
-    expect(held()).toBe(true);
-    expect(
-      queueStore.getMutationsForUser(USER.id).map(m => m.operationName),
-    ).toEqual(['UpdateSuggestionDismissal']);
-  });
-
-  // A queued dismissal counts as settled: sent first, the Undo would be undone
-  // by the dismissal's replay.
-  it('keeps an online Undo behind the dismissal the network failed', async () => {
-    useStore.setState({ isOnline: true, apiReachable: true });
-    queueStore.setCurrentUserId(USER.id);
-    const sent: (string | undefined)[] = [];
-    const networkDown = new ApolloLink(
-      operation =>
-        new Observable(observer => {
-          sent.push(operation.operationName);
-          observer.error(new NetworkRequestError('Network request failed'));
-        }),
-    );
-    const { result } = renderOver(networkDown);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-    pressUndo();
-    await drainTimers();
-
-    expect(sent).toEqual(['UpdateSuggestionDismissal']);
-    expect(
-      queueStore
-        .getMutationsForUser(USER.id)
-        .map(m => [m.operationName, m.variables]),
-    ).toEqual([
-      [
-        'UpdateSuggestionDismissal',
-        { input: expect.objectContaining({ dismissed: true }) },
-      ],
-      [
-        'UpdateSuggestionDismissal',
-        { input: expect.objectContaining({ dismissed: false }) },
-      ],
-    ]);
-    queueStore.clearCurrentUserId();
-  });
-
-  // Replayed in this order, the server ends with the suggestion offered again.
-  it('queues the dismissal and then its undo', async () => {
-    const { result } = renderOver(new MockLink([]));
-
-    dismissItem(result.current.dismissSuggestion);
-    pressUndo();
-
-    // Each queued write keeps the key it was sent with, so its replays share it.
-    const input = (hidden: boolean) => ({
-      itemId: 'item-1',
-      surface: SuggestionSurface.Pantry,
-      dismissed: hidden,
-      idempotencyKey: expect.any(String),
+describe('useSuggestionDismissal while the API cannot take it', () => {
+  it('keeps a rate-limited dismissal quietly, the item still left out', async () => {
+    const server = serving().fails(DOCUMENT, {
+      message: 'Too many requests',
+      extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
     });
-    await drainTimers();
-    expect(
-      queueStore
-        .getMutationsForUser(USER.id)
-        .map(m => [m.operationName, m.variables]),
-    ).toEqual([
-      ['UpdateSuggestionDismissal', { input: input(true) }],
-      ['UpdateSuggestionDismissal', { input: input(false) }],
-    ]);
-    const [dismissal, undo] = queueStore
-      .getMutationsForUser(USER.id)
-      .map(m => (m.variables as { input: { idempotencyKey: string } }).input);
-    expect(dismissal?.idempotencyKey).not.toBe(undo?.idempotencyKey);
-    expect(held()).toBe(false);
-    expect(mockError).not.toHaveBeenCalled();
+    const sheet = sheetOver(server, { realLinks: true });
+
+    dismissMilk(sheet);
+    await server.answered(DOCUMENT);
+    await queueDrained();
+
+    expect(leftOut(sheet)).toBe(true);
+    expect(toastService.error).not.toHaveBeenCalled();
+    // The limit's wait holds the replay back.
+    expect(sent(server)).toEqual([true]);
+  });
+
+  // Sent first, the Undo would be undone by the dismissal's replay.
+  it('replays a dismissal the network lost, then the Undo made meanwhile', async () => {
+    const server = serving().fails(
+      DOCUMENT,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    );
+    const sheet = sheetOver(server, { realLinks: true });
+    dismissMilk(sheet);
+    await server.answered(DOCUMENT);
+    await flushed();
+
+    pressUndo();
+    await flushed();
+    expect(sent(server)).toEqual([true]);
+    expect(leftOut(sheet)).toBe(false);
+
+    await queueDrained();
+    expect(sent(server)).toEqual([true, true, false]);
+    // A replay keeps the key it was first sent under.
+    const [lost, replayed, undo] = keys(server);
+    expect(replayed).toBe(lost);
+    expect(undo).not.toBe(lost);
+    expect(leftOut(sheet)).toBe(false);
+    expect(toastService.error).not.toHaveBeenCalled();
+  });
+
+  it('sends a dismissal and its Undo made offline, in that order, once back', async () => {
+    const server = serving();
+    const sheet = sheetOver(server, { realLinks: true });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    dismissMilk(sheet);
+    pressUndo();
+    await flushed();
+    expect(server.requestsFor(DOCUMENT)).toEqual([]);
+    expect(leftOut(sheet)).toBe(false);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+    expect(sent(server)).toEqual([true, false]);
+    const [dismissalKey, undoKey] = keys(server);
+    expect(undoKey).not.toBe(dismissalKey);
+    expect(toastService.error).not.toHaveBeenCalled();
   });
 });

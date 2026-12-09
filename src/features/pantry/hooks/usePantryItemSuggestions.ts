@@ -15,7 +15,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
-import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
+import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
 import type {
   SuggestionActions,

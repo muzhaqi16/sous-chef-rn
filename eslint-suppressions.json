@@ -22,34 +22,13 @@
       "count": 3
     }
   },
-  "src/features/catalog/hooks/__tests__/useSuggestionDismissal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 9
-    }
-  },
   "src/features/catalog/hooks/useItemForEdit.ts": {
     "sous-chef/no-version-outside-data": {
       "count": 2
     }
   },
-  "src/features/catalog/hooks/useNotSuggested.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 8
-    }
-  },
   "src/features/catalog/hooks/useSuggestItemEdit.ts": {
     "sous-chef/no-version-outside-data": {
-      "count": 2
-    }
-  },
-  "src/features/catalog/hooks/useSuggestionDismissal.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
       "count": 2
     }
   },
