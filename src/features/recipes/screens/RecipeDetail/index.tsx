@@ -17,7 +17,7 @@ import { useRecipeHeaderActions } from './useRecipeHeaderActions';
 import type {
   CatalogRecipeHint,
   RecipeRowHint,
-} from '#features/recipes/hooks/useOpenCatalogRecipe';
+} from '#features/recipes/domain/recipeTarget';
 import { DataAttributionNotices } from '#features/recipes/components/DataAttributionNotices';
 import { RecipeDetailSkeleton } from '#features/recipes/components/skeletons/RecipeDetailSkeleton';
 import { RecipeEnrichment } from '#features/recipes/components/recipeDetail/RecipeEnrichment';

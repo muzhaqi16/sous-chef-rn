@@ -1,202 +1,197 @@
 import { act } from '@testing-library/react-native';
+import type { OperationVariables } from '@apollo/client';
+import { anAccount } from '#/test-utils/builders/account';
+import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
 import {
-  inputOf,
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import {
-  ForkRecipeDocument,
-  UpdateRecipeDocument,
-} from '#features/recipes/graphql/recipe.generated';
-import { heldRecipe, heldRecipeLines } from '#entities/recipe/heldRecipes';
-import { useForkRecipe } from '../useForkRecipe';
-import { usePublishRecipe } from '../usePublishRecipe';
-import { useStore } from '#store';
-import { alertService } from '#services/alertService';
-import { toastService } from '#services/toastService';
-import { ErrorCode, RecipeStatus } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+  settled,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   MAX_RECIPE_INGREDIENTS,
   RECIPE_INGREDIENTS_PAGE_SIZE,
 } from '#domain/recipeIngredientsPaging';
+import {
+  ForkRecipeDocument,
+  UpdateRecipeDocument,
+} from '#features/recipes/graphql/recipe.generated';
+import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
+import { ErrorCode, RecipeStatus } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import {
-  landRecipes,
-  recipeLineRow,
-  recipeRow,
-} from '#/test-utils/fixtures/recipeFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+import { alertService } from '#services/alertService';
+import { toastService } from '#services/toastService';
+import { recordApiReachability } from '#store/networkAccessors';
+import { isRecord } from '#utils/isRecord';
+import { useForkRecipe } from '../useForkRecipe';
+import { usePublishRecipe } from '../usePublishRecipe';
+import { useRecipeData } from '../useRecipeData';
+
+const TOMATOES: RecipeLineSeed = { id: 'ri-1', name: 'Tomatoes' };
 
 /** The recipe forked and published: one ingredient, all of it on the device. */
-const SOURCE = recipeRow({
-  id: 'recipe-1',
-  name: 'Soup',
-  status: RecipeStatus.Published,
-  version: 3,
-});
+const soup = ({
+  status = RecipeStatus.Published,
+  lines = [TOMATOES],
+}: { status?: RecipeStatus; lines?: readonly RecipeLineSeed[] } = {}) =>
+  aRecipe({ id: 'recipe-1', name: 'Soup', status, version: 3, lines });
 
-const landSource = (
-  lines = [recipeLineRow({ id: 'ri-1', name: 'Tomatoes' })],
-) => landRecipes([SOURCE], lines);
+/** The server takes the write in, as with the API down it is queued. */
+const QUEUED = { forkRecipe: null };
 
-const USER = {
-  id: 'user-1',
-  email: 'tani@example.com',
-  emailVerified: true,
-  onBoarded: true,
+/** The input a request sent. */
+const inputOf = (variables: OperationVariables) =>
+  isRecord(variables.input) ? variables.input : {};
+
+/**
+ * The fork and the publish, beside My Recipes and the page of the recipe
+ * `show` names (the source, until then), as they read the device.
+ */
+function renderRecipes(server: EdgeServer, ...held: ReturnType<typeof soup>[]) {
+  let shown = 'recipe-1';
+  const view = renderHookOnDevice(
+    () => {
+      const page = useRecipeData({
+        recipeId: shown,
+        hint: undefined,
+        openFailure: null,
+      });
+      return {
+        ...useForkRecipe(),
+        ...usePublishRecipe(),
+        mine: useRecipeManagement('').recipes.map(
+          ({ id, name, status, forkedFromName }) => ({
+            id,
+            name,
+            status,
+            forkedFromName,
+          }),
+        ),
+        title: page.displayData?.title,
+        status: page.displayData?.status,
+        lines: page.lines.map(line => line.name),
+      };
+    },
+    { seed: [anAccount({ id: 'user-1' }), ...held], link: server.link },
+  );
+  return {
+    result: view.result,
+    show: async (recipeId: string) => {
+      shown = recipeId;
+      view.rerender({});
+      await settled();
+    },
+  };
+}
+
+/** The id a fork sent as its copy's. */
+const copyIdOf = (server: EdgeServer) => {
+  const [sent] = server.requestsFor(ForkRecipeDocument);
+  return sent ? String(inputOf(sent).newRecipeId) : '';
 };
 
-beforeEach(() => {
-  openReplicaForSeeds();
-});
-
 afterEach(() => {
-  dropReplicaForSeeds();
-  useStore.setState({ user: null, apiReachable: true, isOnline: true });
+  recordApiReachability(null);
   jest.clearAllMocks();
 });
 
-/** The id a fork sent as its copy's. */
-const copyIdOf = (fired: readonly Record<string, unknown>[]) => {
-  const [first] = fired;
-  return first ? String(inputOf(first).newRecipeId) : '';
-};
-
 describe('useForkRecipe', () => {
   beforeEach(() => {
-    useStore.setState({ user: USER, apiReachable: false, isOnline: false });
+    recordApiReachability(false);
   });
 
-  it('sends the minted id as newRecipeId and shows the copy, with the API unreachable', async () => {
-    landSource();
-    // Queued: the offline queue answers with a null payload.
-    const fork = recordMock(ForkRecipeDocument, { data: { forkRecipe: null } });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
-
-    let id: string | null = null;
-    await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
-    });
-
-    expect(id).toBeTruthy();
-    // The source is forked FROM `id`; the row it creates is named separately,
-    // which is what makes a replay converge instead of forking twice.
-    expect(fork.fired.map(inputOf)).toEqual([
-      { id: 'recipe-1', newRecipeId: id },
-    ]);
-
-    // The copy is the person's draft, held before any server answer.
-    expect(heldRecipe(id ?? '')).toMatchObject({
-      name: 'Soup (My Version)',
-      status: RecipeStatus.Draft,
-      forkedFromId: 'recipe-1',
-      createdById: 'user-1',
-    });
-    expect(heldRecipeLines(id ?? '').map(line => line.name)).toEqual([
-      'Tomatoes',
-    ]);
-  });
-
-  it('refuses offline when the device does not hold the source, without firing', async () => {
-    const fork = recordMock(ForkRecipeDocument, { data: { forkRecipe: null } });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
-
+  const fork = async (rendered: ReturnType<typeof renderRecipes>) => {
     let id: string | null = 'unset';
     await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
+      id = await rendered.result.current.forkRecipe('recipe-1');
     });
+    return id;
+  };
 
-    expect(id).toBeNull();
-    expect(fork.fired).toHaveLength(0);
+  it('sends the minted id as newRecipeId and shows the copy, with the API unreachable', async () => {
+    const server = new EdgeServer().answers(ForkRecipeDocument, QUEUED);
+    const rendered = renderRecipes(server, soup());
+
+    const id = await fork(rendered);
+    await rendered.show(id ?? '');
+
+    // The source is forked FROM `id`; the row it creates is named separately,
+    // which is what makes a replay converge instead of forking twice.
+    expect(server.requestsFor(ForkRecipeDocument).map(inputOf)).toEqual([
+      { id: 'recipe-1', newRecipeId: id },
+    ]);
+    // The copy is the person's draft, held before any server answer.
+    expect(rendered.result.current.mine).toEqual([
+      {
+        id,
+        name: 'Soup (My Version)',
+        status: RecipeStatus.Draft,
+        forkedFromName: 'Soup',
+      },
+    ]);
+    expect(rendered.result.current.lines).toEqual(['Tomatoes']);
+  });
+
+  it('refuses offline when the device does not hold the source, without sending', async () => {
+    const server = new EdgeServer().answers(ForkRecipeDocument, QUEUED);
+
+    expect(await fork(renderRecipes(server))).toBeNull();
+    expect(server.requestsFor(ForkRecipeDocument)).toEqual([]);
     expect(toastService.error).toHaveBeenCalledWith(
       t('recipes.forkNeedsConnection'),
     );
   });
 
   it('online, asks the server to copy a recipe the device does not hold', async () => {
-    useStore.setState({ apiReachable: true, isOnline: true });
-    const fork = recordMock(ForkRecipeDocument, {
-      dataFor: (vars): MockDataFor<typeof ForkRecipeDocument> => ({
-        forkRecipe: {
-          __typename: 'ForkRecipePayload',
-          recipe: { id: String(inputOf(vars).newRecipeId), name: 'Copied' },
-        },
-      }),
-    });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
+    recordApiReachability(true);
+    const server = new EdgeServer().answersFrom(ForkRecipeDocument, sent => ({
+      forkRecipe: {
+        __typename: 'ForkRecipePayload',
+        recipe: { id: String(inputOf(sent).newRecipeId), name: 'Copied' },
+      },
+    }));
+    const rendered = renderRecipes(server);
 
-    let id: string | null = null;
-    await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
-    });
+    const id = await fork(rendered);
+    await rendered.show(id ?? '');
 
-    expect(fork.fired).toHaveLength(1);
-    expect(id).toBe(copyIdOf(fork.fired));
-    // The answer's copy lands as the person's row.
-    expect(heldRecipe(id ?? '')?.name).toBe('Copied');
+    expect(id).toBe(copyIdOf(server));
+    // The answer's copy lands on the device.
+    expect(rendered.result.current.title).toBe('Copied');
   });
 
   // The server copies at most this many lines, so a copy of more would show a
   // list the server never makes.
-  it('refuses a source over the ingredient limit, without firing', async () => {
-    landSource(
-      Array.from({ length: MAX_RECIPE_INGREDIENTS + 1 }, (_, n) =>
-        recipeLineRow({ id: `ri-${n}`, name: `Line ${n}`, sortOrder: n }),
-      ),
+  it('refuses a source over the ingredient limit, without sending', async () => {
+    const server = new EdgeServer().answers(ForkRecipeDocument, QUEUED);
+    const lines = Array.from(
+      { length: MAX_RECIPE_INGREDIENTS + 1 },
+      (_, n): RecipeLineSeed => ({ id: `ri-${n}`, name: `Line ${n}` }),
     );
-    const fork = recordMock(ForkRecipeDocument, { data: { forkRecipe: null } });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
 
-    let id: string | null = 'unset';
-    await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
-    });
-
-    expect(id).toBeNull();
-    expect(fork.fired).toHaveLength(0);
+    expect(await fork(renderRecipes(server, soup({ lines })))).toBeNull();
+    expect(server.requestsFor(ForkRecipeDocument)).toEqual([]);
     expect(toastService.error).toHaveBeenCalledTimes(1);
     expect(toastService.error).toHaveBeenCalledWith(
       t('recipes.ingredientsOverLimit', { count: MAX_RECIPE_INGREDIENTS }),
     );
   });
 
-  it('returns null and drops the copy when the fork is rejected', async () => {
-    useStore.setState({ apiReachable: true, isOnline: true });
-    landSource();
-    const fork = recordMock(ForkRecipeDocument, {
-      data: {
-        forkRecipe: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'nope',
-        },
+  it('returns null and drops the copy when the fork is refused', async () => {
+    recordApiReachability(true);
+    const server = new EdgeServer().answers(ForkRecipeDocument, {
+      forkRecipe: {
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        message: 'nope',
       },
     });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
+    const rendered = renderRecipes(server, soup());
 
-    let id: string | null = 'unset';
-    await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
-    });
+    expect(await fork(rendered)).toBeNull();
+    await rendered.show(copyIdOf(server));
 
-    expect(id).toBeNull();
-    const copyId = copyIdOf(fork.fired);
-    expect(heldRecipe(copyId)).toBeNull();
-    expect(heldRecipeLines(copyId)).toEqual([]);
+    expect(rendered.result.current.mine).toEqual([]);
+    expect(rendered.result.current.lines).toEqual([]);
     // Reported once, in the app's words.
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalledWith(
@@ -205,116 +200,92 @@ describe('useForkRecipe', () => {
     );
   });
 
-  it('drops the copy and reports once when the fork throws', async () => {
-    useStore.setState({ apiReachable: true, isOnline: true });
-    landSource();
-    const fork = recordMock(ForkRecipeDocument, {
-      error: new Error('network down'),
-    });
-    const { result } = renderHookWithApollo(() => useForkRecipe(), {
-      operationMocks: [fork.mock],
-    });
+  it('drops the copy and reports once when the fork fails', async () => {
+    recordApiReachability(true);
+    const server = new EdgeServer().fails(
+      ForkRecipeDocument,
+      new Error('network down'),
+    );
+    const rendered = renderRecipes(server, soup());
 
-    let id: string | null = 'unset';
-    await act(async () => {
-      id = await result.current.forkRecipe('recipe-1');
-    });
+    expect(await fork(rendered)).toBeNull();
+    await settled();
 
-    expect(id).toBeNull();
-    expect(heldRecipe(copyIdOf(fork.fired))).toBeNull();
+    expect(rendered.result.current.mine).toEqual([]);
     expect(alertService.alert).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('usePublishRecipe', () => {
+  const submit = async (
+    rendered: ReturnType<typeof renderRecipes>,
+    submitted: boolean,
+  ) => {
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await rendered.result.current.setSubmitted('recipe-1', submitted);
+    });
+    return ok;
+  };
+
+  /** The server takes the update in, as with the API down it is queued. */
+  const queued = () =>
+    new EdgeServer().answers(UpdateRecipeDocument, { updateRecipe: null });
+
   // A submission lands in PENDING_REVIEW until a moderator approves, so the
   // row must not claim the recipe is published while it waits.
   it('shows a submitted draft in review before the server answers', async () => {
-    landRecipes([{ ...SOURCE, status: RecipeStatus.Draft }]);
-    const { result } = renderHookWithApollo(() => usePublishRecipe(), {
-      operationMocks: [
-        // Queued signature.
-        recordMock(UpdateRecipeDocument, { data: { updateRecipe: null } }).mock,
-      ],
-    });
+    const rendered = renderRecipes(
+      queued(),
+      soup({ status: RecipeStatus.Draft }),
+    );
 
-    await act(async () => {
-      await result.current.setSubmitted('recipe-1', true);
-    });
+    await submit(rendered, true);
 
-    expect(heldRecipe('recipe-1')?.status).toBe(RecipeStatus.PendingReview);
+    expect(rendered.result.current.status).toBe(RecipeStatus.PendingReview);
   });
 
-  it('states the held version, and returns true when the submission is queued offline', async () => {
-    landSource();
-    const update = recordMock(UpdateRecipeDocument, {
-      data: { updateRecipe: null }, // queued signature
-    });
-    const { result } = renderHookWithApollo(() => usePublishRecipe(), {
-      operationMocks: [update.mock],
-    });
+  it('states the held version, and returns true when the submission is queued', async () => {
+    const server = queued();
 
-    let ok: boolean | undefined;
-    await act(async () => {
-      ok = await result.current.setSubmitted('recipe-1', true);
-    });
+    const ok = await submit(renderRecipes(server, soup()), true);
 
     expect(ok).toBe(true);
     // The API refuses an edit that states no version.
-    expect(update.fired).toEqual([
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([
       {
-        input: {
-          id: 'recipe-1',
-          status: RecipeStatus.Published,
-          version: SOURCE.version,
-        },
+        input: { id: 'recipe-1', status: RecipeStatus.Published, version: 3 },
         ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
       },
     ]);
   });
 
-  it('returns false and puts the status back when the update is rejected', async () => {
-    landSource();
-    const update = recordMock(UpdateRecipeDocument, {
-      data: {
-        updateRecipe: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          issues: [{ path: 'status' }],
-        },
+  it('returns false and puts the status back when the update is refused', async () => {
+    const server = new EdgeServer().answers(UpdateRecipeDocument, {
+      updateRecipe: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        issues: [{ path: 'status' }],
       },
     });
-    const { result } = renderHookWithApollo(() => usePublishRecipe(), {
-      operationMocks: [update.mock],
-    });
+    const rendered = renderRecipes(server, soup());
 
-    let ok: boolean | undefined;
-    await act(async () => {
-      ok = await result.current.setSubmitted('recipe-1', false);
-    });
+    const ok = await submit(rendered, false);
 
     expect(ok).toBe(false);
     // The refusal, not an unsent write, is what failed it.
-    expect(update.fired).toHaveLength(1);
+    expect(server.requestsFor(UpdateRecipeDocument)).toHaveLength(1);
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(heldRecipe('recipe-1')?.status).toBe(SOURCE.status);
+    expect(rendered.result.current.status).toBe(RecipeStatus.Published);
   });
 
   it('does not send a status change for a recipe whose version it never read', async () => {
-    const update = recordMock(UpdateRecipeDocument, {
-      data: { updateRecipe: null },
-    });
-    const { result } = renderHookWithApollo(() => usePublishRecipe(), {
-      operationMocks: [update.mock],
-    });
+    const server = queued();
 
-    let ok: boolean | undefined;
-    await act(async () => {
-      ok = await result.current.setSubmitted('recipe-1', true);
-    });
+    const ok = await submit(renderRecipes(server), true);
 
     expect(ok).toBe(false);
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
     expect(alertService.alert).toHaveBeenCalledTimes(1);
   });
 });

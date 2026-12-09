@@ -1,35 +1,17 @@
 import { useMutation } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import {
-  type ExternalSource,
-  TopLevelErrorCode,
-} from '#graphql/generated/schemaTypes';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import type { CatalogSource } from '#domain/catalogRecipes';
+import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload, isAlreadyGone } from '#apollo/utils/mutationPayload';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
 
-/** What a row shows of a recipe, which the detail shows until it has the rest. */
-export interface RecipeRowHint {
-  name?: string;
-  imageUrl?: string;
-}
-
-/** A catalog recipe as a search row shows it, before the API has it. */
-export interface CatalogRecipeHint extends RecipeRowHint {
-  provider: ExternalSource;
-  externalId: string;
-}
-
-/** What pressing a card opens: a recipe the API holds, or a catalog one. */
-export type RecipeTarget =
-  | { recipeId: string; row?: RecipeRowHint }
-  | { catalog: CatalogRecipeHint };
-
 /** What a catalog hit tells the API to open it, and shows meanwhile. */
 export const catalogHintOf = (hit: {
-  provider: ExternalSource;
+  provider: CatalogSource;
   providerRecipeId: string;
   name: string;
   imageUrl?: string | null;

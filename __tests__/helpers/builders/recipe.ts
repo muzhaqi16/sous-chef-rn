@@ -69,6 +69,8 @@ export interface RecipeSeed {
   diets?: readonly Diet[];
   freeOf?: readonly Intolerance[];
   status?: RecipeStatus;
+  /** The server's version, which an edit sends as its lock; 1 unless said. */
+  version?: number;
   /** A catalog recipe, fetched from its provider this far. */
   catalog?: CatalogFetchStatus;
   source?: string | null;
@@ -144,6 +146,7 @@ const recipeFields = (
   | 'diets'
   | 'freeOf'
   | 'status'
+  | 'version'
   | 'isExternal'
   | 'sourceMapping'
   | 'source'
@@ -168,6 +171,7 @@ const recipeFields = (
   diets: [...(seed.diets ?? [])],
   freeOf: [...(seed.freeOf ?? [])],
   status: seed.status ?? 'DRAFT',
+  version: seed.version ?? 1,
   isExternal: !!seed.catalog,
   sourceMapping: seed.catalog
     ? {

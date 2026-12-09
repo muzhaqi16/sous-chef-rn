@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
-import type { RecipeTarget } from '#features/recipes/hooks/useOpenCatalogRecipe';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
 import { RecipePreview } from '#features/recipes/ui/RecipePreview';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 

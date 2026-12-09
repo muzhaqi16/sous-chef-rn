@@ -1,9 +1,7 @@
 import type { Translate } from '#i18n/types';
 import type { BadgeContent } from '#components/atoms/Badge';
-import {
-  catalogHintOf,
-  type RecipeTarget,
-} from '#features/recipes/hooks/useOpenCatalogRecipe';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
+import { catalogHintOf } from '#features/recipes/hooks/useOpenCatalogRecipe';
 import {
   resultKey,
   type CatalogMatch,

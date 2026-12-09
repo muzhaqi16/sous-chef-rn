@@ -27,7 +27,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { useRecipeData, type UseRecipeDataParams } from '../useRecipeData';
-import type { CatalogRecipeHint } from '../useOpenCatalogRecipe';
+import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
 
 const HINT: CatalogRecipeHint = {
   provider: ExternalSource.Spoonacular,

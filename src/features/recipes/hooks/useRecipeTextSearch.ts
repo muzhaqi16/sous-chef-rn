@@ -13,7 +13,8 @@ import {
 } from '#features/recipes/offline/recipeSearchData';
 import { recipeCardBasics } from '#features/recipes/utils/recipeCardText';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
-import { catalogHintOf, type RecipeTarget } from './useOpenCatalogRecipe';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
+import { catalogHintOf } from './useOpenCatalogRecipe';
 
 export const MIN_QUERY_LENGTH = 3;
 

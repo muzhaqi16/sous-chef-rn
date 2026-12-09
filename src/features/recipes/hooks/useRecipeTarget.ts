@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { catalogKey } from '#domain/catalogRecipes';
 import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
+import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
 import {
   useOpenCatalogRecipe,
-  type CatalogRecipeHint,
   type OpenedCatalogRecipe,
 } from './useOpenCatalogRecipe';
 

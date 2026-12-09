@@ -11,7 +11,7 @@ import type {
 import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
-import type { RecipeRowHint } from './useOpenCatalogRecipe';
+import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { DataAttributionValue } from '#types/attribution';
 

@@ -5,7 +5,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { HERO_IMAGE_HEIGHT } from '#components/templates/CollapsingHeroDetail';
 import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
 import { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
-import type { RecipeTarget } from '#features/recipes/hooks/useOpenCatalogRecipe';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
 import { useRecipeTarget } from '#features/recipes/hooks/useRecipeTarget';
 import { DietaryCheckNote } from '#features/recipes/components/recipeDetail/DietaryCheckNote';
 import { RecipeAbout } from '#features/recipes/components/recipeDetail/RecipeAbout';
