@@ -13,7 +13,7 @@ import { INVITE_STATUS_TONE } from './inviteStatusTone';
 import {
   getMemberDisplayName,
   type Member,
-} from '#utils/formatters/memberFormatters';
+} from '#entities/home/domain/memberName';
 import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
 import type { HomeInvite, MembershipRole } from '#entities/home/domain/home';

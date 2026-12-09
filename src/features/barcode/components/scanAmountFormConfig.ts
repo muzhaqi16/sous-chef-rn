@@ -7,12 +7,12 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import {
-  statedContents,
   takesContents,
   type HeldUnit,
   type PackageContents,
   type PackageContentsValues,
 } from '#domain/stockAmount';
+import { statedContents } from '#utils/packageContents';
 import type { ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';

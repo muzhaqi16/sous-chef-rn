@@ -1,7 +1,8 @@
 import { useTranslation } from '#i18n';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { contentsOf, statedContents } from '#domain/stockAmount';
+import { contentsOf } from '#domain/stockAmount';
+import { statedContents } from '#utils/packageContents';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { refByIdOrName } from '#utils/refInput';

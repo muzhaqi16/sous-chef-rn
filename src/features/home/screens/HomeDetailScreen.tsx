@@ -29,7 +29,7 @@ import { logger } from '#utils/environment';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { Text } from '#components/atoms/Text';
 import { getInviteDisplayName } from '#features/home/utils/inviteFormatters';
-import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
+import { getMemberDisplayName } from '#entities/home/domain/memberName';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
 import { trackInviteShared } from '#services/telemetry/growthEvents';

@@ -6,7 +6,7 @@ import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useUser } from '#store/useAppStore';
-import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
+import { getMemberDisplayName } from '#entities/home/domain/memberName';
 import {
   useHomeDietaryNeeds,
   type MemberDietaryNeeds,

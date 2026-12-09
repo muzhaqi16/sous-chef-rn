@@ -22,7 +22,7 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { mapFormToCreateItemInput } from '#domain/items/createItemMapping';
+import { mapFormToCreateItemInput } from '#features/barcode/graphql/createItemInput';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import type {

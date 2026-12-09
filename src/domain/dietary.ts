@@ -1,5 +1,4 @@
-import type { TranslationKey } from '#i18n';
-import type { Translate } from '#i18n/types';
+import type { Translate, TranslationKey } from '#i18n/types';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { MembershipRole } from '#entities/home/domain/home';
 import type { ReligiousDiet } from '#entities/user/domain/account';
@@ -7,7 +6,7 @@ import type {
   HealthGoal,
   RestrictionSeverity,
 } from '#entities/user/domain/dietaryRestriction';
-import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
+import { getMemberDisplayName } from '#entities/home/domain/memberName';
 
 /**
  * Stackable dietary constraints: they layer on any diet. One source for the

@@ -1,17 +1,7 @@
 {
-  "src/domain/dietary.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
-  "src/domain/items/createItemMapping.ts": {
-    "sous-chef/domain-imports": {
-      "count": 2
-    }
-  },
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/recipes/hooks/useForkRecipe.ts": {

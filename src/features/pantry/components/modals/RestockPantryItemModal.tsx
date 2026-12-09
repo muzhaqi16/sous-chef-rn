@@ -30,11 +30,8 @@ import {
 import { useConversionPreview } from '#features/pantry/hooks/useConversionPreview';
 import { actionConversionOptions } from '#features/pantry/hooks/useQuantityFeedback';
 import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
-import {
-  restockContentsOf,
-  statedContents,
-  type RestockContents,
-} from '#domain/stockAmount';
+import { restockContentsOf, type RestockContents } from '#domain/stockAmount';
+import { statedContents } from '#utils/packageContents';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {

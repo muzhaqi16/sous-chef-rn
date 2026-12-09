@@ -1,5 +1,4 @@
 import type { UnitType } from '#domain/measure';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
 
 /** One package's net content: 500 g. */
@@ -112,18 +111,6 @@ export const statesContents = ({
   sizeInput,
 }: PackageContentsValues): boolean =>
   takesContents(unitType) && !!sizeInput.trim();
-
-/** What a form states one package holds; null when it states nothing. */
-export function statedContents(
-  values: PackageContentsValues,
-): PackageContents | null {
-  if (!statesContents(values) || !values.sizeUnitId) return null;
-  return {
-    amount: parseDecimalInput(values.sizeInput),
-    unitId: values.sizeUnitId,
-    unitType: values.sizeUnitType,
-  };
-}
 
 /**
  * What a write states for one package's contents. A measure is its size; a
