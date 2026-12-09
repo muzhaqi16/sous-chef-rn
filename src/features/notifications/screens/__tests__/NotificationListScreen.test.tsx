@@ -42,7 +42,7 @@ const report = (more: More = {}) =>
     type: 'MONTHLY_REPORT',
     category: 'SYSTEM',
     data: {
-      __typename: 'MonthlyReportNotificationData',
+      kind: 'monthlyReport',
       purchaseCount: 12,
       recipesCooked: 4,
       wastedItemCount: 1,
@@ -55,7 +55,7 @@ const lowStock = (more: More = {}) =>
   aNotification({
     id: 'low',
     data: {
-      __typename: 'LowStockNotificationData',
+      kind: 'lowStock',
       itemName: 'Milk',
       currentQuantity: 1,
     },
@@ -69,7 +69,7 @@ const invitation = () =>
     type: 'HOME_INVITATION',
     category: 'HOME',
     data: {
-      __typename: 'HomeInvitationNotificationData',
+      kind: 'homeInvitation',
       homeName: 'Beach house',
       inviterName: 'Sam',
       inviteId: 'invite-1',

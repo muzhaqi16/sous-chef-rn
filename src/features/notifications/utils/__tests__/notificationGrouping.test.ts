@@ -19,11 +19,11 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
     category: NotificationCategory.System,
     priority: Priority.Normal,
     data: {
-      __typename: 'PantryChangeNotificationData',
+      kind: 'pantryChange',
       pantryName: 'Kitchen',
       actorNames: ['Sam'],
       itemCount: 1,
-      items: [{ __typename: 'NotificationPantryItem', name: 'Milk' }],
+      items: [{ name: 'Milk' }],
     },
     isTest: false,
     details: null,

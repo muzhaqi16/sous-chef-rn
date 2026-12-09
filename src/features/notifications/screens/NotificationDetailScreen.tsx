@@ -49,10 +49,7 @@ export const NotificationDetailScreen: React.FC<
 
   const { data, details } = notification;
   const copy = getNotificationCopy(notification, t, today);
-  const recommended =
-    data.__typename === 'RecipeRecommendationsNotificationData'
-      ? data.recipes
-      : [];
+  const recommended = data.kind === 'recipeRecommendations' ? data.recipes : [];
   const message = <Text role="body">{copy.message}</Text>;
 
   return (

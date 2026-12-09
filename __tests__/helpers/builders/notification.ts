@@ -11,7 +11,10 @@ import type {
   NotificationPriority,
   NotificationType,
 } from '#features/notifications/domain/notification';
-import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
+import {
+  NOTIFICATION_TABLE,
+  type NotificationRow,
+} from '#entities/user/accountRows.generated';
 import { notificationsArrived } from '#entities/user/notificationArrivals';
 import { heldReplica } from '#replica/heldReplica';
 import { landListSeed } from '../scopeRowSeed';
@@ -19,12 +22,54 @@ import type { Seed } from './seed';
 
 const SENT_AT = '2026-01-05T12:00:00.000Z';
 
+/** A payload the server states; an unknown one has no type in the SDL. */
+export type StatedNotificationData = Exclude<
+  NotificationData,
+  { kind: 'unknown' }
+>;
+
+const TYPENAME_OF: Record<
+  StatedNotificationData['kind'],
+  NotificationRow['data']['__typename']
+> = {
+  accountWarning: 'AccountWarningNotificationData',
+  authored: 'AuthoredNotificationData',
+  collaborationAccepted: 'CollaborationAcceptedNotificationData',
+  collaborationDeclined: 'CollaborationDeclinedNotificationData',
+  collaborationInvite: 'CollaborationInviteNotificationData',
+  collaboratorPermissionsUpdated:
+    'CollaboratorPermissionsUpdatedNotificationData',
+  collaboratorRemoved: 'CollaboratorRemovedNotificationData',
+  collaboratorRoleChanged: 'CollaboratorRoleChangedNotificationData',
+  cookingReminder: 'CookingReminderNotificationData',
+  expiryDigest: 'ExpiryDigestNotificationData',
+  expiryReminder: 'ExpiryReminderNotificationData',
+  homeInvitation: 'HomeInvitationNotificationData',
+  listReminder: 'ListReminderNotificationData',
+  listUpdated: 'ListUpdatedNotificationData',
+  lowStock: 'LowStockNotificationData',
+  mealPlanReminder: 'MealPlanReminderNotificationData',
+  monthlyReport: 'MonthlyReportNotificationData',
+  pantryChange: 'PantryChangeNotificationData',
+  pantryWeeklyDigest: 'PantryWeeklyDigestNotificationData',
+  recipeRecommendations: 'RecipeRecommendationsNotificationData',
+  runningLow: 'RunningLowNotificationData',
+  sharedListChanged: 'SharedListChangedNotificationData',
+  test: 'TestNotificationData',
+};
+
+/** The payload as the server states it. */
+const statedPayload = ({ kind, ...fields }: StatedNotificationData) => ({
+  __typename: TYPENAME_OF[kind],
+  ...fields,
+});
+
 export interface NotificationSeed {
   id: string;
   type?: NotificationType;
   category?: NotificationCategory;
   priority?: NotificationPriority;
-  data?: NotificationData;
+  data?: StatedNotificationData;
   sentAt?: string;
   read?: boolean;
   /** The words a person wrote, shown as written. */
@@ -49,7 +94,7 @@ export const aNotification = ({
   category = 'PANTRY',
   priority = 'NORMAL',
   data = {
-    __typename: 'LowStockNotificationData',
+    kind: 'lowStock',
     itemName: 'Rice',
     currentQuantity: 2,
   },
@@ -68,7 +113,7 @@ export const aNotification = ({
       type,
       category,
       priority,
-      data,
+      data: statedPayload(data),
       sentAt,
       status: read ? 'READ' : 'SENT',
       readAt: read ? sentAt : null,

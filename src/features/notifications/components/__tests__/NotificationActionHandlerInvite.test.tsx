@@ -4,23 +4,23 @@ import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { t } from '#i18n';
-import { aNotification } from '#/test-utils/builders/notification';
+import {
+  aNotification,
+  type StatedNotificationData,
+} from '#/test-utils/builders/notification';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import type {
-  Notification,
-  NotificationData,
-} from '#features/notifications/domain/notification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { DeleteNotificationDocument } from '#features/notifications/graphql/notificationMutations.generated';
 import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-const smithInvite = (token: string): NotificationData => ({
-  __typename: 'HomeInvitationNotificationData',
+const smithInvite = (token: string): StatedNotificationData => ({
+  kind: 'homeInvitation',
   homeName: 'Smith',
   inviterName: 'Ada',
   inviteId: 'invite-1',
@@ -28,8 +28,8 @@ const smithInvite = (token: string): NotificationData => ({
 });
 
 // Data of another kind, which names no invitation.
-const noInvite: NotificationData = {
-  __typename: 'ExpiryReminderNotificationData',
+const noInvite: StatedNotificationData = {
+  kind: 'expiryReminder',
   itemName: 'Milk',
   daysUntilExpiry: 2,
   expiresOn: null,
@@ -38,7 +38,7 @@ const noInvite: NotificationData = {
   batchAddedAt: null,
 };
 
-const inviteNotification = (data: NotificationData): Notification => ({
+const inviteNotification = (data: StatedNotificationData): Notification => ({
   id: 'n-invite',
   type: 'HOME_INVITATION',
   isAuthoredContent: false,
@@ -65,7 +65,7 @@ function StillHeld() {
  * The handler over the invite's notification as the device holds it, and a
  * tap on `notification` as the feed sends it.
  */
-const openHandler = (data: NotificationData) => {
+const openHandler = (data: StatedNotificationData) => {
   const server = new EdgeServer();
   let actOn: (tapped: Notification) => void = () => undefined;
   renderOnDevice(

@@ -4,13 +4,13 @@ import { t } from '#i18n';
 import {
   aNotification,
   type NotificationSeed,
+  type StatedNotificationData,
 } from '#/test-utils/builders/notification';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
-import type { NotificationData } from '#features/notifications/domain/notification';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/offline/recommendedRecipe.generated';
 import { NotificationDetailScreen } from '../NotificationDetailScreen';
@@ -56,12 +56,12 @@ const openOn = (
 // The server's English rides along on the row, as it does on the wire.
 const worded = (
   type: NotificationSeed['type'],
-  data: NotificationData,
+  data: StatedNotificationData,
   serverWords: { title: string; message: string },
 ): NotificationSeed => ({ id: 'n-1', type, data, serverWords });
 
-const milkExpiring: NotificationData = {
-  __typename: 'ExpiryReminderNotificationData',
+const milkExpiring: StatedNotificationData = {
+  kind: 'expiryReminder',
   itemName: 'Milk',
   daysUntilExpiry: 1,
   expiresOn: null,
@@ -108,7 +108,7 @@ describe('NotificationDetailScreen', () => {
         worded(
           'LIST_UPDATED',
           {
-            __typename: 'ListUpdatedNotificationData',
+            kind: 'listUpdated',
             listName: '',
             eventType: 'complete',
           },
@@ -133,7 +133,7 @@ describe('NotificationDetailScreen', () => {
             message: 'The app is read-only on Sunday morning.',
           },
           data: {
-            __typename: 'AuthoredNotificationData',
+            kind: 'authored',
             details: 'From 6 to 8 AM.',
           },
         },
@@ -187,17 +187,15 @@ describe('NotificationDetailScreen', () => {
     const recommendation = worded(
       'RECIPE_RECOMMENDATIONS',
       {
-        __typename: 'RecipeRecommendationsNotificationData',
+        kind: 'recipeRecommendations',
         recipeCount: 2,
         recipes: [
           {
-            __typename: 'NotificationRecommendedRecipe',
             recipeId: 'r-1',
             name: 'Chili',
             matchPercentage: 80,
           },
           {
-            __typename: 'NotificationRecommendedRecipe',
             recipeId: 'r-2',
             name: 'Tacos',
             matchPercentage: 60,

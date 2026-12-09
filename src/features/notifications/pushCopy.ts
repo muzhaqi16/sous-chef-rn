@@ -84,37 +84,37 @@ const readCopyData = (
   switch (type) {
     case NotificationType.HomeInvitation:
       return {
-        __typename: 'HomeInvitationNotificationData',
+        kind: 'homeInvitation',
         homeName: data.homeName,
         inviterName: data.inviterName,
       };
     case NotificationType.CollaborationInvite:
       return {
-        __typename: 'CollaborationInviteNotificationData',
+        kind: 'collaborationInvite',
         listName: data.listName,
         inviterName: data.inviterName,
       };
     case NotificationType.CollaborationAccepted:
       return {
-        __typename: 'CollaborationAcceptedNotificationData',
+        kind: 'collaborationAccepted',
         listName: data.listName,
         accepterName: data.accepterName,
       };
     case NotificationType.CollaborationDeclined:
       return {
-        __typename: 'CollaborationDeclinedNotificationData',
+        kind: 'collaborationDeclined',
         listName: data.listName,
         declinerName: data.declinerName,
       };
     case NotificationType.CollaboratorRemoved:
       return {
-        __typename: 'CollaboratorRemovedNotificationData',
+        kind: 'collaboratorRemoved',
         listNameIfKnown: data.listName,
         removerName: data.removerName,
       };
     case NotificationType.CollaboratorRoleChanged:
       return {
-        __typename: 'CollaboratorRoleChangedNotificationData',
+        kind: 'collaboratorRoleChanged',
         listNameIfKnown: data.listName,
         changerName: data.changerName,
         previousRole: readRole(data.previousRole),
@@ -122,31 +122,31 @@ const readCopyData = (
       };
     case NotificationType.CollaboratorPermissionsUpdated:
       return {
-        __typename: 'CollaboratorPermissionsUpdatedNotificationData',
+        kind: 'collaboratorPermissionsUpdated',
         listNameIfKnown: data.listName,
         changerName: data.changerName,
       };
     case NotificationType.ListUpdated:
       return {
-        __typename: 'ListUpdatedNotificationData',
+        kind: 'listUpdated',
         listName: data.listName,
         eventType: data.eventType,
       };
     case NotificationType.ListReminder:
       return {
-        __typename: 'ListReminderNotificationData',
+        kind: 'listReminder',
         listName: data.listName,
         itemCount: readCount(data.itemCount),
       };
     case NotificationType.SharedListChanged:
       return {
-        __typename: 'SharedListChangedNotificationData',
+        kind: 'sharedListChanged',
         listName: data.listName,
         actorNames: readNames(data.actorNames),
       };
     case NotificationType.LowStock:
       return {
-        __typename: 'LowStockNotificationData',
+        kind: 'lowStock',
         itemName: data.itemName,
         currentQuantity: readCount(data.currentQuantity),
       };
@@ -154,16 +154,15 @@ const readCopyData = (
       // One item names it; the weekly digest names several.
       return data.itemName === undefined
         ? {
-            __typename: 'ExpiryDigestNotificationData',
+            kind: 'expiryDigest',
             itemCount: readCount(data.itemCount),
             items: readNames(data.itemNames).map((name, at) => ({
-              __typename: 'NotificationPantryItem',
               name,
               expiryKind: readKinds(data.expiryKinds)[at],
             })),
           }
         : {
-            __typename: 'ExpiryReminderNotificationData',
+            kind: 'expiryReminder',
             itemName: data.itemName,
             daysUntilExpiry: readCount(data.daysUntilExpiry),
             isMultiBatch: readFlag(data.isMultiBatch),
@@ -172,51 +171,47 @@ const readCopyData = (
     case NotificationType.ItemUpdated:
     case NotificationType.ItemDeleted:
       return {
-        __typename: 'PantryChangeNotificationData',
+        kind: 'pantryChange',
         pantryName: data.pantryName,
         actorNames: readNames(data.actorNames),
         itemCount: readCount(data.itemCount),
         items: readNames(data.itemNames).map(name => ({
-          __typename: 'NotificationPantryItem',
           name,
         })),
       };
     case NotificationType.RunningLow:
       return {
-        __typename: 'RunningLowNotificationData',
+        kind: 'runningLow',
         itemCount: readCount(data.itemCount),
         items: readNames(data.itemNames).map(name => ({
-          __typename: 'NotificationCatalogItem',
           name,
         })),
       };
     case NotificationType.MealPlanReminder:
       return {
-        __typename: 'MealPlanReminderNotificationData',
+        kind: 'mealPlanReminder',
         mealCount: readCount(data.mealCount),
         meals: readNames(data.mealNames).map(name => ({
-          __typename: 'NotificationPlannedMeal',
           name,
         })),
       };
     case NotificationType.CookingReminder:
       return {
-        __typename: 'CookingReminderNotificationData',
+        kind: 'cookingReminder',
         recipeName: data.recipeName,
         mealTime: data.mealTime,
       };
     case NotificationType.RecipeRecommendations:
       return {
-        __typename: 'RecipeRecommendationsNotificationData',
+        kind: 'recipeRecommendations',
         recipeCount: readCount(data.recipeCount),
         recipes: readNames(data.recipeNames).map(name => ({
-          __typename: 'NotificationRecommendedRecipe',
           name,
         })),
       };
     case NotificationType.WeeklyDigest:
       return {
-        __typename: 'PantryWeeklyDigestNotificationData',
+        kind: 'pantryWeeklyDigest',
         itemsAdded: readCount(data.itemsAdded),
         itemsUsed: readCount(data.itemsUsed),
         itemsWasted: readCount(data.itemsWasted),
@@ -224,7 +219,7 @@ const readCopyData = (
       };
     case NotificationType.MonthlyReport:
       return {
-        __typename: 'MonthlyReportNotificationData',
+        kind: 'monthlyReport',
         purchaseCount: readCount(data.purchaseCount),
         recipesCooked: readCount(data.recipesCooked),
         wastedItemCount: readCount(data.wastedItemCount),

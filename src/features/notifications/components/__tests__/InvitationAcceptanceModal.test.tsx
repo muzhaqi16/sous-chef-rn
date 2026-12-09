@@ -28,7 +28,7 @@ const homeInvitation: InvitationData = {
   entityName: "Alice's Home",
   token: 'abc123',
   data: {
-    __typename: 'HomeInvitationNotificationData',
+    kind: 'homeInvitation',
     inviterName: 'Alice',
     homeName: "Alice's Home",
   },

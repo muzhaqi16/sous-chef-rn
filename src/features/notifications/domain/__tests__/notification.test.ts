@@ -6,10 +6,9 @@ import {
 } from '../notification';
 
 const digest = (...ids: (string | null)[]): NotificationCopyData => ({
-  __typename: 'ExpiryDigestNotificationData',
+  kind: 'expiryDigest',
   itemCount: ids.length,
   items: ids.map(pantryItemId => ({
-    __typename: 'NotificationPantryItem',
     name: 'Milk',
     pantryItemId,
   })),
@@ -47,12 +46,9 @@ describe('what a notification asks the person to do', () => {
 
 describe('what an authored notification attaches', () => {
   it.each([
-    [
-      { __typename: 'AuthoredNotificationData', details: 'Bring a bag' },
-      'Bring a bag',
-    ],
-    [{ __typename: 'AuthoredNotificationData', details: '' }, null],
-    [{ __typename: 'AccountWarningNotificationData' }, null],
+    [{ kind: 'authored', details: 'Bring a bag' }, 'Bring a bag'],
+    [{ kind: 'authored', details: '' }, null],
+    [{ kind: 'accountWarning' }, null],
   ] as const)('%j attaches %s', (data, details) => {
     expect(authoredDetails(data)).toBe(details);
   });

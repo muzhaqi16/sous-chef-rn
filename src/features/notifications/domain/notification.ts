@@ -61,23 +61,23 @@ export type CollaboratorRole =
  * kind of payload. `listNameIfKnown` is a list name the server may not know.
  */
 export type NotificationData =
-  | { readonly __typename: 'AccountWarningNotificationData' }
+  | { readonly kind: 'accountWarning' }
   | {
-      readonly __typename: 'AuthoredNotificationData';
+      readonly kind: 'authored';
       readonly details: string | null;
     }
   | {
-      readonly __typename: 'CollaborationAcceptedNotificationData';
+      readonly kind: 'collaborationAccepted';
       readonly accepterName: string;
       readonly listName: string;
     }
   | {
-      readonly __typename: 'CollaborationDeclinedNotificationData';
+      readonly kind: 'collaborationDeclined';
       readonly declinerName: string;
       readonly listName: string;
     }
   | {
-      readonly __typename: 'CollaborationInviteNotificationData';
+      readonly kind: 'collaborationInvite';
       readonly inviteId: string;
       readonly inviterName: string;
       readonly listName: string;
@@ -85,32 +85,31 @@ export type NotificationData =
       readonly token: string;
     }
   | {
-      readonly __typename: 'CollaboratorPermissionsUpdatedNotificationData';
+      readonly kind: 'collaboratorPermissionsUpdated';
       readonly changerName: string;
       readonly listNameIfKnown: string | null;
     }
   | {
-      readonly __typename: 'CollaboratorRemovedNotificationData';
+      readonly kind: 'collaboratorRemoved';
       readonly listNameIfKnown: string | null;
       readonly removerName: string;
     }
   | {
-      readonly __typename: 'CollaboratorRoleChangedNotificationData';
+      readonly kind: 'collaboratorRoleChanged';
       readonly changerName: string;
       readonly listNameIfKnown: string | null;
       readonly newRole: CollaboratorRole;
       readonly previousRole: CollaboratorRole;
     }
   | {
-      readonly __typename: 'CookingReminderNotificationData';
+      readonly kind: 'cookingReminder';
       readonly mealTime: string;
       readonly recipeName: string;
     }
   | {
-      readonly __typename: 'ExpiryDigestNotificationData';
+      readonly kind: 'expiryDigest';
       readonly itemCount: number;
       readonly items: readonly {
-        readonly __typename: 'NotificationPantryItem';
         readonly expiryKind: ExpiryKind | null;
         readonly name: string;
         /** The stack the reminder named, which opening it checks. */
@@ -118,7 +117,7 @@ export type NotificationData =
       }[];
     }
   | {
-      readonly __typename: 'ExpiryReminderNotificationData';
+      readonly kind: 'expiryReminder';
       readonly batchAddedAt: string | null;
       readonly batchOpenedAt: string | null;
       readonly daysUntilExpiry: number;
@@ -127,7 +126,7 @@ export type NotificationData =
       readonly itemName: string;
     }
   | {
-      readonly __typename: 'HomeInvitationNotificationData';
+      readonly kind: 'homeInvitation';
       readonly homeName: string;
       readonly inviteId: string;
       readonly inviterName: string;
@@ -135,86 +134,86 @@ export type NotificationData =
       readonly token: string;
     }
   | {
-      readonly __typename: 'ListReminderNotificationData';
+      readonly kind: 'listReminder';
       readonly itemCount: number;
       readonly listName: string;
     }
   | {
-      readonly __typename: 'ListUpdatedNotificationData';
+      readonly kind: 'listUpdated';
       readonly eventType: string;
       readonly listName: string;
     }
   | {
-      readonly __typename: 'LowStockNotificationData';
+      readonly kind: 'lowStock';
       readonly currentQuantity: number;
       readonly itemName: string;
     }
   | {
-      readonly __typename: 'MealPlanReminderNotificationData';
+      readonly kind: 'mealPlanReminder';
       readonly mealCount: number;
       readonly meals: readonly {
-        readonly __typename: 'NotificationPlannedMeal';
         readonly name: string;
       }[];
     }
   | {
-      readonly __typename: 'MonthlyReportNotificationData';
+      readonly kind: 'monthlyReport';
       readonly purchaseCount: number;
       readonly recipesCooked: number;
       readonly wastedItemCount: number;
     }
   | {
-      readonly __typename: 'PantryChangeNotificationData';
+      readonly kind: 'pantryChange';
       readonly actorNames: readonly string[];
       readonly itemCount: number;
       readonly items: readonly {
-        readonly __typename: 'NotificationPantryItem';
         readonly name: string;
       }[];
       readonly pantryName: string;
     }
   | {
-      readonly __typename: 'PantryWeeklyDigestNotificationData';
+      readonly kind: 'pantryWeeklyDigest';
       readonly itemsAdded: number;
       readonly itemsExpiringSoon: number;
       readonly itemsUsed: number;
       readonly itemsWasted: number;
     }
   | {
-      readonly __typename: 'RecipeRecommendationsNotificationData';
+      readonly kind: 'recipeRecommendations';
       readonly recipeCount: number;
       readonly recipes: readonly {
-        readonly __typename: 'NotificationRecommendedRecipe';
         readonly matchPercentage: number;
         readonly name: string;
         readonly recipeId: string;
       }[];
     }
   | {
-      readonly __typename: 'RunningLowNotificationData';
+      readonly kind: 'runningLow';
       readonly itemCount: number;
       readonly items: readonly {
-        readonly __typename: 'NotificationCatalogItem';
         readonly name: string;
       }[];
     }
   | {
-      readonly __typename: 'SharedListChangedNotificationData';
+      readonly kind: 'sharedListChanged';
       readonly actorNames: readonly string[];
       readonly listName: string;
     }
   | {
-      readonly __typename: 'TestNotificationData';
+      readonly kind: 'test';
       readonly requestedAt: string;
-    };
+    }
+  /** A payload the server added after this build, which it cannot read. */
+  | { readonly kind: 'unknown' };
 
-/** Every field optional, at every depth, except each member's `__typename`. */
+/** Every field optional, at every depth, except each member's `kind`. */
 type Shown<Value> = Value extends readonly (infer Item)[]
   ? readonly Shown<Item>[]
-  : Value extends { readonly __typename: string }
-  ? Pick<Value, '__typename'> & {
-      [Field in Exclude<keyof Value, '__typename'>]?: Shown<Value[Field]>;
+  : Value extends { readonly kind: string }
+  ? Pick<Value, 'kind'> & {
+      [Field in Exclude<keyof Value, 'kind'>]?: Shown<Value[Field]>;
     }
+  : Value extends object
+  ? { [Field in keyof Value]?: Shown<Value[Field]> }
   : Value;
 
 /**
@@ -269,7 +268,7 @@ export const reminderStackIds = ({
   readonly data?: NotificationCopyData | null;
   readonly pantryItemId?: string | null;
 }): string[] => {
-  if (data?.__typename === 'ExpiryDigestNotificationData') {
+  if (data?.kind === 'expiryDigest') {
     const ids = (data.items ?? []).flatMap(item => item.pantryItemId ?? []);
     return [...new Set(ids)];
   }
@@ -321,6 +320,4 @@ export const notificationAction = (
 
 /** The details an authored notification's author attached; null for none. */
 export const authoredDetails = (data: NotificationData): string | null =>
-  data.__typename === 'AuthoredNotificationData' && data.details
-    ? data.details
-    : null;
+  data.kind === 'authored' && data.details ? data.details : null;

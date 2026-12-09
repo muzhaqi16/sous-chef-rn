@@ -24,7 +24,7 @@ const reminder = (overrides: Partial<Notification>): Notification => ({
   category: 'PANTRY',
   priority: 'NORMAL',
   data: {
-    __typename: 'ExpiryReminderNotificationData',
+    kind: 'expiryReminder',
     itemName: 'Milk',
     daysUntilExpiry: 2,
     expiresOn: '2026-11-16',
@@ -46,17 +46,15 @@ const reminder = (overrides: Partial<Notification>): Notification => ({
 
 const chickenAndBeef = reminder({
   data: {
-    __typename: 'ExpiryDigestNotificationData',
+    kind: 'expiryDigest',
     itemCount: 2,
     items: [
       {
-        __typename: 'NotificationPantryItem',
         name: 'Chicken Breast',
         pantryItemId: 'chicken',
         expiryKind: null,
       },
       {
-        __typename: 'NotificationPantryItem',
         name: 'Ground Beef',
         pantryItemId: 'beef',
         expiryKind: null,

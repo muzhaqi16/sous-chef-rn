@@ -34,7 +34,7 @@ const makeNotification = (overrides?: Partial<Notification>): Notification => ({
   title: SERVER_TITLE,
   message: SERVER_MESSAGE,
   data: {
-    __typename: 'HomeInvitationNotificationData',
+    kind: 'homeInvitation',
     homeName: 'The Smiths',
     inviterName: 'Alice',
     inviteId: 'invite-1',

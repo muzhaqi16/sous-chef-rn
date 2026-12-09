@@ -10,7 +10,7 @@ import {
 } from '../notificationData';
 
 const reminder = {
-  __typename: 'ExpiryReminderNotificationData',
+  kind: 'expiryReminder',
   itemName: 'Milk',
   daysUntilExpiry: 1,
   expiresOn: '2026-01-06',
@@ -70,11 +70,11 @@ describe('notification data', () => {
         id: 'note',
         type: 'ACCOUNT_WARNING',
         authored: { title: 'Heads up', message: 'Maintenance tonight' },
-        data: { __typename: 'AuthoredNotificationData', details: 'Back by 2' },
+        data: { kind: 'authored', details: 'Back by 2' },
       }),
       aNotification({
         id: 'test',
-        data: { __typename: 'TestNotificationData', requestedAt: 'now' },
+        data: { kind: 'test', requestedAt: 'now' },
       }),
     );
 
