@@ -413,8 +413,10 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 
 - **`Screen` never applies the top inset** — the navigator does. A bare
   `<SafeAreaView>` (no `edges`) insets all four sides.
-- **A screen registered with `headerShown: true` takes the platform's bar**:
-  `Screen` hands its `standard` header to it (`NativeHeader`) and draws none.
+- **A screen's header is the platform's bar**: every native stack spreads
+  `stackScreenOptions`, which hides it, and a scaffold that draws a `standard`
+  header turns it on for its route (`ScreenHeader` → `NativeHeader`), so no
+  route sets `headerShown`. Over a photo it lies clear (`overlay`).
 - **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
   handle slot; `view` and `form` scroll their content, a form sized to it.
   A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).

@@ -5,28 +5,8 @@ import { Text } from '#components/atoms/Text';
 import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 
 describe('CollapsingHeroDetail', () => {
-  it("reads the item's name once: the bar's copy of the title is hidden", () => {
-    render(
-      <CollapsingHeroDetail
-        title="Sim Cola"
-        onBack={jest.fn()}
-        actions={[]}
-        renderHero={() => null}
-      >
-        <Text>Sim Cola</Text>
-      </CollapsingHeroDetail>,
-    );
-
-    expect(
-      screen.getAllByText('Sim Cola', { includeHiddenElements: true }),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText('Sim Cola', { includeHiddenElements: false }),
-    ).toHaveLength(1);
-  });
-
   // It skips the navigator's inset layout so its hero can reach the edge; the
-  // content and the bar's buttons still keep clear of a landscape cutout.
+  // content still keeps clear of a landscape cutout.
   describe('in landscape with a cutout at the left', () => {
     const CUTOUT = 48;
     const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -51,7 +31,7 @@ describe('CollapsingHeroDetail', () => {
       return {};
     };
 
-    it('insets the content and the bar, not the hero', () => {
+    it('insets the content, not the hero', () => {
       jest
         .mocked(useSafeAreaInsets)
         .mockReturnValue({ ...NO_INSETS, left: CUTOUT });
@@ -71,9 +51,6 @@ describe('CollapsingHeroDetail', () => {
       expect(Number(content.paddingLeft) - Number(content.paddingRight)).toBe(
         CUTOUT,
       );
-      expect(
-        styleAbove(screen.getByLabelText('Go Back'), 'left'),
-      ).toMatchObject({ left: CUTOUT, right: 0 });
       expect(styleAbove(screen.getByText('Hero'), 'paddingLeft')).toEqual({});
     });
   });

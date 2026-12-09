@@ -14,6 +14,18 @@ import {
 } from './waitFor';
 import { kitTestIDs } from '../../src/components/testIDs';
 
+// UIKit's identifier for a navigation bar's back button.
+const PLATFORM_BACK_BUTTON = 'BackButton';
+
+/** Goes back as a person would: the bar's back on iOS, the system's on Android. */
+export async function tapBarBack() {
+  if (device.getPlatform() === 'ios') {
+    await tapByID(PLATFORM_BACK_BUTTON);
+  } else {
+    await device.pressBack();
+  }
+}
+
 export async function tapByID(
   testID: string,
   timeout: number = TIMEOUTS.DEFAULT,

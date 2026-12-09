@@ -3,7 +3,7 @@ import { asTestUser, payloadOf } from './api';
 import { retry } from './waitFor';
 import { homeTestIDs } from '../../src/features/home/testIDs';
 import { todayTestIDs } from '../../src/features/today/testIDs';
-import { kitTestIDs } from '../../src/components/testIDs';
+import { tapBarBack } from './actions';
 
 const ERROR = '... on Error { code message }';
 
@@ -440,7 +440,7 @@ export async function selectHome(homeId: string, timeout = 15000) {
       throw new Error(`The default home is ${me.defaultHomeId}, not ${homeId}`);
     }
   }, 10);
-  await element(by.id(kitTestIDs.headerBackButton)).tap();
+  await tapBarBack();
   await waitFor(element(by.id(todayTestIDs.householdTitle)))
     .toBeVisible()
     .withTimeout(timeout);

@@ -18,6 +18,7 @@ const mockReplace = jest.fn((name: string, params: unknown) => ({
   payload: { name, params },
 }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: jest.fn(() => ({
     dispatch: mockDispatch,
     goBack: mockGoBack,

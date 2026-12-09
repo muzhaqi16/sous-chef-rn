@@ -111,7 +111,7 @@ describe('a scanned code', () => {
     expect(formIsOpen()).toBe(true);
     const user = userEvent.setup();
 
-    await user.press(screen.getByLabelText(t('labels.close')));
+    await user.press(screen.getByTestId(catalogTestIDs.addItemFormClose));
     expect(formIsOpen()).toBe(false);
     expect(screen.getByText(t('barcode.itemNotFound'))).toBeTruthy();
     await user.press(screen.getByText(t('labels.addItem')));

@@ -193,7 +193,7 @@ export const SearchResultsScreen: React.FC<
     <Screen
       header={{
         title: t('searchResults.title'),
-        back: handleBackPress,
+        close: handleBackPress,
         actions: [
           {
             icon: 'qr-code-outline',

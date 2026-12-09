@@ -3,16 +3,14 @@ import {
   createNativeStackNavigator,
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
+import { stackScreenOptions } from '#navigation/stackScreenOptions';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 
 // Single-screen stack — see PantryStack for why detail screens live at the
 // root instead (features/shoppingList/screens/registration.ts).
 export const ShoppingListStack = createNativeStackNavigator({
-  screenOptions: ({ theme }) => ({
-    headerShown: false,
-    contentStyle: { backgroundColor: theme.colors.background },
-  }),
+  screenOptions: ({ theme }) => stackScreenOptions(theme),
   screenLayout: topInsetScreenLayout,
   screens: {
     ShoppingListMain: createNativeStackScreen({

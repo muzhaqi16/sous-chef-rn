@@ -6,6 +6,7 @@
 export const catalogTestIDs = {
   addItemFormSubtitle: 'add-item-form-subtitle',
   addItemFormSubmit: 'add-item-form-submit',
+  addItemFormClose: 'add-item-form-close',
   barcodeInfoFormat: 'barcode-info-format',
   /** The review path's required note, `fields.tsx`'s `editReason`. */
   addItemFormEditNoteInput: 'add-item-form-edit-note-input',

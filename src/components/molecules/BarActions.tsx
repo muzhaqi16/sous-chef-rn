@@ -13,6 +13,7 @@ import {
 import { hitSlop, sizes } from '#theme/foundations/sizes';
 import type { Theme } from '#theme/themes';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
+import { commonStyles } from '#styles/commonStyles';
 
 type MeasureHandler = NonNullable<HeaderAction['onMeasure']>;
 
@@ -59,6 +60,8 @@ interface BarActionsProps {
    * way the outermost glyph lands on the page gutter.
    */
   placement?: Placement;
+  /** Each icon on its own chip, for a bar over a photo with no glass. */
+  chips?: boolean;
   onLayout?: (event: LayoutChangeEvent) => void;
 }
 
@@ -77,7 +80,8 @@ const MeasuredAction: React.FC<{
 const BarActionButton: React.FC<{
   action: BarAction;
   placement: Placement;
-}> = ({ action, placement }) => {
+  chips: boolean;
+}> = ({ action, placement, chips }) => {
   const isText = 'label' in action;
 
   const content = isText ? (
@@ -95,7 +99,7 @@ const BarActionButton: React.FC<{
       {action.label}
     </Text>
   ) : (
-    <View>
+    <View style={chips ? commonStyles.photoChip : undefined}>
       <HeaderActionIcon action={action} />
       <CountBadge count={action.badge} />
       <StatusMark icon={action.mark} />
@@ -127,6 +131,7 @@ export const BarActions: React.FC<BarActionsProps> = ({
   actions = [],
   leading,
   placement = 'bar',
+  chips = false,
   onLayout,
 }) => {
   // An empty group pulled out would hand its pull to the title beside it.
@@ -135,7 +140,12 @@ export const BarActions: React.FC<BarActionsProps> = ({
     <View style={styles.group(pulled)} onLayout={onLayout}>
       {leading}
       {actions.map((action, index) => (
-        <BarActionButton key={index} action={action} placement={placement} />
+        <BarActionButton
+          key={index}
+          action={action}
+          placement={placement}
+          chips={chips}
+        />
       ))}
     </View>
   );

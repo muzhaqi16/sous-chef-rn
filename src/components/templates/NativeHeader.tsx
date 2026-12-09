@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from 'react';
+import { Platform } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Pressable } from '#components/atoms/themedComponents';
@@ -12,6 +13,22 @@ import { kitTestIDs } from '#components/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOfflineStatus } from '#hooks/ui/useOfflineStatus';
 import type { ScreenHeaderConfig } from './Screen';
+
+// iOS 26 sets each bar button on glass; earlier iOS and Android draw none, so
+// over a photo the buttons carry the kit's chip.
+const SYSTEM_GLASS =
+  Platform.OS === 'ios' && parseInt(String(Platform.Version)) >= 26;
+
+// The platform's own glyph, for a back the bar draws itself.
+const BACK_ICON = Platform.OS === 'ios' ? 'chevron-back' : 'arrow-back';
+
+/** A bar laid over the top of the screen, as over a photo. */
+export interface HeaderOverlay {
+  /** Drawn in place of the title. */
+  title: () => React.ReactNode;
+  /** Drawn behind the bar, which is otherwise clear. */
+  background: () => React.ReactNode;
+}
 
 const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
   title,
@@ -31,22 +48,31 @@ const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
 );
 
 /**
- * A standard header handed to the platform's bar, on a route whose navigator
- * shows one; it draws nothing itself. The platform's back button pops the
- * screen; `back` runs only where there is nothing to pop to, a deep link
- * opened alone, which the platform gives none.
+ * A standard header handed to the platform's bar, which shows for its route
+ * while this is mounted; it draws nothing itself. The platform's back button
+ * pops the screen; `back` runs only where there is nothing to pop to, a deep
+ * link opened alone, which the platform gives none.
  */
-export const NativeHeader: React.FC<{ header: ScreenHeaderConfig }> = ({
-  header,
-}) => {
+export const NativeHeader: React.FC<{
+  header: ScreenHeaderConfig;
+  overlay?: HeaderOverlay;
+}> = ({ header, overlay }) => {
   const { setHeaderOptions, navigation } = useAppNavigation();
   const { t } = useTranslation();
   const { offline } = useOfflineStatus();
   const actions = useHeaderOverflow(header.actions ?? []);
   const { close, back, switchable } = header;
   const title = header.title ?? '';
+  const chips = !!overlay && !SYSTEM_GLASS;
 
   useLayoutEffect(() => {
+    setHeaderOptions({ headerShown: true });
+    return () => setHeaderOptions({ headerShown: false });
+  }, [setHeaderOptions]);
+
+  useLayoutEffect(() => {
+    const canPop = navigation.canGoBack();
+    const goBack = canPop ? () => navigation.goBack() : back;
     const leading: BarAction | undefined = close
       ? {
           icon: 'close',
@@ -54,36 +80,52 @@ export const NativeHeader: React.FC<{ header: ScreenHeaderConfig }> = ({
           onPress: close,
           testID: kitTestIDs.headerCloseButton,
         }
-      : back && !navigation.canGoBack()
+      : goBack && (chips || !canPop)
       ? {
-          icon: 'chevron-back',
+          icon: BACK_ICON,
           accessibilityLabel: t('labels.goBack'),
-          onPress: back,
+          onPress: goBack,
           testID: kitTestIDs.headerBackButton,
         }
       : undefined;
     setHeaderOptions({
       title,
-      headerTitle: switchable
-        ? () => <SwitchableTitle title={title} switchable={switchable} />
-        : undefined,
+      headerTitle:
+        overlay?.title ??
+        (switchable
+          ? () => <SwitchableTitle title={title} switchable={switchable} />
+          : undefined),
       // An empty custom view would still draw iOS's glass capsule.
       headerRight:
         offline || actions.length > 0
           ? () => (
-              <BarActions leading={<OfflineStatusPill />} actions={actions} />
+              <BarActions
+                leading={<OfflineStatusPill />}
+                actions={actions}
+                chips={chips}
+              />
             )
           : undefined,
-      headerBackVisible: !close,
+      headerBackVisible: !leading,
       headerLeft: leading
-        ? () => <BarActions actions={[leading]} />
+        ? () => <BarActions actions={[leading]} chips={chips} />
         : undefined,
+      headerTransparent: !!overlay,
+      headerBackground: overlay?.background,
+      // The overlay fills the bar itself, so neither the stack's fill nor
+      // iOS's edge blur covers what it lies over.
+      ...(overlay && {
+        headerStyle: { backgroundColor: 'transparent' },
+        scrollEdgeEffects: { top: 'hidden' },
+      }),
     });
   }, [
     setHeaderOptions,
     navigation,
     title,
     switchable,
+    overlay,
+    chips,
     offline,
     actions,
     close,

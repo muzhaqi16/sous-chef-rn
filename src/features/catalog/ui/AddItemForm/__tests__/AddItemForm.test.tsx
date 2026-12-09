@@ -20,6 +20,7 @@ import type {
   AddItemSubmitPayload,
 } from '#features/catalog/types';
 import AddItemForm from '../AddItemForm';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { InFormSheet } from '#/test-utils/inFormSheet';
 
 jest.mock('#utils/deviceLocale', () => ({
@@ -235,7 +236,9 @@ describe('the form', () => {
   it('closes from its bar when nothing was typed', async () => {
     openForm();
 
-    await userEvent.setup().press(screen.getByTestId('header-close-button'));
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(catalogTestIDs.addItemFormClose));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });

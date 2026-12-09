@@ -8,18 +8,15 @@ import {
 import type { ScrollHandlerProcessed } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HeaderShownContext } from '@react-navigation/elements';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   PlainScrollRefreshControl,
   ThemedKeyboardAwareScrollView,
 } from '#components/atoms/themedComponents';
-import { Header } from '#components/organisms/Header';
 import {
   TabScreenHeader,
   type TitleSwitch,
 } from '#components/molecules/TabScreenHeader';
-import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
@@ -30,7 +27,7 @@ import {
   KEYBOARD_PERSIST_TAPS,
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
-import { NativeHeader } from './NativeHeader';
+import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
   'never';
@@ -155,28 +152,9 @@ export const Screen: React.FC<ScreenProps> = props => {
     leadIn: leadIn ?? variant !== 'none',
   });
 
-  // Under a navigator that shows the platform's bar, the header goes there.
-  const platformBar = React.use(HeaderShownContext);
   const chrome =
-    variant === 'standard' && header && platformBar ? (
-      <NativeHeader header={header} />
-    ) : variant === 'standard' ? (
-      <Header
-        title={header?.title ?? ''}
-        onBack={header?.back}
-        onClose={header?.close}
-        rightActions={header?.actions}
-        onTitlePress={header?.switchable?.onPress}
-        titleAccessory={
-          header?.switchable ? (
-            <ExpandChevron
-              expanded={header.switchable.open ?? false}
-              tone="textPrimary"
-            />
-          ) : undefined
-        }
-        centerTitle
-      />
+    variant === 'standard' && header ? (
+      <ScreenHeader header={header} />
     ) : variant === 'tab' ? (
       <TabScreenHeader
         title={header?.title ?? ''}

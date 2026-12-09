@@ -419,6 +419,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
         <SheetHeader
           title={t(modeConfig.title)}
           onClose={onClose}
+          leadingTestID={catalogTestIDs.addItemFormClose}
           confirm={{
             onPress: () => {
               void handleSubmit(handleFormSubmit, handleInvalid)();

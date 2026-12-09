@@ -39,6 +39,17 @@ export const commonStyles = StyleSheet.create(theme => ({
   // A bar's first and last GLYPH sit on the page gutter, the touch target's
   // slack subtracted. Computed, as the gutter scales with density and the
   // touch target does not.
+  // A bar button's own round surface, so it reads over a photo where the
+  // platform sets no glass behind it.
+  photoChip: {
+    width: theme.sizes.touchTarget.md,
+    height: theme.sizes.touchTarget.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radii.full,
+    backgroundColor: theme.colors.background,
+    ...theme.shadows.sm,
+  },
   barInset: {
     paddingHorizontal:
       theme.layout.pageGutter -
