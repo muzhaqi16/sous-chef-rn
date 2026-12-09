@@ -4417,7 +4417,7 @@ input DeviceDetailsInput {
   """
   availableLocationProviders: JSON
   """
-  Browser, OS and user agent; Device returns browserName, osName and osVersion. browserVersion is not kept
+  Browser, OS and user agent; Device returns browserName, osName and osVersion
   """
   browserOs: BrowserOsDetailsInput
   """Form factor and screen traits, and whether it is an emulator"""
@@ -21602,8 +21602,9 @@ type UserSettings {
 """
 A store, or a whole chain, a household (or a lone user) shops at: one its
 purchases, receipts or lists name, or one a member added; less those a
-member removed. A removed store returns when a newer receipt is checked in
-from it, or a member adds it again.
+member removed. A removed store returns when a receipt from it dated on or
+after the removal's day is checked in, or a member adds or pins it again,
+which reads as their add.
 """
 type UsualStore {
   """How it came to be one: the first source that holds"""
