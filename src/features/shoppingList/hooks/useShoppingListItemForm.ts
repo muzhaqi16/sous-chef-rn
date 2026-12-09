@@ -19,11 +19,8 @@ import {
   parseDecimalInput,
 } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import {
-  formatQuantityForInput,
-  parseStoredQuantityText,
-  unitLabel,
-} from '#utils/formatQuantity';
+import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
+import { parseStoredQuantityText } from '#domain/quantityText';
 import { refByIdOrName } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
 import {

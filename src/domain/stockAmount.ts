@@ -1,5 +1,5 @@
 import type { UnitType } from '#domain/measure';
-import { parseStoredQuantityText } from '#utils/formatQuantity';
+import { parseStoredQuantityText } from '#domain/quantityText';
 
 /** One package's net content: 500 g. */
 export interface PackageSize {

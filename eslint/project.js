@@ -733,6 +733,7 @@ const overrides = [
     files: [
       'src/utils/formatQuantity.ts',
       'src/utils/fractionUtils.ts',
+      'src/domain/quantityText.ts',
       'src/utils/dateUtils.ts',
       'src/utils/formatters/date.ts',
     ],

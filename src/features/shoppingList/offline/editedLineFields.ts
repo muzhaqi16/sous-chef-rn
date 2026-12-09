@@ -6,7 +6,7 @@ import type {
   LineEdit,
   ShownLabels,
 } from '#entities/shoppingList/domain/lineAdd';
-import { parseStoredQuantityText } from '#utils/formatQuantity';
+import { parseStoredQuantityText } from '#domain/quantityText';
 
 type LocalItemFields = Partial<
   Pick<
