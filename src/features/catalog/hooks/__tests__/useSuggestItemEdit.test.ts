@@ -16,6 +16,8 @@ import {
   useSuggestItemEdit,
   type ItemEditResult,
 } from '#features/catalog/hooks/useSuggestItemEdit';
+import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
+import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { EditableItemSnapshot } from '#domain/items/suggestItemChanges';
 import type {
@@ -39,7 +41,8 @@ const snapshot = (
   overrides: Partial<EditableItemSnapshot> = {},
 ): EditableItemSnapshot => ({
   id: 'item-1',
-  version: 1,
+  // No read saw it, so no direct edit is sent from it.
+  seen: { kind: 'Seen' },
   // The default target: a public catalog item this user may propose edits to
   // but not write through — the suggestion path.
   canEdit: false,
@@ -103,6 +106,40 @@ const writing = (
       item: { id: 'item-1', name: 'Skim Milk', ...rights },
     },
   });
+
+/** The person's own private item as its edit form reads it from `server`, at version 1. */
+async function ownItemRead(server: EdgeServer): Promise<EditableItemSnapshot> {
+  server.answers(GetItemForEditDocument, {
+    item: {
+      id: 'item-1',
+      version: 1,
+      name: 'Whole Milk',
+      description: null,
+      type: 'FOOD' as const,
+      storageState: 'AMBIENT' as const,
+      tags: [],
+      primaryUpc: null,
+      shelfLifeDays: null,
+      shelfLifeOpenedDays: null,
+      netWeight: null,
+      netWeightKind: null,
+      baseDimension: null,
+      imageUrl: null,
+      canEdit: true,
+      canSuggest: false,
+      displayUnit: null,
+      brands: [],
+    },
+  });
+  const { result } = renderHookOnDevice(() => useItemForEdit('item-1'), {
+    link: server.link,
+  });
+  await server.answered(GetItemForEditDocument);
+  await act(async () => undefined);
+  const read = result.current.snapshot;
+  if (!read) throw new Error('the item was not read');
+  return read;
+}
 
 const editorOver = (server: EdgeServer) =>
   renderHookOnDevice(() => useSuggestItemEdit(), { link: server.link }).result;
@@ -369,10 +406,12 @@ describe('useSuggestItemEdit', () => {
   });
 
   it('still tells the user when a direct write fails outright', async () => {
-    const outcome = await submit(
-      new EdgeServer().fails(UpdateItemDocument, new Error('network down')),
-      snapshot({ canEdit: true, canSuggest: false }),
+    const server = new EdgeServer().fails(
+      UpdateItemDocument,
+      new Error('network down'),
     );
+
+    const outcome = await submit(server, await ownItemRead(server));
 
     expect(outcome).toEqual({ status: 'failed' });
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -403,10 +442,7 @@ describe('useSuggestItemEdit', () => {
     it('writes the user’s own private item straight through', async () => {
       const server = writing({ canEdit: true, canSuggest: false });
 
-      const outcome = await submit(
-        server,
-        snapshot({ canEdit: true, canSuggest: false }),
-      );
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toEqual({ status: 'updated' });
       // With the version the form opened on, so an edit made since is refused.
@@ -415,17 +451,28 @@ describe('useSuggestItemEdit', () => {
       ]);
     });
 
-    it('hands a write refused as changed elsewhere back to the form, unalerted', async () => {
+    it('sends no direct edit that no read of the item saw', async () => {
+      const server = writing({ canEdit: true, canSuggest: false });
+
       const outcome = await submit(
-        new EdgeServer().answers(UpdateItemDocument, {
-          updateItem: {
-            __typename: 'ConflictError',
-            code: ErrorCode.VersionConflict,
-            message: 'stale',
-          },
-        }),
+        server,
         snapshot({ canEdit: true, canSuggest: false }),
       );
+
+      expect(outcome).toEqual({ status: 'failed' });
+      expect(server.requestsFor(UpdateItemDocument)).toEqual([]);
+    });
+
+    it('hands a write refused as changed elsewhere back to the form, unalerted', async () => {
+      const server = new EdgeServer().answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'stale',
+        },
+      });
+
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toMatchObject({
         status: 'conflict',
@@ -466,10 +513,7 @@ describe('useSuggestItemEdit', () => {
         },
       });
 
-      const outcome = await submit(
-        server,
-        snapshot({ canEdit: true, canSuggest: false }),
-      );
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toEqual({ status: 'readOnly' });
       expect(server.requestsFor(UpdateItemDocument)).toHaveLength(1);

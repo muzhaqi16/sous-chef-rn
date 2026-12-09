@@ -10,7 +10,7 @@ const snapshot = (
   overrides: Partial<EditableItemSnapshot> = {},
 ): EditableItemSnapshot => ({
   id: 'item-1',
-  version: 1,
+  seen: { kind: 'Seen' },
   canEdit: false,
   canSuggest: true,
   name: 'Whole Milk',

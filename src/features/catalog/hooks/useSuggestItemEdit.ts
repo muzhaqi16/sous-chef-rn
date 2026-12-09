@@ -12,6 +12,7 @@ import {
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import {
   ErrorCode,
   type ItemClassificationInput,
@@ -26,6 +27,7 @@ import {
 } from '#domain/items/suggestItemChanges';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
+import { itemUpdateInput } from '#features/catalog/offline/itemEditData';
 import { errorService } from '#services/errorService';
 import { presentFailure } from '#utils/errors/presentFailure';
 
@@ -159,17 +161,12 @@ export function useSuggestItemEdit() {
     // own predicates, not visibility; an admin on a public item has both and
     // suggests like anyone else.
     if (writesItemDirectly(original)) {
+      const input = itemUpdateInput(original, changesInput(changes));
       const settled = await settleMutation(
         () =>
-          updateItem({
-            variables: {
-              input: {
-                id: original.id,
-                version: original.version,
-                ...changesInput(changes),
-              },
-            },
-          }),
+          input
+            ? updateItem({ variables: { input } })
+            : Promise.reject(new UnreadVersionError('Item')),
         { document: UpdateItemDocument, ...failureCopy, present: 'none' },
       );
       // Forbidden means the cached canEdit was stale (the item was published,

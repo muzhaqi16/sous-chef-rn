@@ -1,4 +1,5 @@
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { Seen } from '#domain/seen';
 import type {
   AddItemFormData,
   AddItemFormInitialData,
@@ -14,8 +15,8 @@ import type {
  */
 export interface EditableItemSnapshot {
   id: string;
-  /** The version a direct edit sends back; `updateItem` refuses a stale one. */
-  version: number;
+  /** The item as this read saw it: a direct edit is sent at it, and refused once it changed. */
+  seen: Seen;
   /**
    * May this user write to the item directly with `updateItem`? Viewer-scoped.
    * `false` does NOT mean "suggest instead" — the two flags are independent, and

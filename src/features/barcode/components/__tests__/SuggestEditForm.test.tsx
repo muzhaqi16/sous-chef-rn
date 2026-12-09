@@ -1,6 +1,13 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  appForegrounded,
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
@@ -10,6 +17,8 @@ import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
+import { UpdateItemDocument } from '#features/catalog/hooks/useSuggestItemEdit.generated';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { SuggestEditForm } from '../SuggestEditForm';
 
 interface Rights {
@@ -18,9 +27,13 @@ interface Rights {
 }
 
 /** A 1 kg item; by default a public one the person may suggest edits to. */
-const milk = ({ canEdit = false, canSuggest = true }: Rights = {}) => ({
+const milk = (
+  { canEdit = false, canSuggest = true }: Rights = {},
+  version = 1,
+) => ({
   item: {
     id: 'item-1',
+    version,
     name: 'Whole Milk',
     description: null,
     type: 'FOOD' as const,
@@ -133,5 +146,73 @@ describe('editing a scanned item', () => {
     await openEdit(answering(rights), SCANNED_PACK);
 
     expect(opensOnSize(weight)).toBe(true);
+  });
+});
+
+describe("editing the person's own item", () => {
+  const OWN: Rights = { canEdit: true, canSuggest: false };
+
+  /**
+   * Opens the edit on version 3, reads version 4 as the app comes back to the
+   * foreground with the sheet open, and saves a new name.
+   */
+  const renamedAfterAChange = async (server: EdgeServer) => {
+    const onClose = jest.fn();
+    renderOnDevice(
+      <FieldRendererProvider renderers={catalogFieldRenderers}>
+        <InFormSheet>
+          <SuggestEditForm itemId="item-1" onClose={onClose} />
+        </InFormSheet>
+      </FieldRendererProvider>,
+      { seed: [anAccount({ id: 'user-1' })], link: server.link, resync: true },
+    );
+    await server.answered(GetItemForEditDocument);
+    server.answers(GetItemForEditDocument, milk(OWN, 4));
+    await appForegrounded();
+    await server.answered(GetItemForEditDocument, 2);
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText(t('addItemForm.fields.name.placeholder')),
+      'Skim Milk',
+    );
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(catalogTestIDs.addItemFormSubmit));
+    await server.answered(UpdateItemDocument);
+    return onClose;
+  };
+
+  it('is sent at the version the form opened on', async () => {
+    const server = new EdgeServer()
+      .answers(GetItemForEditDocument, milk(OWN, 3))
+      .answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'UpdateItemPayload',
+          item: { id: 'item-1', name: 'Skim Milk', version: 5 },
+        },
+      });
+
+    await renamedAfterAChange(server);
+
+    expect(server.requestsFor(UpdateItemDocument)).toEqual([
+      { input: { id: 'item-1', version: 3, name: 'Skim Milk' } },
+    ]);
+  });
+
+  it('keeps the edit open when the item changed since it opened', async () => {
+    const server = new EdgeServer()
+      .answers(GetItemForEditDocument, milk(OWN, 3))
+      .answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'stale',
+        },
+      });
+
+    const onClose = await renamedAfterAChange(server);
+
+    expect(screen.getByDisplayValue('Skim Milk')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
