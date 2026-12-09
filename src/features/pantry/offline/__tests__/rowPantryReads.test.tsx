@@ -180,7 +180,6 @@ it('lists the stacks newest added first, with the counts derived by the API’s 
   });
 
   expect(names(result)).toEqual(['Whole milk', 'Yogurt', 'Rice']);
-  expect(result.current.state.totalCount).toBe(3);
   expect(result.current.state.stats).toMatchObject({
     totalItems: 3,
     expiringCount: 1,

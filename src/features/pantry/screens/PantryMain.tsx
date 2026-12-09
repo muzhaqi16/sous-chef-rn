@@ -471,7 +471,6 @@ function PantryMainContent({
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
-        totalCount={screen.totalCount}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}

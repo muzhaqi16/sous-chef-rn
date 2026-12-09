@@ -52,7 +52,6 @@ export function usePantryScreen() {
     state: {
       items: rawPantryItems,
       pantryStorageLocations,
-      totalCount,
       loading,
       hasResult,
       skipped,
@@ -212,7 +211,6 @@ export function usePantryScreen() {
 
     // Pantry data
     pantryItems,
-    totalCount,
     itemsFailure,
 
     // Loading states

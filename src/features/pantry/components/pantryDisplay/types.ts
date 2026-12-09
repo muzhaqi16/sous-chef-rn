@@ -52,7 +52,6 @@ export interface PantryContentProps {
 
   onRefresh?: () => void;
 
-  totalCount?: number;
   onAddItem?: () => void;
 
   noHomeSelected?: boolean;

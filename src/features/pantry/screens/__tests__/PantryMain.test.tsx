@@ -257,6 +257,26 @@ describe('the list', () => {
     expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({ itemId: 'i1' });
   });
 
+  // A home switch closes the choice until the server confirms it, the
+  // pantry's items going with it: the pantry waits, it is not empty.
+  it('is not called empty while a switch to another home settles', async () => {
+    renderPantryTab();
+    expect(screen.getByText('Rice')).toBeTruthy();
+
+    act(() => {
+      useStore.setState({
+        isHomeSelectionReady: false,
+        selectedHomeId: 'h2',
+        selectedPantryId: 'p2',
+      });
+    });
+
+    expect(screen.queryByText('Rice')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(pantryTestIDs.emptyState),
+    ).not.toBeOnTheScreen();
+  });
+
   it('offers the swipe actions only a member who may take them', async () => {
     renderPantryTab();
     expect(rowActions('Rice')).toEqual(

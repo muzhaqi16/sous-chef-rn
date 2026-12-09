@@ -22,7 +22,6 @@ export function usePantryManagement(
       pantryItems,
       pantryStorageLocations,
       stats,
-      totalCount,
       loading,
       hasResult,
       skipped,
@@ -44,7 +43,6 @@ export function usePantryManagement(
     state: {
       items: pantryItems,
       pantryStorageLocations,
-      totalCount,
       loading,
       hasResult,
       skipped,

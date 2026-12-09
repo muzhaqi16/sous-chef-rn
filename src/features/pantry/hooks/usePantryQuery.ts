@@ -82,7 +82,6 @@ export function usePantryQuery(
       pantryItems,
       pantryStorageLocations: data?.storageLocations ?? [],
       stats: data?.stats ?? null,
-      totalCount,
       loading,
       hasResult: data !== undefined,
       // No pantry to ask about yet, so a screen cannot mistake "not asked" for "failed".

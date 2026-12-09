@@ -48,7 +48,6 @@ describe('usePantryQuery', () => {
       'Milk',
       'Oats',
     ]);
-    expect(result.current.read.state.totalCount).toBe(2);
     expect(result.current.read.state.loading).toBe(false);
     expect(result.current.settled).toBe(true);
   });

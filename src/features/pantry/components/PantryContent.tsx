@@ -48,10 +48,6 @@ import type {
   PantryContentRef,
 } from './pantryDisplay/types';
 
-// Survives unmount/remount (stack navigation) so a return visit skips the
-// skeletons; resets on app restart.
-let hasEverShownContent = false;
-
 export const PantryContent = React.forwardRef<
   PantryContentRef,
   PantryContentProps
@@ -75,7 +71,6 @@ export const PantryContent = React.forwardRef<
       onItemConsume,
       onItemWaste,
       onItemRestock,
-      totalCount,
       onAddItem,
       onRefresh,
       refreshing = false,
@@ -107,32 +102,6 @@ export const PantryContent = React.forwardRef<
         });
       },
     }));
-
-    const hasShownContent =
-      hasEverShownContent || (!loading && items.length > 0);
-
-    useEffect(() => {
-      if (hasShownContent) {
-        hasEverShownContent = true;
-      }
-    }, [hasShownContent]);
-
-    // Stats-backed: `pantry.stats` survives when `itemsConnection` reads empty
-    // (dangling edge refs, offline cold start), where its `totalCount` is 0 —
-    // so the connection's own count can't be the wait signal.
-    const expectedCount = locationCounts[locationFilter] ?? totalCount ?? 0;
-
-    // Expected but not arrived. Only while `loading`: a settled list is
-    // authoritative, so stale stats cannot hold an emptied tab off its empty
-    // state. Search and no-home/no-pantry show their own.
-    const awaitingItems =
-      loading &&
-      items.length === 0 &&
-      expectedCount > 0 &&
-      !searchQuery &&
-      !noHomeSelected &&
-      !noHomes &&
-      !noPantries;
 
     const {
       sortOption,
@@ -177,8 +146,11 @@ export const PantryContent = React.forwardRef<
 
     // Gated on the UN-SMOOTHED loading signal: items reach FlashList the moment
     // they exist, and the anti-flash minimum lives on the overlay instead, so a
-    // fast load is never delayed by presentation smoothing.
-    const initialSkeletons = awaitingItems || (!hasShownContent && loading);
+    // fast load is never delayed by presentation smoothing. On every mount a
+    // pantry still coming is covered, never empty; a search and no home or
+    // pantry show their own.
+    const initialSkeletons =
+      loading && !searchQuery && !noHomeSelected && !noHomes && !noPantries;
     // Until a server search answers, an empty list is not "no results".
     const showSkeletons = initialSkeletons;
 
