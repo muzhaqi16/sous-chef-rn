@@ -39,7 +39,10 @@ export interface HomeSeed {
   pantries?: readonly string[];
   /** The pantry marked its default; null marks none. */
   defaultPantry?: string | null;
-  /** Whether the feed has read the pantries the person reaches; it has unless stated. */
+  /**
+   * Whether the feed has read the pantries the person reaches; it has unless
+   * stated. Unread, none of them is held.
+   */
   pantriesRead?: boolean;
   /**
    * Whether the feed has read the home's own scope, its stores and usual stores

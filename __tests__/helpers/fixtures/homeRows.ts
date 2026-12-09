@@ -144,7 +144,8 @@ const dietaryNeedsOf = (
 
 /**
  * The feed has read every home the viewer reaches, `homes`, in full, and the
- * pantries they reach unless `pantriesRead` is false.
+ * pantries they reach unless `pantriesRead` is false. The feed sends a pantry
+ * only with its own scope, so an unread one is not held at all.
  */
 export function holdHomes(
   homes: readonly HeldHome[],
@@ -202,7 +203,7 @@ export function holdHomes(
             },
           },
           ...members.map(member => memberRow(id, member)),
-          ...pantries.map((pantryId, index) => ({
+          ...(pantriesRead ? pantries : []).map((pantryId, index) => ({
             table: 'pantry',
             row: {
               ...PANTRY_DEFAULTS.fields,
