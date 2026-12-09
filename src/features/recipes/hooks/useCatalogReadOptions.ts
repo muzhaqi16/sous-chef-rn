@@ -29,12 +29,9 @@ interface CatalogRead<TData> {
 }
 
 /**
- * The options a catalog read runs with. It declines resync, and its first fetch
- * policy asks again for a page held from when the catalog was down, unseen
- * (`network-only`), and shows one with no recorded arrival, or older than
- * `maxAgeMs`, while it asks again (`cache-and-network`). Decided once per
- * `variables` while mounted, so an answer that comes back degraded is not
- * asked for again.
+ * A catalog read's options, declining resync. Its policy is decided once per
+ * set of `variables`, so the clock is read as they change and never on a
+ * re-render; the read keeps that policy while they stay.
  */
 export function useCatalogReadOptions<
   TData,
