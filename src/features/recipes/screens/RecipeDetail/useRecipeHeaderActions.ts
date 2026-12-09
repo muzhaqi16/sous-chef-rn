@@ -4,7 +4,7 @@ import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { IconName } from '#components/atoms/Icon';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
-import { usePublishRecipe } from '#features/recipes/hooks/usePublishRecipe';
+import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser } from '#store/useAppStore';

@@ -1,55 +1,41 @@
 /**
- * The copy's id is minted here as `newRecipeId`, so a queued replay converges
- * on one row. A held recipe is copied on the device at once; one the device
- * does not hold is copied by the server alone, so it needs a connection.
+ * A held recipe is copied on the device at once; one the device does not hold
+ * is copied by the server alone, so it needs a connection.
  */
 
 import { useTranslation } from '#i18n';
-import type { ForkRecipeInputs } from '#features/recipes/offline/localWrites';
-import { forkRecipeWrite } from '#features/recipes/offline/localWrites';
-import { heldRecipe, heldRecipeLines } from '#entities/recipe/heldRecipes';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { generateEntityId } from '#utils/generateEntityId';
-import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
+import {
+  heldForkSource,
+  useForkRecipeWrite,
+} from '#features/recipes/offline/recipeEdits';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 export function useForkRecipe() {
   const { t } = useTranslation();
-  const userId = useUserId();
   const offline = useIsApiUnavailable();
-  const fork = useLocalWrite(forkRecipeWrite, {
-    fallback: t('recipes.forkFailed'),
-  });
+  const fork = useForkRecipeWrite();
 
   // Returns the forked recipe's id (for navigation) or null on failure.
   const forkRecipe = async (recipeId: string): Promise<string | null> => {
-    const source = heldRecipe(recipeId);
+    const source = heldForkSource(recipeId);
     if (!source && offline) {
       toastService.error(t('recipes.forkNeedsConnection'));
       return null;
     }
     // The server copies at most this many lines.
-    if (heldRecipeLines(recipeId).length > MAX_RECIPE_INGREDIENTS) {
+    if (source && source.lineCount > MAX_RECIPE_INGREDIENTS) {
       toastService.error(
         t('recipes.ingredientsOverLimit', { count: MAX_RECIPE_INGREDIENTS }),
       );
       return null;
     }
-
-    const id = generateEntityId();
-    const inputs: ForkRecipeInputs = {
-      name: t('recipes.forkCopyName', { name: source?.name ?? '' }),
-      ...(userId && { creatorId: userId }),
-    };
-    const settled = await fork.send(
-      { input: { id: recipeId, newRecipeId: id } },
-      inputs,
+    return fork.forkRecipe(
+      recipeId,
+      t('recipes.forkCopyName', { name: source?.name ?? '' }),
     );
-
-    // Online success or queued offline — the fork is in My Recipes either way.
-    return settled.status === 'failed' ? null : id;
   };
 
-  return { forkRecipe, forking: fork.sending };
+  return { forkRecipe, forking: fork.forking };
 }

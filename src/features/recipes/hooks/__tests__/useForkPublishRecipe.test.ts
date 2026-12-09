@@ -23,7 +23,7 @@ import { toastService } from '#services/toastService';
 import { recordApiReachability } from '#store/networkAccessors';
 import { isRecord } from '#utils/isRecord';
 import { useForkRecipe } from '../useForkRecipe';
-import { usePublishRecipe } from '../usePublishRecipe';
+import { usePublishRecipe } from '#features/recipes/offline/recipeEdits';
 import { useRecipeData } from '../useRecipeData';
 
 const TOMATOES: RecipeLineSeed = { id: 'ri-1', name: 'Tomatoes' };
@@ -274,7 +274,12 @@ describe('usePublishRecipe', () => {
 
     expect(ok).toBe(false);
     // The refusal, not an unsent write, is what failed it.
-    expect(server.requestsFor(UpdateRecipeDocument)).toHaveLength(1);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([
+      {
+        input: { id: 'recipe-1', status: RecipeStatus.Draft, version: 3 },
+        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+      },
+    ]);
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(rendered.result.current.status).toBe(RecipeStatus.Published);
   });

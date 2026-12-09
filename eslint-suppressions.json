@@ -1,17 +1,4 @@
 {
-  "src/features/recipes/hooks/useForkRecipe.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/hooks/usePublishRecipe.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/screens/__tests__/ShoppingListMain.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1

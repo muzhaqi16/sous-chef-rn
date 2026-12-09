@@ -1,15 +1,21 @@
+import { useApolloClient } from '@apollo/client/react';
 import { openSeen, see } from '#apollo/pendingWrites/seen';
 import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
-import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import {
+  readVersion,
+  UnreadVersionError,
+} from '#apollo/utils/entityWriteChain';
 import {
   settleMutation,
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import type { Seen } from '#domain/seen';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import { heldRecipe, heldRecipeLines } from '#entities/recipe/heldRecipes';
 import type {
   RecipeFields,
   RecipeIngredientFields,
@@ -32,8 +38,10 @@ import { useUserId } from '#store/useAppStore';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
   createRecipeWrite,
+  forkRecipeWrite,
   updateRecipeWrite,
   type CreateRecipeInputs,
+  type ForkRecipeInputs,
 } from './localWrites';
 import { useRecipeRows } from './recipeData';
 
@@ -280,4 +288,90 @@ export function useRecipeContentWrites() {
     updateRecipe,
     saving: create.sending || update.sending,
   };
+}
+
+/** A recipe's submission for review and its return to a draft. */
+export function usePublishRecipe() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+  const settle: WriteSettle = { fallback: t('labels.failedToUpdateRecipe') };
+  const publish = useLocalWrite(updateRecipeWrite, settle);
+
+  /**
+   * `true` submits the recipe for review; `false` returns it to a draft. An
+   * absolute set, at the version the device holds as it sends; one it never
+   * read is not sent, as the API refuses an edit that states no version.
+   */
+  const setSubmitted = async (
+    recipeId: string,
+    submitted: boolean,
+  ): Promise<boolean> => {
+    // The held row's, else what the online answer read.
+    const version =
+      heldRecipe(recipeId)?.version ??
+      readVersion(client.cache, { __typename: 'Recipe', id: recipeId });
+    if (version === undefined) {
+      await settleMutation(
+        () => Promise.reject(new UnreadVersionError('Recipe')),
+        { ...settle, document: UpdateRecipeDocument },
+      );
+      return false;
+    }
+    const status: RecipeStatus = submitted ? 'PUBLISHED' : 'DRAFT';
+    const input = { id: recipeId, status, version };
+    const settled = await publish.send(
+      { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
+      { recipe: input },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { setSubmitted, publishing: publish.sending };
+}
+
+/** What a copy of a recipe starts from: what the device holds of it. */
+export interface ForkSource {
+  readonly name: string;
+  readonly lineCount: number;
+}
+
+/** The recipe a copy would start from, as the device holds it now; null when it holds none. */
+export const heldForkSource = (recipeId: string): ForkSource | null => {
+  const source = heldRecipe(recipeId);
+  return source
+    ? { name: source.name, lineCount: heldRecipeLines(recipeId).length }
+    : null;
+};
+
+/**
+ * A copy of a recipe, its id minted here as `newRecipeId` so a queued replay
+ * converges on one row. A held recipe is copied on the device at once; one the
+ * device does not hold is copied by the server alone.
+ */
+export function useForkRecipeWrite() {
+  const { t } = useTranslation();
+  const userId = useUserId();
+  const fork = useLocalWrite(forkRecipeWrite, {
+    fallback: t('recipes.forkFailed'),
+  });
+
+  /** The copy's id, or null when the copy failed. */
+  const forkRecipe = async (
+    recipeId: string,
+    name: string,
+  ): Promise<string | null> => {
+    const id = generateEntityId();
+    const inputs: ForkRecipeInputs = {
+      name,
+      ...(userId && { creatorId: userId }),
+    };
+    const settled = await fork.send(
+      { input: { id: recipeId, newRecipeId: id } },
+      inputs,
+    );
+    // Sent or queued, the copy is in My Recipes either way.
+    return settled.status === 'failed' ? null : id;
+  };
+
+  return { forkRecipe, forking: fork.sending };
 }
