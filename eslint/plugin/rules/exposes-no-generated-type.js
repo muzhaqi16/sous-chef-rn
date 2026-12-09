@@ -221,8 +221,8 @@ module.exports = {
       }
     };
 
-    // An anonymous default takes the file's name: `useStackRow.ts` is a hook,
-    // `BatchRow.tsx` a component.
+    // An anonymous default takes the file's name: `useX.ts` names a hook,
+    // `XRow.tsx` a component.
     const defaultName = node =>
       node.id?.name ??
       (node.type === 'Identifier' ? node.name : undefined) ??

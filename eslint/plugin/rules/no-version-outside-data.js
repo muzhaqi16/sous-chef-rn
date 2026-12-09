@@ -1,7 +1,7 @@
 const ts = require('typescript');
 
 const message =
-  "A component or hook never reads or passes `version`: a write takes ids and values and the data layer reads the lock when it sends; a write that must catch a change made while the person looked takes the token from the data module's `see(id)`.";
+  'A component or hook never reads or passes `version`: a write takes ids and values and the data layer reads the lock when it sends; a write that must catch a change made while the person looked takes the `Seen` token its data module mints with `see(record)` from the read the person looks at.';
 
 /** Whether a value of this type can be the lock: a number, or untyped. */
 const holdsNumber = type =>
