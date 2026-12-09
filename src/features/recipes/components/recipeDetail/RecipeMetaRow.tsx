@@ -1,24 +1,18 @@
 import React from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { Icon, type IconName } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import {
-  Pressable,
-  SuccessActivityIndicator,
-} from '#components/atoms/themedComponents';
 import type { RecipeDisplayData } from '#features/recipes/hooks/useRecipeData';
-import { recipesTestIDs } from '#features/recipes/testIDs';
 import { formatMonthDayYear } from '#utils/formatters/date';
 
-/** The cooking history in one line, or the offer to mark a first cook. */
+/** The cooking history in one line; null before a first cook. */
 function cookedSummary(
-  count: number,
-  lastCookedAt: string | null,
+  { count, lastCookedAt }: RecipeCooked,
   t: TranslateFn,
-): string {
-  if (count === 0) return t('recipes.markCooked');
+): string | null {
+  if (count === 0) return null;
   if (!lastCookedAt) return t('recipes.cookedCount', { count });
   return t('recipes.cookedSummary', {
     count,
@@ -37,36 +31,35 @@ function MetaItem({ icon, children }: { icon: IconName; children: string }) {
   );
 }
 
-/** A recipe's cooking history, and the control that marks a cook. */
-interface RecipeCooking {
+/** A recipe's cooking history; a cook is marked from the meal plan. */
+interface RecipeCooked {
   count: number;
   lastCookedAt: string | null;
-  marking: boolean;
-  onMark: () => void;
 }
 
 interface RecipeMetaRowProps {
   recipe: RecipeDisplayData;
   /** Left out where the recipe is only shown, as in a preview. */
-  cooking?: RecipeCooking;
+  cooked?: RecipeCooked;
 }
 
-/** Servings, time and health, and the cooking history that marks a cook. */
+/** Servings, time and health, and how often the recipe was cooked. */
 export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
   recipe,
-  cooking,
+  cooked,
 }) => {
   const { t } = useTranslation();
   const healthScore =
     recipe.healthScore != null && !isNaN(recipe.healthScore)
       ? recipe.healthScore
       : null;
+  const cookedLine = cooked ? cookedSummary(cooked, t) : null;
   // An empty row would still take a gap in the screen's stack.
   if (
     recipe.servings == null &&
     !recipe.readyInMinutes &&
     healthScore === null &&
-    !cooking
+    cookedLine === null
   ) {
     return null;
   }
@@ -90,59 +83,24 @@ export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
           })}
         </MetaItem>
       )}
-      {/* Any recipe can be cooked; only a saved one keeps a count. */}
-      {cooking ? <CookedControl cooking={cooking} /> : null}
+      {/* Only a saved recipe keeps a count. */}
+      {cookedLine !== null && (
+        <MetaItem icon="checkmark-circle-outline">{cookedLine}</MetaItem>
+      )}
     </View>
   );
 };
 
-function CookedControl({ cooking }: { cooking: RecipeCooking }) {
-  const { t } = useTranslation();
-  const cooked = cooking.count > 0;
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.cooked, pressed && styles.pressed]}
-      onPress={cooking.onMark}
-      disabled={cooking.marking}
-      accessibilityRole="button"
-      testID={recipesTestIDs.markCookedButton}
-    >
-      {cooking.marking ? (
-        <SuccessActivityIndicator size="small" />
-      ) : (
-        <>
-          <Icon
-            name={cooked ? 'checkmark-circle' : 'checkmark-circle-outline'}
-            size="2xsPlus"
-            tone={cooked ? 'success' : 'textSecondary'}
-          />
-          <Text role="caption" tone={cooked ? 'success' : 'secondary'}>
-            {cookedSummary(cooking.count, cooking.lastCookedAt, t)}
-          </Text>
-        </>
-      )}
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create(theme => {
-  const item = {
+const styles = StyleSheet.create(theme => ({
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.xs,
+  },
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
-  } satisfies ViewStyle;
-  return {
-    row: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      columnGap: theme.spacing.md,
-      rowGap: theme.spacing.xs,
-    },
-    item,
-    // The one control in the row is a whole target at the platform floor.
-    cooked: { ...item, minHeight: theme.sizes.touchTarget.min },
-    pressed: {
-      opacity: 0.7,
-    },
-  };
-});
+  },
+}));

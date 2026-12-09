@@ -188,7 +188,7 @@ describe('deleting the stack', () => {
     expect(del.fired).toEqual([]);
   });
 
-  it('takes the row out of its list at once, and goes back once the server answers', async () => {
+  it('takes the row out of its list and goes back at once, before the server answers', async () => {
     const del = recordMock(DeletePantryItemDocument, {
       data: deleted,
       held: true,
@@ -201,7 +201,7 @@ describe('deleting the stack', () => {
 
     expect(del.fired).toEqual([{ input: { id: 'item-1' }, today: todayKey() }]);
     expect(listed(cache, 'pantry-1')).not.toContain('item-1');
-    expect(goBack).not.toHaveBeenCalled();
+    expect(goBack).toHaveBeenCalledTimes(1);
 
     del.release();
     await log.landed(DeletePantryItemDocument);
@@ -280,7 +280,7 @@ describe('deleting the stack', () => {
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('says so, stays, and keeps the row when the server refuses', async () => {
+  it('says so, and puts the row back, when the server refuses', async () => {
     const refused = recordMock(DeletePantryItemDocument, {
       data: {
         deletePantryItem: {
@@ -297,7 +297,6 @@ describe('deleting the stack', () => {
     await log.landed(DeletePantryItemDocument);
 
     expect(lastAlert().title).toBe(t('labels.error'));
-    expect(goBack).not.toHaveBeenCalled();
     expect(listed(cache, 'pantry-1')).toContain('item-1');
   });
 });

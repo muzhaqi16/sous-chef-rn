@@ -4,7 +4,10 @@ import { alertService } from '#services/alertService';
 import { PantryItemHeldDetail } from '#features/pantry/components/PantryItemHeldDetail';
 import { useDataState } from '#hooks/data/useDataState';
 import { useTranslation } from '#i18n';
-import { usePantryItemDetailData } from './usePantryItemDetailData';
+import {
+  usePantryItemDetailData,
+  type PantryItemDetailItem,
+} from './usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
   useSelectedShoppingListId,
@@ -55,8 +58,11 @@ export const PantryItemDetail: React.FC<
   const sheets = useActiveSheet<PantryItemSheet>();
 
   const data = usePantryItemDetailData(itemId);
+  // A deleted stack stays on screen while the screen leaves: its removal lands
+  // in the cache first, and an absent row would read as a failed load.
+  const [deleting, setDeleting] = useState<PantryItemDetailItem | null>(null);
   const {
-    item,
+    item: liveItem,
     listedRow,
     deletedOnServer,
     hiddenFromViewer,
@@ -66,6 +72,7 @@ export const PantryItemDetail: React.FC<
     isUnconfirmed,
     refreshAll,
   } = data;
+  const item = liveItem ?? deleting;
 
   // Merged away: the survivor takes this screen's place, so Back still leads
   // where it did.
@@ -84,7 +91,11 @@ export const PantryItemDetail: React.FC<
     item,
     selectedPantryId,
     selectedShoppingListId,
-    goBack,
+    // Only a delete leaves from here.
+    goBack: () => {
+      setDeleting(liveItem);
+      goBack();
+    },
     onAddToShoppingListNeedsList: () =>
       alertService.alert(
         t('pantryItemDetail.noShoppingListSelectedTitle'),
@@ -129,7 +140,7 @@ export const PantryItemDetail: React.FC<
 
   // The server answered that the stack is gone. That is an answer, not a
   // failed load: it gets its own words and a way back, never "try again".
-  if (deletedOnServer) {
+  if (deletedOnServer && !deleting) {
     return (
       <CollapsingHeroDetail
         onBack={goBack}
@@ -152,7 +163,7 @@ export const PantryItemDetail: React.FC<
   }
 
   // A refusal, not a failed load: retrying cannot show it.
-  if (hiddenFromViewer) {
+  if (hiddenFromViewer && !deleting) {
     return (
       <CollapsingHeroDetail
         onBack={goBack}

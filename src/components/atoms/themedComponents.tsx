@@ -205,14 +205,6 @@ export const ErrorActivityIndicator = withUnistyles(
   }),
 );
 
-/** Spinner colored by `success` — for a confirmation in progress. */
-export const SuccessActivityIndicator = withUnistyles(
-  ActivityIndicator,
-  theme => ({
-    color: theme.colors.success,
-  }),
-);
-
 /** Android starts the circle at `offset - diameter`, so at 0 it slides in clipped
  *  by the host's top edge; iOS shifts the control's frame and needs none. */
 const REFRESH_SPINNER_OFFSET = Platform.OS === 'android' ? 40 : 0;

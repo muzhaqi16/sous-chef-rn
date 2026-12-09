@@ -164,16 +164,10 @@ const RecipeDetailScreen: React.FC = () => {
 
           <RecipeMetaRow
             recipe={displayData}
-            cooking={
-              recipeId
-                ? {
-                    count: detail.cookedCount,
-                    lastCookedAt: detail.lastCookedAt,
-                    marking: detail.markingAsCooked,
-                    onMark: () => detail.setCookedModalVisible(true),
-                  }
-                : undefined
-            }
+            cooked={{
+              count: detail.cookedCount,
+              lastCookedAt: detail.lastCookedAt,
+            }}
           />
 
           <RecipeEnrichment
@@ -258,7 +252,6 @@ const RecipeDetailScreen: React.FC = () => {
         sheets={sheets}
         household={household}
         title={displayData.title}
-        servings={displayData.servings}
         mealPlanSheet={addToMealPlan.element}
       />
     </>
