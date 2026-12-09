@@ -1,4 +1,4 @@
-import { useApolloClient } from '@apollo/client/react';
+import { useApolloClient, useFragment } from '@apollo/client/react';
 import { act } from '@testing-library/react-native';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import {
@@ -39,4 +39,38 @@ it('shows a query what a cache write changed only once settled', async () => {
 
   await settled();
   expect(names()).toEqual(['pound (US)']);
+});
+
+// Probe: `useFragment` re-renders on its own timer (`setTimeout(update)`), so
+// a reader shows a write only after it, whatever the queries show.
+it('shows a fragment reader what a cache write changed only once settled', async () => {
+  const pound = { id: 'unit-lb', name: 'pound', symbol: 'lb' };
+  const { result } = renderHookOnDevice(() => ({
+    client: useApolloClient(),
+    unit: useFragment({
+      fragment: LocalUnit_UnitFragmentDoc,
+      fragmentName: 'localUnit_unit',
+      from: 'Unit:unit-lb',
+    }),
+  }));
+  const seed = (name: string) => {
+    seedFragment(result.current.client.cache, {
+      id: 'Unit:unit-lb',
+      fragment: LocalUnit_UnitFragmentDoc,
+      fragmentName: 'localUnit_unit',
+      data: { ...pound, name },
+    });
+  };
+  const name = () =>
+    result.current.unit.complete ? result.current.unit.data.name : null;
+
+  seed('pound');
+  await settled();
+  expect(name()).toBe('pound');
+
+  seed('pound (US)');
+  expect(name()).toBe('pound');
+
+  await settled();
+  expect(name()).toBe('pound (US)');
 });

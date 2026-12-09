@@ -9,6 +9,7 @@ import {
 import {
   EdgeServer,
   renderHookOnDevice,
+  settled,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
@@ -482,11 +483,18 @@ describe('useRecipeFormWrites.reloadRecipe', () => {
     return read;
   };
 
-  it('reads the recipe again from the server', async () => {
+  it('reads the recipe again from the server, and shows what it read', async () => {
     const { server, writes } = await loaded();
+    server.answers(
+      GetRecipeDocument,
+      aRecipeAnswer({ id: RECIPE_ID, name: 'Rye bread', version: 2 }),
+    );
 
     expect(await reloaded(writes)).toBe(true);
+    await settled();
+
     expect(server.requestsFor(GetRecipeDocument)).toHaveLength(2);
+    expect(writes.current.editable?.name).toBe('Rye bread');
   });
 
   // The device still holds the copy the save was refused against: filling the

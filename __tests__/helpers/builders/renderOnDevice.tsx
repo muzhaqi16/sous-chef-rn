@@ -32,6 +32,11 @@ import {
   type AnswerOf as EdgeAnswerOf,
 } from './edgeServer';
 import { answerHeldReach } from './feed';
+import {
+  readerCaughtUp,
+  readersBehind,
+  trackFragmentReaders,
+} from './fragmentReaders';
 import { laysOut, measuresAt, type LaidOut } from './layout';
 import { seedDevice, type Seed } from './seed';
 
@@ -154,30 +159,34 @@ const timersFaked = (): boolean =>
 
 /**
  * Waits until each query the device watches shows what the cache holds for
- * it. Apollo hands what an answer or a cache write changed to the other
- * queries reading it on a timer (`setTimeout`), which `act` can return before;
- * a delivery that writes again is waited on too. A test that edits the cache
- * awaits it. Probe: `settledOutlastsCacheNotify.library.test.tsx`.
+ * it, and each `useFragment` reader has read what its watch holds. Apollo
+ * hands what an answer or a cache write changed to the queries reading it on
+ * a timer (`setTimeout`), and `useFragment` to its reader on another, both of
+ * which `act` can return before; a delivery that writes again is waited on
+ * too. A test that edits the cache awaits it. Probe:
+ * `settledOutlastsCacheNotify.library.test.tsx`.
  */
 export async function settled(): Promise<void> {
   if (timersFaked()) return;
   for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
-    const behind = deviceClients.flatMap(client =>
+    const queries = deviceClients.flatMap(client =>
       [...client.getObservableQueries('active')].flatMap(query =>
         isBehind(client, query, query.getCurrentResult())
           ? [{ client, query }]
           : [],
       ),
     );
-    if (behind.length === 0) return;
+    const readers = readersBehind();
+    if (queries.length === 0 && readers.length === 0) return;
     await act(async () => {
-      await Promise.all(
-        behind.map(({ client, query }) => caughtUp(client, query)),
-      );
+      await Promise.all([
+        ...queries.map(({ client, query }) => caughtUp(client, query)),
+        ...readers.map(readerCaughtUp),
+      ]);
     });
   }
   throw new Error(
-    `Queries still behind the cache after ${SETTLE_ROUNDS} deliveries`,
+    `Reads still behind the cache after ${SETTLE_ROUNDS} deliveries`,
   );
 }
 
@@ -407,6 +416,7 @@ function deviceSetUp({
         refreshes,
       })
     : bareClient(seed, link);
+  trackFragmentReaders(client);
   deviceClients.push(client);
   if (feed) prepareFeed(link);
   return { client, appClient, wrapper: providersOver(client, feed) };
@@ -472,6 +482,7 @@ export function renderOnDevice(
       }
       view.unmount();
       const client = await act(() => relaunch());
+      trackFragmentReaders(client);
       deviceClients = [
         ...deviceClients.filter(each => each !== device.client),
         client,
