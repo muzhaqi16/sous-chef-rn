@@ -3,7 +3,6 @@ import { useTranslation } from '#i18n';
 import { fromDateKey } from '#domain/dateKey';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useToday } from '#hooks/app/useToday';
-import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
@@ -28,17 +27,14 @@ export const SUGGESTION_PREVIEW = 3;
 const MEAL_PREVIEW = 3;
 
 /**
- * Today's overview of the household. Every read is another tab's, so each one
- * stands down while Today is hidden and answers from the cache on return.
+ * Today's overview of the household. Its one network read, the suggestions,
+ * stands down while Today is hidden and answers from the cache on return; the
+ * rest are the device's rows.
  */
 export function useTodayOverview() {
   const { t } = useTranslation();
   const savedIds = useSavedRecipeIds();
   const isFocused = useIsScreenFocused();
-  const standDown: StandDownOptions = {
-    skip: !isFocused,
-    fetchPolicy: 'cache-first',
-  };
   const today = useToday();
 
   const { pantry, pantries, currentHome, selectedHomeId, homeCount, isReady } =
@@ -95,14 +91,14 @@ export function useTodayOverview() {
   const suggestionsEnabled = useFeatureFlag('pantrySuggestions');
   const suggestions = useServerRecipeSuggestions(
     suggestionsEnabled && isFocused,
-    { fetchPolicy: standDown.fetchPolicy },
+    { fetchPolicy: 'cache-first' },
   );
 
   const {
     lists,
     state: listsState,
     refetch: refetchLists,
-  } = useShoppingListsLite(standDown);
+  } = useShoppingListsLite();
   const [refreshing, setRefreshing] = useState(false);
   const activeListId = useActiveShoppingListId(lists);
   const activeList = lists.find(list => list.id === activeListId);
