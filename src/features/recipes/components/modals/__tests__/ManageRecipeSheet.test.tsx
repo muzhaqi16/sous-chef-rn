@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ViewProps } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-import type { TagInputProps } from '#features/recipes/components/TagInput';
+import { t } from '#i18n';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 
 jest.mock('#components/atoms/BottomSheetKeyboardAwareScrollView', () => {
@@ -9,23 +9,6 @@ jest.mock('#components/atoms/BottomSheetKeyboardAwareScrollView', () => {
   return {
     BottomSheetKeyboardAwareScrollView: (props: ViewProps) =>
       require('react').createElement(RN.View, props),
-  };
-});
-
-jest.mock('#features/recipes/components/TagInput', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    TagInput: ({
-      tags,
-      placeholder,
-    }: Pick<TagInputProps, 'tags' | 'placeholder'>) =>
-      R.createElement(
-        RN.View,
-        { testID: 'tag-input' },
-        R.createElement(RN.Text, null, placeholder),
-        tags.map((tag: string) => R.createElement(RN.Text, { key: tag }, tag)),
-      ),
   };
 });
 
@@ -85,7 +68,9 @@ describe('ManageRecipeSheet', () => {
   it('renders Tags section', () => {
     render(<ManageRecipeSheet {...defaultProps} />);
     expect(screen.getByText('Tags')).toBeTruthy();
-    expect(screen.getByTestId('tag-input')).toBeTruthy();
+    expect(
+      screen.getByPlaceholderText(t('manageRecipe.tagsPlaceholder')),
+    ).toBeTruthy();
   });
 
   it('renders Notes section', () => {

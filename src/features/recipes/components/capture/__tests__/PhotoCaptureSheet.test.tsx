@@ -1,60 +1,95 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { TextRecognition } from '#native/TextRecognition';
+import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { useRecipeCapture } from '#features/recipes/hooks/useRecipeCapture';
 import { CreateRecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { PhotoCaptureSheet } from '../PhotoCaptureSheet';
 
 jest.mock('#hooks/navigation/useAppNavigation');
+jest.mock('#native/TextRecognition', () => ({
+  TextRecognition: {
+    preparePhotos: jest.fn(),
+    deletePhotos: jest.fn(() => Promise.resolve()),
+  },
+}));
 
 const mockStart = jest.fn();
-let mockPhotos = {
-  pages: [] as string[],
-  canAddPage: true,
-  scannerUnavailable: false,
-  uploading: false,
-  scan: jest.fn(),
-  choose: jest.fn(),
-  remove: jest.fn(),
-  upload: jest.fn(),
-  discard: jest.fn(),
+
+/** The API presigns each page in turn: the n-th goes up as `key-<n>`. */
+const presigning = () => {
+  let presigned = 0;
+  return new EdgeServer().answersFrom(CreateImageUploadUrlDocument, () => ({
+    createImageUploadUrl: {
+      __typename: 'CreateImageUploadUrlPayload',
+      url: 'https://storage.example/recipes',
+      key: `key-${++presigned}`,
+      fields: [],
+    },
+  }));
 };
-jest.mock('#features/recipes/components/capture/useCapturePhotos', () => ({
-  useCapturePhotos: () => mockPhotos,
-}));
+
+let server: EdgeServer;
+let storage: ObjectStorage;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
+  mockStart.mockResolvedValue({ kind: 'started' });
+  jest
+    .mocked(TextRecognition.preparePhotos)
+    .mockImplementation(uris =>
+      Promise.resolve(
+        uris.map(uri => ({ uri: `prepared-${uri}`, fileSize: 100 })),
+      ),
+    );
+  server = presigning();
+  storage = new ObjectStorage();
 });
 
 afterEach(() => {
+  storage.restore();
   jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockPhotos = { ...mockPhotos, pages: [], canAddPage: true };
-  mockStart.mockResolvedValue({ kind: 'started' });
 });
 
 const renderSheet = () => {
   const onDismiss = jest.fn();
-  render(
+  renderOnDevice(
     <PhotoCaptureSheet
       visible
       onSend={mockStart}
       sending={false}
       onDismiss={onDismiss}
     />,
+    { link: server.link },
   );
   return onDismiss;
 };
 const sendButton = () => screen.getByTestId(recipesTestIDs.captureSend);
+
+/** The person picks these pages from the library. */
+const choose = async (...uris: string[]) => {
+  jest.mocked(launchImageLibrary).mockResolvedValueOnce({
+    assets: uris.map(uri => ({
+      uri,
+      type: 'image/jpeg',
+      fileName: 'page.jpg',
+      fileSize: 900,
+    })),
+  });
+  fireEvent.press(screen.getByTestId(recipesTestIDs.captureChoosePhotos));
+  await drainTimers();
+};
 
 // Wired as the screen wires it: the sheet sends through the capture hook.
 const SheetSendingACapture = ({ onDismiss }: { onDismiss: () => void }) => {
@@ -77,18 +112,18 @@ describe('PhotoCaptureSheet', () => {
     await drainTimers();
 
     expect(screen.getByText(t('recipes.capturePhotosRequired'))).toBeTruthy();
-    expect(mockPhotos.upload).not.toHaveBeenCalled();
+    expect(storage.posted).not.toHaveBeenCalled();
     expect(mockStart).not.toHaveBeenCalled();
   });
 
   it('sends the uploaded pages as one capture and closes', async () => {
-    mockPhotos.pages = ['p1', 'p2'];
-    mockPhotos.upload.mockResolvedValueOnce(['key-1', 'key-2']);
     const onDismiss = renderSheet();
+    await choose('p1', 'p2');
 
     fireEvent.press(sendButton());
 
     await drainTimers();
+    expect(storage.posted).toHaveBeenCalledTimes(2);
     expect(onDismiss).toHaveBeenCalled();
     expect(mockStart).toHaveBeenCalledWith({
       source: 'photo',
@@ -97,9 +132,9 @@ describe('PhotoCaptureSheet', () => {
   });
 
   it('says the photos did not upload, keeping them', async () => {
-    mockPhotos.pages = ['p1'];
-    mockPhotos.upload.mockResolvedValueOnce(null);
     renderSheet();
+    await choose('p1');
+    storage.answersNext(400);
 
     fireEvent.press(sendButton());
 
@@ -112,10 +147,9 @@ describe('PhotoCaptureSheet', () => {
     expect(mockStart).not.toHaveBeenCalled();
   });
 
-  it('adds no page past the third', () => {
-    mockPhotos.pages = ['p1', 'p2', 'p3'];
-    mockPhotos.canAddPage = false;
+  it('adds no page past the third', async () => {
     renderSheet();
+    await choose('p1', 'p2', 'p3');
 
     expect(
       screen.getByTestId(recipesTestIDs.captureChoosePhotos).props
@@ -124,32 +158,25 @@ describe('PhotoCaptureSheet', () => {
   });
 
   it('says a plan is needed when the server refuses for one, staying open', async () => {
-    mockPhotos.pages = ['p1'];
-    mockPhotos.upload.mockResolvedValueOnce(['key-1']);
-    const refused = recordMock(CreateRecipeCaptureDocument, {
-      error: new CombinedGraphQLErrors({
-        errors: [
-          {
-            message: 'refused',
-            extensions: {
-              code: TopLevelErrorCode.PremiumRequired,
-              feature: 'RECIPE_CAPTURE_PHOTO',
-              plan: 'PREMIUM',
-            },
-          },
-        ],
-      }),
+    server.fails(CreateRecipeCaptureDocument, {
+      message: 'refused',
+      extensions: {
+        code: TopLevelErrorCode.PremiumRequired,
+        feature: 'RECIPE_CAPTURE_PHOTO',
+        plan: 'PREMIUM',
+      },
     });
     const onDismiss = jest.fn();
-    renderWithApollo(<SheetSendingACapture onDismiss={onDismiss} />, {
-      operationMocks: [refused.mock],
+    renderOnDevice(<SheetSendingACapture onDismiss={onDismiss} />, {
+      link: server.link,
     });
+    await choose('p1');
 
     fireEvent.press(sendButton());
 
     await drainTimers();
     expect(screen.getByText('This needs a Premium plan.')).toBeTruthy();
-    expect(refused.fired).toHaveLength(1);
+    expect(server.requestsFor(CreateRecipeCaptureDocument)).toHaveLength(1);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 });
