@@ -113,7 +113,6 @@ const ShoppingListMainFallback: React.FC = () => {
             <FilterTabBar
               navigationState={{ index: 0, routes: skeletonRoutes }}
               jumpTo={noop}
-              counts={{ shopping: 0, purchased: 0 }}
             />
           </>
         }
