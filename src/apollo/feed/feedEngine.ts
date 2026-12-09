@@ -536,8 +536,8 @@ export class FeedEngine {
     );
     this.filling = false;
     if (read && this.isCurrent(session)) this.fillsOwed.delete(id);
-    // What landed during the reads comes from their positions, pulled together.
-    if (this.fillsOwed.size === 0) this.drain();
+    // Its position is pulled by the next pass a signal starts, never by a fill:
+    // a server answering `RESYNC_REQUIRED` to it must not become a loop.
     this.scheduleFill(
       read ? this.fillGapMs : backoffDelay(this.failures, TRANSIENT_BACKOFF),
     );

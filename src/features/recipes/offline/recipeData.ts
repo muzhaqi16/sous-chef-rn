@@ -327,8 +327,8 @@ export function useSavedRecipeList():
 
 /**
  * The recipes the person wrote, newest published first; undefined until the
- * device holds every recipe they reach but the saves read in the background.
- * A recipe keeps its value while its row is unchanged.
+ * device holds every recipe they reach. A recipe keeps its value while its row
+ * is unchanged.
  */
 export function useAuthoredRecipeList(
   userId: string | null,

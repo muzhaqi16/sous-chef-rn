@@ -253,21 +253,12 @@ export function scopesReadOf(
  * of the kind is not the whole of it, and reads as not held, never as none.
  */
 export function holdsKind(store: RowStore, kind: string): boolean {
-  return unreadScopes(store, kind)?.length === 0;
-}
-
-/**
- * The scopes of `kind` the person reaches that the feed has not read in full;
- * null until the reach is read.
- */
-export function unreadScopes(store: RowStore, kind: string): string[] | null {
-  if (reachOf(store, kind) === null) return null;
-  return store
-    .read(
-      'SELECT r.id AS id FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
-      [kind],
-    )
-    .map(({ id }) => String(id));
+  if (reachOf(store, kind) === null) return false;
+  const [unread] = store.read(
+    'SELECT COUNT(*) AS n FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
+    [kind],
+  );
+  return unread?.n === 0;
 }
 
 // A session end empties the replica in place: the connection stays for the

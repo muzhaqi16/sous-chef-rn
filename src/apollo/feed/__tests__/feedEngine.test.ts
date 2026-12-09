@@ -36,8 +36,9 @@ import {
   HELD_CURSOR,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { theSaves } from '#/test-utils/builders/recipe';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { RECIPE_TABLE } from '#entities/recipe/recipeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
 import type { ReachChange } from '../types';
@@ -528,19 +529,13 @@ describe('a full read for what the feed omits', () => {
   });
 });
 
-describe('a recipe the person only saved', () => {
+describe('a recipe no plan the device holds names', () => {
   const RECIPE = 'recipe-1';
   const reachedRecipe = (id = RECIPE) => ({
     id,
     cursor: `${id}-1`,
     kind: SyncScopeKind.Recipe,
   });
-  // Listed, so the read of the reach keeps the account and its saves.
-  const ACCOUNT = {
-    id: 'user-1',
-    cursor: HELD_CURSOR,
-    kind: SyncScopeKind.User,
-  };
   const wholeRecipe = ({ id }: { id: string }) =>
     wholeList([{ __typename: 'Recipe', id, version: 1 }], {
       cursor: `${id}-1`,
@@ -549,30 +544,32 @@ describe('a recipe the person only saved', () => {
     snapshots
       .filter(({ kind }) => kind === SyncScopeKind.Recipe)
       .map(({ id }) => id);
-
-  beforeEach(() => {
-    theSaves({ recipeId: RECIPE }).land();
-  });
+  /** Resolves once a transaction lands a recipe. */
+  const recipeLands = () =>
+    new Promise<void>(resolve => {
+      const stop = heldReplica()?.watch([RECIPE_TABLE.name], () => {
+        stop?.();
+        resolve();
+      });
+    });
 
   it('is read in full after the pass, and never pulled from no position', async () => {
     engine = new FeedEngine({ fillGapMs: 0 });
-    const { promise: firstPull, resolve } = Promise.withResolvers<
-      string | null
-    >();
+    const recipePull = jest.fn(() => pulled([]));
     mockClient = clientOver({
-      scopes: () => listed([ACCOUNT, reachedRecipe()]),
-      recipePull: ({ scopes }) => {
-        resolve(scopes[0]?.cursor ?? null);
-        return pulled([page(RECIPE, { cursor: `${RECIPE}-1` })]);
-      },
+      scopes: () => listed([reachedRecipe()]),
+      recipePull,
       recipeSnapshot: wholeRecipe,
     });
+    const landed = recipeLands();
 
     await run();
     expect(recipeReads()).toEqual([]);
 
-    await expect(firstPull).resolves.toBe(`${RECIPE}-1`);
+    await landed;
     expect(recipeReads()).toEqual([RECIPE]);
+    expect(positionOf(RECIPE)?.cursor).toBe(`${RECIPE}-1`);
+    expect(recipePull).not.toHaveBeenCalled();
   });
 
   it('is read with the pass while a plan the device holds names it', async () => {
@@ -583,7 +580,6 @@ describe('a recipe the person only saved', () => {
     mockClient = clientOver({
       scopes: () =>
         listed([
-          ACCOUNT,
           { id: 'plan-1', cursor: HELD_CURSOR, kind: SyncScopeKind.MealPlan },
           reachedRecipe(),
         ]),
@@ -601,7 +597,7 @@ describe('a recipe the person only saved', () => {
 
   it('is read at once when asked for by name', async () => {
     mockClient = clientOver({
-      scopes: () => listed([ACCOUNT, reachedRecipe()]),
+      scopes: () => listed([reachedRecipe()]),
       recipeSnapshot: wholeRecipe,
     });
     await run();
@@ -621,7 +617,7 @@ describe('a recipe the person only saved', () => {
     });
     const { promise: asked, resolve } = Promise.withResolvers<void>();
     mockClient = clientOver({
-      scopes: () => listed([ACCOUNT, reachedRecipe()]),
+      scopes: () => listed([reachedRecipe()]),
       recipeSnapshot: input => {
         resolve();
         return wholeRecipe(input);
@@ -637,13 +633,11 @@ describe('a recipe the person only saved', () => {
   });
 
   it('reads one at a time, each once the last has landed', async () => {
-    theSaves({ recipeId: RECIPE }, { recipeId: 'recipe-2' }).land();
     engine = new FeedEngine({ fillGapMs: 0 });
     let firstHeldWhenSecondAsked: string | undefined;
     const { promise: secondAsked, resolve } = Promise.withResolvers<void>();
     mockClient = clientOver({
-      scopes: () =>
-        listed([ACCOUNT, reachedRecipe(), reachedRecipe('recipe-2')]),
+      scopes: () => listed([reachedRecipe(), reachedRecipe('recipe-2')]),
       recipeSnapshot: input => {
         if (input.id === 'recipe-2') {
           firstHeldWhenSecondAsked = positionOf(RECIPE)?.cursor;

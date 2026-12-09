@@ -5,6 +5,7 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import {
+  RECIPE_TABLE,
   recipeIngredientRows,
   recipeReviewRows,
   recipeRows,
@@ -178,15 +179,10 @@ describe('a recipe saved on another device', () => {
     reach = [];
     openWith({
       scopes: () => listed(reach),
-      // A scope read from no position is read in full, as the server answers.
-      recipePull: () =>
-        pulled([
-          page(RECIPE, { status: SyncPageStatus.ResyncRequired, cursor: null }),
-        ]),
       recipeSnapshot: () =>
         wholeList([recipe('Dal'), line('line-1')], { cursor: 'kept' }),
     });
-    engine = new FeedEngine();
+    engine = new FeedEngine({ fillGapMs: 0 });
   });
 
   afterEach(() => engine.stop());
@@ -197,6 +193,13 @@ describe('a recipe saved on another device', () => {
     expect(heldRecipe()).toBeNull();
 
     reach = [{ id: RECIPE, cursor: 'c', kind: SyncScopeKind.Recipe }];
+    // Read in full after the pass, as no plan names it.
+    const landed = new Promise<void>(resolve => {
+      const stop = heldReplica()?.watch([RECIPE_TABLE.name], () => {
+        stop?.();
+        resolve();
+      });
+    });
     engine.receivePoke({
       __typename: 'SyncPoke',
       kind: SyncPokeKind.ReachChanged,
@@ -205,7 +208,7 @@ describe('a recipe saved on another device', () => {
       originOperationId: null,
       work: null,
     });
-    await engine.whenSettled();
+    await landed;
 
     expect(heldRecipe()).toMatchObject({ name: 'Dal' });
     expect(idsIn(recipeIngredientRows)).toEqual(['line-1']);

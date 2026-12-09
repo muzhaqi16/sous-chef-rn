@@ -4,7 +4,6 @@ import { anAccount } from '#/test-utils/builders/account';
 import {
   aRecipe,
   noOtherRecipes,
-  theSaves,
   unreadRecipes,
 } from '#/test-utils/builders/recipe';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
@@ -60,17 +59,7 @@ describe('MyRecipes', () => {
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
   });
 
-  it('lists them while recipes the person only saved are still being read', () => {
-    openMine([
-      aRecipe({ id: 'r-1', name: 'Pasta' }),
-      theSaves({ recipeId: 'r-9' }),
-      unreadRecipes('r-9'),
-    ]);
-
-    expect(screen.getByText('Pasta')).toBeOnTheScreen();
-  });
-
-  it('waits for a recipe the person reaches without having saved it', () => {
+  it('waits while a recipe the person reaches is still being read', () => {
     openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
 
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
