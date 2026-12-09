@@ -4,6 +4,7 @@ import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { toastService } from '#services/toastService';
+import { Telemetry } from '#services/telemetry';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { LoginScreen } from '../LoginScreen';
@@ -312,6 +313,28 @@ describe('LoginScreen', () => {
     expect(loginSpy).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('code-verification-screen')).toBeNull();
     expect(screen.getByTestId('login-screen')).toBeTruthy();
+    expect(Telemetry.trackActivity).toHaveBeenCalledWith('login_attempt', {
+      method: 'email_password',
+    });
+    expect(Telemetry.trackActivity).not.toHaveBeenCalledWith(
+      'login_success',
+      expect.anything(),
+    );
+    loginSpy.mockRestore();
+  });
+
+  it('records the attempt and its success as activity, which ships at any log floor', async () => {
+    const loginSpy = jest.spyOn(authService, 'login').mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<LoginScreen />);
+
+    await user.press(screen.getByTestId('login-submit-button'));
+    await drainTimers();
+
+    expect(jest.mocked(Telemetry.trackActivity).mock.calls).toEqual([
+      ['login_attempt', { method: 'email_password' }],
+      ['login_success', { method: 'email_password' }],
+    ]);
     loginSpy.mockRestore();
   });
 

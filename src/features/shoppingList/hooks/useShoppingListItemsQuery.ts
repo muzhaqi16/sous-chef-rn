@@ -6,7 +6,6 @@ import {
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
-import { isAbortError } from '#features/shoppingList/utils/abort';
 import { useListReadPolicy } from './useListReadPolicy';
 
 export type ShoppingListDetail = NonNullable<
@@ -49,7 +48,6 @@ export function useShoppingListItemsQuery(listId: string | null | undefined) {
     try {
       await refetch();
     } catch (refetchError) {
-      if (isAbortError(refetchError)) return;
       errorService.reportError(refetchError, {
         operation: 'ShoppingListItemsQuery.refetch',
       });

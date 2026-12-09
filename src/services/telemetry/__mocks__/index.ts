@@ -50,6 +50,7 @@ export const Telemetry = {
   gauge: jest.fn(),
   histogram: jest.fn(),
   trackEvent: jest.fn(),
+  trackActivity: jest.fn(),
   trackScreen: jest.fn(),
   trackError: jest.fn(),
   flush: jest.fn().mockResolvedValue(undefined),

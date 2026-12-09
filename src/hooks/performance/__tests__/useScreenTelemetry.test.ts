@@ -31,27 +31,28 @@ describe('useScreenTelemetry', () => {
     jest.clearAllMocks();
   });
 
-  it('tracks screen view on mount when isReady is true (default)', () => {
+  it('records screen_ready on mount when isReady is true (default)', () => {
     const getProperties = () => ({ home_id: '123', item_count: 5 });
 
     renderHook(() => useScreenTelemetry('PantryMain', getProperties));
 
-    expect(Telemetry.trackScreen).toHaveBeenCalledTimes(1);
-    expect(Telemetry.trackScreen).toHaveBeenCalledWith('PantryMain', {
+    expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackEvent).toHaveBeenCalledWith('screen_ready', {
+      screen_name: 'PantryMain',
       home_id: '123',
       item_count: 5,
     });
   });
 
-  it('does not track screen view when isReady is false', () => {
+  it('records nothing while isReady is false', () => {
     const getProperties = () => ({ home_id: '123' });
 
     renderHook(() => useScreenTelemetry('PantryMain', getProperties, false));
 
-    expect(Telemetry.trackScreen).not.toHaveBeenCalled();
+    expect(Telemetry.trackEvent).not.toHaveBeenCalled();
   });
 
-  it('tracks screen view once isReady transitions from false to true', () => {
+  it('records screen_ready once isReady turns true', () => {
     const getProperties = () => ({ tab: 'recipes' });
 
     const { rerender } = renderHook(
@@ -60,12 +61,13 @@ describe('useScreenTelemetry', () => {
       { initialProps: { ready: false } },
     );
 
-    expect(Telemetry.trackScreen).not.toHaveBeenCalled();
+    expect(Telemetry.trackEvent).not.toHaveBeenCalled();
 
     rerender({ ready: true });
 
-    expect(Telemetry.trackScreen).toHaveBeenCalledTimes(1);
-    expect(Telemetry.trackScreen).toHaveBeenCalledWith('HomeScreen', {
+    expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackEvent).toHaveBeenCalledWith('screen_ready', {
+      screen_name: 'HomeScreen',
       tab: 'recipes',
     });
   });
@@ -79,14 +81,14 @@ describe('useScreenTelemetry', () => {
       { initialProps: { ready: true } },
     );
 
-    expect(Telemetry.trackScreen).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
 
     // Toggle off and on
     rerender({ ready: false });
     rerender({ ready: true });
 
     // Should still have been called only once due to firedRef guard
-    expect(Telemetry.trackScreen).toHaveBeenCalledTimes(1);
+    expect(Telemetry.trackEvent).toHaveBeenCalledTimes(1);
   });
 
   it('reads properties lazily from the ref at fire time', () => {
@@ -98,9 +100,12 @@ describe('useScreenTelemetry', () => {
 
     renderHook(() => useScreenTelemetry('DetailScreen', getProperties));
 
-    expect(Telemetry.trackScreen).toHaveBeenCalledWith(
-      'DetailScreen',
-      expect.objectContaining({ call_number: expect.any(Number) }),
+    expect(Telemetry.trackEvent).toHaveBeenCalledWith(
+      'screen_ready',
+      expect.objectContaining({
+        screen_name: 'DetailScreen',
+        call_number: expect.any(Number),
+      }),
     );
   });
 
@@ -117,6 +122,12 @@ describe('useScreenTelemetry', () => {
     unmount();
 
     expect(mockCancelIdleCallback).toHaveBeenCalledWith(42);
+  });
+
+  it("never counts a screen view, which is the navigator's", () => {
+    renderHook(() => useScreenTelemetry('PantryMain', () => ({})));
+
+    expect(Telemetry.trackScreen).not.toHaveBeenCalled();
   });
 
   it('uses requestIdleCallback to defer tracking', () => {

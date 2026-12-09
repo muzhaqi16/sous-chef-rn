@@ -88,6 +88,9 @@ beforeEach(() => {
     .mocked(Telemetry.trackEvent)
     .mockImplementation(record('telemetry.', undefined));
   jest
+    .mocked(Telemetry.trackActivity)
+    .mockImplementation(record('telemetry.', undefined));
+  jest
     .spyOn(HapticService, 'initialize')
     .mockImplementation(record('haptics', undefined));
   jest

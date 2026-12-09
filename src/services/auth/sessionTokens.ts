@@ -1,29 +1,46 @@
 import { jwtDecode } from 'jwt-decode';
 import type { SessionTokens } from '#platform/ports';
 
-/** Issue time (`iat`, seconds) of a refresh-token JWT; 0 when undecodable. */
-const refreshTokenIssuedAt = (refreshToken: string): number => {
+interface MintClaims {
+  iat?: number;
+  iat_ms?: number;
+}
+
+const decodeMintClaims = (token: string): MintClaims | null => {
   try {
-    const { iat } = jwtDecode<{ iat?: number }>(refreshToken);
-    return typeof iat === 'number' ? iat : 0;
+    return jwtDecode<MintClaims>(token);
   } catch {
-    return 0;
+    return null;
   }
 };
 
 /**
- * The fresher of two token pairs, by refresh-token issue time. A failed secure
+ * When a pair was minted, in ms: the access token's `iat_ms`, else the refresh
+ * token's whole-second `iat`. Two rotations land inside one second (an HTTP
+ * refresh, then the socket's recovery), so `iat` alone cannot order them.
+ */
+const pairMintedAtMs = ({
+  accessToken,
+  refreshToken,
+}: SessionTokens): number => {
+  const accessMintedAtMs = decodeMintClaims(accessToken)?.iat_ms;
+  if (typeof accessMintedAtMs === 'number') return accessMintedAtMs;
+  const refreshIssuedAt = decodeMintClaims(refreshToken)?.iat;
+  return typeof refreshIssuedAt === 'number' ? refreshIssuedAt * 1000 : 0;
+};
+
+/**
+ * The fresher of two token pairs, by mint time. A failed or unfinished secure
  * store write can strand an already-rotated pair there while device storage
- * holds the newer one, and restoring the stale pair 401s into a logout. Ties
- * favour `primary`.
+ * holds the newer one, and restoring the spent pair reads as refresh-token
+ * reuse, which revokes the whole session. Ties favour `primary`.
  */
 export const pickFresherSessionTokens = (
   primary: SessionTokens,
   fallback: SessionTokens | null,
 ): SessionTokens => {
   if (!fallback) return primary;
-  return refreshTokenIssuedAt(fallback.refreshToken) >
-    refreshTokenIssuedAt(primary.refreshToken)
+  return pairMintedAtMs(fallback) > pairMintedAtMs(primary)
     ? fallback
     : primary;
 };

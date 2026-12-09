@@ -263,6 +263,23 @@ describe('TelemetryService', () => {
       );
     });
 
+    it('names the build and the device type on every record, as the dashboards filter by them', async () => {
+      const service = new TelemetryService({
+        enabled: true,
+        enableLogs: true,
+      });
+      service.log('warn', 'Slow GraphQL query: GetPantry');
+      await service.flush();
+      expect(mockSendLogs).toHaveBeenCalledWith([
+        expect.objectContaining({
+          extra: expect.objectContaining({
+            app_version: expect.any(String),
+            device_type: 'physical',
+          }),
+        }),
+      ]);
+    });
+
     it('buffers log entries when enabled', async () => {
       const service = new TelemetryService({
         enabled: true,
@@ -822,20 +839,97 @@ describe('TelemetryService', () => {
   });
 
   // ------------------------------------------------------------------ trackEvent
+  describe('trackActivity', () => {
+    const prodLike = () =>
+      new TelemetryService({
+        enabled: true,
+        enableLogs: true,
+        enableMetrics: true,
+        minLogLevel: 'warn',
+      });
+
+    it('ships its record past a warn floor, naming the build and the device type', async () => {
+      const service = prodLike();
+      service.trackActivity('app_launched', { cold: true });
+      await service.flush();
+
+      expect(mockSendLogs).toHaveBeenCalledWith([
+        expect.objectContaining({
+          level: 'info',
+          message: 'Activity: app_launched',
+          extra: expect.objectContaining({
+            cold: true,
+            event_name: 'app_launched',
+            app_version: expect.any(String),
+            device_type: 'physical',
+          }),
+        }),
+      ]);
+    });
+
+    it('counts the event as trackEvent does', async () => {
+      const service = prodLike();
+      service.trackActivity('app_foregrounded');
+      await service.flush();
+
+      expect(mockSendMetrics).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'app_events_total',
+            labels: expect.objectContaining({
+              event_name: 'app_foregrounded',
+            }),
+          }),
+        ]),
+      );
+    });
+
+    it('ships nothing when the person declined telemetry', async () => {
+      mockUserConsent = false;
+      const service = prodLike();
+      service.trackActivity('app_launched');
+      await service.flush();
+
+      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(mockSendMetrics).not.toHaveBeenCalled();
+    });
+
+    it('ships no record when logs are switched off', async () => {
+      const service = new TelemetryService({
+        enabled: true,
+        enableLogs: false,
+        minLogLevel: 'warn',
+      });
+      service.trackActivity('app_launched');
+      await service.flush();
+
+      expect(mockSendLogs).not.toHaveBeenCalled();
+    });
+  });
+
   describe('trackEvent', () => {
-    it('increments app_events_total without shipping a duplicate log to Loki', async () => {
+    it('ships its record past a warn floor and counts app_events_total', async () => {
       const service = new TelemetryService({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
-        minLogLevel: 'warn', // prod-like: the debug breadcrumb is dropped
+        minLogLevel: 'warn',
       });
       service.trackEvent('button_click', { screen: 'home' });
       await service.flush();
 
-      // The debug breadcrumb is filtered by minLogLevel — no write-amplification.
-      expect(mockSendLogs).not.toHaveBeenCalled();
-
+      expect(mockSendLogs).toHaveBeenCalledWith([
+        expect.objectContaining({
+          level: 'info',
+          message: 'Event: button_click',
+          extra: expect.objectContaining({
+            screen: 'home',
+            event_name: 'button_click',
+            app_version: expect.any(String),
+            device_type: 'physical',
+          }),
+        }),
+      ]);
       expect(mockSendMetrics).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
@@ -898,18 +992,27 @@ describe('TelemetryService', () => {
 
   // ------------------------------------------------------------------ trackScreenView
   describe('trackScreenView', () => {
-    it('increments screen_views_total with screen_name without shipping a duplicate log', async () => {
+    it('ships its record past a warn floor and counts screen_views_total', async () => {
       const service = new TelemetryService({
         enabled: true,
         enableLogs: true,
         enableMetrics: true,
-        minLogLevel: 'warn', // prod-like: the debug breadcrumb is dropped
+        minLogLevel: 'warn',
       });
       service.trackScreenView('HomeScreen', { tab: 'recipes' });
       await service.flush();
 
-      // The debug breadcrumb is filtered by minLogLevel — no write-amplification.
-      expect(mockSendLogs).not.toHaveBeenCalled();
+      expect(mockSendLogs).toHaveBeenCalledWith([
+        expect.objectContaining({
+          level: 'info',
+          message: 'Screen: HomeScreen',
+          extra: expect.objectContaining({
+            tab: 'recipes',
+            screen_name: 'HomeScreen',
+            app_version: expect.any(String),
+          }),
+        }),
+      ]);
 
       expect(mockSendMetrics).toHaveBeenCalledWith(
         expect.arrayContaining([

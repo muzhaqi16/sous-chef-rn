@@ -240,6 +240,56 @@ export async function seedRecipe(recipe: {
   return created.recipe.id;
 }
 
+/**
+ * A recipe planned for today in a one-day plan of the home, since a recipe is
+ * cooked from the plan. Answers the meal's id, whose checkbox cooks it.
+ */
+export async function seedPlannedMeal(
+  homeId: string,
+  recipeId: string,
+): Promise<string> {
+  const today = localDate();
+  const { createMealPlan } = await asTestUser<{
+    createMealPlan: { __typename: string; mealPlan?: { id: string } };
+  }>(
+    `mutation ($input: CreateMealPlanInput!) { createMealPlan(input: $input) { __typename
+      ... on CreateMealPlanPayload { mealPlan { id } }
+      ${ERROR} } }`,
+    {
+      input: {
+        homeId,
+        name: 'Cook',
+        planType: 'DAILY',
+        startDate: today,
+        endDate: today,
+      },
+    },
+  );
+  const plan = payloadOf(createMealPlan, 'CreateMealPlanPayload').mealPlan;
+  if (!plan) throw new Error('No meal plan came back');
+  const { createMealPlanItem } = await asTestUser<{
+    createMealPlanItem: { __typename: string; mealPlanItem?: { id: string } };
+  }>(
+    `mutation ($input: CreateMealPlanItemInput!) { createMealPlanItem(input: $input) { __typename
+      ... on CreateMealPlanItemPayload { mealPlanItem { id } }
+      ${ERROR} } }`,
+    {
+      input: {
+        mealPlanId: plan.id,
+        meal: { recipeId },
+        mealType: 'DINNER',
+        date: today,
+      },
+    },
+  );
+  const meal = payloadOf(
+    createMealPlanItem,
+    'CreateMealPlanItemPayload',
+  ).mealPlanItem;
+  if (!meal) throw new Error('No planned meal came back');
+  return meal.id;
+}
+
 /** A stack as the API holds it, with what one package holds and what was paid. */
 export interface StackOnServer {
   id: string;

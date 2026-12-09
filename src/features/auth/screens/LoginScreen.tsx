@@ -62,7 +62,8 @@ async function loadAuthInfoAsync(
 
     setBiometricEmail(email);
     setBiometricInfo(biometric);
-    Telemetry.trackScreen('LoginScreen', {
+    Telemetry.trackEvent('screen_ready', {
+      screen_name: 'LoginScreen',
       has_stored_credentials: hasCredentials,
       biometric_available: biometric.isAvailable,
       biometric_type: biometric.biometryType,
@@ -174,7 +175,7 @@ export function LoginScreen(): React.JSX.Element {
   }, []);
 
   const onSubmit = async (input: LoginInput) => {
-    Telemetry.trackEvent('login_attempt', { method: 'email_password' });
+    Telemetry.trackActivity('login_attempt', { method: 'email_password' });
     setRefusal(null);
 
     // `login` reports its own failures and resolves false; it does not throw.
@@ -200,7 +201,7 @@ export function LoginScreen(): React.JSX.Element {
       },
     });
     if (signedIn) {
-      Telemetry.trackEvent('login_success', { method: 'email_password' });
+      Telemetry.trackActivity('login_success', { method: 'email_password' });
     }
   };
 
@@ -208,7 +209,7 @@ export function LoginScreen(): React.JSX.Element {
   const handleBiometricLogin = () => {
     if (isBiometricLoading || !biometricBackoff.canAttempt) return;
 
-    Telemetry.trackEvent('login_attempt', {
+    Telemetry.trackActivity('login_attempt', {
       method: 'biometric',
       biometric_type: biometricInfo.biometryType,
     });
@@ -223,7 +224,7 @@ export function LoginScreen(): React.JSX.Element {
         );
 
         if (signedIn) {
-          Telemetry.trackEvent('login_success', {
+          Telemetry.trackActivity('login_success', {
             method: 'biometric',
             biometric_type: biometricInfo.biometryType,
           });

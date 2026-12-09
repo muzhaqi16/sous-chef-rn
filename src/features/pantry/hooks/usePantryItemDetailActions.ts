@@ -173,25 +173,22 @@ export function usePantryItemDetailActions({
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!resolvedPantryId) {
       // Neither source resolved: there is nothing to delete from. Say so rather
       // than dismissing the screen as though it worked.
       alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
       return;
     }
-    try {
-      // Leaves only once the item is gone: a refusal resolves as DATA, and
-      // `removeItem` has already told the user.
-      if (await removeItem(itemId)) {
-        goBack();
-      }
-    } catch (error) {
+    // Leaves at once, as the removal lands on the device before the API
+    // answers. A refusal puts the row back in the list, and `removeItem` says so.
+    goBack();
+    void removeItem(itemId).catch((error: unknown) => {
       errorService.reportError(error, {
         operation: 'PantryItemDetail.deleteItem',
       });
       alertService.alert(t('labels.error'), t('errors.deleteItemFailed'));
-    }
+    });
   };
 
   const handleDelete = () => {
@@ -200,9 +197,7 @@ export function usePantryItemDetailActions({
       // Names what goes, so the confirmation can't be read against another item.
       name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
       t('labels.areYouSureYouWantToDeleteThisItem'),
-      destructiveConfirm(t('labels.delete'), () => {
-        void confirmDelete();
-      }),
+      destructiveConfirm(t('labels.delete'), confirmDelete),
     );
   };
 
