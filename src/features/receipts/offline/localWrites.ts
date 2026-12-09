@@ -53,13 +53,27 @@ export interface NewUsualStore {
 }
 
 /**
+ * When the API dates a check-in's use of its store: the receipt's moment,
+ * else its day.
+ */
+export const receiptUseOf = ({
+  purchasedAt,
+  purchasedOn,
+}: {
+  purchasedAt?: string;
+  purchasedOn: string;
+}): string => purchasedAt ?? `${purchasedOn}T00:00:00.000Z`;
+
+/**
  * `store`, new to the household, as the check-in adds it: a `RECEIPT` usual
- * store for the owner, and for the shopper too when the owner is a household.
+ * store used at `usedAt` for the owner, and for the shopper too when the owner
+ * is a household.
  */
 export const newUsualStoreOf = (
   store: Store,
   owner: StoreOwner,
   shopperId: string | null,
+  usedAt: string,
 ): NewUsualStore => {
   const choice: StoreChoice = { store: { id: store.id, name: store.name } };
   const named: HeldStore = heldStore(store.id) ?? {
@@ -83,7 +97,7 @@ export const newUsualStoreOf = (
       ...each,
       addedVia: UsualStoreSource.Receipt,
       pinned: false,
-      lastUsedAt: new Date().toISOString(),
+      lastUsedAt: usedAt,
       store: named,
       chain: named.chain,
     })),

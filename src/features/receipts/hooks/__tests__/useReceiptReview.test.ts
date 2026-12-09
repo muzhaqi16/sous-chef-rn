@@ -219,6 +219,7 @@ const kitchen = (
 ];
 
 const HOUSEHOLD = { ownerHomeId: 'home-1', ownerUserId: null };
+const SHOPPER = { ownerHomeId: null, ownerUserId: 'user-1' };
 const NO_STACKS: never[] = [];
 
 interface Options {
@@ -257,6 +258,7 @@ async function setup({
       stacks: usePantryItemsIn(PANTRY) ?? NO_STACKS,
       milk: useListedLine('sli-milk'),
       usual: useHeldUsualStores(HOUSEHOLD),
+      own: useHeldUsualStores(SHOPPER),
       search: useStoreSearch(),
     }),
     {
@@ -1794,6 +1796,35 @@ describe('useReceiptReview', () => {
       expect(checkIns()).toHaveLength(1);
       expect(learned).toBeNull();
       expect(storeIds()).toEqual(known);
+    });
+
+    it("dates the learned store's use by the receipt, as the API does", async () => {
+      const { current, checkIns } = await confirmed({
+        seed: knowing(['store-ge']),
+      });
+
+      const [sent] = checkIns();
+      expect(
+        current().usual?.find(usual => usual.store?.id === 'store-27'),
+      ).toMatchObject({ lastUsedAt: sent?.purchasedAt });
+    });
+
+    it("keeps the shopper's own later use of the store", async () => {
+      const { current } = await confirmed({
+        seed: [
+          ...knowing(['store-ge']),
+          aUsualStore({
+            home: null,
+            store: { id: 'store-27', name: 'Kroger #412' },
+            addedVia: 'RECEIPT',
+            lastUsedAt: '2026-10-20T12:00:00.000Z',
+          }),
+        ],
+      });
+
+      expect(
+        current().own?.find(usual => usual.store?.id === 'store-27'),
+      ).toMatchObject({ lastUsedAt: '2026-10-20T12:00:00.000Z' });
     });
 
     it('learns a store the confirm adds, under the id it minted', async () => {

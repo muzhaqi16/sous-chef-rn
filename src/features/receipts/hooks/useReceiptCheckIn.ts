@@ -17,6 +17,7 @@ import {
 import type { CheckInLineToSend } from '../offline/checkInLine';
 import {
   localCheckInLines,
+  receiptUseOf,
   type CheckInInputs,
   type NewUsualStore,
 } from '../offline/localWrites';
@@ -62,8 +63,11 @@ export interface ReceiptToCheckIn {
    * sent once the store exists, while its lines already show.
    */
   storeId?: string | Promise<string | undefined>;
-  /** Whether the store, once it exists, is new to the household. */
-  newStoreOf?: (storeId: string) => NewUsualStore | null;
+  /**
+   * Whether the store, once it exists, is new to the household, its use
+   * dated `usedAt`.
+   */
+  newStoreOf?: (storeId: string, usedAt: string) => NewUsualStore | null;
 }
 
 type ReceiptFields = Omit<
@@ -234,7 +238,9 @@ export function useReceiptCheckIn(listId: string | undefined) {
       errorService.reportError(error, { operation: 'Place a receipt store' });
       return undefined;
     });
-    const newStore = storeId ? newStoreOf?.(storeId) ?? undefined : undefined;
+    const newStore = storeId
+      ? newStoreOf?.(storeId, receiptUseOf(fields)) ?? undefined
+      : undefined;
     const placed: PlacedStore = {
       ...(storeId ? { storeId } : {}),
       ...(newStore ? { newStore } : {}),

@@ -526,7 +526,7 @@ export function useReceiptReview() {
    * it on the server. Nothing is new while the household's stores were never
    * read: an Undo must not remove a store the household already had.
    */
-  const newStoreOf = (id: string): NewUsualStore | null => {
+  const newStoreOf = (id: string, usedAt: string): NewUsualStore | null => {
     const name = store?.name ?? proposedStore?.name;
     if (!usualStores || !name || !storeOwner) return null;
     const choice: StoreChoice = { store: { id, name } };
@@ -542,6 +542,7 @@ export function useReceiptReview() {
       },
       storeOwner,
       user?.id ?? null,
+      usedAt,
     );
   };
 
