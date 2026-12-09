@@ -11,15 +11,15 @@ import {
   Intolerance,
 } from '#graphql/generated/schemaTypes';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
-import { recipeLineRow, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
-import type {
-  RecipeFields,
-  RecipeIngredientRow,
-  RecipeRow,
-} from '#entities/recipe/recipeRows.generated';
-import type { EditableRecipe } from '#features/recipes/hooks/useRecipeFormWrites';
+import { aRecipeAnswer, type RecipeSeed } from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import { useRecipeFormWrites } from '#features/recipes/hooks/useRecipeFormWrites';
 import { useRecipeForm } from '../useRecipeForm';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 
 beforeEach(() => {
@@ -34,34 +34,43 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/** A step as the server numbers it. */
-const step = (
-  number: number,
-  text: string,
-): RecipeFields['instructions'][number] => ({
-  __typename: 'RecipeStep',
-  number,
-  text,
-  section: null,
-});
+const RECIPE_ID = 'recipe-1';
+
+type RecipeAnswer = AnswerOf<typeof GetRecipeDocument>;
 
 /**
- * A recipe as an edit session loads it: a draft with no optional field set and
- * its whole ingredient list on the device, unless stated.
+ * The server's answer for the recipe an edit opens: a draft with no optional
+ * field set and its whole ingredient list unless stated, `fields` over it.
  */
-const editable = ({
-  ingredients = [],
-  linesUnread = false,
-  ...overrides
-}: Partial<RecipeRow> & {
-  ingredients?: RecipeIngredientRow[];
-  /** Part of a recipe over the ingredient limit. */
-  linesUnread?: boolean;
-} = {}): EditableRecipe => ({
-  recipe: recipeRow(overrides),
-  lines: ingredients,
-  linesUnread,
+const answerOf = (
+  seed: Omit<RecipeSeed, 'id'>,
+  fields: NonNullable<RecipeAnswer['recipe']> = {},
+  { more = false }: { more?: boolean } = {},
+): RecipeAnswer => ({
+  recipe: {
+    ...aRecipeAnswer({ id: RECIPE_ID, ...seed }, { more }).recipe,
+    ...fields,
+  },
 });
+
+/** The form, filled as the screen fills it from what the device read. */
+async function filledFrom(answer: RecipeAnswer) {
+  const server = new EdgeServer().answers(GetRecipeDocument, answer);
+  const { result } = renderHookOnDevice(
+    () => ({
+      ...useRecipeForm(),
+      editable: useRecipeFormWrites(RECIPE_ID).editable,
+    }),
+    { link: server.link },
+  );
+  await server.answered(GetRecipeDocument);
+  const { editable } = result.current;
+  if (!editable) throw new Error('the recipe was not read');
+  act(() => {
+    result.current.populateFromRecipe(editable);
+  });
+  return result;
+}
 
 describe('useRecipeForm', () => {
   it('initializes with default state', () => {
@@ -438,182 +447,179 @@ describe('useRecipeForm', () => {
     expect(result.current.buildUpdateInput().tags).toEqual([]);
   });
 
-  it('populateFromRecipe fills form from recipe data', () => {
-    const { result } = renderHook(() => useRecipeForm());
+  // The server answers on a real clock.
+  describe('filled from the recipe an edit opens', () => {
+    beforeEach(() => {
+      jest.useRealTimers();
+    });
 
-    act(() => {
-      result.current.populateFromRecipe(
-        editable({
-          version: 4,
-          name: 'Existing Recipe',
-          servings: 2,
-          diets: [Diet.Keto],
-          healthGoals: [HealthGoal.HighProtein],
-          intolerances: [Intolerance.Dairy],
-          ingredients: [
-            recipeLineRow({ id: 'ing-1', name: 'Salt', quantity: 1 }),
-          ],
-          instructions: [step(1, 'Add salt')],
-        }),
+    it('populateFromRecipe fills form from recipe data', async () => {
+      const result = await filledFrom(
+        answerOf(
+          {
+            name: 'Existing Recipe',
+            servings: 2,
+            diets: [Diet.Keto],
+            lines: [{ id: 'ing-1', name: 'Salt', quantity: 1 }],
+          },
+          {
+            version: 4,
+            healthGoals: [HealthGoal.HighProtein],
+            intolerances: [Intolerance.Dairy],
+            instructions: [{ number: 1, text: 'Add salt' }],
+          },
+        ),
       );
+
+      expect(result.current.state.name).toBe('Existing Recipe');
+      expect(result.current.state.servings).toBe('2');
+      expect(result.current.state.ingredients).toHaveLength(1);
+      expect(result.current.state.steps).toHaveLength(1);
+      expect(result.current.state.steps[0]!.instruction).toBe('Add salt');
+      // Pins: editing a recipe preserves its dietary classification. Hardcoding
+      // [] on populate wipes the tags on the next save.
+      expect(result.current.state.diets).toEqual([Diet.Keto]);
+      expect(result.current.state.healthGoals).toEqual([
+        HealthGoal.HighProtein,
+      ]);
+      expect(result.current.state.intolerances).toEqual([Intolerance.Dairy]);
+      // A save sends the version it loaded, so an edit made since is refused.
+      expect(result.current.buildUpdateInput().version).toBe(4);
+      expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
     });
 
-    expect(result.current.state.name).toBe('Existing Recipe');
-    expect(result.current.state.servings).toBe('2');
-    expect(result.current.state.ingredients).toHaveLength(1);
-    expect(result.current.state.steps).toHaveLength(1);
-    expect(result.current.state.steps[0]!.instruction).toBe('Add salt');
-    // Pins: editing a recipe preserves its dietary classification. Hardcoding
-    // [] on populate wipes the tags on the next save.
-    expect(result.current.state.diets).toEqual([Diet.Keto]);
-    expect(result.current.state.healthGoals).toEqual([HealthGoal.HighProtein]);
-    expect(result.current.state.intolerances).toEqual([Intolerance.Dairy]);
-    // A save sends the version it loaded, so an edit made since is refused.
-    expect(result.current.buildUpdateInput().version).toBe(4);
-    expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
-  });
-
-  // The API matches a replaced ingredient by name, so a renamed one keeps its
-  // line as written only when the form sends it back.
-  it("keeps an ingredient's line as written and its unit through a rename", () => {
-    const { result } = renderHook(() => useRecipeForm());
-
-    act(() => {
-      result.current.populateFromRecipe(
-        editable({
-          ingredients: [
-            recipeLineRow({
-              id: 'ing-1',
-              name: 'all-purpose flour',
-              originalText: '2 ½ cups all-purpose flour, sifted',
-              unit: asAbbreviation({
-                __typename: 'Unit',
-                id: 'u-cup',
-                name: 'cup',
-                symbol: 'cup',
-              }),
-            }),
-          ],
-        }),
-      );
-    });
-    const [loaded] = result.current.state.ingredients;
-    expect(loaded?.unitLabel).toBe('cup');
-    act(() => {
-      result.current.updateIngredient(loaded!.id, { name: 'bread flour' });
-    });
-
-    expect(result.current.buildUpdateInput().ingredients?.[0]).toMatchObject({
-      name: 'bread flour',
-      originalText: '2 ½ cups all-purpose flour, sifted',
-    });
-  });
-
-  // A save sends the whole form: filled from the live recipe, it would set
-  // every change the pending edit holds back to the published value.
-  it('populateFromRecipe reopens a pending edit from what it proposes', () => {
-    const { result } = renderHook(() => useRecipeForm());
-
-    const recipe = editable({
-      name: 'Live Name',
-      servings: 2,
-      status: RecipeStatus.Published,
-      tags: ['live'],
-      instructions: [step(1, 'Live step')],
-      // The live recipe is over the ingredient limit, so the device holds part
-      // of its list; the proposed one below is whole.
-      linesUnread: true,
-      pendingRevision: {
-        __typename: 'RecipeRevision',
-        version: 1,
-        id: 'rev-1',
-        proposed: {
-          __typename: 'RecipeContent',
-          name: 'Proposed Name',
-          description: 'Proposed description',
-          imageUrl: null,
-          videoUrl: null,
-          servings: 6,
-          prepTimeMinutes: 15,
-          cookTimeMinutes: 30,
-          caloriesPerServing: null,
-          difficulty: Difficulty.Medium,
-          category: RecipeCategory.MainCourse,
-          cuisines: [Cuisine.Italian],
-          diets: [],
-          healthGoals: [],
-          intolerances: [],
-          notes: null,
-          tips: null,
-          originalAuthor: null,
-          tags: ['proposed'],
-          instructions: [step(1, 'Proposed step')],
-          ingredients: [
-            {
-              __typename: 'RecipeIngredientLine',
-              name: 'Olive oil',
-              quantity: 2,
-              item: {
-                __typename: 'Item',
-                version: 1,
-                id: 'item-oil',
-                name: 'Olive oil',
-                imageUrl: null,
+    // The API matches a replaced ingredient by name, so a renamed one keeps its
+    // line as written only when the form sends it back.
+    it("keeps an ingredient's line as written and its unit through a rename", async () => {
+      const { recipe } = answerOf({
+        lines: [{ id: 'ing-1', name: 'all-purpose flour', unit: 'cup' }],
+      });
+      const connection = recipe?.ingredientsConnection;
+      const result = await filledFrom({
+        recipe: {
+          ...recipe,
+          ingredientsConnection: {
+            ...connection,
+            edges: connection?.edges?.map(edge => ({
+              ...edge,
+              node: {
+                ...edge?.node,
+                originalText: '2 ½ cups all-purpose flour, sifted',
               },
-              unit: asAbbreviation({
-                __typename: 'Unit',
-                id: 'unit-tbsp',
-                name: 'tablespoon',
-                symbol: 'tbsp',
-              }),
-              isOptional: false,
-              notes: null,
-              preparation: null,
-              sortOrder: 0,
-              section: null,
-            },
-          ],
+            })),
+          },
         },
-      },
+      });
+      const [loaded] = result.current.state.ingredients;
+      expect(loaded?.unitLabel).toBe('cup');
+      act(() => {
+        result.current.updateIngredient(loaded!.id, { name: 'bread flour' });
+      });
+
+      expect(result.current.buildUpdateInput().ingredients?.[0]).toMatchObject({
+        name: 'bread flour',
+        originalText: '2 ½ cups all-purpose flour, sifted',
+      });
     });
 
-    act(() => {
-      result.current.populateFromRecipe(recipe);
+    // A save sends the whole form: filled from the live recipe, it would set
+    // every change the pending edit holds back to the published value.
+    it('populateFromRecipe reopens a pending edit from what it proposes', async () => {
+      const result = await filledFrom(
+        answerOf(
+          { name: 'Live Name', servings: 2, status: 'PUBLISHED' },
+          {
+            tags: ['live'],
+            instructions: [{ number: 1, text: 'Live step' }],
+            pendingRevision: {
+              __typename: 'RecipeRevision',
+              version: 1,
+              id: 'rev-1',
+              proposed: {
+                __typename: 'RecipeContent',
+                name: 'Proposed Name',
+                description: 'Proposed description',
+                imageUrl: null,
+                videoUrl: null,
+                servings: 6,
+                prepTimeMinutes: 15,
+                cookTimeMinutes: 30,
+                caloriesPerServing: null,
+                difficulty: Difficulty.Medium,
+                category: RecipeCategory.MainCourse,
+                cuisines: [Cuisine.Italian],
+                diets: [],
+                healthGoals: [],
+                intolerances: [],
+                notes: null,
+                tips: null,
+                originalAuthor: null,
+                tags: ['proposed'],
+                instructions: [{ number: 1, text: 'Proposed step' }],
+                ingredients: [
+                  {
+                    __typename: 'RecipeIngredientLine',
+                    name: 'Olive oil',
+                    quantity: 2,
+                    item: {
+                      __typename: 'Item',
+                      version: 1,
+                      id: 'item-oil',
+                      name: 'Olive oil',
+                      imageUrl: null,
+                    },
+                    unit: {
+                      __typename: 'Unit',
+                      id: 'unit-tbsp',
+                      name: 'tablespoon',
+                      symbol: 'tbsp',
+                    },
+                    isOptional: false,
+                    notes: null,
+                    preparation: null,
+                    sortOrder: 0,
+                    section: null,
+                  },
+                ],
+              },
+            },
+          },
+          // The live recipe is over the ingredient limit, so the device holds
+          // part of its list; the proposed one is whole.
+          { more: true },
+        ),
+      );
+
+      expect(result.current.state.name).toBe('Proposed Name');
+      expect(result.current.state.servings).toBe('6');
+      expect(result.current.state.difficulty).toBe(Difficulty.Medium);
+      expect(result.current.state.tags).toBe('proposed');
+      expect(result.current.state.steps[0]!.instruction).toBe('Proposed step');
+      expect(result.current.state.ingredients).toEqual([
+        expect.objectContaining({
+          name: 'Olive oil',
+          quantity: 2,
+          unitId: 'unit-tbsp',
+          itemId: 'item-oil',
+        }),
+      ]);
+      // The status is the recipe's own: a pending edit leaves it PUBLISHED.
+      expect(result.current.state.status).toBe(RecipeStatus.Published);
+      // The form holds the proposed list, all of it, so its save may replace.
+      expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
     });
 
-    expect(result.current.state.name).toBe('Proposed Name');
-    expect(result.current.state.servings).toBe('6');
-    expect(result.current.state.difficulty).toBe(Difficulty.Medium);
-    expect(result.current.state.tags).toBe('proposed');
-    expect(result.current.state.steps[0]!.instruction).toBe('Proposed step');
-    expect(result.current.state.ingredients).toEqual([
-      expect.objectContaining({
-        name: 'Olive oil',
-        quantity: 2,
-        unitId: 'unit-tbsp',
-        itemId: 'item-oil',
-      }),
-    ]);
-    // The status is the recipe's own: a pending edit leaves it PUBLISHED.
-    expect(result.current.state.status).toBe(RecipeStatus.Published);
-    // The form holds the proposed list, all of it, so its save may replace.
-    expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
-  });
+    // A save replaces the whole list with the form's, which holds one page of a
+    // recipe over the limit.
+    it('populateFromRecipe marks a recipe over the ingredient limit', async () => {
+      const result = await filledFrom(
+        answerOf({}, { version: 7 }, { more: true }),
+      );
 
-  // A save replaces the whole list with the form's, which holds one page of a
-  // recipe over the limit.
-  it('populateFromRecipe marks a recipe over the ingredient limit', () => {
-    const { result } = renderHook(() => useRecipeForm());
-
-    act(() => {
-      result.current.populateFromRecipe(
-        editable({ version: 7, linesUnread: true }),
+      expect(result.current.buildUpdateInput()).toEqual(
+        expect.objectContaining({ version: 7, ingredientsUnread: true }),
       );
     });
-
-    expect(result.current.buildUpdateInput()).toEqual(
-      expect.objectContaining({ version: 7, ingredientsUnread: true }),
-    );
   });
 
   it('setDiets, setHealthGoals, setIntolerances update tags', () => {
