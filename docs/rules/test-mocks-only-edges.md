@@ -14,7 +14,7 @@ Seed what the hook would read through the builders (`aPantry`, `anAccount`, …)
 
 ## Why
 
-`test-fakes-edges` keeps Apollo and the replica out of a behaviour test, but a test that mocks the feature hook or the entity's data module above them skips the same layers: it checks what the mock returns, and a change to the data module's shape rewrites the mock in every test that made one. Faking only the device and the network keeps a test on what the app does. A transport mock (`src/apollo`, `src/graphql`, a generated document) is `test-fakes-edges`' finding, not this rule's. Its own rule ID: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+`test-fakes-edges` keeps Apollo and the replica out of a behaviour test, but a test that mocks the feature hook or the entity's data module above them skips the same layers: it checks what the mock returns, and a change to the data module's shape rewrites the mock in every test that made one. Faking only the device and the network keeps a test on what the app does. A transport mock (`src/apollo`, `src/graphql`, a generated document) is `test-fakes-edges`' finding, not this rule's. Its own rule ID, so a file-scoped override in `eslint/project.js` lifts this rule alone.
 
 ## Exempt
 

@@ -20,7 +20,7 @@ The bans apply to imports and to the module a `jest.mock`, `jest.requireActual` 
 
 ## Why
 
-Tests that mocked Apollo per operation and asserted its cache were 54% of the lines the SQLite move changed. A test that fakes only the device and network describes what the app does, so a storage or transport change does not rewrite it. A test that reads the replica, names a row type or seeds a fixture's stored shape is coupled the same way, one layer down. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+Tests that mocked Apollo per operation and asserted its cache were 54% of the lines the SQLite move changed. A test that fakes only the device and network describes what the app does, so a storage or transport change does not rewrite it. A test that reads the replica, names a row type or seeds a fixture's stored shape is coupled the same way, one layer down. Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 

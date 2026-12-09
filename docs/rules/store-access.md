@@ -15,7 +15,7 @@ In React, a named hook exported by `#store/useAppStore`. Outside React, a named 
 
 ## Why
 
-A selector passed from a component couples it to the store's shape and to Zustand's API, and so does `useStore.getState().field` in a service; named hooks and accessors keep both inside the store, so a store change or a library swap edits `src/store/` only. The receiver is matched by name (`use…Store`, `storeApi`), so a store passed around under another name is caught only with `importedStore`, at its import. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+A selector passed from a component couples it to the store's shape and to Zustand's API, and so does `useStore.getState().field` in a service; named hooks and accessors keep both inside the store, so a store change or a library swap edits `src/store/` only. The receiver is matched by name (`use…Store`, `storeApi`), so a store passed around under another name is caught only with `importedStore`, at its import. Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 

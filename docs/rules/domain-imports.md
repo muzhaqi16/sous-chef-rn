@@ -15,7 +15,7 @@ The app's own types and pure rules in `domain/`; what a rule needs from the stor
 
 ## Why
 
-The domain is the centre of the dependency rule (`docs/architecture.md` § Dependency rule): everything else may import it, and it imports nothing that a swap of storage, transport or framework would change. A pure utility library (`date-fns`) is allowed. `src/utils` is not: it mixes pure helpers with formatters that import generated types, i18n and the device's locale, and an import cannot show which a module is, so a pure helper the domain needs moves into `domain/`. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+The domain is the centre of the dependency rule (`docs/architecture.md` § Dependency rule): everything else may import it, and it imports nothing that a swap of storage, transport or framework would change. A pure utility library (`date-fns`) is allowed. `src/utils` is not: it mixes pure helpers with formatters that import generated types, i18n and the device's locale, and an import cannot show which a module is, so a pure helper the domain needs moves into `domain/`. Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 
@@ -25,6 +25,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production files in `src/domain/`, a feature's `domain/` and an entity's `domain/`.md` § Bulk suppressions).
+Enabled for production files in `src/domain/`, a feature's `domain/` and an entity's `domain/`.
 
 Source: [`eslint/plugin/rules/domain-imports.js`](../../eslint/plugin/rules/domain-imports.js) · spec: [`__tests__/lint/rules/domain-imports.test.ts`](../../__tests__/lint/rules/domain-imports.test.ts)

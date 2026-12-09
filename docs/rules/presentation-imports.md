@@ -15,7 +15,7 @@ An entity's data module (`usePantryItem(id)` from `pantryItemData.ts`) or a hook
 
 ## Why
 
-Screens took row and fragment types and read storage directly, so moving the offline data to SQLite edited 262 screen and component files. With presentation on the app's own types, a change of storage or transport stops at the data layer and the hooks. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+Screens took row and fragment types and read storage directly, so moving the offline data to SQLite edited 262 screen and component files. With presentation on the app's own types, a change of storage or transport stops at the data layer and the hooks. Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 

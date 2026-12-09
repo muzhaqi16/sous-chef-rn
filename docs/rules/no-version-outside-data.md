@@ -12,7 +12,7 @@ A write that takes ids and values. For a change made while the person looked, th
 
 ## Why
 
-`version` is the server's optimistic lock, a storage and transport detail. Passed through the UI it ties screens to the sync protocol, and a stale one sent from a spread is easy to miss. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+`version` is the server's optimistic lock, a storage and transport detail. Passed through the UI it ties screens to the sync protocol, and a stale one sent from a spread is easy to miss. Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 

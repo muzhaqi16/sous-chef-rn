@@ -14,7 +14,7 @@ The entity's data module (`usePantryItem(id)`, `useOpenPantryItemBatch()`), whic
 
 ## Why
 
-A hook is a view model: it combines reads and actions for a screen. When it queries storage itself, or reaches past an entity's data module to its rows, documents or write descriptors, a storage or transport change edits every hook. Apollo stays allowed here for an online-only read until that read moves to the data layer (`docs/architecture.md` § Dependency rule). Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+A hook is a view model: it combines reads and actions for a screen. When it queries storage itself, or reaches past an entity's data module to its rows, documents or write descriptors, a storage or transport change edits every hook. Apollo stays allowed here for an online-only read until that read moves to the data layer (`docs/architecture.md` § Dependency rule). Its own rule ID rather than a `no-restricted-imports` or boundaries entry, so a file-scoped override in `eslint/project.js` lifts this ban alone.
 
 ## Options
 

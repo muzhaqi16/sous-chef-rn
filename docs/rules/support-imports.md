@@ -15,7 +15,7 @@ Types from `src/domain/` or a feature's or entity's `domain/`; values passed in 
 
 ## Why
 
-A formatter or a shared type that names a generated type carries the API's shape into every screen that calls it, past `presentation-imports`: the review of the pantry example found `formatQuantity` and `src/types` doing so. Holding support code to the same bans as presentation keeps a storage or transport change inside the data layer. Its own rule ID: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+A formatter or a shared type that names a generated type carries the API's shape into every screen that calls it, past `presentation-imports`: the review of the pantry example found `formatQuantity` and `src/types` doing so. Holding support code to the same bans as presentation keeps a storage or transport change inside the data layer. Its own rule ID, so a file-scoped override in `eslint/project.js` lifts this rule alone.
 
 ## Options
 
