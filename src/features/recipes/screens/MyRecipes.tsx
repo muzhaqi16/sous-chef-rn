@@ -19,6 +19,7 @@ import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
+import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
@@ -36,6 +37,8 @@ const MyRecipesContent: React.FC = () => {
   const {
     recipes: filteredRecipes,
     isEmpty,
+    complete,
+    offline,
     dataState,
     refetch,
   } = useRecipeManagement(searchQuery);
@@ -55,8 +58,8 @@ const MyRecipesContent: React.FC = () => {
     perfCallbacks.onDataReferenceChange,
   );
 
-  // A result is every recipe the person wrote, so no match is the answer.
-  const noMatch = useNoMatchCopy(searchQuery.trim(), true);
+  // Once the device holds every recipe the person wrote, no match is the answer.
+  const noMatch = useNoMatchCopy(searchQuery.trim(), complete);
 
   // A search matching nothing is not an empty library: `isEmpty` reads the
   // UNFILTERED list, so this branch keeps a non-matching query off both a blank
@@ -134,6 +137,14 @@ const MyRecipesContent: React.FC = () => {
             keyExtractor={keyExtractor}
             getItemType={getItemType}
             renderItem={renderItem}
+            ListFooterComponent={
+              <PaginationFooter
+                hasMore={!complete}
+                isFetchingMore={!complete && !offline}
+                itemCount={filteredRecipes.length}
+                networkWithheld={offline}
+              />
+            }
             refreshControl={
               <PlainScrollRefreshControl
                 refreshing={refreshing}

@@ -326,23 +326,24 @@ export function useSavedRecipeList():
 }
 
 /**
- * The recipes the person wrote, newest published first; undefined until the
- * device holds every recipe they reach. A recipe keeps its value while its row
- * is unchanged.
+ * The recipes the person wrote that the device holds, newest published first,
+ * and whether it holds every recipe they reach (`whole`): the rest are read in
+ * the background meanwhile. A recipe keeps its value while its row is unchanged.
  */
-export function useAuthoredRecipeList(
-  userId: string | null,
-): readonly Recipe[] | undefined {
-  const held = useHoldsRecipes();
+export function useAuthoredRecipeList(userId: string | null): {
+  readonly authored: readonly Recipe[] | undefined;
+  readonly whole: boolean;
+} {
+  const whole = useHoldsRecipes();
   const authored = useTableRead<MappedRows<Recipe> | undefined>(
-    held && userId ? heldReplica() : null,
+    userId ? heldReplica() : null,
     RECIPE_TABLE.name,
     `authoredRecipes:${userId ?? ''}`,
     (store, previous) =>
       mapRows(userId ? readAuthored(store, userId) : [], previous, toRecipe),
     undefined,
   );
-  return authored?.values;
+  return { authored: authored?.values, whole };
 }
 
 /**

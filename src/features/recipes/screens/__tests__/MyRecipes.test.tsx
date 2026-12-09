@@ -59,10 +59,19 @@ describe('MyRecipes', () => {
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
   });
 
-  it('waits while a recipe the person reaches is still being read', () => {
+  it('lists what it holds while a recipe the person reaches is still being read', () => {
     openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
 
-    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
+  });
+
+  it('says offline why the rest is not coming yet', () => {
+    goOffline();
+    openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
+
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.offlineNoMorePages'))).toBeOnTheScreen();
   });
 
   it('says offline, never "no recipes", while the device holds none', () => {

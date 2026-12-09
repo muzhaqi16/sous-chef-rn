@@ -80,11 +80,12 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
   holds, and dates the position.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. Until it is held its screens read it online (`rowFirst`), the Saved list shows its
-  save's card, and My recipes waits for the whole kind (`holdsKind`). With no position it is never
-  pulled; it is read in full one at a time once the pass ends and the host is idle (`scheduleIdle`), at
-  most one a second, half the API's `syncSnapshot` budget, and its position is pulled by the next pass
-  a signal starts, so a stuck `RESYNC_REQUIRED` costs a read a signal, never a loop. A read asked for
-  by name (`refresh`) goes at once, and `whenSettled` waits for the pass alone.
+  save's card, and My recipes lists the ones held, its footer saying more are coming (`holdsKind`).
+  With no position it is never pulled; it is read in full one at a time once the pass ends and the
+  host is idle (`scheduleIdle`), at most one a second, half the API's `syncSnapshot` budget, and its
+  position is pulled by the next pass a signal starts, so a stuck `RESYNC_REQUIRED` costs a read a
+  signal, never a loop. A read asked for by name (`refresh`) goes at once, and `whenSettled` waits
+  for the pass alone.
 - **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope missing from a `syncScopes`
   read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
   scope with a position counts as held. The scope's rows and its position leave in one transaction.

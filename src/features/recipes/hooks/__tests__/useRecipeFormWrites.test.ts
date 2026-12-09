@@ -105,7 +105,9 @@ const renderWrites = (
       const [opened, open] = useState(recipeId);
       return {
         open,
-        mine: useAuthoredRecipeList('author-1')?.map(({ name }) => name),
+        mine: useAuthoredRecipeList('author-1').authored?.map(
+          ({ name }) => name,
+        ),
         ...useRecipeFormWrites(opened),
       };
     },
