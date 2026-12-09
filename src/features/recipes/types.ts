@@ -1,12 +1,11 @@
+import type { Diet, Intolerance } from '#domain/diet';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
 import type {
   Cuisine,
-  RecipeStatus,
   Difficulty,
   RecipeCategory,
-  Diet,
-  HealthGoal,
-  Intolerance,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/recipe/domain/recipeCategories';
 
 export interface IngredientFormState {
   id: string; // local temp id

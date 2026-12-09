@@ -4,10 +4,9 @@ import type {
   CreateRecipeInput,
   RecipeAttributionInput,
   RecipeIngredientInput,
-  Diet,
-  HealthGoal,
-  Intolerance,
 } from '#graphql/generated/schemaTypes';
+import type { Diet, Intolerance } from '#domain/diet';
+import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
 import type { RecipeCaptureQuery } from '#features/recipes/hooks/useRecipeCapture.generated';
 import type {
   EditableRecipe,

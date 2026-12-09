@@ -32,60 +32,6 @@
       "count": 2
     }
   },
-  "src/features/recipes/components/ActiveFilterChipsRow.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/DataAttributionNotices.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/RecipeFilterSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeDetail/IngredientTile.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeDetail/RecipeDetailSheets.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/recipes/components/recipeDetail/RecipeEnrichment.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeForm/RecipeBasicFields.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeForm/RecipeCategoryFields.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/components/recipeForm/RecipeTagsSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/useCaptureDraft.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -109,11 +55,6 @@
       "count": 1
     }
   },
-  "src/features/recipes/hooks/useRecipeFilters.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/useRecipeFormWrites.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
@@ -125,25 +66,9 @@
       "count": 1
     }
   },
-  "src/features/recipes/screens/RecipeDetail/useRecipeDetail.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/recipes/screens/RecipeDetail/useRecipeHeaderActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/recipes/screens/RecipeForm/recipeFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/recipes/screens/RecipeForm/useRecipeForm.ts": {
@@ -154,31 +79,8 @@
       "count": 4
     }
   },
-  "src/features/recipes/screens/useRecipeScreen.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/types.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/ui/CuisineChips.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/recipes/utils/__tests__/pastedIngredients.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/utils/cuisines.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },
@@ -190,11 +92,6 @@
   "src/features/recipes/utils/recipeCaptureOutcome.ts": {
     "sous-chef/support-imports": {
       "count": 2
-    }
-  },
-  "src/features/recipes/utils/recipeFilterOptions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
     }
   },
   "src/features/recipes/utils/recipeShoppingRows.ts": {

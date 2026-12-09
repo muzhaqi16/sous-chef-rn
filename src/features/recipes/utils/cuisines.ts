@@ -1,4 +1,7 @@
-import { Cuisine } from '#graphql/generated/schemaTypes';
+import {
+  CUISINES,
+  type Cuisine,
+} from '#entities/recipe/domain/recipeCategories';
 import type { TranslationKey } from '#i18n';
 
 export interface PopularCuisine {
@@ -12,23 +15,23 @@ export const cuisineLabelKey = (value: Cuisine): `cuisines.${Cuisine}` =>
   `cuisines.${value}`;
 
 export const POPULAR_CUISINES: PopularCuisine[] = [
-  { labelKey: cuisineLabelKey(Cuisine.Italian), value: Cuisine.Italian },
-  { labelKey: cuisineLabelKey(Cuisine.Mexican), value: Cuisine.Mexican },
-  { labelKey: cuisineLabelKey(Cuisine.Chinese), value: Cuisine.Chinese },
-  { labelKey: cuisineLabelKey(Cuisine.Japanese), value: Cuisine.Japanese },
-  { labelKey: cuisineLabelKey(Cuisine.Indian), value: Cuisine.Indian },
-  { labelKey: cuisineLabelKey(Cuisine.Thai), value: Cuisine.Thai },
+  { labelKey: cuisineLabelKey('ITALIAN'), value: 'ITALIAN' },
+  { labelKey: cuisineLabelKey('MEXICAN'), value: 'MEXICAN' },
+  { labelKey: cuisineLabelKey('CHINESE'), value: 'CHINESE' },
+  { labelKey: cuisineLabelKey('JAPANESE'), value: 'JAPANESE' },
+  { labelKey: cuisineLabelKey('INDIAN'), value: 'INDIAN' },
+  { labelKey: cuisineLabelKey('THAI'), value: 'THAI' },
   {
-    labelKey: cuisineLabelKey(Cuisine.Mediterranean),
-    value: Cuisine.Mediterranean,
+    labelKey: cuisineLabelKey('MEDITERRANEAN'),
+    value: 'MEDITERRANEAN',
   },
-  { labelKey: cuisineLabelKey(Cuisine.American), value: Cuisine.American },
+  { labelKey: cuisineLabelKey('AMERICAN'), value: 'AMERICAN' },
 ];
 
 // Helper function to get all cuisine options (popular + remaining)
 export const getAllCuisineOptions = () => {
   const popularValues: Cuisine[] = POPULAR_CUISINES.map(c => c.value);
-  const allCuisines = Object.values(Cuisine);
+  const allCuisines = CUISINES;
 
   const remainingCuisines = allCuisines
     .filter(c => !popularValues.includes(c))

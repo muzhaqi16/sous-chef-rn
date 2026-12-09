@@ -2,15 +2,14 @@ import { array, mixed, number, object, string, type ObjectSchema } from 'yup';
 import type { TranslationKey } from '#i18n';
 import { commaTagsRule, lazyMessage } from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
-import {
-  RecipeStatus,
-  type Cuisine,
-  type Difficulty,
-  type RecipeCategory,
-  type Diet,
-  type HealthGoal,
-  type Intolerance,
-} from '#graphql/generated/schemaTypes';
+import type { Diet, Intolerance } from '#domain/diet';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
+import type {
+  Cuisine,
+  Difficulty,
+  RecipeCategory,
+} from '#entities/recipe/domain/recipeCategories';
 import type {
   CapturedFrom,
   IngredientFormState,
@@ -32,6 +31,12 @@ export const httpUrl = (key: TranslationKey) =>
       excludeEmptyString: true,
     })
     .max(2048, lazyMessage(key));
+
+const RECIPE_STATUSES: readonly RecipeStatus[] = [
+  'DRAFT',
+  'PENDING_REVIEW',
+  'PUBLISHED',
+];
 
 /** The API's JSON-scalar bounds. */
 const JSON_MAX_ITEMS = 1000;
@@ -92,7 +97,7 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   difficulty: mixed<Difficulty>().nullable().defined(),
   category: mixed<RecipeCategory>().nullable().defined(),
   cuisines: array().of(mixed<Cuisine>().defined()).defined(),
-  status: mixed<RecipeStatus>().oneOf(Object.values(RecipeStatus)).defined(),
+  status: mixed<RecipeStatus>().oneOf(RECIPE_STATUSES).defined(),
   diets: array().of(mixed<Diet>().defined()).defined(),
   healthGoals: array().of(mixed<HealthGoal>().defined()).defined(),
   intolerances: array().of(mixed<Intolerance>().defined()).defined(),
@@ -146,7 +151,7 @@ export const recipeFormDefaults = (): RecipeFormState => ({
   difficulty: null,
   category: null,
   cuisines: [],
-  status: RecipeStatus.Draft,
+  status: 'DRAFT',
   diets: [],
   healthGoals: [],
   intolerances: [],

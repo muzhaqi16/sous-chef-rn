@@ -4,11 +4,11 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import {
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import type {
+  Cuisine,
   Difficulty,
-  RecipeStatus,
-  type Cuisine,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/recipe/domain/recipeCategories';
 import type { RecipeFormState } from '#features/recipes/types';
 import { CuisineChips } from '#features/recipes/ui/CuisineChips';
 
@@ -20,14 +20,14 @@ interface RecipeCategoryFieldsProps {
   ) => void;
 }
 
-const DIFFICULTIES = [
-  Difficulty.VeryEasy,
-  Difficulty.Easy,
-  Difficulty.Medium,
-  Difficulty.Hard,
-  Difficulty.Expert,
+const DIFFICULTIES: Difficulty[] = [
+  'VERY_EASY',
+  'EASY',
+  'MEDIUM',
+  'HARD',
+  'EXPERT',
 ];
-const STATUSES = [RecipeStatus.Draft, RecipeStatus.Published];
+const STATUSES: RecipeStatus[] = ['DRAFT', 'PUBLISHED'];
 
 export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
   state,
@@ -60,7 +60,7 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
         <SegmentedControl
           label={t('recipes.difficulty')}
           options={DIFFICULTIES}
-          value={Difficulty.Medium}
+          value={'MEDIUM'}
           onChange={v => updateField('difficulty', v)}
           formatLabel={formatDifficulty}
         />
@@ -75,11 +75,7 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
       <SegmentedControl
         label={t('labels.status')}
         options={STATUSES}
-        value={
-          state.status === RecipeStatus.PendingReview
-            ? RecipeStatus.Published
-            : state.status
-        }
+        value={state.status === 'PENDING_REVIEW' ? 'PUBLISHED' : state.status}
         onChange={v => updateField('status', v)}
         formatLabel={formatStatus}
       />

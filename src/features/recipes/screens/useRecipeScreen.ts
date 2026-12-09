@@ -14,7 +14,7 @@ import {
   type SearchOutcome,
 } from '#features/recipes/hooks/useRecipeSearch';
 import type { IconName } from '#components/atoms/Icon';
-import type { Intolerance } from '#graphql/generated/schemaTypes';
+import type { Intolerance } from '#domain/diet';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import { oneDietPerGroup } from '#domain/dietary';
 import { useSavedRecipeIds } from '#entities/recipe/recipeData';

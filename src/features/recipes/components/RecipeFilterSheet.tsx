@@ -8,7 +8,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import type { Diet } from '#graphql/generated/schemaTypes';
+import type { Diet } from '#domain/diet';
 import { withDietPicked } from '#domain/dietary';
 import {
   type RecipeFilters,
