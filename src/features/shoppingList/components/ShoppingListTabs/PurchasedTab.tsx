@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -8,7 +8,6 @@ import { SkeletonList } from '#features/shoppingList/components/SkeletonList';
 import { ShoppingListItemSkeleton } from '#features/shoppingList/components/skeletons/ShoppingListItemSkeleton';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { useDeferredRender } from '#hooks/performance/useDeferredRender';
-import { useMinimumVisible } from '#features/shoppingList/hooks/useMinimumVisible';
 import { StaggeredTabContent } from './StaggeredTabContent';
 import { useShoppingListTabsActions } from './ShoppingListTabsActionsContext';
 import {
@@ -16,10 +15,6 @@ import {
   useShoppingListSearchQuery,
 } from './ShoppingListDataContext';
 import { motion } from '#theme/motion';
-
-// Module-level flag: once purchased tab content has been shown, skip skeletons on remount.
-// Persists across component unmount/remount (stack navigation), resets on app restart.
-let hasPurchasedTabShownContent = false;
 
 const PurchasedTabComponent: React.FC = () => {
   // PERF: All data from context so renderScene in ShoppingListTabs is data-free and stable
@@ -52,30 +47,13 @@ const PurchasedTabComponent: React.FC = () => {
   const [listPainted, setListPainted] = useState(false);
   const handleFirstContentLayout = () => setListPainted(true);
 
-  // Sync the module-level flag when content is truly rendered (ready, loaded,
-  // not transitioning, and — when there are rows — actually painted).
-  useEffect(() => {
-    if (
-      isReady &&
-      !loading &&
-      !isTransitioning &&
-      (items.length === 0 || listPainted)
-    ) {
-      hasPurchasedTabShownContent = true;
-    }
-  }, [isReady, loading, isTransitioning, items.length, listPainted]);
-
-  // Show skeletons only on the very first data load, before content is ready
-  // AND painted. The minimum-visible latch keeps a fast cache-warm load from
-  // flashing them for a sub-perceptible frame; when content is ready
-  // immediately it never arms.
-  const rawShowSkeletons =
-    !hasPurchasedTabShownContent &&
-    (!isReady ||
-      isTransitioning ||
-      !!loading ||
-      (items.length > 0 && !listPainted));
-  const showSkeletons = useMinimumVisible(rawShowSkeletons);
+  // As on the Shopping tab: up until its rows show and while the list is not
+  // read; the exit fade is the anti-flash smoothing.
+  const showSkeletons =
+    !isReady ||
+    isTransitioning ||
+    !!loading ||
+    (items.length > 0 && !listPainted);
 
   const { t } = useTranslation();
   const searchQuery = useShoppingListSearchQuery();
@@ -121,7 +99,7 @@ const PurchasedTabComponent: React.FC = () => {
           onEndReached={onEndReached}
           hasMore={hasMore}
           isLoadingMore={isLoadingMore}
-          listEmptyComponent={emptyComponent}
+          listEmptyComponent={showSkeletons ? null : emptyComponent}
           onScroll={onScroll}
           onScrollBeginDrag={onScrollBeginDrag}
           onScrollEndDrag={onScrollEndDrag}

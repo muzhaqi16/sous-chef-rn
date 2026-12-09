@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -10,7 +10,6 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { ShoppingEmptyIllustration } from '#features/shoppingList/components/ShoppingEmptyIllustration';
 import { useDeferredRender } from '#hooks/performance/useDeferredRender';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
-import { useMinimumVisible } from '#features/shoppingList/hooks/useMinimumVisible';
 import { StaggeredTabContent } from './StaggeredTabContent';
 import { useShoppingListTabsActions } from './ShoppingListTabsActionsContext';
 import {
@@ -21,10 +20,6 @@ import { useShoppingListModalActions } from '#features/shoppingList/context/Shop
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { motion } from '#theme/motion';
 import { sampleFrames } from '#utils/measureMarks';
-
-// Module scope so it survives unmount/remount through stack navigation (and
-// resets on app restart): once content has shown, skeletons are skipped.
-let hasShoppingTabShownContent = false;
 
 const ShoppingTabComponent: React.FC = () => {
   // All data via context, so ShoppingListTabs' renderScene stays data-free.
@@ -57,27 +52,14 @@ const ShoppingTabComponent: React.FC = () => {
   const [listPainted, setListPainted] = useState(false);
   const handleFirstContentLayout = () => setListPainted(true);
 
-  // Latch the module flag only once content is really on screen.
-  useEffect(() => {
-    if (
-      isReady &&
-      !loading &&
-      !isTransitioning &&
-      (items.length === 0 || listPainted)
-    ) {
-      hasShoppingTabShownContent = true;
-    }
-  }, [isReady, loading, isTransitioning, items.length, listPainted]);
-
-  // First data load only. The minimum-visible latch below keeps a cache-warm
-  // load from flashing them for a sub-perceptible frame.
-  const rawShowSkeletons =
-    !hasShoppingTabShownContent &&
-    (!isReady ||
-      isTransitioning ||
-      !!loading ||
-      (items.length > 0 && !listPainted));
-  const showSkeletons = useMinimumVisible(rawShowSkeletons);
+  // Up from this mount's first commit until its rows show, and while the list
+  // is not read, so a loading list never reads as empty. The exit fade is the
+  // anti-flash smoothing.
+  const showSkeletons =
+    !isReady ||
+    isTransitioning ||
+    !!loading ||
+    (items.length > 0 && !listPainted);
 
   const { t } = useTranslation();
   const searchQuery = useShoppingListSearchQuery();
@@ -135,7 +117,7 @@ const ShoppingTabComponent: React.FC = () => {
           onEndReached={onEndReached}
           hasMore={hasMore}
           isLoadingMore={isLoadingMore}
-          listEmptyComponent={emptyComponent}
+          listEmptyComponent={showSkeletons ? null : emptyComponent}
           onScroll={onScroll}
           onScrollBeginDrag={() => {
             sampleFrames('scrollFrames', 2000);

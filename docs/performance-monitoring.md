@@ -518,10 +518,10 @@ EXCLUDED launch stays distinguishable from an unmeasured one. The bound is not
 defended by argument: a non-trivial rate on that counter is the evidence for
 changing it.
 
-**A terminating condition reads the UN-SMOOTHED signal.** The pantry's skeletons
-pass through a 280 ms `useMinimumVisible` anti-flicker hold; a latch reading it
-puts the hold under `app_fully_drawn_ms` as a floor, so any improvement below
-280 ms is structurally unmeasurable — the same defect as reading a
+**A terminating condition reads the UN-SMOOTHED signal.** A latch reading a
+presentation hold (a skeleton's minimum time on screen) puts the hold under
+`app_fully_drawn_ms` as a floor, so any improvement below the hold is
+structurally unmeasurable — the same defect as reading a
 threshold-gated `slow_*_total`. Measurement takes `initialSkeletons`, presentation
 keeps `showSkeletons`. Every `app_fully_drawn_ms` figure recorded before
 2026-08-26 is invalid: it predates both this fix and the profiler-suppression fix.

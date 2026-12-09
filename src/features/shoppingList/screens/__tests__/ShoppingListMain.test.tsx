@@ -77,12 +77,6 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
-// A skeleton's minimum time on screen is a clock, held by its own test: here
-// it goes as soon as the list has painted, not 280 ms later.
-jest.mock('#features/shoppingList/hooks/useMinimumVisible', () => ({
-  useMinimumVisible: (active: boolean) => active,
-}));
-
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
@@ -644,6 +638,25 @@ describe('an empty list', () => {
     await openListTab({ lines: [MILK], held: ['list-2'] });
 
     expect(listCalledEmpty()).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.emptyTitle')),
+    ).not.toBeOnTheScreen();
+  });
+
+  // A home joined by its code lands on its list, which the feed reads next.
+  it('is not one switched to after another showed, before its lines came', async () => {
+    await openListTab({ lines: [MILK], held: ['list-1'] });
+    expect(screen.getByLabelText('Milk')).toBeTruthy();
+
+    act(() => {
+      useStore.setState({ selectedShoppingListId: 'list-2' });
+    });
+
+    expect(screen.queryByLabelText('Milk')).not.toBeOnTheScreen();
+    expect(listCalledEmpty()).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText(t('shoppingListScreens.emptyTitle')),
+    ).not.toBeOnTheScreen();
   });
 });
 
