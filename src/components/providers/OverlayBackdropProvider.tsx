@@ -6,6 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { View } from 'react-native';
 import Animated, {
   cancelAnimation,
   makeMutable,
@@ -19,6 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { SHEET } from '#constants/animations';
 import { Pressable } from '#components/atoms/themedComponents';
+import { kitTestIDs } from '#components/testIDs';
 import { logger } from '#utils/environment';
 
 export interface BackdropClaimOptions {
@@ -336,17 +338,24 @@ export const GlobalBackdrop: React.FC = () => {
   }
 
   // The animated node takes no themed style, so the colour sits one level down.
+  // iOS hit-testing skips a view under 0.01 alpha with all it holds, so the
+  // touch layer sits beside the dim: a claim takes the tap at any opacity.
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, animatedStyle]}
-      pointerEvents={isVisible ? 'auto' : 'none'}
-    >
+    <>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, animatedStyle]}
+        pointerEvents="none"
+      >
+        <View style={styles.scrim} />
+      </Animated.View>
       <Pressable
-        style={styles.scrim}
+        testID={kitTestIDs.overlayBackdrop}
+        style={StyleSheet.absoluteFill}
+        pointerEvents={isVisible ? 'auto' : 'none'}
         onPress={handlePress}
         accessible={false}
       />
-    </Animated.View>
+    </>
   );
 };
 

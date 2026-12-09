@@ -11,6 +11,8 @@ export const kitTestIDs = {
   /** Opens the actions a bar has no room for; each keeps its own testID. */
   headerMoreButton: 'header-more-button',
   offlineBanner: 'offline-banner',
+  /** The app-wide backdrop's touch layer, under a sheet or an open menu. */
+  overlayBackdrop: 'overlay-backdrop',
   spotlightTarget: 'spotlight-target',
   spotlightDim: 'spotlight-dim',
   /** "Not now": this tip only, back later. */

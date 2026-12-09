@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { render, screen, userEvent, act } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
+import { kitTestIDs } from '#components/testIDs';
 import {
   OverlayBackdropProvider,
   useOverlayBackdropOptional,
@@ -113,7 +114,7 @@ describe('OverlayBackdropProvider', () => {
   });
 
   it('makes the backdrop interactive while a declarative claim is active', () => {
-    const { rerender, UNSAFE_getByType } = render(
+    const { rerender } = render(
       <OverlayBackdropProvider>
         <DeclarativeConsumer active={false} />
         <GlobalBackdrop />
@@ -121,9 +122,7 @@ describe('OverlayBackdropProvider', () => {
     );
 
     // active=false → pointerEvents should be 'none'
-    let backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('none');
 
     rerender(
@@ -133,23 +132,38 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
   });
 
+  it("runs a claim's onPress for a tap on it, an unseen claim included", async () => {
+    const onPress = jest.fn();
+    const Unseen: React.FC = () => {
+      useBackdropClaim(true, { opacity: 0, onPress });
+      return null;
+    };
+    render(
+      <OverlayBackdropProvider>
+        <Unseen />
+        <GlobalBackdrop />
+      </OverlayBackdropProvider>,
+    );
+
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(kitTestIDs.overlayBackdrop));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('releases when the consumer unmounts (no manual hide call required)', () => {
-    const { rerender, UNSAFE_getByType } = render(
+    const { rerender } = render(
       <OverlayBackdropProvider>
         <DeclarativeConsumer active={true} />
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
 
-    let backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
 
     // Consumer unmounts → effect cleanup → release → backdrop hides.
@@ -159,9 +173,7 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('none');
   });
 
@@ -173,16 +185,14 @@ describe('OverlayBackdropProvider', () => {
       </>
     );
 
-    const { rerender, UNSAFE_getByType } = render(
+    const { rerender } = render(
       <OverlayBackdropProvider>
         <Two a={true} b={true} />
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
 
-    let backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
 
     // Drop one claim — still one left.
@@ -192,9 +202,7 @@ describe('OverlayBackdropProvider', () => {
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
-    backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
 
     // Drop the second — backdrop hides.
@@ -204,9 +212,7 @@ describe('OverlayBackdropProvider', () => {
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
-    backdrop = UNSAFE_getByType(
-      require('react-native-reanimated').default.View,
-    );
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('none');
   });
 
@@ -233,9 +239,7 @@ describe('OverlayBackdropProvider', () => {
     act(() => {
       fireNavState();
     });
-
-    const reanimated = require('react-native-reanimated').default;
-    const backdrop = screen.UNSAFE_getByType(reanimated.View);
+    const backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
   });
 
@@ -283,8 +287,7 @@ describe('OverlayBackdropProvider', () => {
     );
 
     // Both claims should be active — backdrop is interactive.
-    const reanimated = require('react-native-reanimated').default;
-    let backdrop = screen.UNSAFE_getByType(reanimated.View);
+    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
     expect(staticId).not.toBeNull();
     expect(dynamicId).not.toBeNull();
@@ -294,14 +297,14 @@ describe('OverlayBackdropProvider', () => {
     act(() => {
       releaseRef?.(staticId!);
     });
-    backdrop = screen.UNSAFE_getByType(reanimated.View);
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('auto');
 
     // Drop the dynamic claim too — backdrop hides.
     act(() => {
       releaseRef?.(dynamicId!);
     });
-    backdrop = screen.UNSAFE_getByType(reanimated.View);
+    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('none');
 
     // Sanity: silenced unused-var warnings — these would assert onPress
@@ -344,8 +347,6 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    const reanimated = require('react-native-reanimated').default;
-
     // Claim then release in one synchronous act() — slotsRef is still stale
     // (pre-claim) when release runs.
     act(() => {
@@ -353,7 +354,7 @@ describe('OverlayBackdropProvider', () => {
       releaseFn!(id);
     });
 
-    const backdrop = screen.UNSAFE_getByType(reanimated.View);
+    const backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
     expect(backdrop.props.pointerEvents).toBe('none');
   });
 
