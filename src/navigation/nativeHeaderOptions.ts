@@ -3,8 +3,9 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
 
 /**
  * The platform header's look on a route that shows it: the page's background
- * under the bar, the theme's text for title and back. The title keeps the
- * platform's type, which the app's system font already matches.
+ * under the bar, the theme's text for title and back, and no separator, which
+ * iOS draws only while a screen's scroll view is off its top edge. The title
+ * keeps the platform's type, which the app's system font already matches.
  */
 export const nativeHeaderOptions = (
   theme: Theme,
@@ -14,4 +15,5 @@ export const nativeHeaderOptions = (
   headerTitleStyle: { color: theme.colors.text },
   headerTitleAlign: 'center',
   headerBackButtonDisplayMode: 'minimal',
+  headerShadowVisible: false,
 });
