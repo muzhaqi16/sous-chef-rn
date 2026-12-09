@@ -1,7 +1,6 @@
 'use no memo';
 
 import {
-  pickImageUrl,
   resolveImageUrl,
   getPerspectiveLabel,
   photoDisplayUrl,
@@ -16,55 +15,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 
 describe('imageUtils', () => {
-  // ==========================================================================
-  // pickImageUrl
-  // ==========================================================================
-  describe('pickImageUrl', () => {
-    it('returns null for null images', () => {
-      expect(pickImageUrl(null, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns null for undefined images', () => {
-      expect(pickImageUrl(undefined, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns null for empty array', () => {
-      expect(pickImageUrl([], ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns matching kind url', () => {
-      const images = [
-        { url: 'https://cdn.example.com/thumb.jpg', kind: ImageKind.Thumbnail },
-        { url: 'https://cdn.example.com/main.jpg', kind: ImageKind.Main },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBe(
-        'https://cdn.example.com/thumb.jpg',
-      );
-    });
-
-    it('falls back to MAIN kind when preferred kind is missing', () => {
-      const images = [
-        { url: 'https://cdn.example.com/main.jpg', kind: ImageKind.Main },
-        { url: 'https://cdn.example.com/other.jpg', kind: ImageKind.Size_128 },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBe(
-        'https://cdn.example.com/main.jpg',
-      );
-    });
-
-    it('returns null when neither preferred kind nor MAIN exists', () => {
-      const images = [
-        { url: 'https://cdn.example.com/other.jpg', kind: ImageKind.Size_128 },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('handles images with null kind', () => {
-      const images = [{ url: 'https://cdn.example.com/a.jpg', kind: null }];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBeNull();
-    });
-  });
-
   // ==========================================================================
   // photoDisplayUrl
   // ==========================================================================

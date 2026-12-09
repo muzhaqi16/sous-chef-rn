@@ -29,22 +29,6 @@ const PREFERRED_SIZE_TO_KIND: Partial<Record<PreferredSize, RenditionKind>> = {
   large: 'SIZE_512',
 };
 
-/**
- * Pick the best URL from API-generated image variants.
- * Falls back to MAIN kind if the preferred kind is missing.
- */
-export function pickImageUrl(
-  images: readonly ImageVariant[] | null | undefined,
-  preferredKind: RenditionKind,
-): string | null {
-  if (!images || images.length === 0) return null;
-  return (
-    images.find(img => img.kind === preferredKind)?.url ??
-    images.find(img => img.kind === 'MAIN')?.url ??
-    null
-  );
-}
-
 const renditionsOf = (images: unknown): ImageRendition[] =>
   Array.isArray(images)
     ? images.flatMap((image: unknown) =>
