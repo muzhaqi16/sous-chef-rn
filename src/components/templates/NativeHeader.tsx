@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { Platform } from 'react-native';
+import { useRoute } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Pressable } from '#components/atoms/themedComponents';
@@ -51,6 +52,7 @@ export const NativeHeader: React.FC<{
   background?: () => React.ReactNode;
 }> = ({ header, background }) => {
   const { setHeaderOptions, navigation } = useAppNavigation();
+  const { key } = useRoute();
   const { t } = useTranslation();
   const { offline } = useOfflineStatus();
   const actions = useHeaderOverflow(header.actions ?? []);
@@ -65,6 +67,12 @@ export const NativeHeader: React.FC<{
 
   useLayoutEffect(() => {
     const canPop = navigation.canGoBack();
+    // The platform draws its back only over a screen below in the same stack;
+    // the first screen of a stack nested in another still pops, by ours.
+    const drawsBack =
+      (navigation.getState()?.routes ?? []).findIndex(
+        route => route.key === key,
+      ) > 0;
     const goBack = canPop ? () => navigation.goBack() : back;
     const leading: BarAction | undefined = close
       ? {
@@ -73,7 +81,7 @@ export const NativeHeader: React.FC<{
           onPress: close,
           testID: kitTestIDs.headerCloseButton,
         }
-      : goBack && (chips || !canPop)
+      : goBack && (chips || !drawsBack)
       ? {
           icon: BACK_ICON,
           accessibilityLabel: t('labels.goBack'),
@@ -113,6 +121,7 @@ export const NativeHeader: React.FC<{
   }, [
     setHeaderOptions,
     navigation,
+    key,
     title,
     switchable,
     background,

@@ -63,4 +63,25 @@ describe("a scaffold's header on the platform's bar", () => {
 
     expect(back).toHaveBeenCalledTimes(1);
   });
+
+  it('gives the first screen of a nested stack a back that leaves it', async () => {
+    const Nested = createNativeStackNavigator({
+      screens: { Inbox: withHeader({ title: 'Inbox' }) },
+    });
+    const Navigation = createStaticNavigation(
+      createNativeStackNavigator({ screens: { Home: () => null, Nested } }),
+    );
+    render(
+      <Navigation
+        initialState={{ routes: [{ name: 'Home' }, { name: 'Nested' }] }}
+      />,
+    );
+    await act(() => Promise.resolve());
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole('button', { name: t('labels.goBack') }));
+
+    expect(screen.queryByText('Body')).not.toBeOnTheScreen();
+  });
 });

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { NavigationContext, usePreventRemove } from '@react-navigation/native';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { AccessibilityInfo, Platform, View } from 'react-native';
@@ -83,7 +84,15 @@ async function loadAuthInfoAsync(
   }
 }
 
+/** Back, by the bar, a swipe or the hardware key, returns to the form. */
+const BackReturnsToForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  usePreventRemove(true, onBack);
+  return null;
+};
+
 export function LoginScreen(): React.JSX.Element {
+  // The guard needs a navigator's route, which a test may render without.
+  const inNavigator = !!React.use(NavigationContext);
   const { t } = useTranslation();
   const { navigateToForgotPassword, navigateToSignUp } = useAuthNavigation();
   const authIsLoading = useAuthIsLoading();
@@ -278,12 +287,16 @@ export function LoginScreen(): React.JSX.Element {
   // takes it away; navigating to Login lands on the focused route and changes
   // nothing.
   if (unverifiedEmail !== null) {
+    const backToForm = () => setUnverifiedEmail(null);
     return (
-      <CodeVerificationScreen
-        context="signup"
-        email={unverifiedEmail}
-        onExit={() => setUnverifiedEmail(null)}
-      />
+      <>
+        {inNavigator ? <BackReturnsToForm onBack={backToForm} /> : null}
+        <CodeVerificationScreen
+          context="signup"
+          email={unverifiedEmail}
+          onExit={backToForm}
+        />
+      </>
     );
   }
 
