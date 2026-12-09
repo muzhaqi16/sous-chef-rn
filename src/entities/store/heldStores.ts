@@ -177,18 +177,6 @@ export const readHeldStores = (store: RowStore): HeldStore[] => {
   return [...byId.values()];
 };
 
-const NO_STORES: HeldStore[] = [];
-
-/** Every store the device holds, for a search offline. */
-export const useAllHeldStores = (): HeldStore[] =>
-  useTableRead(
-    heldReplica(),
-    [STORE_TABLE.name, USUAL_STORE_TABLE.name],
-    'held-stores',
-    readHeldStores,
-    NO_STORES,
-  );
-
 /** A store the device holds: its row, else a usual store's copy of it. */
 export const readHeldStore = (
   store: RowStore,
@@ -202,16 +190,6 @@ export const readHeldStore = (
   if (row) return asHeld(row);
   return readHeldStores(store).find(held => held.id === id) ?? null;
 };
-
-/** `readHeldStore`, read again as either table changes. */
-export const useHeldStore = (id: string | null): HeldStore | null =>
-  useTableRead(
-    id ? heldReplica() : null,
-    [STORE_TABLE.name, USUAL_STORE_TABLE.name],
-    `held-store:${id ?? ''}`,
-    open => (id ? readHeldStore(open, id) : null),
-    null,
-  );
 
 /** A store the device holds now, outside React. */
 export const heldStore = (id: string): HeldStore | null => {

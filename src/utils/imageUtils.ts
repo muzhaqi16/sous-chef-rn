@@ -105,35 +105,6 @@ export function resolveImageUrl(
   );
 }
 
-export const getItemImageUrl = (
-  item: { imageUrl?: string | null; images?: unknown } | null | undefined,
-  preferredSize: PreferredSize = 'small',
-): string | null => {
-  // 1. Try API-generated variants first
-  const kind = PREFERRED_SIZE_TO_KIND[preferredSize];
-  if (kind && Array.isArray(item?.images)) {
-    const variant = pickImageUrl(item.images as ImageVariant[], kind);
-    if (variant) return variant;
-  }
-
-  // 2. Try imageUrl (original upload)
-  const original = item?.imageUrl;
-  if (original) {
-    // Only return valid URLs - filenames without full path are invalid
-    // The API should be returning full CDN URLs, not just filenames
-    if (!isFullUrl(original)) {
-      logger.warn(
-        '[getItemImageUrl] Invalid imageUrl (not a full URL):',
-        original,
-      );
-      return null;
-    }
-    return original;
-  }
-
-  return null;
-};
-
 // --- Gallery (Item.photos) ---
 
 /**

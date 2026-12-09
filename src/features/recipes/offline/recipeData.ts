@@ -334,14 +334,15 @@ export function useAuthoredRecipeList(
   userId: string | null,
 ): readonly Recipe[] | undefined {
   const held = useHoldsRecipes();
-  return useTableRead<MappedRows<Recipe> | undefined>(
+  const authored = useTableRead<MappedRows<Recipe> | undefined>(
     held && userId ? heldReplica() : null,
     RECIPE_TABLE.name,
     `authoredRecipes:${userId ?? ''}`,
     (store, previous) =>
       mapRows(userId ? readAuthored(store, userId) : [], previous, toRecipe),
     undefined,
-  )?.values;
+  );
+  return authored?.values;
 }
 
 /**

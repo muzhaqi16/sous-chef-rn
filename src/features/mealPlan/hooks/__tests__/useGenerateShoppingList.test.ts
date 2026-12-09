@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react-native';
-import { useShoppingListLines } from '#entities/shoppingList/shoppingListData';
+import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
@@ -120,6 +120,12 @@ const sentLines = (server: EdgeServer) =>
 const sendsNothing = (server: EdgeServer) =>
   expect(sentLines(server)).toEqual([]);
 
+/** The picked list's lines as its screen lists them, both tabs. */
+function usePickedListLines() {
+  const { state } = usePaginatedShoppingItems({ listId: 'list-9' });
+  return [...state.unpurchased.items, ...state.purchased.items];
+}
+
 function renderGenerate(
   seed: readonly Seed[],
   {
@@ -136,7 +142,7 @@ function renderGenerate(
   const view = renderHookOnDevice(
     () => ({
       generate: useGenerateShoppingList(planId).generateShoppingList,
-      picked: useShoppingListLines('list-9'),
+      picked: usePickedListLines(),
     }),
     { seed, link: server.link, feed },
   );
@@ -401,7 +407,8 @@ describe('generating a shopping list from a meal plan', () => {
           });
       });
       await server.receives(AddItemToShoppingListDocument);
-      const shown = () => result.current.picked.map(line => line.name).sort();
+      const shown = () =>
+        result.current.picked.map(line => line.itemName).sort();
       expect(shown()).toEqual(['Ingredient ri-1', 'Ingredient ri-2']);
 
       await server.release(AddItemToShoppingListDocument);

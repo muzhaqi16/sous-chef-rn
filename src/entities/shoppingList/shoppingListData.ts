@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { readInRow } from '#apollo/feed/readInRow';
 import { toShownNutrition } from '#domain/nutrition';
 import { heldReplica } from '#replica/heldReplica';
@@ -7,17 +7,11 @@ import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
-import type {
-  EditedLine,
-  LineDetail,
-  ListedLine,
-  ShoppingListLine,
-} from './domain/listLine';
+import type { EditedLine, LineDetail, ListedLine } from './domain/listLine';
 import type { ShoppingList } from './domain/shoppingList';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-  shoppingListItemRows,
   shoppingListRows,
   type ShoppingListItemRow,
   type ShoppingListRow,
@@ -29,11 +23,6 @@ const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   name: row.name,
   currency: row.currency,
   tracksPrices: row.priceTracking,
-});
-
-const toShoppingListLine = (row: ShoppingListItemRow): ShoppingListLine => ({
-  id: row.id,
-  name: row.itemName ?? '',
 });
 
 const nameRef = (ref: { id: string; name: string } | null) =>
@@ -145,36 +134,6 @@ export function useShoppingLists(
       });
       return mapRows(rows, previous, toShoppingList);
     },
-    NO_MAPPED_ROWS,
-  ).values;
-}
-
-/** A list's lines the device holds whole, live, as the list orders them: to buy first. */
-export function useShoppingListLines(
-  listId: string | null,
-): readonly ShoppingListLine[] {
-  return useTableRead<MappedRows<ShoppingListLine>>(
-    listId ? heldReplica() : null,
-    SHOPPING_LIST_ITEM_TABLE.name,
-    `shoppingListLines:${listId ?? ''}`,
-    (store, previous) =>
-      listId
-        ? mapRows(
-            rowDb(store)
-              .select()
-              .from(shoppingListItemRows)
-              .where(eq(shoppingListItemRows.listId, listId))
-              .orderBy(
-                asc(shoppingListItemRows.isPurchased),
-                asc(shoppingListItemRows.sortOrder),
-                asc(shoppingListItemRows.id),
-              )
-              .all()
-              .filter(heldWhole),
-            previous,
-            toShoppingListLine,
-          )
-        : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
   ).values;
 }
