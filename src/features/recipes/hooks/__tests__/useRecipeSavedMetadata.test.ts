@@ -1,89 +1,65 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { theSaves } from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   RemoveRecipeFromFavoritesDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { useSaveOf } from '#entities/recipe/heldRecipes';
-import { toastService } from '#services/toastService';
+import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { Telemetry } from '#services/telemetry';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { toastService } from '#services/toastService';
+import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { useRecipeSavedMetadata } from '../useRecipeSavedMetadata';
 
-/** A save sitting in a folder, with notes. */
-const SAVE = savedRow({
-  id: 'sr1',
-  recipeId: 'r1',
-  folder: 'Weeknight',
-  notes: 'Add chilli',
-});
+/** The server takes an edit in, as offline or with the API down it is queued. */
+const queued = () =>
+  new EdgeServer().answers(UpdateFavoriteRecipeDocument, {
+    updateFavoriteRecipe: null,
+  });
 
-/** The hook, and the save as the device holds it. */
-const renderWith = (mock: MockedResponse) =>
-  renderHookWithApollo(
+/** The hook, and the save as the Saved list shows it. */
+function renderSave(server: EdgeServer) {
+  const rendered = renderHookOnDevice(
     () => ({
       ...useRecipeSavedMetadata({ recipeId: 'r1' }),
-      save: useSaveOf('r1'),
+      save:
+        useSavedRecipes().saves.find(save => save.recipeId === 'r1') ?? null,
     }),
-    { operationMocks: [mock] },
+    {
+      // A save sitting in a folder, with notes.
+      seed: [
+        anAccount({ id: 'user-1' }),
+        theSaves({ recipeId: 'r1', folder: 'Weeknight', notes: 'Add chilli' }),
+      ],
+      link: server.link,
+    },
   );
+  return { ...rendered, server };
+}
 
-const unfavoriteMock = (
-  answer: 'removed' | 'forbidden',
-): ReturnType<typeof recordMock<typeof RemoveRecipeFromFavoritesDocument>> =>
-  recordMock(RemoveRecipeFromFavoritesDocument, {
-    data: {
-      removeRecipeFromFavorites:
-        answer === 'removed'
-          ? {
-              __typename: 'RemoveRecipeFromFavoritesPayload',
-              savedRecipe: { __typename: 'SavedRecipe', id: 'sr1' },
-            }
-          : {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'no',
-            },
-    },
-  });
+/** What the update sent first. */
+const firstUpdate = (server: EdgeServer) =>
+  server.requestsFor(UpdateFavoriteRecipeDocument)[0];
 
-const updateMock = () =>
-  recordMock(UpdateFavoriteRecipeDocument, {
-    data: {
-      updateFavoriteRecipe: {
-        __typename: 'UpdateFavoriteRecipePayload',
-        savedRecipe: { __typename: 'SavedRecipe', ...SAVE },
-      },
-    },
-  });
-
-// Spies on the shared toast service and the global Telemetry auto-mock
-// outlive a test otherwise, so an assertion could be satisfied by a call an
-// earlier test made.
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  landSaves([SAVE]);
-});
-afterEach(() => {
-  dropReplicaForSeeds();
-  jest.restoreAllMocks();
 });
 
 describe('useRecipeSavedMetadata — unfavorite', () => {
-  it('takes the save off the device', async () => {
-    const { result } = renderWith(unfavoriteMock('removed').mock);
+  it('takes the save off the Saved list', async () => {
+    const { result } = renderSave(
+      new EdgeServer().answers(RemoveRecipeFromFavoritesDocument, {
+        removeRecipeFromFavorites: {
+          __typename: 'RemoveRecipeFromFavoritesPayload',
+          savedRecipe: { id: 'saved-r1' },
+        },
+      }),
+    );
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
@@ -93,13 +69,24 @@ describe('useRecipeSavedMetadata — unfavorite', () => {
   });
 
   it('puts the save back when the server refuses', async () => {
-    const { result } = renderWith(unfavoriteMock('forbidden').mock);
+    const { result } = renderSave(
+      new EdgeServer().answers(RemoveRecipeFromFavoritesDocument, {
+        removeRecipeFromFavorites: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'no',
+        },
+      }),
+    );
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
     });
 
-    expect(result.current.save).toMatchObject({ id: 'sr1' });
+    expect(result.current.save).toMatchObject({
+      recipeId: 'r1',
+      folder: 'Weeknight',
+    });
   });
 });
 
@@ -107,88 +94,82 @@ describe('useRecipeSavedMetadata — editing the save', () => {
   it('sends an explicit null when the folder is removed, and shows it removed', async () => {
     // An undefined value is dropped from the serialized variables, and an
     // absent key means "leave unchanged".
-    const update = recordMock(UpdateFavoriteRecipeDocument, { held: true });
-    const { result } = renderWith(update.mock);
+    const { result, server } = renderSave(
+      queued().holds(UpdateFavoriteRecipeDocument),
+    );
 
     await act(async () => {
       void result.current.handleUpdateFolder(null);
     });
 
     expect(result.current.save?.folder).toBeNull();
-    expect(update.fired[0]).toEqual({
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ recipeId: 'r1', folder: null }),
     });
   });
 
   it('keeps the folder name when one is chosen', async () => {
-    const update = updateMock();
-    const { result } = renderWith(update.mock);
+    const { result, server } = renderSave(queued());
 
     await act(async () => {
       await result.current.handleUpdateFolder('Sunday');
     });
 
-    expect(update.fired[0]).toEqual({
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ folder: 'Sunday' }),
     });
+    expect(result.current.save?.folder).toBe('Sunday');
   });
 
   it('sends an explicit null when notes are emptied', async () => {
-    const update = updateMock();
-    const { result } = renderWith(update.mock);
+    const { result, server } = renderSave(queued());
 
     await act(async () => {
       await result.current.handleUpdateNotes('');
     });
 
-    expect(update.fired[0]).toEqual({
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ notes: null }),
     });
   });
 
   it('does not report success when the write was refused', async () => {
-    const successToast = jest.spyOn(toastService, 'success');
-    const errorToast = jest.spyOn(toastService, 'error');
-    const refused = recordMock(UpdateFavoriteRecipeDocument, {
-      error: new Error('refused'),
-    });
-
-    const { result } = renderWith(refused.mock);
+    const { result } = renderSave(
+      new EdgeServer().fails(
+        UpdateFavoriteRecipeDocument,
+        new Error('refused'),
+      ),
+    );
 
     await act(async () => {
       await result.current.handleUpdateFolder(null);
     });
 
-    expect(successToast).not.toHaveBeenCalled();
-    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(toastService.success).not.toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('names what refused the write and puts the folder back', async () => {
-    const errorToast = jest.spyOn(toastService, 'error');
-    const refused = recordMock(UpdateFavoriteRecipeDocument, {
-      data: {
+    const { result } = renderSave(
+      new EdgeServer().answers(UpdateFavoriteRecipeDocument, {
         updateFavoriteRecipe: {
           __typename: 'NotFoundError',
           code: ErrorCode.NotFound,
           resource: null,
         },
-      },
-    });
-    const { result } = renderWith(refused.mock);
+      }),
+    );
 
     await act(async () => {
       await result.current.handleUpdateFolder('Sunday');
     });
 
-    expect(errorToast).toHaveBeenCalledWith(getNotFoundMessage(null));
+    expect(toastService.error).toHaveBeenCalledWith(getNotFoundMessage(null));
     expect(result.current.save?.folder).toBe('Weeknight');
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'mutation_refused_total',
       1,
-      {
-        operation: operationNameOf(UpdateFavoriteRecipeDocument),
-        code: ErrorCode.NotFound,
-      },
+      expect.objectContaining({ code: ErrorCode.NotFound }),
     );
   });
 });

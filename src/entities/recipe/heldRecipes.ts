@@ -26,7 +26,6 @@ import { savedCardOf } from './savedRecipeCard';
 const RECIPE_KIND: string = SyncScopeKind.Recipe;
 const ACCOUNT_KIND: string = SyncScopeKind.User;
 const NO_LINES: RecipeIngredientRow[] = [];
-const NO_SAVES: SavedRecipeRow[] = [];
 
 export const readRecipe = (store: RowStore, id: string): RecipeRow | null =>
   rowDb(store).select().from(recipeRows).where(eq(recipeRows.id, id)).get() ??
@@ -241,22 +240,6 @@ export const useHoldsSaves = (): boolean =>
     open => holdsKind(open, ACCOUNT_KIND),
     false,
   );
-
-/**
- * The person's saves, newest first, each with its recipe's card; undefined
- * until the account is held.
- */
-export function useHeldSaves(): SavedRecipeRow[] | undefined {
-  const held = useHoldsSaves();
-  const saves = useTableRead(
-    held ? heldReplica() : null,
-    [SAVED_RECIPE_TABLE.name, RECIPE_TABLE.name],
-    'saves',
-    readListedSaves,
-    NO_SAVES,
-  );
-  return held ? saves : undefined;
-}
 
 /** The person's save of a recipe, or null. */
 export const useSaveOf = (recipeId: string | null): SavedRecipeRow | null =>

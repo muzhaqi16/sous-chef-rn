@@ -1,12 +1,12 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useHeldSaves } from '#entities/recipe/heldRecipes';
+import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { sortedLabels } from '#features/recipes/utils/folders';
 
 /** The folders the person's saves sit in, read from the saves the device holds. */
 export function useRecipeFolders() {
-  const saves = useHeldSaves();
+  const saves = useSavedRecipeList();
   const offline = useIsApiUnavailable();
   const folders = sortedLabels(
     (saves ?? []).flatMap(save => (save.folder ? [save.folder] : [])),
