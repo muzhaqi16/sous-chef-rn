@@ -3,23 +3,24 @@
  * Library cannot load. What it mounts is unmounted after its test.
  */
 import { act, createElement, type ReactElement } from 'react';
-// Deprecated in React 19; this file is the project's one importer of it.
-import { create } from 'react-test-renderer';
+import { createRoot, type Root } from 'test-renderer';
 import type { ApolloClient } from '@apollo/client';
 import { providingClient } from '#/test-utils/builders/clientProvider';
 
-// react-test-renderer reports updates outside `act` unless told it is a test.
+// React reports updates outside `act` unless told it is a test.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-let mounted: ReturnType<typeof create>[] = [];
+let mounted: Root[] = [];
 
 /** Renders `ui` under `client`, as the host's root provides it. */
 export async function renderInNode(
   ui: ReactElement,
   client: ApolloClient,
 ): Promise<void> {
+  const root = createRoot();
+  mounted.push(root);
   await act(async () => {
-    mounted.push(create(providingClient(client, ui)));
+    root.render(providingClient(client, ui));
   });
 }
 
@@ -47,6 +48,6 @@ afterEach(async () => {
   const ending = mounted;
   mounted = [];
   await act(async () => {
-    for (const renderer of ending) renderer.unmount();
+    for (const root of ending) root.unmount();
   });
 });

@@ -92,8 +92,11 @@ module.exports = [
   // The React set of `eslint-plugin-testing-library`, the one RNTL's docs
   // recommend. Only RNTL's `render` and these two wrappers are renders; left
   // unset, every function named *render*, a hook helper too, would be one.
+  // Core portability runs in node, where Testing Library cannot load: its
+  // `test-renderer` root's `render` would read as RNTL's.
   {
     files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    ignores: ['__tests__/core-portability/**'],
     settings: {
       'testing-library/custom-renders': ['renderOnDevice', 'renderWithApollo'],
     },
