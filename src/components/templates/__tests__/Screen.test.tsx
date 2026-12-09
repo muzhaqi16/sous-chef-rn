@@ -1,11 +1,25 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { Text } from '#components/atoms/Text';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
+import { HeaderShownContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { kitTestIDs } from '#components/testIDs';
 import { getScrollClearancePadding } from '#constants/layout';
+import { t } from '#i18n';
 import { lightTheme } from '#theme/themes';
-import { Screen } from '../Screen';
+import { Screen, type ScreenHeaderConfig } from '../Screen';
+
+jest.mock('#hooks/navigation/useAppNavigation');
+
+const mockNav = jest
+  .requireMock('#hooks/navigation/useAppNavigation')
+  .useAppNavigation();
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 
@@ -110,6 +124,67 @@ describe('Screen', () => {
       );
 
       expect(stickyHosts()).toHaveLength(0);
+    });
+  });
+
+  describe("under the platform's header", () => {
+    const underPlatformHeader = (header: ScreenHeaderConfig) =>
+      render(
+        <HeaderShownContext.Provider value>
+          <Screen header={header}>
+            <Text>Body</Text>
+          </Screen>
+        </HeaderShownContext.Provider>,
+      );
+
+    /** What the screen last handed the platform's header. */
+    const handedOptions = () =>
+      jest.mocked(mockNav.setHeaderOptions).mock.lastCall[0];
+
+    beforeEach(() => jest.clearAllMocks());
+
+    it('hands it the title and actions and draws no bar of its own', async () => {
+      const user = userEvent.setup();
+      const onEdit = jest.fn();
+      underPlatformHeader({
+        title: 'Homes',
+        back: jest.fn(),
+        actions: [
+          {
+            icon: 'create-outline',
+            accessibilityLabel: 'Edit',
+            onPress: onEdit,
+          },
+        ],
+      });
+
+      expect(screen.queryByRole('header')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(kitTestIDs.headerBackButton),
+      ).not.toBeOnTheScreen();
+      expect(handedOptions()).toMatchObject({
+        title: 'Homes',
+        headerLeft: undefined,
+      });
+
+      render(handedOptions().headerRight({}));
+      await user.press(screen.getByRole('button', { name: 'Edit' }));
+
+      expect(onEdit).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives a screen opened alone the back the platform leaves out', async () => {
+      const user = userEvent.setup();
+      const back = jest.fn();
+      mockNav.navigation.canGoBack.mockReturnValueOnce(false);
+      underPlatformHeader({ title: 'Homes', back });
+
+      render(handedOptions().headerLeft({}));
+      await user.press(
+        screen.getByRole('button', { name: t('labels.goBack') }),
+      );
+
+      expect(back).toHaveBeenCalledTimes(1);
     });
   });
 });

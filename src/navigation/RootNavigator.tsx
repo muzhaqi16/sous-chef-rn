@@ -65,6 +65,7 @@ import { NativePerformanceService } from '#services/performance/NativePerformanc
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { motion } from '#theme/motion';
 import { rootLinking } from './linking';
+import { nativeHeaderOptions } from './nativeHeaderOptions';
 
 function RootLayout({ children }: { children: React.ReactNode }) {
   useDeepLinkRouter();
@@ -73,11 +74,12 @@ function RootLayout({ children }: { children: React.ReactNode }) {
 
 const RootStack = createNativeStackNavigator({
   layout: RootLayout,
-  screenOptions: {
+  screenOptions: ({ theme }) => ({
+    ...nativeHeaderOptions(theme),
     headerShown: false,
     animation: 'slide_from_right',
     animationDuration: motion.timing.STANDARD,
-  },
+  }),
   groups: {
     Auth: {
       if: useIsAuth,

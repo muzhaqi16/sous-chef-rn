@@ -12,6 +12,7 @@ const mockNavigation = {
     getParent: jest.fn(() => undefined),
     addListener: jest.fn(() => jest.fn()),
   },
+  setHeaderOptions: jest.fn(),
   goBack: jest.fn(),
   toAuth: jest.fn(),
   toLogin: jest.fn(),

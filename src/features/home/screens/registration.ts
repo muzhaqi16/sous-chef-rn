@@ -13,16 +13,17 @@ import { HomeDietaryNeedsScreen } from './HomeDietaryNeedsScreen';
 export const homeManagementScreens = {
   HomeManagement: createNativeStackScreen({
     screen: HomeManagement,
+    options: { headerShown: true },
     linking: 'home-management/:selectedHomeId?',
   }),
   HomeDetail: createNativeStackScreen({
     screen: HomeDetailScreen,
-    options: cardScreenOptions,
+    options: { ...cardScreenOptions, headerShown: true },
     linking: null,
   }),
   HomeDietaryNeeds: createNativeStackScreen({
     screen: HomeDietaryNeedsScreen,
-    options: cardScreenOptions,
+    options: { ...cardScreenOptions, headerShown: true },
     linking: null,
   }),
 };

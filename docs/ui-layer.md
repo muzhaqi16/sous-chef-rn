@@ -33,6 +33,17 @@ optional:
   does, and `__tests__/navigation/screenTopInset.test.tsx` renders the
   composition to prove the inset lands once. A bare `<SafeAreaView>` with no
   `edges` insets all four sides, and is the usual way a second inset happens.
+- **A pushed screen can take the platform's bar.** A screen its
+  `registration.ts` gives `headerShown: true` gets the native stack's header
+  (UINavigationBar with the system's back control on iOS, the top app bar on
+  Android). `Screen` hands its `standard` header to it through
+  `NativeHeader` (`setHeaderOptions`): the title, a `switchable` one as the
+  title view; the actions, offline pill and "more" as `headerRight`; a close in
+  place of back. It draws no `Header` of its own, and `TopInsetLayout` leaves
+  the top inset to the bar. A screen opened with nothing beneath it gets the
+  back action the platform leaves out. The bar's colours follow the theme
+  (`src/navigation/nativeHeaderOptions.ts`); a screen without the flag draws
+  `Header`.
 - **One geometry.** A header bar's first and last glyphs sit on the page gutter:
   `commonStyles.barInset` pads by `pageGutter − (touchTarget.md − icon.md) / 2`,
   so a 24pt icon centred in its 44pt target starts where content does. `Header`

@@ -8,6 +8,7 @@ import {
 import type { ScrollHandlerProcessed } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HeaderShownContext } from '@react-navigation/elements';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   PlainScrollRefreshControl,
@@ -29,6 +30,7 @@ import {
   KEYBOARD_PERSIST_TAPS,
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
+import { NativeHeader } from './NativeHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
   'never';
@@ -153,8 +155,12 @@ export const Screen: React.FC<ScreenProps> = props => {
     leadIn: leadIn ?? variant !== 'none',
   });
 
+  // Under a navigator that shows the platform's bar, the header goes there.
+  const platformBar = React.use(HeaderShownContext);
   const chrome =
-    variant === 'standard' ? (
+    variant === 'standard' && header && platformBar ? (
+      <NativeHeader header={header} />
+    ) : variant === 'standard' ? (
       <Header
         title={header?.title ?? ''}
         onBack={header?.back}
