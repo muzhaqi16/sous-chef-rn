@@ -40,6 +40,8 @@ export interface RowFeedSpec {
   /** Every row the device holds for a scope, the server's shadowed copies included. */
   rowsOf(store: RowStore, scopeId: string): RowKey[];
   isOnScreen(scopeId: string): boolean;
+  /** A scope no first screen waits on (`FeedAdapter.fillsLater`). */
+  fillsLater?(store: RowStore, scopeId: string): boolean;
   /** After the scope's rows left the device. */
   evicted?(scopeId: string): void;
   /**
@@ -205,6 +207,8 @@ function rowFeedAdapter(
 
     isOnScreen: id => spec.isOnScreen(id),
 
+    fillsLater: id => spec.fillsLater?.(store, id) ?? false,
+
     holds: id => spec.rowsOf(store, id).some(key => isHeld(store, key)),
 
     reached: ids => {
@@ -238,6 +242,7 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
     evict: id => current()?.evict(id),
     holds: id => current()?.holds(id) ?? false,
     isOnScreen: id => spec.isOnScreen(id),
+    fillsLater: id => current()?.fillsLater?.(id) ?? false,
     reached: ids => current()?.reached?.(ids),
     replica: { kind: spec.kind, tables: spec.tables },
   };

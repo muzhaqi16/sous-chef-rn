@@ -33,8 +33,11 @@ import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
   dropReplicaForSeeds,
+  HELD_CURSOR,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import { theSaves } from '#/test-utils/builders/recipe';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
 import type { ReachChange } from '../types';
@@ -522,6 +525,138 @@ describe('a full read for what the feed omits', () => {
     await engine.whenSettled();
 
     expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
+  });
+});
+
+describe('a recipe the person only saved', () => {
+  const RECIPE = 'recipe-1';
+  const reachedRecipe = (id = RECIPE) => ({
+    id,
+    cursor: `${id}-1`,
+    kind: SyncScopeKind.Recipe,
+  });
+  // Listed, so the read of the reach keeps the account and its saves.
+  const ACCOUNT = {
+    id: 'user-1',
+    cursor: HELD_CURSOR,
+    kind: SyncScopeKind.User,
+  };
+  const wholeRecipe = ({ id }: { id: string }) =>
+    wholeList([{ __typename: 'Recipe', id, version: 1 }], {
+      cursor: `${id}-1`,
+    });
+  const recipeReads = () =>
+    snapshots
+      .filter(({ kind }) => kind === SyncScopeKind.Recipe)
+      .map(({ id }) => id);
+
+  beforeEach(() => {
+    theSaves({ recipeId: RECIPE }).land();
+  });
+
+  it('is read in full after the pass, and never pulled from no position', async () => {
+    engine = new FeedEngine({ fillGapMs: 0 });
+    const { promise: firstPull, resolve } = Promise.withResolvers<
+      string | null
+    >();
+    mockClient = clientOver({
+      scopes: () => listed([ACCOUNT, reachedRecipe()]),
+      recipePull: ({ scopes }) => {
+        resolve(scopes[0]?.cursor ?? null);
+        return pulled([page(RECIPE, { cursor: `${RECIPE}-1` })]);
+      },
+      recipeSnapshot: wholeRecipe,
+    });
+
+    await run();
+    expect(recipeReads()).toEqual([]);
+
+    await expect(firstPull).resolves.toBe(`${RECIPE}-1`);
+    expect(recipeReads()).toEqual([RECIPE]);
+  });
+
+  it('is read with the pass while a plan the device holds names it', async () => {
+    aMealPlan({
+      id: 'plan-1',
+      meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: RECIPE } })],
+    }).land();
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          ACCOUNT,
+          { id: 'plan-1', cursor: HELD_CURSOR, kind: SyncScopeKind.MealPlan },
+          reachedRecipe(),
+        ]),
+      recipePull: () =>
+        pulled([
+          page(RECIPE, { status: SyncPageStatus.ResyncRequired, cursor: null }),
+        ]),
+      recipeSnapshot: wholeRecipe,
+    });
+
+    await run();
+
+    expect(recipeReads()).toEqual([RECIPE]);
+  });
+
+  it('is read at once when asked for by name', async () => {
+    mockClient = clientOver({
+      scopes: () => listed([ACCOUNT, reachedRecipe()]),
+      recipeSnapshot: wholeRecipe,
+    });
+    await run();
+    expect(recipeReads()).toEqual([]);
+
+    await run(() => engine.refresh(SyncScopeKind.Recipe, RECIPE));
+
+    expect(recipeReads()).toEqual([RECIPE]);
+  });
+
+  it('is read again in the background after a language switch', async () => {
+    engine = new FeedEngine({ fillGapMs: 0 });
+    holdPosition(RECIPE, {
+      kind: SyncScopeKind.Recipe,
+      cursor: `${RECIPE}-1`,
+      snapshotAt: 0,
+    });
+    const { promise: asked, resolve } = Promise.withResolvers<void>();
+    mockClient = clientOver({
+      scopes: () => listed([ACCOUNT, reachedRecipe()]),
+      recipeSnapshot: input => {
+        resolve();
+        return wholeRecipe(input);
+      },
+    });
+    await run();
+
+    await run(() => engine.refreshHeld());
+    expect(recipeReads()).toEqual([]);
+
+    await asked;
+    expect(recipeReads()).toEqual([RECIPE]);
+  });
+
+  it('reads one at a time, each once the last has landed', async () => {
+    theSaves({ recipeId: RECIPE }, { recipeId: 'recipe-2' }).land();
+    engine = new FeedEngine({ fillGapMs: 0 });
+    let firstHeldWhenSecondAsked: string | undefined;
+    const { promise: secondAsked, resolve } = Promise.withResolvers<void>();
+    mockClient = clientOver({
+      scopes: () =>
+        listed([ACCOUNT, reachedRecipe(), reachedRecipe('recipe-2')]),
+      recipeSnapshot: input => {
+        if (input.id === 'recipe-2') {
+          firstHeldWhenSecondAsked = positionOf(RECIPE)?.cursor;
+          resolve();
+        }
+        return wholeRecipe(input);
+      },
+    });
+
+    await run();
+    await secondAsked;
+
+    expect(firstHeldWhenSecondAsked).toBe(`${RECIPE}-1`);
   });
 });
 

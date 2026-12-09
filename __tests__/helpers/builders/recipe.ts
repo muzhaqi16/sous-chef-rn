@@ -42,7 +42,7 @@ import {
   savedRow,
 } from '../fixtures/recipeFixtures';
 import { asAbbreviation } from '../fixtures/unitLabels';
-import { holdScopes, landListRows } from '../listRowSeed';
+import { holdScopes, landListRows, reachScopes } from '../listRowSeed';
 import type { Seed } from './seed';
 
 export interface RecipeLineSeed {
@@ -358,6 +358,16 @@ export const aRecipeAnswer = (
     },
   };
 };
+
+/**
+ * Recipes the person reaches that the feed has not read yet. Seeded after any
+ * `aRecipe`, which marks every recipe reached by then as read.
+ */
+export const unreadRecipes = (...ids: readonly string[]): Seed => ({
+  land() {
+    reachScopes(SyncScopeKind.Recipe, [...reachedRecipes(), ...ids]);
+  },
+});
 
 /**
  * The device has read every recipe the person reaches: those a test seeds with

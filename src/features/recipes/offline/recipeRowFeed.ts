@@ -1,4 +1,5 @@
 import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
+import { fillsLater } from '#entities/recipe/heldRecipes';
 import { heldUnder } from '#replica/heldRows';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { RowStore } from '#replica/rowStore';
@@ -30,6 +31,7 @@ const RECIPE_ROWS: RowFeedSpec = {
   rowsOf: rowsOfRecipe,
   // No screen keeps a recipe selected.
   isOnScreen: () => false,
+  fillsLater,
 };
 
 /** The recipe feed, which only the replica holds. */

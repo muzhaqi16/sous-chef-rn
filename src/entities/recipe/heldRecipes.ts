@@ -1,7 +1,12 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { scopesReadOf, holdsKind, REACH_TABLE } from '#replica/localReplica';
+import {
+  scopesReadOf,
+  holdsKind,
+  REACH_TABLE,
+  unreadScopes,
+} from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
@@ -21,6 +26,14 @@ import {
   type SavedRecipeRow,
 } from './savedRecipeRows.generated';
 import { savedCardOf } from './savedRecipeCard';
+import {
+  MEAL_PLAN_ITEM_TABLE,
+  mealPlanItemRows,
+} from '#entities/mealPlan/mealPlanRows.generated';
+import {
+  MEAL_TEMPLATE_ITEM_TABLE,
+  mealTemplateItemRows,
+} from '#entities/mealPlan/mealTemplateRows.generated';
 
 // A position's kind is the feed's string.
 const RECIPE_KIND: string = SyncScopeKind.Recipe;
@@ -94,6 +107,33 @@ export const readSaveOf = (
     .from(savedRecipeRows)
     .where(eq(savedRecipeRows.recipeId, recipeId))
     .get() ?? null;
+
+/** Whether a meal plan or template the device holds names the recipe. */
+const isPlanned = (store: RowStore, recipeId: string): boolean => {
+  const db = rowDb(store);
+  const onPlan = db
+    .select({ id: mealPlanItemRows.id })
+    .from(mealPlanItemRows)
+    .where(eq(sql`json_extract(${mealPlanItemRows.recipe}, '$.id')`, recipeId))
+    .get();
+  return (
+    !!onPlan ||
+    !!db
+      .select({ id: mealTemplateItemRows.id })
+      .from(mealTemplateItemRows)
+      .where(
+        eq(sql`json_extract(${mealTemplateItemRows.recipe}, '$.id')`, recipeId),
+      )
+      .get()
+  );
+};
+
+/**
+ * A recipe the person saved that no held plan or template names: its save
+ * carries the card the Saved list shows, so the feed reads it in the background.
+ */
+export const fillsLater = (store: RowStore, recipeId: string): boolean =>
+  !!readSaveOf(store, recipeId) && !isPlanned(store, recipeId);
 
 export const readAuthored = (store: RowStore, userId: string): RecipeRow[] =>
   rowDb(store)
@@ -221,13 +261,24 @@ export function rowFirstNow<T>(
   );
 }
 
-/** Whether the device holds every recipe the person reaches. */
+/**
+ * Whether the device holds every recipe the person reaches, but the saves the
+ * feed still reads in the background (`fillsLater`).
+ */
 export const useHoldsRecipes = (): boolean =>
   useTableRead(
     heldReplica(),
-    [RECIPE_TABLE.name, REACH_TABLE],
+    [
+      RECIPE_TABLE.name,
+      REACH_TABLE,
+      SAVED_RECIPE_TABLE.name,
+      MEAL_PLAN_ITEM_TABLE.name,
+      MEAL_TEMPLATE_ITEM_TABLE.name,
+    ],
     'recipes-held',
-    open => holdsKind(open, RECIPE_KIND),
+    open =>
+      unreadScopes(open, RECIPE_KIND)?.every(id => fillsLater(open, id)) ??
+      false,
     false,
   );
 

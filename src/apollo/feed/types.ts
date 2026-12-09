@@ -61,6 +61,11 @@ export interface FeedAdapter {
   holds(scopeId: string): boolean;
   /** The scope on screen, which reads in full ahead of the rest. */
   isOnScreen(scopeId: string): boolean;
+  /**
+   * A scope no first screen waits on: read in full after the pass, at the
+   * background pace, unless a read of it is asked for by name.
+   */
+  fillsLater?(scopeId: string): boolean;
   /** The kind's tables and mutators where the local replica holds it. */
   readonly replica?: ReplicaScope;
   /** Each read of the whole reach: the scopes of this kind the person reaches. */

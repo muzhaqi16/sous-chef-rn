@@ -202,6 +202,14 @@ export function holdScopes(kind: string, ids: readonly string[]): void {
     });
 }
 
+/** The person reaches `ids` of `kind`, which the feed has not read yet. */
+export function reachScopes(kind: string, ids: readonly string[]): void {
+  const { writeReach } = replica();
+  handle()
+    .heldReplica()
+    ?.transaction(tx => writeReach(tx, kind, ids));
+}
+
 /** A scope the replica holds, at the position it keeps for it. */
 export interface KeptPosition {
   id: string;

@@ -1,7 +1,12 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import { aRecipe, noOtherRecipes } from '#/test-utils/builders/recipe';
+import {
+  aRecipe,
+  noOtherRecipes,
+  theSaves,
+  unreadRecipes,
+} from '#/test-utils/builders/recipe';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
@@ -51,6 +56,22 @@ describe('MyRecipes', () => {
 
   it('waits while the device does not hold every recipe', () => {
     openMine([]);
+
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
+  });
+
+  it('lists them while recipes the person only saved are still being read', () => {
+    openMine([
+      aRecipe({ id: 'r-1', name: 'Pasta' }),
+      theSaves({ recipeId: 'r-9' }),
+      unreadRecipes('r-9'),
+    ]);
+
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+  });
+
+  it('waits for a recipe the person reaches without having saved it', () => {
+    openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
 
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
   });

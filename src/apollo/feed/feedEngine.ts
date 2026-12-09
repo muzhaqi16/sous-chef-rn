@@ -12,6 +12,7 @@ import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { backoffDelay } from '#utils/backoff';
+import { scheduleIdle } from '#utils/scheduleIdle';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
@@ -32,6 +33,11 @@ import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 const MAX_SCOPES_PER_PULL = 25;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
 const SCOPES_PAGE_SIZE = 100;
+/**
+ * At most one full read a second of the scopes nobody waits on: half the API's
+ * `syncSnapshot` budget (120 a minute), so the pass and reads asked for keep the rest.
+ */
+const FILL_GAP_MS = 1000;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
 
@@ -71,6 +77,11 @@ export class FeedEngine {
   private readonly poked = new Set<string>();
   /** Full reads asked for what the feed omits, kept until one is answered. */
   private readonly fullReadsOwed = new Map<string, string>();
+  /** Full reads of scopes no first screen waits on, made one at a time after the pass. */
+  private readonly fillsOwed = new Map<string, string>();
+  private filling = false;
+  private cancelFill: (() => void) | undefined;
+  private readonly fillGapMs: number;
   private notBefore = 0;
   /** Transient failures in a row, for the backoff. */
   private failures = 0;
@@ -78,6 +89,11 @@ export class FeedEngine {
   private pass: Promise<void> = Promise.resolve();
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
   private session = 0;
+
+  /** `fillGapMs` is a test's to shorten. */
+  constructor({ fillGapMs = FILL_GAP_MS }: { fillGapMs?: number } = {}) {
+    this.fillGapMs = fillGapMs;
+  }
 
   start(kinds: readonly SyncScopeKind[] = ALL_KINDS): void {
     this.kinds = [...kinds];
@@ -99,6 +115,9 @@ export class FeedEngine {
     this.owed.clear();
     this.poked.clear();
     this.fullReadsOwed.clear();
+    this.fillsOwed.clear();
+    this.cancelFill?.();
+    this.cancelFill = undefined;
     this.notBefore = 0;
     this.failures = 0;
     clearTimeout(this.wakeTimer);
@@ -149,17 +168,21 @@ export class FeedEngine {
    */
   refresh(kind: string, scopeId: string): void {
     if (!adapterOfKind(kind)) return;
+    this.fillsOwed.delete(scopeId);
     this.fullReadsOwed.set(scopeId, kind);
     this.drain();
   }
 
   /**
    * Reads every held scope in full: what a pull leaves alone was written in
-   * the language it was asked in, so a language switch re-reads it all.
+   * the language it was asked in, so a language switch re-reads it all. What
+   * no first screen waits on is read again in the background.
    */
   refreshHeld(): void {
     for (const [scopeId, { kind }] of heldScopes()) {
-      if (adapterOfKind(kind)) this.fullReadsOwed.set(scopeId, kind);
+      const adapter = adapterOfKind(kind);
+      if (adapter?.fillsLater?.(scopeId)) this.fillsOwed.set(scopeId, kind);
+      else if (adapter) this.fullReadsOwed.set(scopeId, kind);
     }
     this.drain();
   }
@@ -194,6 +217,7 @@ export class FeedEngine {
         }
         // A stop and start while it ran left the new session's work waiting on it.
         if (session !== this.session) this.drain();
+        this.scheduleFill();
       });
   }
 
@@ -361,6 +385,13 @@ export class FeedEngine {
           // Queue-drained catches it up once the create is answered.
           if (waits) this.owed.delete(id);
           return !waits;
+        })
+        .filter(id => {
+          // With no position, a pull could only ask for the full read.
+          if (!this.fillsFirstTime(adapter, id)) return true;
+          this.owed.delete(id);
+          this.fillsOwed.set(id, adapter.kind);
+          return false;
         });
       const unread: string[] = [];
       for (let at = 0; at < ready.length; at += MAX_SCOPES_PER_PULL) {
@@ -436,6 +467,10 @@ export class FeedEngine {
       if (status === SyncPageStatus.ResyncRequired && positionOf(scopeId)) {
         Telemetry.increment('feed_resync_total', 1, { kind: adapter.kind });
       }
+      if (adapter.fillsLater?.(scopeId)) {
+        this.fillsOwed.set(scopeId, adapter.kind);
+        return;
+      }
       // Owed as well, so a pass that stops before reading it leaves it to the next.
       this.fullReadsOwed.set(scopeId, adapter.kind);
       unread.push(scopeId);
@@ -449,6 +484,63 @@ export class FeedEngine {
       snapshotAt: positionOf(scopeId)?.snapshotAt ?? 0,
     });
     if (hasMore) this.owed.set(scopeId, adapter.kind);
+  }
+
+  /** A scope the device has never read that no first screen waits on. */
+  private fillsFirstTime(adapter: FeedAdapter, id: string): boolean {
+    return (
+      positionOf(id) === undefined &&
+      !adapter.holds(id) &&
+      !!adapter.fillsLater?.(id)
+    );
+  }
+
+  /** Owes the next fill `delayMs` from now, once the host is idle. */
+  private scheduleFill(delayMs = this.fillGapMs): void {
+    if (
+      !this.enabled ||
+      this.filling ||
+      this.cancelFill ||
+      this.fillsOwed.size === 0
+    ) {
+      return;
+    }
+    const { session } = this;
+    const timer = setTimeout(() => {
+      this.cancelFill = scheduleIdle(() => {
+        this.cancelFill = undefined;
+        void this.fillNext(session);
+      });
+    }, delayMs);
+    this.cancelFill = () => clearTimeout(timer);
+  }
+
+  /**
+   * Reads the next owed fill in full. A pass running, or a refusal's wait,
+   * leaves it to the pass's end, which owes it again.
+   */
+  private async fillNext(session: number): Promise<void> {
+    if (!this.isCurrent(session) || this.draining || !this.mayAsk()) return;
+    const [next] = this.fillsOwed;
+    if (!next) return;
+    const [id, kind] = next;
+    // To the back until it is read, so one that keeps failing holds up none.
+    this.fillsOwed.delete(id);
+    this.fillsOwed.set(id, kind);
+    this.filling = true;
+    const read = await this.snapshotOf(kind, id, session).catch(
+      (error: unknown) => {
+        logger.warn('Feed: a fill stopped', error);
+        return false;
+      },
+    );
+    this.filling = false;
+    if (read && this.isCurrent(session)) this.fillsOwed.delete(id);
+    // What landed during the reads comes from their positions, pulled together.
+    if (this.fillsOwed.size === 0) this.drain();
+    this.scheduleFill(
+      read ? this.fillGapMs : backoffDelay(this.failures, TRANSIENT_BACKOFF),
+    );
   }
 
   private async snapshotOf(
