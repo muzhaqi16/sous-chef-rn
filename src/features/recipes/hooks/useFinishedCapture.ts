@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/app/useDataState';
+import type { FinishedCapture } from '#features/recipes/domain/capture';
 import { RecipeCaptureDocument } from './useRecipeCapture.generated';
 
 /** A capture that ended, read once, since it does not change. Null until read. */
@@ -16,7 +17,7 @@ export function useFinishedCapture(captureId: string | null | undefined) {
       : skipToken,
   );
   useApolloErrorLogger(RecipeCaptureDocument, error);
-  const capture = data?.recipeCapture ?? null;
+  const capture: FinishedCapture | null = data?.recipeCapture ?? null;
   const state = useDataState({
     loading,
     error,

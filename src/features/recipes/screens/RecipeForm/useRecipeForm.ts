@@ -7,7 +7,7 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
-import type { RecipeCaptureQuery } from '#features/recipes/hooks/useRecipeCapture.generated';
+import type { CaptureDraft } from '#features/recipes/domain/capture';
 import type {
   EditableRecipe,
   RecipeUpdateFields,
@@ -42,10 +42,6 @@ function attributionOf(
     ? { originalAuthor, source, sourceUrl }
     : undefined;
 }
-
-type CaptureDraft = NonNullable<
-  NonNullable<RecipeCaptureQuery['recipeCapture']>['draft']
->;
 
 const minutesText = (minutes: number | null) =>
   minutes ? String(minutes) : '';

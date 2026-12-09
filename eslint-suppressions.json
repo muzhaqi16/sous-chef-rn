@@ -14,16 +14,6 @@
       "count": 2
     }
   },
-  "src/features/recipes/hooks/useCaptureDraft.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/hooks/useFinishedCapture.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/recipes/hooks/useForkRecipe.ts": {
     "sous-chef/view-model-imports": {
       "count": 1
@@ -59,21 +49,6 @@
     },
     "sous-chef/no-version-outside-data": {
       "count": 4
-    }
-  },
-  "src/features/recipes/utils/__tests__/pastedIngredients.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/utils/pastedIngredients.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/recipes/utils/recipeCaptureOutcome.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
     }
   },
   "src/features/recipes/utils/recipeShoppingRows.ts": {

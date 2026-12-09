@@ -1,75 +1,57 @@
-import {
-  MeasurementRegionBasis,
-  RecipeCaptureFailure,
-  RecipeCaptureStatus,
-  RecipeCaptureWarningCode,
-  type CreateRecipeCaptureInput,
-} from '#graphql/generated/schemaTypes';
 import type { TranslationKey } from '#i18n';
 import type { Refusal } from '#domain/refusal';
-import type { RecipeCaptureReadersFragment } from '#graphql/readers/recipeCaptureReaders.generated';
-
-type Capture = Pick<
-  RecipeCaptureReadersFragment,
-  'status' | 'alreadySaved' | 'failure' | 'recipe'
-> & {
-  draft: Pick<
-    NonNullable<RecipeCaptureReadersFragment['draft']>,
-    'name'
-  > | null;
-};
+import type {
+  CaptureFailure,
+  CaptureField,
+  CaptureSummary,
+  CaptureWarningCode,
+  MeasurementBasis,
+} from '#features/recipes/domain/capture';
 
 const UNAVAILABLE: TranslationKey = 'recipes.captureFailedUnavailable';
 
-// Exhaustive, so a code the schema adds fails to compile until it is placed.
-const FAILURE_KEY: Record<RecipeCaptureFailure, TranslationKey> = {
-  [RecipeCaptureFailure.UnreachableUrl]: 'recipes.captureFailedUnreachable',
-  [RecipeCaptureFailure.UnsupportedPage]:
-    'recipes.captureFailedUnsupportedPage',
-  [RecipeCaptureFailure.NoRecipe]: 'recipes.captureFailedNoRecipe',
-  [RecipeCaptureFailure.Truncated]: 'recipes.captureFailedUnreadable',
-  [RecipeCaptureFailure.InvalidAnswer]: 'recipes.captureFailedUnreadable',
-  [RecipeCaptureFailure.ReadFailed]: 'recipes.captureFailedUnreadable',
-  [RecipeCaptureFailure.PhotoRefused]: 'recipes.captureFailedPhotoRefused',
-  [RecipeCaptureFailure.PhotoStorage]: 'recipes.captureFailedPhotoStorage',
-  [RecipeCaptureFailure.CallerGone]: UNAVAILABLE,
-  [RecipeCaptureFailure.DeadlinePassed]: UNAVAILABLE,
-  [RecipeCaptureFailure.ModelDown]: UNAVAILABLE,
-  [RecipeCaptureFailure.NoModel]: UNAVAILABLE,
-  [RecipeCaptureFailure.NoService]: UNAVAILABLE,
-  [RecipeCaptureFailure.NoWorker]: UNAVAILABLE,
-  [RecipeCaptureFailure.QueueUnavailable]: UNAVAILABLE,
-  [RecipeCaptureFailure.RequestRefused]: UNAVAILABLE,
-  [RecipeCaptureFailure.ServiceError]: UNAVAILABLE,
-  [RecipeCaptureFailure.ServiceLacksRecipes]: UNAVAILABLE,
-  [RecipeCaptureFailure.ServiceRefusedToken]: UNAVAILABLE,
-  [RecipeCaptureFailure.ServiceTimeout]: UNAVAILABLE,
-  [RecipeCaptureFailure.ServiceUnreachable]: UNAVAILABLE,
-  [RecipeCaptureFailure.Unknown]: UNAVAILABLE,
+// Exhaustive, so a code the app adds fails to compile until it is placed.
+const FAILURE_KEY: Record<CaptureFailure, TranslationKey> = {
+  UNREACHABLE_URL: 'recipes.captureFailedUnreachable',
+  UNSUPPORTED_PAGE: 'recipes.captureFailedUnsupportedPage',
+  NO_RECIPE: 'recipes.captureFailedNoRecipe',
+  TRUNCATED: 'recipes.captureFailedUnreadable',
+  INVALID_ANSWER: 'recipes.captureFailedUnreadable',
+  READ_FAILED: 'recipes.captureFailedUnreadable',
+  PHOTO_REFUSED: 'recipes.captureFailedPhotoRefused',
+  PHOTO_STORAGE: 'recipes.captureFailedPhotoStorage',
+  CALLER_GONE: UNAVAILABLE,
+  DEADLINE_PASSED: UNAVAILABLE,
+  MODEL_DOWN: UNAVAILABLE,
+  NO_MODEL: UNAVAILABLE,
+  NO_SERVICE: UNAVAILABLE,
+  NO_WORKER: UNAVAILABLE,
+  QUEUE_UNAVAILABLE: UNAVAILABLE,
+  REQUEST_REFUSED: UNAVAILABLE,
+  SERVICE_ERROR: UNAVAILABLE,
+  SERVICE_LACKS_RECIPES: UNAVAILABLE,
+  SERVICE_REFUSED_TOKEN: UNAVAILABLE,
+  SERVICE_TIMEOUT: UNAVAILABLE,
+  SERVICE_UNREACHABLE: UNAVAILABLE,
+  UNKNOWN: UNAVAILABLE,
 };
 
-export const CAPTURE_WARNING_KEY: Record<
-  RecipeCaptureWarningCode,
-  TranslationKey
-> = {
-  [RecipeCaptureWarningCode.UngroundedLine]: 'recipes.captureWarningUngrounded',
-  [RecipeCaptureWarningCode.LowText]: 'recipes.captureWarningLowText',
-  [RecipeCaptureWarningCode.ContentClamped]: 'recipes.captureWarningClamped',
+export const CAPTURE_WARNING_KEY: Record<CaptureWarningCode, TranslationKey> = {
+  UNGROUNDED_LINE: 'recipes.captureWarningUngrounded',
+  LOW_TEXT: 'recipes.captureWarningLowText',
+  CONTENT_CLAMPED: 'recipes.captureWarningClamped',
 };
 
-export const MEASUREMENT_BASIS_KEY: Record<
-  MeasurementRegionBasis,
-  TranslationKey
-> = {
-  [MeasurementRegionBasis.PageLanguage]: 'recipes.unitsReadByPageLanguage',
-  [MeasurementRegionBasis.SiteDomain]: 'recipes.unitsReadBySiteDomain',
-  [MeasurementRegionBasis.CallerLocale]: 'recipes.unitsReadByCallerLocale',
-  [MeasurementRegionBasis.UserSetting]: 'recipes.unitsReadByUserSetting',
-  [MeasurementRegionBasis.Default]: 'recipes.unitsReadByDefault',
+export const MEASUREMENT_BASIS_KEY: Record<MeasurementBasis, TranslationKey> = {
+  PAGE_LANGUAGE: 'recipes.unitsReadByPageLanguage',
+  SITE_DOMAIN: 'recipes.unitsReadBySiteDomain',
+  CALLER_LOCALE: 'recipes.unitsReadByCallerLocale',
+  USER_SETTING: 'recipes.unitsReadByUserSetting',
+  DEFAULT: 'recipes.unitsReadByDefault',
 };
 
 // A newer server can send a code this build was compiled without.
-const isKnownFailure = (code: string): code is RecipeCaptureFailure =>
+const isKnownFailure = (code: string): code is CaptureFailure =>
   Object.hasOwn(FAILURE_KEY, code);
 
 export type CaptureOutcome =
@@ -91,21 +73,23 @@ export const UNANSWERED_CAPTURE: CaptureOutcome = {
 };
 
 /** How a capture ended; undefined while it is still reading. */
-export function captureOutcomeOf(capture: Capture): CaptureOutcome | undefined {
+export function captureOutcomeOf(
+  capture: CaptureSummary,
+): CaptureOutcome | undefined {
   switch (capture.status) {
-    case RecipeCaptureStatus.Pending:
+    case 'PENDING':
       return undefined;
-    case RecipeCaptureStatus.Saved:
+    case 'SAVED':
       return {
         kind: 'saved',
         recipe: capture.recipe,
         draftName: capture.draft?.name ?? null,
         alreadySaved: capture.alreadySaved,
       };
-    case RecipeCaptureStatus.Incomplete:
+    case 'INCOMPLETE':
       return { kind: 'incomplete' };
-    case RecipeCaptureStatus.Failed:
-    case RecipeCaptureStatus.Unavailable: {
+    case 'FAILED':
+    case 'UNAVAILABLE': {
       const { failure } = capture;
       return {
         kind: 'failed',
@@ -118,13 +102,7 @@ export function captureOutcomeOf(capture: Capture): CaptureOutcome | undefined {
   }
 }
 
-/** The inputs a refusal can name, as the sheets show them. */
-export type CaptureField = Exclude<
-  keyof CreateRecipeCaptureInput,
-  'id' | 'locale'
->;
-
-// Keyed by the input's fields, so one the schema adds fails to compile until placed.
+// Keyed by the fields a refusal can name, so one the app adds fails to compile until placed.
 const CAPTURE_FIELDS: Record<CaptureField, true> = {
   url: true,
   text: true,
@@ -156,7 +134,7 @@ export function classifyCaptureCreate({
 }: {
   accepted: boolean;
   /** The capture the payload wrote to the cache, if it did. */
-  capture: Capture | null;
+  capture: CaptureSummary | null;
   refusedField: string | null;
   /** What the server refused, in the app's terms; null when no answer arrived. */
   refusal: Refusal | null;
