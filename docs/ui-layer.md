@@ -44,7 +44,9 @@ optional:
   `switchable` one as the title view; the actions, offline pill and "more" as
   `headerRight`; a close in place of back; and the back the platform leaves
   out when nothing is beneath in the same stack, as on a nested stack's first
-  screen. `TopInsetLayout` leaves the top inset to it. The system's back pops
+  screen. A screen presented as a modal starts a bar of its own with no back
+  in it, so it takes `close`, and a step inside a modal flow pushes as a card
+  (`ReceiptReview`). `TopInsetLayout` leaves the top inset to it. The system's back pops
   without asking the screen's `back`, so a state shown in place of a screen's
   content takes every back with `usePreventRemove` (`LoginScreen`'s code
   entry), as an unsaved form does (`FormScreen`).
