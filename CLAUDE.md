@@ -19,10 +19,9 @@ the device's rows immediately and replay through an offline queue.
   baselines, git hooks, workflows and `.claude/` hooks are `ask`-gated; a command
   that skips git hooks (`--no-verify`, `-n`, `HUSKY=0`, `core.hooksPath`) is
   refused. A disable comment is an error; a justified exemption is a file-scoped
-  override in `eslint/project.js`. Never allowlist a finding — fix it. The one
-  exception is `eslint-suppressions.json`, which records the dependency rule's
-  findings older than its rules: it only shrinks (`--prune-suppressions`), and
-  adding to it is the user's decision (`docs/development.md` § Bulk suppressions).
+  override in `eslint/project.js`. Never allowlist a finding — fix it: no
+  bulk-suppressions file (`noBulkSuppressions.test.ts`), so a new rule lands
+  with its findings fixed.
 - **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
   that runs the installed package, so an upgrade that changes the behaviour fails
   CI. What only a device shows is stated at the code it shapes. A pinned version

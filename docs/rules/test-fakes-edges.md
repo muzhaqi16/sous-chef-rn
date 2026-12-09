@@ -36,6 +36,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for test files outside the data layer: tests under `src/replica/`, `src/apollo/`, `src/graphql/`, `src/entities/`, a feature's `offline/`, `cache/` and `graphql/`, `src/hooks/data/`, `src/hooks/apollo/`, `__tests__/apollo/`, `__tests__/graphql/` and `__tests__/helpers/` may still use Apollo's. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for test files outside the data layer: tests under `src/replica/`, `src/apollo/`, `src/graphql/`, `src/entities/`, a feature's `offline/`, `cache/` and `graphql/`, `src/hooks/data/`, `src/hooks/apollo/`, `__tests__/apollo/`, `__tests__/graphql/` and `__tests__/helpers/` may still use Apollo's.
 
 Source: [`eslint/plugin/rules/test-fakes-edges.js`](../../eslint/plugin/rules/test-fakes-edges.js) · spec: [`__tests__/lint/rules/test-fakes-edges.test.ts`](../../__tests__/lint/rules/test-fakes-edges.test.ts)

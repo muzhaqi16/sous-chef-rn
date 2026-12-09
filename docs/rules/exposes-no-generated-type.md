@@ -28,6 +28,6 @@ Off unless the config sets them.
 
 ## Exempt
 
-Enabled for production components and screens (a feature's `screens/`, `components/`, `ui/` and `context/`, `src/components/`, `src/screens/`), hooks (a feature's `hooks/`, `src/hooks/` except `src/hooks/data/`, a `use*.ts` beside a component) and entity data modules (`src/entities/<entity>/<entity>Data.ts`). Without `exportForms` only `export function` and `export const` are read; what is not exported is never read, since inside the data layer generated types are how mapping is written. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production components and screens (a feature's `screens/`, `components/`, `ui/` and `context/`, `src/components/`, `src/screens/`), hooks (a feature's `hooks/`, `src/hooks/` except `src/hooks/data/`, a `use*.ts` beside a component) and entity data modules (`src/entities/<entity>/<entity>Data.ts`). Without `exportForms` only `export function` and `export const` are read; what is not exported is never read, since inside the data layer generated types are how mapping is written.
 
 Source: [`eslint/plugin/rules/exposes-no-generated-type.js`](../../eslint/plugin/rules/exposes-no-generated-type.js) · spec: [`__tests__/lint/typedRules/exposes-no-generated-type.ts`](../../__tests__/lint/typedRules/exposes-no-generated-type.ts)

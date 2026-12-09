@@ -25,6 +25,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production `src/` and `App.tsx`, except `src/store/` and a feature's `store/`. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production `src/` and `App.tsx`, except `src/store/` and a feature's `store/`.
 
 Source: [`eslint/plugin/rules/store-access.js`](../../eslint/plugin/rules/store-access.js) · spec: [`__tests__/lint/rules/store-access.test.ts`](../../__tests__/lint/rules/store-access.test.ts)

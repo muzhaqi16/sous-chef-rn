@@ -243,8 +243,8 @@
     "*.{json,js,mjs}": [
       "prettier --write"
     ],
-    "eslint-suppressions.json": [
-      "jest __tests__/lint/suppressionsOnlyShrink.test.ts __tests__/lint/suppressionsHoldOnlyTheDependencyRule.test.ts"
+    "{eslint-suppressions.json,package.json}": [
+      "jest __tests__/lint/noBulkSuppressions.test.ts"
     ]
   },
   "engines": {

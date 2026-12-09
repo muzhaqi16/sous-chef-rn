@@ -23,6 +23,6 @@ Off unless the config sets them.
 
 ## Exempt
 
-Enabled for production components, screens and hooks (the scopes of `presentation-imports` and `view-model-imports`). Matches a property named `version` read, written, destructured or declared, by its name only unless `lockTyped` is set. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production components, screens and hooks (the scopes of `presentation-imports` and `view-model-imports`). Matches a property named `version` read, written, destructured or declared, by its name only unless `lockTyped` is set.
 
 Source: [`eslint/plugin/rules/no-version-outside-data.js`](../../eslint/plugin/rules/no-version-outside-data.js) · spec: [`__tests__/lint/rules/no-version-outside-data.test.ts`](../../__tests__/lint/rules/no-version-outside-data.test.ts)

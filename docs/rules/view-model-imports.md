@@ -24,6 +24,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production hooks: a feature's `hooks/`, `src/hooks/` except `src/hooks/data/`, and a `use*.ts` beside a component. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production hooks: a feature's `hooks/`, `src/hooks/` except `src/hooks/data/`, and a `use*.ts` beside a component.
 
 Source: [`eslint/plugin/rules/view-model-imports.js`](../../eslint/plugin/rules/view-model-imports.js) · spec: [`__tests__/lint/rules/view-model-imports.test.ts`](../../__tests__/lint/rules/view-model-imports.test.ts)

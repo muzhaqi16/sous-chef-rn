@@ -1003,8 +1003,7 @@ const overrides = [
       ],
     },
   },
-  // The dependency rule (`docs/architecture.md` § Dependency rule). Findings
-  // older than a rule are in `eslint-suppressions.json`, which only shrinks.
+  // The dependency rule (`docs/architecture.md` § Dependency rule).
   {
     files: [
       'src/domain/**/*.{ts,tsx}',

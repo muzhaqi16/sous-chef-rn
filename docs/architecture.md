@@ -261,8 +261,9 @@ change that converts one, copies it.
 - **Tests** seed through builders in the app's terms and render on the device
   (`docs/development.md` § On the device): `BatchListItem.test.tsx`,
   `useOpenPantryItemBatch.test.ts`.
-- **The commit that fixes a recorded finding prunes it** from
-  `eslint-suppressions.json` (`docs/development.md` § Bulk suppressions).
+- **No finding waits to be fixed:** the findings recorded when the rules
+  landed reached none, and the repo keeps no suppressions file
+  (`__tests__/lint/noBulkSuppressions.test.ts`).
 
 ### Getting there
 

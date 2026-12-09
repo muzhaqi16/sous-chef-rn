@@ -25,6 +25,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production files under `src/utils/`, `src/types/`, `src/constants/`, `src/context/`, `src/navigation/`, `src/config/`, `src/i18n/`, `src/styles/` and `src/theme/`, a feature's `utils/` and its `types.ts`. The data layer, the composition root (`src/app/`, `src/bootstrap/`), the device adapters (`src/native/`, `src/platform/`, `src/services/`) and the stores are not support code. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production files under `src/utils/`, `src/types/`, `src/constants/`, `src/context/`, `src/navigation/`, `src/config/`, `src/i18n/`, `src/styles/` and `src/theme/`, a feature's `utils/` and its `types.ts`. The data layer, the composition root (`src/app/`, `src/bootstrap/`), the device adapters (`src/native/`, `src/platform/`, `src/services/`) and the stores are not support code.
 
 Source: [`eslint/plugin/rules/support-imports.js`](../../eslint/plugin/rules/support-imports.js) · spec: [`__tests__/lint/rules/support-imports.test.ts`](../../__tests__/lint/rules/support-imports.test.ts)

@@ -85,12 +85,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      # A count rises only beside its rule's change, against the PR's previous
-      # head on a push to it, else its base.
-      - name: Suppressions only shrink
-        env:
-          SUPPRESSIONS_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
-        run: npx jest __tests__/lint/suppressionsOnlyShrink.test.ts
+      - name: No bulk suppressions
+        run: npx jest __tests__/lint/noBulkSuppressions.test.ts
 
   # i18n key parity
   i18n-check:

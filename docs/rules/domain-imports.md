@@ -25,6 +25,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production files in `src/domain/`, a feature's `domain/` and an entity's `domain/`. Findings older than the rule are in `eslint-suppressions.json` (`docs/development.md` § Bulk suppressions).
+Enabled for production files in `src/domain/`, a feature's `domain/` and an entity's `domain/`.md` § Bulk suppressions).
 
 Source: [`eslint/plugin/rules/domain-imports.js`](../../eslint/plugin/rules/domain-imports.js) · spec: [`__tests__/lint/rules/domain-imports.test.ts`](../../__tests__/lint/rules/domain-imports.test.ts)

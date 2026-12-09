@@ -18,6 +18,6 @@ Seed what the hook would read through the builders (`aPantry`, `anAccount`, …)
 
 ## Exempt
 
-Enabled for test files outside the data layer, the scope of `test-fakes-edges`. A module outside `src/features/`, `src/entities/` and `src/hooks/` (a native module, `react-native*`, `src/native/`, `src/services/`, `src/utils/environment`), and `src/hooks/navigation/` and `src/hooks/performance/`, may be mocked; `jest.unmock` is allowed. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for test files outside the data layer, the scope of `test-fakes-edges`. A module outside `src/features/`, `src/entities/` and `src/hooks/` (a native module, `react-native*`, `src/native/`, `src/services/`, `src/utils/environment`), and `src/hooks/navigation/` and `src/hooks/performance/`, may be mocked; `jest.unmock` is allowed.
 
 Source: [`eslint/plugin/rules/test-mocks-only-edges.js`](../../eslint/plugin/rules/test-mocks-only-edges.js) · spec: [`__tests__/lint/rules/test-mocks-only-edges.test.ts`](../../__tests__/lint/rules/test-mocks-only-edges.test.ts)

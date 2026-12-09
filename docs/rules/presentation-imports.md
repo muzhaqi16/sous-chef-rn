@@ -25,6 +25,6 @@ Off unless the config sets it.
 
 ## Exempt
 
-Enabled for production components and screens: a feature's `screens/`, `components/`, `ui/` and `context/`, `src/components/` and `src/screens/`. A `use*.ts` there is a hook and is held by `view-model-imports` instead. Findings older than the rule are in `eslint-suppressions.json`.
+Enabled for production components and screens: a feature's `screens/`, `components/`, `ui/` and `context/`, `src/components/` and `src/screens/`. A `use*.ts` there is a hook and is held by `view-model-imports` instead.
 
 Source: [`eslint/plugin/rules/presentation-imports.js`](../../eslint/plugin/rules/presentation-imports.js) · spec: [`__tests__/lint/rules/presentation-imports.test.ts`](../../__tests__/lint/rules/presentation-imports.test.ts)
