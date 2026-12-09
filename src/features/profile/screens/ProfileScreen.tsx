@@ -15,10 +15,10 @@ import { useConfigurableSettings } from '#features/profile/screens/useConfigurab
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ActionTray } from '#components/templates/ActionTray/ActionTray';
 import { Telemetry } from '#services/telemetry';
-import { useEffect } from 'react';
 import { Environment } from '#utils/environment';
 import { DEVELOPER_SECTION_ID } from './settingsConfig';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
+import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
 import { ProfileSkeleton } from '#features/profile/components/ProfileSkeleton';
 import {
   useCanAccessDevTools,
@@ -53,13 +53,11 @@ export const ProfileScreen = () => {
     },
   });
 
-  // Track screen view on mount
-  useEffect(() => {
-    Telemetry.trackScreen('ProfileScreen', {
-      has_profile: !!profile,
-      has_avatar: !!profile?.avatar,
-    });
-  }, [profile]);
+  useScreenTelemetry(
+    'ProfileScreen',
+    () => ({ has_profile: !!profile, has_avatar: !!profile?.avatar }),
+    !(loading && !profile),
+  );
 
   const handleAvatarPress = () => {
     Telemetry.trackEvent('avatar_upload_clicked', { source: 'ProfileScreen' });

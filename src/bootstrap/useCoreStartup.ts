@@ -3,6 +3,7 @@ import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHa
 import { ensureDeviceId } from '#services/auth/deviceId';
 import { startInstallReferral } from '#domain/acquisition';
 import { Telemetry } from '#services/telemetry';
+import { requirePlatform } from '#platform/install';
 import { useAppStore, useIsHydrated } from '#store/useAppStore';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { guardedStartupHost, type StartupHost } from './startupHost';
@@ -11,14 +12,32 @@ import { guardedStartupHost, type StartupHost } from './startupHost';
 let reportedStartupDuration = false;
 
 // Left in place after reading: `store/index.ts` and the fully-drawn mark read
-// the same origin later.
-const reportStartupDuration = (): void => {
+// the same origin later. Returned for the launch record, which Loki takes the
+// median of; the histogram's series is shared by every device of a version.
+const reportStartupDuration = (): number | undefined => {
   const startedAt = (globalThis as { __APP_START_TIMESTAMP?: number })
     .__APP_START_TIMESTAMP;
-  if (!startedAt || reportedStartupDuration) return;
+  if (!startedAt || reportedStartupDuration) return undefined;
   reportedStartupDuration = true;
-  Telemetry.histogram('app_startup_duration_ms', Date.now() - startedAt, {
+  const durationMs = Date.now() - startedAt;
+  Telemetry.histogram('app_startup_duration_ms', durationMs, {
     type: 'js_to_hydrated',
+  });
+  return durationMs;
+};
+
+/**
+ * A return from the background is activity too: a device that keeps the app
+ * in memory for days launches once, and would otherwise read as inactive.
+ */
+const recordForegrounds = (): (() => void) => {
+  const lifecycle = requirePlatform('appLifecycle');
+  let wasInBackground = lifecycle.current() === 'background';
+  return lifecycle.subscribe(state => {
+    if (state === 'background') wasInBackground = true;
+    if (state !== 'active') return;
+    if (wasInBackground) Telemetry.trackActivity('app_foregrounded');
+    wasInBackground = false;
   });
 };
 
@@ -50,10 +69,11 @@ export function useCoreStartup(host: StartupHost): void {
       Telemetry.updateConfig(telemetryConfig);
       Telemetry.initialize();
       scheduleIdle(() => Telemetry.increment('app_starts_total'));
-      reportStartupDuration();
-      Telemetry.trackEvent('app_launched', {
+      const startupMs = reportStartupDuration();
+      Telemetry.trackActivity('app_launched', {
         ...steps.launchProperties(),
         timestamp: new Date().toISOString(),
+        ...(startupMs === undefined ? {} : { startup_ms: startupMs }),
       });
       scheduleIdle(() => {
         void startInstallReferral();
@@ -63,4 +83,9 @@ export function useCoreStartup(host: StartupHost): void {
     }
     return () => steps.stop();
   }, [isHydrated, getTelemetryConfig, host]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    return recordForegrounds();
+  }, [isHydrated]);
 }

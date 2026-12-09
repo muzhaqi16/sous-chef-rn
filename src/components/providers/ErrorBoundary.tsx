@@ -124,7 +124,8 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     Telemetry.trackError(error, {
       component_stack: errorInfo.componentStack,
       error_boundary_context: this.props.context,
-      is_fatal: true,
+      // `isFatal`, the key the facade reads into the record and the counter.
+      isFatal: true,
       error_source: 'react_error_boundary',
     });
 

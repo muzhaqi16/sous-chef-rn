@@ -14,9 +14,10 @@ export function setupGlobalErrorHandler(): void {
   const previousHandler = ErrorUtils.getGlobalHandler();
 
   ErrorUtils.setGlobalHandler((error: Error, isFatal?: boolean) => {
+    // `isFatal`, the key the facade reads into the record and the counter.
     Telemetry.trackError(error, {
       source: 'global_handler',
-      is_fatal: !!isFatal,
+      isFatal: !!isFatal,
     });
 
     Telemetry.increment('app_unhandled_exceptions_total', 1, {

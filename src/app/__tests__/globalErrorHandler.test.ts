@@ -30,7 +30,7 @@ describe('globalErrorHandler', () => {
     handler(error, true);
     expect(Telemetry.trackError).toHaveBeenCalledWith(error, {
       source: 'global_handler',
-      is_fatal: true,
+      isFatal: true,
     });
   });
 

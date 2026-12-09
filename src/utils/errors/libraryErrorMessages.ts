@@ -28,6 +28,31 @@ export function socketCloseOf(
 }
 
 /**
+ * Apollo's `clearStore` fails every query still in flight with its own
+ * `InvariantError`. A release build carries only the message number, in the
+ * JSON after a go.apollo.dev URL; a development build carries the text.
+ */
+const STORE_RESET_TEXT = 'Store reset while query was in flight';
+const STORE_RESET_CODE = 92;
+const APOLLO_ERROR_URL = 'https://go.apollo.dev/c/err#';
+
+export function isStoreResetCancellation(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const { message } = error;
+  if (message.includes(STORE_RESET_TEXT)) return true;
+  const urlAt = message.indexOf(APOLLO_ERROR_URL);
+  if (urlAt === -1) return false;
+  try {
+    const details: unknown = JSON.parse(
+      decodeURIComponent(message.slice(urlAt + APOLLO_ERROR_URL.length)),
+    );
+    return isRecord(details) && details.message === STORE_RESET_CODE;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * graphql-armor refuses an over-deep or over-costly document with a plain
  * `GraphQLError` ("Syntax Error: Query depth limit of 5 exceeded, found 8.") and
  * no code of its own, so the server formats it under whatever code applies.

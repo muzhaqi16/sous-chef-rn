@@ -134,9 +134,31 @@ describe('MemoryMonitor', () => {
         'app_memory_critical_total',
         1,
       );
+      expect(Telemetry.warn).toHaveBeenCalledWith('Memory pressure', {
+        memory_level: 'critical',
+        usage_percent: 96,
+      });
       expect(logger.error).toHaveBeenCalledWith(
         expect.stringContaining('[MemoryMonitor] Critical memory usage:'),
       );
+    });
+
+    it('records a warning below critical at warn level', async () => {
+      jest.setSystemTime(new Date('2026-03-01T00:00:00Z'));
+      jest.clearAllMocks();
+      (getUsedMemory as jest.Mock).mockResolvedValue(874_000_000);
+      (getTotalMemory as jest.Mock).mockResolvedValue(1_000_000_000);
+
+      await MemoryMonitor.takeSnapshot('high_test');
+
+      expect(Telemetry.increment).toHaveBeenCalledWith(
+        'app_memory_warnings_total',
+        1,
+      );
+      expect(Telemetry.warn).toHaveBeenCalledWith('Memory pressure', {
+        memory_level: 'warning',
+        usage_percent: 87.4,
+      });
     });
 
     it('respects 30s cooldown between warnings', async () => {

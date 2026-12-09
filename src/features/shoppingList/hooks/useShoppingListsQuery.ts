@@ -6,7 +6,6 @@ import {
 import { extractNodes } from '#utils/connectionUtils';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
-import { isAbortError } from '#features/shoppingList/utils/abort';
 
 type ShoppingListEdge = NonNullable<
   GetShoppingListsLiteQuery['shoppingLists']['edges']
@@ -38,7 +37,6 @@ export function useShoppingListsQuery() {
     try {
       await refetch();
     } catch (refetchError) {
-      if (isAbortError(refetchError)) return;
       errorService.reportError(refetchError, {
         operation: 'ShoppingListsQuery.refetch',
       });

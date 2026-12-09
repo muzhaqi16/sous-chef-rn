@@ -109,7 +109,7 @@
     "date-fns": "^4.1.0",
     "fraction.js": "^5.3.4",
     "graphql": "^16.12.0",
-    "graphql-ws": "^6.0.6",
+    "graphql-ws": "^6.5.0",
     "i18next": "^26.4.2",
     "immer": "^11.1.15",
     "js-sha256": "^1.0.0",
