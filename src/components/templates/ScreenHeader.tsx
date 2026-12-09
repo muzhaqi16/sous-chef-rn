@@ -2,7 +2,7 @@ import React from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { Header } from '#components/organisms/Header';
-import { NativeHeader, type HeaderOverlay } from './NativeHeader';
+import { NativeHeader } from './NativeHeader';
 import type { ScreenHeaderConfig } from './Screen';
 
 /**
@@ -12,10 +12,10 @@ import type { ScreenHeaderConfig } from './Screen';
  */
 export const ScreenHeader: React.FC<{
   header: ScreenHeaderConfig;
-  overlay?: HeaderOverlay;
-}> = ({ header, overlay }) =>
+  background?: () => React.ReactNode;
+}> = ({ header, background }) =>
   React.use(NavigationContext) ? (
-    <NativeHeader header={header} overlay={overlay} />
+    <NativeHeader header={header} background={background} />
   ) : (
     <Header
       title={header.title ?? ''}

@@ -44,9 +44,12 @@ optional:
   `switchable` one as the title view; the actions, offline pill and "more" as
   `headerRight`; a close in place of back; and the back the platform leaves
   out when nothing is beneath. `TopInsetLayout` leaves the top inset to it.
-  `CollapsingHeroDetail` lays it over its photo (`overlay`), clear until the
-  content card reaches it; there iOS 26 sets the buttons on glass, and earlier
-  iOS and Android give them the kit's chip (`commonStyles.photoChip`). Outside
+  `CollapsingHeroDetail` lays it over its photo (`background`), clear until
+  the content card reaches it, and hands it the title only once the large
+  title has scrolled under it; there iOS 26 sets the buttons on glass, and
+  earlier iOS and Android give them the kit's chip (`commonStyles.photoChip`).
+  A custom title view would neither truncate beside the bar's buttons nor
+  stay out of VoiceOver, so the bar keeps the platform's title. Outside
   a navigator, as in a test, `ScreenHeader` draws the kit's `Header`.
 - **One geometry.** A kit bar's first and last glyphs sit on the page gutter:
   `commonStyles.barInset` pads by `pageGutter − (touchTarget.md − icon.md) / 2`,

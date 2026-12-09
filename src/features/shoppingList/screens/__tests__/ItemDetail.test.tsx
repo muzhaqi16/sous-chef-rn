@@ -144,12 +144,10 @@ describe('ShoppingListItemDetail', () => {
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
   });
 
-  it('renders the detail template title while the item loads', () => {
+  it('names the screen in its bar while the item loads', () => {
     openBeforeTheList();
-    // The bar's title is hidden from screen readers: it copies the body title.
-    expect(
-      screen.getByText('Item Details', { includeHiddenElements: true }),
-    ).toBeTruthy();
+
+    expect(screen.getByText('Item Details')).toBeTruthy();
   });
 
   it('shows category', () => {

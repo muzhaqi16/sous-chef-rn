@@ -3,7 +3,6 @@ import { createStaticNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
-import { CollapsingHeroDetail } from '#components/templates/CollapsingHeroDetail';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { t } from '#i18n';
 
@@ -63,22 +62,5 @@ describe("a scaffold's header on the platform's bar", () => {
       .press(screen.getByRole('button', { name: t('labels.goBack') }));
 
     expect(back).toHaveBeenCalledTimes(1);
-  });
-
-  it("reads a hero's name once: the bar's copy of the title is hidden", async () => {
-    await openAlone(() => (
-      <CollapsingHeroDetail
-        title="Sim Cola"
-        onBack={jest.fn()}
-        renderHero={() => null}
-      >
-        <Text>Sim Cola</Text>
-      </CollapsingHeroDetail>
-    ));
-
-    expect(
-      screen.getAllByText('Sim Cola', { includeHiddenElements: true }),
-    ).toHaveLength(2);
-    expect(screen.getAllByText('Sim Cola')).toHaveLength(1);
   });
 });

@@ -416,7 +416,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **A screen's header is the platform's bar**: every native stack spreads
   `stackScreenOptions`, which hides it, and a scaffold that draws a `standard`
   header turns it on for its route (`ScreenHeader` → `NativeHeader`), so no
-  route sets `headerShown`. Over a photo it lies clear (`overlay`).
+  route sets `headerShown`. Over a photo it lies clear (`background`).
 - **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
   handle slot; `view` and `form` scroll their content, a form sized to it.
   A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).

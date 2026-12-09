@@ -22,14 +22,6 @@ const SYSTEM_GLASS =
 // The platform's own glyph, for a back the bar draws itself.
 const BACK_ICON = Platform.OS === 'ios' ? 'chevron-back' : 'arrow-back';
 
-/** A bar laid over the top of the screen, as over a photo. */
-export interface HeaderOverlay {
-  /** Drawn in place of the title. */
-  title: () => React.ReactNode;
-  /** Drawn behind the bar, which is otherwise clear. */
-  background: () => React.ReactNode;
-}
-
 const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
   title,
   switchable,
@@ -55,15 +47,16 @@ const SwitchableTitle: React.FC<{ title: string; switchable: TitleSwitch }> = ({
  */
 export const NativeHeader: React.FC<{
   header: ScreenHeaderConfig;
-  overlay?: HeaderOverlay;
-}> = ({ header, overlay }) => {
+  /** Lays the bar over the screen's top, as over a photo: clear but for this. */
+  background?: () => React.ReactNode;
+}> = ({ header, background }) => {
   const { setHeaderOptions, navigation } = useAppNavigation();
   const { t } = useTranslation();
   const { offline } = useOfflineStatus();
   const actions = useHeaderOverflow(header.actions ?? []);
   const { close, back, switchable } = header;
   const title = header.title ?? '';
-  const chips = !!overlay && !SYSTEM_GLASS;
+  const chips = !!background && !SYSTEM_GLASS;
 
   useLayoutEffect(() => {
     setHeaderOptions({ headerShown: true });
@@ -90,11 +83,9 @@ export const NativeHeader: React.FC<{
       : undefined;
     setHeaderOptions({
       title,
-      headerTitle:
-        overlay?.title ??
-        (switchable
-          ? () => <SwitchableTitle title={title} switchable={switchable} />
-          : undefined),
+      headerTitle: switchable
+        ? () => <SwitchableTitle title={title} switchable={switchable} />
+        : undefined,
       // An empty custom view would still draw iOS's glass capsule.
       headerRight:
         offline || actions.length > 0
@@ -110,11 +101,11 @@ export const NativeHeader: React.FC<{
       headerLeft: leading
         ? () => <BarActions actions={[leading]} chips={chips} />
         : undefined,
-      headerTransparent: !!overlay,
-      headerBackground: overlay?.background,
-      // The overlay fills the bar itself, so neither the stack's fill nor
+      headerTransparent: !!background,
+      headerBackground: background,
+      // The background fills the bar itself, so neither the stack's fill nor
       // iOS's edge blur covers what it lies over.
-      ...(overlay && {
+      ...(background && {
         headerStyle: { backgroundColor: 'transparent' },
         scrollEdgeEffects: { top: 'hidden' },
       }),
@@ -124,7 +115,7 @@ export const NativeHeader: React.FC<{
     navigation,
     title,
     switchable,
-    overlay,
+    background,
     chips,
     offline,
     actions,

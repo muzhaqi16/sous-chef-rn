@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from '@react-navigation/elements';
@@ -9,15 +9,16 @@ import {
 import Animated, {
   Extrapolation,
   interpolate,
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { commonStyles } from '#styles/commonStyles';
-import { Text } from '#components/atoms/Text';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
@@ -35,14 +36,12 @@ export const CONTENT_OVERLAP = 20;
 // The bar fills over this stretch, opaque as the card reaches it, so content
 // arrives to scroll beneath an already solid bar.
 const BAR_FADE = 24;
-// The bar title waits until `DetailTitleRow` has scrolled fully under the
-// opaque bar, or both show at once: the title's line box plus the card/row
-// top paddings, past the point the card reaches the bar.
-const TITLE_FADE_START = 12;
-const TITLE_FADE_END = 48;
-// Same rule for no-hero screens, whose bar is already solid.
-const NO_HERO_TITLE_FADE_START = 48;
-const NO_HERO_TITLE_FADE_END = 72;
+// The bar names the screen once `DetailTitleRow` has scrolled fully under it,
+// or both show at once: the title's line box plus the card/row top paddings,
+// past the point the card reaches the bar.
+const TITLE_AT = 12;
+// Same rule for no-hero screens, whose bar is solid from the top.
+const NO_HERO_TITLE_AT = 48;
 
 /** The bar's fill: clear over the hero until `solidAt`, or solid throughout. */
 const BarFill: React.FC<{
@@ -69,36 +68,6 @@ const BarFill: React.FC<{
       pointerEvents="none"
       style={[styles.barFill, surfaceStyle, fadeStyle]}
     />
-  );
-};
-
-/** The bar's copy of the large title, read once: a screen reader skips it. */
-const BarTitle: React.FC<{
-  title: string;
-  scrollY: SharedValue<number>;
-  from: number;
-  to: number;
-}> = ({ title, scrollY, from, to }) => {
-  const fadeStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.get(),
-      [from, to],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
-  }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={fadeStyle}
-    >
-      <Text role="heading" numberOfLines={1}>
-        {title}
-      </Text>
-      <ThemeEpochSentinel />
-    </Animated.View>
   );
 };
 
@@ -133,8 +102,9 @@ interface CollapsingHeroDetailProps {
   testID?: string;
 }
 
-// An edge-to-edge hero under the platform's bar, which lies over it clear and
-// fills as the content card reaches it. It draws behind the status bar, so its
+// An edge-to-edge hero under the platform's bar, which lies over it clear,
+// fills as the content card reaches it, and names the screen once the large
+// title has gone under it. It draws behind the status bar, so its
 // route takes `edgeToEdgeScreenLayout`, not `topInsetScreenLayout`.
 export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
   onBack,
@@ -158,17 +128,19 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
   const heroHeight = HERO_IMAGE_HEIGHT + insets.top;
   // The scroll offset at which the content card's top reaches the bar.
   const collapsePoint = heroHeight - barHeight - CONTENT_OVERLAP;
-  const titleFrom = hasHero
-    ? collapsePoint + TITLE_FADE_START
-    : NO_HERO_TITLE_FADE_START;
-  const titleTo = hasHero
-    ? collapsePoint + TITLE_FADE_END
-    : NO_HERO_TITLE_FADE_END;
+  const titleAt = hasHero ? collapsePoint + TITLE_AT : NO_HERO_TITLE_AT;
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler(event => {
     scrollY.set(event.contentOffset.y);
   });
+  const [titleShown, setTitleShown] = useState(false);
+  useAnimatedReaction(
+    () => scrollY.get() >= titleAt,
+    (shown, wasShown) => {
+      if (shown !== wasShown) scheduleOnRN(setTitleShown, shown);
+    },
+  );
 
   const heroParallaxStyle = useAnimatedStyle(() => {
     const y = scrollY.get();
@@ -183,24 +155,16 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
   return (
     <View style={styles.container} testID={testID}>
       <ScreenHeader
-        header={{ title, back: onBack, actions }}
-        overlay={{
-          title: () =>
-            title ? (
-              <BarTitle
-                title={title}
-                scrollY={scrollY}
-                from={titleFrom}
-                to={titleTo}
-              />
-            ) : null,
-          background: () => (
-            <BarFill
-              scrollY={scrollY}
-              solidAt={hasHero ? collapsePoint : null}
-            />
-          ),
+        // A state in place of the content draws no large title, so the bar
+        // names the screen from the start.
+        header={{
+          title: showsState || titleShown ? title : undefined,
+          back: onBack,
+          actions,
         }}
+        background={() => (
+          <BarFill scrollY={scrollY} solidAt={hasHero ? collapsePoint : null} />
+        )}
       />
       <Animated.ScrollView
         style={styles.scrollView}
