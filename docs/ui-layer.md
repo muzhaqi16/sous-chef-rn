@@ -43,7 +43,11 @@ optional:
   the system's back on iOS, the top app bar on Android: the title, a
   `switchable` one as the title view; the actions, offline pill and "more" as
   `headerRight`; a close in place of back; and the back the platform leaves
-  out when nothing is beneath. `TopInsetLayout` leaves the top inset to it.
+  out when nothing is beneath in the same stack, as on a nested stack's first
+  screen. `TopInsetLayout` leaves the top inset to it. The system's back pops
+  without asking the screen's `back`, so a state shown in place of a screen's
+  content takes every back with `usePreventRemove` (`LoginScreen`'s code
+  entry), as an unsaved form does (`FormScreen`).
   `CollapsingHeroDetail` lays it over its photo (`background`), clear until
   the content card reaches it, and hands it the title only once the large
   title has scrolled under it; there iOS 26 sets the buttons on glass, and
