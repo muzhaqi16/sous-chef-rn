@@ -131,10 +131,11 @@ describe('the list feed over the row store', () => {
     });
     heldReplicaWrites()?.begin(rename('line-1', 'Oat milk'));
 
-    const answer = await listFeedOnStore.snapshot(client, LIST);
-    answer.data?.replace();
+    const [answer] =
+      (await listFeedOnStore.snapshots(client, [LIST])).data ?? [];
+    answer?.replace();
 
-    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(answer?.status).toBe(SyncPageStatus.Current);
     expect(shownLine('line-1')).toMatchObject({
       version: 2,
       itemName: 'Oat milk',

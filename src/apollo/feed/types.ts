@@ -32,8 +32,9 @@ export interface FeedPage {
   apply(): void;
 }
 
-/** A scope read in full. `cursor` is the first page's, taken before any row. */
+/** A scope read in full. `cursor` was taken before any of its rows. */
 export interface FeedSnapshot {
+  scopeId: string;
   status: SyncPageStatus;
   cursor: string | null;
   /** Makes the scope's server rows exactly these. */
@@ -51,10 +52,14 @@ export interface FeedAdapter {
     client: ApolloClient,
     scopes: readonly FeedScopeCursor[],
   ): Promise<FeedAnswer<readonly FeedPage[]>>;
-  snapshot(
+  /**
+   * Reads scopes in full, as many as a pull names, in one batch of calls. A
+   * scope the answer leaves out stays owed.
+   */
+  snapshots(
     client: ApolloClient,
-    scopeId: string,
-  ): Promise<FeedAnswer<FeedSnapshot>>;
+    scopeIds: readonly string[],
+  ): Promise<FeedAnswer<readonly FeedSnapshot[]>>;
   /** Removes the scope's rows and position from the device. */
   evict(scopeId: string): void;
   /** Whether the device holds any of the scope's rows, its own creates included. */
@@ -62,8 +67,8 @@ export interface FeedAdapter {
   /** The scope on screen, which reads in full ahead of the rest. */
   isOnScreen(scopeId: string): boolean;
   /**
-   * A scope no first screen waits on: read in full after the pass, at the
-   * background pace, unless a read of it is asked for by name.
+   * A scope no first screen waits on: read in full after the pass while the
+   * host is idle, unless a read of it is asked for by name.
    */
   fillsLater?(scopeId: string): boolean;
   /** The kind's tables and mutators where the local replica holds it. */

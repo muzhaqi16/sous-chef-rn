@@ -44,34 +44,38 @@ query ListFeedChanges($input: SyncChangesInput!) {
   }
 }
 
-query ListFeedSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query ListFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on ShoppingList {
-        id
-        version
-        status
-        ...ShoppingListReaders
-        ...listFeed_list
-      }
-      ... on ShoppingListItem {
-        id
-        version
-        purchaseInfo {
-          isPurchased
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on ShoppingList {
+          id
+          version
+          status
+          ...ShoppingListReaders
+          ...listFeed_list
         }
-        ...ShoppingListItemReaders
-        ...listFeed_line
-      }
-      ... on ShoppingListCollaborator {
-        id
-        ...ShoppingListCollaboratorFeedRow
-        ...listFeed_collaborator
+        ... on ShoppingListItem {
+          id
+          version
+          purchaseInfo {
+            isPurchased
+          }
+          ...ShoppingListItemReaders
+          ...listFeed_line
+        }
+        ... on ShoppingListCollaborator {
+          id
+          ...ShoppingListCollaboratorFeedRow
+          ...listFeed_collaborator
+        }
       }
     }
   }

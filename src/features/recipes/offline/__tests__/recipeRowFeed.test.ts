@@ -136,17 +136,19 @@ describe('the recipe feed over the replica', () => {
           cursor: 'kept',
         }),
     });
-    const first = await recipeFeedOnStore.snapshot(client, RECIPE);
-    first.data?.replace();
+    const [first] =
+      (await recipeFeedOnStore.snapshots(client, [RECIPE])).data ?? [];
+    first?.replace();
     const again = openWith({
       recipeSnapshot: () =>
         wholeList([recipe('Dal'), line('line-2')], { cursor: 'kept' }),
     });
 
-    const answer = await recipeFeedOnStore.snapshot(again, RECIPE);
-    answer.data?.replace();
+    const [answer] =
+      (await recipeFeedOnStore.snapshots(again, [RECIPE])).data ?? [];
+    answer?.replace();
 
-    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(answer?.status).toBe(SyncPageStatus.Current);
     expect(idsIn(recipeIngredientRows)).toEqual(['line-2']);
     expect(idsIn(recipeReviewRows)).toEqual([]);
   });
@@ -158,7 +160,7 @@ describe('the recipe feed over the replica', () => {
           cursor: 'kept',
         }),
     });
-    (await recipeFeedOnStore.snapshot(client, RECIPE)).data?.replace();
+    (await recipeFeedOnStore.snapshots(client, [RECIPE])).data?.[0]?.replace();
 
     recipeFeedOnStore.evict(RECIPE);
 
@@ -182,7 +184,7 @@ describe('a recipe saved on another device', () => {
       recipeSnapshot: () =>
         wholeList([recipe('Dal'), line('line-1')], { cursor: 'kept' }),
     });
-    engine = new FeedEngine({ fillGapMs: 0 });
+    engine = new FeedEngine();
   });
 
   afterEach(() => engine.stop());

@@ -93,10 +93,11 @@ describe('the plan feed over the replica', () => {
       rows: [{ table: 'meal_plan_item', row: meal('mpi-gone') }],
     });
 
-    const answer = await mealPlanFeedOnStore.snapshot(client, PLAN);
-    answer.data?.replace();
+    const [answer] =
+      (await mealPlanFeedOnStore.snapshots(client, [PLAN])).data ?? [];
+    answer?.replace();
 
-    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(answer?.status).toBe(SyncPageStatus.Current);
     expect(mealIds()).toEqual(['mpi-1']);
     expect(cursorOf(PLAN)).toBe('kept');
   });
@@ -106,7 +107,7 @@ describe('the plan feed over the replica', () => {
       planSnapshot: () =>
         wholeList([plan('This week'), meal('mpi-1')], { cursor: 'kept' }),
     });
-    (await mealPlanFeedOnStore.snapshot(client, PLAN)).data?.replace();
+    (await mealPlanFeedOnStore.snapshots(client, [PLAN])).data?.[0]?.replace();
     useStore.setState({ selectedMealPlanId: PLAN });
 
     mealPlanFeedOnStore.evict(PLAN);

@@ -54,40 +54,44 @@ query PantryReplicaChanges($input: SyncChangesInput!) {
   }
 }
 
-query PantryReplicaSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query PantryReplicaSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on Pantry {
-        id
-        version
-        name
-        description
-        homeId
-        isDefault
-      }
-      ... on PantryItem {
-        id
-        version
-        pantryId
-        itemId
-        storageState
-        storageLocation {
-          version
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on Pantry {
           id
+          version
+          name
+          description
+          homeId
+          isDefault
         }
-        ...pantryReplica_pantryItem
-      }
-      ... on PantryItemBatch {
-        id
-        version
-        pantryItemId
-        ...PantryItemBatchReaders
-        ...pantryReplica_batch
+        ... on PantryItem {
+          id
+          version
+          pantryId
+          itemId
+          storageState
+          storageLocation {
+            version
+            id
+          }
+          ...pantryReplica_pantryItem
+        }
+        ... on PantryItemBatch {
+          id
+          version
+          pantryItemId
+          ...PantryItemBatchReaders
+          ...pantryReplica_batch
+        }
       }
     }
   }

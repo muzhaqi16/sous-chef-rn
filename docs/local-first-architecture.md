@@ -81,11 +81,13 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
   template names. Until it is held its screens read it online (`rowFirst`), the Saved list shows its
   save's card, and My recipes lists the ones held, its footer saying more are coming (`holdsKind`).
-  With no position it is never pulled; it is read in full one at a time once the pass ends and the
-  host is idle (`scheduleIdle`), at most one a second, half the API's `syncSnapshot` budget, and its
-  position is pulled by the next pass a signal starts, so a stuck `RESYNC_REQUIRED` costs a read a
-  signal, never a loop. A read asked for by name (`refresh`) goes at once, and `whenSettled` waits
-  for the pass alone.
+  With no position it is never pulled; it is read in full once the pass ends and the host is idle
+  (`scheduleIdle`), a batch at a time, and its position is pulled by the next pass a signal starts, so
+  a stuck `RESYNC_REQUIRED` costs a read a signal, never a loop. A read asked for by name (`refresh`)
+  goes at once, and `whenSettled` waits for the pass alone.
+- **A full read is never a call per scope**: `syncSnapshots` reads up to 25 scopes of a kind a call,
+  paged by rows across them, and a scope's rows replace the held ones only on the page that completes
+  it, with the cursor taken before them.
 - **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope missing from a `syncScopes`
   read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
   scope with a position counts as held. The scope's rows and its position leave in one transaction.
@@ -955,7 +957,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Pending writes                                     | `src/apollo/pendingWrites/pendingWrites.ts`, `unshownWrites.ts`, `defineRowWrite.ts`, `localWriteRegistry.ts`; `src/replica/rowWrites.ts`; each feature's `offline/localWrites.ts`                               |
 | Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                 |
 | Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                          |
-| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `src/features/shoppingList/offline/createShoppingListRow.ts`                                                                                |
+| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `src/features/shoppingList/offline/createShoppingListRow.ts`                                                                               |
 | Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |

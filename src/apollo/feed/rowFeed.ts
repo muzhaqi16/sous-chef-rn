@@ -16,7 +16,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
-import { readWholeScope } from './readWholeScope';
+import { readWholeScopes, type SnapshotsPage } from './readWholeScopes';
 import { replicaNow } from '#replica/replicaClock';
 import {
   feedAppliedOf,
@@ -30,11 +30,35 @@ import type { FeedAdapter, FeedPage, FeedScopeCursor } from './types';
 
 const SNAPSHOT_PAGE_SIZE = 100;
 
+/** A `syncSnapshots` page as the scope's document answers it, untyped. */
+function snapshotsPageOf(page: unknown): SnapshotsPage<unknown> | null {
+  if (!isRecord(page) || !Array.isArray(page.scopes)) return null;
+  return {
+    endCursor: textOf(page.endCursor),
+    hasMore: page.hasMore === true,
+    scopes: page.scopes.flatMap((part: unknown) => {
+      if (!isRecord(part) || !isStatus(part.status)) return [];
+      const id = textOf(part.id);
+      return id
+        ? [
+            {
+              id,
+              status: part.status,
+              cursor: textOf(part.cursor),
+              hasMore: part.hasMore === true,
+              rows: Array.isArray(part.rows) ? part.rows : [],
+            },
+          ]
+        : [];
+    }),
+  };
+}
+
 /** What a scope's feed over the replica needs beside the engine's own work. */
 export interface RowFeedSpec {
   readonly kind: SyncScopeKind;
   readonly tables: readonly RowTable<unknown, unknown>[];
-  /** The scope's pull and full read, in its rows' own selection. */
+  /** The scope's pull and its batched full read, in its rows' own selection. */
   readonly changes: DocumentNode;
   readonly snapshot: DocumentNode;
   /** Every row the device holds for a scope, the server's shadowed copies included. */
@@ -145,55 +169,47 @@ function rowFeedAdapter(
       };
     },
 
-    async snapshot(client, id) {
+    async snapshots(client, ids) {
       const readAt = replicaNow();
-      const answer = await readWholeScope<unknown>(async after => {
+      const scopes = ids.map(id => ({ kind: spec.kind, id }));
+      const answer = await readWholeScopes<unknown>(async after => {
         const { data, error } = await rawQuery(client, spec.snapshot, {
-          input: { kind: spec.kind, id, first: SNAPSHOT_PAGE_SIZE, after },
+          input: { scopes, first: SNAPSHOT_PAGE_SIZE, after },
         });
-        const page = data?.syncSnapshot;
-        if (error || !isRecord(page) || !isStatus(page.status)) {
-          return { error: error ?? new Error('No snapshot page') };
-        }
-        return {
-          data: {
-            syncSnapshot: {
-              status: page.status,
-              cursor: textOf(page.cursor),
-              endCursor: textOf(page.endCursor),
-              hasMore: page.hasMore === true,
-              rows: Array.isArray(page.rows) ? page.rows : [],
-            },
-          },
-        };
+        const page = snapshotsPageOf(data?.syncSnapshots);
+        return error || !page
+          ? { error: error ?? new Error('No snapshot page') }
+          : { data: page };
       });
       if (answer.data === undefined) return answer;
-      const { status, cursor, rows: entries } = answer.data;
-      const landed = feedRowsOf(spec.tables, entries);
-      const kept = new Set(
-        landed.map(({ table, row }) => `${table}:${row.id}`),
-      );
       return {
-        data: {
-          status,
-          cursor,
-          // The scope's server rows become exactly these; writes run again over them.
-          replace: () => {
-            rows.applyServer({
-              rows: landed,
-              removed: spec
-                .rowsOf(store, id)
-                .filter(
-                  ({ table, id: rowId }) => !kept.has(`${table}:${rowId}`),
-                ),
-              readAt,
-              also: tx => {
-                if (cursor)
-                  writePosition(tx, spec.kind, id, cursor, Date.now());
-              },
-            });
-          },
-        },
+        data: answer.data.map(({ id, status, cursor, rows: entries }) => {
+          const landed = feedRowsOf(spec.tables, entries);
+          const kept = new Set(
+            landed.map(({ table, row }) => `${table}:${row.id}`),
+          );
+          return {
+            scopeId: id,
+            status,
+            cursor,
+            // The scope's server rows become exactly these; writes run again over them.
+            replace: () => {
+              rows.applyServer({
+                rows: landed,
+                removed: spec
+                  .rowsOf(store, id)
+                  .filter(
+                    ({ table, id: rowId }) => !kept.has(`${table}:${rowId}`),
+                  ),
+                readAt,
+                also: tx => {
+                  if (cursor)
+                    writePosition(tx, spec.kind, id, cursor, Date.now());
+                },
+              });
+            },
+          };
+        }),
       };
     },
 
@@ -237,8 +253,8 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
     kind: spec.kind,
     pull: async (client, scopes) =>
       (await current()?.pull(client, scopes)) ?? unopened,
-    snapshot: async (client, id) =>
-      (await current()?.snapshot(client, id)) ?? unopened,
+    snapshots: async (client, ids) =>
+      (await current()?.snapshots(client, ids)) ?? unopened,
     evict: id => current()?.evict(id),
     holds: id => current()?.holds(id) ?? false,
     isOnScreen: id => spec.isOnScreen(id),

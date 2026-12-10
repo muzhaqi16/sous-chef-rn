@@ -170,7 +170,7 @@ describe('the account feed over the replica', () => {
         ]),
     });
 
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     expect(unitSystem()).toBe(UnitSystem.Metric);
     expect(db().select().from(dietaryRestrictionRows).all()).toHaveLength(1);
@@ -190,7 +190,7 @@ describe('the account feed over the replica', () => {
           }),
         ]),
     });
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     const answer = await userFeedOnStore.pull(client, [
       { id: ME, cursor: 'c0' },
@@ -216,7 +216,7 @@ describe('the account feed over the replica', () => {
           }),
         ]),
     });
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     expect(db().select().from(savedRecipeRows).get()).toMatchObject({
       recipeId: 'recipe-1',
@@ -258,7 +258,7 @@ describe('the account feed over the replica', () => {
           }),
         ]),
     });
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     expect(db().select().from(storeRows).get()).toMatchObject({
       id: 'store-own',
@@ -296,7 +296,7 @@ describe('the account feed over the replica', () => {
       ],
     });
 
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     expect(usualIds()).toEqual(['home-1:store-home']);
   });
@@ -312,7 +312,7 @@ describe('the account feed over the replica', () => {
           ownUsual('store-own'),
         ]),
     });
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
 
     resetSessionScopedStores();
 
@@ -344,7 +344,7 @@ describe('a notification the account feed brings', () => {
         wholeList([account(UnitSystem.Metric), notification('held')]),
       accountPull: () => pulled([page(ME, { changed })]),
     });
-    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    (await userFeedOnStore.snapshots(client, [ME])).data?.[0]?.replace();
     return client;
   }
 

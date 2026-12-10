@@ -1,8 +1,8 @@
 /**
  * What the feed answers, in the shapes its documents take, for a fake server
  * to answer with: what the account reaches (`aFeedScopes`, or `answerReach`
- * on a server), one scope's page of changes (`aFeedPage`) and a scope read
- * whole (`aFeedSnapshot`, or `answerScope` from a seed); a poke from another
+ * on a server), one scope's page of changes (`aFeedPage`) and one scope's
+ * part of a full read (`aFeedSnapshot`, or `answerScope` from a seed); a poke from another
  * device (`reachChangedElsewhere`) or for work the server finished
  * (`workSettled`); and the wait for a read of the reach (`reachRead`).
  */
@@ -65,7 +65,7 @@ export const answerReach = (
 export const reachReads = (server: EdgeServer): Record<string, unknown>[] =>
   server.requestsFor(FeedScopesDocument);
 
-/** Each read of a scope in full the server received, oldest first. */
+/** Each full-read call the server received, oldest first; one can name many scopes. */
 export const snapshotReads = (server: EdgeServer): Received[] =>
   server.received.filter(({ operation }) => operation.endsWith('Snapshot'));
 
@@ -249,6 +249,16 @@ function scopesOf(seed: Seed): Array<KeptPosition & { rows: unknown[] }> {
 const inputOf = (variables: OperationVariables): Record<string, unknown> =>
   isRecord(variables.input) ? variables.input : {};
 
+/** The scopes a full read asks for. */
+const readScopeIds = (variables: OperationVariables): string[] => {
+  const { scopes } = inputOf(variables);
+  return Array.isArray(scopes)
+    ? scopes.flatMap((scope: unknown) =>
+        isRecord(scope) && typeof scope.id === 'string' ? [scope.id] : [],
+      )
+    : [];
+};
+
 /** The scopes a pull asks for, each at the cursor it holds. */
 const pulledScopes = (
   variables: OperationVariables,
@@ -271,7 +281,8 @@ const pulledScopes = (
 /**
  * The server answers a pull or a read in full of the scopes it holds: a pull
  * from another position than the scope's is told to read it whole, a scope
- * asked beside them has nothing new, and a read in full is the scope's rows.
+ * asked beside them has nothing new, and a read in full is each scope's rows,
+ * none for one asked beside them.
  */
 function answerHeldScopes(server: EdgeServer): void {
   const scope = (id: unknown) =>
@@ -292,11 +303,23 @@ function answerHeldScopes(server: EdgeServer): void {
   server.answersMatching(
     ({ operation, variables }) =>
       operation.endsWith('Snapshot') &&
-      scope(inputOf(variables).id)?.kind === inputOf(variables).kind,
-    variables => {
-      const held = scope(inputOf(variables).id);
-      return aFeedSnapshot(held?.rows ?? [], { cursor: held?.cursor });
-    },
+      readScopeIds(variables).some(id => scope(id)),
+    variables => ({
+      syncSnapshots: {
+        endCursor: null,
+        hasMore: false,
+        scopes: readScopeIds(variables).map(id => {
+          const held = scope(id);
+          return {
+            id,
+            status: SyncPageStatus.Current,
+            cursor: held?.cursor ?? 'snapshot-cursor',
+            hasMore: false,
+            rows: held?.rows ?? [],
+          };
+        }),
+      },
+    }),
   );
 }
 
@@ -353,17 +376,18 @@ export const aFeedPage = (
   ...overrides,
 });
 
-/** A scope read whole, as a `*FeedSnapshot` answers it. */
+/**
+ * One scope's part of a full read, whole unless `hasMore` says it goes on
+ * from `endCursor`; a `*FeedSnapshot` answers it beside the scopes asked with it.
+ */
 export const aFeedSnapshot = (
   rows: unknown[],
   overrides: Record<string, unknown> = {},
 ) => ({
-  syncSnapshot: {
-    status: SyncPageStatus.Current,
-    cursor: 'snapshot-cursor',
-    endCursor: null,
-    hasMore: false,
-    rows,
-    ...overrides,
-  },
+  status: SyncPageStatus.Current,
+  cursor: 'snapshot-cursor',
+  endCursor: null,
+  hasMore: false,
+  rows,
+  ...overrides,
 });

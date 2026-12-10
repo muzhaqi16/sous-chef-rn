@@ -136,6 +136,25 @@ const usualStoreIdOf = (storeId: string) => `user:${USER.id}:${storeId}`;
 const record = (value: unknown): Variables =>
   value && typeof value === 'object' ? (value as Variables) : {};
 
+/** The scopes a full read names. */
+const scopeIdsOf = (variables: Variables): string[] => {
+  const { scopes } = record(variables.input);
+  return Array.isArray(scopes)
+    ? scopes.flatMap((entry: unknown) => {
+        const { id } = record(entry);
+        return typeof id === 'string' ? [id] : [];
+      })
+    : [];
+};
+
+const unavailable = (id: string) => ({
+  id,
+  status: SyncPageStatus.Unavailable,
+  cursor: null,
+  hasMore: false,
+  rows: [],
+});
+
 const quantityOf = (value: unknown, fallback: number): number => {
   if (typeof value === 'number') return value;
   if (typeof value === 'string' && value.trim() !== '') {
@@ -729,17 +748,25 @@ export class ListServer {
       };
     },
 
-    UserFeedSnapshot: () => ({
-      syncSnapshot: {
-        status: SyncPageStatus.Current,
-        cursor: this.cursor(),
+    UserFeedSnapshot: variables => ({
+      syncSnapshots: {
         endCursor: null,
         hasMore: false,
-        rows: [
-          { __typename: 'User', id: USER.id },
-          ...this.usualStoreList(),
-          ...this.dismissalList(),
-        ],
+        scopes: scopeIdsOf(variables).map(id =>
+          id === USER.id
+            ? {
+                id,
+                status: SyncPageStatus.Current,
+                cursor: this.cursor(),
+                hasMore: false,
+                rows: [
+                  { __typename: 'User', id: USER.id },
+                  ...this.usualStoreList(),
+                  ...this.dismissalList(),
+                ],
+              }
+            : unavailable(id),
+        ),
       },
     }),
 
@@ -770,37 +797,31 @@ export class ListServer {
       };
     },
 
-    ListFeedSnapshot: variables => {
-      const { id } = record(variables.input);
-      const list = typeof id === 'string' ? this.lists.get(id) : undefined;
-      if (!list) {
-        return {
-          syncSnapshot: {
-            status: SyncPageStatus.Unavailable,
-            cursor: null,
-            endCursor: null,
-            hasMore: false,
-            rows: [],
-          },
-        };
-      }
-      return {
-        syncSnapshot: {
-          status: SyncPageStatus.Current,
-          cursor: this.cursor(),
-          endCursor: null,
-          hasMore: false,
-          rows: [
-            {
-              ...this.listRow(list),
-              homeId: null,
-              status: ListStatus.Active,
-            },
-            ...this.linesOf(list.id).map(line => this.lineRow(line)),
-          ],
-        },
-      };
-    },
+    ListFeedSnapshot: variables => ({
+      syncSnapshots: {
+        endCursor: null,
+        hasMore: false,
+        scopes: scopeIdsOf(variables).map(id => {
+          const list = this.lists.get(id);
+          return list
+            ? {
+                id,
+                status: SyncPageStatus.Current,
+                cursor: this.cursor(),
+                hasMore: false,
+                rows: [
+                  {
+                    ...this.listRow(list),
+                    homeId: null,
+                    status: ListStatus.Active,
+                  },
+                  ...this.linesOf(list.id).map(line => this.lineRow(line)),
+                ],
+              }
+            : unavailable(id);
+        }),
+      },
+    }),
   };
 
   /** The transport: what the device's requests reach. */

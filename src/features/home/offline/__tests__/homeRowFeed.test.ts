@@ -147,10 +147,11 @@ describe('the home feed over the replica', () => {
       rows: [{ table: 'home_membership', row: member('m-gone') }],
     });
 
-    const answer = await homeFeedOnStore.snapshot(client, HOME);
-    answer.data?.replace();
+    const [answer] =
+      (await homeFeedOnStore.snapshots(client, [HOME])).data ?? [];
+    answer?.replace();
 
-    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(answer?.status).toBe(SyncPageStatus.Current);
     expect(ids('home_membership')).toEqual(['m-1']);
     expect(ids('storage_location')).toEqual(['loc-1']);
     expect(cursorOf(HOME)).toBe('kept');
@@ -163,7 +164,7 @@ describe('the home feed over the replica', () => {
           cursor: 'kept',
         }),
     });
-    (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+    (await homeFeedOnStore.snapshots(client, [HOME])).data?.[0]?.replace();
 
     homeFeedOnStore.evict(HOME);
 
@@ -200,7 +201,7 @@ describe('the home feed over the replica', () => {
             }),
           ]),
       });
-      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+      (await homeFeedOnStore.snapshots(client, [HOME])).data?.[0]?.replace();
 
       expect(storeIds()).toEqual(['s-1']);
       expect(usualStoreIds()).toEqual([`${HOME}:s-1`, `${HOME}:s-2`]);
@@ -224,7 +225,7 @@ describe('the home feed over the replica', () => {
           { table: 'usual_store', row: usual('s-9', { userId: 'user-1' }) },
         ],
       });
-      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+      (await homeFeedOnStore.snapshots(client, [HOME])).data?.[0]?.replace();
 
       homeFeedOnStore.evict(HOME);
 
@@ -243,7 +244,7 @@ describe('the home feed over the replica', () => {
         ],
       });
 
-      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+      (await homeFeedOnStore.snapshots(client, [HOME])).data?.[0]?.replace();
 
       expect(usualStoreIds()).toEqual(['user:user-1:s-9']);
     });

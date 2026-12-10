@@ -13,10 +13,13 @@ import {
 } from '#apollo/feed/feed.generated';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import {
+  SyncPageStatus,
   SyncScopeKind,
   type SyncChangesInput,
   type SyncSnapshotInput,
+  type SyncSnapshotsInput,
 } from '#graphql/generated/schemaTypes';
+import { isRecord } from '#utils/isRecord';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
@@ -79,6 +82,10 @@ export const fault = (code = 'INTERNAL_SERVER_ERROR', extensions = {}) => ({
 
 type Answer = ApolloLink.Result;
 
+/**
+ * A scope's answer is stated alone, as one page of it (`wholeList`); a call
+ * naming several gets each one's page in a single batched answer.
+ */
 export interface Server {
   scopes: (after: string | null) => Answer;
   pull: (input: SyncChangesInput) => Answer;
@@ -113,7 +120,77 @@ export const pulls: SyncChangesInput[] = [];
 export const pantryPulls: SyncChangesInput[] = [];
 export const homePulls: SyncChangesInput[] = [];
 export const scopeReads: Pick<FeedScopesQueryVariables, 'kinds'>[] = [];
+/** Each scope's page a full read asked for. */
 export const snapshots: SyncSnapshotInput[] = [];
+/** Each full-read call, naming every scope it reads. */
+export const snapshotCalls: SyncSnapshotsInput[] = [];
+
+/** Where a batch stopped: each unfinished scope's next page, and its cursor. */
+type Resume = Map<string, { after: string; cursor: unknown }>;
+
+const resumeOf = (after: string | null | undefined): Resume | null => {
+  if (!after) return null;
+  const parsed: unknown = JSON.parse(after);
+  return new Map(
+    (Array.isArray(parsed) ? parsed : []).flatMap((entry: unknown) =>
+      isRecord(entry) &&
+      typeof entry.id === 'string' &&
+      typeof entry.after === 'string'
+        ? [[entry.id, { after: entry.after, cursor: entry.cursor }] as const]
+        : [],
+    ),
+  );
+};
+
+/**
+ * Answers a batched full read from each scope's own page, as the server
+ * does: a scope's cursor on the slot that completes it, an unfinished one
+ * resumed on the next call, a refused scope failing the whole call.
+ */
+const batched =
+  (respond: (input: SyncSnapshotInput) => Answer) =>
+  ({ input }: { input: SyncSnapshotsInput }): Answer => {
+    snapshotCalls.push(input);
+    const resume = resumeOf(input.after);
+    const parts: Record<string, unknown>[] = [];
+    const next: Array<{ id: string; after: string; cursor: unknown }> = [];
+    for (const { kind, id } of input.scopes) {
+      const resumed = resume?.get(id);
+      if (resume && !resumed) continue;
+      const scopeInput = {
+        kind,
+        id,
+        first: input.first,
+        after: resumed?.after ?? null,
+      };
+      snapshots.push(scopeInput);
+      const answer = respond(scopeInput);
+      if (answer.errors || !isRecord(answer.data)) return answer;
+      const { status, cursor, endCursor, hasMore, rows } = answer.data;
+      const current = status === SyncPageStatus.Current;
+      const more = current && hasMore === true;
+      const first = resumed ? resumed.cursor : cursor;
+      if (more) next.push({ id, after: String(endCursor), cursor: first });
+      parts.push({
+        __typename: 'SyncScopeSnapshot',
+        id,
+        status,
+        cursor: current && !more ? first : null,
+        hasMore: more,
+        rows: current && Array.isArray(rows) ? rows : [],
+      });
+    }
+    const hasMore = next.length > 0;
+    return {
+      data: {
+        syncSnapshots: {
+          endCursor: hasMore ? JSON.stringify(next) : null,
+          hasMore,
+          scopes: parts,
+        },
+      },
+    };
+  };
 
 const mock = <TData, TVariables extends OperationVariables>(
   query: TypedDocumentNode<TData, TVariables>,
@@ -140,47 +217,47 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         pulls.push(input);
         return (server.pull ?? (() => pulled([])))(input);
       }),
-      mock(ListFeedSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.snapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        ListFeedSnapshotDocument,
+        batched(server.snapshot ?? (() => wholeList([]))),
+      ),
       mock(PantryReplicaChangesDocument, ({ input }) => {
         pantryPulls.push(input);
         return (server.pantryPull ?? (() => pulled([])))(input);
       }),
-      mock(PantryReplicaSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.pantrySnapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        PantryReplicaSnapshotDocument,
+        batched(server.pantrySnapshot ?? (() => wholeList([]))),
+      ),
       mock(HomeReplicaChangesDocument, ({ input }) => {
         homePulls.push(input);
         return (server.homePull ?? (() => pulled([])))(input);
       }),
-      mock(HomeReplicaSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.homeSnapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        HomeReplicaSnapshotDocument,
+        batched(server.homeSnapshot ?? (() => wholeList([]))),
+      ),
       mock(MealPlanFeedChangesDocument, ({ input }) =>
         (server.planPull ?? (() => pulled([])))(input),
       ),
-      mock(MealPlanFeedSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.planSnapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        MealPlanFeedSnapshotDocument,
+        batched(server.planSnapshot ?? (() => wholeList([]))),
+      ),
       mock(UserFeedChangesDocument, ({ input }) =>
         (server.accountPull ?? (() => pulled([])))(input),
       ),
-      mock(UserFeedSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.accountSnapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        UserFeedSnapshotDocument,
+        batched(server.accountSnapshot ?? (() => wholeList([]))),
+      ),
       mock(RecipeFeedChangesDocument, ({ input }) =>
         (server.recipePull ?? (() => pulled([])))(input),
       ),
-      mock(RecipeFeedSnapshotDocument, ({ input }) => {
-        snapshots.push(input);
-        return (server.recipeSnapshot ?? (() => wholeList([])))(input);
-      }),
+      mock(
+        RecipeFeedSnapshotDocument,
+        batched(server.recipeSnapshot ?? (() => wholeList([]))),
+      ),
     ]),
   });
 }

@@ -138,10 +138,11 @@ describe('the pantry feed over the replica', () => {
       ],
     });
 
-    const answer = await pantryFeedOnStore.snapshot(client, PANTRY);
-    answer.data?.replace();
+    const [answer] =
+      (await pantryFeedOnStore.snapshots(client, [PANTRY])).data ?? [];
+    answer?.replace();
 
-    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(answer?.status).toBe(SyncPageStatus.Current);
     expect(ids('pantry_item')).toEqual(['s-1']);
     expect(ids('pantry_item_batch')).toEqual(['b-1']);
     expect(cursorOf(PANTRY)).toBe('kept');
@@ -152,7 +153,7 @@ describe('the pantry feed over the replica', () => {
       pantrySnapshot: () =>
         wholeList([stack('s-1'), batch('b-1', 's-1')], { cursor: 'kept' }),
     });
-    (await pantryFeedOnStore.snapshot(client, PANTRY)).data?.replace();
+    (await pantryFeedOnStore.snapshots(client, [PANTRY])).data?.[0]?.replace();
 
     pantryFeedOnStore.evict(PANTRY);
 

@@ -80,66 +80,70 @@ query UserFeedChanges($input: SyncChangesInput!) {
   }
 }
 
-query UserFeedSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query UserFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on User {
-        ...account_row
-      }
-      ... on DietaryRestriction {
-        id
-        diet
-        intolerance
-        healthGoal
-        religiousDiet
-        item {
-          version
-          id
-          name
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on User {
+          ...account_row
         }
-        severity
-        notes
-        createdAt
-      }
-      ... on BrandList {
-        id
-        version
-        name
-        enabled
-      }
-      ... on BrandListEntry {
-        id
-        version
-        brandListId
-        reason
-        brand {
-          version
+        ... on DietaryRestriction {
           id
-          name
+          diet
+          intolerance
+          healthGoal
+          religiousDiet
+          item {
+            version
+            id
+            name
+          }
+          severity
+          notes
+          createdAt
         }
-      }
-      ... on Notification {
-        ...notification_row
-      }
-      ... on SavedRecipe {
-        ...savedRecipe_row
-      }
-      ... on DismissedSuggestion {
-        ...dismissal_row
-      }
-      ... on ReviewHelpful {
-        ...reviewHelpful_row
-      }
-      ... on Store {
-        ...store_row
-      }
-      ... on UsualStore {
-        ...usualStore_row
+        ... on BrandList {
+          id
+          version
+          name
+          enabled
+        }
+        ... on BrandListEntry {
+          id
+          version
+          brandListId
+          reason
+          brand {
+            version
+            id
+            name
+          }
+        }
+        ... on Notification {
+          ...notification_row
+        }
+        ... on SavedRecipe {
+          ...savedRecipe_row
+        }
+        ... on DismissedSuggestion {
+          ...dismissal_row
+        }
+        ... on ReviewHelpful {
+          ...reviewHelpful_row
+        }
+        ... on Store {
+          ...store_row
+        }
+        ... on UsualStore {
+          ...usualStore_row
+        }
       }
     }
   }

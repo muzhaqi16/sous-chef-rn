@@ -18,6 +18,7 @@ import {
   pulled,
   pulls,
   scopeReads,
+  snapshotCalls,
   snapshots,
   wholeList,
   type Server,
@@ -76,6 +77,7 @@ async function run(start: () => void = () => engine.start()): Promise<void> {
 beforeEach(() => {
   pulls.length = 0;
   snapshots.length = 0;
+  snapshotCalls.length = 0;
   clearPositions();
   useStore.setState({ isOnline: true, apiReachable: true });
   jest.mocked(getDeviceId).mockReturnValue('this-device');
@@ -554,7 +556,7 @@ describe('a recipe no plan the device holds names', () => {
     });
 
   it('is read in full after the pass, and never pulled from no position', async () => {
-    engine = new FeedEngine({ fillGapMs: 0 });
+    engine = new FeedEngine();
     const recipePull = jest.fn(() => pulled([]));
     mockClient = clientOver({
       scopes: () => listed([reachedRecipe()]),
@@ -609,7 +611,7 @@ describe('a recipe no plan the device holds names', () => {
   });
 
   it('is read again in the background after a language switch', async () => {
-    engine = new FeedEngine({ fillGapMs: 0 });
+    engine = new FeedEngine();
     holdPosition(RECIPE, {
       kind: SyncScopeKind.Recipe,
       cursor: `${RECIPE}-1`,
@@ -632,25 +634,20 @@ describe('a recipe no plan the device holds names', () => {
     expect(recipeReads()).toEqual([RECIPE]);
   });
 
-  it('reads one at a time, each once the last has landed', async () => {
-    engine = new FeedEngine({ fillGapMs: 0 });
-    let firstHeldWhenSecondAsked: string | undefined;
-    const { promise: secondAsked, resolve } = Promise.withResolvers<void>();
+  it('reads them together, in one call', async () => {
     mockClient = clientOver({
       scopes: () => listed([reachedRecipe(), reachedRecipe('recipe-2')]),
-      recipeSnapshot: input => {
-        if (input.id === 'recipe-2') {
-          firstHeldWhenSecondAsked = positionOf(RECIPE)?.cursor;
-          resolve();
-        }
-        return wholeRecipe(input);
-      },
+      recipeSnapshot: wholeRecipe,
     });
+    const landed = recipeLands();
 
     await run();
-    await secondAsked;
+    await landed;
 
-    expect(firstHeldWhenSecondAsked).toBe(`${RECIPE}-1`);
+    expect(
+      snapshotCalls.map(({ scopes }) => scopes.map(({ id }) => id)),
+    ).toEqual([[RECIPE, 'recipe-2']]);
+    expect(positionOf('recipe-2')?.cursor).toBe('recipe-2-1');
   });
 });
 

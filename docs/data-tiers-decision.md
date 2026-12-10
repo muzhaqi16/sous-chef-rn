@@ -8,10 +8,10 @@ Decision record, 2026-11-30. It governs where the app keeps data, and in what or
 
 Data lives in one of two tiers:
 
-| Tier        | Holds                                                                                   | Filled by                                                               | Changed by                                       |
-| ----------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
-| **Replica** | Every entity a person can change offline                                                | The API's change feed (`syncChanges`, `syncSnapshot`), and nothing else | Row mutators, sent through the one offline queue |
-| **Cache**   | Online, query-shaped data: catalog search, discovery, AI answers, receipt parsing, auth | Apollo queries                                                          | Online mutations                                 |
+| Tier        | Holds                                                                                   | Filled by                                                                | Changed by                                       |
+| ----------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
+| **Replica** | Every entity a person can change offline                                                | The API's change feed (`syncChanges`, `syncSnapshots`), and nothing else | Row mutators, sent through the one offline queue |
+| **Cache**   | Online, query-shaped data: catalog search, discovery, AI answers, receipt parsing, auth | Apollo queries                                                           | Online mutations                                 |
 
 The replica is an encrypted SQLite database (op-sqlite with SQLCipher); its engine is `src/replica/`. Apollo Client stays the GraphQL transport for both tiers.
 

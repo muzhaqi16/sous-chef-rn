@@ -33,22 +33,26 @@ query RecipeFeedChanges($input: SyncChangesInput!) {
   }
 }
 
-query RecipeFeedSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query RecipeFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on Recipe {
-        ...recipe_row
-      }
-      ... on RecipeIngredient {
-        ...recipeIngredient_row
-      }
-      ... on RecipeReview {
-        ...recipeReview_row
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on Recipe {
+          ...recipe_row
+        }
+        ... on RecipeIngredient {
+          ...recipeIngredient_row
+        }
+        ... on RecipeReview {
+          ...recipeReview_row
+        }
       }
     }
   }

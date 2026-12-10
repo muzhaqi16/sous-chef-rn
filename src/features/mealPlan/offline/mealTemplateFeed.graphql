@@ -55,42 +55,46 @@ query MealTemplateFeedChanges($input: SyncChangesInput!) {
   }
 }
 
-query MealTemplateFeedSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query MealTemplateFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on MealTemplate {
-        id
-        version
-        name
-        description
-        category
-        tags
-        durationDays
-        defaultServings
-        homeId
-        user {
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on MealTemplate {
           id
-        }
-        createdAt
-        updatedAt
-      }
-      ... on MealTemplateItem {
-        id
-        version
-        templateId
-        dayOffset
-        mealType
-        customMealName
-        notes
-        servings
-        recipe {
           version
+          name
+          description
+          category
+          tags
+          durationDays
+          defaultServings
+          homeId
+          user {
+            id
+          }
+          createdAt
+          updatedAt
+        }
+        ... on MealTemplateItem {
           id
+          version
+          templateId
+          dayOffset
+          mealType
+          customMealName
+          notes
+          servings
+          recipe {
+            version
+            id
+          }
         }
       }
     }

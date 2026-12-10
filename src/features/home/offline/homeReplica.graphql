@@ -104,90 +104,94 @@ query HomeReplicaChanges($input: SyncChangesInput!) {
   }
 }
 
-query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
-  syncSnapshot(input: $input) {
-    status
-    cursor
+query HomeReplicaSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
     endCursor
     hasMore
-    rows {
-      __typename
-      ... on Home {
-        id
-        version
-        name
-        description
-        currency
-        timezone
-        isPublic
-        maxMembers
-        createdAt
-        updatedAt
-        dietaryNeeds {
-          # The card is the scope's membership row: a change to it restates
-          # that row, never this home's.
-          membership {
-            version
-            id
-          }
-          restrictions {
-            id
-            diet
-            intolerance
-            healthGoal
-            item {
-              version
-              id
-              name
-            }
-            severity
-          }
-        }
-      }
-      ... on Membership {
-        id
-        version
-        homeId
-        userId
-        role
-        status
-        displayName
-        canViewPantry
-        canEditPantry
-        canAddItems
-        canRemoveItems
-        canInviteOthers
-        canManageHome
-        sharesDietaryNeeds
-        user {
-          id
-          ...homeReplica_memberUser
-        }
-      }
-      ... on StorageLocation {
-        id
-        version
-        homeId
-        name
-        type
-        color
-        temperature
-        description
-        isClimateControlled
-        capacity
-        capacityUnit
-        sortOrder
-        isDefault
-        parentLocation {
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on Home {
           id
           version
+          name
+          description
+          currency
+          timezone
+          isPublic
+          maxMembers
+          createdAt
+          updatedAt
+          dietaryNeeds {
+            # The card is the scope's membership row: a change to it restates
+            # that row, never this home's.
+            membership {
+              version
+              id
+            }
+            restrictions {
+              id
+              diet
+              intolerance
+              healthGoal
+              item {
+                version
+                id
+                name
+              }
+              severity
+            }
+          }
         }
-      }
-      ... on Store {
-        ...store_row
-      }
-      ... on UsualStore {
-        ...usualStore_row
+        ... on Membership {
+          id
+          version
+          homeId
+          userId
+          role
+          status
+          displayName
+          canViewPantry
+          canEditPantry
+          canAddItems
+          canRemoveItems
+          canInviteOthers
+          canManageHome
+          sharesDietaryNeeds
+          user {
+            id
+            ...homeReplica_memberUser
+          }
+        }
+        ... on StorageLocation {
+          id
+          version
+          homeId
+          name
+          type
+          color
+          temperature
+          description
+          isClimateControlled
+          capacity
+          capacityUnit
+          sortOrder
+          isDefault
+          parentLocation {
+            id
+            version
+          }
+        }
+        ... on Store {
+          ...store_row
+        }
+        ... on UsualStore {
+          ...usualStore_row
+        }
       }
     }
   }
