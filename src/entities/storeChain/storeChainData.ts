@@ -1,10 +1,8 @@
-import { asc } from 'drizzle-orm';
 import type { StoreChain } from '#domain/reference';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
+import { heldIndex, NOTHING_HELD } from '#replica/heldIndex';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
-import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { STORE_CHAIN_TABLE, storeChainRows } from './storeChainRows.generated';
 
@@ -20,15 +18,6 @@ export const chainIndexIn = heldIndex(
   store => rowDb(store).select(CHAIN_FIELDS).from(storeChainRows).all(),
 );
 
-const chainsIn = (store: RowStore): readonly StoreChain[] | null =>
-  kindRead(store, SyncScopeKind.Reference)
-    ? rowDb(store)
-        .select(CHAIN_FIELDS)
-        .from(storeChainRows)
-        .orderBy(asc(storeChainRows.name))
-        .all()
-    : null;
-
 /** The store chains by id, live; empty until the reference data is held. */
 export const useChainIndex = (): ChainIndex =>
   useTableRead(
@@ -38,7 +27,3 @@ export const useChainIndex = (): ChainIndex =>
     chainIndexIn,
     NOTHING_HELD,
   );
-
-/** Every store chain; null until the reference data is held. */
-export const useStoreChains = (): readonly StoreChain[] | null =>
-  useTableRead(heldReplica(), STORE_CHAIN_TABLE.name, 'chains', chainsIn, null);
