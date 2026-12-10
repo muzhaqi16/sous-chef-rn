@@ -14,8 +14,8 @@ import type {
 import {
   NOTIFICATION_TABLE,
   type NotificationRow,
-} from '#entities/user/accountRows.generated';
-import { notificationsArrived } from '#entities/user/notificationArrivals';
+} from '#entities/account/accountRows.generated';
+import { notificationsArrived } from '#entities/account/notificationArrivals';
 import { heldReplica } from '#replica/heldReplica';
 import { landListSeed } from '../scopeRowSeed';
 import type { Seed } from './seed';

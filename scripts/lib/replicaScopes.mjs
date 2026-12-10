@@ -178,7 +178,7 @@ export const REPLICA_SCOPES = [
   {
     name: 'account',
     // An entity's: settings, sign-in, profile, notifications and home write it.
-    out: ['src', 'entities', 'user', 'accountRows.generated.ts'],
+    out: ['src', 'entities', 'account', 'accountRows.generated.ts'],
     operations: ['UserFeedChanges', 'UserFeedSnapshot'],
     tablesConstant: 'ACCOUNT_ROW_TABLES',
     tables: [

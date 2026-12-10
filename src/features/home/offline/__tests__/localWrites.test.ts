@@ -20,7 +20,7 @@ import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { heldAccountRow } from '#entities/user/accountRow';
+import { heldAccountRow } from '#entities/account/accountRow';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { HOME_ROW_WRITES, type MarkDefaultHomeInputs } from '../localWrites';

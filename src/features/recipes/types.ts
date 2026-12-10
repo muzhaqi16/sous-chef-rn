@@ -1,7 +1,7 @@
 import type { Diet, Intolerance } from '#domain/diet';
 import type { Seen } from '#domain/seen';
 import type { RecipeStatus } from '#entities/recipe/domain/recipe';
-import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 import type {
   Cuisine,
   Difficulty,

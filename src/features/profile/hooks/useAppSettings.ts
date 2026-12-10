@@ -1,6 +1,6 @@
 import { useMirroredSettings } from '#store/useAppStore';
-import { useAccount, useUpdateSettings } from '#entities/user/accountData';
-import type { AccountSettings } from '#entities/user/domain/account';
+import { useAccount, useUpdateSettings } from '#entities/account/accountData';
+import type { AccountSettings } from '#entities/account/domain/account';
 import { useTranslation } from '#i18n';
 import { MIRRORED_SETTINGS } from '#domain/serverSettings';
 

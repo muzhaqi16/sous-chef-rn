@@ -3,7 +3,7 @@ import {
   ACCOUNT_TABLE,
   NOTIFICATION_TABLE,
   notificationRows,
-} from '#entities/user/accountRows.generated';
+} from '#entities/account/accountRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { holdsKind, REACH_TABLE } from '#replica/localReplica';

@@ -4,13 +4,13 @@
  */
 import { desc, eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useAccountHeld } from '#entities/user/accountRow';
+import { useAccountHeld } from '#entities/account/accountRow';
 import {
   NOTIFICATION_TABLE,
   notificationRows,
   type NotificationRow,
-} from '#entities/user/accountRows.generated';
-import { onNotificationsArrived as onRowsArrived } from '#entities/user/notificationArrivals';
+} from '#entities/account/accountRows.generated';
+import { onNotificationsArrived as onRowsArrived } from '#entities/account/notificationArrivals';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';

@@ -50,7 +50,7 @@ testRule('test-mocks-only-edges', {
       errors: ['appModule'],
     },
     {
-      code: "const auto = jest.createMockFromModule('#entities/user/accountRow');",
+      code: "const auto = jest.createMockFromModule('#entities/account/accountRow');",
       errors: ['appModule'],
     },
     // A relative path resolves to the same module.

@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { StoreChoice } from '#domain/stores';
 import { HOME_TABLE, homeRows } from '#entities/home/homeRows.generated';
-import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
+import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { holdsScope, reachOf, REACH_TABLE } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';

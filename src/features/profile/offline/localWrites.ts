@@ -15,7 +15,7 @@ import {
 import {
   accountPartMutator,
   accountRowOrder,
-} from '#entities/user/accountWrites';
+} from '#entities/account/accountWrites';
 import {
   BRAND_LIST_ENTRY_TABLE,
   BRAND_LIST_TABLE,
@@ -24,7 +24,7 @@ import {
   type BrandListEntryFields,
   type BrandListFields,
   type DietaryRestrictionFields,
-} from '#entities/user/accountRows.generated';
+} from '#entities/account/accountRows.generated';
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { RowMutator } from '#replica/rowWrites';

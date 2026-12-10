@@ -8,8 +8,8 @@ import {
   brandListEntryRows,
   brandListRows,
   dietaryRestrictionRows,
-} from '#entities/user/accountRows.generated';
-import { onNotificationsArrived } from '#entities/user/notificationArrivals';
+} from '#entities/account/accountRows.generated';
+import { onNotificationsArrived } from '#entities/account/notificationArrivals';
 import {
   reviewHelpfulRows,
   savedRecipeRows,

@@ -28,7 +28,7 @@ testRule('view-model-imports', {
       errors: ['storage'],
     },
     {
-      code: "import { useAccountRow } from '#entities/user/accountRow';",
+      code: "import { useAccountRow } from '#entities/account/accountRow';",
       errors: ['entityInternals'],
     },
     {

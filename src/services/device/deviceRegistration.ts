@@ -24,7 +24,7 @@ import {
   ensureDeviceId,
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
-import { rereadAccountRow } from '#entities/user/accountRow';
+import { rereadAccountRow } from '#entities/account/accountRow';
 import { holdsSessionTokens } from '#store/sessionAccessors';
 import { backoffDelay, sleep } from '#utils/backoff';
 import { appliedPayload } from '#apollo/utils/mutationPayload';

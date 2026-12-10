@@ -1,4 +1,4 @@
-import { useAccount } from '#entities/user/accountData';
+import { useAccount } from '#entities/account/accountData';
 
 /** How many people the user cooks for, from their profile; null when not answered. */
 export function useCooksFor(): number | null {

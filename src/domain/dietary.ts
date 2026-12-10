@@ -1,11 +1,11 @@
 import type { Translate, TranslationKey } from '#i18n/types';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { MembershipRole } from '#entities/home/domain/home';
-import type { ReligiousDiet } from '#entities/user/domain/account';
+import type { ReligiousDiet } from '#entities/account/domain/account';
 import type {
   HealthGoal,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import { getMemberDisplayName } from '#entities/home/domain/memberName';
 
 /**

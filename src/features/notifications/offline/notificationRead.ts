@@ -1,6 +1,6 @@
 import type { ApolloClient } from '@apollo/client';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
-import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
+import { NOTIFICATION_TABLE } from '#entities/account/accountRows.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { isRecord } from '#utils/isRecord';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';

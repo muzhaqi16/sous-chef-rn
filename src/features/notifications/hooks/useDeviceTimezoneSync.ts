@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { requirePlatform } from '#platform/install';
 import { useApolloClient } from '@apollo/client/react';
-import { applyAccountSettings, useAccount } from '#entities/user/accountData';
+import {
+  applyAccountSettings,
+  useAccount,
+} from '#entities/account/accountData';
 import { getDeviceTimezone } from '#features/notifications/utils/quietHours';
 import { logger } from '#utils/environment';
 import { t } from '#i18n';

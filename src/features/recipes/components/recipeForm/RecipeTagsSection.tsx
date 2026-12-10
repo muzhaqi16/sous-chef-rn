@@ -11,7 +11,7 @@ import {
   HEALTH_GOAL_OPTIONS,
   INTOLERANCE_OPTIONS,
 } from '#domain/dietary';
-import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface RecipeTagsSectionProps {

@@ -1,6 +1,6 @@
 import type { Diet, Intolerance } from '#domain/diet';
-import type { ReligiousDiet } from '#entities/user/domain/account';
-import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
+import type { ReligiousDiet } from '#entities/account/domain/account';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 
 /** How firmly an allergen is avoided: an allergy, or an intolerance. */
 export type AllergenSeverity = Extract<

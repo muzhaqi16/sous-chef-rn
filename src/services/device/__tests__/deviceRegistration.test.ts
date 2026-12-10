@@ -70,7 +70,7 @@ import {
   MyDeviceCredentialsDocument,
   RevokeDeviceCredentialDocument,
 } from '#operations/auth/auth.generated';
-import { AccountRowDocument } from '#entities/user/account.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
 
 // A sign-out revokes and drops the slot through the step the app registers.
 registerMobileSessionHost();

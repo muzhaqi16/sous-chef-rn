@@ -1,6 +1,6 @@
 import { useTranslation } from '#i18n';
 import type { MembershipRole } from '#entities/home/domain/home';
-import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { restrictionLabel } from '#domain/dietary';
 import { useDataState } from '#hooks/app/useDataState';
 import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';

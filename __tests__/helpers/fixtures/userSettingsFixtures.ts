@@ -1,4 +1,4 @@
-import type { AccountFields } from '#entities/user/accountRows.generated';
+import type { AccountFields } from '#entities/account/accountRows.generated';
 import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
 import { seedAccount } from '#/test-utils/scopeRowSeed';
 import { useStore } from '#store';

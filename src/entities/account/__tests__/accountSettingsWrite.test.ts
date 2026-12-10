@@ -9,7 +9,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { isRecord } from '#utils/isRecord';
 import { mirroredSettings } from '#store/accessors';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import type { UnitSystem } from '#entities/user/domain/account';
+import type { UnitSystem } from '#entities/account/domain/account';
 import { useAccount, useUpdateSettings } from '../accountData';
 
 /** The server refuses the change as invalid. */

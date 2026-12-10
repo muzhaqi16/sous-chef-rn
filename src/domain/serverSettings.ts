@@ -1,4 +1,4 @@
-import type { AppTheme, UnitSystem } from '#entities/user/domain/account';
+import type { AppTheme, UnitSystem } from '#entities/account/domain/account';
 
 /** The account settings the app writes, under the server's names. */
 export interface SettingValues {

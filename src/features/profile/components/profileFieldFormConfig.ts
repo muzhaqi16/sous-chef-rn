@@ -4,7 +4,7 @@ import {
   nameRule,
   normalizeSmartPunctuation,
 } from '#utils/validation/common';
-import { PROFILE_VISIBILITIES } from '#entities/user/domain/account';
+import { PROFILE_VISIBILITIES } from '#entities/account/domain/account';
 import type { KeyUnder } from '#i18n';
 import { isOwnKey } from '#domain/isOwnKey';
 

@@ -4,8 +4,8 @@ import { useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { useHeldBrandLists } from '#entities/user/accountData';
-import type { BrandList } from '#entities/user/domain/brandList';
+import { useHeldBrandLists } from '#entities/account/accountData';
+import type { BrandList } from '#entities/account/domain/brandList';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
   newBrandEntryRow,

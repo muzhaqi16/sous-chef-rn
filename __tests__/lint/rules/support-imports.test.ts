@@ -40,7 +40,7 @@ testRule('support-imports', {
     },
     { code: "import { eq } from 'drizzle-orm';", errors: ['dataLayer'] },
     {
-      code: "import { useAccountRow } from '#entities/user/accountRow';",
+      code: "import { useAccountRow } from '#entities/account/accountRow';",
       errors: ['dataLayer'],
     },
     {

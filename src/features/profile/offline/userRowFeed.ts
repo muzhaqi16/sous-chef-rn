@@ -1,6 +1,6 @@
 import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
 import { heldIn, heldUnder } from '#replica/heldRows';
-import { ACCOUNT_ROW_TABLES } from '#entities/user/accountRows.generated';
+import { ACCOUNT_ROW_TABLES } from '#entities/account/accountRows.generated';
 import { SAVED_RECIPE_ROW_TABLES } from '#entities/recipe/savedRecipeRows.generated';
 import { DISMISSAL_ROW_TABLES } from '#entities/dismissedSuggestion/dismissalRows.generated';
 import {
@@ -8,7 +8,7 @@ import {
   STORE_TABLE,
   USUAL_STORE_TABLE,
 } from '#entities/store/storeRows.generated';
-import { notificationsArrived } from '#entities/user/notificationArrivals';
+import { notificationsArrived } from '#entities/account/notificationArrivals';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
   UserFeedChangesDocument,

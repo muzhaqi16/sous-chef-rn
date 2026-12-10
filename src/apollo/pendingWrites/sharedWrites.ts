@@ -1,8 +1,8 @@
-import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
+import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import {
   accountPartMutator,
   accountRowOrder,
-} from '#entities/user/accountWrites';
+} from '#entities/account/accountWrites';
 import {
   CompleteOnboardingDocument,
   UpdateUserPreferencesDocument,

@@ -1,9 +1,9 @@
 import type { ApolloCache } from '@apollo/client';
-import type { DietaryRestrictionFields } from '#entities/user/accountRows.generated';
+import type { DietaryRestrictionFields } from '#entities/account/accountRows.generated';
 import type {
   RestrictionKind,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import { UseDietaryProfile_HeldItemFragmentDoc } from '#features/profile/hooks/useDietaryProfile.generated';
 
 /**

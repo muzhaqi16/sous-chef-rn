@@ -15,7 +15,7 @@ import type {
   HealthGoal,
   RestrictionKind,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import {
   DIET_OPTIONS,
   HEALTH_GOAL_OPTIONS,

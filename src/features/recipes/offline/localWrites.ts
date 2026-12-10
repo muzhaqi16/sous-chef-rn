@@ -46,7 +46,7 @@ import {
   savedRecipeRows,
   type SavedRecipeFields,
 } from '#entities/recipe/savedRecipeRows.generated';
-import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
+import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import { withCurrentMealVersion } from './cookReplay';
 import {

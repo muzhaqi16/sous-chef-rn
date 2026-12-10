@@ -4,7 +4,7 @@ import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import type { Intolerance } from '#domain/diet';
-import type { ReligiousDiet } from '#entities/user/domain/account';
+import type { ReligiousDiet } from '#entities/account/domain/account';
 import { Reveal } from '#components/atoms/Reveal';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { Text } from '#components/atoms/Text';

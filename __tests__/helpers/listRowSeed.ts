@@ -14,7 +14,8 @@ type ListRowsModule =
 type PantryRowsModule =
   typeof import('#entities/pantryItem/pantryRows.generated');
 type HomeRowsModule = typeof import('#entities/home/homeRows.generated');
-type AccountRowsModule = typeof import('#entities/user/accountRows.generated');
+type AccountRowsModule =
+  typeof import('#entities/account/accountRows.generated');
 
 // Loaded at first use, so a suite that seeds no list never loads the replica,
 // and past any mock the suite makes of these modules.
@@ -93,7 +94,7 @@ export function landSeededRows(data: unknown, complete: CompleteRow): void {
   add(
     'account',
     jest.requireActual<AccountRowsModule>(
-      '#entities/user/accountRows.generated',
+      '#entities/account/accountRows.generated',
     ).ACCOUNT_ROW_TABLES,
   );
   const rows: ServerRow[] = [];

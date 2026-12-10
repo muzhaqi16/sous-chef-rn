@@ -4,7 +4,7 @@
  * for the next sign-in; and a sign-out that arrives while a server end is still
  * running is still the person's choice, so it drops them once that end is done.
  */
-import { applyAccountSettings } from '#entities/user/accountData';
+import { applyAccountSettings } from '#entities/account/accountData';
 import { LoginDocument } from '#operations/auth/auth.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { authService } from '#services/authService';

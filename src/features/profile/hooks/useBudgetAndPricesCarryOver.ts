@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useAccount, useUpdateSettings } from '#entities/user/accountData';
+import { useAccount, useUpdateSettings } from '#entities/account/accountData';
 import { useStoredUserPreference, useUser } from '#store/useAppStore';
 
 /**

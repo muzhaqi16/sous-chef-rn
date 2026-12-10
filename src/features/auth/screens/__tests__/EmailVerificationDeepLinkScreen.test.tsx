@@ -7,7 +7,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { kitTestIDs } from '#components/testIDs';
-import { AccountRowDocument } from '#entities/user/account.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { VerifyEmailDocument } from '#operations/auth/auth.generated';
 import { useStore } from '#store';

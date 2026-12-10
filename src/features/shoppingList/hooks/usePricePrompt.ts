@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount } from '#entities/account/accountData';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { mirroredSettings } from '#store/accessors';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useUpdateSettings } from '#entities/user/accountData';
+import { useUpdateSettings } from '#entities/account/accountData';
 import { useTranslation } from '#i18n';
 import { PricePromptReadinessDocument } from './usePricePrompt.generated';
 

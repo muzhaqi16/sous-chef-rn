@@ -20,7 +20,7 @@ import {
   ResendVerificationEmailDocument,
   VerifyEmailDocument,
 } from '#operations/auth/auth.generated';
-import { AccountRowDocument } from '#entities/user/account.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
 import {
   EdgeServer,
   renderOnDevice,

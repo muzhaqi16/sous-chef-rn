@@ -7,7 +7,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { heldAccountRow } from '#entities/user/accountRow';
+import { heldAccountRow } from '#entities/account/accountRow';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';

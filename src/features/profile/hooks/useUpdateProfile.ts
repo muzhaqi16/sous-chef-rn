@@ -1,4 +1,4 @@
-import type { ProfileChanges } from '#entities/user/domain/account';
+import type { ProfileChanges } from '#entities/account/domain/account';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { updateUserProfileWrite } from '#apollo/pendingWrites/sharedWrites';

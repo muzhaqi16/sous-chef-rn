@@ -10,7 +10,7 @@ import {
   useAppSettings,
   type AppSettings,
 } from '#features/profile/hooks/useAppSettings';
-import type { UnitSystem } from '#entities/user/domain/account';
+import type { UnitSystem } from '#entities/account/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { AppPressable } from '#components/atoms/AppPressable';
 import {

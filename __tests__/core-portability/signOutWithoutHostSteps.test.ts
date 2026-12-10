@@ -4,7 +4,7 @@
  * read, queued writes and session-scoped stores. In node, with every React
  * Native package unloadable, so the sign-out also needs nothing from a device.
  */
-import { applyAccountSettings } from '#entities/user/accountData';
+import { applyAccountSettings } from '#entities/account/accountData';
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { LoginDocument } from '#operations/auth/auth.generated';

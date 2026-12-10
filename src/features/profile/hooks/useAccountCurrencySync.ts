@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount } from '#entities/account/accountData';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';

@@ -26,7 +26,7 @@ import { QueueManager } from '#apollo/offlineQueue/queueManager';
 import type { LocalInputs } from '#replica/pendingWrite';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { heldRow } from '#replica/useRow';
-import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
+import { NOTIFICATION_TABLE } from '#entities/account/accountRows.generated';
 
 const heldNotification = (id: string) => heldRow(NOTIFICATION_TABLE, id);
 

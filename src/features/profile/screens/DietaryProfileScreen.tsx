@@ -12,7 +12,7 @@ import type { Diet } from '#domain/diet';
 import type {
   RestrictionKind,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { dietGroup } from '#domain/dietary';

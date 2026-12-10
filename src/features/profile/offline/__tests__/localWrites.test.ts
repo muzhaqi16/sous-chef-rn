@@ -15,7 +15,7 @@ import {
   dietaryRestrictionRows,
   type BrandListEntryFields,
   type DietaryRestrictionFields,
-} from '#entities/user/accountRows.generated';
+} from '#entities/account/accountRows.generated';
 import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,

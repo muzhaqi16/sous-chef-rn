@@ -1,7 +1,7 @@
 import { canAlert } from '#domain/dietary';
 import type { Diet, Intolerance } from '#domain/diet';
-import { useDietaryRestrictions } from '#entities/user/accountData';
-import type { ReligiousDiet } from '#entities/user/domain/account';
+import { useDietaryRestrictions } from '#entities/account/accountData';
+import type { ReligiousDiet } from '#entities/account/domain/account';
 import { useHomeDietaryNeedsRead } from '#features/home/hooks/useHomeDietaryNeedsRead';
 
 /**

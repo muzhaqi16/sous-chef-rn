@@ -26,7 +26,7 @@ jest.mock('#native/storage/keychain', () => ({
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { heldAccountRow } from '#entities/user/accountRow';
+import { heldAccountRow } from '#entities/account/accountRow';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { LoginDocument } from '#operations/auth/auth.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';

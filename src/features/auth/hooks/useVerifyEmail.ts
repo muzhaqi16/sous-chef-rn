@@ -8,7 +8,7 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
-import { useRereadAccount } from '#entities/user/accountData';
+import { useRereadAccount } from '#entities/account/accountData';
 
 /**
  * `refused`: the server ruled against this code or link, so the reader can act

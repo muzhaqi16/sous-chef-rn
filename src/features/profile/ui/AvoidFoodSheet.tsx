@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { SEVERITY_LABEL_KEYS } from '#domain/dietary';
-import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { Text } from '#components/atoms/Text';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { Sheet } from '#components/templates/Sheet';

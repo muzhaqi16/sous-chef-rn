@@ -8,7 +8,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount } from '#entities/account/accountData';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useDeviceTimezoneSync } from '../useDeviceTimezoneSync';

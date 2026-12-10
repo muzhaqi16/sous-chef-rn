@@ -2,7 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import type {
   BrandListEntryFields,
   BrandListFields,
-} from '#entities/user/accountRows.generated';
+} from '#entities/account/accountRows.generated';
 import { UseBrandLists_HeldBrandFragmentDoc } from '#features/profile/hooks/useBrandLists.generated';
 
 /** A list as it shows before its answer: switched on, its first version. */

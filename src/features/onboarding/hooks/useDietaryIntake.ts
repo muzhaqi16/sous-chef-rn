@@ -3,7 +3,7 @@ import type { Diet, Intolerance } from '#domain/diet';
 import type {
   RestrictionKind,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isLifestyleDiet } from '#domain/dietary';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';

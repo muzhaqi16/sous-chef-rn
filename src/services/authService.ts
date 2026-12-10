@@ -55,11 +55,11 @@ import { ensureDeviceId } from '#services/auth/deviceId';
 import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
-} from '#entities/user/account.generated';
+} from '#entities/account/account.generated';
 import {
   landAccountAnswer,
   landRawAccountRow,
-} from '#entities/user/accountRow';
+} from '#entities/account/accountRow';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { isRecord } from '#utils/isRecord';
 import {

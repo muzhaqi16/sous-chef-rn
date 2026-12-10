@@ -15,7 +15,7 @@ import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
 import {
   PROFILE_VISIBILITIES,
   type ProfileVisibility,
-} from '#entities/user/domain/account';
+} from '#entities/account/domain/account';
 import { extractDateString } from '#utils/dateUtils';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useDataState } from '#hooks/app/useDataState';

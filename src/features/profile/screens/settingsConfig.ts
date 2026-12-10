@@ -3,7 +3,7 @@
  * this module is evaluated at import, before the stored language is applied.
  */
 
-import type { ProfileVisibility } from '#entities/user/domain/account';
+import type { ProfileVisibility } from '#entities/account/domain/account';
 import type { TranslationKey } from '#i18n';
 import type { SettingItem } from '#components/organisms/SettingRow';
 import type { TextEditKeyboardType } from '#components/organisms/TextEditBottomSheet/TextEditBottomSheet';

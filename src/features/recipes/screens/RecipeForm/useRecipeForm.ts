@@ -1,7 +1,7 @@
 import { useForm, useWatch, type PathValue } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import type { Diet, Intolerance } from '#domain/diet';
-import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 import type { CaptureDraft } from '#features/recipes/domain/capture';
 import type {
   EditableRecipe,

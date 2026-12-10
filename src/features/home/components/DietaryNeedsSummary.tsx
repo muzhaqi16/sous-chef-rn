@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
-import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { Badge, type BadgeVariant } from '#components/atoms/Badge';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';

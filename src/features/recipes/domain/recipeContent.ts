@@ -9,7 +9,7 @@ import type {
   Difficulty,
   RecipeCategory,
 } from '#entities/recipe/domain/recipeCategories';
-import type { HealthGoal } from '#entities/user/domain/dietaryRestriction';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 
 /** One ingredient line as its author wrote it. */
 export interface RecipeLineContent {

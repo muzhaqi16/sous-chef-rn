@@ -2,16 +2,19 @@ import { useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useUser, useIsApiUnavailable } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
-import { useAccount, useDietaryRestrictions } from '#entities/user/accountData';
+import {
+  useAccount,
+  useDietaryRestrictions,
+} from '#entities/account/accountData';
 import type {
   DietaryProfile,
   DietaryProfileChanges,
-} from '#entities/user/domain/account';
+} from '#entities/account/domain/account';
 import type {
   DietaryRestriction,
   RestrictionKind,
   RestrictionSeverity,
-} from '#entities/user/domain/dietaryRestriction';
+} from '#entities/account/domain/dietaryRestriction';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { generateEntityId } from '#utils/generateEntityId';

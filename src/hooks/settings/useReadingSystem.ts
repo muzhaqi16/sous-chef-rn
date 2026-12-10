@@ -1,5 +1,5 @@
 import { resolveReadingSystem, type ReadingSystem } from '#domain/measure';
-import { useAccount } from '#entities/user/accountData';
+import { useAccount } from '#entities/account/accountData';
 
 /**
  * The unit system amounts are shown in, from the account's row: sign-in lands

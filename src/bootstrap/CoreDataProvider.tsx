@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useDataPreloading } from '#hooks/data/useDataPreloading';
 import { useUpdateUser, useUser } from '#store/useAppStore';
-import { useAccountRow } from '#entities/user/accountRow';
+import { useAccountRow } from '#entities/account/accountRow';
 import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
 import { usePricePrompt } from '#features/shoppingList/hooks/usePricePrompt';
 import { useSettingsMirror } from './useSettingsMirror';

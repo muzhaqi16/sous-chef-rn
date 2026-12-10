@@ -1,5 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
-import { useScreeningChange } from '#entities/user/accountData';
+import { useScreeningChange } from '#entities/account/accountData';
 import { dropScreenedAnswers } from '#features/profile/cache/screenedAnswers';
 
 /**

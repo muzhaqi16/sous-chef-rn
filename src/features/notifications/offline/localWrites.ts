@@ -13,7 +13,7 @@ import { deleteRow, settleGone } from '#apollo/pendingWrites/rowRemovals';
 import {
   NOTIFICATION_TABLE,
   notificationRows,
-} from '#entities/user/accountRows.generated';
+} from '#entities/account/accountRows.generated';
 import { NotificationStatus } from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import type { RowMutator, RowRead } from '#replica/rowWrites';

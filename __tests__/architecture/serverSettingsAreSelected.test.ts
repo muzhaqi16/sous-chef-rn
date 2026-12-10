@@ -1,5 +1,5 @@
 import { Kind, type DocumentNode, type SelectionSetNode } from 'graphql';
-import { Account_RowFragmentDoc } from '#entities/user/account.generated';
+import { Account_RowFragmentDoc } from '#entities/account/account.generated';
 import { LoginUserFragmentDoc } from '#operations/auth/userFragments.generated';
 import { MIRRORED_SETTING_KEYS, SETTING_KEYS } from '#domain/serverSettings';
 

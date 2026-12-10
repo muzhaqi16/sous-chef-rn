@@ -29,8 +29,8 @@ import { HomeReplica_MemberUserFragmentDoc } from './homeReplica.generated';
 import { placeholderMembershipId } from '../cache/optimisticHome';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
-import { accountRowOrder } from '#entities/user/accountWrites';
+import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
+import { accountRowOrder } from '#entities/account/accountWrites';
 
 export type CreateHomeInputs = {
   home: CreateHomeInput & { id: string };

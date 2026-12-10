@@ -6,7 +6,7 @@ const PRELUDE = `import type {
   LedgerPeriodData,
   ShoppingList,
 } from '#graphql/generated/schemaTypes';
-import type { NotificationRow } from '#entities/user/accountRows.generated';
+import type { NotificationRow } from '#entities/account/accountRows.generated';
 import type { CanDeleteAccountQuery } from '#operations/auth/user.generated';
 import type { ErrorLike } from '@apollo/client';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
