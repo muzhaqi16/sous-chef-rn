@@ -6,6 +6,7 @@ import {
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
+  receiptLineOfPurchase,
   settleSavedCheckIn,
   type CheckInLineOutcome,
 } from '../store/receiptDraftStore';
@@ -19,8 +20,8 @@ interface CheckInSent {
   id: string;
   pantryId: string;
   lines: readonly {
-    /** The receipt line it is, as a string. */
-    clientId?: string | null;
+    /** Minted per receipt line, so it names the line it is. */
+    purchaseId?: string | null;
     pantryItemId?: string | null;
     shoppingListItemId?: string | null;
     item?: { inline?: { id?: string | null } | null } | null;
@@ -41,16 +42,16 @@ export interface CheckInLineResult extends CheckInLineOutcome {
 
 /**
  * Results as the receipt lines they answer: a result's `index` is its place in
- * the send, and the line sent there names its receipt line by `clientId`.
+ * the send, and the line sent there names its receipt line by its purchase id.
  */
-export function receiptLineOutcomes<Result extends CheckInLineOutcome>(
+function receiptLineOutcomes<Result extends CheckInLineOutcome>(
   input: CheckInSent,
   results: readonly Result[],
 ): Result[] {
   return results.flatMap(result => {
-    const clientId = input.lines[result.index]?.clientId;
-    const index = clientId ? Number(clientId) : Number.NaN;
-    return Number.isInteger(index) ? [{ ...result, index }] : [];
+    const purchaseId = input.lines[result.index]?.purchaseId;
+    const index = purchaseId ? receiptLineOfPurchase(purchaseId) : null;
+    return index === null ? [] : [{ ...result, index }];
   });
 }
 
@@ -92,7 +93,7 @@ const checkInSentOf = (variables: { input?: unknown }): CheckInSent | null => {
     lines: input.lines.map((line: unknown) =>
       isRecord(line)
         ? {
-            clientId: idOrNull(line.clientId),
+            purchaseId: idOrNull(line.purchaseId),
             pantryItemId: idOrNull(line.pantryItemId),
             shoppingListItemId: idOrNull(line.shoppingListItemId),
             item: inlineOf(line.item),
@@ -152,8 +153,8 @@ export const reconcileReceiptCheckInReplay: ReplayReconcilerTable[string] = (
 };
 
 /**
- * A queued check-in an earlier send already recorded (`converged`): its lines
- * landed, though the answer naming each was lost, so they settle as added.
+ * A queued check-in an earlier send already recorded (`AlreadyApplied`): its
+ * lines landed, though the answer naming each was lost, so they settle as added.
  */
 export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
   cache,

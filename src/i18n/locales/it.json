@@ -22,6 +22,7 @@
       "insufficientQuantity": "È più di quanto resta di questo articolo in dispensa",
       "rateLimitExceeded": "Troppe richieste. Riprova più tardi",
       "reconnecting": "Riconnessione in corso... Potresti vedere dati salvati.",
+      "needsConnection": "Per questo serve una connessione. Riprova quando torni online.",
       "resourceConflict": "C’è un conflitto con questa operazione",
       "resourceNotFound": "Elemento richiesto non trovato",
       "serviceUnavailable": "Stiamo riscontrando problemi. Riprova a breve.",

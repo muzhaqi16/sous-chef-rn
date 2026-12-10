@@ -7,7 +7,6 @@ fragment store_row on Store {
   storeNumber
   chain {
     id
-    name
   }
   ownerHomeId
   ownerUserId
@@ -30,11 +29,9 @@ fragment usualStore_row on UsualStore {
     storeNumber
     chain {
       id
-      name
     }
   }
   chain {
     id
-    name
   }
 }

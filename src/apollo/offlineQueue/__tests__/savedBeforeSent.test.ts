@@ -240,9 +240,6 @@ describe('the app killed while a write is on its way', () => {
 
     await queueManager.processQueue();
 
-    expect(firstSend).toMatchObject({
-      input: { idempotencyKey: expect.any(String) },
-    });
     expect(update.fired).toEqual([
       expect.objectContaining({ input: firstSend.input }),
     ]);

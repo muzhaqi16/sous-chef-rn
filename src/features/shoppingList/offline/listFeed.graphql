@@ -135,7 +135,6 @@ fragment listFeed_list on ShoppingList {
     id
     chain {
       id
-      name
     }
     name
   }
@@ -214,12 +213,6 @@ fragment listFeed_line on ShoppingListItem {
   netWeight
   netWeightUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   notes
   priceEstimate {
@@ -265,7 +258,6 @@ fragment listFeed_line on ShoppingListItem {
   }
   unit {
     id
-    ...listFeed_lineUnit
   }
   unitName
   updatedAt
@@ -279,12 +271,6 @@ fragment listFeed_lineItem on Item {
   canSuggest
   displayUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   images {
     id
@@ -339,18 +325,6 @@ fragment listFeed_lineItem on Item {
   }
   storeDepartment
   version
-}
-
-# A line's unit, which a new line reads from the online tier.
-fragment listFeed_lineUnit on Unit {
-  id
-  localizedSymbolForms {
-    one
-    other
-  }
-  name
-  symbol
-  type
 }
 
 # A list owner's card, whose profile a new list reads from the online tier.

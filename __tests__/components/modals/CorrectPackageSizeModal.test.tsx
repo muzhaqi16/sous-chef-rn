@@ -149,7 +149,7 @@ describe('CorrectPackageSizeModal', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         amount: 1133.98,
         unitId: 'unit-g',
-        unitType: null,
+        unitType: 'WEIGHT',
         reason: 'Misread label',
       });
     });

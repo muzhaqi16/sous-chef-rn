@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
@@ -100,7 +101,18 @@ function renderIntake(
       };
     },
     {
-      seed: [anAccount(), aPantry({ id: PANTRY_ID, items })],
+      seed: [
+        anAccount(),
+        aPantry({ id: PANTRY_ID, items }),
+        // The units the adds are stated in.
+        theReference({
+          units: ['bag', 'case', 'can'].map(symbol => ({
+            id: `unit-${symbol}`,
+            symbol,
+            type: 'COUNT',
+          })),
+        }),
+      ],
       link: server.link,
     },
   );

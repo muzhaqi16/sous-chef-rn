@@ -21,6 +21,12 @@ import type {
   ReceiptStore,
 } from '../domain/receiptMatch';
 import { merchantInputOf } from '../utils/merchantInput';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 export interface ReceiptMatchLine {
   index: number;
@@ -46,25 +52,32 @@ const storeOf = (
   store: { id: string; name: string } | null,
 ): ReceiptStore | null => store && { id: store.id, name: store.name };
 
-const proposedOf = (store: Resolved['proposedStore']): ProposedStore | null =>
+const proposedOf = (
+  store: Resolved['proposedStore'],
+  chains: ChainIndex,
+): ProposedStore | null =>
   store && {
     name: store.name,
     address: store.address,
     storeNumber: store.storeNumber,
-    chain: store.chain && { id: store.chain.id, name: store.chain.name },
+    chain: heldEntry(chains, store.chain),
   };
 
-const candidateDetail = ({ item }: ResolvedCandidate): string | null => {
+const candidateDetail = (
+  { item }: ResolvedCandidate,
+  units: UnitIndex,
+): string | null => {
   const [onlyBrand, ...otherBrands] = item.brands;
   if (onlyBrand && otherBrands.length === 0) return onlyBrand.brand.name;
   return item.netWeightKind === NetWeightKind.Package
-    ? formatNetWeightDisplay(item.netWeight, item.displayUnit)
+    ? formatNetWeightDisplay(item.netWeight, heldEntry(units, item.displayUnit))
     : null;
 };
 
 const toCandidate = (
   candidate: ResolvedCandidate,
   among: readonly ResolvedCandidate[],
+  units: UnitIndex,
 ): ReceiptCandidate => {
   const { id, name } = candidate.item;
   const sharesItsName = among.some(
@@ -73,7 +86,7 @@ const toCandidate = (
   return {
     itemId: id,
     itemName: name,
-    detail: sharesItsName ? candidateDetail(candidate) : null,
+    detail: sharesItsName ? candidateDetail(candidate, units) : null,
     method: candidate.method,
   };
 };
@@ -104,6 +117,8 @@ export function useReceiptMatches(
   printedStore: PrintedStore | undefined,
 ) {
   const { pantry, currentHome } = useCurrentPantry();
+  const units = useUnitIndex();
+  const chains = useChainIndex();
   const sent = lines.slice(0, MAX_LINES);
   // Asked once the pantry is known (or known to be none), never twice.
   const pantryKnown = !!pantry || !!currentHome;
@@ -146,7 +161,7 @@ export function useReceiptMatches(
   const matches = new Map<number, ReceiptLineMatch>();
   for (const line of resolved?.lines ?? []) {
     const best = line.best
-      ? toCandidate(line.best, line.candidates)
+      ? toCandidate(line.best, line.candidates, units)
       : undefined;
     const sure = SURE.has(line.confidence);
     matches.set(Number(line.clientId), {
@@ -154,7 +169,7 @@ export function useReceiptMatches(
       ...(best && !sure ? { guess: best } : {}),
       candidates: distinctChoices(
         line.candidates.map(candidate =>
-          toCandidate(candidate, line.candidates),
+          toCandidate(candidate, line.candidates, units),
         ),
       ),
     });
@@ -182,7 +197,7 @@ export function useReceiptMatches(
     /** The store the receipt names that is not on file, to add on confirm. */
     proposedStore: pickedStoreId
       ? null
-      : proposedOf(resolved?.proposedStore ?? null),
+      : proposedOf(resolved?.proposedStore ?? null, chains),
     /**
      * The household's unlocated store of the proposed name, which a check-in
      * with the receipt's parse locates: offered, never placed. None once a

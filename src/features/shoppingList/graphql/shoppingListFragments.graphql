@@ -58,13 +58,6 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   unitName
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
   }
   # The row reads it in the user's unit system; null on a local line.
   amount {
@@ -135,12 +128,6 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   netWeight
   netWeightUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   storeInfo {
     preferredStore {

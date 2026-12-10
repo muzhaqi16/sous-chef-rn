@@ -14,11 +14,6 @@ fragment useWastePantryItemBatch_pantryItem on PantryItem {
     fraction
     unit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
   }
   isLowStock

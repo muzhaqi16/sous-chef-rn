@@ -43,11 +43,6 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    * it. Off, a confirmed write replays and converges, which costs only a send.
    */
   settlesFromFeed?: true;
-  /**
-   * Gets its `input.idempotencyKey` here, once, as the write is made, so a
-   * resend of an edit the server took writes nothing and answers `converged`.
-   */
-  keyed?: true;
 }
 
 /** The row a stale write is compared with, on the device and on the server. */
@@ -73,7 +68,6 @@ export interface RegisteredWrite {
   recoverable?: false;
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
-  keyed?: true;
 }
 
 /** A conflict read as the kernel holds it, whatever its inputs. */

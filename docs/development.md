@@ -244,6 +244,11 @@ and the write path are the app's own.
   storage change edits them, not the tests. A field a test needs and no
   builder states is added to the builder, never seeded around it; a new
   entity adds its builder beside `pantry.ts`.
+- **Reference data** (units, categories, currencies, store chains): a seed or
+  an `EdgeServer` answer that names one lands its reference row too, so a test
+  states a unit by its symbol and nothing more. `theReference({ chains, ... })`
+  holds rows no seed names, `theUnits('g', 'kg')` units by symbol, and
+  `referenceRows` gives the rows for a test that opens its own store.
 - **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
   the signed-in person's settings on their row and in the mirror a session
   fills from it, and puts both back after the test. A test never mocks

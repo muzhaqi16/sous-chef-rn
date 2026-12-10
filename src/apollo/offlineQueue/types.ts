@@ -68,7 +68,7 @@ export interface QueuedMutation {
 
   mutation: DocumentNode;
   variables: OperationVariables;
-  context?: DefaultContext; // Allowlisted replay context (localFirst only).
+  context?: DefaultContext; // Allowlisted replay context: localFirst, the key.
   /**
    * The cache values the replay reads, captured when queued so a row that
    * leaves the cache stays replayable. Absent on entries queued before it.

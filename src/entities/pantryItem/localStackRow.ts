@@ -8,18 +8,28 @@ import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,
 } from './pantryRows.generated';
+import { unitRef, unitsReadIn } from '#entities/unit/unitData';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
 import type { LocalPantryItem } from './writeLocalPantryItem';
 import {
-  LocalStackRow_AmountUnitFragmentDoc,
   LocalStackRow_BrandFragmentDoc,
   LocalStackRow_ItemFragmentDoc,
-  LocalStackRow_SizeUnitFragmentDoc,
-  LocalStackRow_UnitFragmentDoc,
 } from './localStackRow.generated';
 
 const { fields, records } = PANTRY_ITEM_DEFAULTS;
+
+/** Catalog item `id`, as the online tier holds it whole, else named `name` only. */
+export const cachedStackItem = (
+  cache: ApolloCache,
+  id: string,
+  name: string,
+): PantryItemFields['item'] =>
+  cachedRecord(cache, LocalStackRow_ItemFragmentDoc, {
+    ...fields.item,
+    id,
+    name,
+  });
 
 /** The `Item` a free-text row points at until the server answers with one. */
 const localItemIdFor = (pantryItemId: string): string =>
@@ -39,12 +49,7 @@ export function completeLocalStack(
 ): PantryItemFields {
   const quantity = row.quantity ?? 1;
   // The stated unit only: the API resolves an unstated one from data the device lacks.
-  const unit = row.unitId
-    ? cachedRecord(cache, LocalStackRow_UnitFragmentDoc, {
-        ...fields.unit,
-        id: row.unitId,
-      })
-    : fields.unit;
+  const unit = row.unitId ? unitRef(row.unitId) : fields.unit;
   const costPerUnit: PantryItemFields['costPerUnit'] = row.costPerUnit
     ? {
         __typename: 'CurrencyAmount',
@@ -62,11 +67,11 @@ export function completeLocalStack(
     itemId: row.itemId ?? '',
     itemName: row.itemName,
     // The typed name stands in only where the device holds no catalog name.
-    item: cachedRecord(cache, LocalStackRow_ItemFragmentDoc, {
-      ...fields.item,
-      id: firstNonBlank(row.itemId) ?? localItemIdFor(id),
-      name: row.itemName,
-    }),
+    item: cachedStackItem(
+      cache,
+      firstNonBlank(row.itemId) ?? localItemIdFor(id),
+      row.itemName,
+    ),
     quantity,
     // Fresh stock: every package is whole, so what is held is the count.
     heldQuantity: quantity,
@@ -75,23 +80,15 @@ export function completeLocalStack(
       fullPackages: Math.floor(quantity),
     },
     unit,
-    amountLeft: readingOf(unit, quantity, unit.id),
-    displayAmount: {
-      ...fields.displayAmount,
+    amountLeft: readingOf(
+      unitsReadIn(read, [unit.id]).get(unit.id),
       quantity,
-      unit: row.unitId
-        ? cachedRecord(cache, LocalStackRow_AmountUnitFragmentDoc, {
-            ...fields.displayAmount.unit,
-            id: row.unitId,
-          })
-        : fields.displayAmount.unit,
-    },
+      unit.id,
+    ),
+    displayAmount: { ...fields.displayAmount, quantity, unit },
     ...(row.packageSize && {
       netWeight: row.packageSize.netWeight,
-      netWeightUnit: cachedRecord(cache, LocalStackRow_SizeUnitFragmentDoc, {
-        ...records.netWeightUnit,
-        id: row.packageSize.netWeightUnitId,
-      }),
+      netWeightUnit: unitRef(row.packageSize.netWeightUnitId),
       remainingNetWeight:
         row.remainingNetWeight === undefined
           ? quantity * row.packageSize.netWeight
@@ -99,10 +96,7 @@ export function completeLocalStack(
     }),
     ...(row.portions && {
       portionUnitId: row.portions.unitId,
-      portionUnit: cachedRecord(cache, LocalStackRow_SizeUnitFragmentDoc, {
-        ...records.portionUnit,
-        id: row.portions.unitId,
-      }),
+      portionUnit: unitRef(row.portions.unitId),
       portionsPerTrackingUnit: row.portions.perPackage,
       remainingPortions: quantity * row.portions.perPackage,
     }),

@@ -17,6 +17,7 @@ import {
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
+import { theUnits } from '#/test-utils/builders/reference';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { useRecipeFormWrites } from '#features/recipes/hooks/useRecipeFormWrites';
 import { useRecipeForm } from '../useRecipeForm';
@@ -61,7 +62,7 @@ async function filledFrom(answer: RecipeAnswer) {
       ...useRecipeForm(),
       editable: useRecipeFormWrites(RECIPE_ID).editable,
     }),
-    { link: server.link },
+    { link: server.link, seed: [theUnits('cup', 'tbsp')] },
   );
   await server.answered(GetRecipeDocument);
   const { editable } = result.current;
@@ -580,12 +581,7 @@ describe('useRecipeForm', () => {
                       name: 'Olive oil',
                       imageUrl: null,
                     },
-                    unit: {
-                      __typename: 'Unit',
-                      id: 'unit-tbsp',
-                      name: 'tablespoon',
-                      symbol: 'tbsp',
-                    },
+                    unit: { __typename: 'Unit', id: 'unit-tbsp' },
                     isOptional: false,
                     notes: null,
                     preparation: null,

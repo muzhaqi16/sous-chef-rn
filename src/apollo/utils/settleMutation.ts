@@ -1,8 +1,8 @@
 import type { DocumentNode } from 'graphql';
 import { ServerError } from '@apollo/client/errors';
+import type { ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   ErrorCode,
-  ErrorDisposition,
   TopLevelErrorCode,
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
@@ -131,8 +131,12 @@ const fieldPathKey = (path: string | null | undefined): string | null => {
 };
 
 function failureFromError(error: unknown): Failure {
-  // A failure the server gave no verdict on carries no code worth naming.
-  const code = isTransportFailure(error) ? null : errorService.codeOf(error);
+  // A failure the server gave no verdict on carries no code worth naming; the
+  // device's own refusal of a write that needs the server does.
+  const code =
+    isTransportFailure(error) && !isOfflineRejectedError(error)
+      ? null
+      : errorService.codeOf(error);
   const topLevel = getTopLevelGraphQLError(error);
   return {
     code,
@@ -234,10 +238,7 @@ function classify(
     // A gone-code the service never issued — a bare HTTP 404 from a proxy —
     // says nothing about the row. Not queued: a write the queue takes resolves
     // with a null payload instead.
-    if (
-      failure.disposition === ErrorDisposition.Applied ||
-      (removal && isGoneCode(failure.code) && !ServerError.is(error))
-    ) {
+    if (removal && isGoneCode(failure.code) && !ServerError.is(error)) {
       return { status: 'applied' };
     }
     return { status: 'failed', failure, error };
@@ -249,12 +250,7 @@ function classify(
     return { status: 'applied' };
   }
   const failure = failureFromPayload(payload);
-  if (
-    failure.disposition === ErrorDisposition.Applied ||
-    (removal && isGoneCode(failure.code))
-  ) {
-    return { status: 'applied' };
-  }
+  if (removal && isGoneCode(failure.code)) return { status: 'applied' };
   return { status: 'failed', failure };
 }
 

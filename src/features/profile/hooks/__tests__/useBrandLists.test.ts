@@ -154,7 +154,6 @@ describe('useBrandLists', () => {
         input: {
           id: 'list-avoid',
           enabled: true,
-          idempotencyKey: 'minted-1',
         },
       },
     ]);

@@ -6,6 +6,7 @@ import {
 } from '#features/catalog/hooks/useItemForEdit.generated';
 import { editableItemOf } from '#features/catalog/offline/itemEditData';
 import type { EditableItemSnapshot } from '#domain/items/suggestItemChanges';
+import { useUnitIndex } from '#entities/unit/unitData';
 
 export interface UseItemForEditResult {
   /** null until the cache holds every field the diff needs. */
@@ -34,9 +35,10 @@ export function useItemForEdit(itemId: string): UseItemForEditResult {
     fragmentName: 'useItemForEdit_item',
     from: { __typename: 'Item', id: itemId },
   });
+  const units = useUnitIndex();
 
   return {
-    snapshot: result.complete ? editableItemOf(result.data) : null,
+    snapshot: result.complete ? editableItemOf(result.data, units) : null,
     loading,
     error,
     refetch: () => {

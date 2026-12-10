@@ -16,7 +16,6 @@ query SearchStores(
         storeNumber
         chain {
           id
-          name
         }
         hasCollectedPrices @include(if: $withPrices)
         priceStandIn @include(if: $withPrices) {

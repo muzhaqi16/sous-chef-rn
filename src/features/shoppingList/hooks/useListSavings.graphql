@@ -15,7 +15,6 @@ query ListSavings($listId: ID!) {
       }
       chain {
         id
-        name
       }
       isTarget
       standIn {
@@ -61,11 +60,6 @@ query ListSavings($listId: ID!) {
         packageNetWeight
         packageNetWeightUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
       }
     }

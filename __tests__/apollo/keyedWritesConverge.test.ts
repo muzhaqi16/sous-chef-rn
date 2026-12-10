@@ -2,9 +2,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   buildSchema,
-  isInputObjectType,
+  getNamedType,
+  isObjectType,
+  isUnionType,
   Kind,
-  type GraphQLNamedType,
   type OperationDefinitionNode,
   type SelectionSetNode,
 } from 'graphql';
@@ -12,10 +13,10 @@ import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import { SRC, authoredMutations } from '#/test-utils/queueableOperations';
 
 /**
- * A `keyed` write's resend under a spent key writes nothing and answers the row
- * as it stands. Sending a key the input lacks fails the write outright, and
- * without `converged` the queue reads that answer as this write's own and moves
- * the writes behind it past a co-member's change.
+ * A resend under a spent `Idempotency-Key` writes nothing and answers the row as
+ * it stands with `converged: true`. Without `converged` the queue reads that
+ * answer as this write's own and moves the writes behind it past a co-member's
+ * change, so every local write whose answer can say it reads it.
  */
 
 const schema = buildSchema(
@@ -26,13 +27,10 @@ const schema = buildSchema(
   { assumeValidSDL: true },
 );
 
-const keyedNames = Object.entries(LOCAL_WRITES)
-  .filter(([, write]) => write.keyed)
-  .map(([name]) => name)
-  .sort();
+const operations = authoredMutations();
 
 const operationNamed = (name: string): OperationDefinitionNode => {
-  const operation = authoredMutations().get(name);
+  const operation = operations.get(name);
   if (!operation) throw new Error(`${name} is not an authored mutation`);
   return operation;
 };
@@ -45,15 +43,21 @@ const rootFieldOf = (operation: OperationDefinitionNode) => {
   return selection;
 };
 
-const inputTypeOf = (operation: OperationDefinitionNode): GraphQLNamedType => {
+const answerCanConverge = (operation: OperationDefinitionNode): boolean => {
   const field = schema.getMutationType()?.getFields()[
     rootFieldOf(operation).name.value
   ];
-  let type = field?.args.find(arg => arg.name === 'input')?.type;
-  while (type && 'ofType' in type) type = type.ofType;
-  if (!type) throw new Error(`${operation.name?.value} takes no input`);
-  return type;
+  if (!field) throw new Error(`${operation.name?.value} has no root field`);
+  const answer = getNamedType(field.type);
+  const members = isUnionType(answer) ? answer.getTypes() : [answer];
+  return members.some(
+    member => isObjectType(member) && 'converged' in member.getFields(),
+  );
 };
+
+const convergingNames = Object.keys(LOCAL_WRITES)
+  .filter(name => answerCanConverge(operationNamed(name)))
+  .sort();
 
 const selectsConverged = (selectionSet: SelectionSetNode): boolean =>
   selectionSet.selections.some(selection => {
@@ -66,26 +70,22 @@ const selectsConverged = (selectionSet: SelectionSetNode): boolean =>
     );
   });
 
-describe('a keyed write', () => {
-  it('covers every update the server dedupes on a key', () => {
-    expect(keyedNames).toEqual([
-      'ToggleReviewHelpful',
-      'UpdateBrandList',
-      'UpdatePantryItem',
-      'UpdateRecipeReview',
-      'UpdateShoppingListItem',
-    ]);
-  });
-
-  it.each(keyedNames)('%s has the key in its input', name => {
-    const input = inputTypeOf(operationNamed(name));
-
-    expect(isInputObjectType(input) && input.getFields()).toHaveProperty(
-      'idempotencyKey',
+describe('a write whose answer can converge', () => {
+  it('covers the updates the server dedupes on a key', () => {
+    expect(convergingNames).toEqual(
+      expect.arrayContaining([
+        'ChangePantryItemItem',
+        'ChangePantryItemUnit',
+        'ToggleReviewHelpful',
+        'UpdateBrandList',
+        'UpdatePantryItem',
+        'UpdateRecipeReview',
+        'UpdateShoppingListItem',
+      ]),
     );
   });
 
-  it.each(keyedNames)('%s reads whether its answer converged', name => {
+  it.each(convergingNames)('%s reads whether its answer converged', name => {
     const { selectionSet } = rootFieldOf(operationNamed(name));
 
     expect(selectionSet && selectsConverged(selectionSet)).toBe(true);

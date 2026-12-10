@@ -6,6 +6,8 @@ import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice'
 import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
 import { unitLabel } from '#utils/formatQuantity';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 export interface PurchaseAmountItem {
   id: string;
@@ -52,6 +54,7 @@ export function usePurchaseAmountModal(
   const [isLoading, setIsLoading] = useState(false);
 
   const liveItem = useListLine(selectedItemId);
+  const units = useUnitIndex();
 
   // The `items` snapshot covers the initial open before the device holds the
   // row; it carries no estimate, so that path shows none until the row arrives.
@@ -69,7 +72,7 @@ export function usePurchaseAmountModal(
         requestedQuantity: selectedItemRaw.quantity ?? 1,
         unitName:
           firstNonBlank(
-            unitLabel(selectedItemRaw.unit),
+            unitLabel(heldEntry(units, selectedItemRaw.unit)),
             selectedItemRaw.unitName,
           ) ?? null,
         estimatedPrice: liveEstimatedPrice,

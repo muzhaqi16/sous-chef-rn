@@ -8,21 +8,9 @@ query PreviewPantryItemUnitChange($input: PreviewPantryItemUnitChangeInput!) {
     quantityIgnored
     fromUnit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      displayAsFraction
     }
     toUnit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      displayAsFraction
     }
     quantityBefore
     heldQuantityBefore
@@ -53,16 +41,20 @@ query PreviewPantryItemUnitChange($input: PreviewPantryItemUnitChangeInput!) {
   }
 }
 
-# The stack, its batches and its location reach the pantry's rows through
-# the feed; the answer restates only the usage summary, which is read online.
-mutation ChangePantryItemUnit($input: ChangePantryItemUnitInput!) {
+# The change restates the stack and every batch, so the answer states them
+# whole; the usage summary beside them is read online.
+mutation ChangePantryItemUnit(
+  $input: ChangePantryItemUnitInput!
+  $batchesFirst: Int = 100
+) {
   changePantryItemUnit(input: $input) {
     __typename
     ... on ChangePantryItemUnitPayload {
       converged
       pantryItem {
-        version
         id
+        ...PantryItemReaders
+        ...restatedStack_batches
         ...restatedStack_usage
       }
     }

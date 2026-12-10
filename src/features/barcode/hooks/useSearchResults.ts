@@ -34,6 +34,12 @@ import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
 import { useIsApiUnavailable, useSelectedHomeId } from '#store/useAppStore';
+import {
+  type CategoryIndex,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 // `format` is the scanner's normalized barcode format; an empty or unknown one
 // (a deep link's) falls through to `undefined` and the API auto-detects.
@@ -85,6 +91,7 @@ const cardImageOf = ({
  */
 const convertToScannedItem = (
   item: ResultItem,
+  { units, categories }: { units: UnitIndex; categories: CategoryIndex },
   scannedCode: string,
   brandNameOverride?: string,
 ): ScannedItem => ({
@@ -103,11 +110,18 @@ const convertToScannedItem = (
   unitId: item.units.find(u => u.isDefault)?.unitId,
   netWeight: item.netWeight ?? undefined,
   netWeightKind: item.netWeightKind ?? undefined,
-  displayUnit: item.displayUnit ?? undefined,
+  displayUnit: heldEntry(units, item.displayUnit) ?? undefined,
   packageSize: item.packageSize ?? undefined,
-  packs: item.packs ?? undefined,
-  trackingUnit: item.trackingUnit ?? undefined,
-  suggestedPackageUnit: item.suggestedPackageUnit ?? undefined,
+  packs: item.packs
+    ? {
+        count: item.packs.count,
+        each: item.packs.each,
+        container: heldEntry(units, item.packs.container),
+      }
+    : undefined,
+  trackingUnit: heldEntry(units, item.trackingUnit) ?? undefined,
+  suggestedPackageUnit:
+    heldEntry(units, item.suggestedPackageUnit) ?? undefined,
   // The brand typed into the create form is the item's; a scan's is the
   // barcode's own.
   brandName: brandNameOverride ?? item.variationBrand?.name,
@@ -120,11 +134,12 @@ const convertToScannedItem = (
   shelfLifeDays: item.shelfLifeDays ?? undefined,
   shelfLifeOpenedDays: item.shelfLifeOpenedDays ?? undefined,
   tags: item.tags,
-  categories: item.categories.map(c => ({
-    id: c.category.id,
-    name: c.category.name,
-    isPrimary: c.isPrimary,
-  })),
+  categories: item.categories.flatMap(c => {
+    const category = categories.get(c.category.id);
+    return category
+      ? [{ id: category.id, name: category.name, isPrimary: c.isPrimary }]
+      : [];
+  }),
 });
 
 /** The item the scan's form created, the code it was made for, and its brand. */
@@ -232,11 +247,17 @@ export const useSearchResults = (
   });
 
   const found: ResultItem | undefined = upcItem ?? skuItem;
+  const reference = { units: useUnitIndex(), categories: useCategoryIndex() };
   const item: ScannedItem | null =
     createdRead.complete && created
-      ? convertToScannedItem(createdRead.data, barcode, created.brandName)
+      ? convertToScannedItem(
+          createdRead.data,
+          reference,
+          barcode,
+          created.brandName,
+        )
       : found
-      ? convertToScannedItem(found, barcode)
+      ? convertToScannedItem(found, reference, barcode)
       : null;
 
   // Before the SKU lookup answers, it is running or about to.

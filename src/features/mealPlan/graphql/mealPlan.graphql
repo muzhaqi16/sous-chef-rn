@@ -6,6 +6,7 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
   createMealPlan(input: $input) {
     __typename
     ... on CreateMealPlanPayload {
+      converged
       mealPlan {
         id
         ...MealPlanReaders
@@ -32,6 +33,7 @@ mutation UpdateMealPlan($input: UpdateMealPlanInput!) {
   updateMealPlan(input: $input) {
     __typename
     ... on UpdateMealPlanPayload {
+      converged
       mealPlan {
         id
         ...MealPlanReaders
@@ -85,6 +87,7 @@ mutation CreateMealPlanItem($input: CreateMealPlanItemInput!) {
   createMealPlanItem(input: $input) {
     __typename
     ... on CreateMealPlanItemPayload {
+      converged
       mealPlanItem {
         id
         ...MealPlanItemReaders
@@ -115,6 +118,7 @@ mutation UpdateMealPlanItem($input: UpdateMealPlanItemInput!) {
   updateMealPlanItem(input: $input) {
     __typename
     ... on UpdateMealPlanItemPayload {
+      converged
       mealPlanItem {
         id
         ...MealPlanItemReaders

@@ -11,7 +11,8 @@
  * type counting only where that type's row is held. `derived` names the
  * per-viewer fields its rows answer, which no cached document selects.
  * `serverMade` marks a type only the server creates, which gets no create
- * defaults. `records` names the fields resting at null or empty where a
+ * defaults; `feedMade` one only its own feed makes rows of, so another
+ * answer naming it moves a held row and never makes a short one. `records` names the fields resting at null or empty where a
  * create names a record, which its defaults give a neutral one.
  */
 export const REPLICA_SCOPES = [
@@ -360,6 +361,104 @@ export const REPLICA_SCOPES = [
         indexes: [['recipeId']],
         reach: { roots: ['Recipe.reviewsConnection'] },
         derived: ['viewerHasVotedHelpful'],
+      },
+    ],
+  },
+  {
+    name: 'reference',
+    // An entity's, read by every feature: no feature writes the REFERENCE
+    // scope, which catalog registers and the feed alone fills. Each of its
+    // types is its own entity.
+    // The scope's root: the queue's replay window and the history kept.
+    out: ['src', 'entities', 'offlineLimits', 'offlineLimitsRows.generated.ts'],
+    operations: ['ReferenceFeedChanges', 'ReferenceFeedSnapshot'],
+    tablesConstant: 'OFFLINE_LIMITS_ROW_TABLES',
+    tables: [
+      {
+        table: 'offline_limits',
+        typename: 'OfflineLimits',
+        constant: 'OFFLINE_LIMITS_TABLE',
+        rowType: 'OfflineLimitsRow',
+        lifted: [],
+        indexes: [],
+        serverMade: true,
+        feedMade: true,
+      },
+    ],
+  },
+  {
+    name: 'reference',
+    // Every feature reads a unit a row names by id.
+    out: ['src', 'entities', 'unit', 'unitRows.generated.ts'],
+    operations: ['ReferenceFeedChanges', 'ReferenceFeedSnapshot'],
+    tablesConstant: 'UNIT_ROW_TABLES',
+    tables: [
+      {
+        table: 'unit',
+        typename: 'Unit',
+        constant: 'UNIT_TABLE',
+        rowType: 'UnitRow',
+        lifted: [],
+        indexes: [['type']],
+        serverMade: true,
+        feedMade: true,
+      },
+    ],
+  },
+  {
+    name: 'reference',
+    // Money and the currency setting read them.
+    out: ['src', 'entities', 'currency', 'currencyRows.generated.ts'],
+    operations: ['ReferenceFeedChanges', 'ReferenceFeedSnapshot'],
+    tablesConstant: 'CURRENCY_ROW_TABLES',
+    tables: [
+      {
+        table: 'currency',
+        typename: 'Currency',
+        constant: 'CURRENCY_TABLE',
+        rowType: 'CurrencyRow',
+        lifted: [],
+        indexes: [],
+        serverMade: true,
+        feedMade: true,
+      },
+    ],
+  },
+  {
+    name: 'reference',
+    // Pickers, the pantry and searches read a category a row names by id.
+    out: ['src', 'entities', 'category', 'categoryRows.generated.ts'],
+    operations: ['ReferenceFeedChanges', 'ReferenceFeedSnapshot'],
+    tablesConstant: 'CATEGORY_ROW_TABLES',
+    tables: [
+      {
+        table: 'category',
+        typename: 'Category',
+        constant: 'CATEGORY_TABLE',
+        rowType: 'CategoryRow',
+        lifted: [],
+        indexes: [['categoryType']],
+        serverMade: true,
+        feedMade: true,
+      },
+    ],
+  },
+  {
+    name: 'reference',
+    // Stores, savings and receipts read a chain a row names by id.
+    out: ['src', 'entities', 'storeChain', 'storeChainRows.generated.ts'],
+    operations: ['ReferenceFeedChanges', 'ReferenceFeedSnapshot'],
+    tablesConstant: 'STORE_CHAIN_ROW_TABLES',
+    tables: [
+      {
+        table: 'store_chain',
+        typename: 'StoreChain',
+        constant: 'STORE_CHAIN_TABLE',
+        rowType: 'StoreChainRow',
+        lifted: [],
+        indexes: [],
+        serverMade: true,
+        feedMade: true,
       },
     ],
   },

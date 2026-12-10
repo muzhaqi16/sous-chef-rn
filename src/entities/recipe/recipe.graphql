@@ -112,12 +112,6 @@ fragment recipe_row on Recipe {
         sortOrder
         unit {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
       }
       instructions {
@@ -159,12 +153,6 @@ fragment recipeIngredient_row on RecipeIngredient {
   }
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
 }
 

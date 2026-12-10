@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
@@ -100,7 +101,7 @@ interface Visit {
 function openResults({
   props = {},
   server = new EdgeServer(),
-  seed = [aPantry({ id: 'pantry-1' })],
+  seed = [aPantry({ id: 'pantry-1' }), theReference({ units: [PIECE] })],
 }: Visit = {}) {
   const view = renderOnDevice(<SearchResults {...PROPS} {...props} />, {
     seed,
@@ -138,7 +139,6 @@ const openAmount = () => {
 beforeEach(() => {
   jest.clearAllMocks();
   useStore.setState({
-    cachedUnits: [PIECE],
     pendingPantryScrollToTop: false,
     isOnline: true,
     apiReachable: true,
@@ -225,14 +225,11 @@ describe('a pantry add', () => {
     expect((await sentAdd(server)).expiresOn).toBe(todayKey());
   });
 
-  // The device's units are a persisted store, which hydrates after mount.
+  // The first sync can land the units while the card is open.
   it('adds in one tap when the units load after the card opened', async () => {
-    useStore.setState({ cachedUnits: [] });
-    const { server } = openResults();
+    const { server } = openResults({ seed: [aPantry({ id: 'pantry-1' })] });
 
-    act(() => {
-      useStore.setState({ cachedUnits: [PIECE] });
-    });
+    act(() => theReference({ units: [PIECE] }).land());
     await pressAdd();
 
     expect((await sentAdd(server)).amount).toEqual(ONE_PACKAGE);
@@ -352,7 +349,7 @@ describe('a pantry add', () => {
 
     expect(
       screen.getByText(
-        t('barcode.amount.joinsHeld', { amount: '1 pc', held: '1' }),
+        t('barcode.amount.joinsHeld', { amount: '1 pc', held: '1 pc' }),
       ),
     ).toBeTruthy();
   });
@@ -368,8 +365,12 @@ describe('a pantry add with a unit typed, not picked', () => {
 
   // A count inside a package is what it is used by: 12 cans a case.
   it('counts each package in the unit a typed plural names', async () => {
-    useStore.setState({ cachedUnits: [PIECE, CAN] });
-    const { server } = openResults();
+    const { server } = openResults({
+      seed: [
+        aPantry({ id: 'pantry-1' }),
+        theReference({ units: [PIECE, CAN] }),
+      ],
+    });
 
     typeEachHolds('12', 'cans');
     await pressAdd();
@@ -384,9 +385,14 @@ describe('a pantry add with a unit typed, not picked', () => {
   });
 
   it('asks the API for a spelling the device does not hold', async () => {
+    // The device holds the can under its own symbol only.
     const { server } = openResults({
+      seed: [
+        aPantry({ id: 'pantry-1' }),
+        theReference({ units: [PIECE, CAN] }),
+      ],
       server: new EdgeServer().answers(GetUnitBySymbolDocument, {
-        unitBySymbol: { __typename: 'Unit', ...CAN, type: 'COUNT' },
+        unitBySymbol: { id: CAN.id },
       }),
     });
 
@@ -518,7 +524,7 @@ describe('a list add', () => {
           displayUnit: { id: 'unit-litre', name: 'litre', symbol: 'L' },
         },
       },
-      seed: [aShoppingList({ id: 'list-1' })],
+      seed: [aShoppingList({ id: 'list-1' }), theReference({ units: [PIECE] })],
     });
 
     await pressAdd(addLabel.shoppingList());
@@ -539,7 +545,7 @@ describe('a list add', () => {
     const { server } = openResults({
       props: { ...LIST, onScanAnother },
       server: onTheList(),
-      seed: [aShoppingList({ id: 'list-1' })],
+      seed: [aShoppingList({ id: 'list-1' }), theReference({ units: [PIECE] })],
     });
 
     await pressAdd(addLabel.shoppingList());
@@ -559,6 +565,7 @@ describe('the scanned brand', () => {
       seed: [
         anAccount({ brandLists: [{ id: 'list-avoid', name: 'Avoid' }] }),
         aPantry({ id: 'pantry-1' }),
+        theReference({ units: [PIECE] }),
       ],
     });
     const user = userEvent.setup();
@@ -579,7 +586,7 @@ describe('the scanned brand', () => {
 // add joins follows them, and an amount typed meanwhile stays.
 describe('pantry rows that land after it opened', () => {
   it('are followed, keeping the typed amount', async () => {
-    openResults({ seed: [] });
+    openResults({ seed: [theReference({ units: [PIECE] })] });
     openAmount();
     typeInto(barcodeTestIDs.scanAmountQuantity, '3');
 

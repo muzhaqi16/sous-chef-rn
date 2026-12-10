@@ -104,7 +104,6 @@ describe('usePantryRestock', () => {
       id: ROW_ID,
       amount: { measured: { quantity: 2 } },
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      idempotencyKey: expect.any(String),
     });
   });
 

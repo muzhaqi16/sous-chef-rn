@@ -137,12 +137,6 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   consumeUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   costPerUnit {
     amount
@@ -155,23 +149,10 @@ fragment pantryReplica_pantryItem on PantryItem {
     fraction
     unit {
       id
-      ...localStackRow_amountUnit
     }
   }
   displayUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    hasStandardCountFactor
-    baseUnitId
-    conversionFactor
-    displayAsFraction
-    commonFractions
   }
   earliestBatchExpiresOn
   expiresOn
@@ -199,28 +180,15 @@ fragment pantryReplica_pantryItem on PantryItem {
   netWeight
   netWeightUnit {
     id
-    ...localStackRow_sizeUnit
   }
   packageBreakdown {
     count
     contentUnit {
       id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
     perUnitNetWeight
     perUnitNetWeightUnit {
       id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
     totalNetWeight
     perUnit {
@@ -289,7 +257,6 @@ fragment pantryReplica_pantryItem on PantryItem {
   portionsPerTrackingUnit
   portionUnit {
     id
-    ...localStackRow_sizeUnit
   }
   portionUnitId
   purchase {
@@ -359,7 +326,6 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   unit {
     id
-    ...localStackRow_unit
   }
   updatedAt
 }
@@ -455,19 +421,6 @@ fragment pantryReplica_batch on PantryItemBatch {
 fragment pantryReplica_rankedUnit on RankedUnit {
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    unitRole
-    commonFractions
-    displayAsFraction
-    hasStandardCountFactor
-    baseUnitId
-    conversionFactor
   }
   rank
   source

@@ -4,6 +4,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { todayKey } from '#utils/dateUtils';
+import { chunked } from '#utils/chunked';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
@@ -22,15 +23,14 @@ import {
   type NewUsualStore,
 } from '../offline/localWrites';
 import {
-  receiptLineOutcomes,
   settleReceiptCheckIn,
   type CheckInLineResult,
 } from '../offline/receiptCheckIn';
 import { cappedNames } from '#utils/cappedNames';
 import { createReceiptCheckInWrite } from '#features/receipts/offline/localWrites';
 
-/** The API's cap on one check-in: a longer receipt goes as several. */
-export const LINES_PER_CHECK_IN = 100;
+/** The API's cap on one request: a longer receipt goes in several, under one id. */
+const LINES_PER_CHECK_IN = 50;
 
 /** The error ids a failed check-in reports, for support to look up. */
 const REPORTED_ERROR_IDS = 3;
@@ -94,13 +94,8 @@ export type ReceiptCheckInOutcome =
    */
   | { status: 'refused'; reason: string };
 
-const chunked = <T>(rows: readonly T[], size: number): T[][] =>
-  Array.from({ length: Math.ceil(rows.length / size) }, (_, at) =>
-    rows.slice(at * size, at * size + size),
-  );
-
 /**
- * Records a confirmed receipt in one call per 100 lines. Each line shows in the
+ * Records a confirmed receipt in one call per 50 lines. Each line shows in the
  * pantry and list before its call fires and while it is queued, as a pending
  * layer per call; the answer keeps the lines the server took. The draft mints
  * its ids once, so nothing records twice.
@@ -172,14 +167,14 @@ export function useReceiptCheckIn(listId: string | undefined) {
    */
   const send = (
     receipt: ReceiptFields,
-    checkInId: string,
+    checkIn: { id: string },
     lines: readonly CheckInLineToSend[],
     turn: Promise<PlacedStore | null>,
   ) => {
     const today = todayKey();
     const input = {
       ...receipt,
-      id: checkInId,
+      id: checkIn.id,
       today,
       lines: lines.map(line => line.input),
     };
@@ -189,7 +184,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       lines: localCheckInLines(receipt.pantryId, lines),
       now: new Date().toISOString(),
     };
-    const settled = createCheckIn.send({ input }, inputs, {
+    return createCheckIn.send({ input }, inputs, {
       ready: async (write, amend) => {
         const placed = await turn;
         if (!placed) return null;
@@ -197,16 +192,18 @@ export function useReceiptCheckIn(listId: string | undefined) {
         if (newStore) amend({ newStore });
         return {
           ...write,
-          variables: { ...write.variables, input: { ...input, ...store } },
+          variables: {
+            ...write.variables,
+            input: { ...input, ...store, id: checkIn.id },
+          },
         };
       },
     });
-    return { input, settled };
   };
 
   /**
-   * Shows every line at once, then sends each chunk of them under its own
-   * check-in id, once the receipt's store exists.
+   * Shows every line at once, then sends each chunk of them naming the
+   * receipt, once its store exists: the API adds each chunk's lines to it.
    */
   const checkIn = async (
     receipt: ReceiptToCheckIn,
@@ -214,21 +211,16 @@ export function useReceiptCheckIn(listId: string | undefined) {
   ): Promise<ReceiptCheckInOutcome> => {
     setCheckInState('sending');
     const { checkInIds, storeId: placing, newStoreOf, ...fields } = receipt;
-    const chunks = chunked(lines, LINES_PER_CHECK_IN).flatMap((chunk, at) => {
-      const checkInId = checkInIds[at];
-      if (!checkInId) return [];
+    const [receiptId] = checkInIds;
+    // Read when each chunk goes, so one sent after a remint names the new id.
+    const named = { id: receiptId ?? '' };
+    const toChunks = receiptId ? chunked(lines, LINES_PER_CHECK_IN) : [];
+    const chunks = toChunks.map(chunk => {
       let open: (placed: PlacedStore | null) => void = () => undefined;
       const turn = new Promise<PlacedStore | null>(resolve => {
         open = resolve;
       });
-      return [
-        {
-          chunk,
-          checkInId,
-          open,
-          sent: send(fields, checkInId, chunk, turn),
-        },
-      ];
+      return { chunk, open, sent: send(fields, named, chunk, turn) };
     });
     // Shown, so added: a second Add must not send them again.
     markAdded(lines.map(line => line.index));
@@ -250,24 +242,17 @@ export function useReceiptCheckIn(listId: string | undefined) {
     const failed: number[] = [];
     let queued = false;
     for (const [at, prepared] of chunks.entries()) {
-      const { chunk, checkInId, open, sent } = prepared;
+      const { chunk, open, sent } = prepared;
       open(placed);
-      let { input } = sent;
-      let settled = await sent.settled;
-      // An id another user holds is replaced once, its lines' purchase ids
-      // still naming them.
+      let settled = await sent;
+      // An id another user holds, or first sent for another pantry or list, is
+      // replaced once, its lines' purchase ids still naming them.
       if (
         settled.status === 'failed' &&
-        settled.failure?.code === ErrorCode.Conflict
+        settled.failure?.code === ErrorCode.AlreadyExists
       ) {
-        const retried = send(
-          fields,
-          remintCheckInId(checkInId),
-          chunk,
-          Promise.resolve(placed),
-        );
-        input = retried.input;
-        settled = await retried.settled;
+        named.id = remintCheckInId(named.id);
+        settled = await send(fields, named, chunk, Promise.resolve(placed));
       }
       if (settled.status === 'queued') {
         queued = true;
@@ -279,7 +264,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
         const code = settled.failure?.code;
         settleReceiptCheckIn(
           client.cache,
-          input.id,
+          named.id,
           chunk.map(line => ({
             index: line.index,
             success: false,
@@ -289,7 +274,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
         const unsent = chunks.slice(at + 1);
         for (const later of unsent) {
           later.open(null);
-          await later.sent.settled;
+          await later.sent;
         }
         markUnsent(
           unsent.flatMap(later => later.chunk.map(line => line.index)),
@@ -301,8 +286,11 @@ export function useReceiptCheckIn(listId: string | undefined) {
       // Results index the send; the draft and the message name receipt lines.
       const sentResults: readonly CheckInLineResult[] =
         appliedPayload(settled.data)?.results ?? [];
-      const results = receiptLineOutcomes(input, sentResults);
-      settleReceiptCheckIn(client.cache, input.id, results);
+      const results = sentResults.flatMap(result => {
+        const sentLine = chunk[result.index];
+        return sentLine ? [{ ...result, index: sentLine.index }] : [];
+      });
+      settleReceiptCheckIn(client.cache, named.id, results);
       reportFailed(chunk, results);
       for (const result of results) {
         (result.success ? added : failed).push(result.index);

@@ -87,12 +87,6 @@ fragment RecipeReaders on Recipe {
         sortOrder
         unit {
           id
-          localizedSymbolForms {
-            one
-            other
-          }
-          name
-          symbol
         }
       }
       instructions {

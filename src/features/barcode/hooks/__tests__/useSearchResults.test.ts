@@ -1,7 +1,11 @@
 import { act } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
 import { ObjectStorage } from '#/test-utils/builders/objectStorage';
-import { aLookupAnswer, type ProductSeed } from '#/test-utils/builders/product';
+import {
+  aLookupAnswer,
+  productUnits,
+  type ProductSeed,
+} from '#/test-utils/builders/product';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -298,8 +302,9 @@ describe("the scanned barcode's own pack", () => {
       },
     ],
   ])('%s', async (_name, product, shown) => {
-    const server = lookingUp({ upc: { ...OATS, ...product } });
-    const { result } = scan(server);
+    const scanned = { ...OATS, ...product };
+    const server = lookingUp({ upc: scanned });
+    const { result } = scan(server, { seed: [productUnits(scanned)] });
     await server.answered(ItemByLookupDocument);
 
     expect(result.current.item).toMatchObject(shown);

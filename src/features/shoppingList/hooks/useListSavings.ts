@@ -26,6 +26,12 @@ import {
   ListSavingsDocument,
   type ListSavingsQuery,
 } from './useListSavings.generated';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
@@ -85,6 +91,7 @@ function toListSavings(
   t: Translate,
   readingSystem: ReadingSystem,
   decimalsOf: DecimalsOf,
+  { units, chains }: { units: UnitIndex; chains: ChainIndex },
 ): ListSavings {
   const placesOf = (code: string) => decimalsOf(code) ?? 2;
   const money = ({ amount, currencyCode }: Money) =>
@@ -123,7 +130,10 @@ function toListSavings(
         ? minor(thereAmount) - minor(amount)
         : 0;
     const size = line.packageNetWeight
-      ? formatPackageSize(line.packageNetWeight, line.packageNetWeightUnit)
+      ? formatPackageSize(
+          line.packageNetWeight,
+          heldEntry(units, line.packageNetWeightUnit),
+        )
       : null;
     return {
       lineId: named.id,
@@ -156,10 +166,11 @@ function toListSavings(
   };
 
   const storeOf = (candidate: Candidate): SavingsStore | null => {
+    const chain = heldEntry(chains, candidate.chain);
     const option = candidate.store
       ? storeOption(candidate.store)
-      : candidate.chain
-      ? chainOption(candidate.chain)
+      : chain
+      ? chainOption(chain)
       : null;
     if (!option) return null;
     const saving = candidate.savingVsTarget;
@@ -213,6 +224,8 @@ export function useListSavings(
   const { t } = useTranslation();
   const readingSystem = useReadingSystem();
   const decimalsOf = useCurrencyDecimals();
+  const units = useUnitIndex();
+  const chains = useChainIndex();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
   const { data, loading, error, refetch } = useQuery(
@@ -247,7 +260,10 @@ export function useListSavings(
     /** Budget & prices is on and there is a list: the comparison is asked for. */
     offered: asked,
     savings: answer
-      ? toListSavings(answer, lineNamed, t, readingSystem, decimalsOf)
+      ? toListSavings(answer, lineNamed, t, readingSystem, decimalsOf, {
+          units,
+          chains,
+        })
       : null,
     loading: loading && !answer,
     /** The request failed or never could: the last answer, if any, stands. */

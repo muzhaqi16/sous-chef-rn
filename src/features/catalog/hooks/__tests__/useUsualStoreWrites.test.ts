@@ -3,6 +3,7 @@ import type { DocumentNode } from 'graphql';
 import type { OperationVariables } from '@apollo/client';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -214,7 +215,10 @@ describe('useUsualStoreWrites', () => {
     const server = new EdgeServer().answers(AddUsualStoreDocument, {
       addUsualStore: null,
     });
-    const result = renderWrites(server);
+    const result = renderWrites(
+      server,
+      household(theReference({ chains: [{ id: 'chain-aldi', name: 'ALDI' }] })),
+    );
 
     await settledInAct(() =>
       result.current.writes.add({ chain: { id: 'chain-aldi', name: 'ALDI' } }),

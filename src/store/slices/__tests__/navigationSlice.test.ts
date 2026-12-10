@@ -10,7 +10,6 @@ describe('navigationSlice', () => {
       expect(state.selectedPantryId).toBeNull();
       expect(state.selectedShoppingListId).toBeNull();
       expect(state.selectedMealPlanId).toBeNull();
-      expect(state.hasInitializedHomeData).toBe(false);
       expect(state.isHomeSelectionReady).toBe(false);
       expect(state.pendingDeepLinkAction).toBeNull();
     });
@@ -52,22 +51,10 @@ describe('navigationSlice', () => {
   });
 
   describe('initialization flags', () => {
-    it('sets hasInitializedHomeData', () => {
-      const store = createTestStore();
-      store.getState().setHasInitializedHomeData(true);
-      expect(store.getState().hasInitializedHomeData).toBe(true);
-    });
-
     it('sets isHomeSelectionReady', () => {
       const store = createTestStore();
       store.getState().setIsHomeSelectionReady(true);
       expect(store.getState().isHomeSelectionReady).toBe(true);
-    });
-
-    it('sets isPantryQueryComplete', () => {
-      const store = createTestStore();
-      store.getState().setIsPantryQueryComplete(true);
-      expect(store.getState().isPantryQueryComplete).toBe(true);
     });
   });
 

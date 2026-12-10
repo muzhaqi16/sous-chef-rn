@@ -29,8 +29,9 @@ export interface RowTable<TRow, TFields = TRow> {
   lifted: readonly LiftedColumn[];
   indexes: readonly (readonly string[])[];
   /**
-   * Held only where the person reaches it (`reach` in `replicaScopes.mjs`): an
-   * answer makes such a row only where it states it whole or a write made it.
+   * Held only where the person reaches it, or made only by its own feed
+   * (`reach`, `feedMade` in `replicaScopes.mjs`): an answer makes such a row
+   * only where it states it whole or a write made it.
    */
   partial?: true;
   /**

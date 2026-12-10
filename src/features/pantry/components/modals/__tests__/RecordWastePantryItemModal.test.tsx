@@ -150,7 +150,6 @@ const wasted = (over: Record<string, unknown> = {}) => ({
     isComposted: false,
     isRecycled: false,
     today: todayKey(),
-    idempotencyKey: expect.any(String),
     ...over,
   },
 });
@@ -273,7 +272,6 @@ describe('from one batch', () => {
           wasteReason: 'EXPIRED',
           isComposted: false,
           isRecycled: false,
-          idempotencyKey: expect.any(String),
         },
       },
     ]);

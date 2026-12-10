@@ -94,7 +94,6 @@ const used = (over: Record<string, unknown> = {}) => ({
     usageUnitId: 'unit-lbs',
     purpose: 'GENERAL',
     today: todayKey(),
-    idempotencyKey: expect.any(String),
     ...over,
   },
 });

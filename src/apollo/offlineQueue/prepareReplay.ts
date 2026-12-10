@@ -4,7 +4,7 @@
  * the device knows better at replay, and totals count on the day it runs.
  */
 import { Kind } from 'graphql';
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import { REPLAY_PREPARATIONS } from './preparationRegistry';
 import {
   asQueued,
@@ -23,15 +23,14 @@ export function hasReplayPreparation(operationName: string): boolean {
 }
 
 /**
- * The cache values a registered write's replay will read, taken while its row
- * is still cached. Undefined when there are none.
+ * What a registered write's replay will read, taken as it is queued. Undefined
+ * when there is nothing.
  */
 export function captureReplayInputs(
   mutation: QueuedMutation,
-  cache: ApolloCache,
 ): ReplayInputs | undefined {
   if (!hasReplayPreparation(mutation.operationName)) return undefined;
-  const inputs = captureUnitSymbols(mutation, cache);
+  const inputs = captureUnitSymbols(mutation);
   return Object.keys(inputs).length > 0 ? inputs : undefined;
 }
 

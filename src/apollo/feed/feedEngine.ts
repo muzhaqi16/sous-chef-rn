@@ -26,7 +26,7 @@ import {
   holdPosition,
   positionOf,
 } from '#replica/feedPositions';
-import { adapterOfKind, FEED_ADAPTERS } from './feedRegistry';
+import { adapterOfKind, FEED_ADAPTERS, FEED_KINDS } from './feedRegistry';
 import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
 /**
@@ -38,10 +38,6 @@ const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
 const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
-
-const ALL_KINDS: readonly SyncScopeKind[] = FEED_ADAPTERS.map(
-  ({ kind }) => kind,
-);
 
 const readScopesPage = (
   client: ApolloClient,
@@ -87,7 +83,7 @@ export class FeedEngine {
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
   private session = 0;
 
-  start(kinds: readonly SyncScopeKind[] = ALL_KINDS): void {
+  start(kinds: readonly SyncScopeKind[] = FEED_KINDS): void {
     this.kinds = [...kinds];
     this.enabled = true;
     this.catchUp();

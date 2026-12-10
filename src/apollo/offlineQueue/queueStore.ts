@@ -76,7 +76,7 @@ type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
  * The stored format, bumped with each breaking API contract: a queue an
  * earlier build wrote holds that contract's writes, so it is cleared unsent.
  */
-const QUEUE_FORMAT = 4;
+const QUEUE_FORMAT = 5;
 
 /** Entries without their documents: each is sent as this build's document. */
 interface QueueBlob {
@@ -407,13 +407,6 @@ export class QueueStore {
         (mintedIds.includes(id) || dependencyIdsOf(m).includes(id))
       );
     });
-  }
-
-  /** Whether a PENDING entry has waited this long, counted as the window counts. */
-  hasPendingOlderThan(userId: string, ageMs: number): boolean {
-    return this.getMutationsForUser(userId).some(
-      m => m.status === QueueStatus.PENDING && isOlderThan(m, ageMs),
-    );
   }
 
   /**

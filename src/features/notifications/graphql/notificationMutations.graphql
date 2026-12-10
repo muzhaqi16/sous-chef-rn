@@ -9,6 +9,7 @@ mutation MarkNotificationAsRead($input: MarkNotificationAsReadInput!) {
   markNotificationAsRead(input: $input) {
     __typename
     ... on MarkNotificationAsReadPayload {
+      converged
       notification {
         id
         ...notification_row

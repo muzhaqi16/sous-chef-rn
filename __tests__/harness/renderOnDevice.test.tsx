@@ -18,6 +18,7 @@ import {
   snapshotReads,
 } from '#/test-utils/builders/feed';
 import { aHome } from '#/test-utils/builders/home';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
@@ -39,7 +40,10 @@ import { useHomeListings } from '#entities/home/homeData';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
+import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
+import { useSuggestItemEdit } from '#features/catalog/hooks/useSuggestItemEdit';
+import { UpdateItemDocument } from '#features/catalog/hooks/useSuggestItemEdit.generated';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
 import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
@@ -49,10 +53,7 @@ import { RecommendedRecipeDocument } from '#features/recipes/offline/recommended
 import { useRecommendedRecipeReading } from '#features/recipes/offline/recommendedRecipeData';
 import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import {
-  GetUnitBySymbolDocument,
-  SearchUnitsDocument,
-} from '#operations/item/unit.generated';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useAppStateLifecycle } from '#hooks/app/useAppStateLifecycle';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
@@ -119,10 +120,11 @@ describe('renderOnDevice', () => {
 
   it('waits outside act for a request a render sends, then in it for the answer', async () => {
     const server = new EdgeServer().answers(SearchUnitsDocument, {
-      searchUnits: [{ id: 'unit-lb', name: 'pound', symbol: 'lb' }],
+      searchUnits: [{ id: 'unit-lb' }],
     });
     const { result } = renderHookOnDevice(() => useUnitAutocomplete(), {
       link: server.link,
+      seed: [theReference({ units: [{ id: 'unit-lb', name: 'pound' }] })],
     });
 
     act(() => {
@@ -199,11 +201,21 @@ describe('the app store', () => {
 });
 
 describe('EdgeServer', () => {
-  const pound = { id: 'unit-lb', name: 'pound', symbol: 'lb' };
+  const pound = { id: 'unit-lb' };
 
+  // A search answers ids; the units are the device's reference data.
   const searchUnits = (server: EdgeServer) =>
-    renderHookOnDevice(() => useUnitAutocomplete(), { link: server.link })
-      .result;
+    renderHookOnDevice(() => useUnitAutocomplete(), {
+      link: server.link,
+      seed: [
+        theReference({
+          units: [
+            { id: 'unit-lb', name: 'pound' },
+            { id: 'unit-cup', name: 'cup' },
+          ],
+        }),
+      ],
+    }).result;
 
   async function type(
     result: ReturnType<typeof searchUnits>,
@@ -224,7 +236,7 @@ describe('EdgeServer', () => {
     const server = new EdgeServer().answersFrom(
       SearchUnitsDocument,
       ({ query }) => ({
-        searchUnits: [{ id: `unit-${String(query)}`, name: String(query) }],
+        searchUnits: [{ id: `unit-${String(query)}` }],
       }),
     );
     const result = searchUnits(server);
@@ -306,33 +318,45 @@ describe('EdgeServer', () => {
 });
 
 describe('an answer to another document', () => {
-  const pound = { id: 'unit-lb', name: 'pound', symbol: 'lb' };
-
   it('shows what it changed of an entity a query reads, once it is answered', async () => {
+    const item = {
+      id: 'item-1',
+      version: 1,
+      name: 'Whole Milk',
+      canEdit: true,
+      canSuggest: false,
+      displayUnit: null,
+      brands: [],
+    };
     const server = new EdgeServer()
-      .answers(SearchUnitsDocument, { searchUnits: [pound] })
-      .answers(GetUnitBySymbolDocument, {
-        unitBySymbol: { ...pound, name: 'pound (US)' },
+      .answers(GetItemForEditDocument, { item })
+      .answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'UpdateItemPayload',
+          item: { ...item, version: 2, name: 'Skim Milk' },
+        },
       });
     const { result } = renderHookOnDevice(
-      () => ({ search: useUnitAutocomplete(), resolve: useResolveUnit() }),
+      () => ({ read: useItemForEdit('item-1'), edit: useSuggestItemEdit() }),
       { link: server.link },
     );
-    act(() => {
-      result.current.search.handleSearchTermChange('po');
-    });
-    await server.requested(SearchUnitsDocument);
-    await server.answered(SearchUnitsDocument);
-    const names = () =>
-      result.current.search.displayItems.map(unit => unit.name);
-    expect(names()).toEqual(['pound']);
+    await server.answered(GetItemForEditDocument);
+    const read = result.current.read.snapshot;
+    if (!read) throw new Error('the item was not read');
+    expect(read.name).toBe('Whole Milk');
 
     act(() => {
-      void result.current.resolve.unitToAdopt('lb', null);
+      void result.current.edit.submitEdit(read, {
+        name: 'Skim Milk',
+        type: 'FOOD',
+        storageState: 'AMBIENT',
+        tags: [],
+        selectedImages: [],
+      });
     });
-    await server.answered(GetUnitBySymbolDocument);
+    await server.answered(UpdateItemDocument);
 
-    expect(names()).toEqual(['pound (US)']);
+    expect(result.current.read.snapshot?.name).toBe('Skim Milk');
   });
 });
 

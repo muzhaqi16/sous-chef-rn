@@ -8,7 +8,6 @@ import {
 import { requirePlatform } from '#platform/install';
 import { signedInUserId } from '#store/accessors';
 import { isApiUnavailable, watchApiReturns } from '#store/networkAccessors';
-import { markCachedUnitsStale } from '#store/unitCacheAccessors';
 import { feedEngine } from './feed/feedEngine';
 import { queueManager } from './offlineQueue/queueManager';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
@@ -108,9 +107,6 @@ const languageChanged = (client: ApolloClient) => () =>
       const next = getResolvedLanguage();
       if (next === current) return;
       current = next;
-      // The device's copy of the common units names them in the old language:
-      // kept for offline search, re-read on the next online warm.
-      markCachedUnitsStale();
       if (
         apolloCachePersistence.storedLanguage() === undefined &&
         client.getObservableQueries('all').size === 0

@@ -55,15 +55,20 @@ import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 import { completingMeal } from '#features/recipes/offline/cookReplay';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 type MatchAnswer =
   MatchRecipeIngredientsToPantryQuery['matchRecipeIngredientsToPantry'][number];
 
-const toIngredientMatch = (answer: MatchAnswer): IngredientMatch => ({
+const toIngredientMatch = (
+  answer: MatchAnswer,
+  units: UnitIndex,
+): IngredientMatch => ({
   ingredientId: answer.ingredient.id,
   isAvailable: answer.isAvailable,
   suggestedQuantity: answer.suggestedQuantity,
-  suggestedUnit: answer.suggestedUnit,
+  suggestedUnit: heldEntry(units, answer.suggestedUnit),
   matchedStackId: answer.matchedPantryItem?.id ?? null,
   alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
 });
@@ -237,7 +242,7 @@ const updatedLine = (line: ReviewLine, update: MatchUpdate): ReviewLine => ({
 /** A cook row as the answer and the page read state it. */
 interface CookedUseRow {
   quantityUsed: number;
-  usageUnit: RecordedUse['unit'];
+  usageUnit: { id: string } | null;
   /** The stack drawn, with what it holds after the cook where the answer says. */
   pantryItem: { id: string; quantity?: number } | null;
 }
@@ -245,6 +250,7 @@ interface CookedUseRow {
 const recordedUses = (
   rows: readonly { node: CookedUseRow }[],
   reviewed: ReadonlyMap<string, number>,
+  units: UnitIndex,
 ) =>
   rows.flatMap(({ node }): RecordedUse[] =>
     node.pantryItem
@@ -252,7 +258,7 @@ const recordedUses = (
           {
             pantryItemId: node.pantryItem.id,
             quantityUsed: node.quantityUsed,
-            unit: node.usageUnit,
+            unit: heldEntry(units, node.usageUnit),
             // A later page names its stack by key alone: as the review read
             // it, which is what the device holds until the feed brings the cook.
             stackLeft:
@@ -270,6 +276,7 @@ export function useRecipeIngredientMatching(
   { plannedMeal, onMealChanged }: CookContext = {},
 ) {
   const { t } = useTranslation();
+  const units = useUnitIndex();
   const pantryId = useSelectedPantryId();
   const homeId = useSelectedHomeId();
   const client = useApolloClient();
@@ -315,7 +322,7 @@ export function useRecipeIngredientMatching(
       return {
         key: part.item.id,
         text: t('recipes.substitutes.part', {
-          amount: formatQuantityWithUnit(quantity, part.unit),
+          amount: formatQuantityWithUnit(quantity, heldEntry(units, part.unit)),
           name: part.item.name,
         }),
         stackId: part.pantryItem?.id ?? null,
@@ -416,7 +423,7 @@ export function useRecipeIngredientMatching(
       const [edge] = result?.data?.recipeCookingLogs.edges ?? [];
       if (edge?.node.id !== cookingLogId) return null;
       const connection = edge.node.pantryItemsUsedConnection;
-      uses.push(...recordedUses(connection.edges, reviewed));
+      uses.push(...recordedUses(connection.edges, reviewed, units));
       cursor = connection.pageInfo.hasNextPage
         ? connection.pageInfo.endCursor
         : null;
@@ -451,7 +458,7 @@ export function useRecipeIngredientMatching(
     const answered = result.data?.matchRecipeIngredientsToPantry;
     // A read that failed (offline) is not an empty answer.
     if (!answered) return 'unavailable';
-    const matches = answered.map(toIngredientMatch);
+    const matches = answered.map(answer => toIngredientMatch(answer, units));
     if (matches.length === 0) return 'empty';
 
     const lineOf = new Map(lines.map(line => [line.id, line]));
@@ -652,7 +659,7 @@ export function useRecipeIngredientMatching(
     const outcome = cookOutcome(
       entries,
       data?.skippedIngredients ?? [],
-      [...recordedUses(page?.edges ?? [], reviewed), ...(rest ?? [])],
+      [...recordedUses(page?.edges ?? [], reviewed, units), ...(rest ?? [])],
       { complete: !!page && rest !== null },
     );
     const failed = outcome.undeducted.size;

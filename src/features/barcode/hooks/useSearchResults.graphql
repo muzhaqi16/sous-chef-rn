@@ -73,12 +73,6 @@ query ItemByLookup(
         netWeightKind
         displayUnit {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
         # The scanned pack's PACKAGE size, read in each unit system with the
         # label's own figure: what the card and the add's size prefill show.
@@ -129,11 +123,6 @@ query ItemByLookup(
           }
           container {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
         }
         # The result's nutrition card and the full sheet it opens: the item's
@@ -168,24 +157,11 @@ query ItemByLookup(
         # A count unit here is the add's package unit; a measure is not.
         trackingUnit(pantryId: $pantryId) {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
-          type
-          displayAsFraction
         }
         # The container households count it in. `trackingUnit` ends in it only
         # for a sized pack, so an unsized one reads it here before a piece.
         suggestedPackageUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
         categories {
           id
@@ -193,7 +169,6 @@ query ItemByLookup(
           category {
             version
             id
-            name
             type
           }
         }
@@ -243,12 +218,6 @@ fragment useSearchResults_item on Item {
   netWeight
   displayUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   packageSize {
     value
@@ -306,9 +275,8 @@ fragment useSearchResults_item on Item {
     id
     isPrimary
     category {
+      version
       id
-      name
-      type
     }
   }
   units {

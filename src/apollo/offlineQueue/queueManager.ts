@@ -25,7 +25,6 @@ import {
 } from './types';
 import { prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
-import { PROMISED_WINDOW_MS, readReplayWindow } from './replayWindow';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
   narrowToRefusedRows,
@@ -49,10 +48,12 @@ import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { proactiveTokenRefresh } from '../links/refreshToken';
 import { LogoutCleanup } from '../logoutCleanup';
 import { refreshUnitVocabulary } from './refreshUnitVocabulary';
+import { errorService } from '#services/errorService';
 import {
   classifyError,
   calculateRetryDelay,
   classifyReplayResult,
+  isClientFault,
   ReplayRejectedError,
   ReplayNotPreparedError,
   BatchRowDeferredError,
@@ -276,9 +277,6 @@ export class QueueManager {
     // Never replay past the server's idempotency-dedup horizon: the dedup
     // record is pruned by then, so a replay would double-apply instead of
     // converging. An expired entry is withdrawn.
-    if (queueStore.hasPendingOlderThan(userId, PROMISED_WINDOW_MS)) {
-      await readReplayWindow();
-    }
     for (const expired of queueStore.expireStalePending(userId)) {
       this.invokeFailureHandler(expired, expired.lastError);
     }
@@ -456,7 +454,6 @@ export class QueueManager {
     let variables: OperationVariables;
     try {
       variables = await prepareReplay(mutation, {
-        cache: client.cache,
         unitsRefreshed: this.staleReferenceRetried.has(mutation.id),
         unitIdForSymbol: async symbol => {
           const { data } = await client.query({
@@ -512,26 +509,20 @@ export class QueueManager {
     const committed =
       payload?.__typename !== undefined && !isErrorTypename(payload.__typename);
     const refusal = committed ? undefined : result.error;
+    if (refusal) throw refusal;
 
     // Under errorPolicy 'all' a server refusal RESOLVES as an error union
     // member instead of throwing; without this a rejected replay is marked
     // SUCCESS and dequeued while its rows still show the change.
-    const outcome = classifyReplayResult(payload, refusal);
-    if (refusal && outcome.status !== 'converged') {
-      throw refusal;
-    }
-    const transientRowCode = transientBatchRowCode(payload);
-    if (outcome.status === 'applied' && transientRowCode !== null) {
-      throw new BatchRowDeferredError(mutation.operationName, transientRowCode);
-    }
+    const outcome = classifyReplayResult(payload);
     if (outcome.status !== 'rejected') {
       this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
     }
     const pendingWriteId = mutation.pendingWrite?.id;
     const pendingWrites = pendingWritesOf(client.cache);
     if (outcome.status === 'converged') {
-      // `APPLIED`: an earlier attempt committed this op and its row is gone or
-      // out of reach, so the root takes nothing. The resync after the drain
+      // `AlreadyApplied`: an earlier send committed this op and its row is gone
+      // or out of reach, so the root takes nothing. The resync after the drain
       // shows what the server holds. Dequeue as success.
       logger.info(
         `✅ Queue: ${mutation.operationName} already committed by an earlier attempt — dropping replay`,
@@ -570,14 +561,28 @@ export class QueueManager {
     );
     if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
 
+    // A resend under this key answers a failed element as it failed, so the
+    // failed ones go on as a write of their own, under a key of its own.
     const refusedRowCode = refusedBatchRowCode(payload);
+    const failedRowCode = refusedRowCode ?? transientBatchRowCode(payload);
+    if (failedRowCode === null) return result.data;
+    const narrowed = narrowToRefusedRows(mutation, payload);
+    if (narrowed) queueStore.updateMutation(mutation.id, narrowed);
     if (refusedRowCode !== null) {
-      const narrowed = narrowToRefusedRows(mutation, payload);
-      if (narrowed) queueStore.updateMutation(mutation.id, narrowed);
       throw new BatchRowRefusedError(mutation.operationName, refusedRowCode);
     }
-
-    return result.data;
+    // Still to send, so its rows show until it lands.
+    if (narrowed?.pendingWrite) {
+      pendingWrites.reopen([
+        {
+          ...narrowed.pendingWrite,
+          operationName: mutation.operationName,
+          document: mutation.mutation,
+          variables: narrowed.variables,
+        },
+      ]);
+    }
+    throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
   }
 
   private async handleMutationError(
@@ -585,6 +590,11 @@ export class QueueManager {
     error: unknown,
   ): Promise<ProcessingResult> {
     const queueError = classifyError(error);
+    if (isClientFault(error)) {
+      errorService.reportError(error, {
+        operation: `Queue replay of ${mutation.operationName}`,
+      });
+    }
 
     // Auth errors force ONE token refresh, then retry through the same bounded
     // counter as every other retryable error — re-validating the existing token
@@ -661,9 +671,11 @@ export class QueueManager {
 
       queueStore.incrementRetry(mutation.id);
 
-      const delay = calculateRetryDelay(
-        mutation.retryCount,
-        this.config.retryDelayMs,
+      // Never sooner than the server asked: a send still running answers its
+      // resend only once it ends.
+      const delay = Math.max(
+        calculateRetryDelay(mutation.retryCount, this.config.retryDelayMs),
+        queueError.retryAfterMs ?? 0,
       );
       await sleep(delay);
 

@@ -43,6 +43,7 @@ import {
 } from '../fixtures/recipeFixtures';
 import { asAbbreviation } from '../fixtures/unitLabels';
 import { holdScopes, landListRows, reachScopes } from '../listRowSeed';
+import { namedUnit } from './reference';
 import type { Seed } from './seed';
 
 export interface RecipeLineSeed {
@@ -340,7 +341,7 @@ export const aRecipeAnswer = (
       recipeIngredientRead(line.id, line.name, {
         sortOrder,
         quantity: line.quantity ?? null,
-        unit: line.unit ? unitOf(line.unit) : null,
+        unit: line.unit ? namedUnit(line.unit) : null,
         isOptional: line.isOptional ?? false,
         image: line.photo ?? null,
         item: itemOf(line.item),

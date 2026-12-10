@@ -9,6 +9,7 @@ import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.g
 import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
 import { UserFeedChangesDocument } from '#features/profile/offline/userFeed.generated';
 import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
+import { ReferenceFeedChangesDocument } from '#features/catalog/offline/referenceFeed.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -31,6 +32,7 @@ const FEED_OF: Record<SeedScope, DocumentNode> = {
   pantry: PantryReplicaChangesDocument,
   home: HomeReplicaChangesDocument,
   account: UserFeedChangesDocument,
+  reference: ReferenceFeedChangesDocument,
 };
 
 /**

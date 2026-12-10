@@ -33,6 +33,7 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
   createMealTemplate(input: $input) {
     __typename
     ... on CreateMealTemplatePayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
@@ -59,6 +60,7 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
   updateMealTemplate(input: $input) {
     __typename
     ... on UpdateMealTemplatePayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
@@ -85,6 +87,7 @@ mutation CreateMealTemplateItem($input: CreateMealTemplateItemInput!) {
   createMealTemplateItem(input: $input) {
     __typename
     ... on CreateMealTemplateItemPayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
@@ -115,6 +118,7 @@ mutation UpdateMealTemplateItem($input: UpdateMealTemplateItemInput!) {
   updateMealTemplateItem(input: $input) {
     __typename
     ... on UpdateMealTemplateItemPayload {
+      converged
       mealTemplateItem {
         id
         ...MealTemplateItemReaders
@@ -145,6 +149,7 @@ mutation DeleteMealTemplateItem($input: DeleteMealTemplateItemInput!) {
   deleteMealTemplateItem(input: $input) {
     __typename
     ... on DeleteMealTemplateItemPayload {
+      converged
       mealTemplateItem {
         id
       }

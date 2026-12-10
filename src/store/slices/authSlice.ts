@@ -236,7 +236,6 @@ export const createAuthSlice: StateCreator<
           state.selectedHomeId = null;
           state.selectedPantryId = null;
           state.selectedShoppingListId = null;
-          state.hasInitializedHomeData = false;
           state.isHomeSelectionReady = false;
         }
 

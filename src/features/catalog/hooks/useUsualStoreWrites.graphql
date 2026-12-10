@@ -5,6 +5,7 @@ mutation AddUsualStore($input: AddUsualStoreInput!) {
   addUsualStore(input: $input) {
     __typename
     ... on AddUsualStorePayload {
+      converged
       usualStores {
         id
         ...usualStore_row
@@ -27,6 +28,7 @@ mutation UpdateUsualStore($input: UpdateUsualStoreInput!) {
   updateUsualStore(input: $input) {
     __typename
     ... on UpdateUsualStorePayload {
+      converged
       usualStores {
         id
         ...usualStore_row
@@ -49,6 +51,7 @@ mutation RemoveUsualStore($input: RemoveUsualStoreInput!) {
   removeUsualStore(input: $input) {
     __typename
     ... on RemoveUsualStorePayload {
+      converged
       usualStores {
         id
       }

@@ -11,6 +11,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { t } from '#i18n';
@@ -45,13 +46,15 @@ const selection = (unit: UnitSeed): UnitSelection => {
   return { id, name, symbol, type };
 };
 
-/** A unit as a unit change's preview names it. */
-const previewUnit = ({ symbol }: UnitSeed) => ({
-  id: aUnit({ symbol }).id,
-  symbol,
-  displayAsFraction: false,
-  localizedSymbolForms: { one: symbol, other: symbol },
-});
+/** A unit as a unit change's preview names it: by id. */
+const previewUnit = ({ symbol }: UnitSeed) => ({ id: aUnit({ symbol }).id });
+
+/** The units a change moves to, beside the milk's own. */
+const CHANGED_TO: readonly UnitSeed[] = [
+  KG,
+  { symbol: 'stick' },
+  { symbol: 'oz', type: 'WEIGHT' },
+];
 
 /** Two litres of milk, as the device holds it. */
 const milk = (over: Partial<PantryItemSeed> = {}) =>
@@ -170,6 +173,7 @@ function renderSave({
           locations: [{ id: 'loc-1', name: 'Chest freezer' }],
           items: [milk(stack)],
         }),
+        theReference({ units: CHANGED_TO.map(unit => ({ ...aUnit(unit) })) }),
       ],
       link: server.link,
     },
@@ -373,7 +377,6 @@ describe('the other fields', () => {
         input: {
           id: 'milk',
           version: 1,
-          idempotencyKey: expect.any(String),
           storage: { location: { id: 'loc-1' }, storageNotes: 'Top shelf' },
           brand: { id: 'brand-1' },
         },
@@ -500,7 +503,14 @@ describe('a unit change', () => {
     ).toContainEqual({ input: { id: 'milk', ...setToOne } });
     // Made at the version the confirmed preview read, and nothing else sent.
     expect(form.server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
-      { input: { id: 'milk', ...setToOne, version: 7 } },
+      {
+        input: {
+          id: 'milk',
+          ...setToOne,
+          version: 7,
+        },
+        batchesFirst: 100,
+      },
     ]);
     expect(sent(form.server)).toEqual([
       'PreviewPantryItemUnitChange',
@@ -570,7 +580,6 @@ describe('a unit change', () => {
         input: {
           id: 'milk',
           version: 1,
-          idempotencyKey: expect.any(String),
           storage: { storageNotes: 'Top shelf' },
         },
       }),

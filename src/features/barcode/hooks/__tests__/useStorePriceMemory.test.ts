@@ -5,6 +5,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { theReference } from '#/test-utils/builders/reference';
 import { t } from '#i18n';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -69,7 +70,7 @@ const remembering = ({ lastPaid, usual, rows = [] }: Memory) =>
               paidAt: PAID_AT,
               onSale: lastPaid.onSale ?? false,
               unitPrice: dollars(lastPaid.unitPrice),
-              unit: { id: JAR.id, name: 'jar', symbol: 'jar' },
+              unit: { id: JAR.id },
               normalizedPrice:
                 lastPaid.normalizedPrice === null
                   ? null
@@ -108,6 +109,7 @@ const atTheShelf = async (
       link: server.link,
       seed: [
         aHome({ id: 'home-1' }),
+        theReference({ units: [JAR] }),
         aShoppingList({
           id: 'list-1',
           store: {

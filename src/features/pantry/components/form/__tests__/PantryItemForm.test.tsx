@@ -8,6 +8,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
@@ -105,7 +106,7 @@ const pantryWith = (stack: PantryItemSeed | null) =>
     items: stack ? [stack] : [],
   });
 
-/** What the unit search finds: the held pound, and a stick the device lacks. */
+/** What the unit search finds: a pound, and a stick. */
 const SEARCHED = [POUND, STICK];
 
 let server = new EdgeServer();
@@ -121,13 +122,20 @@ function openForm({ stack = flour(), onSuccess }: Render = {}) {
   server.answersFrom(SearchUnitsDocument, ({ query }) => ({
     searchUnits: SEARCHED.filter(
       unit => typeof query === 'string' && unit.name.startsWith(query),
-    ).map(named),
+    ).map(({ id }) => ({ id })),
   }));
   renderOnDevice(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
       <PantryItemForm itemId="item-1" onSuccess={onSuccess} />
     </FieldRendererProvider>,
-    { seed: [anAccount(), pantryWith(stack)], link: server.link },
+    {
+      seed: [
+        anAccount(),
+        pantryWith(stack),
+        theReference({ units: [KILOGRAM, ...SEARCHED].map(named) }),
+      ],
+      link: server.link,
+    },
   );
 }
 
@@ -172,18 +180,10 @@ function pickFreezer() {
 beforeEach(() => {
   jest.clearAllMocks();
   server = new EdgeServer();
-  useStore.setState({
-    cachedUnits: [named(KILOGRAM), named(POUND)],
-    lastUnitsFetchedAt: Date.now(),
-  });
 });
 
 afterEach(() => {
-  useStore.setState({
-    apiReachable: null,
-    cachedUnits: [],
-    lastUnitsFetchedAt: null,
-  });
+  useStore.setState({ apiReachable: null });
 });
 
 describe('opening the form', () => {
@@ -372,7 +372,6 @@ describe('the quantity', () => {
     expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([]);
   });
 
-  // The device does not hold a stick, so only the pick says which unit it is.
   it('previews a change to the unit picked from the search', async () => {
     openForm();
     goTo('Inventory');

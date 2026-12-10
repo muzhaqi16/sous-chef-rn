@@ -4,14 +4,14 @@
  * device knows better by then, such as a unit the vocabulary repair retired.
  * Each feature owns its preparers under its own `offline/`.
  */
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import type { QueuedMutation, ReplayInputs } from './types';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isRecord } from '#utils/isRecord';
-import { ReplayPreparation_UnitFragmentDoc } from './replayPreparation.generated';
+import { unitIndexIn } from '#entities/unit/unitData';
+import { heldReplica } from '#replica/heldReplica';
 
 export interface ReplayContext {
-  cache: ApolloCache;
   /** Whether this attempt follows a refusal naming a retired unit. */
   unitsRefreshed: boolean;
   /** The id the server now gives a unit symbol. */
@@ -39,30 +39,19 @@ function unitIdsOf(input: Input): string[] {
 
 const capturedSymbolKey = (unitId: string) => `unit:${unitId}`;
 
-/** The cached symbol of a unit id. */
-export function readUnitSymbol(
-  cache: ApolloCache,
-  unitId: string,
-): string | undefined {
-  const unit = cache.readFragment({
-    id: cache.identify({ __typename: 'Unit', id: unitId }),
-    fragment: ReplayPreparation_UnitFragmentDoc,
-  });
-  return firstNonBlank(unit?.symbol);
-}
+/** A unit id's symbol, as the reference data holds it. */
+const unitSymbolOf = (unitId: string): string | undefined =>
+  firstNonBlank(unitIndexIn(heldReplica()).get(unitId)?.symbol);
 
 /**
- * The symbol of every unit the write names, read when it is queued: the replay
- * may run after the row has left the cache.
+ * The symbol of every unit the write names, read when it is queued: the
+ * vocabulary repair may retire the id before the replay runs.
  */
-export function captureUnitSymbols(
-  mutation: QueuedMutation,
-  cache: ApolloCache,
-): ReplayInputs {
+export function captureUnitSymbols(mutation: QueuedMutation): ReplayInputs {
   const input: unknown = mutation.variables.input;
   if (!isRecord(input)) return {};
   const entries = unitIdsOf(input).flatMap(id => {
-    const symbol = readUnitSymbol(cache, id);
+    const symbol = unitSymbolOf(id);
     return symbol ? [[capturedSymbolKey(id), symbol]] : [];
   });
   return Object.fromEntries(entries) as ReplayInputs;
@@ -70,24 +59,18 @@ export function captureUnitSymbols(
 
 const symbolFor = (
   mutation: QueuedMutation,
-  cache: ApolloCache,
   unitId: string,
 ): string | undefined =>
-  mutation.replayInputs?.[capturedSymbolKey(unitId)] ??
-  readUnitSymbol(cache, unitId);
+  mutation.replayInputs?.[capturedSymbolKey(unitId)] ?? unitSymbolOf(unitId);
 
 /**
  * A `UnitRefInput` naming its unit by symbol where one is known: an id the
  * vocabulary repair retired cannot be re-resolved, a symbol can. `@oneOf`, so
  * the symbol replaces the id.
  */
-function bySymbol(
-  mutation: QueuedMutation,
-  cache: ApolloCache,
-  ref: unknown,
-): unknown {
+function bySymbol(mutation: QueuedMutation, ref: unknown): unknown {
   if (!isRecord(ref) || typeof ref.id !== 'string') return ref;
-  const symbol = symbolFor(mutation, cache, ref.id);
+  const symbol = symbolFor(mutation, ref.id);
   return symbol ? { symbol } : ref;
 }
 
@@ -99,7 +82,7 @@ function bySymbol(
  */
 function rowUnitRef(
   mutation: QueuedMutation,
-  { cache, unitsRefreshed }: ReplayContext,
+  { unitsRefreshed }: ReplayContext,
   ref: unknown,
 ): unknown {
   const holdsId =
@@ -107,7 +90,7 @@ function rowUnitRef(
     isRecord(ref) &&
     typeof ref.id === 'string' &&
     mutation.replayInputs?.[capturedSymbolKey(ref.id)] !== undefined;
-  return holdsId ? ref : bySymbol(mutation, cache, ref);
+  return holdsId ? ref : bySymbol(mutation, ref);
 }
 
 /**
@@ -121,7 +104,7 @@ export async function withCurrentUnits(
   mutation: QueuedMutation,
   context: ReplayContext,
 ): Promise<OperationVariables> {
-  const { cache, unitsRefreshed, unitIdForSymbol } = context;
+  const { unitsRefreshed, unitIdForSymbol } = context;
   const { variables } = mutation;
   const input: unknown = variables.input;
   if (!isRecord(input)) return variables;
@@ -131,12 +114,12 @@ export async function withCurrentUnits(
   if (Array.isArray(input.items)) {
     next.items = (input.items as unknown[]).map(line =>
       isRecord(line) && 'unit' in line
-        ? { ...line, unit: bySymbol(mutation, cache, line.unit) }
+        ? { ...line, unit: bySymbol(mutation, line.unit) }
         : line,
     );
   }
   if (unitsRefreshed && typeof input.unitId === 'string') {
-    const symbol = symbolFor(mutation, cache, input.unitId);
+    const symbol = symbolFor(mutation, input.unitId);
     const current = symbol ? await unitIdForSymbol(symbol) : undefined;
     if (current) next.unitId = current;
   }

@@ -74,7 +74,6 @@ describe('queuedSubject', () => {
           input: {
             pantryId: 'pantry-1',
             checkedAt: '2026-11-15T12:00:00.000Z',
-            idempotencyKey: 'check-1',
             entries: [
               {
                 pantryItemId: 'pi-1',

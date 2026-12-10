@@ -88,7 +88,6 @@ export const createBrandListWrite = defineRowWrite(CreateBrandListDocument, {
   rows: putsRow(BRAND_LIST_TABLE),
 });
 export const updateBrandListWrite = defineRowWrite(UpdateBrandListDocument, {
-  keyed: true,
   rows: entityFieldsMutator([BRAND_LIST_TABLE]),
 });
 export const deleteBrandListWrite = defineRowWrite(DeleteBrandListDocument, {

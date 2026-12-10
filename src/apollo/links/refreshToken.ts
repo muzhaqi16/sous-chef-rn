@@ -9,6 +9,7 @@ import {
   isSupersededRefreshCode,
 } from '#apollo/utils/authErrorCodes';
 import { SessionError } from '#apollo/utils/sessionError';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   ErrorCode,
   ErrorDisposition,
@@ -278,7 +279,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
       // an unusable access token.
       throw new RefreshRejectedError(payload.code, payload.message);
     }
-    const session = payload?.session;
+    const session = appliedPayload(response.data)?.session;
     if (!session?.accessToken || !session.refreshToken) {
       // A refresh that returned no tokens cannot continue the session. Coded
       // so a queued write parks rather than being destroyed by a malformed

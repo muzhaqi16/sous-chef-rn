@@ -12,6 +12,7 @@ import {
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
@@ -28,7 +29,12 @@ import {
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
-const TABLES = [...LIST_ROW_TABLES, ...PANTRY_ROW_TABLES];
+// The stacks a check-in makes read their units from the reference data.
+const TABLES = [
+  ...LIST_ROW_TABLES,
+  ...PANTRY_ROW_TABLES,
+  ...referenceRowTables(),
+];
 let opened = 0;
 let name = '';
 let store: RowStore;

@@ -44,15 +44,20 @@ import {
   type ForkRecipeInputs,
 } from './localWrites';
 import { useRecipeRows } from './recipeData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 type ProposedLine = NonNullable<
   NonNullable<RecipeFields['pendingRevision']>['proposed']
 >['ingredients'][number];
 
-const lineOf = (line: RecipeIngredientFields | ProposedLine): EditableLine => ({
+const lineOf = (
+  line: RecipeIngredientFields | ProposedLine,
+  units: UnitIndex,
+): EditableLine => ({
   name: line.name,
   quantity: line.quantity,
-  unit: line.unit,
+  unit: heldEntry(units, line.unit),
   item: line.item ? { id: line.item.id } : null,
   // A proposed revision's lines carry no line as written.
   originalText: 'originalText' in line ? line.originalText : null,
@@ -71,6 +76,7 @@ function editableOf(
   recipe: RecipeFields,
   lines: readonly RecipeIngredientFields[],
   linesUnread: boolean,
+  units: UnitIndex,
 ): EditableRecipe {
   const proposed = recipe.pendingRevision?.proposed;
   const content = proposed ?? recipe;
@@ -90,7 +96,9 @@ function editableOf(
     diets: content.diets,
     healthGoals: content.healthGoals,
     intolerances: content.intolerances,
-    lines: (proposed ? proposed.ingredients : lines).map(lineOf),
+    lines: (proposed ? proposed.ingredients : lines).map(line =>
+      lineOf(line, units),
+    ),
     steps: content.instructions.map(step => step.text),
     notes: content.notes,
     tips: content.tips,
@@ -108,9 +116,10 @@ function editableOf(
  */
 export function useEditableRecipe(recipeId: string | undefined) {
   const rows = useRecipeRows(recipeId);
+  const units = useUnitIndex();
   const { recipe } = rows;
   const editable: EditableRecipe | null | undefined = recipe
-    ? editableOf(recipe, rows.lines, rows.linesUnread)
+    ? editableOf(recipe, rows.lines, rows.linesUnread, units)
     : recipe;
   return {
     editable,

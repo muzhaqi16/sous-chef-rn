@@ -1,11 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
-import {
-  EdgeServer,
-  renderHookOnDevice,
-} from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   useFormatCurrency,
   usePreferredCurrency,
@@ -33,7 +29,7 @@ afterEach(() => {
   useStore.setState({
     user: null,
     preferredCurrency: DEFAULT_CURRENCY,
-    currencyDecimals: {},
+    isOnline: true,
   });
 });
 
@@ -66,17 +62,36 @@ describe('useAccountCurrencySync', () => {
     expect(persisted()).toBe('EUR');
   });
 
-  it('shows money at the precision the server states', async () => {
-    const server = new EdgeServer().answers(GetCurrenciesDocument, {
-      currencies: [{ id: 'idr', code: 'IDR', decimalPlaces: 2 }],
-    });
+  it('shows money at the precision the server states', () => {
     const { result } = renderHookOnDevice(useSyncedCurrency, {
-      seed: [holding('IDR')],
-      link: server.link,
+      seed: [
+        holding('IDR'),
+        theReference({
+          currencies: [{ id: 'idr', code: 'IDR', decimalPlaces: 2 }],
+        }),
+      ],
     });
 
-    await drainTimers();
     expect(result.current.money(15000, 'IDR')).toContain('15,000.00');
+  });
+
+  it('shows a cost in a retired currency offline, at its own precision', () => {
+    useStore.setState({ isOnline: false });
+    const { result } = renderHookOnDevice(useSyncedCurrency, {
+      seed: [
+        holding('EUR'),
+        theReference({
+          currencies: [
+            { id: 'eur', code: 'EUR', decimalPlaces: 2, isActive: true },
+            { id: 'ltl', code: 'LTL', decimalPlaces: 0, isActive: false },
+          ],
+        }),
+      ],
+    });
+
+    const shown = result.current.money(15000, 'LTL');
+    expect(shown).toContain('15,000');
+    expect(shown).not.toContain('15,000.00');
   });
 
   // The region default may still apply to it; nothing here states a currency.

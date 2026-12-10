@@ -14,6 +14,8 @@ import {
   shoppingListRows,
 } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
+import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
+import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
 
 interface KeptNode {
   version: number;
@@ -25,9 +27,13 @@ interface TabRead {
   listId: string | null;
   lines: ListedLine[];
   kept: ReadonlyMap<string, KeptNode>;
+  /** The units its nodes were read against. */
+  units?: UnitIndex;
 }
 
 const NO_TAB: TabRead = { listId: null, lines: [], kept: new Map() };
+
+const LINE_TABLES = [SHOPPING_LIST_ITEM_TABLE.name, UNIT_TABLE.name];
 
 const inTab = (listId: string, bought: boolean) =>
   and(
@@ -44,7 +50,12 @@ const versionOf = (store: RowStore, id: string) =>
   store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id);
 
 /** Every line of the tab, read whole in one pass over its index. */
-const readEveryLine = (store: RowStore, listId: string, bought: boolean) => {
+const readEveryLine = (
+  store: RowStore,
+  listId: string,
+  bought: boolean,
+  units: UnitIndex,
+) => {
   const kept = new Map<string, KeptNode>();
   const lines = rowDb(store)
     .select()
@@ -53,7 +64,7 @@ const readEveryLine = (store: RowStore, listId: string, bought: boolean) => {
     .orderBy(...IN_ORDER)
     .all()
     .map(line => {
-      const node = toListedLine(line);
+      const node = toListedLine(line, units);
       kept.set(line.id, { version: versionOf(store, line.id), node });
       return node;
     });
@@ -66,6 +77,7 @@ const readChangedLines = (
   listId: string,
   bought: boolean,
   held: ReadonlyMap<string, KeptNode>,
+  units: UnitIndex,
 ) => {
   const db = rowDb(store);
   const order = db
@@ -79,7 +91,7 @@ const readChangedLines = (
     .filter(({ id, version }) => held.get(id)?.version !== version)
     .map(({ id }) => id);
   if (changed.length === order.length) {
-    return readEveryLine(store, listId, bought);
+    return readEveryLine(store, listId, bought, units);
   }
   const read = new Map(
     (changed.length === 0
@@ -89,7 +101,7 @@ const readChangedLines = (
           .from(shoppingListItemRows)
           .where(inArray(shoppingListItemRows.id, changed))
           .all()
-    ).map(line => [line.id, toListedLine(line)]),
+    ).map(line => [line.id, toListedLine(line, units)]),
   );
   const kept = new Map<string, KeptNode>();
   const lines: ListedLine[] = [];
@@ -111,16 +123,18 @@ const readTab = (
   bought: boolean,
   previous: TabRead | undefined,
 ): TabRead => {
-  const held = previous?.listId === listId ? previous.kept : undefined;
+  const units = unitIndexIn(store);
+  const same = previous?.listId === listId && previous.units === units;
+  const held = same ? previous.kept : undefined;
   const { lines, kept } =
     held && held.size > 0
-      ? readChangedLines(store, listId, bought, held)
-      : readEveryLine(store, listId, bought);
+      ? readChangedLines(store, listId, bought, held, units)
+      : readEveryLine(store, listId, bought, units);
   const unchanged =
-    previous?.listId === listId &&
+    same &&
     previous.lines.length === lines.length &&
     previous.lines.every((node, index) => node === lines[index]);
-  return unchanged ? previous : { listId, lines, kept };
+  return unchanged ? previous : { listId, lines, kept, units };
 };
 
 const holds = (store: RowStore, listId: string) =>
@@ -158,7 +172,7 @@ export function useRowListLines(listId: string | null) {
   const offline = useIsApiUnavailable();
   const toBuy = useTableRead(
     store,
-    SHOPPING_LIST_ITEM_TABLE.name,
+    LINE_TABLES,
     `lines:${listId ?? ''}:0`,
     (open, previous) =>
       listId ? readTab(open, listId, false, previous) : NO_TAB,
@@ -166,7 +180,7 @@ export function useRowListLines(listId: string | null) {
   ).lines;
   const bought = useTableRead(
     store,
-    SHOPPING_LIST_ITEM_TABLE.name,
+    LINE_TABLES,
     `lines:${listId ?? ''}:1`,
     (open, previous) =>
       listId ? readTab(open, listId, true, previous) : NO_TAB,

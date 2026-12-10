@@ -2,7 +2,11 @@ import { useEffect } from 'react';
 import { useSubscription } from '@apollo/client/react';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { SettledWorkType, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { FEED_KINDS } from '#apollo/feed/feedRegistry';
+import {
+  SettledWorkType,
+  type SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
 import {
   announceWorkSettled,
   type SettledWork,
@@ -21,15 +25,7 @@ const settledWorkOf = (work: {
   id: string;
 }): SettledWork => ({ kind: WORK_KINDS[work.type], id: work.id });
 
-const FEED_KINDS: SyncScopeKind[] = [
-  SyncScopeKind.ShoppingList,
-  SyncScopeKind.Pantry,
-  SyncScopeKind.Home,
-  SyncScopeKind.MealPlan,
-  SyncScopeKind.MealTemplate,
-  SyncScopeKind.User,
-  SyncScopeKind.Recipe,
-];
+const KINDS: SyncScopeKind[] = [...FEED_KINDS];
 
 /**
  * Runs the change feed for the signed-in person. A poke holds no row and a lost
@@ -38,12 +34,12 @@ const FEED_KINDS: SyncScopeKind[] = [
  */
 export function useChangeFeed(userId: string): void {
   useEffect(() => {
-    feedEngine.start(FEED_KINDS);
+    feedEngine.start(KINDS);
     return () => feedEngine.stop();
   }, [userId]);
 
   const pokes = useSubscription(FeedPokesDocument, {
-    variables: { kinds: FEED_KINDS },
+    variables: { kinds: KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
       if (!data.data) return;

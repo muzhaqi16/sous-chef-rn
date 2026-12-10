@@ -4,6 +4,7 @@ import type { OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -375,7 +376,7 @@ describe('StorePickerScreen', () => {
                   id: 's-aldi-w',
                   name: 'ALDI Wilkinsburg',
                   address: '401 Penn Ave',
-                  chain: { id: 'chain-aldi', name: 'ALDI' },
+                  chain: { id: 'chain-aldi' },
                 },
               },
             ],
@@ -383,6 +384,9 @@ describe('StorePickerScreen', () => {
         }),
         new Map(),
       ),
+      {
+        seed: [theReference({ chains: [{ id: 'chain-aldi', name: 'ALDI' }] })],
+      },
     );
 
     await searchFor(server, 'aldi');

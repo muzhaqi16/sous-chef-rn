@@ -18,7 +18,6 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
           category {
             version
             id
-            name
           }
         }
       }
@@ -42,7 +41,6 @@ query CommonlyAvoidedFoods($first: Int!) {
           category {
             version
             id
-            name
           }
         }
       }

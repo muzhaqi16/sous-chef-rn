@@ -61,8 +61,9 @@ another and one home a third; a meal plan, a meal template and the person's acco
 settings, dietary profile, brand lists, notifications) are scopes too. Recipes and stores read through
 the persisted cache and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
 `docs/api/offline-sync.md` in `sous-chef-api`. `FeedEngine` (`src/apollo/feed/feedEngine.ts`) runs one
-pass at a time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the
-kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnamed kind is lists alone.
+pass at a time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for
+every kind a feed adapter registers (`FEED_KINDS`, `feedRegistry.ts`), `REFERENCE` included, since the
+server lists and pokes only a kind it is asked for.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
@@ -97,10 +98,11 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
 - **Not held reads as not held, never as none.** A kind is held once its reach is read and each scope
   in it read in full (`holdsKind`, `src/replica/localReplica.ts`). Offline, a screen whose data the
   device does not hold says so (`HeldDataGate`).
-- **`X-Operation-Id` is `pendingWrite.id`**, stable across replays. A pull's `applied` settles a waiting
-  write only when its write sets `settlesFromFeed` and it names that one row, dropping the pending
-  write, as the page has placed the row; writes behind it move to the version it reached. Any other
-  write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
+- **`Idempotency-Key` is `pendingWrite.id`**, quoted (an RFC 9651 String), stable across replays. A
+  pull's `applied` settles a waiting write only when its write sets `settlesFromFeed` and it names
+  that one row, dropping the pending write, as the page has placed the row; writes behind it move to
+  the version it reached. Any other write replays and converges, so a miss costs a send. `applied`
+  speaks for a row, not a write.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
   hold yet (recipes, stores) is read again on a resync. A poke naming finished work
   (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
@@ -172,7 +174,7 @@ because a write restored from the queue carries a deserialized document.
 | ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
 |                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
-|                               | `recoverable`, `conflict`, `settlesFromFeed`, `keyed`                                           | How a refusal, a stale write, a feed pull and a resend settle it                      |
+|                               | `recoverable`, `conflict`, `settlesFromFeed`                                                    | How a refusal, a stale write, a feed pull and a resend settle it                      |
 | Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
 |                               | `apply`                                                                                         | When made, over every newer server copy, after a restart: shows the change            |
 |                               | `removes`, `leftOut`                                                                            | Names the rows the write takes away, or its answer leaves out                         |
@@ -452,7 +454,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   operation this build does not declare is dropped on load. The persisted `context` is an **allowlisted subset** (`localFirst`
   only) — the live Apollo operation context carries client internals that don't survive JSON
   serialization (functions silently drop; a circular value would make the MMKV write throw and lose the
-  enqueue). Cumulative-op idempotency rides on `input.idempotencyKey` inside the persisted variables, not
+  enqueue). Idempotency rides on the stored pending write's id, sent as `Idempotency-Key`, not
   on the context. The store also exposes `subscribe()` + `getPendingCount()` (`useSyncExternalStore`-compatible)
   so UI — the offline banner's pending-changes count — reads live queue state without polling.
 - **`queueManager`** replays **in insertion order, holding back only dependents** — the queue is
@@ -468,8 +470,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
 - **The server's `disposition` decides.** Every refusal states one (a union error's field, a batch
   row's `failure.disposition`, `extensions.disposition` on a top-level error), so a code newer than
   the build still settles; `classifyError` reads a code only where the client has a recovery of its
-  own. `RETRY` defers, honouring `retryAfter`. `APPLIED` is done: the write goes and the entry
-  dequeues. `FAIL` goes to the changes not saved, and takes precedence over a 5xx status. `RESOLVE`
+  own. `RETRY`, or no answer, defers and resends under the same `Idempotency-Key`, honouring
+  `retryAfter` (`OPERATION_IN_PROGRESS`: an earlier send under the key still runs). `FAIL` goes to
+  the changes not saved, and takes precedence over a 5xx status; `OPERATION_ID_REUSED` (a key sent
+  with other input) and `ALREADY_EXISTS` (a minted id another row holds) are the app's own faults,
+  reported as errors. `RESOLVE`
   depends on the channel. A union member goes to the changes not saved, which is the choice it waits
   for; a version conflict settles from the row first. At top level the auth family refreshes,
   `CLIENT_UPGRADE_REQUIRED` pauses the pass, and anything else defers for that entry and is counted
@@ -528,22 +533,18 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   throwing; without classification a rejected replay would be marked SUCCESS and its commit would
   keep a change the server refused. A rejected payload routes through the permanent-failure pipeline
   (drop + toast + dequeue, via `ReplayRejectedError` → the registered failure handler). A write
-  that already committed answers its success payload with `converged: true` and the row as it stands,
-  so it is treated as applied. A refusal stating `APPLIED` is **converged** too (`IDEMPOTENT_REPLAY`
-  today): this exact op committed once, but its row is gone or the caller can no longer read it, so
-  there is no row to commit: the write goes, the entry dequeues as success, and the resync after
-  the drain shows what the server holds. Matched on the **disposition**, never the message; a generic
-  `ConflictError` is a real version/uniqueness conflict → rejected.
-  A batch settles row by row from `failure.disposition`. A row answering `RETRY` defers the entry
-  whole (`BatchRowDeferredError`): each row converges on its id, so the re-send is safe, while
-  dropping that row would discard a write the server never refused. A row answering `APPLIED` has
-  landed. Any other row is refused (`BatchRowRefusedError`), after the rows that landed are confirmed:
-  the entry goes to the changes not saved whole, and a retry resends it all, as the landed rows
-  converge. A retry never trims the input under its key: a batch keyed at the top would then send other
-  input under a spent key, which the API counts and will refuse. A batch whose key answers a resend with
-  what the first send did (`RecordPantryStockCheck`) could never land a refused row that way, so its
-  operation lists a narrower (`FEATURE_REFUSED_ROWS`): the refused rows become a write of their own
-  under a new key, named by those rows, and a row that landed is never counted again.
+  that already committed answers its success payload with `converged: true` and the rows as they
+  stand, so it is treated as applied; every local write selects `converged`
+  (`keyedWritesConverge.test.ts`). A resend whose first answer cannot be restated answers
+  `AlreadyApplied` (`RESULT_UNAVAILABLE`: its row is gone; `SECRET_SHOWN_ONCE`): **converged** — the
+  write goes, the entry dequeues as success, and the resync after the drain shows what the server
+  holds. Matched on the typename; a `ConflictError` is a real conflict → rejected.
+  A batch settles row by row from `failure.disposition`, its results matched by position. The rows
+  that landed are confirmed first. A resend under the key answers what the first send did, so a
+  failed row can never land under it: the operation's narrower (`FEATURE_REFUSED_ROWS`) makes the
+  failed rows a write of their own under a new key, and a row that landed is never counted again.
+  Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
+  other refused row sends it to the changes not saved (`BatchRowRefusedError`).
 - **A replay refused because its row is gone can settle silently.** An operation listed in
   `GONE_REPLAYS` (`replayRegistry.ts`: notification mark-read and delete, meal-plan item delete) treats a replayed
   `NotFoundError` as settled: its reconciler removes the row locally and the entry dequeues with no
@@ -571,7 +572,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   leaves an entry this run is still sending, by an in-memory set, and writes on its row wait behind it.
   Killed mid-send, the entry is still `PROCESSING` at the next launch: `restore` shows it on its rows, and the
   first drain returns it to `PENDING` and replays it. A create resolves to the same row, and a delta or
-  a `keyed` update converges on its key. A write that cannot be stored,
+  an update converges on its key. A write that cannot be stored,
   with storage or the queue full, goes anyway, and `offline_queue_journal_failed_total` counts it.
 - **Onboarding's setup waits for the account to be read.** Offline with nothing held, it cannot tell a
   new account from one that holds a home or an invitation, and a local-first create cannot be merged
@@ -600,12 +601,12 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
 A queued write replays as the canonical mutation it was queued as — the API's contract (sous-chef-api
 `docs/api/offline-sync.md` § Replaying through the canonical mutations) makes each one safe to send again:
 
-| Queued write                                                            | Why a re-send is safe                                                                                         |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Create with a client-minted id (`CreatePantryItem`, the batch adds, …)  | the id is the row's PK: a re-send converges and returns the row, or answers `IDEMPOTENT_REPLAY` if it is gone |
-| Update (`UpdatePantryItem`, `UpdateShoppingListItem`, quantity, toggle) | `keyed`: a re-send converges on its key; a new key at a stale version is `VERSION_CONFLICT` (§ 5)             |
-| Delete (`DeletePantryItem`, `RemoveItemFromShoppingList`)               | converges: `converged: true`, the entity `null`                                                               |
-| Cumulative change (the pantry deltas)                                   | at-most-once by `input.idempotencyKey`: a re-send converges and returns the row                               |
+| Queued write                                                            | Why a re-send is safe                                                                                      |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Create with a client-minted id (`CreatePantryItem`, the batch adds, …)  | the id is the row's PK: a re-send converges and returns the row, or answers `AlreadyApplied` if it is gone |
+| Update (`UpdatePantryItem`, `UpdateShoppingListItem`, quantity, toggle) | by key: a re-send converges on its key; a new key at a stale version is `VERSION_CONFLICT` (§ 5)           |
+| Delete (`DeletePantryItem`, `RemoveItemFromShoppingList`)               | converges: `converged: true`, the entity `null`                                                            |
+| Cumulative change (the pantry deltas)                                   | at-most-once by its key: a re-send converges and returns the row                                           |
 
 What a replay restates is only what the device knows better by then. `prepareReplay`
 (`src/apollo/offlineQueue/prepareReplay.ts`) looks the operation up in `REPLAY_PREPARATIONS`
@@ -648,15 +649,19 @@ the reference data offline reads use:
 **Nothing is warmed ahead.** The replica's scopes, the recipes a held plan or template names
 included, are filled by the feed; what stays online is read when a screen opens it.
 
-Offline reads also rely on persisted Zustand state: the root store's reference caches
-(`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedItemSuggestions` and their fetch
-stamps), the catalog freshness stamps
+Persisted Zustand state holds no server data, only the device's own history and choices that
+offline reads lean on: the items search answers carried (`sous-chef-seen-items`, ids only; an
+item picker reads their details from Apollo's copy of those answers, after the items the held rows
+name), the catalog freshness stamps
 (`sous-chef-catalog-fetch-times`), the catalog recipes opened here
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
-survives a restart) and recipe captures (`sous-chef-recipe-captures`).
+survives a restart) and recipe captures (`sous-chef-recipe-captures`). The root store restores only
+the keys it still persists, so a key it drops leaves state at the next launch.
 
 **Local replica.** Shopping lists, pantries and homes, with storage locations, meal plans and
-templates, and the account with its notifications, are held as rows in one
+templates, the account with its notifications, and the reference data every account shares
+(`REFERENCE`: the `offline_limits` root, `unit`, `currency`, `category` and `store_chain`, read
+before every other scope) are held as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
 feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-decision.md) moves every
 offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with
@@ -687,8 +692,8 @@ through the client's own.
 
 - **By PK.** The cuid is `input.id` on create and on its replay; the server keys the row by it, so
   online success and queued replay converge on one row.
-- **By key.** A write that sets `keyed` gets its `input.idempotencyKey` in `begin`, once, so it
-  travels with the write through the queue. A resend under a spent key writes nothing and answers the
+- **By key.** Every local-first write's key is its id, minted once in `begin`, so it travels with
+  the write through the queue. A resend under a spent key writes nothing and answers the
   row as it stands with `converged: true`, whatever version it names. So `rebasePending` moves the
   writes behind it only past this write's own step, and `updateRow.commit` files a tick by the answer.
   A conflict rolls the claim back, so a merge resends under the same key. An entry an older build
@@ -816,55 +821,46 @@ Who reads what:
 
 ## 10. Scope
 
-**What is local-first is decided in code, not here.** A write is local-first when its `useMutation`
-sets `localFirst` (or a helper passes it per call); `sous-chef/queueable-write-is-local-first` holds
-every queueable write to it, and `queueLink` queues only those and the registered replays (§5).
-Everything else is online-only and fails fast offline. On 2026-10-30, 92 of the 147 authored mutations
-were queueable. Areas, with what is worth knowing beyond the pattern:
+**What works offline is declared beside each write, never listed here** (the rule:
+`docs/data-tiers-decision.md` § What works offline). Every mutation is one of two kinds:
 
-- **Shopping:** every add surface goes through `useAddShoppingRows` (§4); remove, toggle and record
-  purchased, update, quantity, aisle, clear, complete/reactivate, budget, reminder, template,
-  recurring, copy, set default, move to pantry (single; the batch move writes nothing before it
-  lands).
-- **Shopping list create** (`useCreateShoppingList`) writes the list's row, so a list created offline
-  takes items at once (the drain holds them behind its create). Known limits: `isDefault: true` doesn't
-  clear the flag on other held lists until the feed brings the server's change, and the list-settings
-  screen for a fresh offline list still needs the network for collaborator/share fields.
-- **Suggestions:** dismiss and undo (`useSuggestionDismissal`). The dismissal's row hides the
-  suggestion; a refusal drops it and Undo's own write puts back exactly that
-  entry, never a refetch. Undo is sent only after the dismissal settles, so a queued pair replays in order.
-- **Pantry:** item create (every add surface through `usePantryIntake`), update, quantity, the
-  granular deltas, delete, restock and usage; pantry create, update and delete. A pantry created
-  offline writes its row, so it takes stacks at once.
+- **A local write**: `defineRowWrite` in its feature's `offline/localWrites.ts` (the account's in
+  `sharedWrites.ts`), listed in that feature's `*_ROW_WRITES`. It shows on the device's rows at once
+  and the queue replays it (§2, §5).
+- **An online write**: `defineOnlineWrite(Document, { needs })` in its feature's
+  `offline/onlineWrites.ts` (the kernel's in `sharedOnlineWrites.ts`), listed in `*_ONLINE_WRITES`.
+  Sent while the API is unavailable, `queueLink` refuses it at once with what it needs, and never
+  queues it.
+
+`everyWriteDeclaresItsOfflineClass.test.ts` fails on a mutation declared neither way, or both. The
+API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`) say what a client may queue: a client
+may be stricter, never looser, and the gate checks against them once codegen reads
+`@muzhaqi16/api-schema`. Reads are not declared: a held scope is read from its rows, and an online
+read made offline is `useDataState`'s `offline`.
+
+Worth knowing beyond the pattern:
+
+- **Shopping list create** writes the list's row, so a list created offline takes items at once (the
+  drain holds them behind its create). Known limits: `isDefault: true` doesn't clear the flag on
+  other held lists until the feed brings the server's change, and the list-settings screen for a
+  fresh offline list still needs the network for collaborator/share fields.
+- **Suggestions:** the dismissal's row hides the suggestion; a refusal drops it and Undo's own write
+  puts back exactly that entry, never a refetch. Undo is sent only after the dismissal settles, so a
+  queued pair replays in order.
 - **Pantry granular deltas** (`AdjustPantryItemQuantity`, `RestockPantryItem`, `CreatePantryItemUsage`,
   `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredToWaste`) are relative, so entity-id
-  idempotency can't dedupe them: each carries a client-minted `input.idempotencyKey` the server records
+  idempotency can't dedupe them: the server records each write's `Idempotency-Key`
   in the delta's transaction, and a replay answers the row with `converged: true`.
-- **Catalog:** storage locations (create, update, delete, default), stores, usual stores. An owner's
-  usual-store writes replay in the order they were made (`orderedBy` names the owner's list), and an
-  answer's list of fewer than 20 replaces that owner's held rows (`leftOut`).
-- **Home:** create (`createHomeRows`: the home and a placeholder owner membership as rows, until the
-  server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
-  transfer, invites and membership are online-only.
-- **Meal plans:** plan and item create, update, toggle completed, delete, duplicate; meal templates and
-  their items. An item create that collides on (mealPlanId, date, mealType, recipeId) returns the
+- **A move to the pantry** mints its stack's id as a hint, honoured only where the move creates a
+  stack: a pantry already stocking the item is restocked, and the answer names that stack, which the
+  writes queued on the minted one move to. The batch move hints every line it moves, so a resend
+  whose first answer was lost is answered again.
+- **Home create** writes the home and a placeholder owner membership as rows, until the server's
+  answer lands (`createHomeRows`).
+- **Usual stores:** an owner's writes replay in the order they were made (`orderedBy` names the
+  owner's list), and an answer's list of fewer than 20 replaces that owner's held rows (`leftOut`).
+- **Meal plans:** an item create that collides on (mealPlanId, date, mealType, recipeId) returns the
   existing row.
-- **Recipes:** create, fork, publish, delete, favorites (add, remove, saved metadata, folders),
-  `MarkRecipeAsCooked`, ingredient matching, add-to-list from a recipe (through
-  `useAddShoppingRows`, rows written locally). `UpdateRecipe` from the form is queued but writes nothing local: the detail
-  catches up when the replay lands.
-- **Receipts:** check-in (`useReceiptCheckIn`), which stamps list lines, moves and intakes locally.
-- **Settings, profile, notifications:** field edits declared with `entityFieldsMutator`
-  (§2), profile, dietary profile and sharing, brand lists, language, onboarding completion, notification
-  read/delete, the device time zone.
-
-**Online-only:** auth, sessions and device credentials; account deletion; home and shopping-list
-membership (invites, join codes and share codes, collaborators, roles, transfer, leave, delete home);
-image uploads and item photos; catalog edits (`CreateItem`, item edit suggestions, `CreateItemReport`,
-primary image); server-computed captures (`CreateReceiptParse`, `CreateRecipeCapture`); recipe reviews;
-user reports; `OpenCatalogRecipe`; relinking a pantry row to another item or unit
-(`ChangePantryItemItem`, `ChangePantryItemUnit`). Barcode lookup, smart search and recipe discovery are
-reads: they degrade to the cache.
 
 Replay is insertion-ordered and dependency-aware, so dependents queued behind a parent-entity create
 (items in a new list, meals in a new plan, meals referencing a new recipe, items in a new pantry)
@@ -882,7 +878,7 @@ replay only after their parent has landed — the drain reads the parent referen
   only the lines its first send missed that carry their own id or key.
 - **NOT id-capable by design:** `createNotification` (system/cross-user generated).
 - **Every canonical mutation is safe to re-send** (§ 5): creates by id, updates by version, deletes
-  converge, deltas by `idempotencyKey`. A create that lands on a held row reports `outcome: MERGED`
+  converge, deltas by their key. A create that lands on a held row reports `outcome: MERGED`
   and returns the surviving row; later writes naming the minted id are refused.
 - **What the server does not give the client** (sous-chef-api, read 2026-10-30): no signal of which of
   this device's writes an answer includes; no version on a list or pantry that moves when its rows are

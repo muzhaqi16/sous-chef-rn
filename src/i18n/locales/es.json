@@ -22,6 +22,7 @@
       "insufficientQuantity": "Es más de lo que queda de este artículo en la despensa",
       "rateLimitExceeded": "Demasiadas solicitudes. Inténtalo de nuevo más tarde",
       "reconnecting": "Reconectando... Puede que veas datos guardados.",
+      "needsConnection": "Para esto hace falta conexión. Inténtalo de nuevo cuando vuelvas a tenerla.",
       "resourceConflict": "Hay un conflicto con esta operación",
       "resourceNotFound": "No se ha encontrado el elemento solicitado",
       "serviceUnavailable": "Estamos teniendo problemas. Inténtalo de nuevo en breve.",

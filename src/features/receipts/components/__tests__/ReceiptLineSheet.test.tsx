@@ -6,6 +6,7 @@ import type { UnitType } from '#domain/measure';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
 import { aReceipt, pickedPurchase } from '#/test-utils/builders/receipt';
 import {
@@ -189,6 +190,7 @@ const openSheet = (props: Partial<SheetProps> & Pick<SheetProps, 'line'>) => {
       anAccount({ id: ME }),
       aHome({ id: 'home-1', pantries: ['pantry-1'] }),
       aReceipt({ purchasedOn: '2026-11-15' }),
+      theReference({ units: HELD_UNITS }),
     ],
     link: server.link,
   });
@@ -239,17 +241,11 @@ beforeEach(() => {
   server = new EdgeServer()
     .answers(EarlierPurchasesOfItemDocument, earlierPurchases())
     .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
-  useStore.setState({
-    cachedUnits: HELD_UNITS,
-    lastUnitsFetchedAt: Date.now(),
-  });
 });
 
 afterEach(() => {
   jest.useRealTimers();
   useStore.setState({
-    cachedUnits: [],
-    lastUnitsFetchedAt: null,
     isOnline: true,
     apiReachable: null,
   });

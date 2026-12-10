@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { scopesReadOf, holdsKind, REACH_TABLE } from '#replica/localReplica';
@@ -32,6 +32,18 @@ const NO_LINES: RecipeIngredientRow[] = [];
 export const readRecipe = (store: RowStore, id: string): RecipeRow | null =>
   rowDb(store).select().from(recipeRows).where(eq(recipeRows.id, id)).get() ??
   null;
+
+/** Every held recipe line that names a catalog item, the recipe's order kept. */
+export const readItemLines = (store: RowStore): RecipeIngredientRow[] =>
+  rowDb(store)
+    .select()
+    .from(recipeIngredientRows)
+    .where(isNotNull(recipeIngredientRows.item))
+    .orderBy(
+      asc(recipeIngredientRows.recipeId),
+      asc(recipeIngredientRows.sortOrder),
+    )
+    .all();
 
 export const readRecipeLines = (
   store: RowStore,

@@ -3,10 +3,8 @@ import {
   type FormatCurrency,
   type Money,
 } from '#domain/money';
-import {
-  useCurrencyDecimalPlaces,
-  useStoredCurrency,
-} from '#store/useAppStore';
+import { useCurrencies } from '#entities/currency/currencyData';
+import { useStoredCurrency } from '#store/useAppStore';
 import { formatCurrency } from '#utils/formatters/number';
 import { DEFAULT_CURRENCY } from '#domain/currency';
 
@@ -25,8 +23,11 @@ export function useFormatCurrency(): FormatCurrency {
 export type DecimalsOf = (code: string) => number | undefined;
 
 export function useCurrencyDecimals(): DecimalsOf {
-  const decimals = useCurrencyDecimalPlaces();
-  return code => decimals[code];
+  const currencies = useCurrencies();
+  const decimals = new Map(
+    currencies?.map(({ code, decimalPlaces }) => [code, decimalPlaces]),
+  );
+  return code => decimals.get(code);
 }
 
 /** The account's currency, mirrored from `UserSettings.preferredCurrency`. */

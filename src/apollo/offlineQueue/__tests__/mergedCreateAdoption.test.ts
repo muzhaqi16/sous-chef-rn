@@ -115,7 +115,6 @@ const queueAdjustAtV5 = () =>
           id: 'row-1',
           newQuantity: 3,
           reason: 'recount',
-          idempotencyKey: 'key-1',
           version: 5,
         },
       },
@@ -267,7 +266,7 @@ describe('writes queued behind a replay', () => {
         id: 'restock',
         ...queuedMutationFor(RestockPantryItemDocument),
         variables: {
-          input: { id: 'row-1', quantity: 2, idempotencyKey: 'restock-1' },
+          input: { id: 'row-1', quantity: 2 },
         },
         createdAt: NOW,
       }),
@@ -816,7 +815,7 @@ describe('a delta queued against a stack merged since', () => {
     queue(
       'restock',
       RestockPantryItemDocument,
-      { id: 'merged-1', quantity: 2, idempotencyKey: 'restock-1' },
+      { id: 'merged-1', quantity: 2 },
       1,
     );
     mockClient.mutate.mockResolvedValueOnce(useOnMerged).mockResolvedValueOnce({

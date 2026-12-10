@@ -1,7 +1,15 @@
-import { act } from '@testing-library/react-native';
+import { Fragment, createElement, useEffect } from 'react';
+import { View } from 'react-native';
+import { Text } from '#components/atoms/Text';
+import { act, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderHookOnDevice,
+  renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { SuggestedUnit } from '#domain/items/itemSuggestion';
 import {
@@ -9,6 +17,7 @@ import {
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import { useStore } from '#store';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
 
 const LITRE: SuggestedUnit = {
@@ -80,10 +89,48 @@ const api = () =>
       searchItemsSemantic: [CHICKEN_BREAST],
     }));
 
-const renderPicker = (server: EdgeServer) =>
+/** Milk stocked in the pantry, by the piece. */
+const MILK_STOCKED = [
+  anAccount({ id: 'user-1' }),
+  aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+  aPantry({
+    id: 'pantry-1',
+    homeId: 'home-1',
+    items: [
+      aPantryItem({
+        id: 'stack-milk',
+        item: { id: 'milk' },
+        name: 'Milk',
+        unit: { symbol: 'pc' },
+      }),
+    ],
+  }),
+];
+
+const renderPicker = (server: EdgeServer, seed: readonly Seed[] = []) =>
   renderHookOnDevice(() => useItemAutocomplete({ debounceMs: 0 }), {
     link: server.link,
+    seed,
   });
+
+/** The link dropped: the API's probe finds it down, and nothing proves it back. */
+/** An item picker on screen with `term` typed in, listing what it offers. */
+function ItemPicker({ term }: { term: string }) {
+  const { displayItems, handleSearchTermChange } = useItemAutocomplete({
+    debounceMs: 0,
+  });
+  useEffect(() => handleSearchTermChange(term), [term, handleSearchTermChange]);
+  return createElement(
+    View,
+    null,
+    displayItems.map(item => createElement(Text, { key: item.id }, item.name)),
+  );
+}
+
+const offline = (server: EdgeServer) => {
+  server.health('down');
+  useStore.setState({ isOnline: false, apiReachable: null });
+};
 
 /** Searches `term`, and waits for autocomplete's `nth` answer. */
 async function search(
@@ -98,11 +145,8 @@ async function search(
 }
 
 afterEach(() => {
-  useStore.setState({
-    isOnline: true,
-    apiReachable: null,
-    cachedItemSuggestions: [],
-  });
+  useStore.setState({ isOnline: true, apiReachable: null });
+  resetSessionScopedStores();
 });
 
 describe('useItemAutocomplete', () => {
@@ -159,18 +203,16 @@ describe('useItemAutocomplete', () => {
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
   ] as const)(
-    'with %s, finds among the items earlier searches listed, and sends nothing',
+    'with %s, finds an item seen only in a search, and sends nothing more',
     async (_cause, isOnline, apiReachable) => {
       const server = api();
-      const earlier = renderPicker(server);
-      await search(earlier, server, 'mi');
-      earlier.unmount();
-
-      useStore.setState({ isOnline, apiReachable });
       const picker = renderPicker(server);
-      // A seen item is found by a search, never offered unasked.
-      act(() => picker.result.current.handleSearchTermChange('m'));
-      expect(picker.result.current.displayItems).toEqual([]);
+      await search(picker, server, 'mi');
+
+      act(() => {
+        server.health('down');
+        useStore.setState({ isOnline, apiReachable });
+      });
       act(() => picker.result.current.handleSearchTermChange('mil'));
 
       expect(picker.result.current.displayItems).toEqual([
@@ -181,4 +223,72 @@ describe('useItemAutocomplete', () => {
       ]);
     },
   );
+
+  it('offline, finds an item a meaning search found, in the unit it was offered in', async () => {
+    const server = api();
+    const picker = renderPicker(server);
+    await search(picker, server, 'chiken');
+    await server.answered(SearchItemsSemanticDocument);
+
+    act(() => offline(server));
+    act(() => picker.result.current.handleSearchTermChange('chi'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({ id: 'chicken', defaultUnit: PIECE }),
+    ]);
+  });
+
+  it('offline, finds what the device holds, in the unit it holds it in', () => {
+    const server = api();
+    offline(server);
+    const picker = renderPicker(server, MILK_STOCKED);
+
+    act(() => picker.result.current.handleSearchTermChange('mil'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({
+        id: 'milk',
+        name: 'Milk',
+        defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
+      }),
+    ]);
+    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([]);
+  });
+
+  it('offline, lists an item both held and seen once, in the unit the device holds', async () => {
+    const server = api();
+    const picker = renderPicker(server, MILK_STOCKED);
+    await search(picker, server, 'mi');
+
+    act(() => offline(server));
+    act(() => picker.result.current.handleSearchTermChange('mil'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({
+        id: 'milk',
+        defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
+      }),
+    ]);
+  });
+
+  it('offers a fresh picker what was seen, until the person signs out', async () => {
+    const server = api();
+    const view = renderOnDevice(createElement(ItemPicker, { term: 'mi' }), {
+      link: server.link,
+    });
+    await server.answered(AutocompleteItemsDocument);
+    expect(screen.getByText('Mince')).toBeOnTheScreen();
+
+    view.rerender(createElement(Fragment));
+    offline(server);
+    view.rerender(createElement(ItemPicker, { term: 'mil' }));
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+
+    // The screens leave with the session; the next person's picker is new.
+    view.rerender(createElement(Fragment));
+    await act(() => useStore.getState().endSession('signed_out'));
+    view.rerender(createElement(ItemPicker, { term: 'mil' }));
+
+    expect(screen.queryByText('Milk')).not.toBeOnTheScreen();
+  });
 });

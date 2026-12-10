@@ -94,7 +94,6 @@ describe('a tick', () => {
 
     expect(sent(server)).toEqual([
       {
-        idempotencyKey: expect.any(String),
         id: 'line-1',
         version: 5,
         purchaseTracking: { isPurchased: true },
@@ -207,7 +206,6 @@ describe('a recorded purchase', () => {
 
     expect(sent(server)).toEqual([
       {
-        idempotencyKey: expect.any(String),
         id: 'line-1',
         version: 3,
         purchaseTracking: {

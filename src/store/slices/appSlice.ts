@@ -1,41 +1,5 @@
 import type { StateCreator } from 'zustand';
 import type { RootState } from '../index';
-import type { Category } from '#domain/category';
-import type { ItemSuggestion } from '#domain/items/itemSuggestion';
-import type { UnitType } from '#domain/measure';
-import { dedupeById } from '#utils/dedupeById';
-import { carriesLabelForms } from '#utils/formatQuantity';
-
-/** A label's form for one, and for every other number. */
-interface LabelForms {
-  one: string;
-  other: string;
-}
-
-/** A common unit as the device keeps it for offline search and resolution. */
-export interface CachedUnit {
-  id: string;
-  name: string;
-  symbol: string;
-  localizedSymbolForms?: LabelForms | null;
-  localizedNameForms?: LabelForms | null;
-  abbreviation?: string;
-  type?: UnitType;
-}
-
-// Reference data cached while online (see useDataPreloading) so the
-// autocomplete hooks can serve suggestions locally when offline.
-export interface CachedBrand {
-  id: string;
-  name: string;
-}
-
-/**
- * Max catalog item suggestions kept in the local-first LRU. The catalog itself
- * is far too large to cache, so we keep only items the user has actually seen
- * (most-recently-seen first), bounded so persisted state stays small.
- */
-const MAX_CACHED_ITEM_SUGGESTIONS = 150;
 
 // Navigation state machine for explicit flow control
 export type NavigationState =
@@ -58,33 +22,11 @@ export interface AppState {
   // needs it and holding it would be the only copy in app memory.
   postLoginCredentials: { email: string } | null;
 
-  cachedUnits: CachedUnit[];
-  lastUnitsFetchedAt: number | null;
-
-  // Reference data warmed while online for offline-first autocomplete.
-  cachedCategories: Category[];
-  lastCategoriesFetchedAt: number | null;
-  cachedBrands: CachedBrand[];
-  lastBrandsFetchedAt: number | null;
-  // Catalog items the user has seen, kept as a bounded LRU (no TTL — it grows
-  // and self-evicts as the user browses).
-  cachedItemSuggestions: ItemSuggestion[];
-
   setHydrated: (flag: boolean) => void;
 
   // Navigation state actions
   setNavigationState: (state: NavigationState) => void;
   setPostLoginCredentials: (credentials: { email: string } | null) => void;
-
-  setCachedUnits: (units: CachedUnit[]) => void;
-  setLastUnitsFetchedAt: (timestamp: number) => void;
-
-  setCachedCategories: (categories: Category[]) => void;
-  setLastCategoriesFetchedAt: (timestamp: number) => void;
-  setCachedBrands: (brands: CachedBrand[]) => void;
-  setLastBrandsFetchedAt: (timestamp: number) => void;
-  /** Merge newly-seen catalog items into the LRU (most-recent first, capped). */
-  addCachedItemSuggestions: (items: ItemSuggestion[]) => void;
 }
 
 export const initialAppState = {
@@ -93,25 +35,7 @@ export const initialAppState = {
   // Navigation state machine
   navigationState: 'loading' as NavigationState,
   postLoginCredentials: null,
-
-  cachedUnits: [],
-  lastUnitsFetchedAt: null,
-
-  cachedCategories: [],
-  lastCategoriesFetchedAt: null,
-  cachedBrands: [],
-  lastBrandsFetchedAt: null,
-  cachedItemSuggestions: [],
 };
-
-/**
- * When the device's common units were fetched; null while any of them lacks
- * its plural forms (cached by an older build), so they are fetched again.
- */
-export const selectUnitsFetchedAt = (state: AppState): number | null =>
-  state.cachedUnits.some(unit => !carriesLabelForms(unit))
-    ? null
-    : state.lastUnitsFetchedAt;
 
 export const createAppSlice: StateCreator<
   RootState,
@@ -130,23 +54,4 @@ export const createAppSlice: StateCreator<
   setPostLoginCredentials: credentials => {
     set({ postLoginCredentials: credentials });
   },
-
-  setCachedUnits: units => set({ cachedUnits: units }),
-  setLastUnitsFetchedAt: timestamp => set({ lastUnitsFetchedAt: timestamp }),
-
-  setCachedCategories: categories => set({ cachedCategories: categories }),
-  setLastCategoriesFetchedAt: timestamp =>
-    set({ lastCategoriesFetchedAt: timestamp }),
-  setCachedBrands: brands => set({ cachedBrands: brands }),
-  setLastBrandsFetchedAt: timestamp => set({ lastBrandsFetchedAt: timestamp }),
-
-  addCachedItemSuggestions: items =>
-    set(state => {
-      // Prepend the newly-seen items, dedupe by id keeping the first (most
-      // recent) occurrence, and cap the list so persisted state stays small.
-      state.cachedItemSuggestions = dedupeById(
-        [...items, ...state.cachedItemSuggestions],
-        MAX_CACHED_ITEM_SUGGESTIONS,
-      );
-    }),
 });

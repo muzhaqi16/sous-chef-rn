@@ -92,7 +92,6 @@ export interface LineEdit extends Omit<LineRequest, 'item' | 'recipeContext'> {
 export interface ShownLabels {
   readonly brand: string;
   readonly store: string;
-  readonly netWeightUnit: string;
 }
 
 /** How one line of a batch add ended. */

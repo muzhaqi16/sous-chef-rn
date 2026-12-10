@@ -20,7 +20,7 @@ import { biometricService } from '#services/biometric/deviceCredential';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { BiometricSetupModal } from '#features/profile/components/BiometricSetupModal';
-import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
+import { theReference } from '#/test-utils/builders/reference';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ProfileScreen } from '../ProfileScreen';
 
@@ -34,27 +34,31 @@ const ME = 'user-1';
 
 const PROFILE: ProfileSeed = { firstName: 'Ana', lastName: 'Lima' };
 
-/** A server that answers the currencies the profile offers. */
-const listingCurrencies = () =>
-  new EdgeServer().answers(GetCurrenciesDocument, {
-    currencies: [
-      { id: 'cur-usd', code: 'USD', name: 'US Dollar', decimalPlaces: 2 },
-      { id: 'cur-eur', code: 'EUR', name: 'Euro', decimalPlaces: 2 },
-    ],
-  });
+/** The currencies the profile offers, as the device holds them. */
+const CURRENCIES = theReference({
+  currencies: [
+    { id: 'cur-usd', code: 'USD', name: 'US Dollar', isActive: true },
+    { id: 'cur-eur', code: 'EUR', name: 'Euro', isActive: true },
+  ],
+});
 
 /** The signed-in person's profile screen, over `server`. */
 async function openProfile({
   profile = PROFILE,
   canAccessDevTools,
-  server = listingCurrencies(),
+  server = new EdgeServer(),
+  holdsCurrencies = true,
 }: {
   profile?: ProfileSeed;
   canAccessDevTools?: boolean;
   server?: EdgeServer;
+  holdsCurrencies?: boolean;
 } = {}) {
   renderOnDevice(<ProfileScreen />, {
-    seed: [anAccount({ profile, canAccessDevTools })],
+    seed: [
+      anAccount({ profile, canAccessDevTools }),
+      ...(holdsCurrencies ? [CURRENCIES] : []),
+    ],
     link: server.link,
   });
   // The device's biometrics answer a few promise turns after mount.
@@ -166,7 +170,7 @@ describe('the profile screen', () => {
 
   it('switches to a language picked at once, and saves it', async () => {
     const server = await openProfile({
-      server: listingCurrencies().holds(UpdateUserPreferencesDocument),
+      server: new EdgeServer().holds(UpdateUserPreferencesDocument),
     });
 
     await call('language', 'onSave', 'es');
@@ -180,10 +184,9 @@ describe('the profile screen', () => {
 
   it('saves a currency picked', async () => {
     const server = await openProfile({
-      server: listingCurrencies().holds(UpdateUserPreferencesDocument),
+      server: new EdgeServer().holds(UpdateUserPreferencesDocument),
     });
 
-    await server.answered(GetCurrenciesDocument);
     await call('currency', 'onSave', 'EUR');
     // It asks first: prices already held keep their own currency.
     await answerAlert(t('labels.confirm'));
@@ -194,15 +197,9 @@ describe('the profile screen', () => {
     ]);
   });
 
-  it('says when the currencies cannot be read', async () => {
-    const server = await openProfile({
-      server: new EdgeServer().fails(
-        GetCurrenciesDocument,
-        new Error('Network request failed'),
-      ),
-    });
-    await server.answered(GetCurrenciesDocument);
-    await act(async () => undefined);
+  it('says the currencies need a connection, offline, before the device holds them', async () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    await openProfile({ holdsCurrencies: false });
 
     expect(row('currency').unavailable).toBeTruthy();
   });
@@ -234,7 +231,7 @@ describe('its banners', () => {
   });
 
   it('point at changes not saved, and open them', async () => {
-    const server = listingCurrencies();
+    const server = new EdgeServer();
     await aRefusedWrite(server, { listId: 'l-1', code: 'VALIDATION_FAILED' });
     await openProfile({ server });
 
@@ -398,7 +395,7 @@ describe('biometric sign-in', () => {
 describe('signing out with changes waiting', () => {
   it('asks first, and signs out only once confirmed', async () => {
     const logout = signOut();
-    const server = listingCurrencies();
+    const server = new EdgeServer();
     await aWaitingWrite(server, { listId: 'l-1' });
     await openProfile({ server });
 

@@ -5,28 +5,30 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { Category, CategoryKind } from '#domain/category';
+import { theReference } from '#/test-utils/builders/reference';
+import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { AutocompleteCategoriesDocument } from '#operations/item/item.generated';
 import { CategoryAutocompleteField } from '../CategoryAutocompleteField';
 
-const DAIRY: Category = {
+const DAIRY = {
   id: 'c1',
   name: 'Dairy',
   type: 'GENERAL',
   icon: null,
-};
-const DAIRY_FREE: Category = {
+} satisfies Category;
+const DAIRY_FREE = {
   id: 'c2',
   name: 'Dairy-free',
   type: 'DIETARY',
   icon: null,
-};
-const PRODUCE: Category = {
+} satisfies Category;
+const PRODUCE = {
   id: 'c3',
   name: 'Produce',
   type: 'GENERAL',
   icon: null,
-};
+} satisfies Category;
 
 const FIELD = 'category-field';
 
@@ -39,7 +41,11 @@ const api = (found: readonly Category[]) =>
     },
   }));
 
-function renderField(server: EdgeServer, categoryType?: CategoryKind) {
+function renderField(
+  server: EdgeServer,
+  categoryType?: CategoryKind,
+  seed: Seed[] = [],
+) {
   const onChangeText = jest.fn();
   const onCategorySelected = jest.fn();
   renderOnDevice(
@@ -51,17 +57,13 @@ function renderField(server: EdgeServer, categoryType?: CategoryKind) {
       categoryType={categoryType}
       testID={FIELD}
     />,
-    { link: server.link },
+    { link: server.link, seed },
   );
   return { onChangeText, onCategorySelected };
 }
 
 afterEach(() => {
-  useStore.setState({
-    isOnline: true,
-    apiReachable: null,
-    cachedCategories: [],
-  });
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('CategoryAutocompleteField', () => {
@@ -94,15 +96,13 @@ describe('CategoryAutocompleteField', () => {
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
   ] as const)(
-    'with %s, offers the cached categories of its kind and sends nothing',
+    'with %s, offers the held categories of its kind and sends nothing',
     (_cause, isOnline, apiReachable) => {
-      useStore.setState({
-        isOnline,
-        apiReachable,
-        cachedCategories: [DAIRY, DAIRY_FREE, PRODUCE],
-      });
+      useStore.setState({ isOnline, apiReachable });
       const server = api([]);
-      renderField(server);
+      renderField(server, undefined, [
+        theReference({ categories: [DAIRY, DAIRY_FREE, PRODUCE] }),
+      ]);
 
       fireEvent.changeText(screen.getByTestId(FIELD), 'dair');
 

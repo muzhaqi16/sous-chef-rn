@@ -44,6 +44,10 @@ import {
   RecipeFeedChangesDocument,
   RecipeFeedSnapshotDocument,
 } from '#features/recipes/offline/recipeFeed.generated';
+import {
+  ReferenceFeedChangesDocument,
+  ReferenceFeedSnapshotDocument,
+} from '#features/catalog/offline/referenceFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 import { aFeedPage, aFeedScopes, aFeedSnapshot } from './builders/feed';
 
@@ -100,6 +104,8 @@ export interface Server {
   accountSnapshot: (input: SyncSnapshotInput) => Answer;
   recipePull: (input: SyncChangesInput) => Answer;
   recipeSnapshot: (input: SyncSnapshotInput) => Answer;
+  referencePull: (input: SyncChangesInput) => Answer;
+  referenceSnapshot: (input: SyncSnapshotInput) => Answer;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -257,6 +263,13 @@ export function clientOver(server: Partial<Server>): ApolloClient {
       mock(
         RecipeFeedSnapshotDocument,
         batched(server.recipeSnapshot ?? (() => wholeList([]))),
+      ),
+      mock(ReferenceFeedChangesDocument, ({ input }) =>
+        (server.referencePull ?? (() => pulled([])))(input),
+      ),
+      mock(
+        ReferenceFeedSnapshotDocument,
+        batched(server.referenceSnapshot ?? (() => wholeList([]))),
       ),
     ]),
   });

@@ -1,4 +1,3 @@
-import { useApolloClient } from '@apollo/client/react';
 import type { UnitType } from '#domain/measure';
 import {
   aPantry,
@@ -6,7 +5,7 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { theReference } from '#/test-utils/builders/reference';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
   findHeldPantryItemDuplicate,
@@ -15,7 +14,6 @@ import {
   readStackUnit,
   useInTrackingUnit,
 } from '../pantryItemData';
-import { InTrackingUnit_EnteredUnitFragmentDoc } from '../stock.generated';
 
 /** A stack of `item`, added on `day` of January. */
 const stack = (
@@ -170,26 +168,24 @@ describe('holdsPantryItem', () => {
 describe('useInTrackingUnit', () => {
   /** Eggs counted by the piece, and the conversion with a dozen known. */
   const eggsByThePiece = () => {
-    const { result } = renderHookOnDevice(
-      () => ({ client: useApolloClient(), convert: useInTrackingUnit() }),
-      {
-        seed: [
-          aPantry({ id: 'p-1', items: [stack('eggs', 'Eggs', 'item-eggs')] }),
-        ],
-      },
-    );
-    seedFragment(result.current.client.cache, {
-      fragment: InTrackingUnit_EnteredUnitFragmentDoc,
-      data: {
-        __typename: 'Unit',
-        id: 'unit-doz',
-        type: 'COUNT',
-        hasStandardCountFactor: true,
-        baseUnitId: 'unit-piece',
-        conversionFactor: 12,
-      },
+    const { result } = renderHookOnDevice(useInTrackingUnit, {
+      seed: [
+        aPantry({ id: 'p-1', items: [stack('eggs', 'Eggs', 'item-eggs')] }),
+        theReference({
+          units: [
+            {
+              id: 'unit-doz',
+              symbol: 'doz',
+              type: 'COUNT',
+              hasStandardCountFactor: true,
+              baseUnitId: 'unit-piece',
+              conversionFactor: 12,
+            },
+          ],
+        }),
+      ],
     });
-    return result.current.convert;
+    return result.current;
   };
 
   it("reads an amount in the stack's own unit, or none, as stated", () => {

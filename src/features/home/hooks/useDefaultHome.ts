@@ -7,7 +7,6 @@ import {
   useSetIsHomeSelectionReady,
   useHoldsSessionTokens,
 } from '#store/useAppStore';
-import { markHomeDataInitialized } from '#store/accessors';
 import { defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
 import type { HomeListing } from '#entities/home/domain/home';
@@ -87,13 +86,6 @@ export const useDefaultHome = () => {
     isHomeSelectionReady,
     setIsHomeSelectionReady,
   ]);
-
-  // The app-wide "core data is loading" signal the reference-data warmers wait
-  // on. Read non-reactively: a reactive read re-renders PantryMainScreen when it
-  // flips.
-  useEffect(() => {
-    if (canAttemptQueries) markHomeDataInitialized();
-  }, [canAttemptQueries]);
 
   const homesList = homes ?? NO_HOMES;
 

@@ -1,8 +1,13 @@
+import type { UnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 import type { ListedLine } from './domain/listLine';
 import type { ShoppingListItemRow } from './listRows.generated';
 
 /** A line as the list's tabs and its cell show it. */
-export const toListedLine = (line: ShoppingListItemRow): ListedLine => ({
+export const toListedLine = (
+  line: ShoppingListItemRow,
+  units: UnitIndex,
+): ListedLine => ({
   id: line.id,
   itemName: line.itemName,
   quantity: line.quantity,
@@ -16,7 +21,7 @@ export const toListedLine = (line: ShoppingListItemRow): ListedLine => ({
   storeDepartmentOverride: line.storeDepartmentOverride,
   shoppingList: line.shoppingList,
   purchaseInfo: line.purchaseInfo,
-  unit: line.unit,
+  unit: heldEntry(units, line.unit),
   amount: line.amount,
   image: line.image,
   priceEstimate: line.priceEstimate,

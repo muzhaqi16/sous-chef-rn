@@ -24,24 +24,41 @@ import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { useRows } from '#replica/useRow';
+import {
+  type UnitIndex,
+  unitOfRow,
+  useUnitIndex,
+} from '#entities/unit/unitData';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
-import { generateEntityId } from '#utils/generateEntityId';
 import {
   recordPantryStockCheckWrite,
   type StockCheckInputs,
 } from './localWrites';
 
-const toStackToCheck = (stack: PantryItemRow): StackToCheck => ({
+/** A stack to ask about; null until the device holds the unit it is in. */
+const toStackToCheck = (
+  stack: PantryItemRow,
+  units: UnitIndex,
+): StackToCheck | null => {
+  const unit = unitOfRow(units, stack.unit);
+  return unit ? checkOf(stack, unit.symbol, units) : null;
+};
+
+const checkOf = (
+  stack: PantryItemRow,
+  unitSymbol: string,
+  units: UnitIndex,
+): StackToCheck => ({
   id: stack.id,
   pantryId: stack.pantryId,
   name: stack.itemName,
   amountLeft: stack.amountLeft,
-  unitSymbol: stack.unit.symbol,
+  unitSymbol,
   contents:
     stack.packageSize && stack.netWeightUnit
       ? {
           unitId: stack.netWeightUnit.id,
-          unitSymbol: stack.netWeightUnit.symbol,
+          unitSymbol: units.get(stack.netWeightUnit.id)?.symbol ?? '',
         }
       : null,
   expiresOn: stack.expiresOn,
@@ -58,8 +75,9 @@ const toStackToCheck = (stack: PantryItemRow): StackToCheck => ({
 export function useStacksLeftToCheck(
   ids: readonly string[],
 ): (StackToCheck | null)[] {
+  const units = useUnitIndex();
   return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack && stack.quantity > 0 ? toStackToCheck(stack) : null,
+    stack && stack.quantity > 0 ? toStackToCheck(stack, units) : null,
   );
 }
 
@@ -67,8 +85,9 @@ export function useStacksLeftToCheck(
 export function useStacksToCheck(
   ids: readonly string[],
 ): (StackToCheck | null)[] {
+  const units = useUnitIndex();
   return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack ? toStackToCheck(stack) : null,
+    stack ? toStackToCheck(stack, units) : null,
   );
 }
 
@@ -151,7 +170,6 @@ export function useRecordStockCheck() {
           checkedAt,
           // The household's day, which a Still good moves a passed date on from.
           today,
-          idempotencyKey: generateEntityId(),
           entries: locked.map(({ id, version, choice }) => ({
             pantryItemId: id,
             answer: choice.answer,

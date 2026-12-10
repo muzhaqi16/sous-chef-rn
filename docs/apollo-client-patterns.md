@@ -217,7 +217,6 @@ declaration, on one input type (`docs/local-first-architecture.md` § 2):
 export const updateShoppingListItemWrite = defineRowWrite(
   UpdateShoppingListItemDocument,
   {
-    keyed: true,
     settlesFromFeed: true,
     conflict: listLineConflict,
     rows: updateRowMutator,

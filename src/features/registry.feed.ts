@@ -1,4 +1,5 @@
 import type { FeedAdapter } from '#apollo/feed/types';
+import { referenceFeedOnStore } from './catalog/offline/referenceRowFeed';
 import { homeFeedOnStore } from './home/offline/homeRowFeed';
 import {
   mealPlanFeedOnStore,
@@ -15,6 +16,8 @@ import { listFeedOnStore } from './shoppingList/offline/listRowFeed';
  * one module holding both would load in a cycle.
  */
 export const FEATURE_FEED_ADAPTERS: readonly FeedAdapter[] = [
+  // First: the units, categories and chains every other scope's rows name.
+  referenceFeedOnStore,
   listFeedOnStore,
   pantryFeedOnStore,
   homeFeedOnStore,

@@ -13,7 +13,6 @@ import {
   TopLevelErrorCode,
   type CreatePantryItemUsageInput,
 } from '#graphql/generated/schemaTypes';
-import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
 import type { DrawStockInputs } from '#features/pantry/offline/localWrites';
 import { createPantryItemUsageWrite } from '#features/pantry/offline/localWrites';
@@ -48,7 +47,7 @@ export interface PantryUsage {
 export function useRecordPantryUsage() {
   const { t } = useTranslation();
   const inTrackingUnit = useInTrackingUnit();
-  // Replays as the canonical mutation, deduped by its idempotencyKey.
+  // Replays as the canonical mutation, deduped by its write's id.
   // The sheet holds an amount to the stock it reads, so the server refuses one
   // only when the stock moved meanwhile.
   const createUsage = useLocalWrite(createPantryItemUsageWrite, {
@@ -89,8 +88,6 @@ export function useRecordPantryUsage() {
       ...usage,
       ...(batchId ? { targetBatchId: batchId } : {}),
       today,
-      // idempotencyKey dedups the usage ledger row on replay.
-      idempotencyKey: generateEntityId(),
     };
     try {
       const settled = await createUsage.send({ input }, inputs, {

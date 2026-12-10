@@ -9,6 +9,7 @@ mutation UpdateDietarySharing($input: UpdateDietarySharingInput!) {
   updateDietarySharing(input: $input) {
     __typename
     ... on UpdateDietarySharingPayload {
+      converged
       membership {
         id
         ...MembershipReaders

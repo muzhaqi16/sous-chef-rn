@@ -44,7 +44,6 @@ import {
   type ListMatchKey,
 } from '../utils/linkReceiptLines';
 import {
-  LINES_PER_CHECK_IN,
   useReceiptCheckIn,
   type ReceiptCheckInOutcome,
 } from './useReceiptCheckIn';
@@ -590,10 +589,7 @@ export function useReceiptReview() {
       })),
     );
     setPreparing(false);
-    ensureCheckInIds(
-      resolved.map(entry => entry.index),
-      Math.max(1, Math.ceil(resolved.length / LINES_PER_CHECK_IN)),
-    );
+    ensureCheckInIds(resolved.map(entry => entry.index));
     const minted = savedCheckIn();
     if (!minted) return nothingSent;
 

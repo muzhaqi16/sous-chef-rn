@@ -1,22 +1,24 @@
-import { useMutation } from '@apollo/client/react';
-import type { MovePurchasedItemsToPantryInput } from '#graphql/generated/schemaTypes';
-import { MovePurchasedItemsToPantryDocument } from './useBatchMoveToPantry.generated';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
-import { settleMutation } from '#apollo/utils/settleMutation';
+import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
+import { movePurchasedItemsToPantryWrite } from '#features/shoppingList/offline/localWrites';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
+import { chunked } from '#utils/chunked';
+
+/** The API's cap on the lines one move sends: more go in several. */
+const LINES_PER_MOVE = 50;
 
 interface UseBatchMoveToPantryOptions {
   currentListId: string | undefined;
   /**
-   * The purchased rows the screen renders, passed in rather than re-read: a
-   * client id is minted per line on screen, and a wrong match on the filtered
-   * connection's field key silently yields NO hints offline.
+   * The purchased rows the screen renders, passed in rather than re-read: the
+   * move sends exactly these lines, and a wrong match on the filtered
+   * connection's field key would silently move none offline.
    */
   purchasedItems: readonly { id: string }[];
   onSuccess?: () => void;
@@ -33,70 +35,80 @@ export function useBatchMoveToPantry({
   onSuccess,
 }: UseBatchMoveToPantryOptions): UseBatchMoveToPantryReturn {
   const { t } = useTranslation();
-  // No `update` callback and nothing written before firing:
-  // `movePurchasedItemsToPantry` never removes the lines it moves, and it carries
-  // no `pantryId`, so the pantry query picks the rows up on its next fetch.
-  const [movePurchasedMutation, { loading }] = useMutation(
-    MovePurchasedItemsToPantryDocument,
-    { context: { localFirst: true } },
-  );
+  const move = useLocalWrite(movePurchasedItemsToPantryWrite, {
+    fallback: t('errors.codes.genericRetry'),
+  });
 
   const batchMoveToPantry = async () => {
     if (!currentListId) {
       toastService.error(t('moveToPantry.noListSelected'));
       return;
     }
+    // Every bucket empty is the ordinary steady state — a second press with
+    // nothing newly purchased — so it must not read like a failure.
+    if (purchasedItems.length === 0) {
+      toastService.info(t('moveToPantry.nothingLeftToMove'));
+      return;
+    }
 
-    // One client-minted pantry-row id per purchased line — a hint, not an
-    // instruction: the server decides which lines are actually purchased and
-    // mints its own id for any line it gets no hint for.
-    const idHints = purchasedItems.map(item => ({
+    // One client-minted id per line: the stack it opens, or the batch it adds
+    // where the pantry already stocks the item. `today` is the day of the
+    // move, kept by a queued replay.
+    const lines = purchasedItems.map(item => ({
       shoppingListItemId: item.id,
       pantryItemId: generateEntityId(),
-      idempotencyKey: generateEntityId(),
     }));
-
-    // Built outside the try: a `&&` spread is a value block, and one inside a
-    // try body bails this whole hook out of the React Compiler. `today` is the
-    // day of the move, kept by a queued replay.
     const today = todayKey();
-    const moveInput: MovePurchasedItemsToPantryInput =
-      idHints.length > 0
-        ? { shoppingListId: currentListId, pantryItemHints: idHints, today }
-        : { shoppingListId: currentListId, today };
+    const now = new Date().toISOString();
 
-    const settled = await settleMutation(
-      () =>
-        movePurchasedMutation({
-          variables: { input: moveInput },
-        }),
-      {
-        document: MovePurchasedItemsToPantryDocument,
-        fallback: t('errors.codes.genericRetry'),
-      },
-    );
-    if (settled.status === 'failed') return;
+    let queued = false;
+    let refused = false;
+    let movedCount = 0;
+    let alreadyThereCount = 0;
+    let failedCount = 0;
+    const failed: { name: string; code?: string; errorId?: string | null }[] =
+      [];
+    for (const chunk of chunked(lines, LINES_PER_MOVE)) {
+      const settled = await move.send(
+        { input: { shoppingListId: currentListId, lines: chunk, today } },
+        { now },
+      );
+      if (settled.status === 'failed') {
+        refused = true;
+        break;
+      }
+      if (settled.status === 'queued') {
+        queued = true;
+        continue;
+      }
+      const payload = appliedPayload(settled.data);
+      if (!payload) continue;
+      // succeeded = lines THIS call moved; skipped = lines already stocked;
+      // failed = the unsuccessful results.
+      movedCount += payload.summary.succeeded;
+      alreadyThereCount += payload.summary.skipped;
+      failedCount += payload.summary.failed;
+      for (const line of payload.results) {
+        if (line.success) continue;
+        failed.push({
+          name: line.itemName,
+          code: line.failure?.code,
+          errorId: line.failure?.errorId,
+        });
+      }
+    }
 
     // Queued (offline / API down): no summary, and `purchasedItems` is only the
     // slice on screen, so report pending rather than a possibly-wrong count.
-    if (settled.status === 'queued') {
+    if (queued) {
       emitTutorialEvent('list.movedToPantry');
       toastService.success(t('moveToPantry.queued'));
       onSuccess?.();
       askForReviewAfterSuccess();
       return;
     }
+    if (refused && movedCount + alreadyThereCount + failedCount === 0) return;
 
-    const payload = appliedPayload(settled.data);
-    if (!payload) return;
-
-    // succeeded = lines THIS call moved; skipped = lines already stocked; failed
-    // = the unsuccessful results. Every successful line is now in the pantry.
-    const failed = payload.results.filter(line => !line.success);
-
-    const movedCount = payload.summary.succeeded;
-    const alreadyThereCount = payload.summary.skipped;
-    const failedCount = payload.summary.failed;
     if (movedCount > 0) emitTutorialEvent('list.movedToPantry');
 
     if (movedCount > 0) {
@@ -122,8 +134,6 @@ export function useBatchMoveToPantry({
         }),
       );
     } else if (failedCount === 0) {
-      // Every bucket empty is the ordinary steady state — a second press with
-      // nothing newly purchased — so it must not read like a failure.
       toastService.info(t('moveToPantry.nothingLeftToMove'));
     } else {
       toastService.info(t('moveToPantry.noItemsMoved'));
@@ -133,7 +143,7 @@ export function useBatchMoveToPantry({
     // names are the user's own words, and nothing else from the failure is shown.
     if (failedCount > 0) {
       const names = failed
-        .map(line => line.itemName)
+        .map(line => line.name)
         .slice(0, 3)
         .join(', ');
       toastService.error(
@@ -152,13 +162,11 @@ export function useBatchMoveToPantry({
       // A count alone cannot tell a validation refusal from a database fault.
       // Distinct codes keep this bounded; the capped ids are how support finds
       // the server-side log for a failure nobody can reproduce.
-      failed_codes: [
-        ...new Set(failed.flatMap(line => line.failure?.code ?? [])),
-      ]
+      failed_codes: [...new Set(failed.flatMap(line => line.code ?? []))]
         .sort()
         .join(','),
       failed_error_ids: failed
-        .map(line => line.failure?.errorId)
+        .map(line => line.errorId)
         .filter((id): id is string => !!id)
         .slice(0, 3)
         .join(','),
@@ -169,6 +177,6 @@ export function useBatchMoveToPantry({
 
   return {
     batchMoveToPantry,
-    loading,
+    loading: move.sending,
   };
 }

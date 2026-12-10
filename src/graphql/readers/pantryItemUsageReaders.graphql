@@ -18,12 +18,6 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   }
   usageUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   usedAt
 }

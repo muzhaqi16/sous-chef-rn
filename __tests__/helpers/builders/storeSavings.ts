@@ -7,7 +7,8 @@
 import type { Money } from '#domain/money';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
-import { asAbbreviation } from '../fixtures/unitLabels';
+import { namedUnit, theReference, unitIdOf } from './reference';
+import type { Seed } from './seed';
 import type { ShoppingListLineSeed } from './shoppingList';
 
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
@@ -95,13 +96,7 @@ const cellOf = ({
     ? { __typename: 'Item', version: 1, id: product.id, name: product.name }
     : null,
   packageNetWeight: product?.size?.weight ?? null,
-  packageNetWeightUnit: product?.size
-    ? asAbbreviation({
-        __typename: 'Unit',
-        id: `unit-${product.size.unit}`,
-        symbol: product.size.unit,
-      })
-    : null,
+  packageNetWeightUnit: product?.size ? namedUnit(product.size.unit) : null,
 });
 
 const candidateOf = ({
@@ -115,7 +110,7 @@ const candidateOf = ({
 }: ComparedStoreSeed): Candidate => ({
   __typename: 'StoreSavingsCandidate',
   store: store && { __typename: 'Store', ...store, address: null },
-  chain: chain ? { __typename: 'StoreChain', ...chain } : null,
+  chain: chain ? { __typename: 'StoreChain', id: chain.id } : null,
   isTarget: isListStore,
   standIn: pricesFrom
     ? {
@@ -136,6 +131,21 @@ const candidateOf = ({
     : null,
   lines: prices.map(cellOf),
 });
+
+/** The chains and package units `stores` name, as the device's reference data holds them. */
+export const theComparedReference = (
+  stores: readonly ComparedStoreSeed[],
+): Seed =>
+  theReference({
+    chains: stores.flatMap(({ chain }) => (chain ? [chain] : [])),
+    units: stores.flatMap(({ prices = [] }) =>
+      prices.flatMap(({ product }) =>
+        product?.size
+          ? [{ id: unitIdOf(product.size.unit), symbol: product.size.unit }]
+          : [],
+      ),
+    ),
+  });
 
 /** The server's answer comparing `stores`, the list's own among them. */
 export const storesCompared = (

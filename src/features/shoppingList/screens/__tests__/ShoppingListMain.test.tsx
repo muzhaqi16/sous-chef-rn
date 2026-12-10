@@ -559,9 +559,7 @@ describe('the tabs', () => {
     expect(sent).toMatchObject({
       input: {
         shoppingListId: 'list-1',
-        pantryItemHints: [
-          expect.objectContaining({ shoppingListItemId: 'line-9' }),
-        ],
+        lines: [expect.objectContaining({ shoppingListItemId: 'line-9' })],
       },
     });
     expect(

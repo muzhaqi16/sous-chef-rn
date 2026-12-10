@@ -3,6 +3,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { drained } from '#/test-utils/drainTimers';
 import type {
@@ -34,7 +35,7 @@ const groceries = aShoppingList({
 });
 
 const EDIT = { itemName: 'Oat milk', notes: 'organic' };
-const NO_LABELS: ShownLabels = { brand: '', store: '', netWeightUnit: '' };
+const NO_LABELS: ShownLabels = { brand: '', store: '' };
 
 /** A server that has not taken the edits yet: each waits in the queue. */
 const queuing = () =>
@@ -45,7 +46,16 @@ const queuing = () =>
 /** The edit form's writes, over the line the device holds. */
 const editing = (server: EdgeServer) =>
   renderHookOnDevice(() => useShoppingListItemWrites('list-1', 'item-1'), {
-    seed: [groceries],
+    seed: [
+      groceries,
+      // The units an edit picks.
+      theReference({
+        units: [
+          { id: 'unit-1', symbol: 'can' },
+          { id: 'unit-2', symbol: 'g' },
+        ],
+      }),
+    ],
     link: server.link,
   }).result;
 
@@ -170,7 +180,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
         unitLabel: 'cans',
         netWeight: { netWeight: 500, netWeightUnitId: 'unit-2' },
       },
-      { ...NO_LABELS, netWeightUnit: 'g' },
+      NO_LABELS,
     );
 
     expect(writes.current.itemData).toMatchObject({
@@ -192,7 +202,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
         netWeight: { netWeight: 500, netWeightUnitId: 'unit-2' },
         storePrefs: { preferredStoreId: 'store-1' },
       },
-      { brand: 'Sunrise', store: 'Corner Shop', netWeightUnit: 'g' },
+      { brand: 'Sunrise', store: 'Corner Shop' },
     );
 
     await edit(writes, {

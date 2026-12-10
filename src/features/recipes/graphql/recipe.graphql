@@ -68,6 +68,7 @@ mutation CreateRecipe(
   createRecipe(input: $input) {
     __typename
     ... on CreateRecipePayload {
+      converged
       recipe {
         id
         ...recipe_row
@@ -139,6 +140,7 @@ mutation UpdateRecipe($input: UpdateRecipeInput!, $ingredientsFirst: Int!) {
   updateRecipe(input: $input) {
     __typename
     ... on UpdateRecipePayload {
+      converged
       recipe {
         id
         ...recipe_row
@@ -178,6 +180,7 @@ mutation ForkRecipe($input: ForkRecipeInput!, $ingredientsFirst: Int = 100) {
   forkRecipe(input: $input) {
     __typename
     ... on ForkRecipePayload {
+      converged
       recipe {
         id
         ...recipe_row
@@ -245,6 +248,7 @@ mutation AddRecipeToFavorites($input: AddRecipeToFavoritesInput!) {
   addRecipeToFavorites(input: $input) {
     __typename
     ... on AddRecipeToFavoritesPayload {
+      converged
       savedRecipe {
         id
         ...savedRecipe_row
@@ -271,6 +275,7 @@ mutation RemoveRecipeFromFavorites($input: RemoveRecipeFromFavoritesInput!) {
   removeRecipeFromFavorites(input: $input) {
     __typename
     ... on RemoveRecipeFromFavoritesPayload {
+      converged
       savedRecipe {
         id
       }
@@ -296,6 +301,7 @@ mutation DeleteRecipeFolder($input: DeleteRecipeFolderInput!) {
   deleteRecipeFolder(input: $input) {
     __typename
     ... on DeleteRecipeFolderPayload {
+      converged
       folder
       movedCount
     }
@@ -321,6 +327,7 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
   updateFavoriteRecipe(input: $input) {
     __typename
     ... on UpdateFavoriteRecipePayload {
+      converged
       savedRecipe {
         id
         ...savedRecipe_row
@@ -366,12 +373,6 @@ query MatchRecipeIngredientsToPantry(
     shortfall
     suggestedUnit {
       id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
     matchedPantryItem {
       version
@@ -436,12 +437,6 @@ mutation MarkRecipeAsCooked(
               quantityUsed
               usageUnit {
                 id
-                name
-                symbol
-                localizedSymbolForms {
-                  one
-                  other
-                }
               }
               pantryItem {
                 id
@@ -495,12 +490,6 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
               quantityUsed
               usageUnit {
                 id
-                name
-                symbol
-                localizedSymbolForms {
-                  one
-                  other
-                }
               }
               pantryItem {
                 id

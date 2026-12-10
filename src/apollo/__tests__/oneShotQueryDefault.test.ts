@@ -35,10 +35,6 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'device credentials must not be read stale',
   'apollo/offlineQueue/queueManager.ts':
     "a unit's current id, asked after a refusal named the cached one retired",
-  'hooks/data/useDataPreloading.ts':
-    'a time-to-live refresh; a cached answer must not be stamped fresh',
-  'features/catalog/hooks/useUnitAutocomplete.ts':
-    'a time-to-live refresh; a cached answer must not be stamped fresh',
   'features/recipes/hooks/useRecipeIngredientMatching.ts':
     "a cook's rows past its answer's page, while it is still the recipe's newest log",
 };

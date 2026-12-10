@@ -22,7 +22,7 @@ export function useRelinkItem({
   const { moveToItem, moving } = useMovePantryItem();
 
   const pick = async (picked: { id: string; name: string }) => {
-    const outcome = await moveToItem(stackId, picked.id, onConflictRefresh);
+    const outcome = await moveToItem(stackId, picked, onConflictRefresh);
     if (outcome.status === 'failed') return;
     onDismiss();
     if (outcome.status === 'moved') {

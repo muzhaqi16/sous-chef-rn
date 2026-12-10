@@ -46,8 +46,8 @@ interface StorageLocationCardProps {
   onDelete: () => void;
   onSetDefault: () => void;
   /**
-   * Editing a location is online-only — there is no `sync*` twin or
-   * `idempotencyKey` for these mutations, so a queued replay has no
+   * Editing a location is online-only — these mutations are not local-first
+   * writes, so a queued replay carries no `Idempotency-Key` and has no
    * at-most-once guarantee. Disable rather than let the tap through to a
    * failure. Creating one is unaffected: the server links-or-creates by name.
    */

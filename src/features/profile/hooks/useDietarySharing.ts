@@ -1,6 +1,5 @@
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { generateEntityId } from '#utils/generateEntityId';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { updateDietarySharingWrite } from '#features/profile/offline/localWrites';
 
@@ -31,11 +30,10 @@ export function useDietarySharing() {
   const setShared = async (homeId: string, shared: boolean) => {
     const entry = memberships.find(({ home }) => home.id === homeId);
     if (!entry) return;
-    // One key per toggle: a queued toggle resent on reconnect writes nothing
+    // Each toggle is a write of its own: one resent on reconnect writes nothing
     // twice, and a late "off" never undoes a later "on".
-    const idempotencyKey = generateEntityId();
     await updateSharing.send(
-      { input: { homeId, shared, idempotencyKey } },
+      { input: { homeId, shared } },
       {
         entity: { __typename: 'Membership', id: entry.membership.id },
         fields: { sharesDietaryNeeds: shared },

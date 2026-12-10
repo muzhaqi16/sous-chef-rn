@@ -5,17 +5,7 @@
 query GetUnitBySymbol($symbol: String!) {
   unitBySymbol(symbol: $symbol) {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    isMetric
     notes
-    isCommon
-    sortOrder
     createdAt
     updatedAt
     baseUnit {
@@ -30,43 +20,5 @@ query GetUnitBySymbol($symbol: String!) {
 query SearchUnits($query: String!, $type: UnitType, $limit: Int) {
   searchUnits(query: $query, type: $type, limit: $limit) {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    localizedNameForms {
-      one
-      other
-    }
-    type
-    isMetric
-    isCommon
-    sortOrder
-    displayAsFraction
-    minPrecision
-  }
-}
-
-query GetCommonUnits($type: UnitType, $limit: Int) {
-  units(isCommon: true, type: $type, limit: $limit) {
-    id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    localizedNameForms {
-      one
-      other
-    }
-    type
-    isMetric
-    isCommon
-    sortOrder
-    displayAsFraction
-    minPrecision
   }
 }

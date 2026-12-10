@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { isRecord } from '#utils/isRecord';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
-import { useCachedUnits } from '#store/useAppStore';
+import { useUnits } from '#entities/unit/unitData';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { CreatePantryItemUsageDocument } from '#features/pantry/graphql/pantry.generated';
 
@@ -49,11 +49,11 @@ export function usePendingUses(
   const key = useSyncExternalStore(subscribe, () =>
     id && queued ? unconvertedUsesOf(id) : '',
   );
-  const cachedUnits = useCachedUnits();
+  const units = useUnits();
   if (!key) return null;
   const shown = key.split('\n').flatMap(entry => {
     const [amount, unitId] = entry.split(' ');
-    const unit = cachedUnits.find(held => held.id === unitId);
+    const unit = units?.find(held => held.id === unitId);
     return unit ? [formatQuantityWithUnit(Number(amount), unit)] : [];
   });
   return shown.length > 0 ? shown.join(', ') : null;

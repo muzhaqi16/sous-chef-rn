@@ -6,7 +6,6 @@ import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilter
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import {
   useIsHomeSelectionReady,
-  useSetIsPantryQueryComplete,
   useIsApiUnavailable,
 } from '#store/useAppStore';
 import { useToday } from '#hooks/app/useToday';
@@ -56,18 +55,6 @@ export function usePantryQuery(
 
   const pantryItems = data?.items ?? [];
   const totalCount = pantryItems.length;
-  const setIsPantryQueryComplete = useSetIsPantryQueryComplete();
-
-  // Signals useDataPreloading that the pantry read has settled; resets on
-  // logout / home switch so the gate re-arms.
-  useEffect(() => {
-    if (!loading && hasValidPantryId) {
-      setIsPantryQueryComplete(true);
-    }
-    if (!hasValidPantryId) {
-      setIsPantryQueryComplete(false);
-    }
-  }, [loading, hasValidPantryId, setIsPantryQueryComplete]);
 
   useEffect(() => {
     if (__DEV__) {

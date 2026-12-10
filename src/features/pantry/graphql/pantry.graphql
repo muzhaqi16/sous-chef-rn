@@ -185,11 +185,6 @@ query GetPantryLedgerAnalytics(
           unitSymbol
           unit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           totalQuantity
           count
@@ -200,11 +195,6 @@ query GetPantryLedgerAnalytics(
           unitSymbol
           unit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           totalQuantity
           count
@@ -237,11 +227,6 @@ query GetPantryLedgerAnalytics(
           unitSymbol
           unit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
         }
         costByStore {
@@ -260,11 +245,6 @@ query GetPantryLedgerAnalytics(
             unitSymbol
             unit {
               id
-              symbol
-              localizedSymbolForms {
-                one
-                other
-              }
             }
           }
         }
@@ -288,6 +268,7 @@ mutation CreatePantry($input: CreatePantryInput!) {
   createPantry(input: $input) {
     __typename
     ... on CreatePantryPayload {
+      converged
       pantry {
         id
         ...PantryReaders
@@ -316,6 +297,7 @@ mutation UpdatePantry($input: UpdatePantryInput!) {
   updatePantry(input: $input) {
     __typename
     ... on UpdatePantryPayload {
+      converged
       pantry {
         id
         ...PantryReaders
@@ -344,6 +326,7 @@ mutation DeletePantry($input: DeletePantryInput!) {
   deletePantry(input: $input) {
     __typename
     ... on DeletePantryPayload {
+      converged
       pantry {
         id
       }
@@ -369,6 +352,7 @@ mutation MarkPantryAsDefault($input: MarkPantryAsDefaultInput!) {
   markPantryAsDefault(input: $input) {
     __typename
     ... on MarkPantryAsDefaultPayload {
+      converged
       pantry {
         id
         ...PantryReaders
@@ -395,6 +379,7 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
   createPantryItem(input: $input) {
     __typename
     ... on CreatePantryItemPayload {
+      converged
       storageLocation {
         version
         id
@@ -523,6 +508,7 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
   createPantryItemUsage(input: $input) {
     __typename
     ... on CreatePantryItemUsagePayload {
+      converged
       storageLocation {
         version
         id
@@ -551,11 +537,6 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
             fraction
             unit {
               id
-              symbol
-              localizedSymbolForms {
-                one
-                other
-              }
             }
           }
           isLowStock
@@ -599,6 +580,7 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
   restockPantryItem(input: $input) {
     __typename
     ... on RestockPantryItemPayload {
+      converged
       storageLocation {
         version
         id
@@ -651,6 +633,7 @@ mutation UpdatePantryItemQuantity($input: UpdatePantryItemQuantityInput!) {
   updatePantryItemQuantity(input: $input) {
     __typename
     ... on UpdatePantryItemQuantityPayload {
+      converged
       storageLocation {
         version
         id
@@ -780,6 +763,7 @@ mutation ConvertExpiredToWaste(
   convertExpiredToWaste(input: $input) {
     __typename
     ... on ConvertExpiredToWastePayload {
+      converged
       storageLocation {
         version
         id
@@ -822,6 +806,7 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
   wastePantryItemBatch(input: $input) {
     __typename
     ... on WastePantryItemBatchPayload {
+      converged
       storageLocation {
         version
         id
@@ -860,8 +845,8 @@ mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
 
 # NOTE: The granular pantry deltas (adjust / restock / consume / open-batch /
 # waste / convert-expired) no longer have `sync*` twins. They are made
-# replay-safe by passing a client-minted `idempotencyKey` on the CANONICAL
-# mutation's input — the server records the key in the same transaction as the
+# replay-safe by the write's `Idempotency-Key` header on the CANONICAL
+# mutation — the server records the key in the same transaction as the
 # delta, so a queued replay applies it at most once and answers the row with
 # `converged: true`. See docs/api/offline-sync.md.
 
@@ -894,12 +879,6 @@ query GetPantryItemUsageHistory(
           quantityUsed
           usageUnit {
             id
-            name
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           usedAt
           purpose

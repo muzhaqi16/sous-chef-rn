@@ -24,11 +24,16 @@ export interface UnitChangePreview {
   readonly toUnit: PreviewUnit;
   readonly quantityBefore: number;
   readonly quantityAfter: number | null;
+  /** What it holds in the new unit, its opened packages read as part. */
+  readonly heldQuantityAfter: number | null;
   readonly batches: readonly {
+    /** Null for a stack the server holds as one figure, with no batch row. */
+    readonly batchId: string | null;
     readonly quantityBefore: number;
     readonly quantityAfter: number;
   }[];
   readonly minQuantityAfter: number | null;
+  readonly restockQuantityAfter: number | null;
   readonly dropsNetWeight: boolean;
   readonly dropsPortions: boolean;
   readonly dropsThresholds: boolean;

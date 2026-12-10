@@ -9,7 +9,7 @@ import {
   type GraphQLObjectType,
 } from 'graphql';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { appliedPayload } from '../mutationPayload';
+import { ALREADY_APPLIED, appliedPayload } from '../mutationPayload';
 
 const schema = buildSchema(
   readFileSync(
@@ -23,6 +23,7 @@ const codeValueSets = [ErrorCode, TopLevelErrorCode].map(codes =>
 );
 
 // A refusal is the member carrying a field typed by one of the codegen error-code enums.
+// AlreadyApplied is neither: the write landed on an earlier send, with nothing to show.
 const isRefusal = (member: GraphQLObjectType) =>
   Object.values(member.getFields()).some(field => {
     const type = getNamedType(field.type);
@@ -53,15 +54,17 @@ describe('appliedPayload', () => {
   });
 
   it.each(mutationUnions)(
-    '$field: returns its success member and null for each refusal',
+    '$field: returns its success member, and null for each refusal and AlreadyApplied',
     ({ field, members }) => {
-      const successes = members.filter(m => isObjectType(m) && !isRefusal(m));
+      const successes = members.filter(
+        m => isObjectType(m) && !isRefusal(m) && m.name !== ALREADY_APPLIED,
+      );
       expect(successes).toHaveLength(1);
 
       for (const member of members) {
         const payload = { __typename: member.name };
         const result = appliedPayload({ [field]: payload });
-        expect(result).toBe(isRefusal(member) ? null : payload);
+        expect(result).toBe(successes.includes(member) ? payload : null);
       }
     },
   );

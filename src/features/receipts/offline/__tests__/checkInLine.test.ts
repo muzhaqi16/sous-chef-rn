@@ -38,7 +38,6 @@ describe('checkInLineOf', () => {
       }),
     ).toEqual({
       input: {
-        clientId: '24',
         purchaseId: 'pur-1',
         pantryItemId: 'pi-1',
         item: { id: 'item-mayo' },

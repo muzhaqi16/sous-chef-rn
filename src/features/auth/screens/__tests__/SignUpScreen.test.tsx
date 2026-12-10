@@ -15,6 +15,7 @@ jest.mock('#native/mailApp', () => ({
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { settledInAct } from '#/test-utils/settledInAct';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
@@ -105,6 +106,14 @@ function fillIn(values: Partial<typeof NEW_COOK> = NEW_COOK) {
 
 const submit = () =>
   fireEvent.press(screen.getByTestId(authTestIDs.signUpSubmitButton));
+
+/** The text of the next error toast, once it shows. */
+const nextErrorToast = () =>
+  new Promise<string>(resolve => {
+    jest.mocked(toastService.error).mockImplementationOnce(message => {
+      resolve(message);
+    });
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -204,6 +213,31 @@ describe('an address that refuses the new password', () => {
     expect(resendLink).toBeDisabled();
     expect(server.requestsFor(ResendVerificationEmailDocument)).toEqual([]);
   });
+});
+
+it('says it needs a connection offline, sends nothing, and keeps what was typed', async () => {
+  const server = openSignUp();
+  act(() => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+  });
+
+  fillIn();
+  const toast = nextErrorToast();
+  submit();
+
+  expect(await settledInAct(() => toast)).toBe(
+    t('errors.codes.needsConnection'),
+  );
+  expect(server.received).toEqual([]);
+  expect(screen.getByTestId(authTestIDs.signUpNameInput)).toHaveDisplayValue(
+    NEW_COOK.name,
+  );
+  expect(screen.getByTestId(authTestIDs.signUpEmailInput)).toHaveDisplayValue(
+    NEW_COOK.email,
+  );
+  expect(
+    screen.getByTestId(authTestIDs.signUpPasswordInput),
+  ).toHaveDisplayValue(NEW_COOK.password);
 });
 
 it('stays on the form when the account cannot be created', async () => {

@@ -12,6 +12,8 @@ import { classifyCreateResult, outcomeOf } from '../serverReceipt';
 import { fromServerReceipt } from '../../utils/fromServerReceipt';
 import { receiptReviewLines, seedChoice } from '../../utils/receiptReviewLines';
 import { money } from '#/test-utils/fixtures/money';
+import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 
 // The phone's day: a read purchase day is held to a window around it.
 jest.mock('#utils/dateUtils', () => ({
@@ -21,12 +23,10 @@ jest.mock('#utils/dateUtils', () => ({
 
 type ServerReceipt = NonNullable<ReceiptParseReadersFragment['receipt']>;
 type ServerLine = ServerReceipt['lines'][number];
+/** A line as the review reads it, its units those the device holds. */
+type ReadLine = Parameters<typeof fromServerReceipt>[0]['lines'][number];
 
-/** A line as the API returns it: a field it leaves out is null. */
-const line = (
-  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
-): ServerLine => ({
-  __typename: 'ParsedReceiptLine',
+const UNSTATED = {
   product: null,
   name: null,
   code: null,
@@ -37,8 +37,17 @@ const line = (
   amount: null,
   appliesTo: null,
   packages: null,
-  ...fields,
-});
+} as const;
+
+/** A line as the API returns it: a field it leaves out is null. */
+const line = (
+  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
+): ServerLine => ({ __typename: 'ParsedReceiptLine', ...UNSTATED, ...fields });
+
+/** A line as the review reads it, a field the API left out null. */
+const readLine = (
+  fields: Pick<ReadLine, 'text' | 'kind'> & Partial<ReadLine>,
+): ReadLine => ({ ...UNSTATED, ...fields });
 
 const merchant = (name: string | null): ServerReceipt['merchant'] => ({
   __typename: 'ParsedReceiptMerchant',
@@ -51,21 +60,21 @@ describe('fromServerReceipt', () => {
   const receipt = {
     merchant: merchant(' KROGER '),
     lines: [
-      line({ text: 'KROGER #412', kind: ReceiptLineKind.Other }),
-      line({
+      readLine({ text: 'KROGER #412', kind: ReceiptLineKind.Other }),
+      readLine({
         text: 'KRO WHL MILK 3.29 F',
         kind: ReceiptLineKind.Item,
         product: 'KRO WHL MILK',
         code: '0001111041700',
         amount: money(3.29),
       }),
-      line({
+      readLine({
         text: 'SC KROGER SAVINGS 0.50-',
         kind: ReceiptLineKind.Discount,
         amount: money(-0.5),
         appliesTo: 1,
       }),
-      line({
+      readLine({
         text: 'BANANAS 2.14 lb @ 0.59 /lb 1.26',
         kind: ReceiptLineKind.Item,
         product: 'BANANAS',
@@ -74,18 +83,22 @@ describe('fromServerReceipt', () => {
         unitPrice: money(0.59),
         amount: money(1.26),
       }),
-      line({
+      readLine({
         text: 'BOTTLE DEPOSIT 0.10',
         kind: ReceiptLineKind.Deposit,
         amount: money(0.1),
       }),
-      line({
+      readLine({
         text: 'SUBTOTAL 4.15',
         kind: ReceiptLineKind.Subtotal,
         amount: money(4.15),
       }),
-      line({ text: 'TAX 0.00', kind: ReceiptLineKind.Tax, amount: money(0) }),
-      line({
+      readLine({
+        text: 'TAX 0.00',
+        kind: ReceiptLineKind.Tax,
+        amount: money(0),
+      }),
+      readLine({
         text: 'VISA 4.15',
         kind: ReceiptLineKind.Payment,
         amount: money(4.15),
@@ -123,12 +136,9 @@ describe('fromServerReceipt', () => {
   });
 
   it('carries the known unit a printed one names to the review line', () => {
-    const piece: ServerLine['measureUnit'] = {
-      __typename: 'Unit',
-      id: 'unit-pc',
+    const piece: ReadLine['measureUnit'] = {
       symbol: 'pc',
       localizedSymbolForms: {
-        __typename: 'PluralForms',
         one: 'pz',
         other: 'pz',
       },
@@ -137,13 +147,13 @@ describe('fromServerReceipt', () => {
       fromServerReceipt({
         merchant: merchant(null),
         lines: [
-          line({
+          readLine({
             text: 'TOMATOES 2 PC',
             kind: ReceiptLineKind.Item,
             unit: 'pc',
             measureUnit: piece,
           }),
-          line({
+          readLine({
             text: 'BASIL 1 BNCH',
             kind: ReceiptLineKind.Item,
             unit: 'bnch',
@@ -157,40 +167,34 @@ describe('fromServerReceipt', () => {
   });
 
   it('seeds a printed size as packages of it, and a weighed line as its weight', () => {
-    const fluidOunce: NonNullable<
-      ServerLine['packages']
-    >['size']['measureUnit'] = {
-      __typename: 'Unit',
-      id: 'unit-fl-oz',
-      symbol: 'fl oz',
-      localizedSymbolForms: {
-        __typename: 'PluralForms',
-        one: 'fl oz',
-        other: 'fl oz',
-      },
-    };
+    const fluidOunce: NonNullable<ReadLine['packages']>['size']['measureUnit'] =
+      {
+        symbol: 'fl oz',
+        localizedSymbolForms: {
+          one: 'fl oz',
+          other: 'fl oz',
+        },
+      };
     const [milk, bananas] = receiptReviewLines(
       fromServerReceipt({
         merchant: merchant(null),
         lines: [
-          line({
+          readLine({
             text: 'WHOLE MILK 64 FL OZ 4.29',
             kind: ReceiptLineKind.Item,
             quantity: 64,
             unit: 'fl oz',
             amount: money(4.29),
             packages: {
-              __typename: 'ParsedPackages',
               count: 1,
               size: {
-                __typename: 'ParsedPackSize',
                 quantity: 64,
                 unit: 'fl oz',
                 measureUnit: fluidOunce,
               },
             },
           }),
-          line({
+          readLine({
             text: 'BANANAS 2.13 LB 1.26',
             kind: ReceiptLineKind.Item,
             quantity: 2.13,
@@ -221,7 +225,7 @@ describe('fromServerReceipt', () => {
     const parsed = fromServerReceipt({
       merchant: merchant('Walmart'),
       lines: [
-        line({
+        readLine({
           text: 'BANANAS  000000040110KF  1.02 R',
           kind: ReceiptLineKind.Item,
           product: 'BANANAS',
@@ -232,7 +236,7 @@ describe('fromServerReceipt', () => {
           amount: money(1.02),
         }),
         // The text prints a code and a price the server did not give.
-        line({
+        readLine({
           text: 'DEVILED EGG 078742213510 F 4.96',
           kind: ReceiptLineKind.Item,
           product: 'DEVILED EGG',
@@ -265,7 +269,7 @@ describe('fromServerReceipt', () => {
     const parsed = fromServerReceipt({
       merchant: merchant(null),
       lines: [
-        line({
+        readLine({
           text: 'BANANAS 1.02',
           kind: ReceiptLineKind.Item,
           product: 'BANANAS',
@@ -274,7 +278,7 @@ describe('fromServerReceipt', () => {
           amount: money(1.02),
         }),
         // As the server folds it: its figures moved onto the item.
-        line({
+        readLine({
           text: '2.21 lb @ 0.46',
           kind: ReceiptLineKind.Other,
           appliesTo: 0,
@@ -367,7 +371,7 @@ describe("a server line's plain name", () => {
       fromServerReceipt({
         merchant: merchant("TRADER JOE'S"),
         lines: [
-          line({
+          readLine({
             text: 'A-POTATO RUSSET ORG 3 LB 3.99',
             kind: ReceiptLineKind.Item,
             product: 'A-POTATO RUSSET ORG 3 LB',
@@ -389,7 +393,7 @@ describe("a server line's plain name", () => {
       fromServerReceipt({
         merchant: merchant('KROGER'),
         lines: [
-          line({
+          readLine({
             text: 'KRO WHL MILK 3.29',
             kind: ReceiptLineKind.Item,
             product: 'KRO WHL MILK',
@@ -475,6 +479,25 @@ describe('outcomeOf', () => {
         }),
       ),
     ).toBe('unreadable');
+  });
+
+  it('reads a printed unit as the unit the device holds', () => {
+    seedDevice(theReference({ units: [{ id: 'unit-pc', symbol: 'pc' }] }));
+    const tomatoes = line({
+      text: 'TOMATOES 2 PC',
+      kind: ReceiptLineKind.Item,
+      unit: 'pc',
+      amount: money(2.5),
+      measureUnit: { __typename: 'Unit', id: 'unit-pc' },
+    });
+
+    const outcome = outcomeOf(parsed({ lines: [tomatoes] }));
+
+    expect(outcome).toMatchObject({
+      parsed: {
+        lines: [{ measureUnit: { id: 'unit-pc', symbol: 'pc' } }],
+      },
+    });
   });
 
   it('names the store printed on the receipt', () => {

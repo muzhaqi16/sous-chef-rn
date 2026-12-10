@@ -5,9 +5,9 @@ import { toastService } from '#services/toastService';
 import { errorService } from '#services/errorService';
 import { storeApi } from '#store';
 import { t } from '#i18n';
+import type { ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   ErrorCode,
-  ErrorDisposition,
   TopLevelErrorCode,
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
@@ -95,13 +95,9 @@ describe('settleMutation', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  it('counts a replay the server already committed as applied', async () => {
+  it('counts a resend the server already committed as applied', async () => {
     const settled = await settleMutation(
-      create({
-        __typename: 'ConflictError',
-        code: ErrorCode.IdempotentReplay,
-        disposition: ErrorDisposition.Applied,
-      }),
+      create({ __typename: 'AlreadyApplied' }),
       options,
     );
     expect(settled.status).toBe('applied');

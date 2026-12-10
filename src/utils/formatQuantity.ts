@@ -160,10 +160,6 @@ function readsAsOne(
   return rules ? rules.select(size) === 'one' : size === 1;
 }
 
-/** Whether a unit holds the forms its label is picked from. */
-export const carriesLabelForms = (unit: UnitLabelSource): boolean =>
-  unit.localizedSymbolForms != null;
-
 /** A unit's symbol labels alone, without what the answer carrying them adds. */
 export const symbolLabels = ({
   localizedSymbol,

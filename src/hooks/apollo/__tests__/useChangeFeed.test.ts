@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe('the kinds the feed asks for', () => {
-  it('asks for lists, pantries, homes, plans, templates, the account and recipes', () => {
+  it('asks for the reference data, lists, pantries, homes, plans, templates, the account and recipes', () => {
     const pokes = recordPokes();
 
     renderHookWithApollo(() => useChangeFeed('user-1'), {
@@ -50,6 +50,7 @@ describe('the kinds the feed asks for', () => {
     });
 
     const all = [
+      SyncScopeKind.Reference,
       SyncScopeKind.ShoppingList,
       SyncScopeKind.Pantry,
       SyncScopeKind.Home,

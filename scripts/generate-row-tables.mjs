@@ -237,7 +237,7 @@ ${table.fields
   }],
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
-    .join(', ')}],${table.reach ? '\n  partial: true,' : ''}
+    .join(', ')}],${table.reach || table.feedMade ? '\n  partial: true,' : ''}
 };
 
 ${

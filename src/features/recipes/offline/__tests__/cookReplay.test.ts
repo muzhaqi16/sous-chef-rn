@@ -1,4 +1,3 @@
-import { makeCache } from '#apollo/cache';
 import type { ReplayContext } from '#apollo/offlineQueue/replayPreparation';
 import {
   makeQueuedMutation,
@@ -23,7 +22,6 @@ const queuedCook = (input: Record<string, unknown>) =>
   });
 
 const context: ReplayContext = {
-  cache: makeCache(),
   unitsRefreshed: false,
   unitIdForSymbol: () => Promise.resolve(undefined),
 };

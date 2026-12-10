@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { useDataPreloading } from '#hooks/data/useDataPreloading';
 import { useUpdateUser, useUser } from '#store/useAppStore';
 import { useAccountRow } from '#entities/account/accountRow';
 import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
@@ -11,20 +10,14 @@ interface CoreDataProviderProps {
 }
 
 /**
- * Warms reference data (units, …) and pending invitations into the cache once
- * authenticated, so adding an item has no loading state and works offline.
- * Must sit inside `ApolloProvider` but ABOVE navigation, or the warm-up starts
- * after the screens that need it.
+ * The account's settings mirror and price prompts, and the store's copy of the
+ * profile. Must sit inside `ApolloProvider` but ABOVE navigation.
  */
 export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
   children,
 }) => {
   const user = useUser();
   const updateUser = useUpdateUser();
-
-  // Preload units and other reference data when authenticated
-  // The hook handles authentication checking internally
-  useDataPreloading();
 
   // The account's settings, mirrored for the first paint of the next launch.
   useSettingsMirror();
@@ -45,6 +38,5 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
     }
   }, [profile, updateUser]);
 
-  // Return children immediately - preloading happens in background
   return <>{children}</>;
 };

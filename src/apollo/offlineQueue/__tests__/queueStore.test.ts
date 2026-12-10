@@ -265,14 +265,14 @@ describe('QueueStore', () => {
     it('counts a reopened change as old as it was, not from its retry', () => {
       const dayMs = 24 * 60 * 60 * 1000;
       store.addMutation(
-        refused({ id: 'old', createdAt: Date.now() - 40 * dayMs }),
+        refused({ id: 'old', createdAt: Date.now() - 100 * dayMs }),
       );
-      expect(store.hasPendingOlderThan('user-1', 30 * dayMs)).toBe(false);
 
       store.reopen('old');
 
-      expect(store.hasPendingOlderThan('user-1', 30 * dayMs)).toBe(true);
-      expect(store.hasPendingOlderThan('user-1', 50 * dayMs)).toBe(false);
+      expect(store.expireStalePending('user-1').map(({ id }) => id)).toEqual([
+        'old',
+      ]);
     });
 
     it('discards with its followers', () => {
@@ -1277,9 +1277,9 @@ describe('QueueStore', () => {
     });
   });
 
-  // The server prunes idempotency-dedup rows after 90 days — replaying a
-  // PENDING op past that horizon would double-apply instead of classifying
-  // as IDEMPOTENT_REPLAY, so it must fail out of the queue instead.
+  // The server keeps a write's key for 90 days — replaying a PENDING op past
+  // that horizon would apply it again instead of answering the first send, so
+  // it must fail out of the queue instead.
   describe('expireStalePending', () => {
     const NINETY_ONE_DAYS_AGO = Date.now() - 91 * 24 * 60 * 60 * 1000;
 

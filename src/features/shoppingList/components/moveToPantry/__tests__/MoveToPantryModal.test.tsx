@@ -5,6 +5,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aListLine,
   aShoppingList,
@@ -16,10 +17,7 @@ import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/compone
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import {
-  GetCommonUnitsDocument,
-  SearchUnitsDocument,
-} from '#operations/item/unit.generated';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
 
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
@@ -127,7 +125,7 @@ jest.mock('#components/atoms/Icon', () => ({
 const LINE_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
 
-/** The units the server finds, by the start of their name or symbol. */
+/** The units the device holds, which the server finds by the start of their name or symbol. */
 const UNITS = [
   { id: 'unit-kg', name: 'kilogram', symbol: 'kg', type: UnitType.Weight },
   { id: 'unit-gal', name: 'gallon', symbol: 'gal', type: UnitType.Volume },
@@ -151,18 +149,16 @@ const ROW_OF: Record<Picked, string> = {
 
 /** A server that finds the units, and holds no common units to preload. */
 const findingUnits = () =>
-  new EdgeServer()
-    .answersFrom(SearchUnitsDocument, variables => {
-      const query: unknown = variables.query;
-      return {
-        searchUnits: UNITS.filter(
-          unit =>
-            typeof query === 'string' &&
-            (unit.name.startsWith(query) || unit.symbol.startsWith(query)),
-        ),
-      };
-    })
-    .answers(GetCommonUnitsDocument, { units: [] });
+  new EdgeServer().answersFrom(SearchUnitsDocument, variables => {
+    const query: unknown = variables.query;
+    return {
+      searchUnits: UNITS.filter(
+        unit =>
+          typeof query === 'string' &&
+          (unit.name.startsWith(query) || unit.symbol.startsWith(query)),
+      ).map(({ id }) => ({ id })),
+    };
+  });
 
 /** Milk, 2 gal, to buy: the line the sheet moves, unless a case says. */
 const milk = (line: Partial<ShoppingListLineSeed> = {}) =>
@@ -194,7 +190,10 @@ const renderSheet = (
   line: ShoppingListLineSeed = milk(),
 ) =>
   renderOnDevice(<MoveToPantryModal {...defaultProps} {...props} />, {
-    seed: [aShoppingList({ id: 'list-1', lines: [line] })],
+    seed: [
+      aShoppingList({ id: 'list-1', lines: [line] }),
+      theReference({ units: UNITS }),
+    ],
     link: findingUnits().link,
   });
 
@@ -355,6 +354,8 @@ describe('MoveToPantryModal', () => {
       /** What the sheet's header reads once it is seeded. */
       header?: string;
       askPrice?: boolean;
+      /** The units the device holds. */
+      held?: { id: string; name: string; symbol: string; type: UnitType }[];
     }
 
     // A line requested as 2 but BOUGHT as 5 for $0.59 each. Mounted closed,
@@ -371,6 +372,7 @@ describe('MoveToPantryModal', () => {
       onClose = jest.fn(),
       header = 'Purchased: 5 gal',
       askPrice,
+      held = [],
     }: OpenWithPurchase = {}) {
       const props = { ...defaultProps, onConfirm, onClose, askPrice };
       const purchased = milk({
@@ -385,7 +387,10 @@ describe('MoveToPantryModal', () => {
       const view = renderOnDevice(
         <MoveToPantryModal {...props} visible={false} />,
         {
-          seed: [aShoppingList({ id: 'list-1', lines: [purchased] })],
+          seed: [
+            aShoppingList({ id: 'list-1', lines: [purchased] }),
+            theReference({ units: [...UNITS, ...held] }),
+          ],
           link: findingUnits().answers(
             MoveToPantryPurchaseInfoDocument,
             purchaseOf(unit),
@@ -659,26 +664,20 @@ describe('MoveToPantryModal', () => {
     });
 
     describe('with the units the device holds', () => {
-      beforeEach(() => {
-        useStore.setState({
-          cachedUnits: [
-            {
-              id: 'unit-carton',
-              name: 'carton',
-              symbol: 'carton',
-              type: UnitType.Count,
-            },
-          ],
-        });
-      });
+      const CARTON = {
+        id: 'unit-carton',
+        name: 'carton',
+        symbol: 'carton',
+        type: UnitType.Count,
+      };
       afterEach(() => {
-        useStore.setState({ cachedUnits: [], isOnline: true });
+        useStore.setState({ isOnline: true });
       });
 
       // The shopper types the container rather than picking it, one letter
       // wrong: "1 cartoon" beside the 5 gal bought.
       it('reads a unit typed and not picked as the unit it names', async () => {
-        const { onConfirm } = await openWithPurchase();
+        const { onConfirm } = await openWithPurchase({ held: [CARTON] });
 
         await typeSize('1', { typed: 'cartoon' });
         // Named as it is typed: nothing says it is unknown.
@@ -703,7 +702,7 @@ describe('MoveToPantryModal', () => {
 
       it('says a typed unit nobody can name is not one it knows', async () => {
         useStore.setState({ isOnline: false });
-        const { onConfirm } = await openWithPurchase();
+        const { onConfirm } = await openWithPurchase({ held: [CARTON] });
 
         await typeSize('1', { typed: 'flagon' });
         confirm();

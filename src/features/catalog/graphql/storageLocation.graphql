@@ -6,6 +6,7 @@ mutation CreateStorageLocation($input: CreateStorageLocationInput!) {
   createStorageLocation(input: $input) {
     __typename
     ... on CreateStorageLocationPayload {
+      converged
       storageLocation {
         version
         id
@@ -34,6 +35,7 @@ mutation UpdateStorageLocation($input: UpdateStorageLocationInput!) {
   updateStorageLocation(input: $input) {
     __typename
     ... on UpdateStorageLocationPayload {
+      converged
       storageLocation {
         version
         id
@@ -62,6 +64,7 @@ mutation DeleteStorageLocation($input: DeleteStorageLocationInput!) {
   deleteStorageLocation(input: $input) {
     __typename
     ... on DeleteStorageLocationPayload {
+      converged
       storageLocation {
         id
       }
@@ -89,6 +92,7 @@ mutation MarkStorageLocationAsDefault(
   markStorageLocationAsDefault(input: $input) {
     __typename
     ... on MarkStorageLocationAsDefaultPayload {
+      converged
       storageLocation {
         version
         id

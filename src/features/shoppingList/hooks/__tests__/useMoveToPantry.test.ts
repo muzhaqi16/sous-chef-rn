@@ -4,6 +4,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aPantry } from '#/test-utils/builders/pantry';
+import { theReference } from '#/test-utils/builders/reference';
 import type { Seed } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
@@ -157,7 +158,6 @@ describe('moving a line to the pantry', () => {
         id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
-        idempotencyKey: expect.any(String),
         amount: { measured: { quantity: 2 } },
         removeFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
@@ -293,6 +293,12 @@ describe('the pantry, as the move shows it', () => {
     'shows two packages as %s until the server answers',
     async (_, type, shownUnitId) => {
       const { result, openMinted } = await moveLine(queues(new EdgeServer()), {
+        seed: [
+          ...held(),
+          theReference({
+            units: [{ id: 'unit-line', symbol: 'lu', type }],
+          }),
+        ],
         line: {
           ...BOUGHT,
           unit: {

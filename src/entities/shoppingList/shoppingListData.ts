@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { asc, desc, inArray } from 'drizzle-orm';
 import { readInRow } from '#apollo/feed/readInRow';
 import { toShownNutrition } from '#domain/nutrition';
 import { heldReplica } from '#replica/heldReplica';
@@ -12,11 +12,22 @@ import type { ShoppingList } from './domain/shoppingList';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
+  shoppingListItemRows,
   shoppingListRows,
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from './listRows.generated';
 import { toListedLine } from './listedLine';
+import {
+  type UnitIndex,
+  unitIndexIn,
+  unitOfRow,
+  useUnitIndex,
+} from '#entities/unit/unitData';
+import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
+import type { HeldItem } from '#domain/items/itemSuggestion';
+import { dedupeById } from '#utils/dedupeById';
+import { heldEntry } from '#utils/heldEntry';
 
 const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   id: row.id,
@@ -28,7 +39,10 @@ const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
 const nameRef = (ref: { id: string; name: string } | null) =>
   ref && { id: ref.id, name: ref.name };
 
-const toEditedLine = (row: ShoppingListItemRow): EditedLine => ({
+const toEditedLine = (
+  row: ShoppingListItemRow,
+  units: UnitIndex,
+): EditedLine => ({
   id: row.id,
   itemName: row.itemName,
   quantity: row.quantity,
@@ -42,10 +56,13 @@ const toEditedLine = (row: ShoppingListItemRow): EditedLine => ({
   preferredStore: nameRef(row.storeInfo.preferredStore),
   brand: nameRef(row.brand),
   netWeight: row.netWeight,
-  netWeightUnit: row.netWeightUnit,
+  netWeightUnit: heldEntry(units, row.netWeightUnit),
 });
 
-const toLineDetail = (row: ShoppingListItemRow): LineDetail => ({
+const toLineDetail = (
+  row: ShoppingListItemRow,
+  units: UnitIndex,
+): LineDetail => ({
   id: row.id,
   itemName: row.itemName,
   quantity: row.quantity,
@@ -58,7 +75,7 @@ const toLineDetail = (row: ShoppingListItemRow): LineDetail => ({
   updatedAt: row.updatedAt,
   brand: nameRef(row.brand),
   netWeight: row.netWeight,
-  netWeightUnit: row.netWeightUnit,
+  netWeightUnit: heldEntry(units, row.netWeightUnit),
   estimatedPrice: row.priceEstimate.estimated,
   preferredStore: nameRef(row.storeInfo.preferredStore),
   purchaseInfo: row.purchaseInfo,
@@ -79,7 +96,7 @@ const toLineDetail = (row: ShoppingListItemRow): LineDetail => ({
     imageUrl: row.item.imageUrl,
     images: row.item.images,
     photos: row.item.photos,
-    displayUnit: row.item.displayUnit,
+    displayUnit: heldEntry(units, row.item.displayUnit),
     nutrition: toShownNutrition(row.item.shownNutrition),
   },
 });
@@ -96,19 +113,22 @@ export function useShoppingList(id: string | null): ShoppingList | null {
 /** One line the device holds, live, as its cell shows it; null until it holds all of it. */
 export function useListedLine(id: string | null): ListedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
-  return row ? toListedLine(row) : null;
+  const units = useUnitIndex();
+  return row ? toListedLine(row, units) : null;
 }
 
 /** One line the device holds, live, as its edit form opens on it; null until it holds all of it. */
 export function useEditedLine(id: string | null): EditedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
-  return row ? toEditedLine(row) : null;
+  const units = useUnitIndex();
+  return row ? toEditedLine(row, units) : null;
 }
 
 /** One line the device holds, live, as its detail shows it; null until it holds all of it. */
 export function useLineDetail(id: string | null): LineDetail | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
-  return row ? toLineDetail(row) : null;
+  const units = useUnitIndex();
+  return row ? toLineDetail(row, units) : null;
 }
 
 /** The lists of `ids` the device holds whole, live, in that order. */
@@ -148,3 +168,44 @@ export async function readInShoppingList(
   const row = await readInRow(SHOPPING_LIST_TABLE, id);
   return row ? toShoppingList(row) : null;
 }
+
+const NO_HELD_ITEMS: readonly HeldItem[] = [];
+
+/**
+ * Each catalog item the held list lines name, once, newest line first, with
+ * the unit and brand its line holds: what an item picker offers offline.
+ */
+export const useListedItems = (): readonly HeldItem[] =>
+  useTableRead(
+    heldReplica(),
+    [SHOPPING_LIST_ITEM_TABLE.name, UNIT_TABLE.name],
+    'listedItems',
+    store => {
+      const units = unitIndexIn(store);
+      return dedupeById(
+        rowDb(store)
+          .select()
+          .from(shoppingListItemRows)
+          .orderBy(
+            desc(shoppingListItemRows.createdAt),
+            asc(shoppingListItemRows.id),
+          )
+          .all()
+          .flatMap(({ item, itemName, unit, brand }): HeldItem[] =>
+            item && itemName
+              ? [
+                  {
+                    id: item.id,
+                    name: itemName,
+                    imageUrl: item.imageUrl,
+                    unit: unit && unitOfRow(units, unit),
+                    brand: brand && { id: brand.id, name: brand.name },
+                    category: null,
+                  },
+                ]
+              : [],
+          ),
+      );
+    },
+    NO_HELD_ITEMS,
+  );

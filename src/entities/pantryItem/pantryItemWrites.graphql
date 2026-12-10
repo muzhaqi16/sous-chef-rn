@@ -2,6 +2,7 @@ mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
   openPantryItemBatch(input: $input) {
     __typename
     ... on OpenPantryItemBatchPayload {
+      converged
       storageLocation {
         version
         id

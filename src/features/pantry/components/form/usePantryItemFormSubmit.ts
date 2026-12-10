@@ -121,7 +121,8 @@ async function saveEdit(
     const changed = await runUnitChange(
       {
         preview: request => unitChange.preview(itemId, request),
-        change: (request, seen) => unitChange.change(itemId, request, seen),
+        change: (request, seen, preview) =>
+          unitChange.change(itemId, request, seen, preview),
         reportFieldError: params.reportFieldError,
       },
       {

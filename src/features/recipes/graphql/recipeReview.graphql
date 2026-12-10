@@ -18,6 +18,7 @@ mutation CreateRecipeReview($input: CreateRecipeReviewInput!) {
   createRecipeReview(input: $input) {
     __typename
     ... on CreateRecipeReviewPayload {
+      converged
       recipeReview {
         id
         ...recipeReview_row

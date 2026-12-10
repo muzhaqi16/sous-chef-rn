@@ -2,8 +2,15 @@ import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { alertService } from '#services/alertService';
@@ -134,17 +141,15 @@ describe('moving every bought line to the pantry', () => {
       input: {
         shoppingListId: 'list-1',
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        pantryItemHints: [
+        lines: [
           expect.objectContaining({ shoppingListItemId: 'line-1' }),
           expect.objectContaining({ shoppingListItemId: 'line-2' }),
         ],
       },
     });
-    const hints: unknown = variables?.input;
+    const input: unknown = variables?.input;
     const ids = new Set(
-      (isHinted(hints) ? hints.pantryItemHints : []).map(
-        hint => hint.pantryItemId,
-      ),
+      (isMoveInput(input) ? input.lines : []).map(line => line.pantryItemId),
     );
     expect(ids.size).toBe(2);
   });
@@ -285,13 +290,168 @@ describe('moving every bought line to the pantry', () => {
   });
 });
 
-function isHinted(
-  input: unknown,
-): input is { pantryItemHints: { pantryItemId: string }[] } {
+describe('the lines and the pantry, as the move shows them', () => {
+  const HOME = { id: 'h1', name: 'Family' };
+  // Milk is bought and waits to be put away; Eggs went to the pantry before.
+  const seed = [
+    anAccount({ id: 'user-1' }),
+    aHome({ ...HOME, pantries: ['pantry-1'] }),
+    aShoppingList({
+      id: 'list-1',
+      home: HOME,
+      lines: [
+        aListLine({
+          id: 'line-1',
+          name: 'Milk',
+          quantity: 2,
+          bought: true,
+          purchase: { quantity: 3 },
+        }),
+        aListLine({
+          id: 'line-2',
+          name: 'Eggs',
+          bought: true,
+          stockedAt: '2026-12-01T10:00:00.000Z',
+        }),
+      ],
+    }),
+  ];
+
+  /** The stack id the move minted for `lineId`, as it sent it. */
+  const mintedFor = (server: EdgeServer, lineId: string) => {
+    const [sent] = server.requestsFor(MovePurchasedItemsToPantryDocument);
+    const input: unknown = sent?.input;
+    const line = (isMoveInput(input) ? input.lines : []).find(
+      each => each.shoppingListItemId === lineId,
+    );
+    if (!line) throw new Error(`nothing was minted for ${lineId}`);
+    return line.pantryItemId;
+  };
+
+  /** The server moves Milk onto `stackId`, or onto the stack it minted. */
+  const movesMilk = (server: EdgeServer, stackId?: string) =>
+    server.answersFrom(MovePurchasedItemsToPantryDocument, variables => {
+      const input: unknown = variables.input;
+      const minted = (isMoveInput(input) ? input.lines : []).find(
+        each => each.shoppingListItemId === 'line-1',
+      );
+      return {
+        movePurchasedItemsToPantry: {
+          __typename: 'MovePurchasedItemsToPantryPayload',
+          results: [
+            {
+              __typename: 'MovePurchasedLineOutcome',
+              shoppingListItemId: 'line-1',
+              success: true,
+              itemName: 'Milk',
+              failure: null,
+              pantryItem: {
+                __typename: 'PantryItem',
+                id: stackId ?? minted?.pantryItemId ?? '',
+                pantryId: 'pantry-1',
+                itemName: 'Milk',
+                quantity: 3,
+              },
+              shoppingListItem: {
+                __typename: 'ShoppingListItem',
+                id: 'line-1',
+                shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+                purchaseInfo: {
+                  __typename: 'ShoppingListItemPurchaseInfo',
+                  isPurchased: true,
+                  movedToPantryAt: '2026-12-10T10:00:00.000Z',
+                },
+              },
+            },
+          ],
+          summary: { total: 1, succeeded: 1, skipped: 0, failed: 0 },
+        },
+      };
+    });
+
+  /** The move made while the server cannot be reached, as the device holds it. */
+  async function moveOffline(server: EdgeServer) {
+    server.fails(
+      MovePurchasedItemsToPantryDocument,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    );
+    const { result } = renderHookOnDevice(
+      () => ({
+        mover: useBatchMoveToPantry({
+          currentListId: 'list-1',
+          purchasedItems: [{ id: 'line-1' }, { id: 'line-2' }],
+        }),
+        stacks: usePantryItemsIn('pantry-1'),
+        lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
+      }),
+      { seed, link: server.link, realLinks: true },
+    );
+    await act(async () => {
+      await result.current.mover.batchMoveToPantry();
+    });
+    return result;
+  }
+
+  const movedAt = (
+    lines: ReturnType<typeof usePaginatedShoppingItems>['state'],
+  ) =>
+    Object.fromEntries(
+      lines.purchased.items.map(line => [
+        line.id,
+        line.purchaseInfo.movedToPantryAt,
+      ]),
+    );
+
+  it('puts the bought lines away at once, offline, and sends the move once the server answers', async () => {
+    const server = movesMilk(new EdgeServer());
+    const result = await moveOffline(server);
+
+    expect(toastService.success).toHaveBeenCalledWith(t('moveToPantry.queued'));
+    expect(result.current.stacks).toEqual([
+      expect.objectContaining({
+        id: mintedFor(server, 'line-1'),
+        name: 'Milk',
+        quantity: 3,
+      }),
+    ]);
+    expect(movedAt(result.current.lines)).toEqual({
+      'line-1': expect.any(String),
+      'line-2': '2026-12-01T10:00:00.000Z',
+    });
+
+    await queueDrained();
+
+    expect(server.requestsFor(MovePurchasedItemsToPantryDocument)).toHaveLength(
+      2,
+    );
+    expect(result.current.stacks?.map(({ id }) => id)).toEqual([
+      mintedFor(server, 'line-1'),
+    ]);
+    expect(movedAt(result.current.lines)['line-1']).toBe(
+      '2026-12-10T10:00:00.000Z',
+    );
+  });
+
+  // A line's minted id names a stack only where the move makes one: one the
+  // pantry held is restocked, by its own id.
+  it('drops the stack it showed when the server restocks one it held', async () => {
+    const server = movesMilk(new EdgeServer(), 'held-stack');
+    const result = await moveOffline(server);
+
+    await queueDrained();
+
+    expect(result.current.stacks?.map(({ id }) => id)).toEqual(['held-stack']);
+  });
+});
+
+function isMoveInput(input: unknown): input is {
+  lines: { shoppingListItemId: string; pantryItemId: string }[];
+} {
   return (
     typeof input === 'object' &&
     input !== null &&
-    'pantryItemHints' in input &&
-    Array.isArray(input.pantryItemHints)
+    'lines' in input &&
+    Array.isArray(input.lines)
   );
 }

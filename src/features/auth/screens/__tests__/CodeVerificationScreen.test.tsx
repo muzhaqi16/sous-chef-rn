@@ -9,6 +9,7 @@ jest.mock('#native/mailApp', () => ({
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { settledInAct } from '#/test-utils/settledInAct';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
@@ -122,6 +123,14 @@ const answerAlert = async (label: string) => {
 };
 
 const navigation = jest.mocked(useAppNavigation)();
+
+/** The text of the next error toast, once it shows. */
+const nextErrorToast = () =>
+  new Promise<string>(resolve => {
+    jest.mocked(toastService.error).mockImplementationOnce(message => {
+      resolve(message);
+    });
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -339,6 +348,29 @@ describe('opened from inside the app', () => {
 
 describe('rendered from sign-up, with no session', () => {
   const NEW_ADDRESS = 'new@example.com';
+
+  it('says it needs a connection offline, sends nothing, and keeps the code', async () => {
+    const server = answering();
+    renderOnDevice(
+      <CodeVerificationScreen context="signup" email={NEW_ADDRESS} />,
+      { link: server.link, realLinks: true },
+    );
+    await act(async () => undefined);
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    const toast = nextErrorToast();
+    typeCode();
+
+    expect(await settledInAct(() => toast)).toBe(
+      t('errors.codes.needsConnection'),
+    );
+    expect(server.received).toEqual([]);
+    expect(
+      screen.getByLabelText(t('auth.verificationCodeInputLabel')),
+    ).toHaveDisplayValue(CODE);
+  });
 
   it('takes the address it was handed, with no back and no skip', async () => {
     await openCodeEntry('signup', { email: NEW_ADDRESS });

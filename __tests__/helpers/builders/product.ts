@@ -12,7 +12,9 @@ import type { UnitType } from '#domain/measure';
 import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
-import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
+import { readingAsAbbreviation } from '../fixtures/unitLabels';
+import { namedUnit, theReference } from './reference';
+import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
 
 /** What a product costs on a store's shelf, in US dollars unless said. */
@@ -152,37 +154,17 @@ const nodeOf = ({
   canSuggest,
   netWeight: netWeight?.value ?? null,
   netWeightKind: netWeight?.kind ?? null,
-  displayUnit: netWeight
-    ? asAbbreviation({
-        __typename: 'Unit',
-        id: unitId(netWeight.unit),
-        name: netWeight.unit,
-        symbol: netWeight.unit,
-      })
-    : null,
+  displayUnit: netWeight ? namedUnit(netWeight.unit) : null,
   packageSize: packageSize ? measureRow(packageSize) : null,
   packs: packs
     ? {
         __typename: 'PackStatement',
         count: packs.count,
         each: measureRow(packs.each),
-        container: packs.container
-          ? asAbbreviation({
-              __typename: 'Unit',
-              id: unitId(packs.container),
-              symbol: packs.container,
-            })
-          : null,
+        container: packs.container ? namedUnit(packs.container) : null,
       }
     : null,
-  trackingUnit: asAbbreviation({
-    __typename: 'Unit',
-    id: unitId(countsIn.symbol),
-    name: countsIn.symbol,
-    symbol: countsIn.symbol,
-    type: countsIn.type ?? 'COUNT',
-    displayAsFraction: countsIn.displayAsFraction ?? false,
-  }),
+  trackingUnit: namedUnit(countsIn.symbol),
   suggestedPackageUnit: null,
   shownNutrition: null,
   ...(shelfPrices && {
@@ -198,6 +180,27 @@ const nodeOf = ({
     similarStorePrices: [],
   }),
 });
+
+/** The units a lookup of `product` names, as the device's reference data holds them. */
+export const productUnits = (
+  { netWeight, packs, countsIn = { symbol: 'pc' } }: ProductSeed = {
+    id: 'none',
+  },
+): Seed =>
+  theReference({
+    units: [
+      {
+        id: unitId(countsIn.symbol),
+        name: countsIn.symbol,
+        symbol: countsIn.symbol,
+        type: countsIn.type ?? 'COUNT',
+        displayAsFraction: countsIn.displayAsFraction ?? false,
+      },
+      ...[netWeight?.unit, packs?.container].flatMap(symbol =>
+        symbol ? [{ id: unitId(symbol), name: symbol, symbol }] : [],
+      ),
+    ],
+  });
 
 /** The server's answer to a lookup: the product it found, or none. */
 export const aLookupAnswer = (product?: ProductSeed): LookupAnswer => ({

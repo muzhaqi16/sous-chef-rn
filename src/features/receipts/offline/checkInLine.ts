@@ -117,7 +117,6 @@ function checkInLineOf({
   if (filled === null) return { needs: 'purchase' };
   return {
     input: {
-      clientId: String(line.index),
       purchaseId: ids.purchaseId,
       // A line that stocks nothing names no stack.
       ...(choice.notStocked

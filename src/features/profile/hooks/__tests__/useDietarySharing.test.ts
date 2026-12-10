@@ -103,7 +103,6 @@ describe('useDietarySharing', () => {
         input: {
           homeId: 'home-1',
           shared: true,
-          idempotencyKey: expect.any(String),
         },
       },
     ]);

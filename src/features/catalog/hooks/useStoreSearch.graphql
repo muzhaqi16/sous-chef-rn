@@ -16,7 +16,6 @@ query StorePlaces($input: StorePlacesInput!, $withPrices: Boolean = false) {
       storeNumber
       chain {
         id
-        name
       }
       hasCollectedPrices @include(if: $withPrices)
       # Only whether one exists: the mark is yes or no.

@@ -116,7 +116,6 @@ jest.mock('../queueStore', () => ({
     getPendingWrites: jest.fn(() => []),
     resetProcessingToPending: jest.fn(() => 0),
     expireStalePending: jest.fn(() => []),
-    hasPendingOlderThan: jest.fn(() => false),
     updateMutation: jest.fn(() => true),
     removeMutation: jest.fn(() => true),
     incrementRetry: jest.fn(() => true),
@@ -1835,7 +1834,7 @@ describe('QueueManager', () => {
     });
 
     describe('resolved error payloads on replay', () => {
-      it('treats a ConflictError(code: IDEMPOTENT_REPLAY) as converged (success)', async () => {
+      it('treats AlreadyApplied as converged (success)', async () => {
         const mutation = makeMutation({
           id: 'proc-converged',
           ...queuedMutationFor(CreateShoppingListDocument),
@@ -1844,10 +1843,9 @@ describe('QueueManager', () => {
         mockClient.mutate.mockResolvedValue({
           data: {
             createShoppingList: {
-              __typename: 'ConflictError',
-              code: 'IDEMPOTENT_REPLAY',
-              disposition: 'APPLIED',
-              message: 'A shopping list with this id already exists',
+              __typename: 'AlreadyApplied',
+              reason: 'RESULT_UNAVAILABLE',
+              converged: true,
             },
           },
         });
@@ -1869,17 +1867,16 @@ describe('QueueManager', () => {
       it('settles the saved receipt of a check-in an earlier send recorded', async () => {
         useReceiptDraftStore.setState({ draft: null });
         seedDraft();
-        useReceiptDraftStore.getState().ensureCheckInIds([0, 1], 1);
+        useReceiptDraftStore.getState().ensureCheckInIds([0, 1]);
         useReceiptDraftStore.getState().setCheckInState('queued');
-        const checkInId =
-          useReceiptDraftStore.getState().draft?.checkIn?.ids[0];
+        const checkIn = useReceiptDraftStore.getState().draft?.checkIn;
+        const checkInId = checkIn?.ids[0];
         mockClient.mutate.mockResolvedValue({
           data: {
             createReceiptCheckIn: {
-              __typename: 'ConflictError',
-              code: 'IDEMPOTENT_REPLAY',
-              disposition: 'APPLIED',
-              message: 'A purchase with this ID already exists',
+              __typename: 'AlreadyApplied',
+              reason: 'RESULT_UNAVAILABLE',
+              converged: true,
             },
           },
         });
@@ -1893,7 +1890,9 @@ describe('QueueManager', () => {
               input: {
                 id: checkInId,
                 pantryId: 'pantry-1',
-                lines: [{ clientId: '0' }, { clientId: '1' }],
+                lines: [0, 1].map(index => ({
+                  purchaseId: checkIn?.lines[index]?.purchaseId,
+                })),
               },
             },
           }),
@@ -1941,10 +1940,9 @@ describe('QueueManager', () => {
           mockClient.mutate.mockResolvedValue({
             data: {
               createShoppingList: {
-                __typename: 'ConflictError',
-                code: 'IDEMPOTENT_REPLAY',
-                disposition: 'APPLIED',
-                message: 'A shopping list with this id already exists',
+                __typename: 'AlreadyApplied',
+                reason: 'RESULT_UNAVAILABLE',
+                converged: true,
               },
             },
           });
@@ -2286,6 +2284,16 @@ describe('QueueManager', () => {
 
         expect(result).toMatchObject({ success: false, deferred: true });
         expect(failureHandler).not.toHaveBeenCalled();
+        // A resend under its key answers the row as it failed, so only that
+        // row goes again, as a write of its own.
+        expect(queueStore.updateMutation).toHaveBeenCalledWith(
+          'batch-transient',
+          expect.objectContaining({
+            variables: {
+              input: { shoppingListId: 'list-1', items: [{ id: 'row-2' }] },
+            },
+          }),
+        );
       },
     );
 
@@ -2370,7 +2378,6 @@ describe('QueueManager', () => {
             today: '2026-11-25',
             input: {
               pantryId: 'pantry-1',
-              idempotencyKey: 'first-key',
               entries: [entry('milk', 2), entry('eggs', 5)],
             },
           },
@@ -2398,9 +2405,10 @@ describe('QueueManager', () => {
           ) ?? [];
       expect(narrowed?.variables?.input).toEqual({
         pantryId: 'pantry-1',
-        idempotencyKey: expect.not.stringMatching(/^first-key$/),
         entries: [entry('eggs', 5)],
       });
+      expect(narrowed?.pendingWrite?.id).toEqual(expect.any(String));
+      expect(narrowed?.pendingWrite?.id).not.toBe('write-1');
       expect(narrowed?.pendingWrite?.inputs.rows).toEqual([
         { pantryItemId: 'eggs', itemName: 'Eggs', held: 0 },
       ]);
@@ -2412,48 +2420,6 @@ describe('QueueManager', () => {
           }),
         }),
       );
-    });
-
-    it('settles a batch whose failed row had already landed', async () => {
-      const failureHandler = jest.fn();
-      manager.setFailureHandler(failureHandler);
-      mockClient.mutate.mockResolvedValue(answerWithRow('APPLIED'));
-
-      jest.useRealTimers();
-      const result = await manager['processMutation'](batchEntry('batch-done'));
-      jest.useFakeTimers();
-
-      expect(result).toMatchObject({ success: true });
-      expect(failureHandler).not.toHaveBeenCalled();
-    });
-
-    it('drops a write a top-level refusal says already landed', async () => {
-      const failureHandler = jest.fn();
-      manager.setFailureHandler(failureHandler);
-      mockClient.mutate.mockResolvedValue({
-        data: null,
-        error: new CombinedGraphQLErrors({
-          errors: [
-            {
-              message: 'Already applied',
-              extensions: { code: 'IDEMPOTENT_REPLAY', disposition: 'APPLIED' },
-            },
-          ],
-        }),
-      });
-
-      jest.useRealTimers();
-      const result = await manager['processMutation'](
-        makeMutation({
-          id: 'landed-top-level',
-          ...queuedMutationFor(CreatePantryItemDocument),
-          variables: { input: { id: 'item-1', pantryId: 'pan-1' } },
-        }),
-      );
-      jest.useFakeTimers();
-
-      expect(result).toMatchObject({ success: true });
-      expect(failureHandler).not.toHaveBeenCalled();
     });
 
     it('throws when mutate returns an error', async () => {

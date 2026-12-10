@@ -15,11 +15,6 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
     fraction
     unit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
   }
   version
@@ -50,23 +45,9 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   }
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    displayAsFraction
   }
   netWeightUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   storageLocation {
     version
@@ -83,22 +64,10 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
     count
     contentUnit {
       id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
     perUnitNetWeight
     perUnitNetWeightUnit {
       id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
     totalNetWeight
   }

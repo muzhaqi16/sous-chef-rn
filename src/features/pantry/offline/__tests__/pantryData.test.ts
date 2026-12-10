@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
   aPantryItem,
@@ -7,6 +8,7 @@ import {
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
@@ -31,6 +33,7 @@ import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { useStore } from '#store';
 import {
   useAdjustPantryItemQuantity,
   useCorrectPackageSize,
@@ -59,7 +62,11 @@ const held = (over: Partial<PantryItemSeed> = {}) =>
   aPantry({ id: 'p1', items: [jars(over)] });
 
 /** The writes, and the jars and their open batch as the device shows them. */
-function onDevice(server = new EdgeServer(), seed = [held()]) {
+function onDevice(
+  server = new EdgeServer(),
+  seed = [held()],
+  realLinks = false,
+) {
   return renderHookOnDevice(
     () => ({
       ...useAdjustPantryItemQuantity(),
@@ -71,7 +78,7 @@ function onDevice(server = new EdgeServer(), seed = [held()]) {
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
-    { seed, link: server.link },
+    { seed, link: server.link, realLinks },
   ).result;
 }
 
@@ -105,7 +112,6 @@ describe('a latest write', () => {
           id: 'jars',
           newQuantity: 1.5,
           reason: 'Recount',
-          idempotencyKey: expect.any(String),
           version: 4,
         },
       },
@@ -123,7 +129,6 @@ describe('a latest write', () => {
           reason: 'Label misread',
           version: 4,
           // Without the key a queued replay writes the history row twice.
-          idempotencyKey: expect.any(String),
         },
       },
     },
@@ -131,8 +136,18 @@ describe('a latest write', () => {
       write: 'a move onto another item',
       document: ChangePantryItemItemDocument,
       send: (writes: Writes) =>
-        writes.moveToItem('jars', 'produce-honey', () => undefined),
-      sent: { input: { id: 'jars', itemId: 'produce-honey', version: 4 } },
+        writes.moveToItem(
+          'jars',
+          { id: 'produce-honey', name: 'Raw honey' },
+          () => undefined,
+        ),
+      sent: {
+        input: {
+          id: 'jars',
+          itemId: 'produce-honey',
+          version: 4,
+        },
+      },
     },
     {
       write: 'an edit',
@@ -144,7 +159,6 @@ describe('a latest write', () => {
           id: 'jars',
           version: 4,
           itemName: 'Clover honey',
-          idempotencyKey: expect.any(String),
         },
         batchesFirst: 100,
       },
@@ -186,7 +200,11 @@ describe('a latest write', () => {
     {
       write: 'move',
       send: (writes: Writes) =>
-        writes.moveToItem('jars', 'produce-honey', () => undefined),
+        writes.moveToItem(
+          'jars',
+          { id: 'produce-honey', name: 'Raw honey' },
+          () => undefined,
+        ),
       failed: { status: 'failed' },
       title: () => t('relinkItem.failedTitle'),
       body: () => t('relinkItem.failedBody'),
@@ -446,7 +464,6 @@ describe('a package size correction', () => {
         input: {
           id: 'jars',
           version: 3,
-          idempotencyKey: expect.any(String),
           measurementProfile: {
             portionUnitId: 'unit-can',
             portionsPerTrackingUnit: 10,
@@ -728,7 +745,6 @@ describe('an edit of a stack', () => {
           id: 'jars',
           version: 3,
           expiresOn: null,
-          idempotencyKey: expect.any(String),
         },
         batchesFirst: 100,
       },
@@ -793,5 +809,92 @@ describe('an edit of a stack', () => {
     buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
     expect(catchUp).toHaveBeenCalledTimes(1);
     catchUp.mockRestore();
+  });
+});
+
+describe('a move onto another item', () => {
+  const toRawHoney = (writes: Writes) =>
+    writes.moveToItem(
+      'jars',
+      { id: 'produce-honey', name: 'Raw honey' },
+      () => undefined,
+    );
+
+  it('shows offline at once, and is sent once the server is reachable', async () => {
+    const server = new EdgeServer().answers(ChangePantryItemItemDocument, {
+      changePantryItemItem: {
+        __typename: 'ChangePantryItemItemPayload',
+        receiptCorrectionRecorded: false,
+      },
+    });
+    const writes = onDevice(
+      server,
+      [anAccount({ id: 'user-1' }), held()],
+      true,
+    );
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    let outcome: Awaited<ReturnType<typeof toRawHoney>> | undefined;
+    act(() => {
+      void toRawHoney(writes.current).then(moved => {
+        outcome = moved;
+      });
+    });
+    await act(async () => undefined);
+
+    expect(writes.current.stack).toMatchObject({
+      itemId: 'produce-honey',
+      name: 'Raw honey',
+    });
+    expect(outcome).toEqual({
+      status: 'moved',
+      receiptCorrectionRecorded: false,
+    });
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([]);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([
+      {
+        input: {
+          id: 'jars',
+          itemId: 'produce-honey',
+          version: 3,
+        },
+      },
+    ]);
+  });
+
+  it('names a stack of the new item in the same unit the pantry holds, sending nothing', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [
+      aPantry({
+        id: 'p1',
+        items: [
+          jars(),
+          aPantryItem({
+            id: 'honey-jars',
+            item: { id: 'produce-honey' },
+            unit: { symbol: 'jar' },
+          }),
+        ],
+      }),
+    ]);
+
+    let outcome: Awaited<ReturnType<typeof toRawHoney>> | undefined;
+    await act(async () => {
+      outcome = await toRawHoney(writes.current);
+    });
+
+    expect(outcome).toEqual({
+      status: 'duplicate',
+      existingPantryItemId: 'honey-jars',
+    });
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([]);
   });
 });

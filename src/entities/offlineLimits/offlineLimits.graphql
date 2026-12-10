@@ -1,0 +1,7 @@
+# The limits the server shares, the REFERENCE scope's root: how far back the
+# device keeps history and how long a queued write may wait to be replayed.
+fragment offlineLimits_row on OfflineLimits {
+  id
+  historyWindowDays
+  replayWindowDays
+}

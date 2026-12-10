@@ -14,8 +14,28 @@ import { isPlausibleReceiptDay, printedTimeOf } from '../utils/receiptDate';
 import { receiptReviewLines } from '../utils/receiptReviewLines';
 import type { ReceiptTotalsGap } from '../utils/parsedReceipt';
 import { fromServerReceipt, printedStoreOf } from '../utils/fromServerReceipt';
+import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+import { heldReplica } from '#replica/heldReplica';
 
 type ServerParse = NonNullable<ReceiptParseQuery['receiptParse']>;
+type ServerReceipt = NonNullable<ServerParse['receipt']>;
+
+/** A receipt with each printed unit as the reference data holds it. */
+const withUnits = (receipt: ServerReceipt, units: UnitIndex) => ({
+  ...receipt,
+  lines: receipt.lines.map(line => ({
+    ...line,
+    measureUnit: heldEntry(units, line.measureUnit),
+    packages: line.packages && {
+      ...line.packages,
+      size: {
+        ...line.packages.size,
+        measureUnit: heldEntry(units, line.packages.size.measureUnit),
+      },
+    },
+  })),
+});
 
 /**
  * The server's verdict that its lines do not add up to the receipt. A mismatch
@@ -46,7 +66,9 @@ export function outcomeOf(parse: ServerParse): ServerParseOutcome | undefined {
       const lowText = parse.warnings.some(
         warning => warning.code === ReceiptParseWarningCode.LowText,
       );
-      const parsed = receipt ? fromServerReceipt(receipt) : null;
+      const parsed = receipt
+        ? fromServerReceipt(withUnits(receipt, unitIndexIn(heldReplica())))
+        : null;
       // Never an empty review: too little text to read is a retake.
       if (!receipt || !parsed || lowText) return 'unreadable';
       if (receiptReviewLines(parsed).length === 0) return 'unreadable';

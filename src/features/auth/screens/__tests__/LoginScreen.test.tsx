@@ -1,6 +1,10 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { alertService } from '#services/alertService';
@@ -50,6 +54,27 @@ afterEach(() => {
 });
 
 describe('LoginScreen', () => {
+  it('says it needs a connection offline, sends nothing, and keeps what was typed', async () => {
+    const server = new EdgeServer();
+    renderOnDevice(<LoginScreen />, { link: server.link, realLinks: true });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    await signIn();
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      t('errors.codes.needsConnection'),
+    );
+    expect(server.received).toEqual([]);
+    expect(screen.getByTestId(authTestIDs.loginEmailInput)).toHaveDisplayValue(
+      EMAIL,
+    );
+    expect(
+      screen.getByTestId(authTestIDs.loginPasswordInput),
+    ).toHaveDisplayValue('Secret123');
+  });
+
   it('asks for a sign-in, with ways to a reset and to sign-up', () => {
     renderOnDevice(<LoginScreen />);
 

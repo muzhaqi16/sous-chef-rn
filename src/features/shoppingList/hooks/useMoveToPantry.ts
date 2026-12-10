@@ -54,7 +54,6 @@ export function useMoveToPantry({
           id: item.id,
           pantryId: input.pantryId,
           pantryItemId,
-          idempotencyKey: generateEntityId(),
           amount: input.amount,
           measurementProfile: input.measurementProfile,
           storageState: input.storageState,

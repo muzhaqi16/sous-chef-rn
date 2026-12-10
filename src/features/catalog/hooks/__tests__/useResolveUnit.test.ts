@@ -4,17 +4,18 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { theReference } from '#/test-utils/builders/reference';
 import { useStore } from '#store';
-import type { CachedUnit } from '#store/slices/appSlice';
 import { useHeldUnitResolver, useResolveUnit } from '../useResolveUnit';
 
-const HELD: CachedUnit[] = [
+type HeldUnit = Record<string, unknown> & { id: string };
+
+const HELD: HeldUnit[] = [
   { id: 'unit-lb', name: 'pound', symbol: 'lb', type: 'WEIGHT' },
   {
     id: 'unit-floz',
     name: 'fluid ounce',
     symbol: 'fl oz',
-    abbreviation: 'floz',
     type: 'VOLUME',
   },
   { id: 'unit-carton', name: 'carton', symbol: 'carton', type: 'COUNT' },
@@ -23,13 +24,21 @@ const HELD: CachedUnit[] = [
 ];
 
 // Held as the API names it to an Italian reader.
-const TABLESPOON_IT: CachedUnit = {
+const TABLESPOON_IT: HeldUnit = {
   id: 'unit-tbsp',
   name: 'tablespoon',
   symbol: 'tbsp',
   localizedSymbolForms: { one: 'cucchiaio', other: 'cucchiai' },
   localizedNameForms: { one: 'cucchiaio', other: 'cucchiai' },
   type: 'VOLUME',
+};
+
+/** A held unit no label of which reads as `oz`: only the API's aliases name it. */
+const AVOIRDUPOIS_OUNCE: HeldUnit = {
+  id: 'api-oz',
+  name: 'avoirdupois ounce',
+  symbol: 'avdp oz',
+  type: 'WEIGHT',
 };
 
 /** The API: it names a unit for every symbol but `xyz`. */
@@ -52,7 +61,7 @@ async function answered<T>(run: () => Promise<T>): Promise<T | undefined> {
 }
 
 interface Device {
-  held?: CachedUnit[];
+  held?: HeldUnit[];
   isOnline?: boolean;
   apiReachable?: boolean | null;
 }
@@ -62,9 +71,10 @@ function resolverOn(
   server: EdgeServer,
   { held = HELD, isOnline = true, apiReachable = null }: Device = {},
 ) {
-  useStore.setState({ cachedUnits: held, isOnline, apiReachable });
+  useStore.setState({ isOnline, apiReachable });
   const { result } = renderHookOnDevice(() => useResolveUnit(), {
     link: server.link,
+    seed: [theReference({ units: held })],
   });
   return {
     id: (picked: string | null, text: string) =>
@@ -75,9 +85,9 @@ function resolverOn(
 }
 
 describe('useResolveUnit', () => {
-  it('keeps a picked unit, and asks the API for one the device does not hold, its text trimmed', async () => {
+  it('keeps a picked unit, and asks the API for one its labels do not name, its text trimmed', async () => {
     const server = api();
-    const resolve = resolverOn(server);
+    const resolve = resolverOn(server, { held: [...HELD, AVOIRDUPOIS_OUNCE] });
 
     expect(await resolve.id('picked-unit', 'kg')).toBe('picked-unit');
     expect(await resolve.id(null, '   ')).toBeNull();
@@ -89,7 +99,6 @@ describe('useResolveUnit', () => {
   it.each([
     ['its symbol', 'lb', 'unit-lb'],
     ['its name, in any case', 'Pound', 'unit-lb'],
-    ['its abbreviation', 'FLOZ', 'unit-floz'],
     ['a plural', 'lbs', 'unit-lb'],
     ['periods and spaces, as the API spells it', 'Fl. Oz.', 'unit-floz'],
     ['its words run together', 'fl.oz.', 'unit-floz'],
@@ -211,8 +220,9 @@ describe('useResolveUnit', () => {
 
 describe('useHeldUnitResolver', () => {
   it('keeps a pick whatever its text reads, else takes the held unit the text names', () => {
-    useStore.setState({ cachedUnits: HELD });
-    const { result } = renderHookOnDevice(() => useHeldUnitResolver());
+    const { result } = renderHookOnDevice(() => useHeldUnitResolver(), {
+      seed: [theReference({ units: HELD })],
+    });
     const { pickedOrHeld } = result.current;
 
     expect(pickedOrHeld('unit-lb', 'WEIGHT', 'cans')).toEqual({

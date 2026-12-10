@@ -70,7 +70,6 @@ describe('the aisle picker', () => {
     expect(sent(server)).toEqual([
       {
         input: {
-          idempotencyKey: expect.any(String),
           id: 'line-1',
           version: 4,
           storePrefs: { storeDepartmentOverride: 'FROZEN' },
@@ -93,7 +92,6 @@ describe('the aisle picker', () => {
     expect(sent(server)).toEqual([
       {
         input: {
-          idempotencyKey: expect.any(String),
           id: 'line-1',
           version: 4,
           storePrefs: { storeDepartmentOverride: null },

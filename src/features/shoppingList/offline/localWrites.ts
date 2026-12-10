@@ -1,10 +1,11 @@
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import {
   PANTRY_ITEM_TABLE,
+  pantryRows,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
 import type { ApolloCache, OperationVariables } from '@apollo/client';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -14,8 +15,14 @@ import {
   withCurrentUnits,
 } from '#apollo/offlineQueue/replayPreparation';
 import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
+import {
+  keepFailedElements,
+  keptIds,
+  rowsAmong,
+} from '#apollo/offlineQueue/failedElements';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import {
+  reconcileBatchMoveReplay,
   reconcileShoppingAddReplay,
   reconcileShoppingCreateReplay,
 } from './replayReconcilers';
@@ -70,10 +77,11 @@ import { cachedRecord } from '#replica/cachedRecord';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import {
   ListFeed_LineItemFragmentDoc,
-  ListFeed_LineUnitFragmentDoc,
   ListFeed_OwnerFragmentDoc,
 } from './listFeed.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
+import { unitRef } from '#entities/unit/unitData';
 
 // What each write changes in the replica's rows. Answers land as rows, so
 // none has a `commit`.
@@ -123,12 +131,7 @@ function completeLine(
       movedToPantryAt: null,
     },
     item,
-    unit: line.unitId
-      ? cachedRecord(cache, ListFeed_LineUnitFragmentDoc, {
-          ...records.unit,
-          id: line.unitId,
-        })
-      : null,
+    unit: line.unitId ? unitRef(line.unitId) : null,
   };
 }
 
@@ -400,6 +403,14 @@ export const addItemToShoppingListWrite = defineRowWrite(
     rows: addRowsMutator,
     prepare: withCurrentUnits,
     mergeReporter: reconcileShoppingAddReplay,
+    refusedRows: keepFailedElements('items', (inputs, { kept }) => {
+      const ids = keptIds(kept, 'id');
+      return {
+        ...inputs,
+        rows: rowsAmong(inputs.rows, ids),
+        lines: rowsAmong(inputs.lines, ids),
+      };
+    }),
   },
 );
 export const createShoppingListWrite = defineRowWrite(
@@ -413,7 +424,6 @@ export const deleteShoppingListWrite = defineRowWrite(
 export const updateShoppingListItemWrite = defineRowWrite(
   UpdateShoppingListItemDocument,
   {
-    keyed: true,
     // A pull confirming the row has put it where the server has it.
     settlesFromFeed: true,
     conflict: listLineConflict,
@@ -484,6 +494,114 @@ export const moveShoppingItemToPantryWrite = defineRowWrite(
   },
 );
 
+/** What a batch move takes: the moment it was made. */
+export type MovePurchasedInputs = { now: string };
+
+/** The stacks a batch move makes, one per line it moves, complete. */
+type CompletedPurchasedMove = { stackRows?: PantryItemFields[] };
+
+/** Each line a batch move sends, and the stack it mints for it. */
+function purchasedLinesOf(
+  variables: OperationVariables,
+): { lineId: string; pantryItemId: string }[] {
+  const { lines } = inputOf(variables);
+  return Array.isArray(lines)
+    ? lines.flatMap((line: unknown) =>
+        isRecord(line) &&
+        typeof line.shoppingListItemId === 'string' &&
+        typeof line.pantryItemId === 'string'
+          ? [
+              {
+                lineId: line.shoppingListItemId,
+                pantryItemId: line.pantryItemId,
+              },
+            ]
+          : [],
+      )
+    : [];
+}
+
+/** The pantry a list's batch move stocks: its home's default, as the API picks it. */
+function defaultPantryIdOf(read: RowRead, listId: string): string | undefined {
+  const homeId = read.read(SHOPPING_LIST_TABLE, listId)?.homeId;
+  if (!homeId) return undefined;
+  const [pantry] = read.select(
+    pantryRows,
+    and(eq(pantryRows.homeId, homeId), eq(pantryRows.isDefault, true)),
+  );
+  return pantry?.id;
+}
+
+/** An amount the API counts: neither unset nor zero. */
+const counted = (value: number | null): number | undefined =>
+  value === null || value === 0 ? undefined : value;
+
+/**
+ * A batch move: each line it sends bought and not yet moved goes to the home's
+ * default pantry as the single move lands it, its bought amount in its own
+ * unit, and stays on the list stamped moved. A line moved before is the
+ * server's to answer again, so it changes nothing here.
+ */
+const movePurchasedMutator: RowMutator<
+  MovePurchasedInputs & CompletedPurchasedMove
+> = {
+  captures: ['stackRows'],
+  capture: (read, variables, { given: { now }, cache }) => {
+    const { shoppingListId: listId } = inputOf(variables);
+    const pantryId =
+      typeof listId === 'string' ? defaultPantryIdOf(read, listId) : undefined;
+    if (!pantryId || !now) return { stackRows: [] };
+    return {
+      stackRows: purchasedLinesOf(variables).flatMap(
+        ({ lineId, pantryItemId }) => {
+          const line = read.read(SHOPPING_LIST_ITEM_TABLE, lineId);
+          if (
+            !line?.isPurchased ||
+            line.listId !== listId ||
+            line.purchaseInfo.movedToPantryAt
+          ) {
+            return [];
+          }
+          const quantity =
+            counted(line.purchaseInfo.purchasedQuantity) ??
+            counted(line.quantity) ??
+            1;
+          const row = localMoveRow({
+            item: { itemName: line.itemName, item: line.item, unit: null },
+            pantryId,
+            amount: { measured: { quantity, unitId: line.unit?.id } },
+          });
+          return [completeLocalStack(read, cache, pantryItemId, row, now)];
+        },
+      ),
+    };
+  },
+  apply: (edit, { variables, inputs: { stackRows = [], now } }) => {
+    const minted = new Map(stackRows.map(row => [row.id, row]));
+    for (const { lineId, pantryItemId } of purchasedLinesOf(variables)) {
+      const stackRow = minted.get(pantryItemId);
+      if (!stackRow) continue;
+      if (!edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
+        edit.put(PANTRY_ITEM_TABLE, stackRow);
+      }
+      markLineBought(edit, lineId, now, { movedToPantry: true });
+    }
+  },
+};
+
+export const movePurchasedItemsToPantryWrite = defineRowWrite(
+  MovePurchasedItemsToPantryDocument,
+  {
+    subject: { key: 'lines', rowKey: 'pantryItemId', mints: true },
+    rows: movePurchasedMutator,
+    mergeReporter: reconcileBatchMoveReplay,
+    refusedRows: keepFailedElements('lines', (inputs, { kept }) => ({
+      ...inputs,
+      stackRows: rowsAmong(inputs.stackRows, keptIds(kept, 'pantryItemId')),
+    })),
+  },
+);
+
 /** The shopping list writes, for the kernel's list. */
 export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
   addItemToShoppingListWrite,
@@ -502,4 +620,5 @@ export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateShoppingListReminderWrite,
   deleteShoppingListReminderWrite,
   moveShoppingItemToPantryWrite,
+  movePurchasedItemsToPantryWrite,
 ];

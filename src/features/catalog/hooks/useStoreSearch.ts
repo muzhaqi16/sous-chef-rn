@@ -19,6 +19,11 @@ import { useAutocompleteSearch } from './useAutocompleteSearch';
 import { useUsualStores } from './useUsualStores';
 import { StorePlacesDocument } from './useStoreSearch.generated';
 import { onFailedRead } from '#utils/onFailedRead';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** Where nearby stores are found from: a typed zip, or the device's place. */
 export type StoreSearchPlace =
@@ -34,6 +39,15 @@ interface FoundStore {
   hasCollectedPrices?: boolean;
   priceStandIn?: object | null;
 }
+
+/** A store an online answer names, its chain as the reference data holds it. */
+const withChain = <T extends { chain: { id: string } | null }>(
+  store: T,
+  chainIndex: ChainIndex,
+): Omit<T, 'chain'> & Pick<FoundStore, 'chain'> => ({
+  ...store,
+  chain: heldEntry(chainIndex, store.chain),
+});
 
 const MIN_TERM = 2;
 const DEBOUNCE_MS = 300;
@@ -77,6 +91,7 @@ export function useStoreSearch({
   });
   // The stores the device holds: its owners' labels, and those usual stores name.
   const heldStores: FoundStore[] = useAllHeldStores();
+  const chainIndex = useChainIndex();
   const [searchStores, named] = useLazyQuery(SearchStoresDocument, {
     refetchOn: false,
   });
@@ -92,7 +107,9 @@ export function useStoreSearch({
         error => logger.warn('Store search failed', error),
       );
     },
-    getResults: () => named.data?.stores.edges.map(edge => edge.node) ?? [],
+    getResults: () =>
+      named.data?.stores.edges.map(edge => withChain(edge.node, chainIndex)) ??
+      [],
     loading: named.loading,
     keyExtractor: store => store.id,
     minChars: MIN_TERM,
@@ -144,7 +161,8 @@ export function useStoreSearch({
       : [];
   const stores: FoundOption[] = places
     ? places.flatMap(({ store, placeId, name, address, distanceKm }) => {
-        if (store) return [storeFound(store, distanceKm)];
+        if (store)
+          return [storeFound(withChain(store, chainIndex), distanceKm)];
         return placeId
           ? [placeOption({ placeId, name, address, distanceKm })]
           : [];
@@ -152,7 +170,7 @@ export function useStoreSearch({
     : heldByName.map(store => storeFound(store, null));
   const chainsNamed = new Map<string, StoreOption>();
   const heldFound: FoundStore[] = places
-    ? places.flatMap(({ store }) => store ?? [])
+    ? places.flatMap(({ store }) => (store ? withChain(store, chainIndex) : []))
     : heldByName;
   for (const { chain } of chains && search ? heldFound : []) {
     if (chain && search && matchesTerm(chain, search, ['name'])) {

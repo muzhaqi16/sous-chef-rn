@@ -49,16 +49,16 @@ beforeEach(() => mockCatchUp.mockClear());
 it('catches the feed up after an online write that names a held row', async () => {
   await run(
     gql`
-      mutation ChangePantryItemUnit {
-        changePantryItemUnit {
+      mutation UpdateHomeItemPhoto {
+        updateHomeItemPhoto {
           __typename
         }
       }
     `,
     {
-      changePantryItemUnit: {
-        __typename: 'ChangePantryItemUnitPayload',
-        pantryItem: stack,
+      updateHomeItemPhoto: {
+        __typename: 'HomeItemPhotoPayload',
+        pantryItems: [stack],
       },
     },
   );

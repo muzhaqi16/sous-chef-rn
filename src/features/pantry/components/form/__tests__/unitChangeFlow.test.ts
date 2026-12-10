@@ -42,8 +42,10 @@ const converted = (
   toUnit: DOZ,
   quantityBefore: 1,
   quantityAfter: 1 / 12,
+  heldQuantityAfter: 1 / 12,
   batches: [],
   minQuantityAfter: null,
+  restockQuantityAfter: null,
   dropsNetWeight: false,
   dropsPortions: false,
   dropsThresholds: false,
@@ -162,6 +164,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -171,7 +174,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, EGGS);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('sends nothing on Cancel', async () => {
@@ -246,6 +253,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-pc', resolution: 'RECOUNT', quantity: 12 },
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -258,7 +266,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, TWELVE);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-pc' }, seenAt(3));
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-pc' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
   });
 
@@ -307,6 +319,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -316,7 +329,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, ONE_DOZEN);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('confirms once where both read the same', async () => {
@@ -329,6 +346,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -366,7 +384,11 @@ describe('runUnitChange', () => {
     await runUnitChange(d, { unitId: 'u-doz', amount: 3 });
 
     expect(alertLabels()).toEqual(['Cancel', 'Change unit']);
-    expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
+    expect(change).toHaveBeenCalledWith(
+      { unitId: 'u-doz' },
+      seenAt(3),
+      expect.anything(),
+    );
   });
 
   describe('where no route exists: 2 ct of chicken as 1/2 lb', () => {
@@ -395,6 +417,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-lb', resolution: 'RECOUNT', quantity: 0.5 },
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -443,6 +466,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-lb', resolution: 'CONVERT' },
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -455,6 +479,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ resolution: 'RECOUNT', quantity: 2 }),
         seenAt(3),
+        expect.anything(),
       );
     });
   });
@@ -489,6 +514,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
         seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -526,6 +552,7 @@ describe('runUnitChange', () => {
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-stick', packageSize },
         seenAt(3),
+        expect.anything(),
       );
     });
   });
@@ -585,7 +612,11 @@ describe('runUnitChange', () => {
     expect(alertMessage(1)).toMatch(
       /^This item changed while you were looking/,
     );
-    expect(change).toHaveBeenLastCalledWith({ unitId: 'u-doz' }, seenAt(4));
+    expect(change).toHaveBeenLastCalledWith(
+      { unitId: 'u-doz' },
+      seenAt(4),
+      expect.anything(),
+    );
   });
 
   it('gives up after repeated conflicts', async () => {

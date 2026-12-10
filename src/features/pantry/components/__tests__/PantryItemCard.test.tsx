@@ -2,17 +2,17 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount, type AccountSeed } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
-  aUnit,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { seedDevice } from '#/test-utils/builders/seed';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
@@ -23,7 +23,6 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
 import { changeLanguage, t } from '#i18n';
-import { useStore } from '#store';
 import { toDateKey } from '#domain/dateKey';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useRecordPantryUsage } from '../../hooks/mutations/useRecordPantryUsage';
@@ -129,13 +128,14 @@ function Changing({
 /** The person makes `change` while the transport fails: it waits in the queue. */
 async function changeOffline(
   change: (writes: StackWrites) => Promise<unknown>,
+  seed: Seed[] = [],
 ) {
   const lost = new NetworkRequestError('Network request failed');
   const server = new EdgeServer()
     .fails(UpdatePantryItemDocument, lost)
     .fails(CreatePantryItemUsageDocument, lost);
   renderOnDevice(<Changing change={change} />, {
-    seed: [anAccount(), held()],
+    seed: [anAccount(), held(), ...seed],
     link: server.link,
     realLinks: true,
   });
@@ -320,23 +320,25 @@ describe('PantryItemCard', () => {
   // USE-05 offline: only the server turns 4 oz into the stack's pounds, so the
   // row shows the use as entered, waiting, and moves no stock.
   it('shows a queued use only the server can convert as the amount entered', async () => {
-    useStore
-      .getState()
-      .setCachedUnits([aUnit({ symbol: 'oz', type: 'WEIGHT' })]);
-    await changeOffline(({ recordUsage }) =>
-      recordUsage({
-        pantryItemId: 'pantry-1',
-        quantity: 4,
-        usageUnitId: 'unit-oz',
-        usage: { purpose: 'COOKING' },
-        fallback: '',
-      }),
+    await changeOffline(
+      ({ recordUsage }) =>
+        recordUsage({
+          pantryItemId: 'pantry-1',
+          quantity: 4,
+          usageUnitId: 'unit-oz',
+          usage: { purpose: 'COOKING' },
+          fallback: '',
+        }),
+      [
+        theReference({
+          units: [{ id: 'unit-oz', name: 'oz', symbol: 'oz', type: 'WEIGHT' }],
+        }),
+      ],
     );
 
     expect(
       screen.getByText(t('pantryScreen.pendingAmount', { amount: '4 oz' })),
     ).toBeVisible();
-    useStore.getState().setCachedUnits([]);
   });
 
   describe('row status', () => {

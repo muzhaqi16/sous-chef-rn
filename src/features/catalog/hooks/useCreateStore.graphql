@@ -6,6 +6,7 @@ mutation CreateStore($input: CreateStoreInput!) {
   createStore(input: $input) {
     __typename
     ... on CreateStorePayload {
+      converged
       outcome
       store {
         id
@@ -13,7 +14,6 @@ mutation CreateStore($input: CreateStoreInput!) {
         address
         chain {
           id
-          name
         }
         ownerHomeId
         ownerUserId

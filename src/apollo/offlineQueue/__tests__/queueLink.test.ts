@@ -34,10 +34,11 @@ import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { CreateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 
 // Mock the store module
 jest.mock('#store', () => ({
@@ -48,6 +49,11 @@ jest.mock('#store', () => ({
     getInitialState: jest.fn(),
     destroy: jest.fn(),
   },
+}));
+
+// The probe a refusal asks for runs on its own clock, past this test.
+jest.mock('#apollo/links/apiReachabilityBreaker', () => ({
+  apiReachabilityBreaker: { checkNow: jest.fn() },
 }));
 
 // Mock queueStore so we can spy on addMutation
@@ -458,8 +464,8 @@ describe('createQueueLink', () => {
       // The live Apollo operation context carries client internals that must
       // not be persisted: functions vanish under JSON serialization and a
       // circular value would make the MMKV write throw, losing the enqueue.
-      // Idempotency now rides on input.idempotencyKey (in the variables), not on
-      // the context, so only localFirst survives here.
+      // Idempotency rides on the stored pending write's id, not on the context,
+      // so only localFirst survives here.
       const circular: Record<string, unknown> = {};
       circular.self = circular;
       const operation = makeOperation({
@@ -840,28 +846,15 @@ describe('createQueueLink', () => {
       });
     });
 
-    // The replay may run after the unit has left the cache, so the symbol its
-    // reference restates is read now, while the row keeps the unit cached.
-    it('records the cached values the replay reads when it queues', done => {
+    // The replay may run after the reference data has renamed or retired the
+    // unit, so the symbol its reference restates is read now.
+    it('records the unit symbols the replay reads when it queues', done => {
       mockedGetState.mockReturnValue({
         isOnline: false,
         user: { id: 'user-1' },
       });
+      seedDevice(theReference({ units: [{ id: 'unit-1', symbol: 'tbsp' }] }));
       const cache = makeCache();
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Unit', id: 'unit-1' }),
-        fragment: gql`
-          fragment QueuedUnit on Unit {
-            id
-            symbol
-          }
-        `,
-        data: asAbbreviation({
-          __typename: 'Unit',
-          id: 'unit-1',
-          symbol: 'tbsp',
-        }),
-      });
       const operation = makeOperation({
         query: UpdateShoppingListItemDocument,
         operationName: operationNameOf(UpdateShoppingListItemDocument),
@@ -985,7 +978,7 @@ describe('createQueueLink', () => {
       });
     });
 
-    it('rejects a non-allowlisted mutation with a network-shaped error instead of ghost-queueing it', done => {
+    it('refuses a write that needs the server, and asks the probe to check now', done => {
       mockedGetState.mockReturnValue({
         isOnline: false,
         user: { id: 'user-1' },
@@ -1012,6 +1005,7 @@ describe('createQueueLink', () => {
           expect((err as Error).message).toContain('CreateRecipeReview');
           expect(forward).not.toHaveBeenCalled();
           expect(queueStore.addMutation).not.toHaveBeenCalled();
+          expect(apiReachabilityBreaker.checkNow).toHaveBeenCalledTimes(1);
           done();
         },
       });
@@ -1078,7 +1072,7 @@ describe('createQueueLink', () => {
       });
     });
 
-    it('does NOT queue a non-localFirst mutation — it fires (and may fail) as before', done => {
+    it('refuses a write that needs the server, without sending it, while the API is down on working Wi-Fi', done => {
       mockedGetState.mockReturnValue({
         isOnline: true,
         apiReachable: false,
@@ -1093,9 +1087,11 @@ describe('createQueueLink', () => {
       const forward = makeForward();
 
       link.request(operation, forward).subscribe({
-        complete() {
-          expect(forward).toHaveBeenCalledTimes(1);
+        error(err) {
+          expect(err).toBeInstanceOf(OfflineRejectedError);
+          expect(forward).not.toHaveBeenCalled();
           expect(queueStore.addMutation).not.toHaveBeenCalled();
+          expect(apiReachabilityBreaker.checkNow).toHaveBeenCalledTimes(1);
           done();
         },
       });
@@ -1132,19 +1128,35 @@ describe('createQueueLink', () => {
   });
 
   describe('never-queue operations', () => {
-    const neverQueueDocuments = [
-      RefreshTokenDocument,
-      LoginDocument,
-      RegisterDocument,
-      VerifyEmailDocument,
-    ];
+    it('forwards a token refresh even when offline', done => {
+      mockedGetState.mockReturnValue({
+        isOnline: false,
+        user: { id: 'user-1' },
+      });
+      const opName = operationNameOf(RefreshTokenDocument);
+      const operation = makeOperation({
+        query: RefreshTokenDocument,
+        operationName: opName,
+      });
+      const forward = makeForward({ [opName.toLowerCase()]: { ok: true } });
 
-    neverQueueDocuments.forEach(document => {
+      link.request(operation, forward).subscribe({
+        complete() {
+          expect(forward).toHaveBeenCalledTimes(1);
+          expect(queueStore.addMutation).not.toHaveBeenCalled();
+          done();
+        },
+      });
+    });
+
+    [LoginDocument, RegisterDocument, VerifyEmailDocument].forEach(document => {
       const opName = operationNameOf(document);
-      it(`forwards ${opName} even when offline`, done => {
+
+      it(`forwards ${opName} online, never queuing it`, done => {
         mockedGetState.mockReturnValue({
-          isOnline: false,
-          user: { id: 'user-1' },
+          isOnline: true,
+          apiReachable: true,
+          user: null,
         });
         const operation = makeOperation({
           query: document,
@@ -1152,11 +1164,28 @@ describe('createQueueLink', () => {
         });
         const forward = makeForward({ [opName.toLowerCase()]: { ok: true } });
 
-        const observable = link.request(operation, forward);
-        observable.subscribe({
+        link.request(operation, forward).subscribe({
           complete() {
             expect(forward).toHaveBeenCalledTimes(1);
             expect(queueStore.addMutation).not.toHaveBeenCalled();
+            done();
+          },
+        });
+      });
+
+      it(`refuses ${opName} offline as needing the server for identity`, done => {
+        mockedGetState.mockReturnValue({ isOnline: false, user: null });
+        const operation = makeOperation({
+          query: document,
+          operationName: opName,
+        });
+        const forward = makeForward();
+
+        link.request(operation, forward).subscribe({
+          error(err) {
+            expect(err).toBeInstanceOf(OfflineRejectedError);
+            expect(err).toHaveProperty('needs', 'identity');
+            expect(forward).not.toHaveBeenCalled();
             done();
           },
         });

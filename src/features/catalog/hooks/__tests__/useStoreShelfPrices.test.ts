@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { useState } from 'react';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -8,6 +9,7 @@ import {
 import type { Seed } from '#/test-utils/builders/seed';
 import {
   aShelfPricesAnswer,
+  theShelfPriceUnits,
   SHELF_PRICE_SEEN,
   type ShelfPriceSeed,
   type SimilarPriceSeed,
@@ -15,7 +17,6 @@ import {
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import { useStore } from '#store';
 import { formatMonthDay } from '#utils/formatters/date';
 import { formatCurrency } from '#utils/formatters/number';
 import { StoreShelfPricesDocument } from '../useStoreShelfPrices.generated';
@@ -47,15 +48,18 @@ const appletonAt = (
 
 interface Visit {
   listId?: string | null;
+  /** The currencies the device holds; unstated, none. */
+  currencies?: { id: string; code: string; decimalPlaces: number }[];
   pricesOn?: boolean;
   /** The store the held list is for; unstated, the list is not held. */
   listStore?: { id: string; name: string };
   similar?: SimilarPriceSeed[];
 }
 
-const seedsOf = ({ pricesOn = true, listStore }: Visit): Seed[] => [
+const seedsOf = ({ pricesOn = true, listStore, currencies }: Visit): Seed[] => [
   anAccount({ id: 'user-1', pricesOn }),
   ...(listStore ? [aShoppingList({ id: 'list-1', store: listStore })] : []),
+  ...(currencies ? [theReference({ currencies })] : []),
 ];
 
 /** The hook over `item-1`, answered with `prices`, once its answer lands. */
@@ -66,7 +70,10 @@ async function pricesFor(prices: ShelfPriceSeed[], visit: Visit = {}) {
   );
   const { result } = renderHookOnDevice(
     () => useStoreShelfPrices('item-1', visit.listId ?? 'list-1'),
-    { seed: seedsOf(visit), link: server.link },
+    {
+      seed: [...seedsOf(visit), theShelfPriceUnits(prices, visit.similar)],
+      link: server.link,
+    },
   );
   await server.answered(StoreShelfPricesDocument);
   return { server, current: result.current };
@@ -75,15 +82,11 @@ async function pricesFor(prices: ShelfPriceSeed[], visit: Visit = {}) {
 const rowsFor = async (prices: ShelfPriceSeed[], visit?: Visit) =>
   (await pricesFor(prices, visit)).current.rows;
 
-const onlyRow = async (price: ShelfPriceSeed) => {
-  const [row] = await rowsFor([price]);
+const onlyRow = async (price: ShelfPriceSeed, visit?: Visit) => {
+  const [row] = await rowsFor([price], visit);
   if (!row) throw new Error('no row');
   return row;
 };
-
-afterEach(() => {
-  useStore.getState().setCurrencyDecimals({});
-});
 
 describe('useStoreShelfPrices', () => {
   it('asks for the item, and keeps the server order', async () => {
@@ -178,10 +181,9 @@ describe('useStoreShelfPrices', () => {
     });
 
     it('reads in its own currency and decimal places', async () => {
-      useStore.getState().setCurrencyDecimals({ JPY: 0 });
-
       const row = await onlyRow(
         at(KROGER, { price: 298, currency: 'JPY', per: 'pc' }),
+        { currencies: [{ id: 'cur-jpy', code: 'JPY', decimalPlaces: 0 }] },
       );
 
       expect(row.price).toContain('¥298');

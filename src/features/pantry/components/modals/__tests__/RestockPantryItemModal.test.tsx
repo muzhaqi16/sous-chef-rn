@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import { aPantry, type PantryItemSeed } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
@@ -68,13 +69,18 @@ function RestockOpener({ itemId }: { itemId: string }) {
  */
 function openRestock(
   stack: PantryItemSeed = FLOUR,
-  { pricesOn = true, server = new EdgeServer() } = {},
+  {
+    pricesOn = true,
+    server = new EdgeServer(),
+    units = [] as { id: string; name: string; symbol: string; type: string }[],
+  } = {},
 ) {
+  const found = [
+    searched('lb', 'pound', 'WEIGHT'),
+    searched('can', 'can', 'COUNT'),
+  ];
   server.answers(SearchUnitsDocument, {
-    searchUnits: [
-      searched('lb', 'pound', 'WEIGHT'),
-      searched('can', 'can', 'COUNT'),
-    ],
+    searchUnits: found.map(({ id }) => ({ id })),
   });
   renderOnDevice(
     <PantryModalsProvider
@@ -87,7 +93,11 @@ function openRestock(
       <RestockOpener itemId={stack.id} />
     </PantryModalsProvider>,
     {
-      seed: [anAccount({ pricesOn }), aPantry({ id: 'p1', items: [stack] })],
+      seed: [
+        anAccount({ pricesOn }),
+        aPantry({ id: 'p1', items: [stack] }),
+        theReference({ units: [...found, ...units] }),
+      ],
       link: server.link,
     },
   );
@@ -152,7 +162,6 @@ const restocked = (over: Record<string, unknown> = {}) => ({
     amount: { measured: { quantity: 1, unitId: 'unit-lbs' } },
     expiresOn: null,
     today: todayKey(),
-    idempotencyKey: expect.any(String),
     ...over,
   },
 });
@@ -162,8 +171,6 @@ beforeEach(() => {
   useStore.setState({
     isOnline: true,
     apiReachable: true,
-    cachedUnits: [],
-    lastUnitsFetchedAt: Date.now(),
   });
 });
 
@@ -402,12 +409,9 @@ describe('a package of a different size', () => {
   });
 
   it('counts in the held unit a typed plural names, not picked', async () => {
-    useStore.setState({
-      cachedUnits: [
-        { id: 'unit-can', name: 'can', symbol: 'can', type: 'COUNT' },
-      ],
+    const server = openRestock(SOUP, {
+      units: [{ id: 'unit-can', name: 'can', symbol: 'can', type: 'COUNT' }],
     });
-    const server = openRestock(SOUP);
     askSize();
     typeSize('12');
     fireEvent.changeText(

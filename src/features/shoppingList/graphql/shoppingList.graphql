@@ -100,6 +100,7 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
   createShoppingList(input: $input) {
     __typename
     ... on CreateShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -132,6 +133,7 @@ mutation UpdateShoppingList($input: UpdateShoppingListInput!) {
   updateShoppingList(input: $input) {
     __typename
     ... on UpdateShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -158,6 +160,7 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
   completeShoppingList(input: $input) {
     __typename
     ... on CompleteShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -184,6 +187,7 @@ mutation MarkShoppingListAsActive($input: MarkShoppingListAsActiveInput!) {
   markShoppingListAsActive(input: $input) {
     __typename
     ... on MarkShoppingListAsActivePayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -212,6 +216,7 @@ mutation CreateRecurringShoppingList(
   createRecurringShoppingList(input: $input) {
     __typename
     ... on CreateRecurringShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -238,6 +243,7 @@ mutation CancelRecurring($input: CancelRecurringInput!) {
   cancelRecurring(input: $input) {
     __typename
     ... on CancelRecurringPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -264,6 +270,7 @@ mutation MarkShoppingListAsTemplate($input: MarkShoppingListAsTemplateInput!) {
   markShoppingListAsTemplate(input: $input) {
     __typename
     ... on MarkShoppingListAsTemplatePayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -290,6 +297,7 @@ mutation UpdateShoppingListReminder($input: UpdateShoppingListReminderInput!) {
   updateShoppingListReminder(input: $input) {
     __typename
     ... on UpdateShoppingListReminderPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -316,6 +324,7 @@ mutation DeleteShoppingListReminder($input: DeleteShoppingListReminderInput!) {
   deleteShoppingListReminder(input: $input) {
     __typename
     ... on DeleteShoppingListReminderPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -342,6 +351,7 @@ mutation MarkShoppingListAsDefault($input: MarkShoppingListAsDefaultInput!) {
   markShoppingListAsDefault(input: $input) {
     __typename
     ... on MarkShoppingListAsDefaultPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -458,13 +468,13 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
   addItemsToShoppingList(input: $input) {
     __typename
     ... on AddItemsToShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
       }
       results {
         index
-        clientId
         success
         outcome
         failure {
@@ -536,6 +546,7 @@ mutation RemoveItemFromShoppingList($input: RemoveItemFromShoppingListInput!) {
   removeItemFromShoppingList(input: $input) {
     __typename
     ... on RemoveItemFromShoppingListPayload {
+      converged
       shoppingListItem {
         id
       }
@@ -627,6 +638,7 @@ mutation MoveShoppingItemToPantry($input: MoveShoppingItemToPantryInput!) {
   moveShoppingItemToPantry(input: $input) {
     __typename
     ... on MoveShoppingItemToPantryPayload {
+      converged
       storageLocation {
         version
         id
@@ -682,6 +694,7 @@ mutation BulkRemoveItemsFromShoppingList(
   bulkRemoveItemsFromShoppingList(input: $input) {
     __typename
     ... on BulkRemoveItemsFromShoppingListPayload {
+      converged
       summary {
         total
         succeeded

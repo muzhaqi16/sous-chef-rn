@@ -7,6 +7,8 @@ import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
 import { useEditListLine } from '#features/shoppingList/offline/listWrites';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 export interface QuantityEditItem {
   id: string;
@@ -44,12 +46,13 @@ export function useQuantityEditModal(): UseQuantityEditModalResult {
   const [isLoading, setIsLoading] = useState(false);
 
   const line = useListLine(selectedItemId);
+  const units = useUnitIndex();
 
   // The sheet opens on the amount as the row reads it, and saves what is typed
   // in that unit; an untouched sheet saves nothing.
   const readingSystem = useReadingSystem();
   const shown = line ? shownLineReading(line, readingSystem) : null;
-  const storedUnit = line?.unit ?? null;
+  const storedUnit = heldEntry(units, line?.unit);
   // A reading names its own unit, carried whole like the stored one.
   const shownUnit = shown
     ? { id: shown.unitId, unit: shown }

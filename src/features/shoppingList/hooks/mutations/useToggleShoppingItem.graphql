@@ -22,12 +22,6 @@ fragment useToggleShoppingItem_item on ShoppingListItem {
   unitName
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   sortOrder
   item {

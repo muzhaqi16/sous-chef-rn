@@ -11,7 +11,6 @@ import type { RowAdoption } from '#apollo/offlineQueue/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import type { Settled } from '#apollo/utils/settleMutation';
-import { generateEntityId } from '#utils/generateEntityId';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 import { errorService } from '#services/errorService';
@@ -160,7 +159,7 @@ export class PendingWrites {
       id: generateId(),
       operationName,
       document,
-      variables: local.keyed ? withIdempotencyKey(sent) : sent,
+      variables: sent,
       inputs: {
         ...given,
         ...effects.capture(operationName, sent, {
@@ -508,13 +507,6 @@ export class PendingWrites {
       ? variables
       : { ...variables, input: { ...input, version: answered } };
   }
-}
-
-function withIdempotencyKey(variables: OperationVariables): OperationVariables {
-  const { input } = variables;
-  return isRecord(input)
-    ? { ...variables, input: { ...input, idempotencyKey: generateEntityId() } }
-    : variables;
 }
 
 const instances = new WeakMap<ApolloCache, PendingWrites>();

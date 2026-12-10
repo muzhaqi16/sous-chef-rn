@@ -18,6 +18,8 @@ import {
 } from './useStorePriceMemory.generated';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { unitLabel } from '#utils/formatQuantity';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** The newest price the household paid, worded for the card. */
 export interface LastPaidLine {
@@ -53,6 +55,7 @@ export function useStorePriceMemory(
   recordsIn: string | null,
 ) {
   const { t } = useTranslation();
+  const units = useUnitIndex();
   const homeId = useSelectedHomeId();
   const shown = listId && homeId ? { listId, homeId } : null;
   // The scan's lookup stores these with the item and the list in store mode,
@@ -107,7 +110,7 @@ export function useStorePriceMemory(
           ? perBasis(t, last.basis, money(normalized))
           : t('labels.pricePer.unit', {
               price: money(last.unitPrice),
-              unit: unitLabel(last.unit),
+              unit: unitLabel(heldEntry(units, last.unit)),
             }),
       storeName: last.store?.name ?? null,
       paidOn: formatMonthDay(new Date(last.paidAt)),

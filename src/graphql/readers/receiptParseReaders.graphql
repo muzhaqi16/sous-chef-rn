@@ -12,11 +12,6 @@ fragment ReceiptParseReaders on ReceiptParse {
       kind
       measureUnit {
         id
-        localizedSymbolForms {
-          one
-          other
-        }
-        symbol
       }
       name
       packages {
@@ -24,11 +19,6 @@ fragment ReceiptParseReaders on ReceiptParse {
         size {
           measureUnit {
             id
-            localizedSymbolForms {
-              one
-              other
-            }
-            symbol
           }
           quantity
           unit

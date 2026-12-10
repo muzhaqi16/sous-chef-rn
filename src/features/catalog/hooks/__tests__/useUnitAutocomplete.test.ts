@@ -3,10 +3,8 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import {
-  GetCommonUnitsDocument,
-  SearchUnitsDocument,
-} from '#operations/item/unit.generated';
+import { theReference } from '#/test-utils/builders/reference';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
 import type { UnitItem } from '#features/catalog/hooks/useUnitAutocomplete';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
@@ -15,12 +13,14 @@ const CUP = {
   id: 'u1',
   name: 'Cup',
   symbol: 'cup',
+  sortOrder: 1,
   localizedSymbolForms: { one: 'cup', other: 'cups' },
 };
 const TABLESPOON = {
   id: 'u2',
   name: 'Tablespoon',
   symbol: 'tbsp',
+  sortOrder: 2,
   localizedSymbolForms: { one: 'cucchiaio', other: 'cucchiai' },
   localizedNameForms: { one: 'cucchiaio', other: 'cucchiai' },
 };
@@ -28,27 +28,29 @@ const OUNCE = {
   id: 'u4',
   name: 'Ounce',
   symbol: 'oz',
+  sortOrder: 3,
   localizedSymbolForms: { one: 'oz', other: 'oz' },
 };
-const COMMON = [CUP, TABLESPOON, OUNCE];
 
-/** The API: its common units are COMMON; a search finds a cup and a cc. */
+const CUBIC_CENTIMETRE = {
+  id: 'u-cc',
+  name: 'Cubic centimetre',
+  symbol: 'cc',
+  sortOrder: 4,
+};
+
+/** The API: a search finds a cup, and a cc by its full name. */
 const api = () =>
-  new EdgeServer()
-    .answers(GetCommonUnitsDocument, { units: COMMON })
-    .answers(SearchUnitsDocument, {
-      searchUnits: [
-        CUP,
-        { id: 'u-cc', name: 'Cubic centimetre', symbol: 'cc' },
-      ],
-    });
+  new EdgeServer().answers(SearchUnitsDocument, {
+    searchUnits: [{ id: CUP.id }, { id: CUBIC_CENTIMETRE.id }],
+  });
 
-/** The device holds the common units, fetched just now. */
-const holdingCommonUnits = () =>
-  useStore.setState({ cachedUnits: COMMON, lastUnitsFetchedAt: Date.now() });
-
+/** The picker on a device whose first sync read the units. */
 const renderPicker = (server: EdgeServer) =>
-  renderHookOnDevice(() => useUnitAutocomplete(), { link: server.link });
+  renderHookOnDevice(() => useUnitAutocomplete(), {
+    link: server.link,
+    seed: [theReference({ units: [CUP, TABLESPOON, OUNCE, CUBIC_CENTIMETRE] })],
+  });
 
 const idsOf = (units: readonly UnitItem[]) => units.map(unit => unit.id);
 
@@ -64,11 +66,9 @@ async function search(
 }
 
 describe('useUnitAutocomplete', () => {
-  it('fetches the common units when the device holds none, keeps them, and still asks the server for a term', async () => {
+  it('lists the units the device holds, and still asks the server for a term', async () => {
     const server = api();
     const picker = renderPicker(server);
-    await server.requested(GetCommonUnitsDocument);
-    await server.answered(GetCommonUnitsDocument);
 
     await search(picker, server, 'cu');
 
@@ -81,37 +81,32 @@ describe('useUnitAutocomplete', () => {
       'u1',
       'u2',
       'u4',
+      'u-cc',
     ]);
-  });
-
-  it('fetches no common units while the ones held are fresh', async () => {
-    holdingCommonUnits();
-    const server = api();
-    const picker = renderPicker(server);
-
-    await search(picker, server, 'cu');
-
-    expect(server.requestsFor(GetCommonUnitsDocument)).toEqual([]);
   });
 
   it.each([
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
   ] as const)(
-    'with %s, finds a held unit by any of its names, and sends nothing',
+    'with %s, lists every unit, finds one by any of its names, and sends nothing',
     (_cause, isOnline, apiReachable) => {
-      holdingCommonUnits();
       useStore.setState({ isOnline, apiReachable });
       const server = api();
       const picker = renderPicker(server);
 
+      expect(idsOf(picker.result.current.displayItems)).toEqual([
+        'u1',
+        'u2',
+        'u4',
+        'u-cc',
+      ]);
       act(() => picker.result.current.handleSearchTermChange('cucchiai'));
       expect(idsOf(picker.result.current.displayItems)).toEqual(['u2']);
       act(() => picker.result.current.handleSearchTermChange('oz'));
       expect(idsOf(picker.result.current.displayItems)).toEqual(['u4']);
 
       expect(server.requestsFor(SearchUnitsDocument)).toEqual([]);
-      expect(server.requestsFor(GetCommonUnitsDocument)).toEqual([]);
     },
   );
 });

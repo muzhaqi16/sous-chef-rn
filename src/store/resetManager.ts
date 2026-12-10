@@ -1,5 +1,4 @@
 import type { RootState } from './index';
-import { initialAppState } from './slices/appSlice';
 import { TRANSIENT_UI_STATE } from './slices/uiSlice';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { STORAGE_KEY } from '#store/persistedKeys';
@@ -62,12 +61,8 @@ const SESSION_SCOPED_STATE = {
   selectedPantryId: null,
   selectedShoppingListId: null,
   selectedMealPlanId: null,
-  // Allow a re-fetch on next login; stop stale pantry queries hitting it.
-  hasInitializedHomeData: false,
+  // Stop stale pantry queries hitting the previous account's home.
   isHomeSelectionReady: false,
-  // Persisted, and shown directly to whoever opens the app next. Feature-owned
-  // persisted state clears through resetSessionScopedStores() instead.
-  cachedItemSuggestions: initialAppState.cachedItemSuggestions,
   // The PREVIOUS account's settings. Login seeds them again from the server,
   // so the next person on a shared device starts from the defaults rather than
   // inheriting someone else's answers.

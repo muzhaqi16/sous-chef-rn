@@ -32,12 +32,6 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     canSuggest
     displayUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     images {
       id
@@ -68,12 +62,6 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   netWeight
   netWeightUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   notes
   priceEstimate {
@@ -135,13 +123,6 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   }
   unit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   unitName
   updatedAt

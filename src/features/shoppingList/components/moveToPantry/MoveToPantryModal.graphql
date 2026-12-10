@@ -26,8 +26,6 @@ query MoveToPantryPurchaseInfo($id: ID!) {
           unitSymbol
           unit {
             id
-            # A package size goes with a counted unit (moveToPantryFormConfig).
-            type
           }
         }
       }

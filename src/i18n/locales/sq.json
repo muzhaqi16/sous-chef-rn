@@ -22,6 +22,7 @@
       "insufficientQuantity": "Kjo është më shumë se sa ka mbetur nga ky artikull në qilar",
       "rateLimitExceeded": "Shumë kërkesa. Provoni sërish më vonë",
       "reconnecting": "Po rilidhet... Mund të shihni të dhëna të ruajtura.",
+      "needsConnection": "Për këtë duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
       "resourceConflict": "Ka një konflikt me këtë veprim",
       "resourceNotFound": "Artikulli i kërkuar nuk u gjet",
       "serviceUnavailable": "Po hasim probleme. Provoni sërish së shpejti.",

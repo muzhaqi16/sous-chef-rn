@@ -22,6 +22,7 @@
       "insufficientQuantity": "That is more than this pantry item holds",
       "rateLimitExceeded": "Too many requests. Please try again later",
       "reconnecting": "Reconnecting... You may see cached data.",
+      "needsConnection": "This needs a connection. Try again when you're back online.",
       "resourceConflict": "There's a conflict with this operation",
       "resourceNotFound": "The requested item was not found",
       "serviceUnavailable": "We're experiencing issues. Please try again shortly.",

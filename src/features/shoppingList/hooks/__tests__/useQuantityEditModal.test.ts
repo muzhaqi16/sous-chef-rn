@@ -208,7 +208,6 @@ describe('saving a quantity', () => {
     expect(sent(server)).toEqual([
       {
         input: {
-          idempotencyKey: expect.any(String),
           id: 'line-1',
           version: 3,
           ...input,

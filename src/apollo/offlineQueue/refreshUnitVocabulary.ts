@@ -1,29 +1,22 @@
 import { getApolloClient } from '#apollo/clientRegistry';
 import { rootFieldOf } from '#apollo/utils/documentOperation';
 import {
-  GetCommonUnitsDocument,
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
-import { forgetCachedUnits } from '#store/unitCacheAccessors';
 import { logger } from '#utils/environment';
 
 /** Root fields that answer with `Unit` rows, and so cache retired ones. */
-const UNIT_ROOT_FIELDS = [
-  GetCommonUnitsDocument,
-  GetUnitBySymbolDocument,
-  SearchUnitsDocument,
-].map(rootFieldOf);
+const UNIT_ROOT_FIELDS = [GetUnitBySymbolDocument, SearchUnitsDocument].map(
+  rootFieldOf,
+);
 
 /**
- * Send the next unit lookup to the network. The Zustand copy backs the one
- * autocomplete running `localFirst`, and its stamp goes too or the empty list
- * reads fresh for 24h. Normalized `Unit` entities STAY: the retry's sync
- * builder reads the retired row for the symbol the server re-resolves from.
+ * Send the next unit lookup to the network. Normalized `Unit` entities STAY:
+ * the retry's sync builder reads the retired row for the symbol the server
+ * re-resolves from.
  */
 export function refreshUnitVocabulary(): void {
-  forgetCachedUnits();
-
   const cache = getApolloClient()?.cache;
   if (!cache) return;
 

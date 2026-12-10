@@ -16,6 +16,7 @@ import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { completeSeed } from '#/test-utils/scopeRowSeed';
+import { theReference } from '#/test-utils/builders/reference';
 import { isRecord } from '#utils/isRecord';
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import { PantryReplicaChangesDocument } from '../pantryReplica.generated';
@@ -36,15 +37,12 @@ jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));
  */
 
 const PIECE = {
-  __typename: 'Unit',
   id: 'unit-pc',
   name: 'piece',
   symbol: 'pc',
-  localizedSymbolForms: { __typename: 'PluralForms', one: 'pc', other: 'pcs' },
   type: UnitType.Count,
-  displayAsFraction: false,
-  commonFractions: null,
 };
+const PIECE_REF = { __typename: 'Unit', id: PIECE.id };
 
 const stack = (
   id: string,
@@ -75,18 +73,13 @@ const stack = (
     tags: [],
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
-    unit: PIECE,
+    unit: PIECE_REF,
     displayAmount: {
       __typename: 'DisplayAmount',
       quantity: 2,
       fraction: null,
       localizedSymbol: 'pcs',
-      unit: {
-        __typename: 'Unit',
-        id: PIECE.id,
-        symbol: PIECE.symbol,
-        localizedSymbolForms: PIECE.localizedSymbolForms,
-      },
+      unit: PIECE_REF,
     },
     storageLocation: {
       __typename: 'StorageLocation',
@@ -110,6 +103,7 @@ beforeEach(() => {
     isHomeSelectionReady: true,
   });
   openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+  theReference({ units: [PIECE] }).land();
   heldReplicaWrites()?.applyServer({
     rows: [
       // The pantry's locations are its home's.

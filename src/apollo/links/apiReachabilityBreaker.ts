@@ -141,6 +141,14 @@ class ApiReachabilityBreaker {
     }
   }
 
+  /**
+   * A write was refused on the app's offline decision: probe now, so the next
+   * try meets a fresh one rather than the decision a stale link left.
+   */
+  checkNow(): void {
+    void this.probe();
+  }
+
   /** @internal test-only — current circuit state. */
   _getState(): CircuitState {
     return this.circuitState;

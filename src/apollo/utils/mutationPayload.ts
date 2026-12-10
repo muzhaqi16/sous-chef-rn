@@ -24,9 +24,9 @@ export type MutationErrorTypename = Extract<
 >;
 
 /**
- * Every mutation result union has exactly one non-`Error` member, so the suffix
- * decides success completely. The `Error` interface passes too, which is what
- * makes a bare `... on Error` arm classify correctly.
+ * Every member of a mutation result union that is not an `Error` is a success:
+ * the payload, or `AlreadyApplied`. The `Error` interface passes too, which is
+ * what makes a bare `... on Error` arm classify correctly.
  */
 export const isErrorTypename = (
   typename: string,
@@ -54,10 +54,13 @@ type PayloadOf<TData> = TData extends object
   ? NonNullable<TData[Exclude<keyof TData, '__typename'>]>
   : never;
 
-/** A mutation's success member: its payload union minus every `…Error` member. */
+/**
+ * A mutation's payload: its result union minus every `…Error` member and
+ * `AlreadyApplied`, a success that answers no payload.
+ */
 export type AppliedPayload<TData> = Exclude<
   PayloadOf<TData>,
-  { __typename: `${string}Error` }
+  { __typename: `${string}Error` | 'AlreadyApplied' }
 >;
 
 /**
@@ -73,12 +76,24 @@ export function isAlreadyGone(data: unknown): boolean {
   );
 }
 
-/** The success member of a mutation's result, or null for a refusal or a queued write. */
+/** A resend of a write that applied, whose rows are gone or whose answer was a secret. */
+export const ALREADY_APPLIED = 'AlreadyApplied';
+
+/**
+ * The payload of a mutation's result, or null for a refusal, a queued write,
+ * or `AlreadyApplied`: applied, with nothing to answer.
+ */
 export function appliedPayload<TData>(
   data: TData | null | undefined,
 ): AppliedPayload<TData> | null {
   const payload = extractMutationPayload(data);
-  if (!payload?.__typename || isErrorTypename(payload.__typename)) return null;
+  if (
+    !payload?.__typename ||
+    payload.__typename === ALREADY_APPLIED ||
+    isErrorTypename(payload.__typename)
+  ) {
+    return null;
+  }
   return payload as AppliedPayload<TData>;
 }
 

@@ -57,7 +57,6 @@ export function mockAppStore(state: Partial<RootState>) {
     useCanAccessDevTools: jest.fn(() => state.user?.canAccessDevTools === true),
     useIsHomeSelectionReady: jest.fn(() => state.isHomeSelectionReady),
     useSetIsHomeSelectionReady: jest.fn(() => state.setIsHomeSelectionReady),
-    useSetIsPantryQueryComplete: jest.fn(() => state.setIsPantryQueryComplete),
     useSetHomeAndPantry: jest.fn(() => state.setHomeAndPantry),
 
     // ── Grouped hooks ────────────────────────────────────────────────────

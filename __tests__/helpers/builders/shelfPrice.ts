@@ -8,7 +8,8 @@ import type { Unmasked } from '@apollo/client/masking';
 import type { PriceBasis } from '#graphql/generated/schemaTypes';
 import type { StoreShelfPricesQuery } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import type { MockPart } from '../apolloMockProvider';
-import { asAbbreviation } from '../fixtures/unitLabels';
+import { namedUnit, theUnits } from './reference';
+import type { Seed } from './seed';
 
 /** A price per kg, L or piece. */
 export interface PerBasisSeed {
@@ -55,8 +56,7 @@ type Answer = MockPart<Unmasked<StoreShelfPricesQuery>>;
 
 export const SHELF_PRICE_SEEN = '2026-10-16T18:11:52.922Z';
 
-const unitOf = (symbol: string) =>
-  asAbbreviation({ id: `unit-${symbol}`, symbol });
+const unitOf = namedUnit;
 
 const amountIn = (currencyCode: string) => (amount: number) => ({
   amount,
@@ -95,6 +95,21 @@ const similarPriceOf = (seed: SimilarPriceSeed) => {
     basis: seed.perBasis.basis,
   };
 };
+
+/** The units the prices are sold and sized in, held as the reference data. */
+export const theShelfPriceUnits = (
+  prices: readonly ShelfPriceSeed[],
+  similar: readonly SimilarPriceSeed[] = [],
+): Seed =>
+  theUnits(
+    ...new Set([
+      ...prices.map(seed => seed.per ?? 'lb'),
+      ...similar.flatMap(seed => [
+        seed.per ?? 'pc',
+        ...(seed.size ? [seed.size.unit] : []),
+      ]),
+    ]),
+  );
 
 /**
  * The server's answer for `itemId`: its price at each store in the order

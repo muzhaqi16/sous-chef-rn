@@ -2,7 +2,6 @@ import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { useIsPantryQueryComplete } from '#store/useAppStore';
 import { usePantryQuery } from '../usePantryQuery';
 
 /** The signed-in person's home, its pantry holding oats and milk. */
@@ -19,12 +18,9 @@ const STOCKED = [
   }),
 ];
 
-/** The read, and whether it says the pantry read settled. */
+/** The read over the stocked pantry. */
 const readOver = (read: () => ReturnType<typeof usePantryQuery>) =>
-  renderHookOnDevice(
-    () => ({ read: read(), settled: useIsPantryQueryComplete() }),
-    { seed: STOCKED },
-  );
+  renderHookOnDevice(() => ({ read: read() }), { seed: STOCKED });
 
 const names = (items: readonly { name: string }[]) =>
   items.map(({ name }) => name);
@@ -38,10 +34,9 @@ describe('usePantryQuery', () => {
       loading: false,
       skipped: true,
     });
-    expect(result.current.settled).toBe(false);
   });
 
-  it('shows the stacks the pantry holds, and says the read settled', () => {
+  it('shows the stacks the pantry holds', () => {
     const { result } = readOver(() => usePantryQuery('pantry-1'));
 
     expect(names(result.current.read.state.pantryItems).sort()).toEqual([
@@ -49,7 +44,6 @@ describe('usePantryQuery', () => {
       'Oats',
     ]);
     expect(result.current.read.state.loading).toBe(false);
-    expect(result.current.settled).toBe(true);
   });
 
   it('filters as asked', () => {

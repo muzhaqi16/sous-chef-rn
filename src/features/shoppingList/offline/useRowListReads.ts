@@ -26,6 +26,11 @@ import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { heldEntry } from '#utils/heldEntry';
 
 const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -41,7 +46,7 @@ const listedOf = (list: ShoppingListRow): ListSummary => ({
   ownerships: list.ownerships,
 });
 
-const detailOf = (list: ShoppingListRow): ListDetail => ({
+const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   id: list.id,
   name: list.name,
   currency: list.currency,
@@ -57,7 +62,11 @@ const detailOf = (list: ShoppingListRow): ListDetail => ({
   canMoveToPantry: list.canMoveToPantry,
   budget: list.budgetAmount,
   totalCost: list.totalCost,
-  targetStore: list.targetStore,
+  targetStore: list.targetStore && {
+    id: list.targetStore.id,
+    name: list.targetStore.name,
+    chain: heldEntry(chains, list.targetStore.chain),
+  },
   completedShopDate: list.completedShopDate,
   isRecurring: list.isRecurring,
   recurringPattern: list.recurringPattern,
@@ -172,6 +181,7 @@ export function useRowShoppingLists(active: boolean) {
 export function useRowListDetail(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const chains = useChainIndex();
   const list = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,
@@ -200,7 +210,7 @@ export function useRowListDetail(listId: string | null) {
     !reach.has(listId) &&
     !queueStore.holdsCreateFor(listId);
   return {
-    shoppingList: list ? detailOf(list) : null,
+    shoppingList: list ? detailOf(list, chains) : null,
     collaborators: collaborators.map(collaboratorOf),
     ownerships: list ? ownershipsOf(list) : [],
     notFound,
@@ -267,6 +277,7 @@ export function useRowListPeople(listId: string | null) {
 export function useRowList(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const chains = useChainIndex();
   const list = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,
@@ -275,7 +286,7 @@ export function useRowList(listId: string | null) {
     null,
   );
   return {
-    list: list ? detailOf(list) : null,
+    list: list ? detailOf(list, chains) : null,
     ownerships: list ? ownershipsOf(list) : [],
     loading: !!listId && !list && (!store || !offline),
     refetch: catchUp,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   aPantry,
   aPantryItem,
@@ -50,7 +51,7 @@ function Correcting() {
   );
 }
 
-/** A unit as the unit search names it. */
+/** A unit the unit search finds, as the reference data holds it. */
 const searched = (symbol: string, name: string, type: 'COUNT' | 'WEIGHT') => ({
   id: `unit-${symbol}`,
   name,
@@ -64,12 +65,19 @@ const searched = (symbol: string, name: string, type: 'COUNT' | 'WEIGHT') => ({
  * A case of Diet Coke Minis, 75 fl oz in its one batch, read in imperial: the
  * sheet opened on the batch. The unit search finds a pound and a can.
  */
-const open = (server = new EdgeServer(), portionUnit: string | null = null) => {
+const OUNCE = { id: 'u-oz', name: 'ounce', symbol: 'oz', type: 'WEIGHT' };
+
+const open = (
+  server = new EdgeServer(),
+  portionUnit: string | null = null,
+  units: (typeof OUNCE)[] = [],
+) => {
+  const found = [
+    searched('lb', 'pound', 'WEIGHT'),
+    searched('can', 'can', 'COUNT'),
+  ];
   server.answers(SearchUnitsDocument, {
-    searchUnits: [
-      searched('lb', 'pound', 'WEIGHT'),
-      searched('can', 'can', 'COUNT'),
-    ],
+    searchUnits: found.map(({ id }) => ({ id })),
   });
   renderOnDevice(<Correcting />, {
     seed: [
@@ -93,6 +101,7 @@ const open = (server = new EdgeServer(), portionUnit: string | null = null) => {
           }),
         ],
       }),
+      theReference({ units: [...found, ...units] }),
     ],
     link: server.link,
   });
@@ -144,7 +153,6 @@ const resized = (netWeight: number, netWeightUnitId: string) => ({
     correction: { packageSize: { netWeight, netWeightUnitId } },
     reason: 'Label misread',
     version: 1,
-    idempotencyKey: expect.any(String),
   },
 });
 
@@ -204,20 +212,12 @@ describe('CorrectPackageSizeModal', () => {
   });
 
   describe('with a unit typed, not picked', () => {
-    beforeEach(() => {
-      useStore.setState({
-        cachedUnits: [
-          { id: 'u-oz', name: 'ounce', symbol: 'oz', type: 'WEIGHT' },
-        ],
-      });
-    });
-
     afterEach(() => {
-      useStore.setState({ cachedUnits: [], isOnline: true });
+      useStore.setState({ isOnline: true });
     });
 
     it('sends the unit the text names, never the size’s earlier one', async () => {
-      const server = open();
+      const server = open(new EdgeServer(), null, [OUNCE]);
 
       typeUnit('oz');
       typeSize('3');
@@ -230,7 +230,7 @@ describe('CorrectPackageSizeModal', () => {
 
     it('saves nothing for text naming no unit, and says so', async () => {
       useStore.setState({ isOnline: false });
-      const server = open();
+      const server = open(new EdgeServer(), null, [OUNCE]);
 
       typeUnit('flurb');
       typeSize('3');

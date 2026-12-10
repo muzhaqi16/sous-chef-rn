@@ -24,6 +24,7 @@ import { RemoveUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreW
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import { aHome } from '#/test-utils/builders/home';
 import {
   aPantry,
@@ -266,6 +267,13 @@ async function setup({
         anAccount({ id: 'user-1', settings: { preferredCurrency: 'USD' } }),
         ...(pantryKnown ? kitchen(held, storesRead) : []),
         receipt,
+        // The units the device holds: a typed unit resolves without the API.
+        theReference({
+          units: [
+            { id: 'unit-lb', name: 'pound', symbol: 'lb' },
+            { id: 'unit-g', name: 'gram', symbol: 'g' },
+          ],
+        }),
         ...seed,
       ],
       link: api.link,
@@ -320,11 +328,6 @@ beforeEach(() => {
   const { apiReachable, isOnline, selectedShoppingListId } =
     useStore.getState();
   before = { apiReachable, isOnline, selectedShoppingListId };
-  // The units the device warmed: a typed unit resolves without the API.
-  useStore.getState().setCachedUnits([
-    { id: 'unit-lb', name: 'pound', symbol: 'lb' },
-    { id: 'unit-g', name: 'gram', symbol: 'g' },
-  ]);
 });
 
 afterEach(() => {
@@ -417,7 +420,6 @@ describe('useReceiptReview', () => {
         merchantHeader: 'KROGER',
         lines: [
           {
-            clientId: '1',
             purchaseId: milkIds?.purchaseId,
             pantryItemId: milkIds?.pantryItemId,
             item: { id: 'cat-milk' },
@@ -431,7 +433,6 @@ describe('useReceiptReview', () => {
             edited: true,
           },
           {
-            clientId: '3',
             purchaseId: bananaIds?.purchaseId,
             pantryItemId: bananaIds?.pantryItemId,
             // A typed name goes under the id the device minted for it.
@@ -467,9 +468,8 @@ describe('useReceiptReview', () => {
         createReceiptCheckIn: {
           __typename: 'CreateReceiptCheckInPayload',
           // Every result states the row as committed.
-          results: lines.map((line, index) => ({
+          results: lines.map((_line, index) => ({
             index,
-            clientId: line.clientId,
             success: true,
             failure: null,
             item: { id: 'cat-milk' },
@@ -540,7 +540,9 @@ describe('useReceiptReview', () => {
 
       expect(await addChosen()).toMatchObject({ sent: 1, held: 1 });
 
-      expect(sentLines()).toEqual([expect.objectContaining({ clientId: '3' })]);
+      expect(sentLines()).toEqual([
+        expect.objectContaining({ rawText: 'BANANAS' }),
+      ]);
       expect(review().rows[0]).toMatchObject({
         status: 'failed',
         failure: expect.stringContaining(why),
@@ -557,7 +559,7 @@ describe('useReceiptReview', () => {
 
     expect(await addChosen()).toMatchObject({ sent: 2, held: 0 });
 
-    const [milk] = sentLines().filter(line => line.clientId === '1');
+    const [milk] = sentLines().filter(line => line.rawText === 'KRO WHL MILK');
     expect(milk).toBeDefined();
     expect(milk).not.toHaveProperty('totalPaid');
   });
@@ -589,7 +591,7 @@ describe('useReceiptReview', () => {
 
     const [attached] = sentLines();
     expect(attached).toMatchObject({
-      clientId: '1',
+      rawText: 'KRO WHL MILK',
       stock: false,
       existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
     });
@@ -866,7 +868,10 @@ describe('useReceiptReview', () => {
       expect(await addChosen()).toMatchObject({ sent: 1, held: 0 });
 
       const [milk] = sentLines();
-      expect(milk).toMatchObject({ clientId: '1', item: { id: 'cat-milk' } });
+      expect(milk).toMatchObject({
+        rawText: 'KRO WHL MILK',
+        item: { id: 'cat-milk' },
+      });
       expect(milk).not.toHaveProperty('totalPaid');
     });
 
@@ -915,14 +920,14 @@ describe('useReceiptReview', () => {
             name: 'Whole milk',
             netWeight: 1,
             netWeightKind: NetWeightKind.Package,
-            displayUnit: { symbol: 'gal', name: 'gallon' },
+            displayUnit: { id: 'unit-gal' },
           },
           {
             id: 'milk-label',
             name: 'Whole milk',
             netWeight: 100,
             netWeightKind: NetWeightKind.Reference,
-            displayUnit: { symbol: 'g', name: 'gram' },
+            displayUnit: { id: 'unit-g' },
           },
           {
             id: 'bananas-dole',
@@ -946,6 +951,14 @@ describe('useReceiptReview', () => {
       ],
     ])('%s', async (_name, items, expected) => {
       const { review } = await setup({
+        seed: [
+          theReference({
+            units: [
+              { id: 'unit-gal', symbol: 'gal', name: 'gallon' },
+              { id: 'unit-g', symbol: 'g', name: 'gram' },
+            ],
+          }),
+        ],
         matched: true,
         api: resolving({
           resolveReceiptLines: {

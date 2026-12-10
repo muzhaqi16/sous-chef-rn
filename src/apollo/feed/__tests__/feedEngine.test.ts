@@ -490,6 +490,34 @@ describe('a full read for what the feed omits', () => {
     expect(snapshots.map(({ id }) => id).sort()).toEqual(['list-a', 'list-b']);
   });
 
+  it('reads the reference data again after a language switch, so units read in the new language', async () => {
+    const REFERENCE = 'reference000000000000000000';
+    let name = 'pound';
+    holdPosition(REFERENCE, {
+      kind: SyncScopeKind.Reference,
+      cursor: 'same',
+      snapshotAt: 0,
+    });
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: REFERENCE, cursor: 'same', kind: SyncScopeKind.Reference },
+        ]),
+      referenceSnapshot: () =>
+        wholeList([{ __typename: 'Unit', id: 'unit-lb', name, symbol: 'lb' }], {
+          cursor: 'same',
+        }),
+    });
+    await run();
+    name = 'libbra';
+
+    await run(() => engine.refreshHeld());
+
+    expect(
+      heldReplica()?.read('SELECT name FROM unit WHERE id = ?', ['unit-lb']),
+    ).toEqual([{ name: 'libbra' }]);
+  });
+
   it('is asked again by the next pass after a read that failed', async () => {
     let answers = 0;
     await heldAtLatest({

@@ -65,7 +65,9 @@ const recordOf = (
         id,
         pantryId: PANTRY_ID,
         lines: lines.map(({ stack }, index) => ({
-          clientId: String(index),
+          purchaseId:
+            useReceiptDraftStore.getState().draft?.checkIn?.lines[index]
+              ?.purchaseId,
           pantryItemId: stack?.id,
         })),
       },
@@ -77,7 +79,6 @@ const recordOf = (
 const recorded = (index: number, id: string, quantity: number) => ({
   __typename: 'ReceiptCheckInLineOutcome',
   index,
-  clientId: String(index),
   success: true,
   pantryItem: { __typename: 'PantryItem', id, quantity },
 });
@@ -109,7 +110,6 @@ describe("a check-in's lines on the device", () => {
     itemName,
     stocked: true,
     input: {
-      clientId: String(index),
       purchaseId: `pur-${index}`,
       pantryItemId: `pi-${index}`,
       item: { id: 'cat-milk' },
@@ -215,7 +215,7 @@ describe('the store a check-in adds to the household', () => {
           id: 'check-in-1',
           pantryId: PANTRY_ID,
           storeId: 'store-aldi',
-          lines: [{ clientId: '0', pantryItemId: 'new-1' }],
+          lines: [{ pantryItemId: 'new-1' }],
         },
       },
       {
@@ -300,7 +300,7 @@ describe('a queued check-in refused for good', () => {
   beforeEach(() => {
     useReceiptDraftStore.setState({ draft: null });
     seedDraft();
-    useReceiptDraftStore.getState().ensureCheckInIds([0], 1);
+    useReceiptDraftStore.getState().ensureCheckInIds([0]);
     useReceiptDraftStore.getState().markAdded([0]);
     useReceiptDraftStore.getState().setCheckInState('queued');
   });

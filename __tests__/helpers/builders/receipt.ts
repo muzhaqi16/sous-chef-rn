@@ -63,8 +63,8 @@ export const pickedPurchase = (id: string, version = 3): PickedPurchase => {
 
 /** A line as a check-in sends it. */
 export interface SentCheckInLine {
-  clientId: string;
   purchaseId: string;
+  rawText?: string | null;
   pantryItemId?: string | null;
   shoppingListItemId?: string | null;
   existingPurchase?: { id: string; version: number } | null;
@@ -103,7 +103,6 @@ export const checkInAnswer =
         if (refuses(line)) {
           return {
             index,
-            clientId: line.clientId,
             success: false,
             failure,
             item: null,
@@ -117,7 +116,6 @@ export const checkInAnswer =
         const itemName = line.item.inline?.name ?? ITEM_NAMES[itemId];
         return {
           index,
-          clientId: line.clientId,
           success: true,
           failure: null,
           item: { id: itemId },

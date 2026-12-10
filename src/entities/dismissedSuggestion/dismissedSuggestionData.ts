@@ -14,7 +14,6 @@ import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow } from '#replica/useRow';
 import { useUserId } from '#store/useAppStore';
-import { generateEntityId } from '#utils/generateEntityId';
 import type { SuggestionSurface } from './domain/dismissal';
 import {
   DISMISSED_SUGGESTION_TABLE,
@@ -117,7 +116,7 @@ export function useDismissSuggestion(
       createdAt: new Date().toISOString(),
     };
     if (heldRow(DISMISSED_SUGGESTION_TABLE, dismissal.id)) return null;
-    // One key per send, kept by the queued write and its replays: a re-send
+    // Each send is a write of its own, whose id keys its replays: a re-send
     // under a spent key writes nothing, so it never undoes a later Undo.
     const dismissed = dismissing.send(
       {
@@ -125,7 +124,6 @@ export function useDismissSuggestion(
           itemId,
           surface,
           dismissed: true,
-          idempotencyKey: generateEntityId(),
         },
       },
       { dismissal },
@@ -137,7 +135,6 @@ export function useDismissSuggestion(
             itemId,
             surface,
             dismissed: false,
-            idempotencyKey: generateEntityId(),
           },
         },
         { dismissal },

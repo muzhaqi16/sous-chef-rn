@@ -45,6 +45,7 @@ import { storage } from '#store/deviceStorage';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
+import { idempotencyKeyOf } from './idempotencyKey';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { usePurchaseListLine } from '#features/shoppingList/offline/listWrites';
 import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
@@ -117,7 +118,7 @@ interface ServerList {
 }
 
 type Variables = Record<string, unknown>;
-type Handler = (variables: Variables) => unknown;
+type Handler = (variables: Variables, key: string | undefined) => unknown;
 
 /** The root field each refusable write answers under. */
 const ROOT_FIELD: Record<string, string> = {
@@ -468,12 +469,7 @@ export class ListServer {
   }
 
   private add(listId: string, entry: Variables, index: number) {
-    const key =
-      typeof entry.idempotencyKey === 'string'
-        ? entry.idempotencyKey
-        : typeof entry.id === 'string'
-        ? entry.id
-        : null;
+    const key = typeof entry.id === 'string' ? entry.id : null;
     const seen = key
       ? this.folded.get(key) ?? (this.lines.has(key) ? key : null)
       : null;
@@ -481,7 +477,6 @@ export class ListServer {
     if (replayed) {
       return {
         index,
-        clientId: entry.clientId ?? null,
         success: true,
         outcome: 'CREATED',
         item: this.lineRow(replayed),
@@ -496,7 +491,6 @@ export class ListServer {
       if (key) this.folded.set(key, held.id);
       return {
         index,
-        clientId: entry.clientId ?? null,
         success: true,
         outcome: 'MERGED',
         item: this.lineRow(held),
@@ -516,7 +510,6 @@ export class ListServer {
     );
     return {
       index,
-      clientId: entry.clientId ?? null,
       success: true,
       outcome: 'CREATED',
       item: this.lineRow(line),
@@ -529,7 +522,7 @@ export class ListServer {
       return { shoppingListItem: line ? this.lineRow(line) : null };
     },
 
-    UpdateShoppingListItem: variables => {
+    UpdateShoppingListItem: (variables, key) => {
       const input = record(variables.input);
       const line =
         typeof input.id === 'string' ? this.lines.get(input.id) : undefined;
@@ -543,8 +536,6 @@ export class ListServer {
           shoppingList: list ? this.listRow(list) : null,
         },
       });
-      const key =
-        typeof input.idempotencyKey === 'string' ? input.idempotencyKey : null;
       if (key && this.keys.has(key)) return answer(true);
       // A purchase flag alone is not held to the row's version.
       const editsFields = LINE_FIELDS.some(field => field in input);
@@ -871,7 +862,7 @@ export class ListServer {
           this.refusals.delete(name);
           data = { [rootField]: refusal };
         } else {
-          data = handler(operation.variables);
+          data = handler(operation.variables, idempotencyKeyOf(operation));
         }
         const lost = this.lostReplies.get(name);
         if (lost) {

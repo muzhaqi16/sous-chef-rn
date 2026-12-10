@@ -11,6 +11,8 @@ import {
   useUser,
 } from '#store/useAppStore';
 import { RecipeSubstitutesDocument } from './useRecipeSubstitutes.generated';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** One swap for an ingredient, worded for the sheet. */
 export interface SubstituteOption {
@@ -56,6 +58,7 @@ export function useRecipeSubstitutes(
       : skipToken,
   );
   useApolloErrorLogger(RecipeSubstitutesDocument, error);
+  const units = useUnitIndex();
 
   // `skipToken` keeps the last answer: the home just left, or rows unflagged.
   const recipe = recipeId && homeId && wanted ? data?.recipe : undefined;
@@ -71,7 +74,10 @@ export function useRecipeSubstitutes(
           parts: parts.map(part => ({
             key: part.item.id,
             text: t('recipes.substitutes.part', {
-              amount: formatQuantityWithUnit(part.quantity, part.unit),
+              amount: formatQuantityWithUnit(
+                part.quantity,
+                heldEntry(units, part.unit),
+              ),
               name: part.item.name,
             }),
             inPantry: part.inPantry,
@@ -81,7 +87,7 @@ export function useRecipeSubstitutes(
             ? null
             : formatQuantityWithUnit(
                 substitute.forQuantity,
-                substitute.forUnit,
+                heldEntry(units, substitute.forUnit),
               ),
           note: substitute.note,
           alerts: alerts.map(alert =>

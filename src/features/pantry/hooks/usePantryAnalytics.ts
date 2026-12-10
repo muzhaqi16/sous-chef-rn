@@ -11,12 +11,48 @@ import {
   GetPantryUsageAnalyticsDocument,
   GetPantryWasteAnalyticsDocument,
   GetPantryLedgerAnalyticsDocument,
+  type GetPantryLedgerAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
 import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+
+type LedgerAnswer = NonNullable<
+  NonNullable<GetPantryLedgerAnalyticsQuery['pantry']>['ledgerAnalytics']
+>;
+
+/** Each figure's unit as the reference data holds it. */
+const withUnit = <T extends { unit: { id: string } | null }>(
+  entries: readonly T[],
+  units: UnitIndex,
+) => entries.map(entry => ({ ...entry, unit: heldEntry(units, entry.unit) }));
+
+const ledgerWithUnits = (
+  answer: LedgerAnswer,
+  units: UnitIndex,
+): LedgerAnalytics => ({
+  ...answer,
+  summary: {
+    ...answer.summary,
+    additionsByUnit: withUnit(answer.summary.additionsByUnit, units),
+    consumptionByUnit: withUnit(answer.summary.consumptionByUnit, units),
+  },
+  costAnalytics: answer.costAnalytics && {
+    ...answer.costAnalytics,
+    averageCostPerUnit: withUnit(
+      answer.costAnalytics.averageCostPerUnit,
+      units,
+    ),
+    costByStore: answer.costAnalytics.costByStore.map(store => ({
+      ...store,
+      averageCostPerUnit: withUnit(store.averageCostPerUnit, units),
+    })),
+  },
+});
 
 interface UsePantryAnalyticsOptions {
   pantryId: string | undefined;
@@ -52,6 +88,7 @@ export function usePantryAnalytics({
   ledgerGranularity: initialLedgerGranularity = 'WEEKLY',
 }: UsePantryAnalyticsOptions): UsePantryAnalyticsReturn {
   const { t } = useTranslation();
+  const units = useUnitIndex();
   const [dateRange, setDateRange] = useState<DateRange>(initialDateRange);
   const [ledgerGranularity, setLedgerGranularity] = useState<PeriodGranularity>(
     initialLedgerGranularity,
@@ -124,8 +161,10 @@ export function usePantryAnalytics({
     usageQueryData?.pantry?.usageAnalytics ?? null;
   const wasteAnalytics: WasteAnalytics | null =
     wasteQueryData?.pantry?.wasteAnalytics ?? null;
-  const ledgerAnalytics: LedgerAnalytics | null =
-    ledgerQueryData?.pantry?.ledgerAnalytics ?? null;
+  const ledgerAnswer = ledgerQueryData?.pantry?.ledgerAnalytics;
+  const ledgerAnalytics: LedgerAnalytics | null = ledgerAnswer
+    ? ledgerWithUnits(ledgerAnswer, units)
+    : null;
 
   const toCopy = (error: unknown) =>
     error ? errorCopy(error, t, t('errors.codes.genericRetry')) : undefined;

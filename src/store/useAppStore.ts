@@ -2,7 +2,6 @@ import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { useShallow } from 'zustand/react/shallow';
 import type { RootState } from './index';
 import { storeApi } from './index';
-import { selectUnitsFetchedAt } from './slices/appSlice';
 import { holdsSessionTokens, isSignedIn } from './slices/authSlice';
 import type { UserPreferences } from './slices/preferencesSlice';
 import { isApiUnavailable } from './slices/networkSlice';
@@ -43,10 +42,6 @@ const selectIsHomeSelectionReady = (state: RootState) =>
   state.isHomeSelectionReady;
 const selectSetIsHomeSelectionReady = (state: RootState) =>
   state.setIsHomeSelectionReady;
-const selectSetIsPantryQueryComplete = (state: RootState) =>
-  state.setIsPantryQueryComplete;
-const selectIsPantryQueryComplete = (state: RootState) =>
-  state.isPantryQueryComplete;
 
 const selectSetHomeAndPantry = (state: RootState) => state.setHomeAndPantry;
 
@@ -60,15 +55,7 @@ const selectResetUserPreferences = (state: RootState) =>
   state.resetUserPreferences;
 const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
-const selectCachedUnits = (state: RootState) => state.cachedUnits;
-const selectCachedCategories = (state: RootState) => state.cachedCategories;
-const selectCachedBrands = (state: RootState) => state.cachedBrands;
-const selectCachedItemSuggestions = (state: RootState) =>
-  state.cachedItemSuggestions;
-const selectAddCachedItemSuggestions = (state: RootState) =>
-  state.addCachedItemSuggestions;
 const selectPreferredCurrency = (state: RootState) => state.preferredCurrency;
-const selectCurrencyDecimals = (state: RootState) => state.currencyDecimals;
 
 // No user means the auth navigator in the SAME render: the stored value only
 // catches up in RootNavigator's effect, and that commit would re-render the
@@ -183,26 +170,11 @@ export const useIsApiUnavailable = (): boolean => useAppStore(isApiUnavailable);
 /** The server refuses this build: nothing works until the user updates. */
 export const useIsClientUpgradeRequired = () =>
   useAppStore(selectClientUpgradeRequired);
-/** The units held on the device for offline autocomplete and lookups. */
-export const useCachedUnits = () => useAppStore(selectCachedUnits);
-/** When the held units were fetched; null when they are due again. */
-export const useUnitsFetchedAt = () => useAppStore(selectUnitsFetchedAt);
-export const useCachedCategories = () => useAppStore(selectCachedCategories);
-/** The brands held on the device for offline autocomplete. */
-export const useCachedBrands = () => useAppStore(selectCachedBrands);
-export const useCachedItemSuggestions = () =>
-  useAppStore(selectCachedItemSuggestions);
-export const useAddCachedItemSuggestions = () =>
-  useAppStore(selectAddCachedItemSuggestions);
 export const useCanAccessDevTools = () => useAppStore(selectCanAccessDevTools);
 export const useIsHomeSelectionReady = () =>
   useAppStore(selectIsHomeSelectionReady);
 export const useSetIsHomeSelectionReady = () =>
   useAppStore(selectSetIsHomeSelectionReady);
-export const useSetIsPantryQueryComplete = () =>
-  useAppStore(selectSetIsPantryQueryComplete);
-export const useIsPantryQueryComplete = () =>
-  useAppStore(selectIsPantryQueryComplete);
 export const useSetHomeAndPantry = () => useAppStore(selectSetHomeAndPantry);
 export const useNavigationState = () => useAppStore(selectNavigationState);
 export const useVerificationSkipped = () =>
@@ -215,9 +187,6 @@ export const useShowNavigationLabels = () =>
 export const useShowTutorials = () => useAppStore(selectShowTutorials);
 /** The account's currency as mirrored; empty until the account says. */
 export const useStoredCurrency = () => useAppStore(selectPreferredCurrency);
-/** Each currency's `decimalPlaces`, once the device holds the table. */
-export const useCurrencyDecimalPlaces = () =>
-  useAppStore(selectCurrencyDecimals);
 /** A setting the account keeps, as the store mirrors it (`MIRRORED_SETTINGS`). */
 export const useMirroredSetting = <K extends keyof MirroredSettings>(key: K) =>
   useAppStore(state => state[key]);
@@ -342,11 +311,4 @@ export const useUsageDataConsent = () =>
   useAppStore(state => state.userConsent);
 
 /** Core data has loaded app-wide, so reference data may warm. */
-export const useHasInitializedHomeData = () =>
-  useAppStore(state => state.hasInitializedHomeData);
-/** When the held categories were fetched; null when they are due again. */
-export const useCategoriesFetchedAt = () =>
-  useAppStore(state => state.lastCategoriesFetchedAt);
 /** When the held brands were fetched; null when they are due again. */
-export const useBrandsFetchedAt = () =>
-  useAppStore(state => state.lastBrandsFetchedAt);

@@ -228,8 +228,6 @@ const PERSISTED_KEYS = classifyKeys(
   // WITH `user`: restoring the session without it renders a EUR account's costs
   // under the USD default until something re-reads the account.
   'preferredCurrency',
-  // The currencies' precision, the same table for every account.
-  'currencyDecimals',
 
   // Entity selections + navigation memory
   'selectedHomeId',
@@ -238,16 +236,6 @@ const PERSISTED_KEYS = classifyKeys(
   'selectedMealPlanId',
   'navigationState',
   'userNavigationStates',
-
-  // Offline reference caches + freshness stamps (autocomplete warmth)
-  'cachedUnits',
-  'cachedCategories',
-  'cachedBrands',
-  // Usage LRU, not a fetched catalog slice — hence no freshness stamp.
-  'cachedItemSuggestions',
-  'lastUnitsFetchedAt',
-  'lastCategoriesFetchedAt',
-  'lastBrandsFetchedAt',
 
   // Tutorials, per account: hints seen, login count, the Getting started
   // card, the unasked-tip clock, the push ask, tours met on another device and
@@ -267,6 +255,22 @@ const PERSISTED_KEYS = classifyKeys(
 type PersistedKey = (typeof PERSISTED_KEYS)[number];
 
 export { PERSISTED_KEYS };
+
+// What `partialize` may write: the allowlist, and the token pair while the
+// keychain copy is unconfirmed.
+const STORED_KEYS: ReadonlySet<string> = new Set<string>([
+  ...PERSISTED_KEYS,
+  'accessToken',
+  'refreshToken',
+]);
+
+/** A stored blob's fields the store still persists; a dropped key stays behind. */
+const storedFields = (stored: unknown): Partial<RootState> =>
+  typeof stored === 'object' && stored !== null
+    ? Object.fromEntries(
+        Object.entries(stored).filter(([key]) => STORED_KEYS.has(key)),
+      )
+    : {};
 
 const pickPersisted = (
   state: RootState,
@@ -316,6 +320,9 @@ export const useStore = create<RootState>()(
         onRehydrateStorage: () => handleStoreRehydration,
         // Hydrated by `startPersistedStores()`: creating the store reads nothing.
         skipHydration: true,
+        // zustand's default merge restores every stored key, a dropped one
+        // included, until the next write leaves it out.
+        merge: (stored, current) => ({ ...current, ...storedFields(stored) }),
         partialize: state => {
           // Only PERSISTED_KEYS data fields enter the blob; actions and
           // unclassified keys cannot leak in.

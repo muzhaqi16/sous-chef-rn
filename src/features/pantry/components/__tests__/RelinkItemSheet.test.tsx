@@ -80,11 +80,7 @@ const sheet = () => screen.queryByTestId(pantryTestIDs.relinkSheet);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useStore.setState({
-    isOnline: true,
-    apiReachable: null,
-    cachedItemSuggestions: [],
-  });
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('RelinkItemSheet', () => {
@@ -146,7 +142,13 @@ describe('RelinkItemSheet', () => {
       await moveToProduce(server);
 
       expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([
-        { input: { id: 'stack-1', itemId: 'produce-bananas', version: 1 } },
+        {
+          input: {
+            id: 'stack-1',
+            itemId: 'produce-bananas',
+            version: 1,
+          },
+        },
       ]);
       expect(sheet()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith(said());

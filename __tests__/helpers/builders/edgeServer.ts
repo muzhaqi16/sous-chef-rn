@@ -9,13 +9,31 @@ import { Observable } from 'rxjs';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
+import { landNamedReference } from '../listRowSeed';
+import { idempotencyKeyOf } from '../idempotencyKey';
 import { operationCounts } from '../operationCounts';
 import { completeAnswer, type DeepPartial } from '../schemaCompletion';
+
+/**
+ * An answer as the device takes it: the reference data holds each unit,
+ * category and chain it names, as the server names none it does not hold.
+ */
+const answered = <T>(data: T): T => {
+  landNamedReference(data);
+  return data;
+};
+
+const keyOf = (operation: ApolloLink.Operation): Pick<Received, 'key'> => {
+  const key = idempotencyKeyOf(operation);
+  return key === undefined ? {} : { key };
+};
 
 /** A request that reached the server. */
 export interface Received {
   operation: string;
   variables: Record<string, unknown>;
+  /** The write's `Idempotency-Key`, where it sent one. */
+  key?: string;
 }
 
 /**
@@ -284,6 +302,7 @@ export class EdgeServer {
             {
               operation: operation.operationName ?? '',
               variables: operation.variables,
+              ...keyOf(operation),
             },
             operation.query,
             {
@@ -491,7 +510,9 @@ export class EdgeServer {
         socket.deliver({
           id,
           type: 'next',
-          payload: { data: completeAnswer(query, request.variables, data) },
+          payload: {
+            data: answered(completeAnswer(query, request.variables, data)),
+          },
         });
       }
       await Promise.resolve();
@@ -526,6 +547,14 @@ export class EdgeServer {
       .map(request => request.variables);
   }
 
+  /** The `Idempotency-Key` of each request for `document`, oldest first. */
+  keysFor(document: DocumentNode): (string | undefined)[] {
+    const name = operationNameOf(document);
+    return this.received
+      .filter(request => request.operation === name)
+      .map(request => request.key);
+  }
+
   /** Answers, refuses or holds `request`, as the rules for it say. */
   private serve(request: Received, query: DocumentNode, reply: Reply): void {
     const { operation: name, variables } = request;
@@ -550,7 +579,9 @@ export class EdgeServer {
       if (!answer) return;
       const errors = errorsOf(answer, variables);
       reply.next({
-        data: completeAnswer(query, variables, answer.data(variables)),
+        data: answered(
+          completeAnswer(query, variables, answer.data(variables)),
+        ),
         ...(errors.length > 0 && { errors }),
       });
       reply.complete();

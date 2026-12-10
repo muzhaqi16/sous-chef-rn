@@ -19,12 +19,6 @@ fragment useStorePriceMemory_item on Item {
       }
       unit {
         id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
       }
       normalizedPrice {
         amount

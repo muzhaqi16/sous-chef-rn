@@ -72,11 +72,14 @@ async function openHome({
   surfaceFails = false,
   server = new EdgeServer(),
   emailVerified = true,
+  realLinks = false,
 }: {
   home?: HomeShape | null;
   surfaceFails?: boolean;
   server?: EdgeServer;
   emailVerified?: boolean;
+  /** Sends through the app's own links, the offline queue's gate included. */
+  realLinks?: boolean;
 } = {}) {
   if (surfaceFails) {
     server.fails(
@@ -97,6 +100,7 @@ async function openHome({
   renderOnDevice(<HomeDetailScreen route={{ params: { homeId: HOME_ID } }} />, {
     seed: [anAccount({ id: 'user-1', emailVerified }), heldHome(home)],
     link: server.link,
+    realLinks,
   });
   await server.answered(HomeInviteSurfaceDocument);
 }
@@ -131,6 +135,7 @@ const deleteHomeTitle = () => t('confirmations.deleteHomeTitle');
 beforeEach(() => {
   jest.clearAllMocks();
   resetSessionScopedStores();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('a home', () => {
@@ -419,6 +424,30 @@ describe('leaving', () => {
     await act(async () => undefined);
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it needs a connection offline, sends nothing, and stays', async () => {
+    const server = new EdgeServer();
+    await openHome({
+      home: homeOf({ role: 'MEMBER' }),
+      server,
+      realLinks: true,
+    });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    await userEvent.setup().press(screen.getByText(t('labels.leaveHome')));
+    await answerAlert(t('labels.leave'));
+    await act(async () => undefined);
+
+    expect(server.requestsFor(LeaveHomeDocument)).toEqual([]);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      expect.any(String),
+      t('errors.codes.needsConnection'),
+    );
+    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(screen.getByText(t('labels.leaveHome'))).toBeOnTheScreen();
   });
 
   it('stays when it is refused', async () => {

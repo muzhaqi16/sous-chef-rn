@@ -57,14 +57,13 @@ const convert = async (
   return stands;
 };
 
-/** The one request the convert sent, dated at the tap and keyed for replay. */
+/** The one request the convert sent, dated at the tap. */
 const sentOnce = (server: EdgeServer) =>
   expect(server.requestsFor(ConvertExpiredToWasteDocument)).toEqual([
     {
       batchesFirst: 100,
       input: {
         id: 'item-1',
-        idempotencyKey: expect.any(String),
         today: todayKey(),
       },
     },

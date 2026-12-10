@@ -1,12 +1,12 @@
 import type { ApolloCache } from '@apollo/client';
 import type { ShoppingListItem } from '#graphql/generated/schemaTypes';
 import { localBrand } from '#entities/brand/localBrand';
-import { localUnit } from '#entities/unit/localUnit';
 import type {
   LineEdit,
   ShownLabels,
 } from '#entities/shoppingList/domain/lineAdd';
 import { parseStoredQuantityText } from '#domain/quantityText';
+import { unitRef } from '#entities/unit/unitData';
 
 type LocalItemFields = Partial<
   Pick<
@@ -24,23 +24,16 @@ type LocalItemFields = Partial<
 > &
   Readonly<Record<string, unknown>>;
 
-function localUnitFields(
-  cache: ApolloCache,
-  { unit, unitLabel }: LineEdit,
-): LocalItemFields {
+function localUnitFields({ unit, unitLabel }: LineEdit): LocalItemFields {
   if (unit === undefined) return {};
   const unitId = unit?.id ?? null;
   return {
     unitName: unitLabel ?? null,
-    unit: unitId ? localUnit(cache, unitId, unitLabel ?? '') : null,
+    unit: unitId ? unitRef(unitId) : null,
   };
 }
 
-function localNetWeightFields(
-  cache: ApolloCache,
-  { netWeight }: LineEdit,
-  label: string,
-): LocalItemFields {
+function localNetWeightFields({ netWeight }: LineEdit): LocalItemFields {
   if (!netWeight) return {};
   const { netWeightUnitId } = netWeight;
   if (netWeight.netWeight == null) {
@@ -49,7 +42,7 @@ function localNetWeightFields(
   return {
     netWeight: netWeight.netWeight,
     ...(netWeightUnitId && {
-      netWeightUnit: localUnit(cache, netWeightUnitId, label),
+      netWeightUnit: unitRef(netWeightUnitId),
     }),
   };
 }
@@ -110,7 +103,7 @@ export function editedLineFields(
       },
     }),
     ...localBrandFields(cache, input, labels.brand),
-    ...localUnitFields(cache, input),
-    ...localNetWeightFields(cache, input, labels.netWeightUnit),
+    ...localUnitFields(input),
+    ...localNetWeightFields(input),
   };
 }

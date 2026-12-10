@@ -2,6 +2,7 @@ mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
   markHomeAsDefault(input: $input) {
     __typename
     ... on MarkHomeAsDefaultPayload {
+      converged
       settings {
         id
         ...UserSettingsReaders

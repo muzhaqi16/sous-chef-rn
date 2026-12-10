@@ -9,6 +9,12 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useUser } from '#store/useAppStore';
+import {
+  type ChainIndex,
+  chainIndexIn,
+} from '#entities/storeChain/storeChainData';
+import { heldEntry } from '#utils/heldEntry';
+import { STORE_CHAIN_TABLE } from '#entities/storeChain/storeChainRows.generated';
 import type { Store, UsualStore } from './domain/store';
 import {
   readHeldStores,
@@ -24,24 +30,21 @@ import {
   type UsualStoreRow,
 } from './storeRows.generated';
 
-const toStore = ({
+const toStore = (
+  { id, name, address, storeNumber, chain }: HeldStore,
+  chains: ChainIndex,
+): Store => ({
   id,
   name,
   address,
   storeNumber,
-  chain,
-}: HeldStore): Store => ({
-  id,
-  name,
-  address,
-  storeNumber,
-  chain: chain && { id: chain.id, name: chain.name },
+  chain: heldEntry(chains, chain),
 });
 
-const toUsualStore = (row: UsualStoreRow): UsualStore => ({
+const toUsualStore = (row: UsualStoreRow, chains: ChainIndex): UsualStore => ({
   id: row.id,
-  store: row.store && toStore(row.store),
-  chain: row.chain && { id: row.chain.id, name: row.chain.name },
+  store: row.store && toStore(row.store, chains),
+  chain: heldEntry(chains, row.chain),
   pinned: row.pinned,
   addedVia: row.addedVia,
   lastUsedAt: row.lastUsedAt,
@@ -63,13 +66,22 @@ export function useHeldUsualStores(
 ): readonly UsualStore[] | null {
   const read = useTableRead<MappedRows<UsualStore> | null>(
     owner ? heldReplica() : null,
-    USUAL_STORE_READS,
+    [...USUAL_STORE_READS, STORE_CHAIN_TABLE.name],
     `usual-store-values:${owner?.ownerHomeId ?? ''}:${
       owner?.ownerUserId ?? ''
     }`,
     (open, previous) => {
       const rows = owner ? readUsualStores(open, owner) : null;
-      return rows && mapRows(rows, previous ?? undefined, toUsualStore);
+      const chains = chainIndexIn(open);
+      return (
+        rows &&
+        mapRows(
+          rows,
+          previous ?? undefined,
+          row => toUsualStore(row, chains),
+          chains,
+        )
+      );
     },
     null,
   );
@@ -82,9 +94,12 @@ const NO_STORES: Store[] = [];
 export const useAllHeldStores = (): Store[] =>
   useTableRead(
     heldReplica(),
-    [STORE_TABLE.name, USUAL_STORE_TABLE.name],
+    [STORE_TABLE.name, USUAL_STORE_TABLE.name, STORE_CHAIN_TABLE.name],
     'held-store-values',
-    open => readHeldStores(open).map(toStore),
+    open => {
+      const chains = chainIndexIn(open);
+      return readHeldStores(open).map(store => toStore(store, chains));
+    },
     NO_STORES,
   );
 

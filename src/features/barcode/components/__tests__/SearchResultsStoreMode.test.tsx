@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import type { UnitType } from '#domain/measure';
 import { aHome } from '#/test-utils/builders/home';
 import {
@@ -220,6 +221,7 @@ function openStore({
       anAccount({ pricesOn }),
       aHome({ id: 'home-1' }),
       aShoppingList({ id: 'list-1', currency: 'USD', tracksPrices, lines }),
+      theReference({ units: [JAR] }),
     ],
     link: server.link,
   });
@@ -257,7 +259,7 @@ const ticksSent = (server: EdgeServer) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useStore.setState({ cachedUnits: [JAR], isOnline: true, apiReachable: true });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('a scan in store mode', () => {

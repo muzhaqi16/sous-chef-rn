@@ -27,7 +27,11 @@ export interface UnitChangeDeps {
   /** Previews moving this stack as asked. */
   preview: (request: UnitChangeRequest) => Promise<PreviewOutcome>;
   /** Makes a change confirmed from a preview, locked on what that preview read. */
-  change: (request: UnitChangeRequest, seen: Seen) => Promise<ChangeOutcome>;
+  change: (
+    request: UnitChangeRequest,
+    seen: Seen,
+    preview: UnitChangePreview,
+  ) => Promise<ChangeOutcome>;
   reportFieldError: (field: UnitChangeField, message: string) => void;
 }
 
@@ -419,7 +423,11 @@ export async function runUnitChange(
     const chosen = await decide(deps, convert, set, target, notice);
     if (!chosen) return false;
 
-    const result = await deps.change(chosen.request, chosen.seen);
+    const result = await deps.change(
+      chosen.request,
+      chosen.seen,
+      chosen.preview,
+    );
     if (result.status === 'changed') return true;
     if (result.status === 'failed') {
       deps.reportFieldError(formFieldOf(result.field), result.message);

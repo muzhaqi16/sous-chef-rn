@@ -24,12 +24,6 @@ query GetPantryItem($id: ID!) {
           quantityUsed
           usageUnit {
             id
-            name
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           usedAt
           purpose

@@ -53,11 +53,6 @@ mutation RecordPantryStockCheck(
           itemName
           unit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           amountLeft {
             value
@@ -101,7 +96,6 @@ mutation RecordPantryStockCheck(
           }
           netWeightUnit {
             id
-            symbol
           }
           expiresOn
           expiryKind

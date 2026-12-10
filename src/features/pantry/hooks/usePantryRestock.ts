@@ -9,7 +9,6 @@ import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
-import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
 import type {
@@ -19,16 +18,9 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 
-/**
- * A restock's variables. `input.today` dates its default expiry; the key
- * dedupes the restock ledger row on replay.
- */
-function restockVariables(
-  input: Omit<RestockPantryItemInput, 'today' | 'idempotencyKey'>,
-) {
-  return {
-    input: { ...input, today: todayKey(), idempotencyKey: generateEntityId() },
-  };
+/** A restock's variables. `input.today` dates its default expiry. */
+function restockVariables(input: Omit<RestockPantryItemInput, 'today'>) {
+  return { input: { ...input, today: todayKey() } };
 }
 
 export type PantryRestockOutcome =

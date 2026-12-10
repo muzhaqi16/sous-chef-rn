@@ -7,6 +7,7 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -58,6 +59,17 @@ const aStack = (
 
 const HOME = aHome({ id: 'home-1', pantries: ['pantry-1'] });
 
+/** The units the recipe, its stacks and the server's answers are stated in. */
+const UNITS = theReference({
+  units: [
+    { id: 'unit-pc', symbol: 'pc', type: 'COUNT' },
+    { id: 'unit-cup', symbol: 'cup', type: 'VOLUME' },
+    { id: 'unit-tbsp', symbol: 'tbsp', type: 'VOLUME' },
+    { id: 'unit-mL', symbol: 'mL', type: 'VOLUME' },
+    { id: 'unit-g', symbol: 'g', type: 'WEIGHT' },
+  ],
+});
+
 interface MatchSeed {
   line: string;
   /** The server's pick; none unless stated. */
@@ -105,12 +117,7 @@ const usesPage = (
     node: {
       id: `use-${use.stack}-${index}`,
       quantityUsed: use.quantity,
-      usageUnit: {
-        id: `unit-${use.unit}`,
-        name: use.unit,
-        symbol: use.unit,
-        localizedSymbolForms: { one: use.unit, other: use.unit },
-      },
+      usageUnit: { id: `unit-${use.unit}` },
       pantryItem: later
         ? { id: use.stack }
         : { id: use.stack, quantity: use.left ?? 3 },
@@ -215,7 +222,7 @@ const cookingOn = (
 ) =>
   renderHookOnDevice(
     () => useRecipeCookingActions({ recipeId: RECIPE, ...context }),
-    { seed: [HOME, ...seed], link: server.link },
+    { seed: [UNITS, HOME, ...seed], link: server.link },
   ).result;
 
 type Cooking = ReturnType<typeof cookingOn>;

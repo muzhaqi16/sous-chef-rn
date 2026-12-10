@@ -9,6 +9,8 @@ import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPric
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
 import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** The stack's latest uses, and how many it has in all. */
 interface RecentUsage {
@@ -24,6 +26,7 @@ export function usePantryItemDetailData(itemId: string) {
   // does not exist, and never retries. Skipping makes the ack the fetch
   // trigger; the optimistic entity renders meanwhile.
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
+  const units = useUnitIndex();
 
   const {
     data: itemData,
@@ -60,8 +63,15 @@ export function usePantryItemDetailData(itemId: string) {
   const batches = usePantryItemBatches(itemId);
 
   // The usage ledger is history, read online: none is shown until it answers.
-  const recentUsage: RecentUsage | null =
-    itemData?.pantryItem?.usageRecordsConnection ?? null;
+  const usage = itemData?.pantryItem?.usageRecordsConnection;
+  const recentUsage: RecentUsage | null = usage
+    ? {
+        totalCount: usage.totalCount,
+        edges: usage.edges.map(({ node }) => ({
+          node: { ...node, usageUnit: heldEntry(units, node.usageUnit) },
+        })),
+      }
+    : null;
 
   const refreshAll = async () => {
     if (isUnconfirmed) return;

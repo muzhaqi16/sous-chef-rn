@@ -9,7 +9,6 @@ import {
   queuedMutationFor,
   makeQueuedMutation,
 } from '#/test-utils/queuedMutation';
-import { gql } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import {
   AddItemToShoppingListDocument,
@@ -18,8 +17,8 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { UpdatePantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
 import type { QueueStore } from '../queueStore';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 
 /**
  * A replay the device could not BUILD is not a refusal. The server never saw
@@ -57,7 +56,6 @@ jest.mock('../queueStore', () => ({
     getMutationsForUser: jest.fn(() => []),
     resetProcessingToPending: jest.fn(() => 0),
     expireStalePending: jest.fn(() => []),
-    hasPendingOlderThan: jest.fn(() => false),
     cleanupTerminal: jest.fn(() => []),
     getRefusedRows: jest.fn(() => new Map<string, string>()),
     getQueueStats: jest.fn(() => ({
@@ -115,21 +113,9 @@ const toggleEntry = () =>
     variables: { input: tickInput(true) },
   });
 
-/** The cache knows the retired unit only by the symbol it had. */
-const cacheRetiredUnit = () =>
-  seedFragment(mockClient.cache, {
-    fragment: gql`
-      fragment RetiredUnit on Unit {
-        id
-        symbol
-      }
-    `,
-    data: asAbbreviation({
-      __typename: 'Unit',
-      id: 'unit-old',
-      symbol: 'tbsp',
-    }),
-  });
+/** The reference data holds the retired unit by the symbol it had. */
+const holdRetiredUnit = () =>
+  seedDevice(theReference({ units: [{ id: 'unit-old', symbol: 'tbsp' }] }));
 
 describe('a replay that cannot be prepared on the device', () => {
   let manager: QueueManager;
@@ -149,7 +135,7 @@ describe('a replay that cannot be prepared on the device', () => {
   it('is raised as a prepared-failure, not as a bare Error', async () => {
     // A refusal named the unit retired, and the lookup for its current id
     // fails on the device's side.
-    cacheRetiredUnit();
+    holdRetiredUnit();
     mockClient.query.mockRejectedValue(new Error('Network request failed'));
     const entry = flatUnitEntry();
     manager['staleReferenceRetried'].add(entry.id);
@@ -164,7 +150,7 @@ describe('a replay that cannot be prepared on the device', () => {
   it('restates a shopping quantity edit by its unit symbol, which needs no lookup', async () => {
     // The same retired unit, on the update door: a unit reference takes the
     // symbol, so a lookup that would fail is never made.
-    cacheRetiredUnit();
+    holdRetiredUnit();
     mockClient.query.mockRejectedValue(new Error('Network request failed'));
     mockClient.mutate.mockResolvedValue({ data: {} });
     const entry = shoppingQuantityEntry();

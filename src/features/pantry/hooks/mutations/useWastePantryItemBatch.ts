@@ -1,7 +1,6 @@
 /**
  * Local-first: the batch shows as wasted, and its stack as that much less,
- * until the server answers. The server writes a waste ledger row, so
- * `input.idempotencyKey` is what keeps a queued replay from double-counting.
+ * until the server answers.
  */
 
 import type { SettleStatus } from '#apollo/utils/settleMutation';
@@ -9,7 +8,6 @@ import type { WasteBatchInputs } from '#features/pantry/offline/localWrites';
 import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
-import { generateEntityId } from '#utils/generateEntityId';
 import { wastePantryItemBatchWrite } from '#features/pantry/offline/localWrites';
 
 /** A batch thrown out whole. */
@@ -51,7 +49,6 @@ export function useWastePantryItemBatch() {
           isComposted,
           isRecycled,
           notes: notes || undefined,
-          idempotencyKey: generateEntityId(),
         },
       },
       inputs,

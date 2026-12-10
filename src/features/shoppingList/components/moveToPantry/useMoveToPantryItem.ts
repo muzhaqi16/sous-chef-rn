@@ -3,6 +3,8 @@ import type { UnitType } from '#domain/measure';
 import { useListedLine } from '#entities/shoppingList/shoppingListData';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** The unit a purchase was recorded in. */
 interface PurchasedUnit {
@@ -35,17 +37,20 @@ export function useMoveToPantryItem({
       : skipToken,
   );
   useApolloErrorLogger(MoveToPantryPurchaseInfoDocument, purchaseError);
+  const units = useUnitIndex();
 
   const purchaseInfo = line?.purchaseInfo ?? null;
   const purchase =
     purchaseData?.shoppingListItem?.purchasesConnection.edges[0]?.node;
-  const purchasedUnit: PurchasedUnit | null = purchase
-    ? {
-        id: purchase.unit.id,
-        type: purchase.unit.type,
-        symbol: purchase.unitSymbol,
-      }
-    : null;
+  const heldPurchaseUnit = heldEntry(units, purchase?.unit);
+  const purchasedUnit: PurchasedUnit | null =
+    purchase && heldPurchaseUnit
+      ? {
+          id: heldPurchaseUnit.id,
+          type: heldPurchaseUnit.type,
+          symbol: purchase.unitSymbol,
+        }
+      : null;
 
   return {
     shoppingListItem: line,

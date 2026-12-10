@@ -10,6 +10,7 @@ import {
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import { referenceRowTables } from '#/test-utils/listRowSeed';
 import {
   AdjustPantryItemQuantityDocument,
   ConvertExpiredToWasteDocument,
@@ -39,6 +40,7 @@ import { localStorageLocation } from '#entities/storageLocation/localStorageLoca
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
+import { referenceRows } from '#/test-utils/builders/reference';
 import { PANTRY_ROW_WRITES, type AddStockInputs } from '../localWrites';
 
 /**
@@ -48,8 +50,13 @@ import { PANTRY_ROW_WRITES, type AddStockInputs } from '../localWrites';
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
-// A stack reads its location from the home's rows, held beside it.
-const TABLES = [...PANTRY_ROW_TABLES, STORAGE_LOCATION_TABLE];
+// A stack reads its location from the home's rows and its units from the
+// reference data, held beside it.
+const TABLES = [
+  ...PANTRY_ROW_TABLES,
+  STORAGE_LOCATION_TABLE,
+  ...referenceRowTables(),
+];
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -102,16 +109,18 @@ function reopen(pending: readonly PendingWrite[]) {
   rows.restore(pending);
 }
 
-const PIECE = {
-  __typename: 'Unit',
-  id: 'unit-pc',
-  name: 'piece',
-  symbol: 'pc',
-  localizedSymbolForms: { __typename: 'PluralForms', one: 'pc', other: 'pcs' },
-  type: UnitType.Count,
-  displayAsFraction: false,
-  commonFractions: null,
-};
+const PIECE = { id: 'unit-pc', symbol: 'pc', type: UnitType.Count };
+/** The units a package is counted or weighed in, each named by its symbol. */
+const PACKAGE_UNITS = [
+  { id: 'case', symbol: 'case', type: UnitType.Count },
+  { id: 'can', symbol: 'can', type: UnitType.Count },
+  { id: 'bag', symbol: 'bag', type: UnitType.Count },
+  { id: 'jar', symbol: 'jar', type: UnitType.Count },
+  { id: 'lb', symbol: 'lb', type: UnitType.Weight },
+  { id: 'oz', symbol: 'oz', type: UnitType.Weight },
+];
+/** A unit as a row names it. */
+const unit = (id: string) => ({ __typename: 'Unit', id });
 
 const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   __typename: 'PantryItem',
@@ -124,7 +133,7 @@ const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   heldQuantity: 4,
   activeBatchCount: 1,
   condition: ItemCondition.Good,
-  unit: PIECE,
+  unit: unit(PIECE.id),
   displayUnit: null,
   consumeUnit: null,
   netWeightUnit: null,
@@ -142,12 +151,7 @@ const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
     quantity: 4,
     fraction: null,
     localizedSymbol: 'pcs',
-    unit: {
-      __typename: 'Unit',
-      id: PIECE.id,
-      symbol: PIECE.symbol,
-      localizedSymbolForms: PIECE.localizedSymbolForms,
-    },
+    unit: unit(PIECE.id),
   },
   storageLocation: { __typename: 'StorageLocation', id: 'loc-1', version: 1 },
   ...over,
@@ -186,6 +190,7 @@ beforeEach(() => {
   reopen([]);
   rows.applyServer({
     rows: [
+      ...referenceRows({ units: [PIECE, ...PACKAGE_UNITS] }),
       { table: 'pantry', row: serverPantry('pantry-1', { isDefault: true }) },
       { table: 'pantry', row: serverPantry('pantry-2', { name: 'Garage' }) },
       { table: 'pantry_item', row: serverStack('s-1') },
@@ -539,14 +544,6 @@ describe('RestockPantryItem', () => {
 });
 
 describe('what packages hold, as a write moves the stack', () => {
-  const unit = (id: string, type: UnitType) => ({
-    ...PIECE,
-    id,
-    name: id,
-    symbol: id,
-    localizedSymbolForms: { __typename: 'PluralForms', one: id, other: id },
-    type,
-  });
   /** `s-pk`, holding `count` packages counted as the server counts whole ones. */
   const packed = (count: number, over: Record<string, unknown>) =>
     rows.applyServer({
@@ -566,19 +563,19 @@ describe('what packages hold, as a write moves the stack', () => {
       ],
     });
   const CASE = {
-    unit: unit('case', UnitType.Count),
-    portionUnit: unit('can', UnitType.Count),
+    unit: unit('case'),
+    portionUnit: unit('can'),
     portionUnitId: 'can',
     portionsPerTrackingUnit: 10,
   };
   const BAG = {
-    unit: unit('bag', UnitType.Count),
-    netWeightUnit: unit('lb', UnitType.Weight),
+    unit: unit('bag'),
+    netWeightUnit: unit('lb'),
     netWeight: 5,
   };
   const JAR = {
-    unit: unit('jar', UnitType.Count),
-    netWeightUnit: unit('oz', UnitType.Weight),
+    unit: unit('jar'),
+    netWeightUnit: unit('oz'),
     netWeight: 16,
   };
   const restock = (contents?: AddStockInputs['contents']) =>

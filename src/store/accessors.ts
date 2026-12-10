@@ -88,25 +88,12 @@ export const hideGettingStarted = (userId: string): void => {
 export const selectedPantryId = (): string | null =>
   useStore.getState().selectedPantryId;
 
-/** The session can read its data: the reference-data warmers may start. */
-export const markHomeDataInitialized = (): void => {
-  const store = useStore.getState();
-  if (!store.hasInitializedHomeData) store.setHasInitializedHomeData(true);
-};
-
 /** A scan asked the pantry to open at its top; reading the ask spends it. */
 export const takePantryScrollToTop = (): boolean => {
   const store = useStore.getState();
   if (!store.pendingPantryScrollToTop) return false;
   store.setPendingPantryScrollToTop(false);
   return true;
-};
-
-/** Each currency's decimal places, as the server states them, for money shown here. */
-export const recordCurrencyDecimals = (
-  decimals: Record<string, number>,
-): void => {
-  useStore.getState().setCurrencyDecimals(decimals);
 };
 
 /** The appearance the person chose, as the device holds it now. */

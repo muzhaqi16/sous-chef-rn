@@ -277,7 +277,6 @@ describe('a recipe the device holds', () => {
             version: 2,
             rating: 5,
             comment: 'Fine',
-            idempotencyKey: expect.any(String),
           },
         },
       ]);
@@ -392,7 +391,6 @@ describe('a recipe the device holds', () => {
         input: {
           id: 'rev-1',
           isHelpful: !voted,
-          idempotencyKey: expect.any(String),
         },
       },
     ]);

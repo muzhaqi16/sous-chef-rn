@@ -24,6 +24,7 @@ import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import {
   bumpStockFields,
   drawInsideFields,
+  stackUnitsIn,
 } from '#entities/pantryItem/stockRows';
 import {
   RECIPE_DEFAULTS,
@@ -808,10 +809,11 @@ const cookRows: RowMutator<CookRecipeInputs> = {
     for (const { pantryItemId, delta, stated } of draws) {
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
+      const units = stackUnitsIn(edit, stack);
       const drawn =
         delta !== null
-          ? bumpStockFields(stack, delta, now)
-          : drawInsideFields(stack, stated.amount, stated.unitId, now);
+          ? bumpStockFields(stack, delta, now, units)
+          : drawInsideFields(stack, stated.amount, stated.unitId, now, units);
       if (drawn) edit.patch(PANTRY_ITEM_TABLE, pantryItemId, drawn);
     }
   },
@@ -1060,7 +1062,7 @@ export const createRecipeReviewWrite = defineRowWrite(
 );
 export const updateRecipeReviewWrite = defineRowWrite(
   UpdateRecipeReviewDocument,
-  { keyed: true, conflict: reviewRowConflict, rows: updateReviewRows },
+  { conflict: reviewRowConflict, rows: updateReviewRows },
 );
 export const deleteRecipeReviewWrite = defineRowWrite(
   DeleteRecipeReviewDocument,
@@ -1068,7 +1070,7 @@ export const deleteRecipeReviewWrite = defineRowWrite(
 );
 export const toggleReviewHelpfulWrite = defineRowWrite(
   ToggleReviewHelpfulDocument,
-  { keyed: true, rows: helpfulVoteRows },
+  { rows: helpfulVoteRows },
 );
 
 export const markRecipeAsCookedWrite = defineRowWrite(

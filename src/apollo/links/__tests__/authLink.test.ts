@@ -146,21 +146,40 @@ describe('authLink', () => {
     });
 
     it('names the write, the same on a first send and a replay', async () => {
-      const first = await run(GetPantryItemDocument, {
+      const first = await run(UpdateDeviceDocument, {
         pendingWriteId: 'write-1',
       });
-      const replay = await run(GetPantryItemDocument, {
+      const replay = await run(UpdateDeviceDocument, {
         pendingWriteId: 'write-1',
       });
 
-      expect(first['x-operation-id']).toBe('write-1');
-      expect(replay['x-operation-id']).toBe('write-1');
+      expect(first['idempotency-key']).toBe('"write-1"');
+      expect(replay['idempotency-key']).toBe('"write-1"');
     });
 
-    it('sends no operation id with no pending write', async () => {
-      const headers = await run(GetPantryItemDocument);
+    it('keys every write, one with no pending write too, each apart', async () => {
+      const first = await run(UpdateDeviceDocument);
+      const second = await run(UpdateDeviceDocument);
 
-      expect(headers).not.toHaveProperty('x-operation-id');
+      expect(first['idempotency-key']).toMatch(/^"[\w-]{1,64}"$/);
+      expect(second['idempotency-key']).toMatch(/^"[\w-]{1,64}"$/);
+      expect(second['idempotency-key']).not.toBe(first['idempotency-key']);
+    });
+
+    it('sends a write again under the key its first send went under', async () => {
+      const headers = await run(UpdateDeviceDocument, {
+        idempotencyKey: 'sent-before',
+      });
+
+      expect(headers['idempotency-key']).toBe('"sent-before"');
+    });
+
+    it('sends no idempotency key on a read', async () => {
+      const headers = await run(GetPantryItemDocument, {
+        pendingWriteId: 'write-1',
+      });
+
+      expect(headers).not.toHaveProperty('idempotency-key');
     });
 
     // Storage has not opened yet. The header is omitted rather than filled with

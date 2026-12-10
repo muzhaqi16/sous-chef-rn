@@ -10,6 +10,8 @@ import {
   ALDI,
   GIANT_EAGLE,
   storesCompared,
+  theComparedReference,
+  type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -30,51 +32,50 @@ const saffron = aListLine({ id: 'l-saffron', name: 'Saffron', version: 1 });
 const SEEN = '2026-10-18T12:00:00.000Z';
 
 /** ALDI against Giant Eagle, the list's store. */
-const comparing = () =>
-  new EdgeServer().answers(
-    ListSavingsDocument,
-    storesCompared([
+const STORES: ComparedStoreSeed[] = [
+  {
+    store: GIANT_EAGLE,
+    isListStore: true,
+    prices: [
+      { line: milk, price: usd(3.49) },
+      { line: bacon, price: usd(7.49) },
+      { line: oil, price: usd(9.99) },
+      { line: saffron, price: usd(12.99) },
+    ],
+  },
+  {
+    store: ALDI,
+    total: usd(52),
+    saving: { amount: 8, coveredLines: 7 },
+    pricesFrom: {
+      store: { id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
+      km: 6.4,
+    },
+    prices: [
+      { line: milk, price: usd(2.99) },
       {
-        store: GIANT_EAGLE,
-        isListStore: true,
-        prices: [
-          { line: milk, price: usd(3.49) },
-          { line: bacon, price: usd(7.49) },
-          { line: oil, price: usd(9.99) },
-          { line: saffron, price: usd(12.99) },
-        ],
-      },
-      {
-        store: ALDI,
-        total: usd(52),
-        saving: { amount: 8, coveredLines: 7 },
-        pricesFrom: {
-          store: { id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
-          km: 6.4,
+        line: bacon,
+        match: StoreLineMatch.Similar,
+        price: usd(5.99),
+        product: {
+          id: 'i-af',
+          name: 'Appleton Farms Bacon',
+          size: { weight: 12, unit: 'oz' },
         },
-        prices: [
-          { line: milk, price: usd(2.99) },
-          {
-            line: bacon,
-            match: StoreLineMatch.Similar,
-            price: usd(5.99),
-            product: {
-              id: 'i-af',
-              name: 'Appleton Farms Bacon',
-              size: { weight: 12, unit: 'oz' },
-            },
-          },
-          {
-            line: oil,
-            match: StoreLineMatch.Estimated,
-            price: usd(8.49),
-            lastSeen: SEEN,
-          },
-          { line: saffron, match: StoreLineMatch.None, price: null },
-        ],
       },
-    ]),
-  );
+      {
+        line: oil,
+        match: StoreLineMatch.Estimated,
+        price: usd(8.49),
+        lastSeen: SEEN,
+      },
+      { line: saffron, match: StoreLineMatch.None, price: null },
+    ],
+  },
+];
+
+const comparing = () =>
+  new EdgeServer().answers(ListSavingsDocument, storesCompared(STORES));
 
 const route = {
   key: 'StoreSavingsItems',
@@ -88,6 +89,7 @@ const renderAt = (server: EdgeServer, ui: React.ReactElement) =>
     seed: [
       anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn: true }),
       aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
+      theComparedReference(STORES),
     ],
     link: server.link,
   });

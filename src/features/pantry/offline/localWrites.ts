@@ -49,6 +49,8 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
+import { ChangePantryItemUnitDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';
 import {
   PANTRY_ITEM_BATCH_TABLE,
@@ -65,8 +67,14 @@ import {
   drawInsideFields,
   heldStockAt,
   heldStockFields,
+  readingOf,
+  stackUnitsIn,
 } from '#entities/pantryItem/stockRows';
-import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import {
+  cachedStackItem,
+  completeLocalStack,
+} from '#entities/pantryItem/localStackRow';
+import { unitRef, unitsReadIn } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
@@ -90,7 +98,7 @@ export type SetStockInputs = {
   /** What the stack holds; absent when only the server can convert the figure. */
   held?: number;
   /** How that amount shows, when it was given in a unit the stack shows in. */
-  shown?: Parameters<typeof heldStockFields>[2];
+  shown?: Parameters<typeof heldStockFields>[3];
   remainingNetWeight?: number;
   now: string;
 };
@@ -139,7 +147,7 @@ export type WasteBatchInputs = {
 
 export type AddStockInputs = StockDeltaInputs & {
   pantryId?: string;
-  contents?: Parameters<typeof bumpStockFields>[3];
+  contents?: Parameters<typeof bumpStockFields>[4];
 };
 
 export type DiscardExpiredInputs = {
@@ -149,6 +157,34 @@ export type DiscardExpiredInputs = {
 };
 
 export type RemoveItemInputs = { pantryId: string };
+
+/**
+ * A unit change as the preview the person confirmed figured it: what the stack
+ * and its batches show until the server answers. Only the server finds the
+ * route, so a change starts from a preview read online.
+ */
+export type UnitChangeInputs = {
+  toUnit: { id: string };
+  quantity: number | null;
+  heldQuantity: number | null;
+  minQuantity: number | null;
+  restockQuantity: number | null;
+  shown: {
+    quantity: number;
+    localizedSymbol: string;
+    fraction: string | null;
+  } | null;
+  batches: { batchId: string; quantity: number }[];
+  dropsNetWeight: boolean;
+  dropsPortions: boolean;
+};
+
+/** A stack moved onto another catalog item: the item it shows until answered. */
+export type RelinkInputs = {
+  /** The new item's name, as it was picked. */
+  itemName: string;
+  item?: PantryItemFields['item'];
+};
 
 export type CreatePantryInputs = {
   pantry: {
@@ -210,6 +246,93 @@ function completeStack(
     ? { stackRow: completeLocalStack(read, cache, id, row, now) }
     : {};
 }
+
+// A held stack of the new item in the same pantry lends its copy of the item
+// and the household's photo; the old item's photo is not the new one's.
+const relinkRows: RowMutator<RelinkInputs> = {
+  captures: ['item'],
+  capture: (_read, variables, { given: { itemName }, cache }) => {
+    const input: unknown = variables.input;
+    return isRecord(input) &&
+      typeof input.itemId === 'string' &&
+      itemName !== undefined
+      ? { item: cachedStackItem(cache, input.itemId, itemName) }
+      : {};
+  },
+  apply: (edit, { variables, inputs: { item } }) => {
+    const id = stackIdOf(variables);
+    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
+    if (!id || !stack || !item) return;
+    const [sibling] = edit.select(
+      pantryItemRows,
+      and(
+        eq(pantryItemRows.pantryId, stack.pantryId),
+        eq(pantryItemRows.itemId, item.id),
+        ne(pantryItemRows.id, id),
+      ),
+    );
+    edit.patch(PANTRY_ITEM_TABLE, id, {
+      item: sibling?.item ?? item,
+      itemId: item.id,
+      itemName: item.name,
+      image: sibling?.image ?? null,
+    });
+  },
+};
+
+// Its figures are the old unit's converted, so a stale change lands only where
+// the server already holds them; otherwise the person decides.
+const unitChangeConflict: ConflictRead<UnitChangeInputs> = {
+  typename: 'PantryItem',
+  query: PantryItemForConflictDocument,
+  changed: ({ toUnit, quantity }) => ({
+    unit: { id: toUnit.id },
+    ...(quantity !== null && { quantity }),
+  }),
+};
+
+const unitChangeRows: RowMutator<UnitChangeInputs> = {
+  apply: (edit, { variables, inputs }) => {
+    const id = stackIdOf(variables);
+    const { toUnit, quantity, shown } = inputs;
+    if (!id || quantity === null || !edit.read(PANTRY_ITEM_TABLE, id)) return;
+    const held = inputs.heldQuantity ?? quantity;
+    const unit = unitRef(toUnit.id);
+    edit.patch(PANTRY_ITEM_TABLE, id, {
+      unit,
+      quantity,
+      heldQuantity: held,
+      amountLeft: readingOf(
+        unitsReadIn(edit, [unit.id]).get(unit.id),
+        held,
+        unit.id,
+      ),
+      minQuantity: inputs.minQuantity,
+      restockQuantity: inputs.restockQuantity,
+      ...(shown && {
+        displayAmount: { __typename: 'DisplayAmount', ...shown, unit },
+      }),
+      ...(inputs.dropsNetWeight && {
+        netWeight: null,
+        netWeightUnit: null,
+        remainingNetWeight: null,
+      }),
+      ...(inputs.dropsPortions && {
+        portionUnitId: null,
+        portionUnit: null,
+        portionsPerTrackingUnit: null,
+        remainingPortions: null,
+      }),
+    });
+    for (const batch of inputs.batches) {
+      if (edit.read(PANTRY_ITEM_BATCH_TABLE, batch.batchId)) {
+        edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.batchId, {
+          quantity: batch.quantity,
+        });
+      }
+    }
+  },
+};
 
 const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
   captures: ['stackRow'],
@@ -298,7 +421,12 @@ const setStockRows: RowMutator<SetStockInputs> = {
       quantity: held,
       ...inside,
       updatedAt: now,
-      ...heldStockFields({ ...stack, ...inside }, held, shown),
+      ...heldStockFields(
+        { ...stack, ...inside },
+        held,
+        stackUnitsIn(edit, stack),
+        shown,
+      ),
     });
   },
 };
@@ -364,7 +492,9 @@ const stockCheckRows: RowMutator<StockCheckInputs> = {
       if (held === null) continue;
       const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
       edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-        ...heldStockAt(after, held, { remainingNetWeight }),
+        ...heldStockAt(after, held, stackUnitsIn(edit, after), {
+          remainingNetWeight,
+        }),
         updatedAt: now,
       });
     }
@@ -379,8 +509,13 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack) return;
+    const units = stackUnitsIn(edit, stack);
     if (delta !== null) {
-      edit.patch(PANTRY_ITEM_TABLE, id, bumpStockFields(stack, delta, now));
+      edit.patch(
+        PANTRY_ITEM_TABLE,
+        id,
+        bumpStockFields(stack, delta, now, units),
+      );
       const batch = batchId
         ? edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)
         : null;
@@ -395,17 +530,19 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
         });
       }
     } else if (stated) {
-      const drawn = drawInsideFields(stack, stated.amount, stated.unitId, now);
+      const drawn = drawInsideFields(
+        stack,
+        stated.amount,
+        stated.unitId,
+        now,
+        units,
+      );
       if (drawn) edit.patch(PANTRY_ITEM_TABLE, id, drawn);
     }
-    // The unit a use remembers, where the row holds it whole; else the answer states it.
-    const used = [stack.unit, stack.displayUnit, stack.consumeUnit].find(
-      unit => unit?.id === usedUnitId,
-    );
-    if (used) {
+    // The unit a use remembers.
+    if (usedUnitId) {
       edit.patch(PANTRY_ITEM_TABLE, id, {
-        // The unit whole, as the row holds it: a read picks what it shows.
-        consumeUnit: { ...used, __typename: 'Unit' },
+        consumeUnit: unitRef(usedUnitId),
       });
     }
   },
@@ -424,7 +561,7 @@ const wasteBatchRows: RowMutator<WasteBatchInputs> = {
     const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
     if (!stack) return;
     edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
-      ...bumpStockFields(stack, -held, now),
+      ...bumpStockFields(stack, -held, now, stackUnitsIn(edit, stack)),
       activeBatchCount: Math.max(0, stack.activeBatchCount - 1),
     });
   },
@@ -437,7 +574,14 @@ const addStockRows: RowMutator<AddStockInputs> = {
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack) return;
     edit.patch(PANTRY_ITEM_TABLE, id, {
-      ...(delta !== null && bumpStockFields(stack, delta, now, contents)),
+      ...(delta !== null &&
+        bumpStockFields(
+          stack,
+          delta,
+          now,
+          stackUnitsIn(edit, stack),
+          contents,
+        )),
       activeBatchCount: stack.activeBatchCount + 1,
     });
   },
@@ -453,7 +597,7 @@ const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
       quantity: 0,
       condition: ItemCondition.Spoiled,
       updatedAt: now,
-      ...heldStockFields(stack, 0),
+      ...heldStockFields(stack, 0, stackUnitsIn(edit, stack)),
     });
   },
 };
@@ -560,7 +704,6 @@ export const createPantryItemWrite = defineRowWrite(CreatePantryItemDocument, {
   mergeReporter: adoptAnsweredStack('id'),
 });
 export const updatePantryItemWrite = defineRowWrite(UpdatePantryItemDocument, {
-  keyed: true,
   conflict: pantryRowConflict,
   rows: updateItemRows,
   prepare: withCurrentUnits,
@@ -622,6 +765,18 @@ export const wastePantryItemBatchWrite = defineRowWrite(
     rows: wasteBatchRows,
   },
 );
+export const changePantryItemItemWrite = defineRowWrite(
+  ChangePantryItemItemDocument,
+  { rows: relinkRows },
+);
+export const changePantryItemUnitWrite = defineRowWrite(
+  ChangePantryItemUnitDocument,
+  {
+    conflict: unitChangeConflict,
+    rows: unitChangeRows,
+    overwritesQuantity: 'always',
+  },
+);
 export const correctPantryItemPackageSizeWrite = defineRowWrite(
   CorrectPantryItemPackageSizeDocument,
   { rows: fieldRows },
@@ -653,6 +808,8 @@ export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
   convertExpiredToWasteWrite,
   openPantryItemBatchWrite,
   wastePantryItemBatchWrite,
+  changePantryItemItemWrite,
+  changePantryItemUnitWrite,
   correctPantryItemPackageSizeWrite,
   createPantryWrite,
   updatePantryWrite,

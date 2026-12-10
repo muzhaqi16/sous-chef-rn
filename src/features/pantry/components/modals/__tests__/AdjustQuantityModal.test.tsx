@@ -117,7 +117,6 @@ async function adjusted(reason?: string) {
 const recount = (over: Record<string, unknown>) => ({
   id: PANTRY_ITEM_ID,
   reason: 'Recount',
-  idempotencyKey: expect.any(String),
   version: 1,
   ...over,
 });

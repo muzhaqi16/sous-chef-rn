@@ -1,6 +1,5 @@
 # The photo a household's entries for one catalog item show. Each write answers
-# with every live entry of the household for the item, so the rows and the
-# detail settle from the response with no refetch.
+# with every live entry of the household for the item.
 
 mutation UpdateHomeItemPhoto($input: UpdateHomeItemPhotoInput!) {
   updateHomeItemPhoto(input: $input) {
@@ -39,20 +38,20 @@ mutation DeleteHomeItemPhoto($input: DeleteHomeItemPhotoInput!) {
   deleteHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {
+      converged
       homeId
       item {
         id
         ...ItemReaders
       }
-      # The stacks and lines the photo shows on reach their rows through the
-      # feed; the answer names them only.
+      # The clear lands on the stacks and lines it changed, so they are whole.
       pantryItems {
-        version
         id
+        ...PantryItemReaders
       }
       shoppingListItems {
-        version
         id
+        ...ShoppingListItemReaders
       }
     }
     ... on Error {

@@ -3,7 +3,7 @@ import { useLazyQuery } from '@apollo/client/react';
 import { AutocompleteCategoriesDocument } from '#operations/item/item.generated';
 import type { Category, CategoryKind } from '#domain/category';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import { useCachedCategories } from '#store/useAppStore';
+import { useCategories } from '#entities/category/categoryData';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { onFailedRead } from '#utils/onFailedRead';
 
@@ -19,10 +19,9 @@ export function useCategoryAutocomplete({
     { refetchOn: false },
   );
 
-  // Reference data warmed while online (useDataPreloading), narrowed to the
-  // requested category type so offline matches stay type-correct.
-  const cachedCategories = useCachedCategories();
-  const fallbackItems = cachedCategories.filter(c => c.type === categoryType);
+  // Every category of the requested type the device holds.
+  const fallbackItems =
+    useCategories()?.filter(category => category.type === categoryType) ?? [];
 
   const search = (term: string) => {
     onFailedRead(
@@ -38,8 +37,6 @@ export function useCategoryAutocomplete({
       ({ id, name, type, icon }) => ({ id, name, type, icon }),
     ) ?? [];
 
-  // The warmed cache is the first ~100 categories (GetCategories), so online the
-  // server search runs rather than capping results to the cached slice.
   const autocomplete = useAutocompleteSearch<Category>({
     search,
     getResults,

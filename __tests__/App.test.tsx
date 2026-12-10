@@ -44,19 +44,16 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { GetCommonUnitsDocument } from '#operations/item/unit.generated';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useStore } from '../src/store';
 import { kitTestIDs } from '../src/components/testIDs';
 import { catalogFieldRenderers } from '../src/features/catalog/ui/catalogFieldRenderers';
 import App from '../App';
 
-/** The core is ready: device storage has hydrated, with the home's data loaded or not. */
-const ready = (homeDataLoaded = false) => {
+/** The core is ready: device storage has hydrated. */
+const ready = () => {
   act(() => {
-    useStore.setState({
-      isHydrated: true,
-      hasInitializedHomeData: homeDataLoaded,
-    });
+    useStore.setState({ isHydrated: true });
   });
 };
 
@@ -91,9 +88,9 @@ describe('the app', () => {
       realLinks: true,
     });
 
-    ready(true);
-    await server.receives(GetCommonUnitsDocument);
+    ready();
+    await server.receives(MyFeatureFlagsDocument);
 
-    expect(server.requestsFor(GetCommonUnitsDocument)).toHaveLength(1);
+    expect(server.requestsFor(MyFeatureFlagsDocument)).toHaveLength(1);
   });
 });

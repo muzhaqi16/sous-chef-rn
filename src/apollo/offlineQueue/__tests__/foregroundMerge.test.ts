@@ -168,7 +168,6 @@ it('sends an edit made before the answer against the surviving row', async () =>
         id: SURVIVOR,
         version: 7,
         notes: 'oat',
-        idempotencyKey: expect.any(String),
       },
     }),
   ]);

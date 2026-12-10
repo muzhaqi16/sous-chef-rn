@@ -41,11 +41,6 @@ fragment useRecipeData_recipeIngredient on RecipeIngredient {
     value
     unit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
   }
 }

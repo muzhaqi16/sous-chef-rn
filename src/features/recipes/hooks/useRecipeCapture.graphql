@@ -34,12 +34,6 @@ query RecipeCapture($id: ID!) {
         quantity
         unit {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
         preparation
         note

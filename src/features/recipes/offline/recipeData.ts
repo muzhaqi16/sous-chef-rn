@@ -68,6 +68,8 @@ import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { useTableRead } from '#replica/useLiveRows';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 import { extractNodes } from '#utils/connectionUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 
@@ -265,19 +267,31 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   rating5Count: row.rating5Count,
 });
 
-const toRecipeIngredient = (line: FiguredLine): RecipeIngredient => ({
+const toRecipeIngredient = (
+  line: FiguredLine,
+  units: UnitIndex,
+): RecipeIngredient => ({
   id: line.id,
   name: line.name,
   quantity: line.quantity,
-  unit: line.unit,
+  unit: heldEntry(units, line.unit),
   isOptional: line.isOptional,
   originalText: line.originalText,
   item: line.item ? { id: line.item.id } : null,
   // The API resolves `image` to an absolute address, a catalog item's first.
   imageUrl: line.image ?? line.item?.imageUrl ?? null,
   estimatedPrice: line.estimatedPrice,
-  convertedQuantity: line.convertedQuantity,
+  convertedQuantity: convertedIn(line.convertedQuantity, units),
 });
+
+/** An amount in the reader's own system, in a unit the device holds. */
+const convertedIn = (
+  converted: FiguredLine['convertedQuantity'],
+  units: UnitIndex,
+): RecipeIngredient['convertedQuantity'] => {
+  const unit = converted && units.get(converted.unit.id);
+  return converted && unit ? { value: converted.value, unit } : null;
+};
 
 const toSavedRecipe = (row: SavedRecipeRow): SavedRecipe => ({
   id: row.id,
@@ -353,11 +367,14 @@ export function useAuthoredRecipeList(userId: string | null): {
  */
 export function useRecipeRead(recipeId: string | undefined) {
   const rows = useRecipeRows(recipeId);
+  const units = useUnitIndex();
   const recipe: Recipe | null | undefined = rows.recipe
     ? toRecipe(rows.recipe)
     : rows.recipe;
   const listed: RecipeListing | null | undefined = rows.listed;
-  const lines: RecipeIngredient[] = rows.lines.map(toRecipeIngredient);
+  const lines: RecipeIngredient[] = rows.lines.map(line =>
+    toRecipeIngredient(line, units),
+  );
   const saved: SavedRecipe | null = rows.savedDetails
     ? toSavedRecipe(rows.savedDetails)
     : null;

@@ -33,6 +33,11 @@ import {
   defineRowWrite,
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
+import {
+  keepFailedElements,
+  keptIds,
+  rowsAmong,
+} from '#apollo/offlineQueue/failedElements';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import {
   PANTRY_ITEM_TABLE,
@@ -263,6 +268,16 @@ export const createReceiptCheckInWrite = defineRowWrite(
     },
     recoverable: false,
     rows: checkInRows,
+    // A failed line joins the receipt in a request of its own: the store its
+    // first send added stays added.
+    refusedRows: keepFailedElements('lines', (inputs, { kept, places }) => ({
+      ...inputs,
+      newStore: undefined,
+      lines: Array.isArray(inputs.lines)
+        ? inputs.lines.filter((_line: unknown, at: number) => places.has(at))
+        : inputs.lines,
+      stackRows: rowsAmong(inputs.stackRows, keptIds(kept, 'pantryItemId')),
+    })),
     settled: reconcileReceiptCheckInReplay,
     converged: settleConvergedReceiptCheckIn,
     // A refusal hands the receipt's lines back to send; its rows settle in the

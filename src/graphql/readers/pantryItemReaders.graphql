@@ -14,12 +14,6 @@ fragment PantryItemReaders on PantryItem {
   condition
   consumeUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   consumptionUnits {
     commonFractions
@@ -29,19 +23,6 @@ fragment PantryItemReaders on PantryItem {
     source
     unit {
       id
-      baseUnitId
-      commonFractions
-      conversionFactor
-      displayAsFraction
-      hasStandardCountFactor
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
-      type
-      unitRole
     }
   }
   costPerUnit {
@@ -55,27 +36,10 @@ fragment PantryItemReaders on PantryItem {
     quantity
     unit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      symbol
     }
   }
   displayUnit {
     id
-    baseUnitId
-    commonFractions
-    conversionFactor
-    displayAsFraction
-    hasStandardCountFactor
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   earliestBatchExpiresOn
   expiresOn
@@ -95,7 +59,6 @@ fragment PantryItemReaders on PantryItem {
       id
       category {
         id
-        name
         version
       }
       isPrimary
@@ -126,24 +89,10 @@ fragment PantryItemReaders on PantryItem {
   netWeight
   netWeightUnit {
     id
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   packageBreakdown {
     contentUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     count
     perUnit {
@@ -152,12 +101,6 @@ fragment PantryItemReaders on PantryItem {
     perUnitNetWeight
     perUnitNetWeightUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     total {
       ...MeasureReaders
@@ -171,14 +114,6 @@ fragment PantryItemReaders on PantryItem {
   portionsPerTrackingUnit
   portionUnit {
     id
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   portionUnitId
   purchase {
@@ -210,19 +145,6 @@ fragment PantryItemReaders on PantryItem {
     source
     unit {
       id
-      baseUnitId
-      commonFractions
-      conversionFactor
-      displayAsFraction
-      hasStandardCountFactor
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
-      type
-      unitRole
     }
   }
   stillGoodKind
@@ -249,15 +171,6 @@ fragment PantryItemReaders on PantryItem {
   }
   unit {
     id
-    commonFractions
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   updatedAt
   version

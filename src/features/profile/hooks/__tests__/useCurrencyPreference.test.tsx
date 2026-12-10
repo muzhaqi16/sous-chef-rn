@@ -5,7 +5,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
+import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { DEFAULT_CURRENCY } from '#domain/currency';
@@ -41,26 +41,24 @@ afterEach(() => {
 /** How the server takes the settings write. */
 type Update = 'applied' | 'refused' | 'unreachable';
 
-/** A server listing two currencies and taking the settings write as `update`. */
+/** Two currencies anyone may choose, and one retired. */
+const CURRENCIES = theReference({
+  currencies: [
+    {
+      id: 'c-usd',
+      code: 'USD',
+      name: 'US Dollar',
+      symbol: '$',
+      isActive: true,
+    },
+    { id: 'c-eur', code: 'EUR', name: 'Euro', symbol: '€', isActive: true },
+    { id: 'c-ltl', code: 'LTL', name: 'Litas', symbol: 'Lt', isActive: false },
+  ],
+});
+
+/** A server taking the settings write as `update`. */
 function serverFor(update: Update): EdgeServer {
-  const server = new EdgeServer().answers(GetCurrenciesDocument, {
-    currencies: [
-      {
-        __typename: 'Currency',
-        id: 'c-usd',
-        code: 'USD',
-        name: 'US Dollar',
-        symbol: '$',
-      },
-      {
-        __typename: 'Currency',
-        id: 'c-eur',
-        code: 'EUR',
-        name: 'Euro',
-        symbol: '€',
-      },
-    ],
-  });
+  const server = new EdgeServer();
   if (update === 'unreachable') {
     return server.fails(
       UpdateUserPreferencesDocument,
@@ -96,6 +94,7 @@ function renderCurrency(update: Update) {
   const server = serverFor(update);
   const rendered = renderHookOnDevice(() => useCurrencyPreference(), {
     link: server.link,
+    seed: [CURRENCIES],
   });
   return {
     ...rendered,
@@ -123,34 +122,28 @@ const persisted = (): { preferredCurrency?: string; user?: typeof ACCOUNT } => {
 };
 
 describe('useCurrencyPreference', () => {
-  it('says the options could not be read, and asks again', async () => {
-    const server = new EdgeServer().fails(
-      GetCurrenciesDocument,
-      new Error('no route to host'),
-    );
-    const { result } = renderHookOnDevice(() => useCurrencyPreference(), {
-      link: server.link,
-    });
+  it.each([
+    ['loading', true],
+    ['offline', false],
+  ] as const)(
+    'reads as %s until the device holds the currencies',
+    (state, isOnline) => {
+      useStore.setState({ isOnline, apiReachable: null });
+      const { result } = renderHookOnDevice(() => useCurrencyPreference());
 
-    await server.answered(GetCurrenciesDocument);
-    expect(result.current.optionsState).toBe('error');
+      expect(result.current.optionsState).toBe(state);
+      useStore.setState({ isOnline: true });
+    },
+  );
 
-    act(() => result.current.retryOptions());
-
-    expect(server.requestsFor(GetCurrenciesDocument).length).toBeGreaterThan(1);
-  });
-
-  it('offers the active currencies and labels the one the account holds', async () => {
+  it('offers the active currencies and labels the one the account holds', () => {
     const { result } = renderCurrency('applied');
-
-    await drainTimers();
-    expect(result.current.options).toHaveLength(2);
 
     expect(result.current.preferredCurrency).toBe('USD');
     expect(result.current.currentLabel).toBe('USD ($)');
     expect(result.current.options).toEqual([
-      { value: 'USD', label: 'USD — US Dollar ($)' },
       { value: 'EUR', label: 'EUR — Euro (€)' },
+      { value: 'USD', label: 'USD — US Dollar ($)' },
     ]);
   });
 

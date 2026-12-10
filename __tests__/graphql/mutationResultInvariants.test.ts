@@ -12,7 +12,8 @@
  *      one top-level field, so it's the single non-`__typename` entry in `data`.
  *   2. WHETHER THAT PAYLOAD IS SUCCESS — its `__typename` doesn't end in
  *      `Error`, because every mutation result union has exactly one non-`Error`
- *      member.
+ *      member besides `AlreadyApplied`, the resend of an applied write that
+ *      answers no payload.
  *
  * Those are conventions, not things GraphQL enforces. Apollo's own errors-as-data
  * guidance recommends exactly this shape ("a single success type" plus error
@@ -41,7 +42,10 @@ import {
 } from 'graphql';
 // The production rule itself, so this guards the code rather than a restatement
 // of it that could be relaxed independently.
-import { isErrorTypename } from '#apollo/utils/mutationPayload';
+import {
+  ALREADY_APPLIED,
+  isErrorTypename,
+} from '#apollo/utils/mutationPayload';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
 
 const SRC = resolve(__dirname, '..', '..', 'src');
@@ -143,17 +147,19 @@ function inlineArms(selSet: SelectionSetNode | undefined): string[] {
 const fmt = (lines: string[]) => lines.map(l => `  • ${l}`).join('\n');
 
 describe('mutation result invariants', () => {
-  it('every mutation result union has exactly one non-Error member', () => {
+  it('every mutation result union has exactly one payload member', () => {
     const violations = mutationResultUnions
       .map(name => {
         const members = (unions.get(name)?.types ?? []).map(t => t.name.value);
-        const payloads = members.filter(m => !isErrorTypename(m));
+        const payloads = members.filter(
+          m => !isErrorTypename(m) && m !== ALREADY_APPLIED,
+        );
         return { name, payloads };
       })
       .filter(u => u.payloads.length !== 1)
       .map(
         u =>
-          `${u.name} → ${u.payloads.length} non-Error members: ${
+          `${u.name} → ${u.payloads.length} payload members: ${
             u.payloads.join(', ') || '(none)'
           }`,
       );
@@ -161,7 +167,8 @@ describe('mutation result invariants', () => {
     if (violations.length > 0) {
       throw new Error(
         `${violations.length} mutation result union(s) break the single-success-member rule.\n` +
-          `appliedPayload treats "__typename does not end in Error" as success, so a union ` +
+          `appliedPayload treats a __typename that is neither an Error nor AlreadyApplied as ` +
+          `the payload, so a union ` +
           `with two payload members would classify the wrong one as the create's result, and one ` +
           `with none would classify every outcome as a refusal. Either restore the convention in ` +
           `the API, or give appliedPayload an explicit success typename again for these:\n` +

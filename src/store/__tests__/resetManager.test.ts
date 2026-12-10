@@ -101,7 +101,6 @@ describe('resetManager', () => {
         expect(firstCall.selectedPantryId).toBeNull();
         expect(firstCall.selectedShoppingListId).toBeNull();
         expect(firstCall.selectedMealPlanId).toBeNull();
-        expect(firstCall.hasInitializedHomeData).toBe(false);
         expect(firstCall.isHomeSelectionReady).toBe(false);
       });
 
@@ -375,7 +374,6 @@ describe('resetManager', () => {
           expect(authState?.selectedPantryId).toBeNull();
           expect(authState?.selectedShoppingListId).toBeNull();
           expect(authState?.selectedMealPlanId).toBeNull();
-          expect(authState?.hasInitializedHomeData).toBe(false);
           expect(authState?.isHomeSelectionReady).toBe(false);
 
           // Scheduled refresh, keychain tier, and persisted tokens

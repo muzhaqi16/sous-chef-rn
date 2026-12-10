@@ -1,32 +1,40 @@
 import { logger } from '#utils/environment';
 import { useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client/react';
-import type {
-  AutocompleteItemsQuery,
-  SearchItemsSemanticQuery,
-} from '#operations/item/item.generated';
 import {
   AutocompleteItemsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import type {
+  HeldItem,
   ItemSuggestion,
   SuggestedUnit,
 } from '#domain/items/itemSuggestion';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
 import {
-  useAddCachedItemSuggestions,
-  useCachedItemSuggestions,
-} from '#store/useAppStore';
+  useNoteSeenItems,
+  useSeenItems,
+} from '#features/catalog/store/seenItemsStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
+import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { onFailedRead } from '#utils/onFailedRead';
-import { symbolLabels } from '#utils/formatQuantity';
+import { symbolLabels, unitLabel } from '#utils/formatQuantity';
+import {
+  type CategoryIndex,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { dedupeById } from '#utils/dedupeById';
+import { heldEntry } from '#utils/heldEntry';
+import { useHeldItems } from './useHeldItems';
+import {
+  ItemAutocomplete_ItemFragmentDoc,
+  ItemAutocomplete_ItemSuggestionFragmentDoc,
+  type ItemAutocomplete_ItemFragment,
+  type ItemAutocomplete_ItemSuggestionFragment,
+} from './useItemAutocomplete.generated';
 
-type FoundItem =
-  AutocompleteItemsQuery['autocompleteItems']['suggestions'][number];
-type SemanticItem = SearchItemsSemanticQuery['searchItemsSemantic'][number];
-
-// The app's fields alone: the seen-items cache persists what it is given.
+// The app's fields alone, without what the answer carrying them adds.
 const suggestedUnit = ({
   id,
   name,
@@ -39,7 +47,9 @@ const suggestedUnit = ({
   ...symbolLabels(labels),
 });
 
-const foundItemToSuggestion = (item: FoundItem): ItemSuggestion => ({
+const foundItemToSuggestion = (
+  item: ItemAutocomplete_ItemSuggestionFragment,
+): ItemSuggestion => ({
   id: item.id,
   name: item.name,
   imageUrl: item.imageUrl,
@@ -50,27 +60,51 @@ const foundItemToSuggestion = (item: FoundItem): ItemSuggestion => ({
     : null,
 });
 
-function semanticItemToSuggestion(node: SemanticItem): ItemSuggestion {
-  const primaryCategory =
-    node.categories.find(c => c.isPrimary) ?? node.categories[0];
+function semanticItemToSuggestion(
+  node: ItemAutocomplete_ItemFragment,
+  units: UnitIndex,
+  categories: CategoryIndex,
+): ItemSuggestion {
+  const [first] = node.categories;
+  const primaryCategory = node.categories.find(c => c.isPrimary) ?? first;
+  const category = heldEntry(categories, primaryCategory?.category);
+  const unit = heldEntry(units, node.quickAddUnit);
 
   return {
     id: node.id,
     name: node.name,
     imageUrl: node.imageUrl,
-    defaultUnit: suggestedUnit(node.quickAddUnit),
+    // The held unit, labelled as the answer reads it to this person.
+    defaultUnit: unit ? suggestedUnit({ ...unit, ...node.quickAddUnit }) : null,
     brands: node.brands.map(({ brand }) => ({
       id: brand.id,
       name: brand.name,
     })),
-    category: primaryCategory
-      ? {
-          id: primaryCategory.category.id,
-          name: primaryCategory.category.name,
-        }
-      : null,
+    category: category && { id: category.id, name: category.name },
   };
 }
+
+const heldItemToSuggestion = ({
+  unit,
+  brand,
+  ...item
+}: HeldItem): ItemSuggestion => ({
+  ...item,
+  defaultUnit: unit
+    ? suggestedUnit({ ...unit, localizedSymbol: unitLabel(unit) })
+    : null,
+  brands: brand ? [brand] : [],
+});
+
+const complete = <T>(entries: ReadonlyArray<T | null>): T[] =>
+  entries.flatMap(entry => (entry ? [entry] : []));
+
+const ref =
+  (__typename: 'ItemSuggestion' | 'Item') =>
+  (id: string): { __typename: 'ItemSuggestion' | 'Item'; id: string } => ({
+    __typename,
+    id,
+  });
 
 // The API allows 10 semantic searches a minute per user, and a phone typist's
 // keystrokes are further apart than the 250 ms search debounce, so semantic
@@ -92,6 +126,8 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   ] = useLazyQuery(SearchItemsSemanticDocument, { refetchOn: false });
 
   const [activeTerm, setActiveTerm] = useState('');
+  const units = useUnitIndex();
+  const categories = useCategoryIndex();
 
   const search = (term: string) => {
     setActiveTerm(term);
@@ -104,8 +140,8 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // Semantic search catches typos, OCR noise and natural language the tsvector
   // autocomplete misses; it is auth-gated and embedding-priced, so it fires only
   // once autocomplete has finished empty.
-  const autocompleteSuggestions = data?.autocompleteItems.suggestions ?? [];
-  const hasAutocompleteResults = autocompleteSuggestions.length > 0;
+  const found = data?.autocompleteItems.suggestions;
+  const hasAutocompleteResults = !!found?.length;
   const autocompleteFoundNothing =
     activeTerm !== '' &&
     !loading &&
@@ -127,13 +163,44 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
 
   // Until the quiet window ends, the semantic answer in hand is an earlier
   // term's: it stands for this term only once asked with it.
-  const semanticSuggestions =
+  const semanticFound =
     semanticVariables.prompt === activeTerm
-      ? (semanticData?.searchItemsSemantic ?? []).map(semanticItemToSuggestion)
-      : [];
+      ? semanticData?.searchItemsSemantic
+      : undefined;
+
+  // Each item an answer carried is noted, so a picker offline can offer it
+  // from Apollo's copy of that answer.
+  const noteSeen = useNoteSeenItems();
+  useEffect(() => {
+    if (found?.length) {
+      noteSeen(found.map(({ id }) => ({ id, as: 'suggestion' })));
+    }
+  }, [found, noteSeen]);
+  useEffect(() => {
+    if (semanticFound?.length) {
+      noteSeen(semanticFound.map(({ id }) => ({ id, as: 'item' })));
+    }
+  }, [semanticFound, noteSeen]);
+
+  // Each read in its own statement: the compiler memoizes nothing derived
+  // inside the expression that calls a hook.
+  const foundRead = useFragmentList({
+    fragment: ItemAutocomplete_ItemSuggestionFragmentDoc,
+    fragmentName: 'ItemAutocomplete_itemSuggestion',
+    from: found ?? [],
+  });
+  const semanticRead = useFragmentList({
+    fragment: ItemAutocomplete_ItemFragmentDoc,
+    fragmentName: 'ItemAutocomplete_item',
+    from: semanticFound ?? [],
+  });
+  const foundSuggestions = complete(foundRead).map(foundItemToSuggestion);
+  const semanticSuggestions = complete(semanticRead).map(node =>
+    semanticItemToSuggestion(node, units, categories),
+  );
 
   const items: ItemSuggestion[] = hasAutocompleteResults
-    ? autocompleteSuggestions.map(foundItemToSuggestion)
+    ? foundSuggestions
     : semanticSuggestions;
 
   // Never `useDeferredValue(items)`: this is a FlashList `data` in
@@ -141,19 +208,41 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // layouts` window (docs/flashlist-layout-index-race.md).
   const getResults = (): ItemSuggestion[] => items;
 
-  // The catalog is far too large to cache, so we keep the items the user has
-  // actually seen via search in a bounded LRU. Online we still hit the API for
-  // fresh, full-catalog results; offline we serve those cached items.
-  const cachedItemSuggestions = useCachedItemSuggestions();
-  const addCachedItemSuggestions = useAddCachedItemSuggestions();
+  // Offline: the items the held rows name, then those earlier answers carried,
+  // each read whole from Apollo's copy or not offered.
+  const seen = useSeenItems();
+  const seenSuggestionRead = useFragmentList({
+    fragment: ItemAutocomplete_ItemSuggestionFragmentDoc,
+    fragmentName: 'ItemAutocomplete_itemSuggestion',
+    from: seen
+      .filter(item => item.as === 'suggestion')
+      .map(item => ref('ItemSuggestion')(item.id)),
+  });
+  const seenItemRead = useFragmentList({
+    fragment: ItemAutocomplete_ItemFragmentDoc,
+    fragmentName: 'ItemAutocomplete_item',
+    from: seen
+      .filter(item => item.as === 'item')
+      .map(item => ref('Item')(item.id)),
+  });
+  const held = useHeldItems();
+  const seenSuggestions = complete(seenSuggestionRead).map(
+    foundItemToSuggestion,
+  );
+  const seenItems = complete(seenItemRead).map(node =>
+    semanticItemToSuggestion(node, units, categories),
+  );
+  const seenOrder = new Map(seen.map((item, index) => [item.id, index]));
+  const fallbackItems = dedupeById([
+    ...held.map(heldItemToSuggestion),
+    ...[...seenSuggestions, ...seenItems].sort(
+      (a, b) =>
+        (seenOrder.get(a.id) ?? seen.length) -
+        (seenOrder.get(b.id) ?? seen.length),
+    ),
+  ]);
 
-  useEffect(() => {
-    if (items.length > 0) {
-      addCachedItemSuggestions(items);
-    }
-  }, [items, addCachedItemSuggestions]);
-
-  const autocomplete = useAutocompleteSearch<ItemSuggestion>({
+  return useAutocompleteSearch<ItemSuggestion>({
     search,
     getResults,
     // The quiet window counts as loading, or the empty state flashes before
@@ -163,13 +252,10 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
     minChars: 2,
     debounceMs: options?.debounceMs ?? 250,
     requiresNetwork: true,
-    fallbackItems: cachedItemSuggestions,
-    // The LRU holds whatever any earlier search returned, so an empty field
-    // listing it shows another search's results.
+    fallbackItems,
+    // An empty field listing them would show another search's results.
     fallbackBeforeSearch: false,
     filterFallback: filterByName,
     maxResults: 10,
   });
-
-  return autocomplete;
 }

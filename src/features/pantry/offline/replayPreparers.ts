@@ -3,7 +3,7 @@ import {
   type ReplayPreparer,
 } from '#apollo/offlineQueue/replayPreparation';
 import type { RefusedRowsNarrower } from '#apollo/offlineQueue/types';
-import { generateEntityId } from '#utils/generateEntityId';
+import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
 
 /**
@@ -67,10 +67,10 @@ const aboutRefused =
     refused.has(row.pantryItemId);
 
 /**
- * A stock check whose answer refused rows keeps only those, under a key of its
- * own: the API answers a resend of the first key with what that send did, so
- * the refused rows would never apply, and a row that landed is not counted
- * again over what changed since.
+ * A stock check whose answer refused rows keeps only those, as a write with an
+ * id of its own, which is its key: the API answers a resend of the first key
+ * with what that send did, so the refused rows would never apply, and a row
+ * that landed is not counted again over what changed since.
  */
 export const keepRefusedStockCheckRows: RefusedRowsNarrower = (
   { variables, pendingWrite },
@@ -87,12 +87,12 @@ export const keepRefusedStockCheckRows: RefusedRowsNarrower = (
       ...variables,
       input: {
         ...input,
-        idempotencyKey: generateEntityId(),
         entries: input.entries.filter(aboutRefused(refused)),
       },
     },
     pendingWrite: pendingWrite && {
       ...pendingWrite,
+      id: generateId(),
       inputs: {
         ...pendingWrite.inputs,
         rows: Array.isArray(rows) ? rows.filter(aboutRefused(refused)) : rows,

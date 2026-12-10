@@ -11,6 +11,7 @@ import {
   GIANT_EAGLE,
   KROGER,
   storesCompared,
+  theComparedReference,
   type ComparedStoreSeed,
 } from '#/test-utils/builders/storeSavings';
 import { drainTimers } from '#/test-utils/drainTimers';
@@ -76,6 +77,7 @@ const savingsOn = (server: EdgeServer, { pricesOn = true } = {}) =>
     seed: [
       anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn }),
       aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
+      theComparedReference(threeStores),
     ],
     link: server.link,
   }).result;

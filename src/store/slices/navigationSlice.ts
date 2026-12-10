@@ -32,15 +32,9 @@ export interface NavigationState {
   selectedShoppingListId: string | null;
   selectedMealPlanId: string | null;
 
-  // Home data initialization flag (survives component remounts)
-  hasInitializedHomeData: boolean;
-
   // Home selection ready flag - true when home selection is complete and valid
   // Gates pantry queries to prevent race conditions on first login
   isHomeSelectionReady: boolean;
-
-  // Set to true once the pantry read first settles — gates GetCommonUnits preload
-  isPantryQueryComplete: boolean;
 
   // User-specific navigation states
   userNavigationStates: Record<string, UserNavigationState>;
@@ -53,9 +47,7 @@ export interface NavigationState {
   setSelectedPantryId: (id: string | null) => void;
   setSelectedShoppingListId: (id: string | null) => void;
   setSelectedMealPlanId: (id: string | null) => void;
-  setHasInitializedHomeData: (value: boolean) => void;
   setIsHomeSelectionReady: (value: boolean) => void;
-  setIsPantryQueryComplete: (value: boolean) => void;
   setHomeAndPantry: (homeId: string | null, pantryId: string | null) => void;
   setUserNavigationState: (
     userId: string,
@@ -72,9 +64,7 @@ const initialNavigationState = {
   selectedPantryId: null,
   selectedShoppingListId: null,
   selectedMealPlanId: null,
-  hasInitializedHomeData: false,
   isHomeSelectionReady: false,
-  isPantryQueryComplete: false,
   userNavigationStates: {},
   pendingDeepLinkAction: null,
 };
@@ -120,21 +110,9 @@ export const createNavigationSlice: StateCreator<
     });
   },
 
-  setHasInitializedHomeData: value => {
-    set(state => {
-      state.hasInitializedHomeData = value;
-    });
-  },
-
   setIsHomeSelectionReady: value => {
     set(state => {
       state.isHomeSelectionReady = value;
-    });
-  },
-
-  setIsPantryQueryComplete: value => {
-    set(state => {
-      state.isPantryQueryComplete = value;
     });
   },
 

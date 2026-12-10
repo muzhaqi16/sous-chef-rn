@@ -145,7 +145,6 @@ it('sends each answer against the version seen, and hands back a stale row', asy
       // The household's day: a Still have on a passed date moves it on from it.
       today: TODAY,
       checkedAt: expect.any(String),
-      idempotencyKey: expect.any(String),
       entries: [
         {
           pantryItemId: 'eggs',

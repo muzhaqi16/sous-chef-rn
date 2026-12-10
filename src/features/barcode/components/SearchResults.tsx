@@ -12,10 +12,8 @@ import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import {
-  useCachedUnits,
-  useSetPendingPantryScrollToTop,
-} from '#store/useAppStore';
+import { useSetPendingPantryScrollToTop } from '#store/useAppStore';
+import { useUnits } from '#entities/unit/unitData';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
@@ -112,10 +110,10 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     pantryId,
     shoppingListId,
   });
-  const cachedUnits = useCachedUnits();
+  const units = useUnits() ?? [];
   // Live: the pantry may finish loading, or a member add one, while open.
   const held = useHeldStacks(pantryId, item.id);
-  const packageUnit = packageUnitOf(item, held.seedUnit, cachedUnits);
+  const packageUnit = packageUnitOf(item, held.seedUnit, units);
   // Read once: the form starts from it, and a send compares against it.
   const readingSystem = useReadingSystem();
   const [prefilledAmount] = useState(() =>

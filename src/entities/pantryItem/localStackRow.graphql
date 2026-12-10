@@ -12,7 +12,6 @@ fragment localStackRow_item on Item {
     category {
       version
       id
-      name
     }
   }
   imageUrl
@@ -70,40 +69,6 @@ fragment localStackRow_item on Item {
       name
     }
   }
-}
-
-fragment localStackRow_unit on Unit {
-  id
-  name
-  symbol
-  localizedSymbolForms {
-    one
-    other
-  }
-  type
-  displayAsFraction
-  commonFractions
-}
-
-fragment localStackRow_amountUnit on Unit {
-  id
-  symbol
-  localizedSymbolForms {
-    one
-    other
-  }
-}
-
-fragment localStackRow_sizeUnit on Unit {
-  id
-  name
-  symbol
-  localizedSymbolForms {
-    one
-    other
-  }
-  type
-  displayAsFraction
 }
 
 fragment localStackRow_brand on Brand {

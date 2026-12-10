@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aPantry } from '#/test-utils/builders/pantry';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -67,6 +68,16 @@ function renderSubmission(
           id: PANTRY_ID,
           locations: [
             { id: 'loc-1', name: 'Chest freezer', temperature: 'FROZEN' },
+          ],
+        }),
+        // The units the form's adds are stated in.
+        theReference({
+          units: [
+            { id: 'unit-cup', symbol: 'cup', type: 'VOLUME' },
+            { id: 'unit-case', symbol: 'case', type: 'COUNT' },
+            { id: 'unit-can', symbol: 'can', type: 'COUNT' },
+            { id: 'unit-g', symbol: 'g', type: 'WEIGHT' },
+            { id: 'unit-lb', symbol: 'lb', type: 'WEIGHT' },
           ],
         }),
       ],

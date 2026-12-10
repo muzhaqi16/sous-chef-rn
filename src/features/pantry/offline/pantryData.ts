@@ -3,7 +3,7 @@
  * lock the version of the stack the device holds as it sends.
  */
 import type { ApolloCache } from '@apollo/client';
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
@@ -30,7 +30,8 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { localUnit } from '#entities/unit/localUnit';
+import { unitIndexIn, unitRef } from '#entities/unit/unitData';
+import { heldReplica } from '#replica/heldReplica';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
   PackageSizeCorrectionInput,
@@ -48,10 +49,11 @@ import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { statedAmount } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
-import { generateEntityId } from '#utils/generateEntityId';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
+import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
 import {
   adjustPantryItemQuantityWrite,
+  changePantryItemItemWrite,
   correctPantryItemPackageSizeWrite,
   updatePantryItemQuantityWrite,
   updatePantryItemWrite,
@@ -66,10 +68,7 @@ const unread = (settle: SettleOptions): Promise<Settled<unknown>> =>
     settle,
   );
 
-/**
- * A recount: what the stack holds, set absolutely. `idempotencyKey` keeps a
- * queued replay from writing its ledger row twice.
- */
+/** A recount: what the stack holds, set absolutely. */
 export function useAdjustPantryItemQuantity() {
   const { t } = useTranslation();
   const settle: WriteSettle = { fallback: t('errors.adjustQuantityFailed') };
@@ -105,7 +104,6 @@ export function useAdjustPantryItemQuantity() {
           id,
           newQuantity,
           reason,
-          idempotencyKey: generateEntityId(),
           version: stack.version,
           ...(remainingNetWeight != null ? { remainingNetWeight } : {}),
           ...units,
@@ -129,13 +127,11 @@ function scaledRemaining(
 
 /**
  * Corrects what a package holds. A measure restates one batch's size: the same
- * fraction remains, so the remaining weight scales, and `idempotencyKey` keeps
- * a replay from writing the history twice. A count is what the stack is used
- * by: a new one defines it, and the one it has corrects the batch's.
+ * fraction remains, so the remaining weight scales. A count is what the stack
+ * is used by: a new one defines it, and the one it has corrects the batch's.
  */
 export function useCorrectPackageSize() {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const settle: WriteSettle = {
     fallback: t('errors.correctWeightFailed'),
     present: 'none',
@@ -179,7 +175,7 @@ export function useCorrectPackageSize() {
             entity: { __typename: 'PantryItem', id: pantryItemId },
             fields: {
               portionUnitId: unitId,
-              portionUnit: localUnit(client.cache, unitId, ''),
+              portionUnit: unitRef(unitId),
             },
           },
         ),
@@ -211,7 +207,6 @@ export function useCorrectPackageSize() {
                   },
             reason,
             version: stack.version,
-            idempotencyKey: generateEntityId(),
           },
         },
         {
@@ -379,7 +374,10 @@ export function useUpdatePantryItemQuantity() {
       });
       return false;
     }
-    const statedIn = inShownUnit ? stack.displayUnit : null;
+    const statedIn =
+      inShownUnit && stack.displayUnit
+        ? unitIndexIn(heldReplica()).get(stack.displayUnit.id)
+        : undefined;
     // A dozen counts in pieces, the unit its factor is stated against.
     const inputs: SetStockInputs = {
       held: statedIn ? typed * statedIn.conversionFactor : typed,
@@ -389,7 +387,7 @@ export function useUpdatePantryItemQuantity() {
           __typename: 'DisplayAmount',
           quantity: typed,
           ...statedAmount(typed, statedIn, statedIn.displayAsFraction),
-          unit: statedIn,
+          unit: unitRef(statedIn.id),
         },
       }),
     };
@@ -423,30 +421,49 @@ type MoveOutcome =
   | { status: 'duplicate'; existingPantryItemId: string }
   | { status: 'failed' };
 
-/** Moves a stack onto another catalog item, keeping all of its stock. */
+/**
+ * Moves a stack onto another catalog item, keeping all of its stock. A stack
+ * of that item in this unit the device holds is named before anything is sent.
+ */
 export function useMovePantryItem() {
   const { t } = useTranslation();
-  const [changeItem, { loading }] = useMutation(ChangePantryItemItemDocument);
-  const settle: SettleOptions = {
-    document: ChangePantryItemItemDocument,
+  const settle: WriteSettle = {
     title: t('relinkItem.failedTitle'),
     fallback: t('relinkItem.failedBody'),
   };
+  const relink = useLocalWrite(changePantryItemItemWrite, {
+    ...settle,
+    present: 'none',
+  });
 
   const moveToItem = async (
     id: string,
-    itemId: string,
+    picked: { id: string; name: string },
     onConflictRefresh: () => void,
   ): Promise<MoveOutcome> => {
-    const version = heldRow(PANTRY_ITEM_TABLE, id)?.version;
-    if (version === undefined) {
-      await unread(settle);
+    const stack = heldRow(PANTRY_ITEM_TABLE, id);
+    if (!stack) {
+      await unread({ document: ChangePantryItemItemDocument, ...settle });
       return { status: 'failed' };
     }
-    const settled = await settleMutation(
-      () => changeItem({ variables: { input: { id, itemId, version } } }),
-      { ...settle, present: 'none' },
+    const held = findHeldPantryItemDuplicate(stack.pantryId, {
+      itemId: picked.id,
+      unitId: stack.unit.id,
+    });
+    if (held) {
+      return {
+        status: 'duplicate',
+        existingPantryItemId: held.existingPantryItemId,
+      };
+    }
+    const settled = await relink.send(
+      { input: { id, itemId: picked.id, version: stack.version } },
+      { itemName: picked.name },
     );
+    // Queued: the household's next receipt learns of it once the server has it.
+    if (settled.status === 'queued') {
+      return { status: 'moved', receiptCorrectionRecorded: false };
+    }
 
     const payload = appliedPayload(settled.data);
     if (payload) {
@@ -466,7 +483,7 @@ export function useMovePantryItem() {
     return { status: 'failed' };
   };
 
-  return { moveToItem, moving: loading };
+  return { moveToItem, moving: relink.sending };
 }
 
 /**

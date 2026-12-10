@@ -7,6 +7,7 @@ import {
   PANTRY_ROW_TABLES,
 } from '#entities/pantryItem/pantryRows.generated';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { referenceRowTables } from '#/test-utils/listRowSeed';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
@@ -24,7 +25,12 @@ import { LIST_ROW_WRITES } from '../localWrites';
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
-const TABLES = [...LIST_ROW_TABLES, ...PANTRY_ROW_TABLES];
+// The stack a move makes reads its units from the reference data.
+const TABLES = [
+  ...LIST_ROW_TABLES,
+  ...PANTRY_ROW_TABLES,
+  ...referenceRowTables(),
+];
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -44,7 +50,6 @@ const move = (removeFromList = false): PendingWrite => {
       pantryItemId: 's-new',
       pantryId: 'pantry-1',
       removeFromList,
-      idempotencyKey: 'key-1',
     },
   };
   const given = {

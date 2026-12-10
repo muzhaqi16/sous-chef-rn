@@ -264,6 +264,12 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   (`sous-chef/local-write-is-deterministic`). **`commit` lands what the answer
   does NOT state**, so read the mutation's selection first; no gate catches a
   `commit` that misses one — `docs/local-first-architecture.md` § 2.
+- **Every mutation declares what it does offline** (`docs/data-tiers-decision.md`
+  § What works offline): a local write, or `defineOnlineWrite(Document, { needs })`
+  in its feature's `offline/onlineWrites.ts`, which `queueLink` refuses while the
+  API is unavailable and never queues (`everyWriteDeclaresItsOfflineClass.test.ts`).
+  The API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`) say what a
+  client may queue: a write may be stricter, never looser.
 - **A row write's answer states each row it lands whole** (every column of its
   table) or names it by its key; a partly held type is whole at its
   `reach.roots`. A short answer leaves a created row's columns empty once it

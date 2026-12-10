@@ -38,12 +38,6 @@ fragment restatedStack_usage on PantryItem {
         quantityUsed
         usageUnit {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
         usedAt
         purpose

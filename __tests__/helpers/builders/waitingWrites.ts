@@ -5,7 +5,6 @@ import {
   registerApolloClient,
 } from '#apollo/clientRegistry';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { OfflineLimitsDocument } from '#apollo/offlineQueue/offlineLimits.generated';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
@@ -21,8 +20,6 @@ import type { EdgeServer } from './renderOnDevice';
 import { openDevice } from './seed';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Past it, a queued write first asks the server how long it may replay. */
-const PROMISED_WINDOW_DAYS = 30;
 
 /** A change the person made on the device: one brand list's fields. */
 export interface MadeChange {
@@ -129,11 +126,6 @@ export async function aRefusedWrite(
     message: code,
     extensions: { code },
   });
-  if (madeDaysAgo > PROMISED_WINDOW_DAYS) {
-    server.answers(OfflineLimitsDocument, {
-      offlineLimits: { replayWindowDays: 90 },
-    });
-  }
   await queueManager.whenIdle();
 }
 

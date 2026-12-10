@@ -2,6 +2,8 @@ import React from 'react';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { aPantry } from '#/test-utils/builders/pantry';
+import type { Seed } from '#/test-utils/builders/seed';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -61,11 +63,11 @@ let server = new EdgeServer();
 const onClose = jest.fn();
 const onSuccess = jest.fn();
 
-function renderSheet(over: Partial<Props> = {}) {
+function renderSheet(over: Partial<Props> = {}, seed: Seed[] = []) {
   server.answersFrom(SearchUnitsDocument, ({ query }) => ({
     searchUnits: SEARCHED.filter(
       searched => typeof query === 'string' && searched.name.startsWith(query),
-    ),
+    ).map(({ id }) => ({ id })),
   }));
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   return renderOnDevice(
@@ -78,7 +80,14 @@ function renderSheet(over: Partial<Props> = {}) {
         {...over}
       />
     </Sheet>,
-    { seed: [aPantry({ id: 'pantry-1' })], link: server.link },
+    {
+      seed: [
+        aPantry({ id: 'pantry-1' }),
+        theReference({ units: SEARCHED }),
+        ...seed,
+      ],
+      link: server.link,
+    },
   );
 }
 
@@ -114,8 +123,6 @@ beforeEach(() => {
   useStore.setState({
     isOnline: true,
     apiReachable: true,
-    cachedUnits: [],
-    lastUnitsFetchedAt: Date.now(),
   });
 });
 
@@ -375,13 +382,14 @@ describe('what one package holds', () => {
 
 describe('units typed, not picked', () => {
   it('sends a count and what each holds in the held units their text names', async () => {
-    useStore.setState({
-      cachedUnits: [
-        { id: 'pack', name: 'pack', symbol: 'pack', type: UnitType.Count },
-        { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
-      ],
-    });
-    renderSheet({ prefilledItemName: 'Soda' });
+    renderSheet({ prefilledItemName: 'Soda' }, [
+      theReference({
+        units: [
+          { id: 'pack', name: 'pack', symbol: 'pack', type: UnitType.Count },
+          { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
+        ],
+      }),
+    ]);
     fireEvent.press(tab(t('labels.details')));
     fireEvent.changeText(
       screen.getByTestId(pantryTestIDs.addDetailsUnitPicker),

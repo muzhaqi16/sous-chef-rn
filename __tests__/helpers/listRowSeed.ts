@@ -2,6 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import { clearPositions } from '#replica/feedPositions';
 import type { RowTable } from '#replica/rowTables';
 import type { ServerRow } from '#replica/rowWrites';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import { money } from './fixtures/money';
 
@@ -14,6 +15,16 @@ type ListRowsModule =
 type PantryRowsModule =
   typeof import('#entities/pantryItem/pantryRows.generated');
 type HomeRowsModule = typeof import('#entities/home/homeRows.generated');
+type UnitRowsModule = typeof import('#entities/unit/unitRows.generated');
+type CategoryRowsModule =
+  typeof import('#entities/category/categoryRows.generated');
+type CurrencyRowsModule =
+  typeof import('#entities/currency/currencyRows.generated');
+type StoreChainRowsModule =
+  typeof import('#entities/storeChain/storeChainRows.generated');
+type OfflineLimitsRowsModule =
+  typeof import('#entities/offlineLimits/offlineLimitsRows.generated');
+type ScopeRowSeedModule = typeof import('./scopeRowSeed');
 type AccountRowsModule =
   typeof import('#entities/account/accountRows.generated');
 
@@ -40,7 +51,10 @@ export function openReplicaForSeeds(): void {
 }
 
 /** The scope a row type belongs to, for the feed document that completes it. */
-export type SeedScope = 'list' | 'pantry' | 'home' | 'account';
+export type SeedScope = 'list' | 'pantry' | 'home' | 'account' | 'reference';
+
+/** The reference data's one scope, as the API names it. */
+export const REFERENCE_SCOPE = 'reference000000000000000000';
 
 /** Completes one row of `scope` as one row of that scope's feed page. */
 export type CompleteRow = (
@@ -69,6 +83,7 @@ const PARENT_OF: Record<string, { field: string; under: string } | undefined> =
 export function landSeededRows(data: unknown, complete: CompleteRow): void {
   const store = handle().heldReplica();
   if (!store) return;
+  landNamedReference(data);
   const tables = new Map<
     string,
     { table: RowTable<unknown, unknown>; scope: SeedScope }
@@ -285,6 +300,118 @@ export function dropReplicaForSeeds(): void {
  * fixture states here what its subject turns on.
  */
 export function landListRows(rows: readonly ServerRow[]): void {
+  const references = new Set(referenceRowTables().map(table => table.name));
+  landNamedReference(
+    rows.flatMap(({ table, row }) => (references.has(table) ? [] : [row])),
+  );
+  handle().heldReplicaWrites()?.applyServer({ rows });
+}
+
+/** The REFERENCE scope's tables: its root, then each entity it holds. */
+export const referenceRowTables = () => [
+  ...jest.requireActual<OfflineLimitsRowsModule>(
+    '#entities/offlineLimits/offlineLimitsRows.generated',
+  ).OFFLINE_LIMITS_ROW_TABLES,
+  ...jest.requireActual<UnitRowsModule>('#entities/unit/unitRows.generated')
+    .UNIT_ROW_TABLES,
+  ...jest.requireActual<CurrencyRowsModule>(
+    '#entities/currency/currencyRows.generated',
+  ).CURRENCY_ROW_TABLES,
+  ...jest.requireActual<CategoryRowsModule>(
+    '#entities/category/categoryRows.generated',
+  ).CATEGORY_ROW_TABLES,
+  ...jest.requireActual<StoreChainRowsModule>(
+    '#entities/storeChain/storeChainRows.generated',
+  ).STORE_CHAIN_ROW_TABLES,
+];
+
+const formsOf = (key: string, label: unknown) =>
+  typeof label === 'string' ? { [key]: { one: label, other: label } } : {};
+
+/**
+ * A reference row as a test states it: a unit reads by its own symbol and
+ * name unless it states its forms, is shown in decimals and is no count of
+ * another unless it says, and a category's type is held under the feed's
+ * alias.
+ */
+export const statedReference = (
+  stated: Record<string, unknown>,
+): Record<string, unknown> => {
+  const { UNIT_TABLE } = jest.requireActual<UnitRowsModule>(
+    '#entities/unit/unitRows.generated',
+  );
+  const { CATEGORY_TABLE } = jest.requireActual<CategoryRowsModule>(
+    '#entities/category/categoryRows.generated',
+  );
+  if (stated.__typename === UNIT_TABLE.typename) {
+    return {
+      displayAsFraction: false,
+      hasStandardCountFactor: false,
+      baseUnitId: null,
+      ...formsOf('localizedSymbolForms', stated.symbol),
+      ...formsOf('localizedNameForms', stated.name ?? stated.symbol),
+      ...stated,
+    };
+  }
+  if (stated.__typename === CATEGORY_TABLE.typename) {
+    const { type, ...row } = stated;
+    return type === undefined ? row : { categoryType: type, ...row };
+  }
+  return stated;
+};
+
+/**
+ * Each unit, category and chain `data` names lands as the reference feed
+ * lands it, unless the device holds that id: a device holds every one a row
+ * or an answer can name, read before them, so a test states one only where it
+ * reads it.
+ */
+export function landNamedReference(data: unknown): void {
+  const store = handle().heldReplica();
+  if (!store) return;
+  const tables = new Map(
+    referenceRowTables().map(table => [table.typename, table]),
+  );
+  const named = new Map<
+    string,
+    { table: string; id: string; entity: Record<string, unknown> }
+  >();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!isRecord(value)) return;
+    const { __typename: typename, id } = value;
+    const table = typeof typename === 'string' ? tables.get(typename) : null;
+    if (table && typeof id === 'string') {
+      const key = `${table.name}:${id}`;
+      named.set(key, {
+        table: table.name,
+        id,
+        entity: { ...named.get(key)?.entity, ...value },
+      });
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(data);
+  const { completeRow } = scopeRowSeed;
+  const rows: ServerRow[] = [...named.values()].flatMap(
+    ({ table, id, entity }) =>
+      store.read(`SELECT id FROM ${table} WHERE id = ?`, [id]).length > 0
+        ? []
+        : [
+            {
+              table,
+              row: {
+                ...completeRow('reference', statedReference(entity)),
+                id,
+              },
+            },
+          ],
+  );
+  if (rows.length === 0) return;
+  holdScopes(SyncScopeKind.Reference, [REFERENCE_SCOPE]);
   handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
@@ -350,3 +477,7 @@ export function landUnboughtLines(
     })),
   );
 }
+
+// Loaded with this module, never first inside a test: the SDL completer it
+// loads registers its hooks as it loads.
+const scopeRowSeed = jest.requireActual<ScopeRowSeedModule>('./scopeRowSeed');

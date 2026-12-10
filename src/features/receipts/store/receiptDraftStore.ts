@@ -95,7 +95,7 @@ export interface CheckInLineIds {
  * retries, restarts and the offline queue, so the API records nothing twice.
  */
 export interface ReceiptCheckIn {
-  /** One per check-in sent: the API takes at most 100 lines in one. */
+  /** Its id first: every request for its lines names it. */
   ids: string[];
   lines: Partial<Record<number, CheckInLineIds>>;
   state: 'idle' | 'sending' | 'queued';
@@ -167,7 +167,7 @@ interface ReceiptDraftState {
   /** Lines shown, then taken back without being sent: left to add, not failed. */
   markUnsent: (indexes: readonly number[]) => void;
   /** Keeps every id already minted. */
-  ensureCheckInIds: (indexes: readonly number[], sends: number) => void;
+  ensureCheckInIds: (indexes: readonly number[]) => void;
   setCheckInState: (state: ReceiptCheckIn['state']) => void;
   /** Ignored for a check-in the draft does not hold. */
   settleCheckIn: (
@@ -200,10 +200,8 @@ const PERSIST_KEY = 'sous-chef-receipt-draft';
 const withCheckInIds = (
   checkIn: ReceiptCheckIn | undefined,
   indexes: readonly number[],
-  sends: number,
 ): ReceiptCheckIn => {
-  const ids = [...(checkIn?.ids ?? [])];
-  while (ids.length < sends) ids.push(generateEntityId());
+  const ids = checkIn?.ids.length ? [...checkIn.ids] : [generateEntityId()];
   const lines = { ...checkIn?.lines };
   for (const index of indexes) {
     lines[index] ??= {
@@ -258,9 +256,9 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
               index => !indexes.includes(index),
             ),
           })),
-        ensureCheckInIds: (indexes, sends) =>
+        ensureCheckInIds: indexes =>
           patchDraft(({ checkIn }) => ({
-            checkIn: withCheckInIds(checkIn, indexes, sends),
+            checkIn: withCheckInIds(checkIn, indexes),
           })),
         setCheckInState: state =>
           patchDraft(({ checkIn }) =>
@@ -443,6 +441,15 @@ export const isReceiptSaved = (): boolean =>
  * changes nothing. Returns the receipt the settle ended, so its lookups can
  * go; null while one stays.
  */
+/** The receipt line a check-in line's purchase id was minted for. */
+export const receiptLineOfPurchase = (purchaseId: string): number | null => {
+  const lines = useReceiptDraftStore.getState().draft?.checkIn?.lines ?? {};
+  const found = Object.entries(lines).find(
+    ([, ids]) => ids?.purchaseId === purchaseId,
+  );
+  return found ? Number(found[0]) : null;
+};
+
 export const settleSavedCheckIn = (
   checkInId: string,
   outcomes: readonly CheckInLineOutcome[],

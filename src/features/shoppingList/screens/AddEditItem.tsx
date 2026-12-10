@@ -82,7 +82,6 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
       brand,
       brandId,
       netWeight,
-      netWeightUnit,
       netWeightUnitId,
     },
     setFieldValue,
@@ -151,7 +150,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
           const updated = await updateItem(
             itemId,
             input,
-            { brand, store: storeName, netWeightUnit },
+            { brand, store: storeName },
             () => navigation.goBack(),
           );
           if (updated) navigation.goBack();

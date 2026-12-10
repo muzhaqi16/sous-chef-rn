@@ -97,10 +97,7 @@ const sent = (server: EdgeServer) =>
     .requestsFor(DOCUMENT)
     .map(({ input }) => (isRecord(input) ? input.dismissed : undefined));
 
-const keys = (server: EdgeServer) =>
-  server
-    .requestsFor(DOCUMENT)
-    .map(({ input }) => (isRecord(input) ? input.idempotencyKey : undefined));
+const keys = (server: EdgeServer) => server.keysFor(DOCUMENT);
 
 const flushed = () => act(async () => undefined);
 
@@ -128,7 +125,6 @@ describe('useSuggestionDismissal', () => {
           itemId: 'item-1',
           surface: 'PANTRY',
           dismissed: true,
-          idempotencyKey: expect.any(String),
         },
       },
     ]);
@@ -196,7 +192,7 @@ describe('useSuggestionDismissal', () => {
 
   it('Undo offers the item again at once, then sends the undo under its own key', async () => {
     const server = serving();
-    const sheet = sheetOver(server);
+    const sheet = sheetOver(server, { realLinks: true });
     dismissMilk(sheet);
     await server.answered(DOCUMENT);
     await flushed();
@@ -315,6 +311,7 @@ describe('useSuggestionDismissal while the API cannot take it', () => {
     expect(sent(server)).toEqual([true, true, false]);
     // A replay keeps the key it was first sent under.
     const [lost, replayed, undo] = keys(server);
+    expect(lost).toEqual(expect.any(String));
     expect(replayed).toBe(lost);
     expect(undo).not.toBe(lost);
     expect(leftOut(sheet)).toBe(false);

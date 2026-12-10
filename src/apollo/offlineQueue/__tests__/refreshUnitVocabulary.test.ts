@@ -9,17 +9,6 @@ import { refreshUnitVocabulary } from '#apollo/offlineQueue/refreshUnitVocabular
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
-const mockSetCachedUnits = jest.fn();
-const mockSetLastUnitsFetchedAt = jest.fn();
-jest.mock('#store', () => ({
-  useStore: {
-    getState: () => ({
-      setCachedUnits: mockSetCachedUnits,
-      setLastUnitsFetchedAt: mockSetLastUnitsFetchedAt,
-    }),
-  },
-}));
-
 const UNIT_FRAGMENT = gql`
   fragment RetiredUnit on Unit {
     id
@@ -30,7 +19,7 @@ const UNIT_FRAGMENT = gql`
 
 const UNITS_QUERY = gql`
   query CachedUnits {
-    units {
+    searchUnits(query: "tbsp") {
       id
       symbol
       name
@@ -50,7 +39,7 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
     seedQuery(cache, {
       query: UNITS_QUERY,
       data: {
-        units: [
+        searchUnits: [
           asAbbreviation({
             __typename: 'Unit',
             id: 'unit-retired',
@@ -92,7 +81,5 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
     refreshUnitVocabulary();
 
     expect(cache.readQuery({ query: UNITS_QUERY })).toBeNull();
-    expect(mockSetCachedUnits).toHaveBeenCalledWith([]);
-    expect(mockSetLastUnitsFetchedAt).toHaveBeenCalledWith(0);
   });
 });

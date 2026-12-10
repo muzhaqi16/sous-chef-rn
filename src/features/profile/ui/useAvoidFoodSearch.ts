@@ -12,6 +12,11 @@ import {
   SearchAvoidableFoodsDocument,
   type SearchAvoidableFoodsQuery,
 } from './useAvoidFoodSearch.generated';
+import {
+  type CategoryIndex,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** `searchItems` refuses a query shorter than this, after trimming. */
 const MIN_QUERY_LENGTH = 3;
@@ -23,13 +28,13 @@ type FoodNode =
   SearchAvoidableFoodsQuery['searchItems']['edges'][number]['node'];
 
 /** A food as the avoid search lists it, filed under its primary category. */
-function foodOf(node: FoodNode): AvoidableFood {
+function foodOf(node: FoodNode, categories: CategoryIndex): AvoidableFood {
   const [first] = node.categories;
   const filing = node.categories.find(entry => entry.isPrimary) ?? first;
   return {
     id: node.id,
     name: node.name,
-    category: filing?.category.name ?? null,
+    category: heldEntry(categories, filing?.category)?.name ?? null,
     photoUrl: resolveImageUrl(node),
   };
 }
@@ -49,6 +54,7 @@ export function useAvoidFoodSearch({
 }) {
   const { t } = useTranslation();
   const offline = useIsApiUnavailable();
+  const categories = useCategoryIndex();
   // The term last searched; only `useAutocompleteSearch` sets it, at 3+ characters.
   const [term, setTerm] = useState('');
 
@@ -63,7 +69,7 @@ export function useAvoidFoodSearch({
   // `skipToken` keeps the last run's answer: it stands only for the term it was asked with.
   const answersTerm = !offline && term !== '' && variables.query === term;
   const results = answersTerm
-    ? (data?.searchItems.edges ?? []).map(edge => foodOf(edge.node))
+    ? (data?.searchItems.edges ?? []).map(edge => foodOf(edge.node, categories))
     : [];
 
   const autocomplete = useAutocompleteSearch<AvoidableFood>({
@@ -91,7 +97,7 @@ export function useAvoidFoodSearch({
   const suggestions =
     active && !offline && searchTerm === ''
       ? (suggested.data?.items.edges ?? []).flatMap(({ node }) =>
-          avoided.has(node.id) ? [] : [foodOf(node)],
+          avoided.has(node.id) ? [] : [foodOf(node, categories)],
         )
       : [];
 

@@ -7,7 +7,6 @@
  * reach back into those registries: they import this at load.
  */
 import type { DocumentNode } from 'graphql';
-import { ChangePantryItemUnitDocument } from './pantry/hooks/usePantryUnitChange.generated';
 import type {
   RefusedRowsNarrower,
   ReplayReconciler,
@@ -15,10 +14,20 @@ import type {
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
 import {
   DISMISSAL_ROW_WRITES,
+  ENTRY_PHOTO_ROW_WRITES,
   LOCATION_ROW_WRITES,
   STORE_ROW_WRITES,
 } from './catalog/offline/localWrites';
+import { AUTH_ONLINE_WRITES } from './auth/offline/onlineWrites';
+import { BARCODE_ONLINE_WRITES } from './barcode/offline/onlineWrites';
+import { CATALOG_ONLINE_WRITES } from './catalog/offline/onlineWrites';
+import { HOME_ONLINE_WRITES } from './home/offline/onlineWrites';
 import { HOME_ROW_WRITES } from './home/offline/localWrites';
+import { NOTIFICATION_ONLINE_WRITES } from './notifications/offline/onlineWrites';
+import { PROFILE_ONLINE_WRITES } from './profile/offline/onlineWrites';
+import { RECEIPT_ONLINE_WRITES } from './receipts/offline/onlineWrites';
+import { RECIPE_ONLINE_WRITES } from './recipes/offline/onlineWrites';
+import { LIST_ONLINE_WRITES } from './shoppingList/offline/onlineWrites';
 import { MEAL_PLAN_ROW_WRITES } from './mealPlan/offline/localWrites';
 import { NOTIFICATION_ROW_WRITES } from './notifications/offline/localWrites';
 import { PANTRY_ROW_WRITES } from './pantry/offline/localWrites';
@@ -30,6 +39,7 @@ import type {
   RegisteredRowWrite,
   ReplayHooks,
 } from '#apollo/pendingWrites/defineRowWrite';
+import type { OnlineWrite } from '#apollo/pendingWrites/defineOnlineWrite';
 
 type ByOperation<T> = ReadonlyArray<readonly [DocumentNode, T]>;
 
@@ -41,6 +51,7 @@ export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...LOCATION_ROW_WRITES,
   ...STORE_ROW_WRITES,
   ...DISMISSAL_ROW_WRITES,
+  ...ENTRY_PHOTO_ROW_WRITES,
   ...HOME_ROW_WRITES,
   ...RECEIPT_ROW_WRITES,
   ...RECIPE_ROW_WRITES,
@@ -49,6 +60,22 @@ export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...LIST_ROW_WRITES,
   ...MEAL_PLAN_ROW_WRITES,
   ...NOTIFICATION_ROW_WRITES,
+];
+
+/**
+ * Each feature's writes only the server can decide, with why
+ * (`defineOnlineWrite`). Every other write it sends is a row write above.
+ */
+export const FEATURE_ONLINE_WRITES: readonly OnlineWrite[] = [
+  ...AUTH_ONLINE_WRITES,
+  ...BARCODE_ONLINE_WRITES,
+  ...CATALOG_ONLINE_WRITES,
+  ...HOME_ONLINE_WRITES,
+  ...NOTIFICATION_ONLINE_WRITES,
+  ...PROFILE_ONLINE_WRITES,
+  ...RECEIPT_ONLINE_WRITES,
+  ...RECIPE_ONLINE_WRITES,
+  ...LIST_ONLINE_WRITES,
 ];
 
 /** One replay hook, as every row write declaring it names it. */
@@ -102,9 +129,8 @@ export const FEATURE_GONE_REPLAYS: ByOperation<ReplayReconciler> = [
   ...declared('gone'),
 ];
 
-const always = (): boolean => true;
 const OVERWRITES_WHEN = {
-  always,
+  always: (): boolean => true,
   whenSet: (input: Record<string, unknown>): boolean =>
     input.quantity !== undefined || input.unit !== undefined,
 };
@@ -123,5 +149,4 @@ export const FEATURE_QUANTITY_OVERWRITES: ByOperation<
       (input: Record<string, unknown>) => boolean,
     ] => [document, OVERWRITES_WHEN[when]],
   ),
-  [ChangePantryItemUnitDocument, always],
 ];

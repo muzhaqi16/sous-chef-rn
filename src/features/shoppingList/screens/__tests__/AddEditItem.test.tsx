@@ -6,6 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -132,6 +133,7 @@ function renderForm({
       seed: [
         anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn: true }),
         aShoppingList({ id: 'sl1', lines: line ? [line] : [] }),
+        theReference({ units: UNITS }),
       ],
       link: server.link,
       feed,
@@ -186,8 +188,6 @@ beforeEach(() => {
   useStore.setState({
     isOnline: true,
     apiReachable: true,
-    cachedUnits: UNITS,
-    lastUnitsFetchedAt: Date.now(),
   });
 });
 
@@ -213,7 +213,6 @@ describe('an edit', () => {
           id: 'item1',
           version: 4,
           itemName: 'Oat milk',
-          idempotencyKey: expect.any(String),
         },
       },
     ]);
@@ -420,6 +419,7 @@ describe('an add', () => {
       seed: [
         anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn: false }),
         aShoppingList({ id: 'sl1' }),
+        theReference({ units: UNITS }),
       ],
       link: server.link,
     });

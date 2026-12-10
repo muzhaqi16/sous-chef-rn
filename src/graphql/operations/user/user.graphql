@@ -8,6 +8,7 @@ mutation UpdateNotificationPreferences(
   updateNotificationPreferences(input: $input) {
     __typename
     ... on UpdateNotificationPreferencesPayload {
+      converged
       notificationPreferences {
         id
         userId
@@ -59,6 +60,7 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
   updateDietaryProfile(input: $input) {
     __typename
     ... on UpdateDietaryProfilePayload {
+      converged
       dietaryProfile {
         id
         userId
@@ -114,6 +116,7 @@ mutation AddDietaryRestriction($input: AddRestrictionInput!) {
   addRestriction(input: $input) {
     __typename
     ... on AddRestrictionPayload {
+      converged
       dietaryRestriction {
         id
         diet

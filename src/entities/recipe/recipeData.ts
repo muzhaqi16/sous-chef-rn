@@ -1,6 +1,10 @@
 import { useApolloClient } from '@apollo/client/react';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { heldReplica } from '#replica/heldReplica';
+import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+import { dedupeById } from '#utils/dedupeById';
+import type { HeldItem } from '#domain/items/itemSuggestion';
 import { useTableRead } from '#replica/useLiveRows';
 import type {
   RecipeLines,
@@ -8,13 +12,18 @@ import type {
   RecipeSummaryReading,
 } from './domain/recipe';
 import {
+  readItemLines,
   readSaves,
   rowFirst,
   rowFirstNow,
   useRecipeStandings,
 } from './heldRecipes';
 import { UseRecipeSummaries_RecipeFragmentDoc } from './recipeData.generated';
-import type { RecipeIngredientRow, RecipeRow } from './recipeRows.generated';
+import {
+  RECIPE_INGREDIENT_TABLE,
+  type RecipeIngredientRow,
+  type RecipeRow,
+} from './recipeRows.generated';
 import { SAVED_RECIPE_TABLE } from './savedRecipeRows.generated';
 
 /** The ids of the recipes the person saved. */
@@ -44,6 +53,7 @@ const summaryOf = ({
 const linesOf = (
   recipe: RecipeRow,
   lines: readonly RecipeIngredientRow[],
+  units: UnitIndex,
 ): RecipeLines => ({
   id: recipe.id,
   name: recipe.name,
@@ -52,7 +62,7 @@ const linesOf = (
     id: line.id,
     name: line.name,
     quantity: line.quantity,
-    unit: line.unit,
+    unit: heldEntry(units, line.unit),
     isOptional: line.isOptional,
     item: line.item && { id: line.item.id },
   })),
@@ -112,4 +122,40 @@ export function useRecipeSummaryReader(): (id: string) => RecipeSummaryReading {
 export const heldRecipeLinesNow = (
   recipeId: string,
 ): RecipeLines | null | undefined =>
-  rowFirstNow(recipeId, linesOf, () => undefined);
+  rowFirstNow(
+    recipeId,
+    (recipe, lines) => linesOf(recipe, lines, unitIndexIn(heldReplica())),
+    () => undefined,
+  );
+
+const NO_HELD_ITEMS: readonly HeldItem[] = [];
+
+/**
+ * Each catalog item the held recipe lines name, once: what an item picker
+ * offers offline. A recipe's unit is a cooking measure, not one an add is
+ * held in, so none is offered.
+ */
+export const useRecipeLineItems = (): readonly HeldItem[] =>
+  useTableRead(
+    heldReplica(),
+    RECIPE_INGREDIENT_TABLE.name,
+    'recipeLineItems',
+    store =>
+      dedupeById(
+        readItemLines(store).flatMap(({ item }): HeldItem[] =>
+          item
+            ? [
+                {
+                  id: item.id,
+                  name: item.name,
+                  imageUrl: item.imageUrl,
+                  unit: null,
+                  brand: null,
+                  category: null,
+                },
+              ]
+            : [],
+        ),
+      ),
+    NO_HELD_ITEMS,
+  );

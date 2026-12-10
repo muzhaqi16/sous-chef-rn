@@ -18,7 +18,6 @@ fragment PurchaseReaders on Purchase {
   }
   unit {
     id
-    type
   }
   unitPrice {
     amount

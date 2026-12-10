@@ -1,0 +1,94 @@
+import { asc, inArray } from 'drizzle-orm';
+import type { Unit } from '#domain/reference';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { heldIndex, kindRead, NOTHING_HELD } from '#replica/heldIndex';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import type { RowRead } from '#replica/rowWrites';
+import { useTableRead } from '#replica/useLiveRows';
+import { UNIT_TABLE, unitRows, type UnitRow } from './unitRows.generated';
+
+/** The reference data's units by id; empty until it is held. */
+export type UnitIndex = ReadonlyMap<string, Unit>;
+
+const unitOf = ({ isMetric, minPrecision, unitRole, ...unit }: UnitRow): Unit =>
+  unit;
+
+/**
+ * The unit a row names before the server states one, its table's default:
+ * read as a bare count, with no symbol to show.
+ */
+const UNSTATED_UNIT: Unit = {
+  id: '',
+  name: '',
+  symbol: '',
+  localizedSymbolForms: { one: '', other: '' },
+  localizedNameForms: { one: '', other: '' },
+  type: 'COUNT',
+  isCommon: false,
+  sortOrder: 0,
+  displayAsFraction: false,
+  commonFractions: null,
+  conversionFactor: 1,
+  baseUnitId: null,
+  hasStandardCountFactor: false,
+};
+
+/**
+ * The unit a row is in: the held one, the unstated one until the server
+ * states it, or null while the device lacks it.
+ */
+export const unitOfRow = (
+  units: UnitIndex,
+  ref: { readonly id: string },
+): Unit | null =>
+  ref.id === UNSTATED_UNIT.id ? UNSTATED_UNIT : units.get(ref.id) ?? null;
+
+/** A unit as a row names it: by id, the reference data holding the rest. */
+export const unitRef = (id: string): { __typename: 'Unit'; id: string } => ({
+  __typename: 'Unit',
+  id,
+});
+
+/** The units by id, inside a read already open on the replica or with none. */
+export const unitIndexIn = heldIndex(
+  SyncScopeKind.Reference,
+  UNIT_TABLE.name,
+  store => rowDb(store).select().from(unitRows).all().map(unitOf),
+);
+
+/** The units `ids` name, as a row write reads them over the rows. */
+export const unitsReadIn = (
+  read: Pick<RowRead, 'select'>,
+  ids: readonly string[],
+): UnitIndex =>
+  new Map(
+    read
+      .select(unitRows, inArray(unitRows.id, [...ids]))
+      .map(row => [row.id, unitOf(row)]),
+  );
+
+const unitsIn = (store: RowStore): readonly Unit[] | null =>
+  kindRead(store, SyncScopeKind.Reference)
+    ? rowDb(store)
+        .select()
+        .from(unitRows)
+        .orderBy(asc(unitRows.sortOrder), asc(unitRows.name))
+        .all()
+        .map(unitOf)
+    : null;
+
+/** The units by id, live; empty until the reference data is held. */
+export const useUnitIndex = (): UnitIndex =>
+  useTableRead(
+    heldReplica(),
+    UNIT_TABLE.name,
+    'unitIndex',
+    unitIndexIn,
+    NOTHING_HELD,
+  );
+
+/** Every unit, in the server's order; null until the reference data is held. */
+export const useUnits = (): readonly Unit[] | null =>
+  useTableRead(heldReplica(), UNIT_TABLE.name, 'units', unitsIn, null);

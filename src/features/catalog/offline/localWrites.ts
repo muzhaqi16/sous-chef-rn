@@ -25,7 +25,25 @@ import {
   type StoreFields,
   type UsualStoreFields,
 } from '#entities/store/storeRows.generated';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { eq } from 'drizzle-orm';
+import {
+  EntryImageSource,
+  ImageKind,
+  ItemImageStatus,
+  UsualStoreSource,
+} from '#graphql/generated/schemaTypes';
+import { DeleteHomeItemPhotoDocument } from '#features/catalog/hooks/useEntryPhoto.generated';
+import {
+  PANTRY_ITEM_TABLE,
+  pantryItemRows,
+  pantryRows,
+  type PantryItemFields,
+} from '#entities/pantryItem/pantryRows.generated';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  shoppingListItemRows,
+  shoppingListRows,
+} from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { StorageLocationForConflictDocument } from './storageLocationConflict.generated';
 import {
@@ -370,6 +388,92 @@ export const LOCATION_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateStorageLocationWrite,
   markStorageLocationAsDefaultWrite,
   deleteStorageLocationWrite,
+];
+
+type EntryImage = PantryItemFields['image'];
+
+/**
+ * What an entry shows once its household's photo is cleared, as far as the
+ * device can tell: the item's primary approved photo at thumbnail size, or
+ * none. The answer states the server's.
+ */
+const catalogImageOf = (item: {
+  readonly photos: readonly {
+    readonly id: string;
+    readonly isPrimary: boolean;
+    readonly status: ItemImageStatus;
+    readonly url: string;
+    readonly variants: readonly {
+      readonly kind: ImageKind | null;
+      readonly url: string;
+    }[];
+  }[];
+}): EntryImage => {
+  const approved = item.photos.filter(
+    photo => photo.status === ItemImageStatus.Approved,
+  );
+  const photo = approved.find(({ isPrimary }) => isPrimary) ?? approved[0];
+  if (!photo) return null;
+  const thumbnail = photo.variants.find(
+    ({ kind }) => kind === ImageKind.Thumbnail,
+  );
+  return {
+    __typename: 'EntryImage',
+    source: EntryImageSource.Catalog,
+    url: thumbnail?.url ?? photo.url,
+    catalogImageId: photo.id,
+  };
+};
+
+// The household's stacks and lines of the item that show its photo.
+const clearHomeItemPhotoRows: RowMutator = {
+  apply: (edit, { variables }) => {
+    const input: unknown = variables.input;
+    if (!isRecord(input)) return;
+    const { homeId, itemId } = input;
+    if (typeof homeId !== 'string' || typeof itemId !== 'string') return;
+    const household = EntryImageSource.Household;
+    for (const pantry of edit.select(
+      pantryRows,
+      eq(pantryRows.homeId, homeId),
+    )) {
+      for (const stack of edit.select(
+        pantryItemRows,
+        eq(pantryItemRows.pantryId, pantry.id),
+      )) {
+        if (stack.itemId === itemId && stack.image?.source === household) {
+          edit.patch(PANTRY_ITEM_TABLE, stack.id, {
+            image: catalogImageOf(stack.item),
+          });
+        }
+      }
+    }
+    for (const list of edit.select(
+      shoppingListRows,
+      eq(shoppingListRows.homeId, homeId),
+    )) {
+      for (const line of edit.select(
+        shoppingListItemRows,
+        eq(shoppingListItemRows.listId, list.id),
+      )) {
+        if (line.item?.id === itemId && line.image?.source === household) {
+          edit.patch(SHOPPING_LIST_ITEM_TABLE, line.id, {
+            image: catalogImageOf(line.item),
+          });
+        }
+      }
+    }
+  },
+};
+
+export const deleteHomeItemPhotoWrite = defineRowWrite(
+  DeleteHomeItemPhotoDocument,
+  { rows: clearHomeItemPhotoRows },
+);
+
+/** The household photo's removal, for the kernel's list. */
+export const ENTRY_PHOTO_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  deleteHomeItemPhotoWrite,
 ];
 
 /** The suggestion dismissal, for the kernel's list. */

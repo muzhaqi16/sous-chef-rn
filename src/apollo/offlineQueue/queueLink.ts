@@ -8,7 +8,12 @@ import { isNetworkError } from '#utils/isNetworkError';
 import { isGatewayFault, isServerFault } from '#apollo/utils/isServerFault';
 import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { signedInUserId } from '#store/accessors';
-import { apiReachability, shouldTreatAsOffline } from '#store/networkAccessors';
+import {
+  apiReachability,
+  isApiUnavailable,
+  shouldTreatAsOffline,
+} from '#store/networkAccessors';
+import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 import { queueStore } from './queueStore';
 import { queueManager } from './queueManager';
 import { captureReplayInputs, hasReplayPreparation } from './prepareReplay';
@@ -23,17 +28,11 @@ import { OfflineRejectedError } from './OfflineRejectedError';
 import { QUEUE_FULL_CODE, QueueCapacityError } from './types';
 import type { QueuedMutation } from './types';
 import { QueueStatus } from './types';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   pendingWritesOf,
   type PendingWrites,
 } from '#apollo/pendingWrites/pendingWrites';
-import {
-  LoginDocument,
-  RefreshTokenDocument,
-  RegisterDocument,
-  VerifyEmailDocument,
-} from '#operations/auth/auth.generated';
+import { onlineWriteNeed } from '#apollo/pendingWrites/onlineWriteRegistry';
 
 /**
  * Rides the queued result as `extensions.queuedReason` so `networkStatusLink`
@@ -50,13 +49,11 @@ export type QueuedReason =
   | 'rate-limited'
   | 'behind-queued';
 
-/** Never queued, even offline. */
-const NEVER_QUEUE_OPERATIONS = [
-  RefreshTokenDocument,
-  LoginDocument,
-  RegisterDocument,
-  VerifyEmailDocument,
-].map(operationNameOf);
+/** Identity and session writes: never queued, even offline. */
+const isNeverQueued = (operationName: string | null | undefined): boolean => {
+  const need = onlineWriteNeed(operationName);
+  return need === 'identity' || need === 'session';
+};
 
 /**
  * Intercepts mutations and queues them for replay, but only those on the
@@ -75,10 +72,9 @@ export const createQueueLink = () => {
       return forward(operation);
     }
 
-    if (
-      operation.operationName &&
-      NEVER_QUEUE_OPERATIONS.includes(operation.operationName)
-    ) {
+    const need = onlineWriteNeed(operation.operationName);
+    // A refresh is never refused: only a network error keeps the session.
+    if (need === 'session') {
       return forward(operation);
     }
 
@@ -89,17 +85,25 @@ export const createQueueLink = () => {
     const replayable =
       localFirst || hasReplayPreparation(operation.operationName ?? '');
 
-    if (shouldTreatAsOffline()) {
-      if (!replayable) {
-        logger.info(
-          `Queue Link: Offline, rejecting online-only mutation ${operation.operationName}`,
+    if (!replayable && isApiUnavailable()) {
+      logger.info(
+        `Queue Link: API unavailable, refusing online-only mutation ${operation.operationName}`,
+      );
+      apiReachabilityBreaker.checkNow();
+      return new Observable(observer => {
+        // Named so the reachability breaker and network-error telemetry skip
+        // it: this refusal never touched the wire and proves nothing.
+        observer.error(
+          new OfflineRejectedError(operation.operationName, need ?? null),
         );
-        return new Observable(observer => {
-          // Named so the reachability breaker and network-error telemetry skip
-          // it: this rejection never touched the wire and proves nothing.
-          observer.error(new OfflineRejectedError(operation.operationName));
-        });
-      }
+      });
+    }
+
+    if (isNeverQueued(operation.operationName)) {
+      return forward(operation);
+    }
+
+    if (shouldTreatAsOffline()) {
       logger.info(
         `Queue Link: Offline, queuing mutation ${operation.operationName}`,
       );
@@ -225,13 +229,10 @@ function entryFor(
     updatedAt: Date.now(),
     retryCount: 0,
     maxRetries: 3,
-    requiresAuth: !NEVER_QUEUE_OPERATIONS.includes(operationName),
+    requiresAuth: !isNeverQueued(operationName),
   };
-  // The row as the device holds it, for what a replay restates.
-  const replayInputs = captureReplayInputs(
-    queuedMutation,
-    operation.client.cache,
-  );
+  // What a replay restates, as the device holds it now.
+  const replayInputs = captureReplayInputs(queuedMutation);
   if (replayInputs) queuedMutation.replayInputs = replayInputs;
   const pendingWrites = pendingWritesOf(operation.client.cache);
   const write = pendingWriteOf(operationContext, pendingWrites);
@@ -355,8 +356,8 @@ function enqueueAndComplete(
 }
 
 /**
- * `localFirst` is the only context key a replay reads — idempotency rides on
- * `input.idempotencyKey` in the variables. Persisting the full Apollo context
+ * `localFirst` is the only context key a replay reads — its key is the stored
+ * pending write's id, sent as `Idempotency-Key`. Persisting the full Apollo context
  * would carry client internals that JSON silently drops, and a circular value
  * makes the MMKV write throw inside `saveQueue`, losing the enqueue.
  */
@@ -365,6 +366,11 @@ function pickPersistedContext(context: DefaultContext): DefaultContext {
   const localFirst: unknown = context.localFirst;
   if (localFirst !== undefined) {
     persisted.localFirst = localFirst;
+  }
+  // The key its first send went under, which every replay sends again.
+  const idempotencyKey: unknown = context.idempotencyKey;
+  if (typeof idempotencyKey === 'string') {
+    persisted.idempotencyKey = idempotencyKey;
   }
   return persisted;
 }

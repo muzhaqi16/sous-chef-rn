@@ -40,16 +40,6 @@ describe('store persist options', () => {
       expect(partializedKeys().sort()).toEqual([...PERSISTED_KEYS].sort());
     });
 
-    it('persists the offline autocomplete caches, including the seen-items LRU', () => {
-      const keys = partializedKeys();
-      expect(keys).toContain('cachedUnits');
-      expect(keys).toContain('cachedBrands');
-      expect(keys).toContain('cachedCategories');
-      // The seen-items LRU must survive cold start so offline item autocomplete
-      // keeps its fallback suggestions.
-      expect(keys).toContain('cachedItemSuggestions');
-    });
-
     it('persists the currency mirror alongside the user it belongs to', () => {
       // `user` is persisted, so a relaunch restores the session WITHOUT going
       // back through `setAuth`. Leaving the mirror out reset it to the USD
@@ -99,7 +89,6 @@ describe('store persist options', () => {
       expect(keys).toContain('userConsent');
       // v13 — hydration gate + auth lifecycle flags
       expect(keys).not.toContain('isHydrated');
-      expect(keys).not.toContain('isPantryQueryComplete');
       // v14 — the scanner owns its state, and its own persisted key
       expect(keys).not.toContain('recentlyScanned');
     });
@@ -180,6 +169,45 @@ describe('store persist options', () => {
 
       expect(persisted).not.toHaveProperty('accessToken');
       expect(persisted).not.toHaveProperty('refreshToken');
+    });
+  });
+
+  // Rehydrating runs `merge` over what storage holds.
+  describe('merge', () => {
+    const rehydrated = (stored: Record<string, unknown>) => {
+      const { merge } = useStore.persist.getOptions();
+      return merge!(stored, useStore.getState()) as unknown as Record<
+        string,
+        unknown
+      >;
+    };
+
+    it('restores what the store persists, and leaves a retired key behind', () => {
+      const state = rehydrated({
+        preferredCurrency: 'EUR',
+        retiredField: [{ id: 'i1', name: 'Insulin pens' }],
+      });
+
+      expect(state.preferredCurrency).toBe('EUR');
+      expect(state).not.toHaveProperty('retiredField');
+    });
+
+    it('restores the token pair the keychain fallback wrote', () => {
+      const state = rehydrated({
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+      });
+
+      expect(state).toMatchObject({
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+      });
+    });
+
+    it('keeps the actions, which storage never holds', () => {
+      const state = rehydrated({ endSession: 'not a function' });
+
+      expect(typeof state.endSession).toBe('function');
     });
   });
 });

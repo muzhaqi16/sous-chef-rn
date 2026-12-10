@@ -11,6 +11,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { aPantry } from '#/test-utils/builders/pantry';
+import { theUnits } from '#/test-utils/builders/reference';
 import {
   aReceipt,
   checkInAnswer,
@@ -54,21 +55,17 @@ const line = (index: number, choice: Partial<ReceiptLineChoice> = {}) => {
 const linesUpTo = (count: number) =>
   Array.from({ length: count }, (_, index) => line(index));
 
-const sendIds = (sends: number) =>
-  Array.from({ length: sends }, (_, at) => `check-in-${at + 1}`);
+const CHECK_IN_ID = 'check-in-1';
 
-const receipt = (sends = 1): ReceiptToCheckIn => ({
-  checkInIds: sendIds(sends),
+const receipt = (): ReceiptToCheckIn => ({
+  checkInIds: [CHECK_IN_ID],
   pantryId: PANTRY_ID,
   purchasedOn: '2026-10-15',
   storeId: 'store-1',
 });
 
-/**
- * The check-in, the receipt it keeps and the stacks it shows, on a device
- * whose receipt minted `sends` check-in ids.
- */
-function setUp(server: EdgeServer, sends = 1) {
+/** The check-in, the receipt it keeps and the stacks it shows. */
+function setUp(server: EdgeServer) {
   return renderHookOnDevice(
     () => {
       const stacks = usePantryItemsIn(PANTRY_ID) ?? [];
@@ -82,8 +79,9 @@ function setUp(server: EdgeServer, sends = 1) {
     {
       seed: [
         aPantry({ id: PANTRY_ID }),
+        theUnits('pc'),
         aReceipt({
-          checkIn: { ids: sendIds(sends), lines: {}, state: 'idle' },
+          checkIn: { ids: [CHECK_IN_ID], lines: {}, state: 'idle' },
         }),
       ],
       link: server.link,
@@ -133,14 +131,14 @@ describe('useReceiptCheckIn', () => {
       pantryId: PANTRY_ID,
       storeId: 'store-1',
       purchasedOn: '2026-10-15',
-      lines: [{ clientId: '0' }, { clientId: '1' }],
+      lines: [{ purchaseId: 'pur-0' }, { purchaseId: 'pur-1' }],
     });
   });
 
   it('withdraws only the line the API refused, and names it', async () => {
     const server = new EdgeServer().answersFrom(
       CreateReceiptCheckInDocument,
-      checkInAnswer({ refuses: sent => sent.clientId === '1' }),
+      checkInAnswer({ refuses: sent => sent.purchaseId === 'pur-1' }),
     );
     const { result } = setUp(server);
 
@@ -214,30 +212,30 @@ describe('useReceiptCheckIn', () => {
   it('takes back the sends after one refused whole, unsent, and keeps what landed before it', async () => {
     const server = new EdgeServer().answersFrom(
       CreateReceiptCheckInDocument,
-      variables => {
-        const { id } = variables.input as { id: string };
-        return id === 'check-in-2' ? refusedWhole : checkInAnswer()(variables);
-      },
+      variables =>
+        sentLinesOf(variables)[0]?.purchaseId === 'pur-50'
+          ? refusedWhole
+          : checkInAnswer()(variables),
     );
-    const { result } = setUp(server, 3);
+    const { result } = setUp(server);
 
     let outcome;
     await act(async () => {
-      outcome = await result.current.checkIn(receipt(3), linesUpTo(250));
+      outcome = await result.current.checkIn(receipt(), linesUpTo(120));
     });
 
     const range = (from: number, to: number) =>
       Array.from({ length: to - from }, (_, at) => from + at);
     expect(outcome).toMatchObject({ status: 'refused' });
     expect(server.requestsFor(CreateReceiptCheckInDocument)).toHaveLength(2);
-    expect(result.current.draft?.added).toEqual(range(0, 100));
+    expect(result.current.draft?.added).toEqual(range(0, 50));
     expect(result.current.draft?.failed).toEqual(
       Object.fromEntries(
-        range(100, 200).map(index => [index, ErrorCode.Forbidden]),
+        range(50, 100).map(index => [index, ErrorCode.Forbidden]),
       ),
     );
-    expect(result.current.stacks).toHaveLength(100);
-    expect(result.current.stacks).not.toContain('pi-249');
+    expect(result.current.stacks).toHaveLength(50);
+    expect(result.current.stacks).not.toContain('pi-119');
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
@@ -249,7 +247,6 @@ describe('useReceiptCheckIn', () => {
           results: [
             {
               index: 0,
-              clientId: '0',
               success: true,
               failure: null,
               item: { id: 'item-held' },
@@ -281,24 +278,24 @@ describe('useReceiptCheckIn', () => {
     expect(result.current.itemOf('pi-0')).toBe('item-held');
   });
 
-  it('sends a long receipt as consecutive check-ins of at most 100 lines', async () => {
+  it('sends a long receipt in requests of at most 50 lines, each naming the one check-in', async () => {
     const server = new EdgeServer().answersFrom(
       CreateReceiptCheckInDocument,
       checkInAnswer(),
     );
-    const { result } = setUp(server, 2);
+    const { result } = setUp(server);
 
     await act(async () => {
-      await result.current.checkIn(receipt(2), linesUpTo(130));
+      await result.current.checkIn(receipt(), linesUpTo(130));
     });
 
     const sent = server.requestsFor(CreateReceiptCheckInDocument);
     expect(sent.map(variables => sentLinesOf(variables).length)).toEqual([
-      100, 30,
+      50, 50, 30,
     ]);
     expect(
       sent.map(variables => (variables.input as { id: string }).id),
-    ).toEqual(sendIds(2));
+    ).toEqual([CHECK_IN_ID, CHECK_IN_ID, CHECK_IN_ID]);
     expect(result.current.draft?.added).toHaveLength(130);
   });
 });

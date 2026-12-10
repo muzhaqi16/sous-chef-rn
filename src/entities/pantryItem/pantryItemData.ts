@@ -1,7 +1,7 @@
-import { useApolloClient } from '@apollo/client/react';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UnitType } from '#domain/measure';
+import type { Unit as ReferenceUnit } from '#domain/reference';
 import { toShownNutrition } from '#domain/nutrition';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
@@ -13,13 +13,32 @@ import type { RowStore } from '#replica/rowStore';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
+import {
+  type CategoryIndex,
+  categoryIndexIn,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import {
+  type UnitIndex,
+  unitIndexIn,
+  unitOfRow,
+  useUnitIndex,
+} from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+import { dedupeById } from '#utils/dedupeById';
+import type { HeldItem } from '#domain/items/itemSuggestion';
+import { CATEGORY_TABLE } from '#entities/category/categoryRows.generated';
+import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
 import type {
   PantryItem,
   PantryItemBatch,
   RankedUnit,
   StackUnits,
 } from './domain/pantryItem';
-import type { PantryItemDetail } from './domain/pantryItemDetail';
+import type {
+  PackageBreakdown,
+  PantryItemDetail,
+} from './domain/pantryItemDetail';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -32,17 +51,29 @@ import {
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { inTrackingUnit } from './stock';
 import { todayKey } from '#utils/dateUtils';
-import { generateEntityId } from '#utils/generateEntityId';
 
-const toPantryItem = (row: PantryItemRow): PantryItem => ({
+/** A stack as the app reads it; null until the device holds the unit it is in. */
+const toPantryItem = (
+  row: PantryItemRow,
+  units: UnitIndex,
+): PantryItem | null => {
+  const unit = unitOfRow(units, row.unit);
+  return unit ? stackOf(row, unit, units) : null;
+};
+
+const stackOf = (
+  row: PantryItemRow,
+  unit: ReferenceUnit,
+  units: UnitIndex,
+): PantryItem => ({
   id: row.id,
   pantryId: row.pantryId,
   itemId: row.itemId,
   name: row.itemName,
   quantity: row.quantity,
-  unit: row.unit,
-  displayUnit: row.displayUnit,
-  netWeightUnit: row.netWeightUnit,
+  unit,
+  displayUnit: heldEntry(units, row.displayUnit),
+  netWeightUnit: heldEntry(units, row.netWeightUnit),
   portionUnitId: row.portionUnitId,
   amountLeft: row.amountLeft,
   displayAmount: {
@@ -69,7 +100,7 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   activeBatchCount: row.activeBatchCount,
   netWeight: row.netWeight,
   consumeUnitId: row.consumeUnit?.id ?? null,
-  portionUnit: row.portionUnit,
+  portionUnit: heldEntry(units, row.portionUnit),
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
   remainingPortions: row.remainingPortions,
   brandName: row.brand?.name ?? null,
@@ -105,8 +136,41 @@ const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
   notes: row.notes,
 });
 
-const toPantryItemDetail = (row: PantryItemRow): PantryItemDetail => ({
-  ...toPantryItem(row),
+/** A stack's packages; null until the device holds the unit they count in. */
+const breakdownOf = (
+  breakdown: PantryItemRow['packageBreakdown'],
+  units: UnitIndex,
+): PackageBreakdown | null => {
+  const contentUnit = breakdown && units.get(breakdown.contentUnit.id);
+  return breakdown && contentUnit
+    ? {
+        count: breakdown.count,
+        contentUnit,
+        perUnitNetWeight: breakdown.perUnitNetWeight,
+        perUnitNetWeightUnit: heldEntry(units, breakdown.perUnitNetWeightUnit),
+        totalNetWeight: breakdown.totalNetWeight,
+        perUnit: breakdown.perUnit,
+        total: breakdown.total,
+      }
+    : null;
+};
+
+const toPantryItemDetail = (
+  row: PantryItemRow,
+  units: UnitIndex,
+  categories: CategoryIndex,
+): PantryItemDetail | null => {
+  const stack = toPantryItem(row, units);
+  return stack && detailOf(row, stack, units, categories);
+};
+
+const detailOf = (
+  row: PantryItemRow,
+  stack: PantryItem,
+  units: UnitIndex,
+  categories: CategoryIndex,
+): PantryItemDetail => ({
+  ...stack,
   acquisitionMethod: row.acquisitionMethod,
   costPerUnit: row.costPerUnit,
   totalCost: row.totalCost,
@@ -119,7 +183,7 @@ const toPantryItemDetail = (row: PantryItemRow): PantryItemDetail => ({
   stillGoodStepDays: row.stillGoodStepDays,
   stillGoodKind: row.stillGoodKind,
   packageSize: row.packageSize,
-  packageBreakdown: row.packageBreakdown,
+  packageBreakdown: breakdownOf(row.packageBreakdown, units),
   entryImage: row.image && {
     url: row.image.url,
     source: row.image.source,
@@ -131,7 +195,8 @@ const toPantryItemDetail = (row: PantryItemRow): PantryItemDetail => ({
     canSuggest: row.item.canSuggest,
     imageUrl: row.item.imageUrl,
     photos: row.item.photos,
-    categoryName: row.item.categories[0]?.category.name ?? null,
+    categoryName:
+      heldEntry(categories, row.item.categories[0]?.category)?.name ?? null,
     shelfLifeDays: row.item.shelfLifeDays,
     shelfLifeOpenedDays: row.item.shelfLifeOpenedDays,
     nutrition: toShownNutrition(row.item.shownNutrition),
@@ -143,24 +208,39 @@ export function usePantryItemDetail(
   id: string | null,
 ): PantryItemDetail | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
-  return row ? toPantryItemDetail(row) : null;
+  const units = useUnitIndex();
+  const categories = useCategoryIndex();
+  return row ? toPantryItemDetail(row, units, categories) : null;
 }
 
 /** A pantry item the device holds, live; null until it holds all of it. */
 export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
-  return row ? toPantryItem(row) : null;
+  const units = useUnitIndex();
+  return row ? toPantryItem(row, units) : null;
 }
 
 type RankedUnitRow = PantryItemRow['consumptionUnits'][number];
 
-const toRankedUnit = ({ unit, ...ranked }: RankedUnitRow): RankedUnit => ({
-  unit,
-  rank: ranked.rank,
-  defaultIncrement: ranked.defaultIncrement,
-  commonFractions: ranked.commonFractions,
-  isWholeContainer: ranked.isWholeContainer,
-});
+/** The ranked units the device holds the unit of, in their order. */
+const rankedIn = (
+  ranked: readonly RankedUnitRow[],
+  units: UnitIndex,
+): RankedUnit[] =>
+  ranked.flatMap(({ unit: { id }, ...rank }) => {
+    const unit = units.get(id);
+    return unit
+      ? [
+          {
+            unit,
+            rank: rank.rank,
+            defaultIncrement: rank.defaultIncrement,
+            commonFractions: rank.commonFractions,
+            isWholeContainer: rank.isWholeContainer,
+          },
+        ]
+      : [];
+  });
 
 /**
  * The units the server ranks for using and restocking a stack, live; null
@@ -168,10 +248,11 @@ const toRankedUnit = ({ unit, ...ranked }: RankedUnitRow): RankedUnit => ({
  */
 export function useStackUnits(id: string | null): StackUnits | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
+  const units = useUnitIndex();
   return row
     ? {
-        use: row.consumptionUnits.map(toRankedUnit),
-        restock: row.restockUnits.map(toRankedUnit),
+        use: rankedIn(row.consumptionUnits, units),
+        restock: rankedIn(row.restockUnits, units),
       }
     : null;
 }
@@ -179,13 +260,16 @@ export function useStackUnits(id: string | null): StackUnits | null {
 /** A column an app update added reads as not held until the feed reads it. */
 const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 
+const STACK_TABLES = [PANTRY_ITEM_TABLE.name, UNIT_TABLE.name];
+
 /** The stacks of `ids` the device holds whole, live, in that order. */
 export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
   return useTableRead<MappedRows<PantryItem>>(
     ids.length > 0 ? heldReplica() : null,
-    PANTRY_ITEM_TABLE.name,
+    STACK_TABLES,
     `pantryItems:${ids.join(',')}`,
     (store, previous) => {
+      const units = unitIndexIn(store);
       const byId = new Map(
         rowDb(store)
           .select()
@@ -198,7 +282,7 @@ export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
         const row = byId.get(id);
         return row && heldWhole(row) ? [row] : [];
       });
-      return mapRows(rows, previous, toPantryItem);
+      return mapRows(rows, previous, row => toPantryItem(row, units), units);
     },
     NO_MAPPED_ROWS,
   ).values;
@@ -207,10 +291,51 @@ export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
 // A position's kind is the feed's string.
 const PANTRY_KIND: string = SyncScopeKind.Pantry;
 
+const NO_HELD_ITEMS: readonly HeldItem[] = [];
+
+/**
+ * Each item the held stacks name, once, newest stack first, with the unit and
+ * brand its stack holds: what an item picker offers offline.
+ */
+export const useStackedItems = (): readonly HeldItem[] =>
+  useTableRead(
+    heldReplica(),
+    [PANTRY_ITEM_TABLE.name, UNIT_TABLE.name, CATEGORY_TABLE.name],
+    'stackedItems',
+    store => {
+      const units = unitIndexIn(store);
+      const categories = categoryIndexIn(store);
+      return dedupeById(
+        rowDb(store)
+          .select()
+          .from(pantryItemRows)
+          .orderBy(desc(pantryItemRows.createdAt), asc(pantryItemRows.id))
+          .all()
+          .filter(heldWhole)
+          .map(({ item, itemName, unit, brand }): HeldItem => {
+            const [first] = item.categories;
+            const primary =
+              item.categories.find(entry => entry.isPrimary) ?? first;
+            const category = heldEntry(categories, primary?.category);
+            return {
+              id: item.id,
+              name: itemName,
+              imageUrl: item.imageUrl,
+              unit: unitOfRow(units, unit),
+              brand: brand && { id: brand.id, name: brand.name },
+              category: category && { id: category.id, name: category.name },
+            };
+          }),
+      );
+    },
+    NO_HELD_ITEMS,
+  );
+
 const PANTRY_ITEMS_IN_TABLES = [
   PANTRY_TABLE.name,
   PANTRY_ITEM_TABLE.name,
   REACH_TABLE,
+  UNIT_TABLE.name,
 ];
 
 /**
@@ -232,6 +357,7 @@ export function usePantryItemsIn(
         const reach = reachOf(store, PANTRY_KIND);
         return reach !== null && !reach.has(pantryId) ? NO_MAPPED_ROWS : null;
       }
+      const units = unitIndexIn(store);
       return mapRows(
         rowDb(store)
           .select()
@@ -241,7 +367,8 @@ export function usePantryItemsIn(
           .all()
           .filter(heldWhole),
         previous ?? undefined,
-        toPantryItem,
+        row => toPantryItem(row, units),
+        units,
       );
     },
     null,
@@ -256,14 +383,16 @@ export function usePantryItemsIn(
 export const readPantryItemsIn = (
   store: RowStore,
   pantryId: string,
-): PantryItem[] =>
-  rowDb(store)
+): PantryItem[] => {
+  const units = unitIndexIn(store);
+  return rowDb(store)
     .select()
     .from(pantryItemRows)
     .where(eq(pantryItemRows.pantryId, pantryId))
     .all()
     .filter(heldWhole)
-    .map(toPantryItem);
+    .flatMap(row => toPantryItem(row, units) ?? []);
+};
 
 /** A pantry's stacks of one catalog item the device holds whole, live, oldest first. */
 export function usePantryItemsOf(
@@ -272,7 +401,7 @@ export function usePantryItemsOf(
 ): readonly PantryItem[] {
   return useTableRead<MappedRows<PantryItem>>(
     pantryId ? heldReplica() : null,
-    PANTRY_ITEM_TABLE.name,
+    STACK_TABLES,
     `pantryItemsOf:${pantryId ?? ''}:${itemId}`,
     (store, previous) =>
       pantryId
@@ -290,7 +419,8 @@ export function usePantryItemsOf(
               .all()
               .filter(heldWhole),
             previous,
-            toPantryItem,
+            row => toPantryItem(row, unitIndexIn(store)),
+            unitIndexIn(store),
           )
         : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
@@ -344,7 +474,6 @@ export function useOpenPantryItemBatch() {
         input: {
           id: batchId,
           today: todayKey(),
-          idempotencyKey: generateEntityId(),
         },
       },
       {
@@ -367,12 +496,7 @@ export const holdsPantryItem = (id: string): boolean =>
  * between the two is known.
  */
 export function useInTrackingUnit() {
-  const { cache } = useApolloClient();
-  return (
-    pantryItemId: string,
-    amount: number,
-    unitId: string | null | undefined,
-  ): number | null => inTrackingUnit(cache, pantryItemId, amount, unitId);
+  return inTrackingUnit;
 }
 
 /** The stack an add would duplicate, and what a restock of it moves. */
@@ -442,10 +566,10 @@ export function findHeldPantryItemDuplicate(
   return null;
 }
 
-const unitOf = (stack: PantryItemRow): HeldUnit => ({
-  id: stack.unit.id,
-  type: stack.unit.type,
-});
+const unitOf = (stack: PantryItemRow, units: UnitIndex): HeldUnit | null => {
+  const unit = units.get(stack.unit.id);
+  return unit ? { id: unit.id, type: unit.type } : null;
+};
 
 /** The unit a held stack is counted in; null when the device holds none. */
 export function readStackUnit(pantryItemId: string): HeldUnit | null {
@@ -457,7 +581,7 @@ export function readStackUnit(pantryItemId: string): HeldUnit | null {
         .where(eq(pantryItemRows.id, pantryItemId))
         .get()
     : undefined;
-  return row ? unitOf(row) : null;
+  return row ? unitOf(row, unitIndexIn(store)) : null;
 }
 
 /**
@@ -468,8 +592,9 @@ export function readHeldStackUnit(
   pantryId: string | null | undefined,
   itemId: string,
 ): HeldUnit | null {
+  const index = unitIndexIn(heldReplica());
   const units = heldStacksIn(pantryId)
     .filter(stack => stack.itemId === itemId)
-    .map(unitOf);
+    .flatMap(stack => unitOf(stack, index) ?? []);
   return units.find(unit => unit.type === 'COUNT') ?? units[0] ?? null;
 }

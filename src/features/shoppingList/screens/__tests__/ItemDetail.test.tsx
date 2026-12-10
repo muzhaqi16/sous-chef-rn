@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { theReference } from '#/test-utils/builders/reference';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -67,6 +68,13 @@ describe('ShoppingListItemDetail', () => {
     renderOnDevice(<ShoppingListItemDetail route={route} />, {
       seed: [
         anAccount({ id: ME, pricesOn }),
+        // The units shelf prices name, as the device's reference data holds them.
+        theReference({
+          units: [
+            { id: 'u-lb', symbol: 'lb' },
+            { id: 'u-gal', symbol: 'gal' },
+          ],
+        }),
         aShoppingList({ id: 'sl1', lines: [line] }),
       ],
       link: server.link,
@@ -207,7 +215,7 @@ describe('ShoppingListItemDetail', () => {
       isCurrent: true,
       confirmedAt: '2026-10-26T12:00:00.000Z',
       aisle: null,
-      unit: { id: 'u-lb', symbol: 'lb' },
+      unit: { id: 'u-lb' },
     });
     const shelf = (
       storePrices: ReturnType<typeof priceAt>[],
@@ -256,7 +264,7 @@ describe('ShoppingListItemDetail', () => {
               store: { id: 's-kroger', name: 'Kroger' },
               product: { id: 'cat-2', name: 'Kroger Whole Milk' },
               price: usd(3.29),
-              unit: { id: 'u-gal', symbol: 'gal' },
+              unit: { id: 'u-gal' },
               packageNetWeight: null,
               packageNetWeightUnit: null,
               normalizedPrice: usd(0.87),

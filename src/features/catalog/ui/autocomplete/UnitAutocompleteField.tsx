@@ -76,9 +76,6 @@ export const UnitAutocompleteField: React.FC<UnitAutocompleteFieldProps> = ({
               : unitLabel(item)
           }
           title={unitLabel(item, { form: 'name' })}
-          trailingText={
-            item.abbreviation ? `(${item.abbreviation})` : undefined
-          }
         />
       )}
       keyExtractor={item => item.id}

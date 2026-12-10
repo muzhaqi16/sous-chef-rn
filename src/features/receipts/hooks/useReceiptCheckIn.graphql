@@ -5,6 +5,7 @@ mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
   createReceiptCheckIn(input: $input) {
     __typename
     ... on CreateReceiptCheckInPayload {
+      converged
       receiptCheckIn {
         id
       }
@@ -18,7 +19,6 @@ mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
       }
       results {
         index
-        clientId
         success
         # `code` decides what the user is told, `field` which fact it is told
         # on; `errorId` goes to diagnostics. `reason` is a server string never shown.

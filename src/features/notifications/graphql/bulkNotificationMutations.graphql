@@ -9,6 +9,7 @@ mutation MarkAllNotificationsAsRead {
   markAllNotificationsAsRead {
     __typename
     ... on MarkAllNotificationsAsReadPayload {
+      converged
       summary {
         total
       }
@@ -32,6 +33,7 @@ mutation BulkDeleteNotifications($input: BulkDeleteNotificationsInput!) {
   bulkDeleteNotifications(input: $input) {
     __typename
     ... on BulkDeleteNotificationsPayload {
+      converged
       summary {
         total
       }

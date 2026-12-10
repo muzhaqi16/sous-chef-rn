@@ -17,6 +17,8 @@ import {
 } from './useStoreShelfPrices.generated';
 import { formatPackageSize, unitLabel } from '#utils/formatQuantity';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** One store's shelf price for an item, worded for its row. */
 export interface StoreShelfPriceRow {
@@ -116,6 +118,7 @@ function rowOf(
   marks: RowMarks,
   t: Translate,
   decimalsOf: DecimalsOf,
+  units: UnitIndex,
 ): StoreShelfPriceRow {
   const money = moneyIn(decimalsOf);
   const coins = (amount: Money) => coinsOf(amount, decimalsOf);
@@ -139,7 +142,7 @@ function rowOf(
     storeName: node.store.name,
     ...pricesOf(t, decimalsOf, {
       price: node.price,
-      unit: node.unit,
+      unit: heldEntry(units, node.unit),
       basis: node.normalizedBasis,
       normalizedPrice: node.normalizedPrice,
     }),
@@ -168,12 +171,16 @@ function similarRowOf(
   cheapestSame: ReadonlyMap<string, number>,
   t: Translate,
   decimalsOf: DecimalsOf,
+  units: UnitIndex,
 ): SimilarShelfPriceRow {
   const cheapest = cheapestSame.get(
     comparableKey(similar.basis, similar.normalizedPrice.currencyCode),
   );
   const size = similar.packageNetWeight
-    ? formatPackageSize(similar.packageNetWeight, similar.packageNetWeightUnit)
+    ? formatPackageSize(
+        similar.packageNetWeight,
+        heldEntry(units, similar.packageNetWeightUnit),
+      )
     : null;
   return {
     storeId: similar.store.id,
@@ -181,7 +188,7 @@ function similarRowOf(
     product: [similar.product.name, size].filter(Boolean).join(' · '),
     ...pricesOf(t, decimalsOf, {
       price: similar.price,
-      unit: similar.unit,
+      unit: heldEntry(units, similar.unit),
       basis: similar.basis,
       normalizedPrice: similar.normalizedPrice,
     }),
@@ -200,6 +207,7 @@ function similarRowsOf(
   similar: UseStoreShelfPrices_ItemFragment['similarStorePrices'],
   t: Translate,
   decimalsOf: DecimalsOf,
+  units: UnitIndex,
 ): SimilarShelfPriceRow[] {
   const current = prices.filter(node => node.isCurrent);
   const cheapestSame = new Map<string, number>();
@@ -228,7 +236,7 @@ function similarRowsOf(
           coinsOf(same.normalizedPrice, decimalsOf)
       );
     })
-    .map(row => similarRowOf(row, cheapestSame, t, decimalsOf));
+    .map(row => similarRowOf(row, cheapestSame, t, decimalsOf, units));
 }
 
 /** Whether a host shows its prices section: any store priced either way. */
@@ -251,6 +259,7 @@ export function useStoreShelfPrices(
 ) {
   const { t } = useTranslation();
   const decimalsOf = useCurrencyDecimals();
+  const units = useUnitIndex();
   const offered = useFeatureFlag('storeShelfPrices');
   const pricesShown = useBudgetAndPricesEnabled();
   const subject =
@@ -275,7 +284,13 @@ export function useStoreShelfPrices(
   const listStoreId = list?.targetStore?.id;
   return {
     similarRows: item.complete
-      ? similarRowsOf(prices, item.data.similarStorePrices, t, decimalsOf)
+      ? similarRowsOf(
+          prices,
+          item.data.similarStorePrices,
+          t,
+          decimalsOf,
+          units,
+        )
       : [],
     rows: prices.map((node, index) =>
       rowOf(
@@ -288,6 +303,7 @@ export function useStoreShelfPrices(
         },
         t,
         decimalsOf,
+        units,
       ),
     ),
   };

@@ -6,35 +6,7 @@ query AutocompleteItems($input: AutocompleteInput!) {
   autocompleteItems(input: $input) {
     suggestions {
       id
-      name
-      type
-      level
-      imageUrl
-      netWeight
-      displayUnit
-      defaultUnit {
-        id
-        name
-        symbol
-        localizedSymbol
-        localizedSymbolForms {
-          one
-          other
-        }
-        type
-        isDefault
-        isPreferred
-      }
-      brands {
-        id
-        name
-      }
-      category {
-        id
-        name
-        type
-        isPrimary
-      }
+      ...ItemAutocomplete_itemSuggestion
     }
     totalCount
   }
@@ -54,41 +26,7 @@ query SearchItemsSemantic(
   ) {
     version
     id
-    name
-    type
-    level
-    imageUrl
-    netWeight
-    # The household's one-tap unit, as autocomplete's defaultUnit.
-    quickAddUnit {
-      id
-      name
-      symbol
-      localizedSymbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-    }
-    brands {
-      id
-      brand {
-        version
-        id
-        name
-      }
-    }
-    categories {
-      id
-      isPrimary
-      category {
-        version
-        id
-        name
-        type
-      }
-    }
+    ...ItemAutocomplete_item
   }
 }
 
@@ -135,12 +73,6 @@ mutation CreateItem($input: CreateItemInput!) {
         netWeight
         displayUnit {
           id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
         packageSize {
           value
@@ -183,7 +115,6 @@ mutation CreateItem($input: CreateItemInput!) {
           category {
             version
             id
-            name
             type
           }
         }
@@ -197,21 +128,9 @@ mutation CreateItem($input: CreateItemInput!) {
           contentUnitId
           unit {
             id
-            name
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
           contentUnit {
             id
-            name
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
           }
         }
       }
@@ -237,6 +156,7 @@ mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
   updateSuggestionDismissal(input: $input) {
     __typename
     ... on UpdateSuggestionDismissalPayload {
+      converged
       itemId
       surface
       dismissed
@@ -282,41 +202,6 @@ mutation CreateItemReport($input: CreateItemReportInput!) {
     ... on ValidationError {
       issues {
         path
-      }
-    }
-  }
-}
-
-# Warm the category autocomplete cache so it works offline. Fetches a bounded
-# slice of all categories (with `type`, so the hook can filter by category type
-# locally). The API caps `first` at 100 per page. Reference data preloaded by
-# useDataPreloading while online.
-query GetCategories($first: Int = 100) {
-  categories(first: $first) {
-    edges {
-      node {
-        version
-        id
-        name
-        type
-        icon
-        color
-        slug
-      }
-    }
-  }
-}
-
-# Warm the brand autocomplete cache for offline use. No popularity ordering is
-# exposed by the API, so this fetches the first page of brands (API caps `first`
-# at 100 per page). Reference data preloaded by useDataPreloading while online.
-query GetBrands($first: Int = 100) {
-  brands(first: $first) {
-    edges {
-      node {
-        version
-        id
-        name
       }
     }
   }

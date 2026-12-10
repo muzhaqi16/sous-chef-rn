@@ -9,6 +9,7 @@ import {
   type OperationDefinitionNode,
 } from 'graphql';
 import { REPLAY_PREPARATIONS } from '#apollo/offlineQueue/preparationRegistry';
+import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import {
   SRC,
   authoredMutations,
@@ -22,8 +23,9 @@ import {
  * caller opted in with `context: { localFirst: true }`. The first half is safe
  * by the API's contract: those canonical mutations converge on a re-send (a
  * minted id, a version check, a converging delete). The second half is safe only if the mutation is itself
- * at-most-once, which means the input carries something the server can
- * deduplicate on: a client-minted `id`/`clientId`, or an `idempotencyKey`.
+ * at-most-once: it is sent through `useLocalWrite`, whose id is its
+ * `Idempotency-Key`, or its input carries a client-minted `id` the server can
+ * deduplicate on.
  *
  * Nothing checked that. `MoveShoppingItemToPantry` shipped local-first with the
  * shopping-row removal living in a mutation `update` callback — which runs
@@ -33,52 +35,7 @@ import {
  */
 
 /** Ids a server can deduplicate a re-sent mutation on. */
-const IDEMPOTENCY_KEYS = ['id', 'clientId', 'idempotencyKey'];
-
-/**
- * Operations that are local-first without a dedupe key in their input.
- *
- * This is a WORKLIST, not an approval — a shrink-only baseline, the same shape
- * the repo's other ratchets use. Two kinds are on it:
- *
- * - `absolute-update`: an absolute field write keyed by an EXISTING entity id.
- * Re-sending lands the same state twice, so replay converges even though the
- *   input carries no dedupe key of its own. These are safe today; they are
- *   listed because the property is argued, not enforced.
- * - `bulk-create`: an operation that mints rows the client did not name. A
- *   replay CAN duplicate these, and whether it does is a server-side question
- *   this repo cannot answer (`sous-chef-api` is read-only from here). Each one
- *   needs a client-minted key before it can be trusted
- *   offline.
- *
- * Nothing may be ADDED here without the same argument being written down. A new
- * local-first operation that is neither registered nor idempotent fails.
- */
-const REPLAY_SAFETY_BASELINE: Record<
-  string,
-  'absolute-update' | 'bulk-create'
-> = {
-  BulkDeleteNotifications: 'absolute-update',
-  BulkRemoveItemsFromShoppingList: 'absolute-update',
-  // Takes NO input at all: it sets one boolean on the CALLER's own user row.
-  // A replay writes the value already there, and there is no id for
-  // `hasIdempotentInput` to find because the operation names no row.
-  CompleteOnboarding: 'absolute-update',
-  DeleteRecipeFolder: 'absolute-update',
-  MarkAllNotificationsAsRead: 'absolute-update',
-  RemoveRecipeFromFavorites: 'absolute-update',
-  UpdateDietaryProfile: 'absolute-update',
-  UpdateFavoriteRecipe: 'absolute-update',
-  UpdateNotificationPreferences: 'absolute-update',
-  UpdateUserProfile: 'absolute-update',
-  // A household's usual stores: each sets one row, named by the household and
-  // an existing store or chain (`target`), to added, pinned or removed. The SDL
-  // calls each "Safe to repeat", and the queue replays a household's writes in
-  // the order they were made, so a replay never outlasts a later tap.
-  AddUsualStore: 'absolute-update',
-  RemoveUsualStore: 'absolute-update',
-  UpdateUsualStore: 'absolute-update',
-};
+const IDEMPOTENCY_KEYS = ['id'];
 
 /**
  * A batch input names its rows on the ELEMENT, not on itself: the wrapper holds
@@ -134,6 +91,7 @@ describe('local-first writes are replay-safe', () => {
   );
   const mutations = authoredMutations();
   const registered = new Set(Object.keys(REPLAY_PREPARATIONS));
+  const keyedById = new Set(Object.keys(LOCAL_WRITES));
   const candidates = [...localFirstOperationNames()]
     .filter(name => mutations.has(name))
     .sort();
@@ -150,29 +108,14 @@ describe('local-first writes are replay-safe', () => {
       const operation = mutations.get(name)!;
       const replaySafe =
         registered.has(name) ||
-        hasIdempotentInput(schema, name, operation) ||
-        name in REPLAY_SAFETY_BASELINE;
+        keyedById.has(name) ||
+        hasIdempotentInput(schema, name, operation);
 
       expect(
         replaySafe
           ? true
-          : `${name} is fired with context.localFirst but is neither registered for replay nor idempotent: re-sending it on reconnect would duplicate the write. Add a client-minted id / idempotencyKey to its input.`,
+          : `${name} is fired with context.localFirst but is neither registered for replay nor idempotent: re-sending it on reconnect would duplicate the write. Send it through useLocalWrite, whose id is its Idempotency-Key, or give its input a client-minted id.`,
       ).toBe(true);
     },
   );
-
-  it('the baseline only shrinks', () => {
-    // An entry that has stopped applying — the operation gained a dedupe key,
-    // was registered for replay, or stopped being local-first — has to leave the list, or it
-    // silently exempts a future operation that happens to reuse the name.
-    const stale = Object.keys(REPLAY_SAFETY_BASELINE).filter(name => {
-      const operation = mutations.get(name);
-      if (!operation || !candidates.includes(name)) return true;
-      return (
-        registered.has(name) || hasIdempotentInput(schema, name, operation)
-      );
-    });
-
-    expect(stale).toEqual([]);
-  });
 });

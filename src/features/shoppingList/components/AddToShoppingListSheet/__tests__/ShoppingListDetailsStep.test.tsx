@@ -7,6 +7,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -104,6 +105,7 @@ function renderStep({
       seed: [
         anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn }),
         aShoppingList({ id: 'list-1' }),
+        theReference({ units: UNITS }),
       ],
       link: server.link,
     },
@@ -144,7 +146,6 @@ async function pick(
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useStore.setState({ cachedUnits: UNITS, lastUnitsFetchedAt: Date.now() });
 });
 
 describe('the details step', () => {
