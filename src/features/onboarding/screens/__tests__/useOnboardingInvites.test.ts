@@ -59,9 +59,11 @@ describe('useOnboardingInvites', () => {
     expect(result.current.state).toBe('error');
     expect(result.current.invites).toEqual([]);
 
-    await act(async () => {
-      await result.current.refetch();
+    act(() => {
+      result.current.refetch();
     });
+    await server.answered(GetMyPendingInvitesDocument, 2);
+
     expect(result.current.state).toBe('ready');
     expect(result.current.invites).toHaveLength(1);
   });
