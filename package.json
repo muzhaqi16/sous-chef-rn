@@ -230,12 +230,7 @@
     "eslint-plugin-ft-flow": "^3.0.11"
   },
   "lint-staged": {
-    "src/**/!(*.generated).{ts,tsx}": [
-      "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --fix --cache --max-warnings 0 --no-warn-ignored",
-      "prettier --write",
-      "jest --bail --findRelatedTests --passWithNoTests"
-    ],
-    "{App.tsx,__tests__/**/*.{ts,tsx}}": [
+    "{App.tsx,src/**/!(*.generated).{ts,tsx},__tests__/**/*.{ts,tsx}}": [
       "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --fix --cache --max-warnings 0 --no-warn-ignored",
       "prettier --write",
       "jest --bail --findRelatedTests --passWithNoTests"
