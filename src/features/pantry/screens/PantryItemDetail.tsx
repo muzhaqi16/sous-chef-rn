@@ -3,7 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { alertService } from '#services/alertService';
 import { useDataState } from '#hooks/app/useDataState';
 import { useTranslation } from '#i18n';
-import { usePantryItemDetailData } from './usePantryItemDetailData';
+import {
+  usePantryItemDetailData,
+  type PantryItemDetailData,
+} from './usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
   useSelectedShoppingListId,
@@ -55,8 +58,11 @@ const PantryItemDetailContent: React.FC<
   const sheets = useActiveSheet<PantryItemSheet>();
 
   const data = usePantryItemDetailData(itemId);
+  // A deleted stack stays on screen while the screen leaves: its removal lands
+  // on the device first, and an absent row would read as a failed load.
+  const [deleting, setDeleting] = useState<PantryItemDetailData['item']>(null);
   const {
-    item,
+    item: liveItem,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -65,6 +71,7 @@ const PantryItemDetailContent: React.FC<
     isUnconfirmed,
     refreshAll,
   } = data;
+  const item = liveItem ?? deleting;
 
   // Merged away: the survivor takes this screen's place, so Back still leads
   // where it did.
@@ -83,7 +90,11 @@ const PantryItemDetailContent: React.FC<
     item,
     selectedPantryId,
     selectedShoppingListId,
-    goBack,
+    // Only a delete leaves from here.
+    goBack: () => {
+      setDeleting(liveItem);
+      goBack();
+    },
     onAddToShoppingListNeedsList: () =>
       alertService.alert(
         t('pantryItemDetail.noShoppingListSelectedTitle'),
@@ -128,7 +139,7 @@ const PantryItemDetailContent: React.FC<
 
   // The server answered that the stack is gone. That is an answer, not a
   // failed load: it gets its own words and a way back, never "try again".
-  if (deletedOnServer) {
+  if (deletedOnServer && !deleting) {
     return (
       <CollapsingHeroDetail
         onBack={goBack}
@@ -151,7 +162,7 @@ const PantryItemDetailContent: React.FC<
   }
 
   // A refusal, not a failed load: retrying cannot show it.
-  if (hiddenFromViewer) {
+  if (hiddenFromViewer && !deleting) {
     return (
       <CollapsingHeroDetail
         onBack={goBack}

@@ -2,9 +2,7 @@ import React from 'react';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import type { ReportTarget } from '#features/profile/ui/ReportContentSheet';
 import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
-import { startingServings } from '#domain/servings';
 import { ReportContentSheet } from '#features/profile/ui/ReportContentSheet';
-import { useCooksFor } from '#features/profile/hooks/useCooksFor';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 import { SaveRecipeSheet } from '#features/recipes/components/modals/SaveRecipeSheet/SaveRecipeSheet';
 import { useRecipeFolders } from '#features/recipes/hooks/useRecipeFolders';
@@ -12,12 +10,11 @@ import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDi
 import { useRecipeSubstitutes } from '#features/recipes/hooks/useRecipeSubstitutes';
 import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
 import { useRecipeTags } from '#features/recipes/screens/useRecipeTags';
-import { RecipeCookFlow } from '#features/recipes/ui/RecipeCookFlow';
 import { ShoppingListPickerSheet } from '#features/shoppingList/ui/ShoppingListPickerSheet';
 import { IngredientAlertsSheet } from './IngredientAlertsSheet';
 
-// The sheets the screen opens itself. The list picker and the cook flow are
-// opened by the flows that own them, inside `useRecipeDetail`.
+// The sheets the screen opens itself. The list picker is opened by the flow
+// that owns it, inside `useRecipeDetail`.
 export type RecipeSheet =
   | { type: 'save' }
   | { type: 'manage' }
@@ -29,7 +26,6 @@ interface RecipeDetailSheetsProps {
   sheets: ActiveSheet<RecipeSheet>;
   household: ReturnType<typeof useRecipeDietaryAlerts>;
   title: string;
-  servings: number | null | undefined;
   /** The meal plan's own sheet, reached through its public hook. */
   mealPlanSheet: React.ReactNode;
 }
@@ -40,12 +36,10 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
   sheets,
   household,
   title,
-  servings,
   mealPlanSheet,
 }) => {
   const { folders } = useRecipeFolders();
   const { tags: availableTags } = useRecipeTags();
-  const cooksFor = useCooksFor();
   // Swaps are offered where the household flags an ingredient.
   const substitutes = useRecipeSubstitutes(detail.recipeId, household.flagged);
   const { active, close } = sheets;
@@ -63,23 +57,6 @@ export const RecipeDetailSheets: React.FC<RecipeDetailSheetsProps> = ({
         onListSelected={detail.handleListSelected}
         onCreateListAndAdd={detail.handleCreateListAndAddIngredients}
         onDismiss={detail.handleSheetDismiss}
-      />
-
-      <RecipeCookFlow
-        visible={detail.cookedModalVisible}
-        onClose={() => detail.setCookedModalVisible(false)}
-        cooking={{
-          handleMarkAsCooked: detail.handleMarkAsCooked,
-          handleSkipReview: detail.handleSkipReview,
-          handleConfirmReview: detail.handleConfirmReview,
-          handleRecordWithoutDeducting: detail.handleRecordWithoutDeducting,
-          ingredientMatching: detail.ingredientMatching,
-        }}
-        recipeName={title}
-        defaultServings={startingServings(
-          cooksFor,
-          servings === 0 ? 1 : servings ?? 1,
-        )}
       />
 
       <SaveRecipeSheet

@@ -5,6 +5,8 @@
 
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
+import { isAbortError } from '#utils/isAbortError';
+import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 import { isNetworkError } from '#utils/isNetworkError';
 import { serializeError } from '#utils/errorSerialization';
 import { firstNonBlank } from '#domain/firstNonBlank';
@@ -253,6 +255,9 @@ export class ErrorService {
     error: unknown,
     context?: { operation?: string; [key: string]: unknown },
   ): void {
+    // A cancelled request is never a failure: the caller tore it down, or a
+    // store reset (a session ending) failed what was still in flight.
+    if (isAbortError(error) || isStoreResetCancellation(error)) return;
     const operation = firstNonBlank(context?.operation) ?? 'Unknown';
     const code = this.codeOf(error);
     if (this.isExpectedUserError(code)) {

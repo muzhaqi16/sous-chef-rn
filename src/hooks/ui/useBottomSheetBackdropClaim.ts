@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useAnimatedReaction, type SharedValue } from 'react-native-reanimated';
+import {
+  useAnimatedReaction,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { createHostScrim } from '#components/atoms/HostScrim';
 import { useOverlayBackdropOptional } from '#components/providers/OverlayBackdropProvider';
 import { useSheetBackdropOpacity } from '#hooks/ui/useSheetBackdropOpacity';
 
@@ -22,6 +27,8 @@ export function useBottomSheetBackdropClaim(
   onAnimate: (fromIndex: number, toIndex: number) => void;
   /** Stable release, for a caller that already knows the sheet is going away. */
   release: () => void;
+  /** The dim over the sheet beneath, for a sheet pushed over one. */
+  hostScrim: ReturnType<typeof createHostScrim>;
 } {
   const { animatedIndex, backdropOpacity: opacitySV } =
     useSheetBackdropOpacity();
@@ -36,9 +43,18 @@ export function useBottomSheetBackdropClaim(
     () => () => onPressRef.current(),
   );
 
+  const overHost = useSharedValue(false);
+  const [hostScrim] = useState(() =>
+    createHostScrim(opacitySV, overHost, stableOnPress),
+  );
+
   const claimBackdrop = () => {
     if (claimIdRef.current != null) return;
-    claimIdRef.current = claim({ opacity: opacitySV, onPress: stableOnPress });
+    claimIdRef.current = claim({
+      opacity: opacitySV,
+      onPress: stableOnPress,
+      overHost,
+    });
   };
 
   const releaseBackdrop = () => {
@@ -90,5 +106,11 @@ export function useBottomSheetBackdropClaim(
     else if (index === -1) releaseBackdrop();
   };
 
-  return { animatedIndex, onChange, onAnimate, release: stableRelease };
+  return {
+    animatedIndex,
+    onChange,
+    onAnimate,
+    release: stableRelease,
+    hostScrim,
+  };
 }

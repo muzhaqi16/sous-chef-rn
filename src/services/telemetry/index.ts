@@ -1,6 +1,6 @@
 import { env as buildEnv } from '#config/env';
 import { TelemetryService } from './TelemetryService';
-import type { LogEntry, TelemetryConfig } from './types';
+import type { ActivityEvent, LogEntry, TelemetryConfig } from './types';
 import { requirePlatform } from '#platform/install';
 import { Environment } from '#utils/environment';
 import { firstNonBlank } from '#domain/firstNonBlank';
@@ -120,6 +120,10 @@ export const Telemetry = {
   trackEvent: (eventName: string, properties: Record<string, unknown> = {}) =>
     getService().trackEvent(eventName, properties),
 
+  trackActivity: (
+    eventName: ActivityEvent,
+    properties: Record<string, unknown> = {},
+  ) => getService().trackActivity(eventName, properties),
   trackScreen: (screenName: string, properties: Record<string, unknown> = {}) =>
     getService().trackScreenView(screenName, properties),
 

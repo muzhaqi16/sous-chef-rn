@@ -42,8 +42,6 @@ import {
   ForkRecipeDocument,
   OpenCatalogRecipeDocument,
   GetRecipeDocument,
-  MarkRecipeAsCookedDocument,
-  MatchRecipeIngredientsToPantryDocument,
   UpdateFavoriteRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
@@ -273,10 +271,11 @@ describe('cooking it', () => {
     },
   });
 
-  it('offers to mark a recipe never cooked, with no saved details', async () => {
+  // A recipe is cooked from the meal plan, so its page holds no cook.
+  it('offers no cook of its own, and no saved details', async () => {
     await openRecipe();
 
-    expect(screen.getByText(t('recipes.markCooked'))).toBeTruthy();
+    expect(screen.UNSAFE_queryByType(MarkCookedModal)).toBeNull();
     expect(screen.queryByText(t('recipes.none'))).not.toBeOnTheScreen();
   });
 
@@ -302,35 +301,6 @@ describe('cooking it', () => {
     expect(
       screen.getByText(t('recipes.cookedCount', { count: 1 })),
     ).toBeTruthy();
-  });
-
-  // The dialog is opened through the cook control before its confirm is pressed.
-  it('is marked cooked from its dialog, for who the person cooks for', async () => {
-    // The review it asks for finds nothing to draw, so the cook goes ahead.
-    const server = new EdgeServer().answers(
-      MatchRecipeIngredientsToPantryDocument,
-      { matchRecipeIngredientsToPantry: [] },
-    );
-    await openRecipe(
-      {
-        seed: [anAccount({ dietaryProfile: { id: 'profile-1', cooksFor: 2 } })],
-      },
-      server,
-    );
-    const user = userEvent.setup();
-
-    await user.press(screen.getByText(t('recipes.markCooked')));
-    // The cook sheet is presented with its form.
-    expect(screen.UNSAFE_getByType(MarkCookedModal).props.visible).toBe(true);
-    await user.press(screen.getByTestId(recipesTestIDs.cookConfirm));
-    await server.requested(MarkRecipeAsCookedDocument);
-
-    expect(
-      server.requestsFor(MatchRecipeIngredientsToPantryDocument)[0],
-    ).toMatchObject({ servings: 2 });
-    expect(server.requestsFor(MarkRecipeAsCookedDocument)[0]).toMatchObject({
-      input: { recipeId: 'recipe-1', servings: 2 },
-    });
   });
 
   it('clears its rating when its own star is pressed again', async () => {

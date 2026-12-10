@@ -6,6 +6,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
+import { Telemetry } from '#services/telemetry';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { authTestIDs } from '#features/auth/testIDs';
@@ -118,6 +119,13 @@ describe('LoginScreen', () => {
     await signIn();
     expect(screen.getByText('Invalid email or password')).toBeTruthy();
     expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
+    expect(Telemetry.trackActivity).toHaveBeenCalledWith('login_attempt', {
+      method: 'email_password',
+    });
+    expect(Telemetry.trackActivity).not.toHaveBeenCalledWith(
+      'login_success',
+      expect.anything(),
+    );
     await act(async () => {
       jest.advanceTimersByTime(10_000);
     });
@@ -129,6 +137,18 @@ describe('LoginScreen', () => {
       'chef2@example.com',
     );
     expect(screen.queryByText('Invalid email or password')).toBeNull();
+  });
+
+  it('records the attempt and its success as activity, which ships at any log floor', async () => {
+    jest.spyOn(authService, 'login').mockResolvedValue(true);
+    renderOnDevice(<LoginScreen />);
+
+    await signIn();
+
+    expect(jest.mocked(Telemetry.trackActivity).mock.calls).toEqual([
+      ['login_attempt', { method: 'email_password' }],
+      ['login_success', { method: 'email_password' }],
+    ]);
   });
 });
 

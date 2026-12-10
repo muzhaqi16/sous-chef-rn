@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Telemetry } from '#services/telemetry';
 
 /**
- * Fires `Telemetry.trackScreen` once per component lifecycle, deferred until
- * `isReady`. `getProperties` is called lazily at fire time, so it can read refs.
+ * Records what a screen showed once it is ready: one `screen_ready` event per
+ * component lifecycle, deferred until `isReady`. The view itself is the
+ * navigator's `trackScreen`, so this never counts one. `getProperties` is called
+ * lazily at fire time, so it can read refs.
  */
 export function useScreenTelemetry(
   screenName: string,
@@ -21,7 +23,10 @@ export function useScreenTelemetry(
     firedRef.current = true;
 
     const idleId = requestIdleCallback(() => {
-      Telemetry.trackScreen(screenName, getPropertiesRef.current());
+      Telemetry.trackEvent('screen_ready', {
+        ...getPropertiesRef.current(),
+        screen_name: screenName,
+      });
     });
 
     // Deps exclude getProperties deliberately: it is read from the ref.

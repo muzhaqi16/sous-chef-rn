@@ -195,4 +195,26 @@ describe('Apollo faults reaching a query error', () => {
       }),
     ).resolves.toBeInstanceOf(InvariantError);
   });
+
+  it('reports nothing for a store cleared under an in-flight query', async () => {
+    const client = new ApolloClient({
+      cache: new InMemoryCache(),
+      link: new ApolloLink(() => new Observable(() => {})),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    });
+    const error = await firstError(client, () => {
+      client.clearStore().catch(() => {});
+    });
+    jest.clearAllMocks();
+
+    renderHook(() =>
+      useApolloErrorLogger(
+        GetPantryItemDocument,
+        error instanceof Error ? error : undefined,
+      ),
+    );
+
+    expect(Telemetry.error).not.toHaveBeenCalled();
+    expect(Telemetry.increment).not.toHaveBeenCalled();
+  });
 });

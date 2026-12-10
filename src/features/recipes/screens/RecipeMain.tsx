@@ -161,10 +161,11 @@ const RecipeMainInner: React.FC = () => {
         rectKey: 'pantryButton',
         when: () => screen.hasPantryItems,
       },
-      // The guide waits for a cook, made from whichever recipe the user opens.
+      // A recipe is cooked from the meal plan: the guide waits for that cook,
+      // of whichever recipe the user opened and planned.
       {
         featureId: 'cook_guide_cook',
-        title: t('recipes.cookGuideCook', { action: t('recipes.markCooked') }),
+        title: t('recipes.cookGuideCook', { tab: t('labels.mealPlan') }),
         subtitle: '',
         rectKey: 'discoveryHeader',
         presentation: 'inline',
@@ -380,7 +381,7 @@ const RecipeMainInner: React.FC = () => {
         />
       ) : null}
       {ListHeader}
-      {cookGuide.inlineStep && !screen.showSearchResults ? (
+      {cookGuide.inlineStep ? (
         <InlineTourHint
           text={cookGuide.inlineStep.title}
           stepIndex={cookGuide.inlineStep.stepIndex}

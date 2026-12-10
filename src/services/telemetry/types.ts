@@ -37,6 +37,16 @@ export interface TelemetryConfig {
 }
 
 /**
+ * What `trackActivity` ships past the log floor: a device in use, and a
+ * sign-in attempt with its success. Nothing else.
+ */
+export type ActivityEvent =
+  | 'app_launched'
+  | 'app_foregrounded'
+  | 'login_attempt'
+  | 'login_success';
+
+/**
  * OpenTelemetry exception semantic-convention fields carried on an error
  * log record. `HttpTransport` emits them as the `exception.type` /
  * `exception.message` / `exception.stacktrace` OTLP log-record attributes

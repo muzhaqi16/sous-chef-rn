@@ -8,7 +8,6 @@ import {
   type CookEntry,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
 import { toastService } from '#services/toastService';
-import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { CookRecipeInputs } from '#features/recipes/offline/localWrites';
@@ -56,8 +55,8 @@ interface SkippedDeductions {
 }
 
 /**
- * The one way a recipe is cooked, from its detail or from a planned meal: a
- * planned meal's cook completes it in the same write, so it is cooked once.
+ * The one way a recipe is cooked: from a planned meal, whose cook completes it
+ * in the same write, so it is cooked once.
  */
 export function useRecipeCookingActions({
   recipeId,
@@ -65,8 +64,6 @@ export function useRecipeCookingActions({
   onMealChanged,
 }: UseRecipeCookingActionsOptions) {
   const { t } = useTranslation();
-  const [cookedModalVisible, setCookedModalVisible] = useState(false);
-  const [markingAsCooked, setMarkingAsCooked] = useState(false);
   // A confirm or a skip of the review records it.
   const [reviewedCook, setReviewedCook] = useState<CookEntry | null>(null);
 
@@ -262,9 +259,13 @@ export function useRecipeCookingActions({
   };
 
   /** A send that throws: the sheet stays as entered, and says so. */
-  const reportCookFailure = (error: unknown) => {
-    errorService.reportError(error, { operation: 'Mark recipe cooked' });
-    toastService.error(t('recipes.markCookedFailed'));
+  const runCook = async (cook: () => Promise<unknown>) => {
+    try {
+      await cook();
+    } catch (error) {
+      errorService.reportError(error, { operation: 'Mark recipe cooked' });
+      toastService.error(t('recipes.markCookedFailed'));
+    }
   };
 
   const handleMarkAsCooked = async (
@@ -275,20 +276,16 @@ export function useRecipeCookingActions({
       return 'done';
     }
     let outcome: CookConfirmOutcome = 'retry';
-    await executeWriteWithFinally(
-      async () => {
-        outcome = input.useGranularDeduction
-          ? await cookAfterReview(recipeId, input)
-          : await cookAsEntered({
-              recipeId,
-              servings: input.servings,
-              deductFromPantry: input.deductFromPantry,
-              notes: input.notes,
-            });
-      },
-      setMarkingAsCooked,
-      reportCookFailure,
-    );
+    await runCook(async () => {
+      outcome = input.useGranularDeduction
+        ? await cookAfterReview(recipeId, input)
+        : await cookAsEntered({
+            recipeId,
+            servings: input.servings,
+            deductFromPantry: input.deductFromPantry,
+            notes: input.notes,
+          });
+    });
     return outcome;
   };
 
@@ -296,23 +293,19 @@ export function useRecipeCookingActions({
   // The review stays open until the cook is taken, so a refusal keeps it.
   const handleSkipReview = () => {
     if (!recipeId) return;
-    void executeWriteWithFinally(
-      async () => {
-        const { failure, queued, skipped, drawn } = await fireMarkCooked({
-          recipeId,
-          servings: reviewedCook?.servings,
-          deductFromPantry: true,
-          notes: reviewedCook?.notes,
-        });
-        if (failure && !refusalEndsCook(failure, plannedMeal)) return;
-        ingredientMatching.closeSheet();
-        if (failure) return;
-        if (queued) queuedToast(true);
-        else deductionToast(skipped, drawn);
-      },
-      setMarkingAsCooked,
-      reportCookFailure,
-    );
+    void runCook(async () => {
+      const { failure, queued, skipped, drawn } = await fireMarkCooked({
+        recipeId,
+        servings: reviewedCook?.servings,
+        deductFromPantry: true,
+        notes: reviewedCook?.notes,
+      });
+      if (failure && !refusalEndsCook(failure, plannedMeal)) return;
+      ingredientMatching.closeSheet();
+      if (failure) return;
+      if (queued) queuedToast(true);
+      else deductionToast(skipped, drawn);
+    });
   };
 
   const handleConfirmReview = () =>
@@ -322,20 +315,13 @@ export function useRecipeCookingActions({
   // was left as it was.
   const handleRecordWithoutDeducting = () => {
     if (!recipeId) return;
-    void executeWriteWithFinally(
-      async () => {
-        const outcome = await recordWithoutDeducting(recipeId, reviewedCook);
-        if (outcome === 'done') ingredientMatching.closeSheet();
-      },
-      setMarkingAsCooked,
-      reportCookFailure,
-    );
+    void runCook(async () => {
+      const outcome = await recordWithoutDeducting(recipeId, reviewedCook);
+      if (outcome === 'done') ingredientMatching.closeSheet();
+    });
   };
 
   return {
-    cookedModalVisible,
-    setCookedModalVisible,
-    markingAsCooked,
     handleMarkAsCooked,
     handleSkipReview,
     handleConfirmReview,

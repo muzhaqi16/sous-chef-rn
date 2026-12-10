@@ -186,6 +186,12 @@ class MemoryMonitorService {
     } else {
       Telemetry.increment('app_memory_warnings_total', 1);
     }
+    // The record the dashboard counts: a counter's series is shared by every
+    // device of a version, and `warn` is production's log floor.
+    Telemetry.warn('Memory pressure', {
+      memory_level: warning.level,
+      usage_percent: Math.round(warning.usagePercent * 10) / 10,
+    });
 
     // Log in dev
     if (__DEV__) {

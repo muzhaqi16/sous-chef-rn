@@ -645,7 +645,7 @@
     "storeModeDesc": "Bëni pazarin e një liste korridor pas korridori nga ikona e dyqanit te lista e blerjeve",
     "budgetAndPricesDesc": "Çmimet, vlerësimet dhe buxhetet në listat dhe në qilarin tuaj, me buxhetin e çdo liste te ikona e portofolit. Joaktiv, çmimet fshihen; një shtypje e gjatë mbi një artikull të listës regjistron prapë sa paguat.",
     "shareUsageData": "Ndaj të dhënat e përdorimit",
-    "shareUsageDataDesc": "Ndihmo të përmirësojmë {{appName}} duke ndarë statistika anonime",
+    "shareUsageDataDesc": "Ndihmo të përmirësojmë {{appName}} duke ndarë cilat ekrane hap dhe cilat veprime kryen",
     "resetSection": "Rivendos",
     "resetToDefaults": "Rivendos parazgjedhjet",
     "resetToDefaultsDesc": "Rivendos të gjitha cilësimet te vlerat e tyre të parazgjedhura",

@@ -127,6 +127,15 @@ describe('errorService', () => {
       );
     });
 
+    it('records nothing for a request the caller aborted', () => {
+      const aborted = new Error('The operation was aborted.');
+      aborted.name = 'AbortError';
+      errorService.reportError(aborted, { operation: 'Screen.refetch' });
+
+      expect(Telemetry.trackError).not.toHaveBeenCalled();
+      expect(Telemetry.warn).not.toHaveBeenCalled();
+    });
+
     it('reports a string error to telemetry', () => {
       errorService.reportError('string error', { operation: 'StringOp' });
 

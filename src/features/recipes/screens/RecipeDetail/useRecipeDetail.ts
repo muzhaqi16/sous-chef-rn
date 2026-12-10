@@ -7,7 +7,6 @@ import { useRecipeData } from '../../hooks/useRecipeData';
 import { useRecipeFavoriteState } from '../../hooks/useRecipeFavoriteState';
 import { useRecipeSavedMetadata } from '../../hooks/useRecipeSavedMetadata';
 import { useRecipeShoppingList } from '../../hooks/useRecipeShoppingList';
-import { useRecipeCookingActions } from '../../hooks/useRecipeCookingActions';
 import { useRecipeTarget } from '../../hooks/useRecipeTarget';
 
 // A save asks the API to fetch what a catalog recipe lacks, and nothing
@@ -32,8 +31,6 @@ export function useRecipeDetail() {
 
   const catalogOpen = useRecipeTarget({ recipeId: routeRecipeId, catalog });
   const { recipeId, catalogHint } = catalogOpen;
-
-  const cookingActions = useRecipeCookingActions({ recipeId });
 
   const data = useRecipeData({
     recipeId,
@@ -115,9 +112,6 @@ export function useRecipeDetail() {
 
     // Shopping list (state + handlers + sheet refs)
     ...shoppingList,
-
-    // Mark as cooked + ingredient matching
-    ...cookingActions,
 
     // Folder/tag editing
     updatingFolderTags: savedMetadata.updatingFolderTags,

@@ -115,7 +115,7 @@ describe('deleting the stack', () => {
   });
 
   // A deep link or a notification can open a stack outside the selected pantry.
-  it('takes the stack alone away at once, whichever pantry is selected, and stays until the server answers', async () => {
+  it('takes the stack alone away and goes back at once, whichever pantry is selected, before the server answers', async () => {
     const { result, server } = renderActions({
       selectedPantryId: 'pantry-other',
     });
@@ -129,10 +129,10 @@ describe('deleting the stack', () => {
     ]);
     expect(result.current.milk).toBeNull();
     expect(result.current.jam).not.toBeNull();
-    expect(goBack).not.toHaveBeenCalled();
+    expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('deletes with no pantry selected, from the stack’s own, and goes back once the server answers', async () => {
+  it('deletes with no pantry selected, from the stack’s own, and goes back once', async () => {
     const { result, server } = renderActions(
       { selectedPantryId: null },
       {
@@ -187,7 +187,7 @@ describe('deleting the stack', () => {
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('says so, stays, and keeps the stack when the server refuses', async () => {
+  it('says so, and puts the stack back, when the server refuses', async () => {
     const { result, server } = renderActions(
       {},
       {
@@ -206,7 +206,6 @@ describe('deleting the stack', () => {
     await server.answered(DeletePantryItemDocument);
 
     expect(lastAlert().title).toBe(t('labels.error'));
-    expect(goBack).not.toHaveBeenCalled();
     expect(result.current.milk).not.toBeNull();
   });
 });

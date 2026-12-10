@@ -1,4 +1,5 @@
 import type {
+  ActivityEvent,
   TelemetryConfig,
   LogEntry,
   LogExceptionDetails,
@@ -56,6 +57,26 @@ function resolveDeviceType(): string {
     'unknown',
   );
   return deviceType;
+}
+
+/** `app_events_total`'s labels: the event, plus the bounded properties it names. */
+function eventLabels(
+  eventName: string,
+  properties: Record<string, unknown>,
+): Record<string, string> {
+  const labels: Record<string, string> = { event_name: eventName };
+  // Auth events (login_attempt, login_success) name their method.
+  if (typeof properties.method === 'string') {
+    labels.method = properties.method;
+  }
+  // Bounded by `domain/acquisition.ts`'s allowlists, never a raw store tag.
+  if (typeof properties.acq_source === 'string') {
+    labels.acq_source = properties.acq_source;
+  }
+  if (typeof properties.acq_medium === 'string') {
+    labels.acq_medium = properties.acq_medium;
+  }
+  return labels;
 }
 
 /**
@@ -176,13 +197,7 @@ export class TelemetryService {
    * is `warn`, so a debug breadcrumb allocates its `extra` object for nothing.
    */
   isLevelEnabled(level: LogEntry['level']): boolean {
-    if (
-      !this.config.enabled ||
-      !this.config.enableLogs ||
-      this.isConsentDenied()
-    ) {
-      return false;
-    }
+    if (!this.logsAllowed()) return false;
     return (
       LOG_LEVEL_PRIORITY[level] >= LOG_LEVEL_PRIORITY[this.config.minLogLevel]
     );
@@ -194,13 +209,7 @@ export class TelemetryService {
     extra?: Record<string, unknown>,
     exception?: LogExceptionDetails,
   ): void {
-    if (
-      !this.config.enabled ||
-      !this.config.enableLogs ||
-      this.isConsentDenied()
-    ) {
-      return;
-    }
+    if (!this.logsAllowed()) return;
 
     // Below the floor: never buffered, never shipped.
     if (
@@ -209,6 +218,21 @@ export class TelemetryService {
       return;
     }
 
+    this.bufferLog(level, message, extra, exception);
+  }
+
+  private logsAllowed(): boolean {
+    return (
+      this.config.enabled && this.config.enableLogs && !this.isConsentDenied()
+    );
+  }
+
+  private bufferLog(
+    level: LogEntry['level'],
+    message: string,
+    extra?: Record<string, unknown>,
+    exception?: LogExceptionDetails,
+  ): void {
     const logEntry: LogEntry = {
       level,
       message: scrubString(message),
@@ -218,8 +242,8 @@ export class TelemetryService {
         env: this.config.environment,
         ...scrubLogExtra(extra),
         // Last, so a caller's `extra` cannot shadow it. BODY fields, not Loki
-        // labels, which would multiply streams; `device_id` is stamped at FLUSH,
-        // once it has resolved.
+        // labels, which would multiply streams; `device_id`, `app_version` and
+        // `device_type` are stamped at FLUSH.
         session_id: SESSION_ID,
         // The commit the build came from; a body field, never a label. `-dirty`
         // means uncommitted changes, so the build is not reproducible.
@@ -397,44 +421,61 @@ export class TelemetryService {
     eventName: string,
     properties: Record<string, unknown> = {},
   ): void {
-    // `app_events_total` feeds the dashboards; the breadcrumb is debug, so
-    // `minLogLevel` drops it before Loki in staging/production.
-    if (this.isLevelEnabled('debug')) {
-      this.log('debug', `Event: ${eventName}`, properties);
-    }
-
-    // Build labels for the counter
-    const labels: Record<string, string> = {
+    this.bufferProductRecord(`Event: ${eventName}`, {
+      ...properties,
       event_name: eventName,
-    };
+    });
+    this.incrementCounter(
+      'app_events_total',
+      1,
+      eventLabels(eventName, properties),
+    );
+  }
 
-    // Add method label if present (for auth events like login_attempt, login_success)
-    if (typeof properties.method === 'string') {
-      labels.method = properties.method;
-    }
-    // Bounded by `domain/acquisition.ts`'s allowlists, never a raw store tag.
-    if (typeof properties.acq_source === 'string') {
-      labels.acq_source = properties.acq_source;
-    }
-    if (typeof properties.acq_medium === 'string') {
-      labels.acq_medium = properties.acq_medium;
-    }
-
-    this.incrementCounter('app_events_total', 1, labels);
+  /**
+   * A device in use or a sign-in: what the dashboards count devices, launches
+   * and sign-in success from. `Activity:` keeps it apart from product events.
+   */
+  trackActivity(
+    eventName: ActivityEvent,
+    properties: Record<string, unknown> = {},
+  ): void {
+    this.bufferProductRecord(`Activity: ${eventName}`, {
+      ...properties,
+      event_name: eventName,
+    });
+    this.incrementCounter(
+      'app_events_total',
+      1,
+      eventLabels(eventName, properties),
+    );
   }
 
   trackScreenView(
     screenName: string,
     properties: Record<string, unknown> = {},
   ): void {
-    // `screen_views_total` is the source of truth; the breadcrumb is logged at
-    // debug level so `minLogLevel` drops it before Loki in staging/production.
-    if (this.isLevelEnabled('debug')) {
-      this.log('debug', `Screen: ${screenName}`, properties);
-    }
+    this.bufferProductRecord(`Screen: ${screenName}`, {
+      ...properties,
+      screen_name: screenName,
+    });
     this.incrementCounter('screen_views_total', 1, {
       screen_name: screenName,
     });
+  }
+
+  /**
+   * A product record ships at ANY log floor, consent and `enableLogs` still
+   * applying: production's `warn` floor is for diagnostics, and Loki counts
+   * use from these records, which a counter cannot do, as each process
+   * re-sends its own running total.
+   */
+  private bufferProductRecord(
+    message: string,
+    fields: Record<string, unknown>,
+  ): void {
+    if (!this.logsAllowed()) return;
+    this.bufferLog('info', message, fields);
   }
 
   async flush(): Promise<void> {
@@ -552,10 +593,20 @@ export class TelemetryService {
     // Stamped here rather than per entry: before hydration the accessor answers
     // null, and a literal substitute would pool every launch's earliest logs
     // into one cross-device bucket that the `device_id=` filter cannot separate.
+    // The build and device type ride every record, so each dashboard panel
+    // filters by them; their native reads stay out of the startup window.
     const deviceId = getDeviceId();
+    const build = {
+      app_version: resolveAppVersion(),
+      device_type: resolveDeviceType(),
+    };
     const logs = this.logBuffer.map(entry => ({
       ...entry,
-      extra: { ...entry.extra, ...(deviceId ? { device_id: deviceId } : {}) },
+      extra: {
+        ...entry.extra,
+        ...build,
+        ...(deviceId ? { device_id: deviceId } : {}),
+      },
     }));
     this.logBuffer = [];
     this.logFlushInFlight = true;

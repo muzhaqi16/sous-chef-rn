@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { render, screen, userEvent, act } from '@testing-library/react-native';
+import { makeMutable } from 'react-native-reanimated';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { kitTestIDs } from '#components/testIDs';
@@ -250,7 +251,6 @@ describe('OverlayBackdropProvider', () => {
     // This test exercises both paths active at the same time — the
     // failure mode is that the slot bookkeeping might treat them
     // differently or fail to track both.
-    const { makeMutable } = require('react-native-reanimated');
     const externalSV = makeMutable(0.3);
 
     let staticId: string | null = null;
@@ -335,7 +335,6 @@ describe('OverlayBackdropProvider', () => {
       return null;
     };
 
-    const { makeMutable } = require('react-native-reanimated');
     // A non-zero external SV models a sheet that unmounted mid-open, leaving
     // its animatedIndex-derived opacity frozen above 0.
     const frozenSV = makeMutable(0.5);
@@ -376,6 +375,73 @@ describe('OverlayBackdropProvider', () => {
     );
 
     expect(() => releaseFn?.('nonexistent-id')).not.toThrow();
+  });
+});
+
+describe('overHost', () => {
+  type Backdrop = ReturnType<typeof useOverlayBackdropOptional>;
+  const CaptureBackdrop: React.FC<{ onReady: (b: Backdrop) => void }> = ({
+    onReady,
+  }) => {
+    const backdrop = useOverlayBackdropOptional();
+    useEffect(() => onReady(backdrop), [backdrop, onReady]);
+    return null;
+  };
+
+  const renderBackdrop = (): Backdrop => {
+    let captured: Backdrop | undefined;
+    render(
+      <OverlayBackdropProvider>
+        <CaptureBackdrop
+          onReady={b => {
+            captured = b;
+          }}
+        />
+      </OverlayBackdropProvider>,
+    );
+    if (!captured) throw new Error('backdrop context not captured');
+    return captured;
+  };
+
+  const claimOver = (backdrop: Backdrop, external = true) => {
+    const overHost = makeMutable(false);
+    let id = '';
+    act(() => {
+      id = backdrop.claim({
+        opacity: external ? makeMutable(0.5) : 0.5,
+        overHost,
+      });
+    });
+    return { id, overHost };
+  };
+
+  it('marks a claim made while another is live, and only that one', () => {
+    const backdrop = renderBackdrop();
+
+    const host = claimOver(backdrop);
+    const pushed = claimOver(backdrop);
+
+    expect(host.overHost.get()).toBe(false);
+    expect(pushed.overHost.get()).toBe(true);
+  });
+
+  it('opens over nothing once every earlier claim is released', () => {
+    const backdrop = renderBackdrop();
+
+    const host = claimOver(backdrop);
+    act(() => backdrop.release(host.id));
+
+    expect(claimOver(backdrop).overHost.get()).toBe(false);
+  });
+
+  it('treats a released claim still fading out as no host', () => {
+    const backdrop = renderBackdrop();
+
+    // A provider-owned claim keeps its slot through the fade-out.
+    const tray = claimOver(backdrop, false);
+    act(() => backdrop.release(tray.id));
+
+    expect(claimOver(backdrop).overHost.get()).toBe(false);
   });
 });
 

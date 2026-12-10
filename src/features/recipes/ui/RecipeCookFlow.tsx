@@ -22,9 +22,8 @@ interface RecipeCookFlowProps {
 }
 
 /**
- * Cooking a recipe, wherever it starts: servings and deduction first, then
- * each draw reviewed stack by stack. A recipe's page and a planned meal open
- * the same flow over `useRecipeCookingActions`, so they propose the same draws.
+ * Cooking a planned recipe meal: servings and deduction first, then each draw
+ * reviewed stack by stack, over `useRecipeCookingActions`.
  */
 export const RecipeCookFlow: React.FC<RecipeCookFlowProps> = ({
   visible,

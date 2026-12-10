@@ -158,7 +158,6 @@
     "cookedCount": "Gatuar {{count}}x",
     "cookedSummary_one": "Gatuar një herë, së fundmi më {{date}}",
     "cookedSummary_other": "Gatuar {{count}} herë, së fundmi më {{date}}",
-    "markCooked": "Shëno si të gatuar",
     "nutritionTitle": "Ushqyerja",
     "caloriesPerServingLabel": "Kal / racion",
     "tipsPlaceholder": "Këshilla të kuzhinierit (opsionale)",
@@ -396,8 +395,8 @@
       "inPantry": "Në qilarin tënd",
       "partlyInPantry": "Pjesërisht në qilarin tënd"
     },
-    "cookGuideSuggestions": "Receta me çka ke, duke nisur me ushqimin që skadon më shpejt. Hap një për ta gatuar.",
-    "cookGuideCook": "Hap një dhe, kur ta kesh gatuar, prek {{action}}.",
+    "cookGuideSuggestions": "Receta me çka ke, duke nisur me ushqimin që skadon më shpejt.",
+    "cookGuideCook": "Hap një dhe shtoje te plani i vakteve. Kur ta kesh gatuar, shënoje te {{tab}}.",
     "cookGuideOffline": "Recetat nga qilari kanë nevojë për lidhje. Do të shfaqen këtu sapo të jesh sërish online.",
     "cookedQueued": "U gatua. Qilari yt do të përditësohet kur të sinkronizohet.",
     "cookedQueuedNotDeducted": "U gatua. Do të ruhet kur të sinkronizohet.",

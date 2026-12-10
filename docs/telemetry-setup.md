@@ -76,10 +76,25 @@ In Grafana Cloud:
 
 1. Go to **Dashboards > Import**
 2. Upload each JSON file from `infra/grafana/dashboards/`:
-   - `sous-chef-overview.json` - App health overview
-   - `sous-chef-api.json` - GraphQL API performance
-   - `sous-chef-performance.json` - Render times, memory, startup
-   - `sous-chef-analytics.json` - User engagement and events
+
+   - `sous-chef-overview.json` - **Overview**: devices, sign-in, stability,
+     requests and startup at a glance
+   - `sous-chef-analytics.json` - **Product Analytics**: screens, actions and
+     the growth funnel
+   - `sous-chef-requests.json` - **Requests & Sync**: request errors, slow
+     requests, live updates (WebSocket) and offline sync, as devices saw them
+   - `sous-chef-performance.json` - **Performance**: startup, memory and the
+     telemetry pipeline
+
+   All four are titled `Sous Chef App - …`, tagged `sous-chef-app` (the header
+   links to the others by that tag) and share the environment, platform,
+   version and device-type filters, which every panel applies. Fleet panels
+   read the app's Loki records. The collapsed rows marked "single device" read
+   Mimir, whose counters and histograms are exact only when one device reports
+   per platform and version (a development or measurement run): every device of
+   a version shares one series, and each process re-sends its own running
+   total. The API's own dashboards are in `sous-chef-api`.
+
 3. When prompted, select your Prometheus (Mimir) datasource for `DS_PROMETHEUS`
 4. For dashboards with log panels, also select your Loki datasource for `DS_LOKI`
 
@@ -303,8 +318,10 @@ in release, so the series exists and is permanently empty - which reads as
 `logger.debug`; gate reporting volume with `enabled` / `sampleRate` instead.
 Enforced by `__tests__/telemetry/noDevGatedMetrics.test.ts`.
 
-**Every log carries `device_id` and `session_id`** as BODY fields, not Loki
-stream labels — query them with `| json | device_id="..."`. A label per device or
+**Every log carries `device_id`, `session_id`, `app_version` and
+`device_type`** as BODY fields, not Loki stream labels — query them with
+`| json | device_id="..."`. The dashboards' version and device-type filters
+read the last two, so every panel filters alike. A label per device or
 per run would multiply the stream count. Metrics deliberately carry NEITHER: a
 per-device metric label is unbounded cardinality, the same defect as putting a
 duration in a label. Attribute a metric by correlating it with logs from the same
@@ -426,15 +443,45 @@ carries is either structured metadata or a body field, and putting it inside
 log one. Structured metadata: `level`, `detected_level`, `platform`, `os_type`,
 `severity_text`, `severity_number`, `scope_name`, `scope_version`,
 `exception_type`. Body fields (need `| json`): `message`, `env`, `device_id`,
-`session_id`, `git_sha`, plus whatever the call site passed in `extra`.
+`session_id`, `git_sha`, `app_version`, `device_type`, plus whatever the call
+site passed in `extra`.
 
-**Production and staging never emit `debug`, and production never emits
-`info`** — `minLogLevel` (`src/services/telemetry/index.ts`) drops them before
-the buffer. A panel charting those levels outside development is charting a
-line that is flat by construction. A breadcrumb that must be visible in release
-has to be `warn` or `error`; if it is high-frequency, carry the volume on a
-counter and keep the log for the anomalous branch, as
-`src/apollo/offlineQueue/queueManager.ts` does for queue drains.
+**Production and staging never emit `debug`, and production emits `info` only
+as product records** — `minLogLevel` (`src/services/telemetry/index.ts`) drops
+the rest before the buffer. A panel charting a diagnostic level outside
+development is charting a line that is flat by construction. A diagnostic
+breadcrumb that must be visible in release has to be `warn` or `error`; if it is
+high-frequency, carry the volume on a counter and keep the log for the anomalous
+branch, as `src/apollo/offlineQueue/queueManager.ts` does for queue drains.
+
+**Product records** ship as `info` at every floor (consent and `enableLogs`
+still apply):
+
+- `Activity: <event>` (`Telemetry.trackActivity`, with `event_name`):
+  `app_launched` on each cold start (with `startup_ms`), `app_foregrounded` on
+  each return from the background, and `login_attempt` / `login_success` (with
+  `method`). The dashboards count devices, launches and sign-in success from
+  these.
+- `Event: <name>` (`Telemetry.trackEvent`, with `event_name` and the call's
+  properties): every product event.
+- `Screen: <name>` (`Telemetry.trackScreen`, with `screen_name`): every screen
+  view, one per route change, recorded by the navigator only. What a screen
+  showed once it loaded is the `screen_ready` event (`useScreenTelemetry`),
+  so a view is never counted twice.
+
+They are the source for counting use; a counter cannot do that, because each
+process re-sends its own running total into a series every device of that
+platform and version shares, so its `increase()` is not a count:
+
+```logql
+# Active devices in the range (instant query)
+count(sum by (device_id) (count_over_time({service_name="sous-chef-app"} |= "Activity: " | json | env="production" | device_id != "" [$__range])))
+# Cold starts per interval, by platform
+sum by (platform) (count_over_time({service_name="sous-chef-app"} |= "Activity: app_launched" | json | env="production" [$__interval]))
+```
+
+`ActivityEvent` (`src/services/telemetry/types.ts`) is a closed union, so the
+`Activity:` records the device and sign-in counts read carry nothing else.
 
 ## Troubleshooting
 

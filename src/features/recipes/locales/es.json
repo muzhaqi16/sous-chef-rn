@@ -158,7 +158,6 @@
     "cookedCount": "Cocinada {{count}}x",
     "cookedSummary_one": "Cocinada una vez, la última el {{date}}",
     "cookedSummary_other": "Cocinada {{count}} veces, la última el {{date}}",
-    "markCooked": "Marcar como cocinada",
     "nutritionTitle": "Nutrición",
     "caloriesPerServingLabel": "Cal / ración",
     "tipsPlaceholder": "Consejos del chef (opcional)",
@@ -396,8 +395,8 @@
       "inPantry": "En tu despensa",
       "partlyInPantry": "En parte en tu despensa"
     },
-    "cookGuideSuggestions": "Recetas con lo que tienes, primero con lo que caduca antes. Abre una para cocinarla.",
-    "cookGuideCook": "Abre una y, cuando esté hecha, toca {{action}}.",
+    "cookGuideSuggestions": "Recetas con lo que tienes, primero con lo que caduca antes.",
+    "cookGuideCook": "Abre una y añádela a tu plan de comidas. Cuando esté hecha, márcala en {{tab}}.",
     "cookGuideOffline": "Las recetas de tu despensa necesitan conexión. Aparecerán aquí cuando vuelvas a estar en línea.",
     "cookedQueued": "Cocinada. Tu despensa se actualizará al sincronizar.",
     "cookedQueuedNotDeducted": "Cocinada. Se guardará al sincronizar.",

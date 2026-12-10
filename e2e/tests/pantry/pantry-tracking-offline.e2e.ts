@@ -30,6 +30,7 @@ import {
   homeStock,
   localDate,
   openTrackingHome,
+  seedPlannedMeal,
   seedRecipe,
   seedStack,
   selectHome,
@@ -40,6 +41,7 @@ import {
 } from '../../helpers/trackingHome';
 import { pantryTestIDs } from '../../../src/features/pantry/testIDs';
 import { recipesTestIDs } from '../../../src/features/recipes/testIDs';
+import { mealPlanTestIDs } from '../../../src/features/mealPlan/testIDs';
 import { kitTestIDs } from '../../../src/components/testIDs';
 
 const WAIT = 15000;
@@ -55,7 +57,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
   let used: SeededStack;
   let cookEggs: SeededStack;
   let cookMilk: SeededStack;
-  let recipeId: string;
+  let mealId: string;
   let staleMilk: SeededStack;
   let staleEggs: SeededStack;
 
@@ -84,7 +86,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
       quantity: 64,
       unit: 'fl oz',
     });
-    recipeId = await seedRecipe({
+    const recipeId = await seedRecipe({
       name: generateItemName('Scramble'),
       servings: 2,
       ingredients: [
@@ -92,6 +94,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
         { name: 'Milk', itemId: cookMilk.itemId, quantity: 8, unit: 'fl oz' },
       ],
     });
+    mealId = await seedPlannedMeal(home.homeId, recipeId);
     staleMilk = await seedStack(home.pantryId, {
       name: generateItemName('Milk'),
       quantity: 2,
@@ -227,7 +230,7 @@ describe('Pantry tracking when delivery goes wrong', () => {
     const tokens = await getAuthTokens();
     await launchAppWithFabricWorkaround({
       newInstance: true,
-      url: `souschef://recipes/${recipeId}`,
+      url: 'souschef://meal-plan',
       launchArgs: {
         detoxUserToken: tokens.accessToken,
         detoxRefreshToken: tokens.refreshToken,
@@ -235,10 +238,10 @@ describe('Pantry tracking when delivery goes wrong', () => {
         detoxApiUrl: proxy.url,
       },
     });
-    await waitFor(element(by.id(recipesTestIDs.markCookedButton)))
-      .toBeVisible()
-      .withTimeout(COLD_START);
-    await element(by.id(recipesTestIDs.markCookedButton)).tap();
+    // A recipe is cooked by checking its planned meal.
+    const meal = element(by.id(mealPlanTestIDs.itemCompleteToggle(mealId)));
+    await waitFor(meal).toBeVisible().withTimeout(COLD_START);
+    await meal.tap();
     await waitForModalReady(recipesTestIDs.cookConfirm, WAIT);
     const servings = element(by.id(recipesTestIDs.cookServings));
     await servings.replaceText('4');
