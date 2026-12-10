@@ -378,18 +378,19 @@ describe('what holds a pull back', () => {
     expect(scopes).not.toHaveBeenCalled();
   });
 
-  it('waits as a refusal says', async () => {
-    const scopes = jest.fn(() =>
-      fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
-    );
-    mockClient = clientOver({ scopes });
+  it.each(['RATE_LIMIT_EXCEEDED', 'SERVICE_UNAVAILABLE'])(
+    'waits as a %s refusal says',
+    async code => {
+      const scopes = jest.fn(() => fault(code, { retryAfter: 30 }));
+      mockClient = clientOver({ scopes });
 
-    await run();
-    const asked = scopes.mock.calls.length;
-    await run(() => engine.catchUp());
+      await run();
+      const asked = scopes.mock.calls.length;
+      await run(() => engine.catchUp());
 
-    expect(scopes).toHaveBeenCalledTimes(asked);
-  });
+      expect(scopes).toHaveBeenCalledTimes(asked);
+    },
+  );
 });
 
 describe('a full read for what the feed omits', () => {
@@ -431,15 +432,16 @@ describe('a full read for what the feed omits', () => {
     expect(snapshots).toHaveLength(1);
   });
 
-  it('waits as a refusal says', async () => {
-    await heldAtLatest({
-      scopes: () => fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
-    });
+  it.each(['RATE_LIMIT_EXCEEDED', 'SERVICE_UNAVAILABLE'])(
+    'waits as a %s refusal says',
+    async code => {
+      await heldAtLatest({ scopes: () => fault(code, { retryAfter: 30 }) });
 
-    await run(() => engine.refresh(KIND, LIST));
+      await run(() => engine.refresh(KIND, LIST));
 
-    expect(snapshots).toEqual([]);
-  });
+      expect(snapshots).toEqual([]);
+    },
+  );
 
   it('reads one list at a time, inside the pass', async () => {
     hold('list-a', 'same');

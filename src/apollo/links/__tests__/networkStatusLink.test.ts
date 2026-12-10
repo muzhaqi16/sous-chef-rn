@@ -237,6 +237,29 @@ describe('createNetworkStatusLink', () => {
       expect(recordFailure).not.toHaveBeenCalled();
     });
 
+    it('leaves the breaker alone for a shed: the API answered that it is busy', () => {
+      const shed = new ServerError('HTTP', {
+        response: new Response('', {
+          status: 503,
+          headers: { 'retry-after': '5' },
+        }),
+        bodyText: JSON.stringify({
+          errors: [
+            {
+              message: 'busy',
+              extensions: { code: 'SERVICE_UNAVAILABLE', disposition: 'RETRY' },
+            },
+          ],
+        }),
+      });
+
+      run(forwardEmitting(o => o.error(shed)));
+      run(forwardEmitting(o => o.error(shed)));
+      run(forwardEmitting(o => o.error(shed)));
+
+      expect(recordFailure).not.toHaveBeenCalled();
+    });
+
     it('counts a mutation queued on a gateway fault, not on a server fault', () => {
       const queuedOn = (queuedReason: string) =>
         forwardEmitting(o => {

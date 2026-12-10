@@ -1,6 +1,12 @@
 import type { DocumentNode } from 'graphql';
 import { storage } from '#store/deviceStorage';
-import type { QueuedMutation, QueueError, QueueStats } from './types';
+import type {
+  NarrowedEntry,
+  QueuedMutation,
+  QueueError,
+  QueueStats,
+} from './types';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { QueueCapacityError, QueueStatus } from './types';
 import { logger } from '#utils/environment';
 import {
@@ -333,6 +339,24 @@ export class QueueStore {
   updateMutation(
     mutationId: string,
     updates: Partial<Omit<QueuedMutation, 'id' | 'userId' | 'mutation'>>,
+  ): boolean {
+    return this.patch(mutationId, updates);
+  }
+
+  /** A batch narrowed to its failed elements, under the document it names. */
+  narrow(
+    mutationId: string,
+    { mutation, ...narrowed }: NarrowedEntry,
+  ): boolean {
+    return this.patch(mutationId, {
+      ...narrowed,
+      ...(mutation && { mutation, operationName: operationNameOf(mutation) }),
+    });
+  }
+
+  private patch(
+    mutationId: string,
+    updates: Partial<Omit<QueuedMutation, 'id' | 'userId'>>,
   ): boolean {
     const queue = this.loadQueue();
     const index = queue.findIndex(m => m.id === mutationId);

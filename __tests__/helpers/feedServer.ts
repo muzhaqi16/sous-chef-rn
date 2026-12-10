@@ -1,11 +1,12 @@
 import {
   ApolloClient,
-  type ApolloLink,
+  ApolloLink,
   type OperationVariables,
   type TypedDocumentNode,
 } from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import { GraphQLError } from 'graphql';
+import { Observable, type Subscription } from 'rxjs';
 import { makeCache } from '#apollo/cache';
 import {
   FeedScopesDocument,
@@ -131,6 +132,90 @@ export const snapshots: SyncSnapshotInput[] = [];
 /** Each full-read call, naming every scope it reads. */
 export const snapshotCalls: SyncSnapshotsInput[] = [];
 
+/** Each request the client sent, by operation name, oldest first. */
+export const sent: string[] = [];
+const sentWaiters: Array<{ count: number; resolve: () => void }> = [];
+interface HeldRequest {
+  name: string;
+  /** Resolves once the answer has reached the client. */
+  answer: () => Promise<void>;
+}
+let held: HeldRequest[] | null = null;
+
+/** Forgets what was sent, and stops holding. */
+export function resetSent(): void {
+  sent.length = 0;
+  sentWaiters.length = 0;
+  held = null;
+}
+
+/** From now, each answer waits for `releaseAnswer`, so a test sees what is asked at once. */
+export function holdAnswers(): void {
+  held = [];
+}
+
+/** Answers the oldest held request whose operation name starts with `name`. */
+export function releaseAnswer(name = ''): Promise<void> {
+  const at = held?.findIndex(request => request.name.startsWith(name)) ?? -1;
+  const [request] = at < 0 ? [] : held?.splice(at, 1) ?? [];
+  if (!request) throw new Error(`No held request for ${name}`);
+  return request.answer();
+}
+
+/** Stops holding, and answers every request held. */
+export async function answerHeld(): Promise<void> {
+  const waiting = held ?? [];
+  held = null;
+  await Promise.all(waiting.map(request => request.answer()));
+}
+
+/** Resolves once `count` requests have been sent in all. */
+export const whenSent = (count: number): Promise<void> =>
+  new Promise(resolve => {
+    if (sent.length >= count) resolve();
+    else sentWaiters.push({ count, resolve });
+  });
+
+/**
+ * Resolves once the client has sent all it sends without another answer:
+ * every promise it waits on has run.
+ */
+export const sendingSettles = (): Promise<void> =>
+  new Promise(resolve => setImmediate(resolve));
+
+/** Records each request, and holds its answer while `holdAnswers` is on. */
+const gate = new ApolloLink((operation, forward) => {
+  sent.push(operation.operationName ?? '');
+  for (const waiter of [...sentWaiters]) {
+    if (sent.length < waiter.count) continue;
+    sentWaiters.splice(sentWaiters.indexOf(waiter), 1);
+    waiter.resolve();
+  }
+  const queue = held;
+  if (!queue) return forward(operation);
+  return new Observable(observer => {
+    let answering: Subscription | undefined;
+    queue.push({
+      name: operation.operationName ?? '',
+      answer: () =>
+        new Promise<void>(delivered => {
+          answering = forward(operation).subscribe({
+            next: value => observer.next(value),
+            error: (error: unknown) => {
+              observer.error(error);
+              delivered();
+            },
+            complete: () => {
+              observer.complete();
+              delivered();
+            },
+          });
+        }),
+    });
+    return () => answering?.unsubscribe();
+  });
+});
+
 /** Where a batch stopped: each unfinished scope's next page, and its cursor. */
 type Resume = Map<string, { after: string; cursor: unknown }>;
 
@@ -214,63 +299,66 @@ export function clientOver(server: Partial<Server>): ApolloClient {
     cache: makeCache(),
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    link: new MockLink([
-      mock(FeedScopesDocument, ({ after, kinds }) => {
-        scopeReads.push({ kinds });
-        return (server.scopes ?? (() => listed([])))(after ?? null);
-      }),
-      mock(ListFeedChangesDocument, ({ input }) => {
-        pulls.push(input);
-        return (server.pull ?? (() => pulled([])))(input);
-      }),
-      mock(
-        ListFeedSnapshotDocument,
-        batched(server.snapshot ?? (() => wholeList([]))),
-      ),
-      mock(PantryReplicaChangesDocument, ({ input }) => {
-        pantryPulls.push(input);
-        return (server.pantryPull ?? (() => pulled([])))(input);
-      }),
-      mock(
-        PantryReplicaSnapshotDocument,
-        batched(server.pantrySnapshot ?? (() => wholeList([]))),
-      ),
-      mock(HomeReplicaChangesDocument, ({ input }) => {
-        homePulls.push(input);
-        return (server.homePull ?? (() => pulled([])))(input);
-      }),
-      mock(
-        HomeReplicaSnapshotDocument,
-        batched(server.homeSnapshot ?? (() => wholeList([]))),
-      ),
-      mock(MealPlanFeedChangesDocument, ({ input }) =>
-        (server.planPull ?? (() => pulled([])))(input),
-      ),
-      mock(
-        MealPlanFeedSnapshotDocument,
-        batched(server.planSnapshot ?? (() => wholeList([]))),
-      ),
-      mock(UserFeedChangesDocument, ({ input }) =>
-        (server.accountPull ?? (() => pulled([])))(input),
-      ),
-      mock(
-        UserFeedSnapshotDocument,
-        batched(server.accountSnapshot ?? (() => wholeList([]))),
-      ),
-      mock(RecipeFeedChangesDocument, ({ input }) =>
-        (server.recipePull ?? (() => pulled([])))(input),
-      ),
-      mock(
-        RecipeFeedSnapshotDocument,
-        batched(server.recipeSnapshot ?? (() => wholeList([]))),
-      ),
-      mock(ReferenceFeedChangesDocument, ({ input }) =>
-        (server.referencePull ?? (() => pulled([])))(input),
-      ),
-      mock(
-        ReferenceFeedSnapshotDocument,
-        batched(server.referenceSnapshot ?? (() => wholeList([]))),
-      ),
+    link: ApolloLink.from([
+      gate,
+      new MockLink([
+        mock(FeedScopesDocument, ({ after, kinds }) => {
+          scopeReads.push({ kinds });
+          return (server.scopes ?? (() => listed([])))(after ?? null);
+        }),
+        mock(ListFeedChangesDocument, ({ input }) => {
+          pulls.push(input);
+          return (server.pull ?? (() => pulled([])))(input);
+        }),
+        mock(
+          ListFeedSnapshotDocument,
+          batched(server.snapshot ?? (() => wholeList([]))),
+        ),
+        mock(PantryReplicaChangesDocument, ({ input }) => {
+          pantryPulls.push(input);
+          return (server.pantryPull ?? (() => pulled([])))(input);
+        }),
+        mock(
+          PantryReplicaSnapshotDocument,
+          batched(server.pantrySnapshot ?? (() => wholeList([]))),
+        ),
+        mock(HomeReplicaChangesDocument, ({ input }) => {
+          homePulls.push(input);
+          return (server.homePull ?? (() => pulled([])))(input);
+        }),
+        mock(
+          HomeReplicaSnapshotDocument,
+          batched(server.homeSnapshot ?? (() => wholeList([]))),
+        ),
+        mock(MealPlanFeedChangesDocument, ({ input }) =>
+          (server.planPull ?? (() => pulled([])))(input),
+        ),
+        mock(
+          MealPlanFeedSnapshotDocument,
+          batched(server.planSnapshot ?? (() => wholeList([]))),
+        ),
+        mock(UserFeedChangesDocument, ({ input }) =>
+          (server.accountPull ?? (() => pulled([])))(input),
+        ),
+        mock(
+          UserFeedSnapshotDocument,
+          batched(server.accountSnapshot ?? (() => wholeList([]))),
+        ),
+        mock(RecipeFeedChangesDocument, ({ input }) =>
+          (server.recipePull ?? (() => pulled([])))(input),
+        ),
+        mock(
+          RecipeFeedSnapshotDocument,
+          batched(server.recipeSnapshot ?? (() => wholeList([]))),
+        ),
+        mock(ReferenceFeedChangesDocument, ({ input }) =>
+          (server.referencePull ?? (() => pulled([])))(input),
+        ),
+        mock(
+          ReferenceFeedSnapshotDocument,
+          batched(server.referenceSnapshot ?? (() => wholeList([]))),
+        ),
+      ]),
     ]),
   });
 }

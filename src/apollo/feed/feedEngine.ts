@@ -13,7 +13,7 @@ import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { backoffDelay } from '#utils/backoff';
 import { scheduleIdle } from '#utils/scheduleIdle';
-import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
+import { serverWaitMs, withJitter } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
 import { isApiUnavailable } from '#store/networkAccessors';
@@ -27,6 +27,7 @@ import {
   positionOf,
 } from '#replica/feedPositions';
 import { adapterOfKind, FEED_ADAPTERS, FEED_KINDS } from './feedRegistry';
+import { STOPPED_TO_WAIT } from './readWholeScopes';
 import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
 /**
@@ -34,10 +35,18 @@ import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
  * once on production.
  */
 const MAX_SCOPES_PER_CALL = 25;
+/**
+ * Kinds read at once. Android's OkHttp runs at most 5 requests per host and the
+ * start-up queries need one; the API accepts 4 per device.
+ */
+const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
 const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
+
+/** How a full read ended: `stopped` is a wait, not a failure. */
+type ReadOutcome = 'read' | 'stopped' | 'failed';
 
 const readScopesPage = (
   client: ApolloClient,
@@ -53,7 +62,8 @@ const readScopesPage = (
 /**
  * Keeps held scopes current: reads what the person reaches, pulls what moved,
  * and reads in full what has no position. One pass at a time; what arrives
- * during one joins it, so a burst of signals costs one more pull.
+ * during one joins it, so a burst of signals costs one more pull. Within a pass
+ * the kinds are read four at a time, in `FEED_ADAPTERS`' order.
  */
 export class FeedEngine {
   private enabled = false;
@@ -61,6 +71,8 @@ export class FeedEngine {
   private kinds: SyncScopeKind[] = [];
   private draining = false;
   private scopesOwed = false;
+  /** The reach of the kinds a session's first read left for after the rest. */
+  private laterReachOwed = false;
   /** The owed read of the reach answers a change made on another device. */
   private announceOwed = false;
   /** This session has read the reach once: what it held before is known. */
@@ -75,10 +87,15 @@ export class FeedEngine {
   private readonly fillsOwed = new Map<string, string>();
   private filling = false;
   private cancelFill: (() => void) | undefined;
+  /** Only ever moves later: a shorter wait never lifts a longer one. */
   private notBefore = 0;
-  /** Transient failures in a row, for the backoff. */
+  /** Passes in a row with a transient failure, for the backoff. */
   private failures = 0;
+  /** This pass: a request failed transiently, and one was answered. */
+  private passFailed = false;
+  private passAnswered = false;
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  private wakeAt = Number.POSITIVE_INFINITY;
   private pass: Promise<void> = Promise.resolve();
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
   private session = 0;
@@ -94,10 +111,16 @@ export class FeedEngine {
     return adapter && this.kinds.includes(adapter.kind) ? adapter : undefined;
   }
 
+  /** A kind with scopes no first screen waits on (`fillsLater`). */
+  private readsLater(kind: SyncScopeKind): boolean {
+    return this.adapterFor(kind)?.fillsLater !== undefined;
+  }
+
   stop(): void {
     this.enabled = false;
     this.session += 1;
     this.scopesOwed = false;
+    this.laterReachOwed = false;
     this.announceOwed = false;
     this.reachRead = false;
     this.owed.clear();
@@ -109,6 +132,8 @@ export class FeedEngine {
     this.notBefore = 0;
     this.failures = 0;
     clearTimeout(this.wakeTimer);
+    this.wakeTimer = undefined;
+    this.wakeAt = Number.POSITIVE_INFINITY;
   }
 
   /**
@@ -151,8 +176,8 @@ export class FeedEngine {
   /**
    * Reads a held scope in full, for what the feed does not report. It joins the
    * pass, so it waits as any read does: for the API, a refusal's wait and the
-   * scope's own create. Asked before `start` (which runs after launch), it waits
-   * for the start.
+   * scope's own create. Asked before `start` (which runs with the session), it
+   * waits for the start.
    */
   refresh(kind: string, scopeId: string): void {
     if (!adapterOfKind(kind)) return;
@@ -191,14 +216,18 @@ export class FeedEngine {
     if (!this.enabled || this.draining) return;
     this.draining = true;
     const { session } = this;
+    this.passFailed = false;
+    this.passAnswered = false;
     this.pass = this.runOwed(session)
       .catch((error: unknown) => {
         logger.warn('Feed: a pass stopped', error);
       })
       .finally(() => {
         this.draining = false;
+        this.countFailures(this.passFailed, this.passAnswered);
         if (
           !this.scopesOwed &&
+          !this.laterReachOwed &&
           this.owed.size + this.fullReadsOwed.size === 0
         ) {
           markSinceStart('feed:caught_up');
@@ -207,6 +236,12 @@ export class FeedEngine {
         if (session !== this.session) this.drain();
         this.scheduleFill();
       });
+  }
+
+  /** The backoff grows with each failed pass, and resets once one succeeds. */
+  private countFailures(failed: boolean, answered: boolean): void {
+    if (failed) this.failures += 1;
+    else if (answered) this.failures = 0;
   }
 
   /** Resolves when the pass running now has ended. */
@@ -225,15 +260,36 @@ export class FeedEngine {
     while (
       this.isCurrent(session) &&
       (this.scopesOwed ||
+        this.laterReachOwed ||
         this.owed.size > 0 ||
         this.fullReadsReady().length > 0) &&
       this.mayAsk()
     ) {
-      const reached = !this.scopesOwed || (await this.readReachable(session));
-      if (!reached || !(await this.pullOwed(session, readInFull))) return;
+      const reach = this.reachToRead();
+      if (reach && !(await this.readReachable(session, reach))) return;
+      if (!(await this.pullOwed(session, readInFull))) return;
     }
   }
 
+  /**
+   * The kinds the next read of the reach names, if one is owed. A session's
+   * first leaves the kinds no first screen waits on until the rest are read.
+   */
+  private reachToRead(): SyncScopeKind[] | null {
+    if (this.scopesOwed) {
+      const eager = this.kinds.filter(kind => !this.readsLater(kind));
+      const split =
+        !this.reachRead && eager.length > 0 && eager.length < this.kinds.length;
+      return split ? eager : this.kinds;
+    }
+    const otherWorkOwed =
+      this.owed.size > 0 || this.fullReadsReady().length > 0;
+    return this.laterReachOwed && !otherWorkOwed
+      ? this.kinds.filter(kind => this.readsLater(kind))
+      : null;
+  }
+
+  /** Every request asks first: a wait one was told holds them all. */
   private mayAsk(): boolean {
     if (isApiUnavailable()) return false;
     const wait = this.notBefore - Date.now();
@@ -242,55 +298,84 @@ export class FeedEngine {
     return false;
   }
 
+  /** The earliest wake owed stands: a later one never puts it off. */
   private wakeIn(ms: number): void {
+    const at = Date.now() + ms;
+    if (this.wakeTimer !== undefined && this.wakeAt <= at) return;
     clearTimeout(this.wakeTimer);
-    this.wakeTimer = setTimeout(() => this.drain(), ms);
+    this.wakeAt = at;
+    this.wakeTimer = setTimeout(() => {
+      this.wakeTimer = undefined;
+      this.wakeAt = Number.POSITIVE_INFINITY;
+      this.drain();
+    }, ms);
   }
 
   /**
-   * A rate limit holds every request until its wait ends. Another transient
-   * refusal (`RETRY`, a lost connection, a 5xx) is asked again after a
-   * backoff, or sooner if something else asks: nothing else wakes a pass the
-   * socket did not see fail.
+   * A wait the server names (a rate limit, a shed) holds every request until
+   * it ends; a later, shorter one never lifts it. Another transient refusal
+   * (`RETRY`, a lost connection, a 5xx) is asked again after a backoff, or
+   * sooner if something else asks: nothing else wakes a pass the socket did
+   * not see fail.
    */
   private paceAfter(error: unknown): void {
-    const wait = rateLimitWaitMs(error);
+    const wait = serverWaitMs(error);
     if (wait !== null) {
-      this.notBefore = Date.now() + wait;
-      this.wakeIn(wait);
+      this.notBefore = Math.max(this.notBefore, Date.now() + withJitter(wait));
+      this.wakeIn(this.notBefore - Date.now());
       return;
     }
     const { type, retryable } = classifyError(error);
     if (retryable && (type === 'network' || type === 'server')) {
-      this.wakeIn(backoffDelay(this.failures++, TRANSIENT_BACKOFF));
+      this.passFailed = true;
+      this.wakeIn(backoffDelay(this.failures, TRANSIENT_BACKOFF));
     }
   }
 
   /** False leaves the read owed, and removes nothing. */
-  private async readReachable(session: number): Promise<boolean> {
+  private async readReachable(
+    session: number,
+    kinds: SyncScopeKind[],
+  ): Promise<boolean> {
     const client = requireApolloClient();
     const reached = new Map<string, { kind: string; cursor: string }>();
     let after: string | null = null;
     let hasNextPage = true;
     // Taken up before asking: a change of reach during the read asks again.
-    this.scopesOwed = false;
-    const announces = this.announceOwed;
-    this.announceOwed = false;
+    const restOfReach = !this.scopesOwed;
+    const announces = !restOfReach && this.announceOwed;
+    if (restOfReach) {
+      this.laterReachOwed = false;
+    } else {
+      this.scopesOwed = false;
+      this.announceOwed = false;
+      this.laterReachOwed = kinds.length < this.kinds.length;
+    }
     const owedAgain = () => {
+      if (restOfReach) {
+        this.laterReachOwed = true;
+        return;
+      }
       this.scopesOwed = true;
       if (announces) this.announceOwed = true;
     };
     while (hasNextPage) {
+      if (!this.mayAsk()) {
+        owedAgain();
+        return false;
+      }
       const { data, error }: Awaited<ReturnType<typeof readScopesPage>> =
-        await readScopesPage(client, after, this.kinds);
+        await readScopesPage(client, after, kinds);
       if (!this.isCurrent(session)) return false;
       if (error || !data) {
         owedAgain();
         this.paceAfter(error);
         return false;
       }
-      this.failures = 0;
+      this.passAnswered = true;
       for (const { node } of data.syncScopes.edges) {
+        // A read of part of the reach speaks for the kinds it named only.
+        if (!kinds.includes(node.kind)) continue;
         reached.set(node.id, { kind: node.kind, cursor: node.cursor });
       }
       ({ hasNextPage } = data.syncScopes.pageInfo);
@@ -305,11 +390,11 @@ export class FeedEngine {
     const reports = announces && this.reachRead;
     this.reachRead = true;
     const gained = reports ? this.unheld(reached) : [];
-    const dropped = this.evictMissing(reached);
+    const dropped = this.evictMissing(reached, kinds);
     if (reports && (gained.length > 0 || dropped.length > 0)) {
       for (const listener of this.reachListeners) listener({ gained, dropped });
     }
-    for (const kind of this.kinds) {
+    for (const kind of kinds) {
       // A reached scope's kind is the feed's string.
       const named: string = kind;
       this.adapterFor(kind)?.reached?.(
@@ -338,11 +423,17 @@ export class FeedEngine {
     });
   }
 
-  /** Removes the held scopes the read did not reach, and names them. */
-  private evictMissing(reached: ReadonlyMap<string, unknown>): ReachedScope[] {
+  /** Removes the held scopes of `kinds` the read did not reach, and names them. */
+  private evictMissing(
+    reached: ReadonlyMap<string, unknown>,
+    kinds: readonly SyncScopeKind[],
+  ): ReachedScope[] {
     const gone = [...heldScopes()].flatMap(([id, { kind }]) => {
       const adapter = this.adapterFor(kind);
-      return !reached.has(id) && adapter && !queueStore.holdsCreateFor(id)
+      return !reached.has(id) &&
+        adapter &&
+        kinds.includes(adapter.kind) &&
+        !queueStore.holdsCreateFor(id)
         ? [{ id, kind, adapter }]
         : [];
     });
@@ -359,51 +450,79 @@ export class FeedEngine {
     Telemetry.increment('feed_evicted_total', 1, { kind: adapter.kind });
   }
 
+  /**
+   * Runs each kind's pulls and full reads, `CONCURRENT_KINDS` kinds at a time
+   * in `FEED_ADAPTERS`' order. A kind that fails leaves its scopes owed and the
+   * others go on; false once any did, or a wait stopped them.
+   */
   private async pullOwed(
     session: number,
     readInFull: Set<string>,
   ): Promise<boolean> {
-    for (const adapter of FEED_ADAPTERS) {
-      if (!this.kinds.includes(adapter.kind)) continue;
-      const ready = [...this.owed]
-        .filter(([, kind]) => this.adapterFor(kind) === adapter)
-        .map(([id]) => id)
-        .filter(id => {
-          const waits = queueStore.holdsCreateFor(id);
-          // Queue-drained catches it up once the create is answered.
-          if (waits) this.owed.delete(id);
-          return !waits;
-        })
-        .filter(id => {
-          // With no position, a pull could only ask for the full read.
-          if (!this.fillsFirstTime(adapter, id)) return true;
-          this.owed.delete(id);
-          this.fillsOwed.set(id, adapter.kind);
-          return false;
-        });
-      const unread: string[] = [];
-      for (let at = 0; at < ready.length; at += MAX_SCOPES_PER_CALL) {
-        const batch = ready.slice(at, at + MAX_SCOPES_PER_CALL);
-        const pulled = await this.pullBatch(adapter, batch, unread, session);
-        if (!pulled) return false;
+    const kinds = FEED_ADAPTERS.filter(({ kind }) => this.kinds.includes(kind));
+    let next = 0;
+    const takeKinds = async (): Promise<boolean> => {
+      let complete = true;
+      for (let adapter = kinds[next++]; adapter; adapter = kinds[next++]) {
+        if (!this.isCurrent(session)) return false;
+        if (!(await this.readKind(adapter, session, readInFull))) {
+          complete = false;
+        }
       }
-      for (const id of this.fullReadsReady(adapter)) {
-        if (!unread.includes(id)) unread.push(id);
-      }
-      const toRead = unread
-        .filter(id => {
-          if (!readInFull.has(id)) return true;
-          this.fullReadsOwed.delete(id);
-          return false;
-        })
-        .sort(
-          (a, b) =>
-            Number(adapter.isOnScreen(b)) - Number(adapter.isOnScreen(a)),
-        );
-      for (let at = 0; at < toRead.length; at += MAX_SCOPES_PER_CALL) {
-        const batch = toRead.slice(at, at + MAX_SCOPES_PER_CALL);
-        for (const id of batch) readInFull.add(id);
-        if (!(await this.readWhole(adapter, batch, session))) return false;
+      return complete;
+    };
+    const workers = await Promise.all(
+      Array.from({ length: CONCURRENT_KINDS }, () => takeKinds()),
+    );
+    return workers.every(Boolean) && this.isCurrent(session);
+  }
+
+  /** One kind's owed pulls, then its full reads. False leaves the rest owed. */
+  private async readKind(
+    adapter: FeedAdapter,
+    session: number,
+    readInFull: Set<string>,
+  ): Promise<boolean> {
+    const unread: string[] = [];
+    const ready = [...this.owed]
+      .filter(([, kind]) => this.adapterFor(kind) === adapter)
+      .map(([id]) => id)
+      .filter(id => {
+        const waits = queueStore.holdsCreateFor(id);
+        // Queue-drained catches it up once the create is answered.
+        if (waits) this.owed.delete(id);
+        return !waits;
+      })
+      .filter(id => {
+        // With no position, a pull could only ask for the full read.
+        if (!this.fillsFirstTime(adapter, id)) return true;
+        this.owed.delete(id);
+        this.fillsOwed.set(id, adapter.kind);
+        return false;
+      });
+    for (let at = 0; at < ready.length; at += MAX_SCOPES_PER_CALL) {
+      if (!this.mayAsk()) return false;
+      const batch = ready.slice(at, at + MAX_SCOPES_PER_CALL);
+      const pulled = await this.pullBatch(adapter, batch, unread, session);
+      if (!pulled) return false;
+    }
+    for (const id of this.fullReadsReady(adapter)) {
+      if (!unread.includes(id)) unread.push(id);
+    }
+    const toRead = unread
+      .filter(id => {
+        if (!readInFull.has(id)) return true;
+        this.fullReadsOwed.delete(id);
+        return false;
+      })
+      .sort(
+        (a, b) => Number(adapter.isOnScreen(b)) - Number(adapter.isOnScreen(a)),
+      );
+    for (let at = 0; at < toRead.length; at += MAX_SCOPES_PER_CALL) {
+      const batch = toRead.slice(at, at + MAX_SCOPES_PER_CALL);
+      for (const id of batch) readInFull.add(id);
+      if ((await this.readWhole(adapter, batch, session)) !== 'read') {
+        return false;
       }
     }
     return true;
@@ -436,7 +555,7 @@ export class FeedEngine {
       this.paceAfter(answer.error);
       return false;
     }
-    this.failures = 0;
+    this.passAnswered = true;
     const { data: pages } = answer;
     for (const page of pages) {
       this.settle(adapter, page, unread);
@@ -527,36 +646,39 @@ export class FeedEngine {
     }
     const adapter = this.adapterFor(kind);
     this.filling = true;
-    const read =
-      !adapter ||
-      (await this.readWhole(adapter, batch, session).catch((error: unknown) => {
-        logger.warn('Feed: a fill stopped', error);
-        return false;
-      }));
+    const outcome: ReadOutcome = adapter
+      ? await this.readWhole(adapter, batch, session).catch(
+          (error: unknown): ReadOutcome => {
+            logger.warn('Feed: a fill stopped', error);
+            return 'failed';
+          },
+        )
+      : 'read';
     this.filling = false;
-    if (read && this.isCurrent(session)) {
+    if (outcome === 'read' && this.isCurrent(session)) {
       for (const id of batch) this.fillsOwed.delete(id);
     }
+    // A fill is a pass of its own for the backoff.
+    this.countFailures(outcome === 'failed', outcome === 'read');
     // Their positions are pulled by the next pass a signal starts, never by a
     // fill: a server answering `RESYNC_REQUIRED` to one must not become a loop.
     this.scheduleFill(
-      read ? 0 : backoffDelay(this.failures, TRANSIENT_BACKOFF),
+      outcome === 'read' ? 0 : backoffDelay(this.failures, TRANSIENT_BACKOFF),
     );
   }
 
-  /** False leaves the scopes owed. One the answer leaves out stays owed. */
+  /**
+   * Lands what the read finished. A scope the answer leaves out, or a read
+   * stopped short, leaves the rest owed.
+   */
   private async readWhole(
     adapter: FeedAdapter,
     ids: readonly string[],
     session: number,
-  ): Promise<boolean> {
+  ): Promise<ReadOutcome> {
     const client = requireApolloClient();
-    const answer = await adapter.snapshots(client, ids);
-    if (!this.isCurrent(session) || answer.data === undefined) {
-      if (answer.data === undefined) this.paceAfter(answer.error);
-      return false;
-    }
-    this.failures = 0;
+    const answer = await adapter.snapshots(client, ids, () => this.mayAsk());
+    if (!this.isCurrent(session)) return 'stopped';
     const { kind } = adapter;
     for (const { scopeId, status, cursor, replace } of answer.data) {
       this.fullReadsOwed.delete(scopeId);
@@ -569,8 +691,16 @@ export class FeedEngine {
         this.owed.set(scopeId, kind);
       }
     }
-    Telemetry.increment('feed_snapshot_total', answer.data.length, { kind });
-    return true;
+    if (answer.error === undefined || answer.data.length > 0) {
+      Telemetry.increment('feed_snapshot_total', answer.data.length, { kind });
+    }
+    if (answer.error === undefined) {
+      this.passAnswered = true;
+      return 'read';
+    }
+    if (answer.error === STOPPED_TO_WAIT) return 'stopped';
+    this.paceAfter(answer.error);
+    return 'failed';
   }
 }
 

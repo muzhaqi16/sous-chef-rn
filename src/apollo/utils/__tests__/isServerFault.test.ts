@@ -33,4 +33,20 @@ describe('isGatewayFault', () => {
   it('reads a 500 as one request breaking', () => {
     expect(isGatewayFault(answered(500))).toBe(false);
   });
+
+  const refused = (extensions: Record<string, unknown>) =>
+    new ServerError('HTTP', {
+      response: new Response('', { status: 503 }),
+      bodyText: JSON.stringify({ errors: [{ message: 'x', extensions }] }),
+    });
+
+  it('reads a shed as the API answering, not away', () => {
+    expect(
+      isGatewayFault(refused({ code: 'SERVICE_UNAVAILABLE', retryAfter: 5 })),
+    ).toBe(false);
+  });
+
+  it('reads the API’s 503 naming no wait as the API away', () => {
+    expect(isGatewayFault(refused({ code: 'SERVICE_UNAVAILABLE' }))).toBe(true);
+  });
 });

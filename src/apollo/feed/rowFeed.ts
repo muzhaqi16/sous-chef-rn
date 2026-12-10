@@ -141,6 +141,7 @@ function rowFeedAdapter(
   rows: RowWrites,
   store: RowStore,
 ): FeedAdapter {
+  const { fillsLater } = spec;
   return {
     kind: spec.kind,
 
@@ -169,7 +170,7 @@ function rowFeedAdapter(
       };
     },
 
-    async snapshots(client, ids) {
+    async snapshots(client, ids, mayAsk) {
       const readAt = replicaNow();
       const scopes = ids.map(id => ({ kind: spec.kind, id }));
       const answer = await readWholeScopes<unknown>(async after => {
@@ -180,9 +181,9 @@ function rowFeedAdapter(
         return error || !page
           ? { error: error ?? new Error('No snapshot page') }
           : { data: page };
-      });
-      if (answer.data === undefined) return answer;
+      }, mayAsk);
       return {
+        error: answer.error,
         data: answer.data.map(({ id, status, cursor, rows: entries }) => {
           const landed = feedRowsOf(spec.tables, entries);
           const kept = new Set(
@@ -223,7 +224,7 @@ function rowFeedAdapter(
 
     isOnScreen: id => spec.isOnScreen(id),
 
-    fillsLater: id => spec.fillsLater?.(store, id) ?? false,
+    ...(fillsLater && { fillsLater: id => fillsLater(store, id) }),
 
     holds: id => spec.rowsOf(store, id).some(key => isHeld(store, key)),
 
@@ -248,17 +249,22 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
     }
     return built.feed;
   };
-  const unopened = { error: new Error('The local replica is not open') };
+  const unopened = new Error('The local replica is not open');
   return {
     kind: spec.kind,
     pull: async (client, scopes) =>
-      (await current()?.pull(client, scopes)) ?? unopened,
-    snapshots: async (client, ids) =>
-      (await current()?.snapshots(client, ids)) ?? unopened,
+      (await current()?.pull(client, scopes)) ?? { error: unopened },
+    snapshots: async (client, ids, mayAsk) =>
+      (await current()?.snapshots(client, ids, mayAsk)) ?? {
+        data: [],
+        error: unopened,
+      },
     evict: id => current()?.evict(id),
     holds: id => current()?.holds(id) ?? false,
     isOnScreen: id => spec.isOnScreen(id),
-    fillsLater: id => current()?.fillsLater?.(id) ?? false,
+    ...(spec.fillsLater && {
+      fillsLater: id => current()?.fillsLater?.(id) ?? false,
+    }),
     reached: ids => current()?.reached?.(ids),
     replica: { kind: spec.kind, tables: spec.tables },
   };

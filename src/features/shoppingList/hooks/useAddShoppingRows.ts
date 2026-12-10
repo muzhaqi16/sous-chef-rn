@@ -135,7 +135,11 @@ export function useAddShoppingRows() {
           },
         );
       },
-      { write: addItemToShoppingListWrite, fallback },
+      {
+        write: addItemToShoppingListWrite,
+        fallback,
+        linesReported: onBatch !== undefined,
+      },
     );
 
   /** Adds `lines` to the list in the app's values; resolves to the first refusal, or null. */

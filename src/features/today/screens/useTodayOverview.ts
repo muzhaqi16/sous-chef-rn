@@ -31,6 +31,10 @@ const MEAL_PREVIEW = 3;
  * stands down while Today is hidden and answers from the cache on return; the
  * rest are the device's rows.
  */
+/** A section that answered, with what it holds or with nothing to hold. */
+const isHeld = (section: DataState): boolean =>
+  section !== 'loading' && section !== 'offline' && section !== 'error';
+
 export function useTodayOverview() {
   const { t } = useTranslation();
   const savedIds = useSavedRecipeIds();
@@ -140,6 +144,8 @@ export function useTodayOverview() {
       : null,
     /** `empty` is the first run: no household, or one with nothing in it yet. */
     state,
+    /** The pantry's counts, the lists and today's plan are all held. */
+    dataHeld: isHeld(state) && isHeld(listsState) && isHeld(mealsState),
     /** The first run starts by creating or joining a household. */
     needsHousehold: hasNoHousehold,
     // The counts and the lists are the feed's: it reads them again.

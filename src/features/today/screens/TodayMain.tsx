@@ -38,6 +38,7 @@ import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { todayTestIDs } from '#features/today/testIDs';
 import { useMarkFullyDrawn } from './useMarkFullyDrawn';
+import { useReportTodayReady } from './useReportTodayReady';
 import { SUGGESTION_PREVIEW, useTodayOverview } from './useTodayOverview';
 
 /** The app's first tab: the household's overview and its app-wide controls. */
@@ -57,6 +58,7 @@ export const TodayMain: React.FC = () => {
   const overview = useTodayOverview();
   // A first run is content too: a new account's launch would otherwise never mark.
   useMarkFullyDrawn(overview.state === 'ready' || overview.state === 'empty');
+  useReportTodayReady(overview.dataHeld);
   const setPendingTabAdd = useSetPendingTabAdd();
   const { setSelectedShoppingListId } = useShoppingListState();
   const user = useUser();

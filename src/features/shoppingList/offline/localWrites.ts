@@ -415,7 +415,37 @@ export const addItemToShoppingListWrite = defineRowWrite(
 );
 export const createShoppingListWrite = defineRowWrite(
   CreateShoppingListDocument,
-  { rows: createListMutator, mergeReporter: reconcileShoppingCreateReplay },
+  {
+    rows: createListMutator,
+    prepare: withCurrentUnits,
+    mergeReporter: reconcileShoppingCreateReplay,
+    refusedRows: (mutation, payload) => {
+      const listId: unknown = inputOf(mutation.variables).id;
+      if (typeof listId !== 'string') return null;
+      const narrowed = keepFailedElements('items', (inputs, { kept }) => {
+        const ids = keptIds(kept, 'id');
+        return {
+          listId,
+          rows: rowsAmong(inputs.rows, ids),
+          lines: rowsAmong(inputs.lines, ids),
+          now: inputs.now,
+        };
+      })(mutation, payload);
+      if (!narrowed) return null;
+      // A create resent for a list that exists is refused, so its lines go on
+      // as an add to it.
+      return {
+        mutation: AddItemToShoppingListDocument,
+        variables: {
+          input: {
+            shoppingListId: listId,
+            items: inputOf(narrowed.variables).items,
+          },
+        },
+        pendingWrite: narrowed.pendingWrite,
+      };
+    },
+  },
 );
 export const deleteShoppingListWrite = defineRowWrite(
   DeleteShoppingListDocument,

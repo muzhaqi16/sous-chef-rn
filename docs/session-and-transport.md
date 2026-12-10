@@ -187,7 +187,12 @@ presenting the same token makes one of them a loser, and recovering costs a
 round trip and a superseded rotation in the server's log. A dial in that window
 is refused 4403; the next carries both, the refresh having stored its pair by
 then. The server spends the token only when the access token has actually
-expired, so an ordinary connect still costs nothing.
+expired, so an ordinary connect still costs nothing. A dial holding an access
+token that has already expired (a launch after a long absence) has HTTP rotate
+the pair first, in `url()` before the socket opens, since the API closes a
+socket whose init has not come within 3 s; it then dials on the new token and
+presents no refresh token. The handshake's rotation is left for a token that
+expires mid-dial.
 
 **A request is never sent with an access token that has already expired.**
 `authLink` tells "expires in four minutes" from "expired an hour ago": the

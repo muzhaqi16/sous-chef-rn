@@ -103,6 +103,53 @@ describe('settleMutation', () => {
     expect(settled.status).toBe('applied');
   });
 
+  describe('an applied batch', () => {
+    const batch =
+      (...results: object[]) =>
+      () =>
+        Promise.resolve({
+          data: {
+            addItemsToShoppingList: {
+              __typename: 'AddItemsToShoppingListPayload',
+              results,
+            },
+          },
+        });
+
+    it('tells the first element it refused, in the app’s terms, and stays applied', async () => {
+      const settled = await settleMutation(
+        batch(
+          { index: 0, success: true, failure: null },
+          {
+            index: 1,
+            success: false,
+            failure: {
+              code: 'NOT_FOUND',
+              disposition: 'FAIL',
+              message: SERVER_TEXT,
+            },
+          },
+        ),
+        options,
+      );
+
+      expect(settled.status).toBe('applied');
+      expect(settled.failure).toBeUndefined();
+      expect(settled.refusedElement).toMatchObject({ code: 'NOT_FOUND' });
+      expect(settled.refusedElement?.body).not.toContain(SERVER_TEXT);
+      expect(alertService.alert).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when every element landed', async () => {
+      const settled = await settleMutation(
+        batch({ index: 0, success: true, failure: null }),
+        options,
+      );
+
+      expect(settled.refusedElement).toBeUndefined();
+    });
+  });
+
   it("states what the server refused in the app's terms, on either channel", async () => {
     const member = await settleMutation(
       create({ __typename: 'ConflictError', code: ErrorCode.VersionConflict }),

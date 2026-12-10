@@ -33,9 +33,9 @@ the device's rows immediately and replay through an offline queue.
 
 ```bash
 npm start / npm run ios / npm run android    # dev loop
-npm run codegen      # re-pull schema + regenerate types (after any .graphql change)
+npm run codegen      # schema from @muzhaqi16/api-schema + regenerate types (after any .graphql change)
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
-npm run lint         # ESLint incl. every .graphql vs the pulled schema; --max-warnings 0
+npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
 npm test             # full suite, unfiltered (~830 suites)
 
 # after a change, before pushing
@@ -268,8 +268,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   § What works offline): a local write, or `defineOnlineWrite(Document, { needs })`
   in its feature's `offline/onlineWrites.ts`, which `queueLink` refuses while the
   API is unavailable and never queues (`everyWriteDeclaresItsOfflineClass.test.ts`).
-  The API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`) say what a
-  client may queue: a write may be stricter, never looser.
+  The API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`), in the
+  installed `@muzhaqi16/api-schema`, say what a client may queue: a write may be
+  stricter, never looser (the same test).
 - **A row write's answer states each row it lands whole** (every column of its
   table) or names it by its key; a partly held type is whole at its
   `reach.roots`. A short answer leaves a created row's columns empty once it

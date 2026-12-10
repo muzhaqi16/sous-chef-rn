@@ -98,6 +98,28 @@ export function appliedPayload<TData>(
 }
 
 /**
+ * The payload fields a batch answers its elements' `BatchElementResult`s in:
+ * `itemResults` is a list create's lines (`elementResultFields.test.ts`).
+ */
+export const ELEMENT_RESULT_FIELDS: readonly string[] = [
+  'results',
+  'itemResults',
+];
+
+/** A batch answer's per-element results, in request order; none for any other answer. */
+export function elementResultsOf(payload: unknown): readonly unknown[] {
+  if (!isRecord(payload)) return [];
+  for (const field of ELEMENT_RESULT_FIELDS) {
+    const answered: unknown = payload[field];
+    if (Array.isArray(answered)) {
+      const results: readonly unknown[] = answered;
+      return results;
+    }
+  }
+  return [];
+}
+
+/**
  * The path of the first field a `ValidationError` or batch failure names, from
  * its `issues` in the order the server checked them; null for a whole-input rule.
  */

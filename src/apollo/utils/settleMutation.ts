@@ -11,10 +11,12 @@ import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import {
+  elementResultsOf,
   extractMutationPayload,
   firstIssuePath,
   isErrorTypename,
 } from '#apollo/utils/mutationPayload';
+import { isRecord } from '#utils/isRecord';
 import {
   getVersionConflictMessage,
   isVersionConflictCode,
@@ -56,6 +58,11 @@ export interface Settled<TData> {
   status: SettleStatus;
   data: TData | null | undefined;
   failure?: SettledFailure;
+  /**
+   * An applied batch's first element the server refused, as the person is
+   * told it. The rest of the batch landed; that element's rows go.
+   */
+  refusedElement?: SettledFailure;
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
@@ -355,6 +362,26 @@ function describe(
   };
 }
 
+/** An applied batch's first refused element, described as a refusal member is. */
+function refusedElementOf(
+  data: unknown,
+  options: SettleOptions,
+): SettledFailure | undefined {
+  const [refused] = elementResultsOf(extractMutationPayload(data)).flatMap(
+    result =>
+      isRecord(result) && result.success === false
+        ? [isRecord(result.failure) ? result.failure : {}]
+        : [],
+  );
+  if (!refused) return undefined;
+  const failure = failureFromPayload(refused);
+  Telemetry.increment('mutation_refused_total', 1, {
+    operation: operationNameOf(options.document),
+    code: failure.code ?? 'none',
+  });
+  return describe(failure, undefined, options);
+}
+
 /**
  * Quiet ONLY for a network error or offline rejection while `isApiUnavailable`
  * holds: per-call reports during an outage bury real failures.
@@ -402,7 +429,15 @@ export async function settleMutation<TData>(
 
   const classified = classify(result, thrown, options.removal ?? false);
   if (classified.status !== 'failed') {
-    return { status: classified.status, data: result?.data };
+    const refusedElement =
+      classified.status === 'applied'
+        ? refusedElementOf(result?.data, options)
+        : undefined;
+    return {
+      status: classified.status,
+      data: result?.data,
+      ...(refusedElement && { refusedElement }),
+    };
   }
 
   const failure = fail(classified.failure, classified.error, options);

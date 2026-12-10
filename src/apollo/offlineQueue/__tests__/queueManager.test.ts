@@ -117,6 +117,7 @@ jest.mock('../queueStore', () => ({
     resetProcessingToPending: jest.fn(() => 0),
     expireStalePending: jest.fn(() => []),
     updateMutation: jest.fn(() => true),
+    narrow: jest.fn(() => true),
     removeMutation: jest.fn(() => true),
     incrementRetry: jest.fn(() => true),
     markMutationFailed: jest.fn(() => true),
@@ -1535,7 +1536,7 @@ describe('QueueManager', () => {
     });
   });
 
-  describe('a rate-limit refusal holds every drain for retryAfter', () => {
+  describe('a rate-limit refusal holds every drain for about retryAfter', () => {
     const rateLimited = (retryAfter?: number) => ({
       data: undefined,
       error: new CombinedGraphQLErrors({
@@ -1587,7 +1588,8 @@ describe('QueueManager', () => {
       await jest.advanceTimersByTimeAsync(29_000);
       expect(mockClient.mutate).toHaveBeenCalledTimes(1);
 
-      await jest.advanceTimersByTimeAsync(1_000);
+      // The wait plus its jitter, at most a fifth more.
+      await jest.advanceTimersByTimeAsync(7_000);
       expect(mockClient.mutate).toHaveBeenCalledTimes(2);
     });
 
@@ -1598,7 +1600,7 @@ describe('QueueManager', () => {
       await jest.advanceTimersByTimeAsync(59_000);
       expect(mockClient.mutate).toHaveBeenCalledTimes(1);
 
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(13_000);
       expect(mockClient.mutate).toHaveBeenCalledTimes(2);
     });
 
@@ -2286,7 +2288,7 @@ describe('QueueManager', () => {
         expect(failureHandler).not.toHaveBeenCalled();
         // A resend under its key answers the row as it failed, so only that
         // row goes again, as a write of its own.
-        expect(queueStore.updateMutation).toHaveBeenCalledWith(
+        expect(queueStore.narrow).toHaveBeenCalledWith(
           'batch-transient',
           expect.objectContaining({
             variables: {
@@ -2396,13 +2398,10 @@ describe('QueueManager', () => {
       );
       jest.useFakeTimers();
 
-      // The entry's own update, not its status moves.
       const [, narrowed] =
         jest
-          .mocked(queueStore.updateMutation)
-          .mock.calls.find(
-            ([id, update]) => id === 'check' && !!update.variables,
-          ) ?? [];
+          .mocked(queueStore.narrow)
+          .mock.calls.find(([id]) => id === 'check') ?? [];
       expect(narrowed?.variables?.input).toEqual({
         pantryId: 'pantry-1',
         entries: [entry('eggs', 5)],
@@ -2418,6 +2417,75 @@ describe('QueueManager', () => {
             type: 'conflict',
             code: 'VERSION_CONFLICT',
           }),
+        }),
+      );
+    });
+
+    // A create resent for a list that exists is refused, so the lines it
+    // carried that were refused go on as an add to the list it made.
+    it('keeps a list create’s refused lines as an add to the list it made', async () => {
+      const failureHandler = jest.fn();
+      manager.setFailureHandler(failureHandler);
+      mockClient.mutate.mockResolvedValue({
+        data: {
+          createShoppingList: {
+            __typename: 'CreateShoppingListPayload',
+            converged: false,
+            shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+            itemResults: [
+              { index: 0, success: true, failure: null },
+              {
+                index: 1,
+                success: false,
+                failure: { code: 'NOT_FOUND', disposition: 'FAIL' },
+              },
+            ],
+          },
+        },
+      });
+
+      jest.useRealTimers();
+      await manager['processMutation'](
+        makeMutation({
+          id: 'create',
+          ...queuedMutationFor(CreateShoppingListDocument),
+          variables: {
+            input: {
+              id: 'list-1',
+              name: 'Party',
+              items: [{ id: 'row-1' }, { id: 'row-2' }],
+            },
+          },
+          pendingWrite: {
+            id: 'write-1',
+            inputs: {
+              list: { id: 'list-1', name: 'Party' },
+              owner: null,
+              rows: [{ id: 'row-1' }, { id: 'row-2' }],
+              now: '2026-12-10T10:00:00.000Z',
+            },
+          },
+        }),
+      );
+      jest.useFakeTimers();
+
+      expect(queueStore.narrow).toHaveBeenCalledWith('create', {
+        mutation: AddItemToShoppingListDocument,
+        variables: {
+          input: { shoppingListId: 'list-1', items: [{ id: 'row-2' }] },
+        },
+        pendingWrite: {
+          id: expect.not.stringMatching(/^write-1$/),
+          inputs: {
+            listId: 'list-1',
+            rows: [{ id: 'row-2' }],
+            now: '2026-12-10T10:00:00.000Z',
+          },
+        },
+      });
+      expect(failureHandler).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'NOT_FOUND' }),
         }),
       );
     });

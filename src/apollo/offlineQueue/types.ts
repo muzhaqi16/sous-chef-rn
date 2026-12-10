@@ -200,10 +200,22 @@ export type ReplayReconciler = (
 export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
 
 /**
+ * The failed elements of a batch as a write of their own. `mutation` names
+ * another document where they cannot go on as the first: a list create's lines
+ * become an add to the list it made, as a create resent for it is refused.
+ */
+export type NarrowedEntry = Pick<
+  QueuedMutation,
+  'variables' | 'pendingWrite'
+> & {
+  mutation?: DocumentNode;
+};
+
+/**
  * A batch whose answer refused rows, as the entry those rows become: a write
  * of its own, so a retry never re-sends a row that landed. Null keeps it whole.
  */
 export type RefusedRowsNarrower = (
   mutation: QueuedMutation,
   payload: unknown,
-) => Pick<QueuedMutation, 'variables' | 'pendingWrite'> | null;
+) => NarrowedEntry | null;

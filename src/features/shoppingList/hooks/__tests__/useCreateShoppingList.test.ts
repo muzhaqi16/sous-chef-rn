@@ -262,7 +262,7 @@ describe('a list made with its lines', () => {
     ]);
   });
 
-  it('takes back a line its answer refused, keeping the rest', async () => {
+  it('takes back a line its answer refused, keeping the rest, and says why', async () => {
     const server = new EdgeServer().answersFrom(
       CreateShoppingListDocument,
       variables => {
@@ -281,7 +281,12 @@ describe('a list made with its lines', () => {
             shoppingList: { ...shoppingList, name: 'Weekly', version: 1 },
             itemResults: [
               { index: 0, success: true, item: line('line-1', 'Chips') },
-              { index: 1, success: false, item: null },
+              {
+                index: 1,
+                success: false,
+                item: null,
+                failure: { code: 'NOT_FOUND', disposition: 'FAIL' },
+              },
               { index: 2, success: true, item: line('line-3', 'Dip') },
             ],
           },
@@ -290,7 +295,7 @@ describe('a list made with its lines', () => {
     );
     const result = signedIn(server);
 
-    await makeWith(result, [
+    const outcome = await makeWith(result, [
       { id: 'line-1', name: 'Chips', itemId: 'item-1' },
       { id: 'line-2', name: 'Salsa', itemId: 'item-2' },
       { id: 'line-3', name: 'Dip', itemId: 'item-3' },
@@ -300,6 +305,10 @@ describe('a list made with its lines', () => {
       'Chips',
       'Dip',
     ]);
+    expect(outcome).toMatchObject({
+      status: 'created',
+      refusedLines: t('errors.notFoundGeneric'),
+    });
   });
 
   it('leaves out what a line does not carry rather than defaulting it', async () => {

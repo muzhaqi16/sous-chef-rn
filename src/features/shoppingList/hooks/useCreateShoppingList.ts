@@ -25,7 +25,7 @@ export type CreateShoppingListOutcome =
   | {
       status: 'created';
       shoppingList: { id: string; name: string };
-      /** Why lines past the first 50 were refused; the list stands without them. */
+      /** Why a line it was made with was refused; the list stands without it. */
       refusedLines: string | null;
     }
   | { status: 'failed'; body: string };
@@ -64,7 +64,7 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       return {
         status: 'created',
         shoppingList: created,
-        refusedLines: null,
+        refusedLines: settled.refusedElement?.body ?? null,
       };
     }
     // Queued: the local list stands and the create replays under the same id.
@@ -95,7 +95,10 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       rest,
       fallbackErrorMessage,
     );
-    return { ...made, refusedLines: refused?.body ?? null };
+    return {
+      ...made,
+      refusedLines: made.refusedLines ?? refused?.body ?? null,
+    };
   };
 
   return { createShoppingList, loading: create.sending || adding };

@@ -74,6 +74,8 @@ import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
+import { withJitter } from '#apollo/utils/rateLimit';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { replicaNow } from '#replica/replicaClock';
 import {
@@ -567,17 +569,18 @@ export class QueueManager {
     const failedRowCode = refusedRowCode ?? transientBatchRowCode(payload);
     if (failedRowCode === null) return result.data;
     const narrowed = narrowToRefusedRows(mutation, payload);
-    if (narrowed) queueStore.updateMutation(mutation.id, narrowed);
+    if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {
       throw new BatchRowRefusedError(mutation.operationName, refusedRowCode);
     }
     // Still to send, so its rows show until it lands.
     if (narrowed?.pendingWrite) {
+      const document = narrowed.mutation ?? mutation.mutation;
       pendingWrites.reopen([
         {
           ...narrowed.pendingWrite,
-          operationName: mutation.operationName,
-          document: mutation.mutation,
+          operationName: operationNameOf(document),
+          document,
           variables: narrowed.variables,
         },
       ]);
@@ -1276,11 +1279,11 @@ export class QueueManager {
     this.drainTimer = null;
   }
 
-  /** Replays nothing for `ms`: the API refused a write for a rate limit. */
+  /** Replays nothing for about `ms`: the API asked for a wait before a resend. */
   holdDrain(ms: number): void {
     // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
     const now = Date.now();
-    this.drainNotBefore = Math.max(this.drainNotBefore, now + ms);
+    this.drainNotBefore = Math.max(this.drainNotBefore, now + withJitter(ms));
     this.requestDrain(this.drainNotBefore - now);
   }
 

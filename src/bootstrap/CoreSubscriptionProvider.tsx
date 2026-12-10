@@ -12,71 +12,48 @@ interface CoreSubscriptionProviderProps {
 }
 
 /**
- * Mounts the signed-in person's data and, once the startup window has passed,
- * the change feed's pokes. Must sit inside `ApolloProvider`, alongside
- * `DataProvider`.
+ * Mounts the signed-in person's data and the change feed with the session, so
+ * the first screen's rows are asked for at once. Must sit inside
+ * `ApolloProvider`, alongside `DataProvider`.
  */
 export const CoreSubscriptionProvider: React.FC<
   CoreSubscriptionProviderProps
 > = ({ children }) => {
   const user = useUser();
   const isAuthenticated = useIsSignedIn();
-  // Gate subscriptions behind auth state — server handles token refresh during WS connection
   const [isTokenReady, setIsTokenReady] = useState(false);
-  // Defer WebSocket subscriptions to avoid competing with startup queries on the JS thread
-  const [subscriptionsReady, setSubscriptionsReady] = useState(false);
 
   // Auto-reconnect follows the auth state
   useEffect(() => {
     const initializeWebSocket = () => {
       if (isAuthenticated) {
-        // No blocking refresh: `connectionParams` sends the refresh token too,
-        // and the server rotates an expired access token during the handshake,
-        // so reconnecting is safe even with a stale stored token.
+        // No refresh here: a dial holding an expired token has HTTP rotate it
+        // before the socket opens (`wsLink`'s `url()`).
         enableAutoReconnect();
         setIsTokenReady(true);
       } else {
         disableAutoReconnect();
         // Reset for next login
         setIsTokenReady(false);
-        setSubscriptionsReady(false);
       }
     };
 
     initializeWebSocket();
   }, [isAuthenticated]);
 
-  // Render-time reset: clear subscriptions ready state when token becomes invalid
-  const [prevIsTokenReady, setPrevIsTokenReady] = useState(isTokenReady);
-  if (isTokenReady !== prevIsTokenReady) {
-    setPrevIsTokenReady(isTokenReady);
-    if (!isTokenReady) {
-      setSubscriptionsReady(false);
-    }
-  }
-
-  // Delay the subscription by 3s so startup reads finish without competing with
-  // the WebSocket setup on the JS thread
-  useEffect(() => {
-    if (isTokenReady) {
-      const timer = setTimeout(() => setSubscriptionsReady(true), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [isTokenReady]);
-
+  const signedIn = isAuthenticated && !!user?.id && isTokenReady;
   return (
     <>
-      {/* Only initialize data when user is authenticated AND token is ready. */}
-      {/* Key by userId to force remount when user changes - this ensures hooks
-          like useDefaultHome reset their refs and fetch fresh data for the new user */}
-      {!!isAuthenticated && !!user?.id && !!isTokenReady && (
-        <AuthenticatedDataProvider key={`data-${user.id}`} userId={user.id} />
-      )}
-      {/* Subscriptions deferred by 3s — initial data comes from queries, real-time
-          updates can safely start after the startup window completes */}
-      {!!isAuthenticated && !!user?.id && !!subscriptionsReady && (
-        <AuthenticatedSubscriptions key={`subs-${user.id}`} userId={user.id} />
-      )}
+      {/* Keyed by user, so a new person's hooks start fresh. */}
+      {signedIn ? (
+        <>
+          <AuthenticatedDataProvider key={`data-${user.id}`} userId={user.id} />
+          <AuthenticatedSubscriptions
+            key={`subs-${user.id}`}
+            userId={user.id}
+          />
+        </>
+      ) : null}
       {children}
     </>
   );

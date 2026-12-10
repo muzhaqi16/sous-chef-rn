@@ -1,7 +1,7 @@
 /**
  * A host that adds no start-up steps starts the same core: in node, with every
- * React Native package unloadable, start-up completes, a sign-in opens the
- * signed-in subscriptions and a sign-out closes them.
+ * React Native package unloadable, start-up completes, a sign-in asks for the
+ * person's rows and opens the signed-in subscriptions, and a sign-out closes them.
  */
 import { act, createElement } from 'react';
 import { ApolloLink } from '@apollo/client';
@@ -19,6 +19,8 @@ import { renderInNode } from './renderInNode';
 
 /** Subscriptions the server holds open, by operation name. */
 const open: string[] = [];
+/** Every query the server was asked, by operation name. */
+const asked: string[] = [];
 
 // Answers nothing: a query stays in flight, a subscription stays open until
 // the client lets it go.
@@ -31,6 +33,7 @@ const server = {
           'operation' in definition &&
           definition.operation === OperationTypeNode.SUBSCRIPTION;
         if (isSubscription) open.push(operation.operationName ?? '');
+        else asked.push(operation.operationName ?? '');
         return () => {
           if (!isSubscription) return;
           open.splice(open.indexOf(operation.operationName ?? ''), 1);
@@ -53,7 +56,7 @@ function CoreRoot() {
   return null;
 }
 
-it('starts, opens subscriptions on sign-in and closes them on sign-out', async () => {
+it('starts, asks for the rows and opens subscriptions on sign-in, and closes them on sign-out', async () => {
   const client = deviceClient({ server });
   startCore({ client });
   jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
@@ -86,9 +89,12 @@ it('starts, opens subscriptions on sign-in and closes them on sign-out', async (
       'refresh-token',
     );
   });
-  // Subscriptions open once the start-up window has passed.
+  // The feed asks for the person's scopes as the session starts: no timer ran.
+  expect(asked).toContain('FeedScopes');
+
+  // Subscriptions open with the session.
   await act(async () => {
-    await jest.advanceTimersByTimeAsync(3000);
+    await jest.advanceTimersByTimeAsync(10);
   });
 
   expect(open).toContain('FeedPokes');

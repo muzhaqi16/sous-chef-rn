@@ -16,13 +16,14 @@ import { listFeedOnStore } from './shoppingList/offline/listRowFeed';
  * one module holding both would load in a cycle.
  */
 export const FEATURE_FEED_ADAPTERS: readonly FeedAdapter[] = [
-  // First: the units, categories and chains every other scope's rows name.
-  referenceFeedOnStore,
-  listFeedOnStore,
-  pantryFeedOnStore,
+  // The order a pass reads them in: Today's gate, the default pantry's counts
+  // (found through the home), first; reference data, which it needs none of, last.
   homeFeedOnStore,
+  pantryFeedOnStore,
+  listFeedOnStore,
   mealPlanFeedOnStore,
-  mealTemplateFeedOnStore,
   userFeedOnStore,
+  mealTemplateFeedOnStore,
+  referenceFeedOnStore,
   recipeFeedOnStore,
 ];

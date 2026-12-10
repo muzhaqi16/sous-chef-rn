@@ -43,9 +43,17 @@ export function isRateLimitError(error: unknown): boolean {
 }
 
 export function getRateLimitDetails(error: unknown): RateLimitDetails | null {
+  return refusalNamed(error, RATE_LIMIT_CODES);
+}
+
+/** A refusal coded one of `codes`, with the wait it names, if any. */
+function refusalNamed(
+  error: unknown,
+  codes: readonly string[],
+): RateLimitDetails | null {
   const envelope = refusalEnvelopeOf(error);
   if (envelope) {
-    return RATE_LIMIT_CODES.includes(envelope.code)
+    return codes.includes(envelope.code)
       ? { retryAfter: envelope.retryAfter }
       : null;
   }
@@ -57,9 +65,9 @@ export function getRateLimitDetails(error: unknown): RateLimitDetails | null {
   const graphQLErrors = graphQLErrorsOf(err);
   if (graphQLErrors) {
     rateLimitError = graphQLErrors.find(gqlErr =>
-      RATE_LIMIT_CODES.includes(gqlErr.extensions?.code ?? ''),
+      codes.includes(gqlErr.extensions?.code ?? ''),
     );
-  } else if (RATE_LIMIT_CODES.includes(err.extensions?.code ?? '')) {
+  } else if (codes.includes(err.extensions?.code ?? '')) {
     rateLimitError = err;
   }
 
@@ -77,7 +85,7 @@ export function getRateLimitDetails(error: unknown): RateLimitDetails | null {
 const RATE_LIMIT_FALLBACK_MS = 60_000;
 
 /** How long a rate-limit refusal asks the caller to wait; null for any other error. */
-export function rateLimitWaitMs(error: unknown): number | null {
+function rateLimitWaitMs(error: unknown): number | null {
   const details = getRateLimitDetails(error);
   if (!details) return null;
   const { retryAfter } = details;
@@ -85,6 +93,33 @@ export function rateLimitWaitMs(error: unknown): number | null {
     ? retryAfter * 1000
     : RATE_LIMIT_FALLBACK_MS;
 }
+
+/**
+ * The wait a load shed names: the API answering `SERVICE_UNAVAILABLE` with a
+ * `retryAfter` (body or `Retry-After` header). One naming no wait, such as a
+ * pool timeout, is a fault, not a shed.
+ */
+function shedWaitMs(error: unknown): number | null {
+  const retryAfter = refusalNamed(error, [
+    TopLevelErrorCode.ServiceUnavailable,
+  ])?.retryAfter;
+  return retryAfter && retryAfter > 0 ? retryAfter * 1000 : null;
+}
+
+/** How long the server asks before anything is sent again; null for any other error. */
+export function serverWaitMs(error: unknown): number | null {
+  return rateLimitWaitMs(error) ?? shedWaitMs(error);
+}
+
+/** A 503 the API answered itself, naming a wait: it is there, only busy. */
+export const isShed = (error: unknown): boolean => shedWaitMs(error) !== null;
+
+/**
+ * `ms` and up to a fifth more, so devices told the same wait spread out. The
+ * server's wait is a floor, never cut short.
+ */
+export const withJitter = (ms: number): number =>
+  ms + Math.round(Math.random() * ms * 0.2);
 
 export function getRateLimitMessage(error: unknown): string {
   const retryAfter = getRateLimitDetails(error)?.retryAfter;

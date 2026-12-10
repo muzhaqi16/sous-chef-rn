@@ -1,4 +1,5 @@
 import { ServerError } from '@apollo/client/errors';
+import { isShed } from '#apollo/utils/rateLimit';
 
 const GATEWAY_STATUSES: readonly number[] = [502, 503, 504];
 
@@ -10,6 +11,11 @@ const GATEWAY_STATUSES: readonly number[] = [502, 503, 504];
 export const isServerFault = (error: unknown): boolean =>
   ServerError.is(error) && error.statusCode >= 500;
 
-/** A fault saying the API is not there, where a 500 says one request broke. */
+/**
+ * A fault saying the API is not there, where a 500 says one request broke. A
+ * shed is the API answering that it is busy, so it is none.
+ */
 export const isGatewayFault = (error: unknown): boolean =>
-  ServerError.is(error) && GATEWAY_STATUSES.includes(error.statusCode);
+  ServerError.is(error) &&
+  GATEWAY_STATUSES.includes(error.statusCode) &&
+  !isShed(error);

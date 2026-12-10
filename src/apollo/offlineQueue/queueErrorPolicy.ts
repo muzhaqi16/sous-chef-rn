@@ -12,10 +12,11 @@ import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isVersionConflictCode } from '#apollo/utils/versionConflict';
-import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
+import { serverWaitMs } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
   ALREADY_APPLIED,
+  elementResultsOf,
   isErrorTypename,
   type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
@@ -117,9 +118,7 @@ interface FailedRow {
 }
 
 function failedRowsOf(payload: unknown): FailedRow[] {
-  const results: unknown = isRecord(payload) ? payload.results : undefined;
-  if (!Array.isArray(results)) return [];
-  return (results as unknown[]).flatMap(result => {
+  return elementResultsOf(payload).flatMap(result => {
     if (!isRecord(result) || result.success !== false) return [];
     const failure = isRecord(result.failure) ? result.failure : {};
     return [
@@ -359,9 +358,10 @@ export function classifyError(error: unknown): QueueError {
   }
 
   if (disposition === ErrorDisposition.Retry) {
-    // `retryable: false` skips the in-run loop, as a re-send inside the window
-    // is refused again; QueueManager holds every drain until `retryAfterMs`.
-    const retryAfterMs = rateLimitWaitMs(error);
+    // A rate limit or a shed: `retryable: false` skips the in-run loop, as a
+    // re-send inside the window is refused again; QueueManager holds every
+    // drain until `retryAfterMs`.
+    const retryAfterMs = serverWaitMs(error);
     if (retryAfterMs !== null) {
       return {
         type: 'server',

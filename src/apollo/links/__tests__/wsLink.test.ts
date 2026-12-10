@@ -1020,6 +1020,66 @@ describe('wsLink', () => {
       expect(params.refreshToken).toBe('refresh-token');
     });
 
+    describe('a dial holding an expired access token', () => {
+      /** A JWT whose `exp` is `hours` from now. */
+      const jwtExpiringIn = (hours: number) =>
+        [
+          'e30',
+          Buffer.from(
+            JSON.stringify({
+              exp: Math.floor(Date.now() / 1000) + hours * 3600,
+            }),
+          ).toString('base64url'),
+          'signature',
+        ].join('.');
+      const EXPIRED = jwtExpiringIn(-1);
+
+      beforeEach(() => {
+        disableAutoReconnect();
+        enableAutoReconnect();
+      });
+
+      afterEach(() => {
+        registerTokenRefresh(() => Promise.resolve(null));
+      });
+
+      it('has HTTP rotate the pair, then dials on the new token and presents none', async () => {
+        setStoredTokens(EXPIRED, 'refresh-token');
+        const refreshOverHttp = jest.fn(() => {
+          setStoredTokens('rotated-access', 'rotated-refresh');
+          return Promise.resolve<string | null>('rotated-access');
+        });
+        registerTokenRefresh(refreshOverHttp);
+
+        await dialGate();
+        const params = connectionParams();
+
+        expect(refreshOverHttp).toHaveBeenCalledTimes(1);
+        expect(params.authorization).toBe('Bearer rotated-access');
+        expect(params.refreshToken).toBeUndefined();
+      });
+
+      it('presents the refresh token when HTTP could not rotate', async () => {
+        setStoredTokens(EXPIRED, 'refresh-token');
+        registerTokenRefresh(() => Promise.resolve(null));
+
+        await dialGate();
+
+        expect(connectionParams().refreshToken).toBe('refresh-token');
+      });
+
+      it('dials at once on a token that has not expired', async () => {
+        setStoredTokens(jwtExpiringIn(1), 'refresh-token');
+        const refreshOverHttp = jest.fn(() => Promise.resolve(null));
+        registerTokenRefresh(refreshOverHttp);
+
+        await dialGate();
+
+        expect(refreshOverHttp).not.toHaveBeenCalled();
+        expect(connectionParams().refreshToken).toBe('refresh-token');
+      });
+    });
+
     describe('while the HTTP half is mid-rotation', () => {
       afterEach(() => {
         registerRefreshInFlightCheck(() => false);

@@ -97,7 +97,8 @@ export const ADD_ITEMS_BATCH_LIMIT = 50;
  * Sends lines as batch adds the API accepts, each slice settled on its own and
  * holding only its own rows, so a refusal takes back exactly those. Returns the
  * first failure, for the caller to present, or null when every slice applied or
- * queued.
+ * queued; a line the server refused counts unless `linesReported` (the caller
+ * reads each line's outcome).
  */
 export async function addItemsInSlices<TItem extends { id?: string | null }>(
   cache: ApolloCache,
@@ -116,6 +117,7 @@ export async function addItemsInSlices<TItem extends { id?: string | null }>(
       AddRowsInputs
     >;
     fallback: string;
+    linesReported?: boolean;
   },
 ): Promise<SettledFailure | null> {
   let firstFailure: SettledFailure | null = null;
@@ -136,7 +138,10 @@ export async function addItemsInSlices<TItem extends { id?: string | null }>(
       { fallback: settle.fallback, present: 'none' },
       inputs,
     );
-    firstFailure ??= settled.failure ?? null;
+    firstFailure ??=
+      settled.failure ??
+      (settle.linesReported ? undefined : settled.refusedElement) ??
+      null;
     landed ||= settled.failure === undefined;
   }
   // A tour step waiting for an add continues, whichever way it came.

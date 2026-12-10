@@ -45,6 +45,15 @@ export type FeedAnswer<T> =
   | { data: T; error?: undefined }
   | { data?: undefined; error: unknown };
 
+/**
+ * A full read: the scopes it finished, and why it stopped short when it did.
+ * A scope it does not give stays owed.
+ */
+export interface SnapshotsAnswer {
+  data: readonly FeedSnapshot[];
+  error?: unknown;
+}
+
 /** What one scope kind supplies; a kind with none is ignored. */
 export interface FeedAdapter {
   readonly kind: SyncScopeKind;
@@ -53,13 +62,14 @@ export interface FeedAdapter {
     scopes: readonly FeedScopeCursor[],
   ): Promise<FeedAnswer<readonly FeedPage[]>>;
   /**
-   * Reads scopes in full, as many as a pull names, in one batch of calls. A
-   * scope the answer leaves out stays owed.
+   * Reads scopes in full, as many as a pull names, in one batch of calls,
+   * asking `mayAsk` before each page. A scope the answer leaves out stays owed.
    */
   snapshots(
     client: ApolloClient,
     scopeIds: readonly string[],
-  ): Promise<FeedAnswer<readonly FeedSnapshot[]>>;
+    mayAsk?: () => boolean,
+  ): Promise<SnapshotsAnswer>;
   /** Removes the scope's rows and position from the device. */
   evict(scopeId: string): void;
   /** Whether the device holds any of the scope's rows, its own creates included. */
@@ -68,7 +78,8 @@ export interface FeedAdapter {
   isOnScreen(scopeId: string): boolean;
   /**
    * A scope no first screen waits on: read in full after the pass while the
-   * host is idle, unless a read of it is asked for by name.
+   * host is idle, unless a read of it is asked for by name. A kind that has it
+   * has its reach read after the other kinds' rows at a session's start.
    */
   fillsLater?(scopeId: string): boolean;
   /** The kind's tables and mutators where the local replica holds it. */

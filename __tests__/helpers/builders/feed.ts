@@ -61,9 +61,31 @@ export const answerReach = (
   server.answers(FeedScopesDocument, aFeedScopes(...reach));
 };
 
-/** The variables of each read of what the account reaches, oldest first. */
+/**
+ * A session start's read of the reach of the kinds no first screen waits on
+ * (`fillsLater`), which its pass makes after the rest: part of the read before it.
+ */
+const readsLaterKindsOnly = ({ kinds }: Record<string, unknown>): boolean => {
+  if (!Array.isArray(kinds) || kinds.length === 0) return false;
+  const named: readonly unknown[] = kinds;
+  const later: readonly unknown[] = jest
+    .requireActual<typeof import('#apollo/feed/feedRegistry')>(
+      '#apollo/feed/feedRegistry',
+    )
+    .FEED_ADAPTERS.flatMap(({ kind, fillsLater }) =>
+      fillsLater ? [kind] : [],
+    );
+  return named.every(kind => later.includes(kind));
+};
+
+/**
+ * The variables of each read of what the account reaches, oldest first; a
+ * session start's is one read, though the recipes' reach comes in a second.
+ */
 export const reachReads = (server: EdgeServer): Record<string, unknown>[] =>
-  server.requestsFor(FeedScopesDocument);
+  server
+    .requestsFor(FeedScopesDocument)
+    .filter(read => !readsLaterKindsOnly(read));
 
 /** Each full-read call the server received, oldest first; one can name many scopes. */
 export const snapshotReads = (server: EdgeServer): Received[] =>
@@ -359,7 +381,13 @@ const passEnded = () =>
  * is pulled, a change of reach is announced.
  */
 export const reachRead = (server: EdgeServer, nth = 1): Promise<void> =>
-  server.answered(FeedScopesDocument, nth, passEnded);
+  server.answered(
+    FeedScopesDocument,
+    // A start's second read comes in the pass `passEnded` waits on.
+    nth +
+      server.requestsFor(FeedScopesDocument).filter(readsLaterKindsOnly).length,
+    passEnded,
+  );
 
 /** One scope's page of changes, as a `*FeedChanges` answer lists it. */
 export const aFeedPage = (

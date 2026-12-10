@@ -435,10 +435,12 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
     version. That window is an open gap;
   - (d) a `localFirst` write sent online gets no result: a network error or a 5xx. A 502, 503 or 504
     also counts towards the breaker, as the API is not there; a 500 says one request broke;
-  - (e) a `localFirst` write sent online is refused for a rate limit (`queuedReason: 'rate-limited'`):
-    it holds every drain for the refusal's `retryAfter` (`queueManager.holdDrain`), and until that
-    wait ends a replayable write is queued without being sent (`isDrainHeld`). No dialog shows; the
-    write's rows stay.
+  - (e) a `localFirst` write sent online is refused with a wait: a rate limit, or a shed (the API's
+    `SERVICE_UNAVAILABLE` naming a `retryAfter`) (`queuedReason: 'asked-to-wait'`). It holds every
+    drain for that wait plus up to a fifth more, so devices told the same second spread out
+    (`queueManager.holdDrain`), and until it ends a replayable write is queued without being sent
+    (`isDrainHeld`). A shed is the API answering, so it never counts towards the breaker. No dialog
+    shows; the write's rows stay.
 
   Offline, a mutation NOT on the allowlist fails fast with `OfflineRejectedError`, an honest immediate
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
@@ -515,7 +517,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   an auth error forces ONE token refresh and then retries through the same bounded counter. A failed
   refresh PARKS the entry (`AUTH_ERROR`) until a new session token revives it (`onSessionToken`); a
   parked entry the 24 h terminal cleanup ages out goes through the failure handler. A rate
-  limit, on a replay or a first send, holds every drain until its `retryAfterMs` (`drainNotBefore`). Triggers: `useOnlineQueueSync`
+  limit or a shed, on a replay or a first send, holds every drain until its `retryAfterMs` plus
+  up to a fifth more (`drainNotBefore`). Triggers: `useOnlineQueueSync`
   (offline→online), `useAppStateLifecycle` (every return to `active`), `onUserChange`,
   `onSessionToken`, the resync's `whenIdle`, `drainAfterPass` (a write queued while a pass runs) and
   the drain-on-recovery above. At drain start, an entry a killed process left PROCESSING goes back to
@@ -543,8 +546,12 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   that landed are confirmed first. A resend under the key answers what the first send did, so a
   failed row can never land under it: the operation's narrower (`FEATURE_REFUSED_ROWS`) makes the
   failed rows a write of their own under a new key, and a row that landed is never counted again.
+  A list create's lines go on as an add to the list it made (`NarrowedEntry.mutation`), since a
+  create resent for a list that exists is refused. The results are `results`, or a list create's
+  `itemResults` (`elementResultsOf`, `elementResultFields.test.ts`).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
-  other refused row sends it to the changes not saved (`BatchRowRefusedError`).
+  other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
+  first refused row is `Settled.refusedElement`, which the sending hook tells the person.
 - **A replay refused because its row is gone can settle silently.** An operation listed in
   `GONE_REPLAYS` (`replayRegistry.ts`: notification mark-read and delete, meal-plan item delete) treats a replayed
   `NotFoundError` as settled: its reconciler removes the row locally and the entry dequeues with no
@@ -567,7 +574,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
 
 - **A local-first write is saved before it is sent.** Online, `queueLink` stores the entry as
   `PROCESSING` (`queueStore.journal`), forwards it, and removes it on any answer. With no answer, from a
-  network failure or a 5xx, or refused for a rate limit, `handBack` turns it `PENDING` and the drain
+  network failure or a 5xx, or refused with a wait (a rate limit or a shed), `handBack` turns it `PENDING` and the drain
   carries it. The drain's reset
   leaves an entry this run is still sending, by an in-memory set, and writes on its row wait behind it.
   Killed mid-send, the entry is still `PROCESSING` at the next launch: `restore` shows it on its rows, and the
@@ -834,8 +841,9 @@ Who reads what:
 
 `everyWriteDeclaresItsOfflineClass.test.ts` fails on a mutation declared neither way, or both. The
 API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`) say what a client may queue: a client
-may be stricter, never looser, and the gate checks against them once codegen reads
-`@muzhaqi16/api-schema`. Reads are not declared: a held scope is read from its rows, and an online
+may be stricter, never looser. The gate reads them from the installed `@muzhaqi16/api-schema`'s
+`offline-classes.json`, the version codegen takes the schema from, and fails on a local write the
+API keeps `ONLINE_ONLY` or a mutation it does not class. Reads are not declared: a held scope is read from its rows, and an online
 read made offline is `useDataState`'s `offline`.
 
 Worth knowing beyond the pattern:

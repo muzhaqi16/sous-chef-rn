@@ -619,6 +619,39 @@ Apollo's defaults. The document caches (`print`, `canonicalStringify`,
 `documentTransform.cache` and the rest) held 6 to 44 entries and keep their
 reduced sizes.
 
+### Time to Today, before the first-screen sync (2026-12-10)
+
+`today_ready_ms` (`docs/telemetry-setup.md`) with the 3 s start-up timer still in
+and the feed reading one kind at a time. A Release build of `7d5f2ec2a` plus the
+uncommitted first-screen-sync groups 2–3, with `MEASURE_LIST_TIMINGS=true`, on
+the iPhone 18 Pro simulator (iOS 27.0) against the local API, signed in as the
+local dev test account (7 lists, 1 pantry, 4 plans, 95 recipe scopes). Times run
+from the clock's start (`startTodayClock`) and are the `[measure]` lines in the
+simulator's log (`log stream --level info`); request counts are its
+`graphql_requests_total` lines, checked against the native network capture. **A simulator figure:** compare it only with the same
+simulator, build over build.
+
+| Run                | `today_ready_ms` | Requests before ready | Feed's first request |
+| ------------------ | ---------------- | --------------------- | -------------------- |
+| Sign-in 1          | 4,719            | 46                    | +3,033 ms            |
+| Sign-in 2          | 4,697            | 46                    | +3,037 ms            |
+| Sign-in 3          | 4,593            | 46                    | +3,041 ms            |
+| **Sign-in median** | **4,697**        |                       |                      |
+| Launch 1           | 561              | 2                     | +3,488 ms            |
+| Launch 2           | 513              | 2                     | +3,447 ms            |
+| Launch 3           | 506              | 2                     | +3,441 ms            |
+| **Launch median**  | **513**          |                       |                      |
+
+Every sign-in follows a sign-out, which leaves the device holding no rows. Of
+a sign-in's 4.7 s, 3.0 s is the timer: the feed's first request leaves 3 s after
+the sign-in answer. The remaining 1.7 s is one kind after another: REFERENCE's
+20 snapshot pages (~30 ms each) land at +3.7 s before anything Today shows,
+then lists (+4.1 s), the pantry (+4.5 s), homes (+4.6 s) and plans (+4.7 s),
+which is when Today is ready. The pass ends at 72 requests. A launch draws
+Today from the rows it holds in ~0.5 s and asks the server nothing for it. The
+first sign-in on a fresh install stopped at the remember-me prompt, so it was
+not timed. Its pass read the same 20 REFERENCE pages.
+
 ## References
 
 - [React Performance Profiling](https://react.dev/reference/react/Profiler)

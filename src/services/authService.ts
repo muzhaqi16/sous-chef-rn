@@ -77,6 +77,7 @@ import {
 import { t } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { startTodayClock } from '#services/telemetry/todayReady';
 import {
   type PostSignInGate,
   type StoredSignInRenewal,
@@ -283,6 +284,7 @@ async function handleLogin(
     return true;
   }
 
+  startTodayClock('sign_in');
   enterAppStage('main_app');
   return true;
 }

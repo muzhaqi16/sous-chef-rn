@@ -164,7 +164,7 @@ More detail: [`android-build-setup.md`](android-build-setup.md),
 
 ## GraphQL codegen
 
-Run after **any** `.graphql` change and whenever the backend schema moves:
+Run after **any** `.graphql` change and after moving `@muzhaqi16/api-schema` to another version:
 
 ```bash
 npm run codegen
@@ -172,9 +172,22 @@ npm run codegen
 
 Two steps run in order:
 
-1. `codegen:schema` — pulls the schema into `src/graphql/generated/schema.graphql`
+1. `codegen:schema` — writes the installed `@muzhaqi16/api-schema`'s schema to
+   `src/graphql/generated/schema.graphql`; that version's `offline-classes.json` is
+   what `everyWriteDeclaresItsOfflineClass.test.ts` holds the writes to. With
+   `API_URL` set it introspects that server instead, for an API change not yet
+   published.
 2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
    `beforeAllFileWrite` hook)
+
+The version is pinned exactly; every version is a prerelease, so a range
+matches none. Production's builds publish under the `schema` dist-tag
+(`<apiVersion>-s<hash>`), dev's under `dev`
+(`<apiVersion>-dev.<commit>-s<hash>`), so align with the API's dev through:
+
+```bash
+npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
+```
 
 Generated files are **committed**. The pre-push hook re-runs codegen and fails
 if your committed copies are stale.
@@ -183,7 +196,7 @@ if your committed copies are stale.
 npm run codegen:watch          # regenerate on change while developing
 ```
 
-`npm run lint` validates every `.graphql` operation against the pulled schema
+`npm run lint` validates every `.graphql` operation against the schema
 (`fields-on-correct-type` and `no-deprecated` are both errors), which surfaces
 API drift one file at a time instead of as a surprise codegen batch failure. It
 reads the checked-in schema, so run `codegen` first if yours is stale.

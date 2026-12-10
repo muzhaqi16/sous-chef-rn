@@ -109,6 +109,14 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
       itemResults {
         index
         success
+        outcome
+        failure {
+          code
+          disposition
+          message
+          errorId
+        }
+        packageSizeCleared
         item {
           id
           ...ShoppingListItemReaders

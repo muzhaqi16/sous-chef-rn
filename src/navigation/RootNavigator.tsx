@@ -65,6 +65,7 @@ import { NativePerformanceService } from '#services/performance/NativePerformanc
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { motion } from '#theme/motion';
 import { rootLinking } from './linking';
+import { startTodayClock } from '#services/telemetry/todayReady';
 import { stackScreenOptions } from './stackScreenOptions';
 
 function RootLayout({ children }: { children: React.ReactNode }) {
@@ -281,6 +282,7 @@ export function Navigation() {
       if (INTERACTIVE_GATES.has(target)) {
         NativePerformanceService.noteInteractiveGate();
       }
+      if (target === 'main_app') startTodayClock('launch');
 
       setNavigationState(target);
     }

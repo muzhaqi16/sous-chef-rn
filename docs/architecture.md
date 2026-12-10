@@ -600,7 +600,7 @@ store is emptied by `LOGOUT`.
 ### Codegen, not hand-written types
 
 `.graphql` operation files sit next to the component or hook that uses them.
-`npm run codegen` pulls the schema, then emits a `TypedDocumentNode` and
+`npm run codegen` takes the installed API schema package's schema, then emits a `TypedDocumentNode` and
 TypeScript types into a sibling `*.generated.ts`:
 
 ```
@@ -611,11 +611,11 @@ useProductOrigin.generated.ts    # generated
 
 Codegen output is gitignored and rebuilt — by CI, and by the `npm run codegen`
 that setup already asks for. One artifact is tracked because nothing else
-carries what it holds: `schema.graphql`, where a live server change lands in the
-branch. A pre-push hook fails if it is stale, and its pathspec names exactly
+carries what it holds: `schema.graphql`, where an API schema version's change lands
+in the branch. A pre-push hook fails if it is stale, and its pathspec names exactly
 that file — a gitignored path there would check nothing.
 
-`npm run lint` validates every `.graphql` file against the pulled schema through
+`npm run lint` validates every `.graphql` file against the checked-in schema through
 `@graphql-eslint`'s `flat/operations-recommended`, so a renamed or newly
 deprecated server field, an undefined variable, a missing required argument or an
 unspreadable fragment surfaces at lint time rather than as a surprise codegen

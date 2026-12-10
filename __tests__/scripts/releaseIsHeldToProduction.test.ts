@@ -125,7 +125,9 @@ describe('the tool', () => {
   const pinned = devDependencies['@muzhaqi16/api-schema'];
 
   it('is pinned to one published build', () => {
-    expect(pinned).toMatch(/^\d+\.\d+\.\d+-s[0-9a-f]{16}$/);
+    expect(pinned).toMatch(
+      /^\d+\.\d+\.\d+(-dev\.[0-9a-f]{12})?-s[0-9a-f]{16}$/,
+    );
   });
 
   it('is never the build whose CLI finds no package', () => {

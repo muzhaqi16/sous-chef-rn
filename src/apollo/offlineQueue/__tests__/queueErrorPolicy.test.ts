@@ -510,6 +510,39 @@ describe('classifyError — real Apollo error shapes', () => {
     expect(queueError.retryAfterMs).toBe(45_000);
   });
 
+  it.each([
+    [
+      'refused before execution',
+      refusedBeforeExecution(
+        503,
+        { code: 'SERVICE_UNAVAILABLE', disposition: 'RETRY' },
+        { 'retry-after': '5' },
+      ),
+    ],
+    [
+      'answered',
+      new CombinedGraphQLErrors({
+        errors: [
+          {
+            message: 'busy',
+            extensions: {
+              code: 'SERVICE_UNAVAILABLE',
+              disposition: 'RETRY',
+              retryAfter: 5,
+            },
+          },
+        ],
+      }),
+    ],
+  ])('holds a shed write (%s) for the wait it names', (_form, shed) => {
+    expect(classifyError(shed)).toMatchObject({
+      type: 'server',
+      code: 'SERVICE_UNAVAILABLE',
+      retryable: false,
+      retryAfterMs: 5_000,
+    });
+  });
+
   it('defers a write the server timed out on', () => {
     const queueError = classifyError(
       refusedBeforeExecution(503, {

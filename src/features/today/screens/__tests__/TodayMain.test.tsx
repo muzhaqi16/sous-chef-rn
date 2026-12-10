@@ -50,6 +50,8 @@ import { todayTestIDs } from '#features/today/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
 import { TodayMain } from '../TodayMain';
+import { Telemetry } from '#services/telemetry';
+import { startTodayClock } from '#services/telemetry/todayReady';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The shared stand-in runs a focus effect during render, which loops a hook
@@ -401,6 +403,37 @@ describe('header', () => {
     });
 
     expect(profilePhoto()).toBeUndefined();
+  });
+});
+
+describe('the time to Today', () => {
+  const timed = () =>
+    jest
+      .mocked(Telemetry.histogram)
+      .mock.calls.filter(([name]) => name === 'today_ready_ms');
+
+  it('is reported once a launch shows the counts, the lists and today’s plan', async () => {
+    startTodayClock('launch');
+    await openToday();
+    await everything();
+    await openToday();
+
+    expect(timed()).toEqual([
+      ['today_ready_ms', expect.any(Number), { trigger: 'launch' }],
+    ]);
+  });
+
+  it('is counted as interrupted, never timed, when the API goes away first', async () => {
+    useStore.setState({ apiReachable: false });
+    startTodayClock('sign_in');
+    await openToday({ plans: 'unread' });
+
+    expect(timed()).toEqual([]);
+    expect(Telemetry.increment).toHaveBeenCalledWith(
+      'today_ready_interrupted_total',
+      1,
+      { trigger: 'sign_in' },
+    );
   });
 });
 
