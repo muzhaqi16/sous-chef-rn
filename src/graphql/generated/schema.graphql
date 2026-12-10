@@ -470,10 +470,6 @@ input AdjustPantryItemQuantityInput {
   The stack recounted; the caller must be allowed to edit items in its pantry
   """
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack as it stands with converged true
-  """
-  idempotencyKey: ID
   """The actual quantity from physical count"""
   newQuantity: FlexibleQuantity!
   """
@@ -1483,10 +1479,6 @@ input ChangePantryItemItemInput {
   """The stack; the caller must be allowed to edit items in its pantry"""
   id: ID!
   """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack as it stands with converged true
-  """
-  idempotencyKey: ID
-  """
   The catalog item the stack is; an item merged into another names that one
   """
   itemId: ID!
@@ -1527,10 +1519,6 @@ union ChangePantryItemItemResult = ChangePantryItemItemPayload | ConflictError |
 input ChangePantryItemUnitInput {
   """The stack; the caller must be allowed to edit items in its pantry"""
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack as it stands with converged true
-  """
-  idempotencyKey: ID
   """
   The size of one new unit, required when a unit of measure becomes a count (grams into jars)
   """
@@ -1922,10 +1910,6 @@ input ConvertExpiredToWasteInput {
   """The stack; the caller must be allowed to remove items from its pantry"""
   id: ID!
   """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack as it stands
-  """
-  idempotencyKey: ID
-  """
   The viewer's calendar date. A batch is expired when its expiry date is
   before it.
   """
@@ -2040,10 +2024,6 @@ input CorrectPantryItemPackageSizeInput {
   batchId: ID!
   """What the batch's package truly holds"""
   correction: PackageSizeCorrectionInput!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack and batch as they stand with converged true
-  """
-  idempotencyKey: ID
   """Why the correction is needed; recorded on the stack's history"""
   reason: String!
   """The stack's version"""
@@ -2785,10 +2765,6 @@ input CreatePantryItemUsageInput {
   The cooking log this use belongs to, linked on the ledger row and listed in that log's pantryItemsUsed. Refused (ValidationError on cookingLogId) unless the log is the caller's own.
   """
   cookingLogId: ID
-  """
-  A client-minted CUID2 for this write: a replay with the same key writes nothing and answers the use it recorded, so the use is recorded at most once
-  """
-  idempotencyKey: ID
   """
   Whether the waste was composted; false when omitted. Read only when purpose is WASTE.
   """
@@ -9312,10 +9288,6 @@ input MoveShoppingItemToPantryInput {
   """ID of the shopping list item to move"""
   id: ID!
   """
-  A CUID2 minted per move for an offline queue: a resend under a spent key never stocks the pantry a second time
-  """
-  idempotencyKey: ID
-  """
   How this stack is measured, as createPantryItem and restockPantryItem take
   it: one case holds 10 cans. It defines a stack this move creates, and it is
   applied to a held stack this move joins and persisted with the stock.
@@ -10357,8 +10329,8 @@ type Mutation {
   ): UpdateDietaryProfileResult!
   """
   Turn the caller's own dietary sharing with a home on or off; any member, guests included. No ACTIVE
-  membership is a ForbiddenError. An unchanged value or a spent idempotencyKey writes nothing and answers
-  the membership as it stands; a change reaches the home's change feed with the home's dietaryNeeds.
+  membership is a ForbiddenError. An unchanged value, or a resend under a spent Idempotency-Key, writes nothing
+  and answers the membership as it stands; a change reaches the home's change feed with the home's dietaryNeeds.
   """
   updateDietarySharing(
     """The home and whether to share with it"""
@@ -10534,7 +10506,7 @@ type Mutation {
   never suppressed.
   Dismissals are per-user, so on shared lists/homes only your own
   suggestions are affected. Setting the state the item already has, or a
-  resend under a spent idempotencyKey, writes nothing and answers as the
+  resend under a spent Idempotency-Key, writes nothing and answers as the
   first send did.
   """
   updateSuggestionDismissal(
@@ -11368,10 +11340,6 @@ input OpenPantryItemBatchInput {
   The batch to open; it must be ACTIVE and not yet open. The caller must be allowed to edit items in its pantry.
   """
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the batch's stack as it stands
-  """
-  idempotencyKey: ID
   """
   The viewer's calendar date. The opened batch gets this date plus the item's opened
   shelf life when that is sooner; without it the expiry is left as it is.
@@ -15836,11 +15804,6 @@ input RecordPantryStockCheckInput {
   """1 to 50 answers, each about a different stack"""
   entries: [PantryStockCheckEntryInput!]!
   """
-  A client-minted CUID2 for this check: a replay with the same key writes
-  nothing and answers with converged true, so the check is recorded at most once
-  """
-  idempotencyKey: ID
-  """
   The pantry the stacks belong to; the caller must be able to edit its items
   """
   pantryId: ID!
@@ -16485,10 +16448,6 @@ input RestockPantryItemInput {
   The stack to restock; the caller must be allowed to edit items in its pantry
   """
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the ledger row the first send recorded
-  """
-  idempotencyKey: ID
   """
   Sets or corrects the stack's portion definition and density; the restocked amount is measured with the result
   """
@@ -18610,7 +18569,7 @@ type SyncApplied {
   entityId: ID!
   """The row's GraphQL type"""
   entityType: String!
-  """The X-Operation-Id the write sent"""
+  """The Idempotency-Key the write sent"""
   operationId: ID!
   """The version the write left the row at; null for a type with none"""
   version: Int
@@ -18682,7 +18641,7 @@ type SyncPoke {
   """
   originDeviceId: ID
   """
-  The X-Operation-Id behind the whole range, under the same rule as
+  The Idempotency-Key behind the whole range, under the same rule as
   originDeviceId. Skip a pull only for your own operation.
   """
   originOperationId: ID
@@ -18990,10 +18949,6 @@ scalar TimeZone @specifiedBy(url: "https://www.iana.org/time-zones")
 input ToggleReviewHelpfulInput {
   """The review to vote on; one the caller wrote is refused"""
   id: ID!
-  """
-  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing and answers the vote as it stands with converged true, so it never undoes a later write
-  """
-  idempotencyKey: ID
   """
   True casts the caller's helpful vote, false withdraws it; sending the vote as it stands changes nothing
   """
@@ -19569,10 +19524,6 @@ input UpdateBrandListInput {
   enabled: Boolean
   """The list to change"""
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the row as it stands with converged true, whatever version it names
-  """
-  idempotencyKey: ID
   """The list's name, 1 to 100 characters; null is refused"""
   name: String
   """
@@ -19791,10 +19742,6 @@ union UpdateDietaryProfileResult = ConflictError | ForbiddenError | NotFoundErro
 input UpdateDietarySharingInput {
   """A home the caller is an ACTIVE member of"""
   homeId: ID!
-  """
-  A CUID2 minted per toggle for an offline queue: a resend under a spent key writes nothing, so it never undoes a later toggle
-  """
-  idempotencyKey: ID
   """Whether the caller's dietary restrictions are shown to this home"""
   shared: Boolean!
 }
@@ -20413,10 +20360,6 @@ input UpdatePantryItemInput {
   """
   id: ID!
   """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the stack as it stands with converged true, whatever version it names
-  """
-  idempotencyKey: ID
-  """
   The name shown for the stack; null is refused. The localized name sent back as it was shown leaves it unchanged.
   """
   itemName: String
@@ -20695,10 +20638,6 @@ input UpdateRecipeReviewInput {
   comment: String
   """The review to update"""
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the review as it stands with converged true, whatever version it names
-  """
-  idempotencyKey: ID
   """The rating to set, a whole number from 1 to 5; null is refused"""
   rating: Int
   """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
@@ -20814,10 +20753,6 @@ input UpdateShoppingListItemInput {
   category: String
   """The line to update"""
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the line as it stands with converged true, whatever version it names, so it never undoes a later edit
-  """
-  idempotencyKey: ID
   """
   The line's own name; null clears it. A localized name sent back as it was shown leaves the name as it is.
   """
@@ -20984,10 +20919,6 @@ Whether a catalog item is hidden from a user's suggestions on one surface.
 input UpdateSuggestionDismissalInput {
   """True stops suggesting it; false lets it be suggested again."""
   dismissed: Boolean!
-  """
-  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing, so it never undoes a later write
-  """
-  idempotencyKey: ID
   """The catalog item."""
   itemId: ID!
   """Which surface (pantry vs shopping)."""
@@ -21925,10 +21856,6 @@ input WastePantryItemBatchInput {
   and hold stock; the caller must be allowed to remove items from its pantry.
   """
   id: ID!
-  """
-  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the batch's stack as it stands
-  """
-  idempotencyKey: ID
   """Whether the waste was composted; false when omitted"""
   isComposted: Boolean
   """Whether the waste was recycled; false when omitted"""
