@@ -14126,7 +14126,14 @@ type Query {
   syncSnapshot(
     """The scope, and the page of it to read"""
     input: SyncSnapshotInput!
-  ): SyncSnapshotPage!
+  ): SyncSnapshotPage! @deprecated(reason: "Use syncSnapshots, which reads up to 25 scopes a call")
+  """
+  A page of up to 25 scopes' complete rows, for a first sync or after RESYNC_REQUIRED.
+  """
+  syncSnapshots(
+    """The scopes, and the page of them to read"""
+    input: SyncSnapshotsInput!
+  ): SyncSnapshotsPage!
   """
   The unit a symbol names, or a spelling the unit vocabulary knows ("liters"
   is the litre); null when none does. A read: it never creates a unit.
@@ -18764,6 +18771,14 @@ type SyncScopeEdge implements Edge {
   node: SyncScope!
 }
 
+"""A scope to read, by its kind and id"""
+input SyncScopeInput {
+  """The id of the row the scope covers, as syncScopes lists it"""
+  id: ID!
+  """What the scope covers"""
+  kind: SyncScopeKind!
+}
+
 """
 What a sync scope covers. One list is one scope. A kind appears here once a pull, a snapshot and a poke all serve it.
 """
@@ -18812,6 +18827,30 @@ enum SyncScopeKind {
   USER
 }
 
+"""One scope's part of a syncSnapshots page."""
+type SyncScopeSnapshot {
+  """
+  Set on the page that completes the scope: the position taken before any of
+  its rows were read. Pull from it once the scope's rows are applied. Null
+  while hasMore, and when UNAVAILABLE.
+  """
+  cursor: String
+  """True when the scope's rows continue on the next page"""
+  hasMore: Boolean!
+  """The id of the row the scope covers"""
+  id: ID!
+  """What the scope covers"""
+  kind: SyncScopeKind!
+  """
+  The scope's rows on this page as they stand, its own row first on the page it starts on
+  """
+  rows: [SyncEntity!]!
+  """
+  CURRENT, or UNAVAILABLE when the caller cannot reach the scope: drop what earlier pages gave of it
+  """
+  status: SyncPageStatus!
+}
+
 """The scope to read a snapshot page of, and where to resume"""
 input SyncSnapshotInput {
   """The endCursor of the previous page; null for the first page"""
@@ -18843,6 +18882,37 @@ type SyncSnapshotPage {
   CURRENT, or UNAVAILABLE when the caller cannot reach the scope; an UNAVAILABLE page holds no rows
   """
   status: SyncPageStatus!
+}
+
+"""The scopes one syncSnapshots call reads, and where to resume"""
+input SyncSnapshotsInput {
+  """
+  The endCursor of the previous page, sent with the same scopes; null for the first page
+  """
+  after: String
+  """
+  Rows per page across every scope, each scope's own row counted; at most 100
+  """
+  first: Int
+  """
+  The scopes to read, at most 25, each named once; they may be of different kinds
+  """
+  scopes: [SyncScopeInput!]!
+}
+
+"""One page of a batch of snapshots, each scope whole before the next."""
+type SyncSnapshotsPage {
+  """Pass as after for the next page, with the same scopes"""
+  endCursor: String
+  """
+  True when scopes remain past this page: read again with endCursor as after
+  """
+  hasMore: Boolean!
+  """
+  The scopes this page reads or settles, in reading order: by id, whatever
+  order they were sent in. A scope absent here comes on a later page.
+  """
+  scopes: [SyncScopeSnapshot!]!
 }
 
 """Sub-input for tag-based filters"""
