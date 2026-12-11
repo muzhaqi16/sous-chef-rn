@@ -17,7 +17,7 @@ import {
   SyncPageStatus,
   SyncScopeKind,
   type SyncChangesInput,
-  type SyncSnapshotInput,
+  type SyncScopeInput,
   type SyncSnapshotsInput,
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -87,6 +87,10 @@ export const fault = (code = 'INTERNAL_SERVER_ERROR', extensions = {}) => ({
 
 type Answer = ApolloLink.Result;
 
+/** One scope's share of a batched full read. */
+type ScopeSnapshotInput = SyncScopeInput &
+  Pick<SyncSnapshotsInput, 'first' | 'after'>;
+
 /**
  * A scope's answer is stated alone, as one page of it (`wholeList`); a call
  * naming several gets each one's page in a single batched answer.
@@ -94,19 +98,19 @@ type Answer = ApolloLink.Result;
 export interface Server {
   scopes: (after: string | null) => Answer;
   pull: (input: SyncChangesInput) => Answer;
-  snapshot: (input: SyncSnapshotInput) => Answer;
+  snapshot: (input: ScopeSnapshotInput) => Answer;
   pantryPull: (input: SyncChangesInput) => Answer;
-  pantrySnapshot: (input: SyncSnapshotInput) => Answer;
+  pantrySnapshot: (input: ScopeSnapshotInput) => Answer;
   homePull: (input: SyncChangesInput) => Answer;
-  homeSnapshot: (input: SyncSnapshotInput) => Answer;
+  homeSnapshot: (input: ScopeSnapshotInput) => Answer;
   planPull: (input: SyncChangesInput) => Answer;
-  planSnapshot: (input: SyncSnapshotInput) => Answer;
+  planSnapshot: (input: ScopeSnapshotInput) => Answer;
   accountPull: (input: SyncChangesInput) => Answer;
-  accountSnapshot: (input: SyncSnapshotInput) => Answer;
+  accountSnapshot: (input: ScopeSnapshotInput) => Answer;
   recipePull: (input: SyncChangesInput) => Answer;
-  recipeSnapshot: (input: SyncSnapshotInput) => Answer;
+  recipeSnapshot: (input: ScopeSnapshotInput) => Answer;
   referencePull: (input: SyncChangesInput) => Answer;
-  referenceSnapshot: (input: SyncSnapshotInput) => Answer;
+  referenceSnapshot: (input: ScopeSnapshotInput) => Answer;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -128,7 +132,7 @@ export const pantryPulls: SyncChangesInput[] = [];
 export const homePulls: SyncChangesInput[] = [];
 export const scopeReads: Pick<FeedScopesQueryVariables, 'kinds'>[] = [];
 /** Each scope's page a full read asked for. */
-export const snapshots: SyncSnapshotInput[] = [];
+export const snapshots: ScopeSnapshotInput[] = [];
 /** Each full-read call, naming every scope it reads. */
 export const snapshotCalls: SyncSnapshotsInput[] = [];
 
@@ -239,7 +243,7 @@ const resumeOf = (after: string | null | undefined): Resume | null => {
  * resumed on the next call, a refused scope failing the whole call.
  */
 const batched =
-  (respond: (input: SyncSnapshotInput) => Answer) =>
+  (respond: (input: ScopeSnapshotInput) => Answer) =>
   ({ input }: { input: SyncSnapshotsInput }): Answer => {
     snapshotCalls.push(input);
     const resume = resumeOf(input.after);
