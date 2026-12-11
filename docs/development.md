@@ -181,9 +181,10 @@ Two steps run in order:
    `beforeAllFileWrite` hook)
 
 The version is pinned exactly; every version is a prerelease, so a range
-matches none. Production's builds publish under the `schema` dist-tag
-(`<apiVersion>-s<hash>`), dev's under `dev`
-(`<apiVersion>-dev.<commit>-s<hash>`), so align with the API's dev through:
+matches none. A version names what was built,
+`<apiVersion>-<commit7>-s<hash16>`, the same in every environment; a dist-tag
+names where it runs (`dev`, `stg`, `prod`, never `latest`), and moves when a
+build is promoted. Align with the API's dev through:
 
 ```bash
 npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
