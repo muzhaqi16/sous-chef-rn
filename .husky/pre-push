@@ -75,7 +75,3 @@ if ! git diff --quiet HEAD -- $codegen_outputs; then
   git diff --stat HEAD -- $codegen_outputs >&2
   exit 1
 fi
-
-# The optimistic fillers are generated from the same .graphql documents but by a
-# separate script, so `--check` is how a stale one is caught.
-npm run check:fillers || exit 1

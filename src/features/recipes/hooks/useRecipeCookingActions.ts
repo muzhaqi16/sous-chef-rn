@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import {
-  plannedMealInput,
   plannedMealSettle,
   refusalEndsCook,
   useRecipeIngredientMatching,
@@ -13,15 +12,16 @@ import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { CookRecipeInputs } from '#features/recipes/offline/localWrites';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
-import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
+import { askForReviewAfterSuccess } from '#services/telemetry/reviewPrompt';
 import { generateEntityId } from '#utils/generateEntityId';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { cappedNames } from '#utils/cappedNames';
 import type { CookConfirmOutcome } from '#features/recipes/types';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
+import { completingMeal } from '#features/recipes/offline/cookReplay';
 
 interface UseRecipeCookingActionsOptions extends CookContext {
   recipeId: string | undefined;
@@ -86,6 +86,7 @@ export function useRecipeCookingActions({
    */
   const fireMarkCooked = async (vars: FireMarkCookedVars) => {
     const id = generateEntityId();
+    const completing = completingMeal(plannedMeal?.id);
     // The server picks the stacks, so the device draws none until it answers.
     const inputs: CookRecipeInputs = {
       draws: [],
@@ -97,11 +98,11 @@ export function useRecipeCookingActions({
         input: {
           ...vars,
           ...deductingFrom(vars.deductFromPantry, pantryId),
-          ...plannedMealInput(plannedMeal),
           id,
         },
       },
       inputs,
+      completing,
     );
 
     // Replay diagnostics: `converged: true` means this client-minted cooking-log

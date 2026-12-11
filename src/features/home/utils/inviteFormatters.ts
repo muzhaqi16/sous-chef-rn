@@ -1,21 +1,21 @@
-import { InviteStatus } from '#graphql/generated/schemaTypes';
+import type { InviteStatus } from '#entities/home/domain/home';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** The `theme.colors.status` key an invite's border and badge fill are drawn in. */
 export type InviteStatusKey = 'pending' | 'accepted' | 'declined' | 'expired';
 
 export function getInviteStatusKey(status: InviteStatus): InviteStatusKey {
   switch (status) {
-    case InviteStatus.Pending:
+    case 'PENDING':
       return 'pending';
-    case InviteStatus.Accepted:
+    case 'ACCEPTED':
       return 'accepted';
-    case InviteStatus.Declined:
+    case 'DECLINED':
       return 'declined';
-    case InviteStatus.Expired:
-    case InviteStatus.Revoked:
-    case InviteStatus.Used:
+    case 'EXPIRED':
+    case 'REVOKED':
+    case 'USED':
       return 'expired';
   }
 }

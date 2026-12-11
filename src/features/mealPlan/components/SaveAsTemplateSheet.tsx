@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useTranslation, type TranslationKey } from '#i18n';
+import { useTranslation } from '#i18n';
 import {
   ChipScrollRow,
   type ChipOption,
@@ -11,40 +11,23 @@ import {
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { Text } from '#components/atoms/Text';
-import { TemplateCategory } from '#graphql/generated/schemaTypes';
+import {
+  TEMPLATE_CATEGORIES,
+  type TemplateCategory,
+} from '#entities/mealPlan/domain/mealPlan';
+import type { TemplateFromPlanInput } from '#features/mealPlan/hooks/useMealTemplateActions';
+import { TEMPLATE_CATEGORY_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
-import {
-  parseCommaTags,
-  reportValidationErrors,
-} from '#utils/validation/common';
+import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import {
   saveAsTemplateSchema,
+  templateCut,
   type SaveAsTemplateFormValues,
 } from './saveAsTemplateFormConfig';
-
-const CATEGORY_OPTION_KEYS: {
-  key: TemplateCategory;
-  labelKey: TranslationKey;
-}[] = [
-  { key: TemplateCategory.Weekly, labelKey: 'labels.weekly' },
-  { key: TemplateCategory.Monthly, labelKey: 'labels.monthly' },
-  {
-    key: TemplateCategory.Breakfast,
-    labelKey: 'labels.breakfast',
-  },
-  { key: TemplateCategory.Lunch, labelKey: 'labels.lunch' },
-  { key: TemplateCategory.Dinner, labelKey: 'labels.dinner' },
-  { key: TemplateCategory.Holiday, labelKey: 'saveAsTemplate.categoryHoliday' },
-  {
-    key: TemplateCategory.SpecialDiet,
-    labelKey: 'saveAsTemplate.categorySpecialDiet',
-  },
-  { key: TemplateCategory.Custom, labelKey: 'saveAsTemplate.categoryCustom' },
-];
 
 interface SaveAsTemplateSheetProps {
   visible: boolean;
@@ -52,13 +35,7 @@ interface SaveAsTemplateSheetProps {
   mealPlanName?: string;
   homeName?: string | null;
   onClose: () => void;
-  onSave: (input: {
-    mealPlanId: string;
-    name: string;
-    description?: string;
-    category?: TemplateCategory;
-    tags?: string[];
-  }) => void;
+  onSave: (input: TemplateFromPlanInput) => void;
   saving: boolean;
 }
 
@@ -77,7 +54,10 @@ const SaveAsTemplateForm: React.FC<SaveAsTemplateFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const categoryOptions: ChipOption<TemplateCategory>[] =
-    CATEGORY_OPTION_KEYS.map(o => ({ key: o.key, label: t(o.labelKey) }));
+    TEMPLATE_CATEGORIES.map(key => ({
+      key,
+      label: t(TEMPLATE_CATEGORY_LABEL_KEYS[key]),
+    }));
   const {
     control,
     handleSubmit,
@@ -89,21 +69,14 @@ const SaveAsTemplateForm: React.FC<SaveAsTemplateFormProps> = ({
         ? t('saveAsTemplate.templateNameSuffix', { name: mealPlanName })
         : '',
       description: '',
-      category: TemplateCategory.Weekly,
+      category: 'WEEKLY',
       tags: '',
     },
   });
   useSheetUnsavedInput(isDirty);
 
-  const save = handleSubmit(({ name, description, category, tags }) => {
-    const tagList = parseCommaTags(tags);
-    onSave({
-      mealPlanId,
-      name,
-      description: description || undefined,
-      category,
-      tags: tagList.length > 0 ? tagList : undefined,
-    });
+  const save = handleSubmit(values => {
+    onSave({ mealPlanId, ...templateCut(values) });
   }, reportValidationErrors);
 
   return (

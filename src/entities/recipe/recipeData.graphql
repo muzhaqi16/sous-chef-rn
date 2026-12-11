@@ -1,0 +1,10 @@
+# A recipe as a planned meal or a suggestion names it. A pick writes it, so a
+# meal names its recipe before the feed reads the recipe's row.
+fragment useRecipeSummaries_recipe on Recipe {
+  id
+  version
+  name
+  imageUrl
+  servings
+  totalTimeMinutes
+}

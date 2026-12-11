@@ -30,10 +30,9 @@ import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
-import { hasTipFact } from '#hooks/settings/useFeatureHint';
-import { useUserId } from '#store/useAppStore';
+import { hasTipFact } from '#store/tipAccessors';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
@@ -199,9 +198,6 @@ const RecipeMainInner: React.FC = () => {
 
   useTabScreenLifecycle({
     screenName: 'RecipeMain',
-    // No recipe entity persists optimistic field markers — favorites survive a
-    // restart through the raw MMKV Apollo cache (savedRecipesConnection edges),
-    // not this per-field restore path.
     telemetryProperties: () => ({
       discovery_count: screen.discovery.rows.length,
       view: 'discovery',
@@ -308,7 +304,11 @@ const RecipeMainInner: React.FC = () => {
         style={styles.suggestedHeader}
       >
         <View style={styles.suggestedTitleRow}>
-          <Text role="heading" style={styles.suggestedTitle}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            style={styles.suggestedTitle}
+          >
             {isPantry
               ? t('recipes.basedOnPantry')
               : t('recipes.needInspiration')}
@@ -485,12 +485,11 @@ const RecipeMainInner: React.FC = () => {
             ListFooterComponent={
               <PaginationFooter
                 hasMore={screen.searchHasMore || screen.discoveryHasMore}
-                isFetchingMore={
-                  screen.searchLoadingMore || screen.pantryLoadingMore
-                }
+                isFetchingMore={screen.searchLoadingMore}
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}
+                networkWithheld={offline}
               />
             }
           />

@@ -1,11 +1,11 @@
+import type {
+  NewListLine,
+  PlannedSource,
+} from '#entities/shoppingList/domain/listLine';
 import { generateEntityId } from '#utils/generateEntityId';
 import type { CollectionCoverage } from '#utils/connectionUtils';
-import {
-  AddedContext,
-  type BatchAddShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
 
-/** One planned meal, as `useGenerateShoppingList_mealPlan` caches it. */
+/** One planned meal, with its recipe's lines as the device holds them. */
 export interface PlannedMeal {
   id: string;
   servings?: number | null;
@@ -51,9 +51,8 @@ export type SkipReason =
   | 'covered-by-pantry';
 
 export interface DerivedShoppingList {
-  inputs: BatchAddShoppingListItemInput[];
-  /** Minted line id to the ingredient's own wording, for the optimistic row. */
-  displayNames: Map<string, string>;
+  /** Each named in the ingredient's own wording, under an id minted for it. */
+  lines: NewListLine[];
   skipped: Array<{ sourceId: string; reason: SkipReason }>;
   /** How much of the pantry the deductions saw; `none` when nothing was checked. */
   pantryCheck: CollectionCoverage;
@@ -165,12 +164,10 @@ export function deriveShoppingListFromMealPlan(
   }
 
   const pantry = options.checkPantry ? options.pantry : NOT_CHECKED;
-  const inputs: BatchAddShoppingListItemInput[] = [];
-  const displayNames = new Map<string, string>();
-  const recipeContext = (entry: Source) => ({
+  const lines: NewListLine[] = [];
+  const sourceOf = (entry: Source): PlannedSource => ({
     mealPlanId: options.mealPlanId,
     mealPlanItemId: entry.mealPlanItemId,
-    addedContext: AddedContext.FromMealPlan,
     recipeId: entry.recipeId,
     recipeIngredientId: entry.recipeIngredientId,
   });
@@ -189,14 +186,13 @@ export function deriveShoppingListFromMealPlan(
       continue;
     }
 
-    const lineId = mint();
-    displayNames.set(lineId, entry.name);
-    inputs.push({
-      id: lineId,
-      item: { itemId: entry.itemId },
-      unit: { id: entry.unitId },
+    lines.push({
+      id: mint(),
+      name: entry.name,
+      itemId: entry.itemId,
+      unitId: entry.unitId,
       quantity,
-      recipeContext: recipeContext(entry),
+      source: sourceOf(entry),
     });
   }
 
@@ -210,16 +206,15 @@ export function deriveShoppingListFromMealPlan(
       });
       continue;
     }
-    const lineId = mint();
-    displayNames.set(lineId, entry.name);
-    inputs.push({
-      id: lineId,
-      item: { itemId },
-      recipeContext: recipeContext(entry),
+    lines.push({
+      id: mint(),
+      name: entry.name,
+      itemId,
+      source: sourceOf(entry),
     });
   }
 
-  return { inputs, displayNames, skipped, pantryCheck: pantry.coverage };
+  return { lines, skipped, pantryCheck: pantry.coverage };
 }
 
 /** Any stock of the item, in any unit: an unstated amount asks for no more. */

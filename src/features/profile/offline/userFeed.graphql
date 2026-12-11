@@ -1,0 +1,150 @@
+# The account's rows as the local replica holds them, the feed alone filling it:
+# the `User` root with its profile, settings, notification preferences and
+# dietary profile, its restrictions, its brand lists with their entries, its
+# notifications, its saved recipes, its dismissed suggestions, its helpful
+# votes, and the stores and usual stores the person owns.
+query UserFeedChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on User {
+        ...account_row
+      }
+      ... on DietaryRestriction {
+        id
+        diet
+        intolerance
+        healthGoal
+        religiousDiet
+        item {
+          version
+          id
+          name
+        }
+        severity
+        notes
+        createdAt
+      }
+      ... on BrandList {
+        id
+        version
+        name
+        enabled
+      }
+      ... on BrandListEntry {
+        id
+        version
+        brandListId
+        reason
+        brand {
+          version
+          id
+          name
+        }
+      }
+      ... on Notification {
+        ...notification_row
+      }
+      ... on SavedRecipe {
+        ...savedRecipe_row
+      }
+      ... on DismissedSuggestion {
+        ...dismissal_row
+      }
+      ... on ReviewHelpful {
+        ...reviewHelpful_row
+      }
+      ... on Store {
+        ...store_row
+      }
+      ... on UsualStore {
+        ...usualStore_row
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query UserFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
+    endCursor
+    hasMore
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on User {
+          ...account_row
+        }
+        ... on DietaryRestriction {
+          id
+          diet
+          intolerance
+          healthGoal
+          religiousDiet
+          item {
+            version
+            id
+            name
+          }
+          severity
+          notes
+          createdAt
+        }
+        ... on BrandList {
+          id
+          version
+          name
+          enabled
+        }
+        ... on BrandListEntry {
+          id
+          version
+          brandListId
+          reason
+          brand {
+            version
+            id
+            name
+          }
+        }
+        ... on Notification {
+          ...notification_row
+        }
+        ... on SavedRecipe {
+          ...savedRecipe_row
+        }
+        ... on DismissedSuggestion {
+          ...dismissal_row
+        }
+        ... on ReviewHelpful {
+          ...reviewHelpful_row
+        }
+        ... on Store {
+          ...store_row
+        }
+        ... on UsualStore {
+          ...usualStore_row
+        }
+      }
+    }
+  }
+}

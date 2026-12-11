@@ -1,29 +1,24 @@
 import type { CreateLocationInputs } from '#features/catalog/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { CreateStorageLocationInput } from '#graphql/generated/schemaTypes';
+import type { NewStorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import { createStorageLocationWrite } from '#features/catalog/offline/localWrites';
 
-type CreateLocationInput = Omit<CreateStorageLocationInput, 'homeId'>;
-
 /**
- * Creates a storage location local-first under a client-minted id, listed in the
- * `storageLocations` query and `Pantry.storageLocationsConnection` until the
- * server answers, so a queued create replays under the same primary key.
+ * Creates a storage location local-first under a client-minted id, held as its
+ * home's row until the server answers, so a queued create replays under the
+ * same primary key.
  */
-export function useCreateStorageLocation(
-  homeId: string | undefined,
-  pantryId: string | undefined,
-) {
+export function useCreateStorageLocation(homeId: string | undefined) {
   const { t } = useTranslation();
 
   const create = useLocalWrite(createStorageLocationWrite, {
     fallback: t('errors.createStorageLocationFailed'),
   });
 
-  const createLocation = async (input: CreateLocationInput) => {
+  const createLocation = async (input: NewStorageLocation) => {
     if (!homeId) {
       alertService.alert(t('labels.error'), t('errors.parentContextRequired'));
       return false;
@@ -33,7 +28,6 @@ export function useCreateStorageLocation(
     const inputs: CreateLocationInputs = {
       location: { ...input, id },
       homeId,
-      pantryId,
     };
     const settled = await create.send(
       { input: { ...input, homeId, id } },

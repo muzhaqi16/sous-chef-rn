@@ -1,6 +1,41 @@
+# The stack itself is read from the pantry's rows; this asks the server only
+# whether it is still there (or what it merged into) and for its recent usage.
 query GetPantryItem($id: ID!) {
   pantryItem(id: $id) {
+    version
     id
-    ...PantryItemDetail_pantryItem
+    # A few for the summary panel; `totalCount` is the real figure it reports,
+    # since usage records are append-only and the fetched slice is not the total.
+    # Shares one cache field with GetPantryItemUsageHistory: same `orderBy` key,
+    # and `pageInfo` on BOTH so neither write strips the cursor the other needs.
+    # `first` is a window size, not a filter, so it is not part of the key.
+    usageRecordsConnection(
+      first: 5
+      orderBy: [{ field: USED_AT, direction: DESC }]
+    ) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          quantityUsed
+          usageUnit {
+            id
+          }
+          usedAt
+          purpose
+          adjustmentReason
+          adjustmentKind
+          # A purchase's price: null on every other row, and when unknown.
+          totalCost {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
   }
 }

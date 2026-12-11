@@ -1,11 +1,4 @@
-import {
-  addDays,
-  differenceInCalendarDays,
-  format,
-  isValid,
-  parse,
-  parseISO,
-} from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 
 const MAX_REASONABLE_TIMESTAMP_MS = 4102444800000; // year 2100
 
@@ -58,32 +51,8 @@ export const extractDateString = (value: unknown): string => {
     : date.toISOString().slice(0, 10);
 };
 
-/**
- * A calendar day as the MACHINE key `2026-09-03`: compared and stored, never
- * read, so never localized. Local time, so it matches the day the user sees.
- */
-export const toDateKey = (date: Date): string => format(date, 'yyyy-MM-dd');
-
 /** Today's key when called: for a write or a replay. Rendering reads `useToday`. */
-export const todayKey = (): string => toDateKey(new Date());
-
-/**
- * A `LocalDate` key back to that day's local midnight. `new Date('2026-09-21')`
- * reads the key as UTC midnight, which is the previous day west of UTC.
- */
-export const fromDateKey = (key: string): Date =>
-  parse(key, 'yyyy-MM-dd', new Date());
-
-/**
- * A receipt's purchase carries its printed day as UTC midnight: an instant with
- * no time of day, which local time reads as the day before west of UTC.
- */
-export const isCalendarDayInstant = (iso: string): boolean =>
-  /T00:00:00(?:\.0+)?Z$/.test(iso);
-
-/** The day a purchase was made: a receipt's printed day, else its local day. */
-export const purchaseDay = (iso: string): Date =>
-  isCalendarDayInstant(iso) ? fromDateKey(iso.slice(0, 10)) : new Date(iso);
+export const todayKey = (): string => format(new Date(), 'yyyy-MM-dd');
 
 /**
  * A picked day as the instant to send where the API takes a `DateTime` and
@@ -119,11 +88,3 @@ export const keepDayInsidePlan = (
   if (dayKey < bounds.startDate) return bounds.startDate;
   return dayKey > bounds.endDate ? bounds.endDate : dayKey;
 };
-
-/** Whole days from one `LocalDate` key to another; negative when `to` is earlier. */
-export const daysBetweenKeys = (from: string, to: string): number =>
-  differenceInCalendarDays(fromDateKey(to), fromDateKey(from));
-
-/** The `LocalDate` key `days` after `key`. */
-export const addDaysToKey = (key: string, days: number): string =>
-  toDateKey(addDays(fromDateKey(key), days));

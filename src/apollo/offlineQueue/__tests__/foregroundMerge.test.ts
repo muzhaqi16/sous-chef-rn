@@ -54,7 +54,7 @@ const mergedAdd = () =>
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            __typename: 'BatchAddShoppingListItemResult',
+            __typename: 'AddShoppingListItemOutcome',
             index: 0,
             success: true,
             item: {
@@ -168,7 +168,6 @@ it('sends an edit made before the answer against the surviving row', async () =>
         id: SURVIVOR,
         version: 7,
         notes: 'oat',
-        idempotencyKey: expect.any(String),
       },
     }),
   ]);

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
+import { useOpenedFromPush } from '#features/notifications/store/notificationStore';
+import { clearOpenedFromPush } from '#features/notifications/store/notificationAccessors';
 import { useNotificationSync } from './useNotificationSync';
 
 /**
@@ -7,12 +8,12 @@ import { useNotificationSync } from './useNotificationSync';
  * signed-in app is there to write it, as opening it from the list does.
  */
 export function useMarkPushOpenedRead() {
-  const opened = useNotificationStore(state => state.openedFromPush);
+  const opened = useOpenedFromPush();
   const { syncMarkAsRead } = useNotificationSync();
 
   useEffect(() => {
     if (!opened) return;
-    useNotificationStore.getState().noteOpenedFromPush(null);
+    clearOpenedFromPush();
     void syncMarkAsRead(opened);
   }, [opened, syncMarkAsRead]);
 }

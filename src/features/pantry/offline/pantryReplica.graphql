@@ -1,0 +1,430 @@
+# A pantry's rows as the local replica holds them, the feed alone filling it
+# (API contract, 2026-12-01): the pantry's stored columns, its stacks and their
+# batches. Its counts and money are derived on the device from these rows, so
+# no stats are read; usage rows are history, read online. Apart from the
+# Apollo path's `pantryFeed.graphql` until it goes.
+query PantryReplicaChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on Pantry {
+        id
+        version
+        name
+        description
+        homeId
+        isDefault
+      }
+      ... on PantryItem {
+        id
+        version
+        pantryId
+        itemId
+        storageState
+        storageLocation {
+          version
+          id
+        }
+        ...pantryReplica_pantryItem
+      }
+      ... on PantryItemBatch {
+        id
+        version
+        pantryItemId
+        ...PantryItemBatchReaders
+        ...pantryReplica_batch
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query PantryReplicaSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
+    endCursor
+    hasMore
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on Pantry {
+          id
+          version
+          name
+          description
+          homeId
+          isDefault
+        }
+        ... on PantryItem {
+          id
+          version
+          pantryId
+          itemId
+          storageState
+          storageLocation {
+            version
+            id
+          }
+          ...pantryReplica_pantryItem
+        }
+        ... on PantryItemBatch {
+          id
+          version
+          pantryItemId
+          ...PantryItemBatchReaders
+          ...pantryReplica_batch
+        }
+      }
+    }
+  }
+}
+
+# What the device reads of a stack row, so each row the feed lands holds it
+# whole: the pantry's list, its sheets, the detail screen, the edit form and
+# the writes that build on the row.
+fragment pantryReplica_pantryItem on PantryItem {
+  version
+  id
+  acquisitionMethod
+  activeBatchCount
+  amountLeft {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  brand {
+    id
+    ...localStackRow_brand
+  }
+  condition
+  # Units a use or waste takes, then units a restock takes, best first: every
+  # one is a unit the write accepts.
+  consumptionUnits {
+    ...pantryReplica_rankedUnit
+  }
+  consumeUnit {
+    id
+  }
+  costPerUnit {
+    amount
+    currencyCode
+  }
+  createdAt
+  displayAmount {
+    quantity
+    localizedSymbol
+    fraction
+    unit {
+      id
+    }
+  }
+  displayUnit {
+    id
+  }
+  earliestBatchExpiresOn
+  expiresOn
+  # Whether that date was stated (typed, or read from a label or receipt) or is
+  # a shelf-life estimate; null with no date.
+  expiryKind
+  heldQuantity
+  # The photo this entry shows: the household's choice, the catalog's, else the
+  # viewer's pending one. `catalogImageId` names the item photo it is.
+  image {
+    url
+    source
+    catalogImageId
+  }
+  isLowStock
+  item {
+    id
+    ...localStackRow_item
+  }
+  itemId
+  itemName
+  lastUsedAt
+  lowStockAlert
+  minQuantity
+  netWeight
+  netWeightUnit {
+    id
+  }
+  packageBreakdown {
+    count
+    contentUnit {
+      id
+    }
+    perUnitNetWeight
+    perUnitNetWeightUnit {
+      id
+    }
+    totalNetWeight
+    perUnit {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+    total {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+  }
+  # netWeight read in each unit system, with the label's figure where it has one.
+  packageSize {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  pantryId
+  portionsPerTrackingUnit
+  portionUnit {
+    id
+  }
+  portionUnitId
+  purchase {
+    version
+    id
+    purchaseDate
+    quantity
+    unitPrice {
+      amount
+      currencyCode
+    }
+    totalPrice {
+      amount
+      currencyCode
+    }
+  }
+  quantity
+  # remainingNetWeight read in each unit system.
+  remaining {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  remainingNetWeight
+  remainingPortions
+  restockQuantity
+  # Where Still good moves the date once it has come.
+  stillGoodKind
+  stillGoodStepDays
+  stockBreakdown {
+    fullPackages
+  }
+  storageLocation {
+    version
+    id
+    name
+    type
+  }
+  storageNotes
+  storageState
+  restockUnits {
+    ...pantryReplica_rankedUnit
+  }
+  store {
+    id
+    name
+  }
+  tags
+  totalCost {
+    amount
+    currencyCode
+  }
+  unit {
+    id
+  }
+  updatedAt
+}
+
+# What the device reads of a batch row: the detail screen's batches, their
+# history and the corrections made to one.
+fragment pantryReplica_batch on PantryItemBatch {
+  version
+  id
+  batchNumber
+  quantity
+  status
+  expiresOn
+  expiresAtIsManual
+  # A stated date or a shelf-life estimate; null with no date.
+  expiryKind
+  costPerUnit {
+    amount
+    currencyCode
+  }
+  totalCost {
+    amount
+    currencyCode
+  }
+  store {
+    id
+    name
+  }
+  notes
+  isOpened
+  openedAt
+  depletedAt
+  # This package's own size, in the stack's net-weight unit; the stack's
+  # netWeight is only the default new stock inherits.
+  netWeight
+  remainingNetWeight
+  # netWeight read in each unit system, with the label's figure where it has one.
+  packageSize {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  # remainingNetWeight read in each unit system.
+  remaining {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  portionsPerTrackingUnit
+  # When the stock was bought (a receipt's day for a receipt), where createdAt
+  # is when the batch was recorded; null on an unpriced add.
+  purchase {
+    version
+    id
+    purchaseDate
+  }
+  createdAt
+  updatedAt
+  wasteReason
+  pantryItemId
+}
+
+fragment pantryReplica_rankedUnit on RankedUnit {
+  unit {
+    id
+  }
+  rank
+  source
+  defaultIncrement
+  commonFractions
+  isWholeContainer
+}

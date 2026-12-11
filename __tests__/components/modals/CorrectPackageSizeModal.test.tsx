@@ -1,214 +1,118 @@
-'use no memo';
-
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemBatchSeed,
+  type UnitSeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { ReadingSystem } from '#domain/measure';
 import { CorrectPackageSizeModal } from '#features/pantry/components/modals/CorrectPackageSizeModal';
-import { renderWithApollo, seedCache } from '../../helpers/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { writeUnitSystemSettings } from '../../helpers/fixtures/userSettingsFixtures';
-import {
-  CorrectPackageSizeModal_BatchFragmentDoc,
-  CorrectPackageSizeModal_PantryItemFragmentDoc,
-  type CorrectPackageSizeModal_BatchFragment,
-  type CorrectPackageSizeModal_PantryItemFragment,
-} from '#features/pantry/components/modals/CorrectPackageSizeModal.generated';
-import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
 
-jest.mock(
-  '../../../src/components/atoms/BottomSheetKeyboardAwareScrollView',
-  () => ({
-    BottomSheetKeyboardAwareScrollView: ({
-      children,
-    }: {
-      children: React.ReactNode;
-    }) => children,
-  }),
-);
-jest.mock('../../../src/components/atoms/FormInput', () => ({
-  FormInput: (props: {
-    label?: string;
-    value?: string;
-    onChangeText?: (text: string) => void;
-  }) => {
-    const { Text, TextInput } = require('react-native');
-    return (
-      <>
-        <Text>{props.label}</Text>
-        <TextInput
-          accessibilityLabel={props.label}
-          value={props.value}
-          onChangeText={props.onChangeText}
-        />
-      </>
-    );
-  },
-}));
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => ({
-  UnitAutocompleteField: (props: { value?: string }) => {
-    const { Text } = require('react-native');
-    return <Text testID="unit-field">{props.value}</Text>;
-  },
-}));
-jest.mock('../../../src/components/molecules/FormattedItemSubtitle', () => ({
-  FormattedItemSubtitle: () => null,
-}));
+const onConfirm = jest.fn().mockResolvedValue(null);
 
-const PANTRY_ITEM_ID = 'pi1';
-const BATCH_ID = 'b1';
-
-type Batch = CorrectPackageSizeModal_BatchFragment;
-type Reading = NonNullable<Batch['remaining']>['metric'];
-
-const reading = (value: number, id: string, symbol: string): Reading =>
-  readingAsAbbreviation({
-    __typename: 'MeasureReading',
-    value,
-    unitId: id,
-    symbol,
-    displayAsFraction: false,
-    type: UnitType.Weight,
-  });
-
-const measure = (
-  value: number,
-  metric: Reading,
-  imperial: Reading,
-): NonNullable<Batch['packageSize']> => ({
-  __typename: 'Measure',
-  value,
-  unitId: 'u-g',
-  metric,
-  imperial,
-});
-
-const ounces: CorrectPackageSizeModal_PantryItemFragment = {
-  __typename: 'PantryItem',
-  id: PANTRY_ITEM_ID,
-  itemName: 'Pasta sauce',
-  portionUnitId: null,
-  netWeightUnit: asAbbreviation({
-    __typename: 'Unit',
-    id: 'u-oz',
-    name: 'ounce',
-    symbol: 'oz',
-  }),
-  unit: { __typename: 'Unit', id: 'u-jar' },
-};
-
-const grams: CorrectPackageSizeModal_PantryItemFragment = {
-  ...ounces,
-  itemName: 'Honey',
-  netWeightUnit: asAbbreviation({
-    __typename: 'Unit',
-    id: 'u-g',
-    name: 'gram',
-    symbol: 'g',
-  }),
-};
-
-// A 3 LB honey jar, stored in the stack's grams, half used.
-const honeyJar: Batch = {
-  __typename: 'PantryItemBatch',
-  id: BATCH_ID,
-  batchNumber: 2,
-  netWeight: 1360.78,
-  remainingNetWeight: 680.39,
-  packageSize: measure(
-    1360.78,
-    reading(1.36, 'u-kg', 'kg'),
-    reading(3, 'u-lb', 'lb'),
-  ),
-  remaining: measure(
-    680.39,
-    reading(680, 'u-g', 'g'),
-    reading(1.5, 'u-lb', 'lb'),
-  ),
-};
-
-function makeCache(
-  pantryItem: CorrectPackageSizeModal_PantryItemFragment,
-  batch: Batch,
-) {
-  // The production selections the consumer reads, so a thin fixture fails
-  // here instead of defining its own idea of complete.
-  return seedCache([
-    {
-      fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-      data: pantryItem,
-    },
-    { fragment: CorrectPackageSizeModal_BatchFragmentDoc, data: batch },
-  ]);
+interface Opening {
+  name: string;
+  netWeightUnit: UnitSeed;
+  batch: Omit<PantryItemBatchSeed, 'id'>;
+  readsIn?: ReadingSystem;
+  batchId?: string | null;
 }
 
-const sauceJar: Batch = {
-  __typename: 'PantryItemBatch',
-  id: BATCH_ID,
-  batchNumber: 2,
-  netWeight: 32,
-  remainingNetWeight: 16,
-  packageSize: null,
-  remaining: null,
+/** The sheet opened on batch 2 of a jar stack, its batch stored as given. */
+const open = ({
+  name,
+  netWeightUnit,
+  batch,
+  readsIn = 'METRIC',
+  batchId = 'b-2',
+}: Opening) =>
+  renderOnDevice(
+    <CorrectPackageSizeModal
+      visible
+      pantryItemId="pi-1"
+      batchId={batchId}
+      onClose={jest.fn()}
+      onConfirm={onConfirm}
+    />,
+    {
+      seed: [
+        anAccount({ readsIn }),
+        aPantry({
+          id: 'p1',
+          items: [
+            aPantryItem({
+              id: 'pi-1',
+              name,
+              unit: { symbol: 'jar' },
+              netWeightUnit,
+              batches: [
+                aPantryItemBatch({ ...batch, id: 'b-2', batchNumber: 2 }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    },
+  );
+
+// A 32 oz jar of sauce, half used, with no size of its own on record.
+const sauceJar: Opening = {
+  name: 'Pasta sauce',
+  netWeightUnit: { symbol: 'oz', type: 'WEIGHT' },
+  batch: { netWeight: 32, remainingNetWeight: 16 },
 };
 
-beforeEach(() => {
-  jest.useFakeTimers();
+// A 3 lb honey jar, stored in the stack's grams, half used.
+const honeyJar = (readsIn: ReadingSystem): Opening => ({
+  name: 'Honey',
+  netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
+  readsIn,
+  batch: {
+    netWeight: 1360.78,
+    remainingNetWeight: 680.39,
+    packageSize: {
+      value: 1360.78,
+      unit: 'g',
+      type: 'WEIGHT',
+      metric: { value: 1.36, unit: 'kg' },
+      imperial: { value: 3, unit: 'lb' },
+    },
+    remaining: {
+      value: 680.39,
+      unit: 'g',
+      type: 'WEIGHT',
+      metric: { value: 680, unit: 'g' },
+      imperial: { value: 1.5, unit: 'lb' },
+    },
+  },
 });
 
-afterEach(() => {
-  jest.useRealTimers();
+beforeEach(() => {
+  onConfirm.mockClear();
 });
 
 describe('CorrectPackageSizeModal', () => {
-  const onConfirm = jest.fn().mockResolvedValue(null);
-  const defaultProps = {
-    visible: true,
-    pantryItemId: PANTRY_ITEM_ID,
-    batchId: BATCH_ID,
-    onClose: jest.fn(),
-    onConfirm,
-  };
+  it("names the item and the batch's own size, and asks for the size and a reason", () => {
+    open(sauceJar);
 
-  const renderModal = (
-    pantryItem = ounces,
-    batch = sauceJar,
-    system?: UnitSystem,
-  ) => {
-    const cache = makeCache(pantryItem, batch);
-    if (system) writeUnitSystemSettings(cache, system, system);
-    return renderWithApollo(<CorrectPackageSizeModal {...defaultProps} />, {
-      cache,
-    });
-  };
-
-  beforeEach(() => jest.clearAllMocks());
-
-  it('names what it corrects: one package', () => {
-    renderModal();
-    expect(screen.getByText('Correct package size')).toBeTruthy();
+    expect(screen.getByText(t('correctWeight.title'))).toBeOnTheScreen();
+    expect(screen.getByText('Pasta sauce')).toBeOnTheScreen();
+    expect(screen.getByText('Package size: 32 oz')).toBeOnTheScreen();
+    expect(screen.getByText('Remaining: 16 oz')).toBeOnTheScreen();
+    expect(screen.getByText(t('packageSize.eachHolds'))).toBeOnTheScreen();
+    expect(
+      screen.getByPlaceholderText(t('correctWeight.reasonPlaceholder')),
+    ).toBeOnTheScreen();
   });
 
-  it("shows the item and the batch's own size, not the stack's default", () => {
-    renderModal();
-    expect(screen.getByText('Pasta sauce')).toBeTruthy();
-    expect(screen.getByText('Package size: 32 oz')).toBeTruthy();
-    expect(screen.getByText('Remaining: 16 oz')).toBeTruthy();
-  });
+  it('shows nothing without a batch', () => {
+    open({ ...sauceJar, batchId: null });
 
-  it('asks for the actual size and a reason', () => {
-    renderModal();
-    expect(screen.getByText('Each holds')).toBeTruthy();
-    expect(screen.getByText('Reason')).toBeTruthy();
-  });
-
-  it('renders nothing without a batch', () => {
-    renderWithApollo(
-      <CorrectPackageSizeModal {...defaultProps} batchId={null} />,
-      { cache: makeCache(ounces, sauceJar) },
-    );
     expect(screen.queryByText('Pasta sauce')).toBeNull();
   });
 
@@ -216,30 +120,36 @@ describe('CorrectPackageSizeModal', () => {
   // that leaves the size as it opened leaves it as it was.
   describe('the size it opens on', () => {
     it.each([
-      [UnitSystem.Imperial, 'Package size: 3 lb', 'Remaining: 1.5 lb'],
-      [UnitSystem.Metric, 'Package size: 1.36 kg', 'Remaining: 680 g'],
-    ])('is the stored grams for a %s user', async (system, size, remaining) => {
-      renderModal(grams, honeyJar, system);
-      await drainTimers();
-      expect(screen.getByText(size)).toBeTruthy();
-      expect(screen.getByText(remaining)).toBeTruthy();
-      expect(screen.getByLabelText('Each holds').props.value).toBe('1360.78');
-      expect(screen.getByTestId('unit-field')).toHaveTextContent('g');
-    });
+      ['IMPERIAL', 'Package size: 3 lb', 'Remaining: 1.5 lb'],
+      ['METRIC', 'Package size: 1.36 kg', 'Remaining: 680 g'],
+    ] as const)(
+      'is the stored grams for a %s reader',
+      (readsIn, size, remaining) => {
+        open(honeyJar(readsIn));
+
+        expect(screen.getByText(size)).toBeOnTheScreen();
+        expect(screen.getByText(remaining)).toBeOnTheScreen();
+        expect(screen.getByDisplayValue('1360.78')).toBeOnTheScreen();
+        expect(screen.getByDisplayValue('g')).toBeOnTheScreen();
+      },
+    );
 
     it('saves what is typed, in the unit the field holds', async () => {
-      renderModal(grams, honeyJar, UnitSystem.Imperial);
-      await drainTimers();
+      open(honeyJar('IMPERIAL'));
 
-      fireEvent.changeText(screen.getByLabelText('Each holds'), '1133.98');
-      fireEvent.changeText(screen.getByLabelText('Reason'), 'Misread label');
-      fireEvent.press(screen.getByLabelText('Correct'));
+      fireEvent.changeText(screen.getByDisplayValue('1360.78'), '1133.98');
+      fireEvent.changeText(
+        screen.getByPlaceholderText(t('correctWeight.reasonPlaceholder')),
+        'Misread label',
+      );
+      await userEvent
+        .setup()
+        .press(screen.getByLabelText(t('correctWeight.correct')));
 
-      await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith({
         amount: 1133.98,
-        unitId: 'u-g',
-        unitType: null,
+        unitId: 'unit-g',
+        unitType: 'WEIGHT',
         reason: 'Misread label',
       });
     });

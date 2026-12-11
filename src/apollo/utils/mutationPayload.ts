@@ -1,0 +1,147 @@
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { isRecord } from '#utils/isRecord';
+import {
+  TopLevelErrorCode,
+  type Mutation,
+} from '#graphql/generated/schemaTypes';
+
+/**
+ * The two structural rules every errors-as-data reader depends on: which field
+ * holds the payload, and whether it is the success member. Answered ONCE — a
+ * classifier that diverges from the replay one dequeues a queued write as
+ * success while its cache entry stays reverted. `mutationResultInvariants` guards.
+ */
+
+/** The `__typename` of every member a mutation's result union can resolve as. */
+type MutationPayloadTypename = Mutation[Exclude<
+  keyof Mutation,
+  '__typename'
+>]['__typename'];
+
+export type MutationErrorTypename = Extract<
+  MutationPayloadTypename,
+  `${string}Error`
+>;
+
+/**
+ * Every member of a mutation result union that is not an `Error` is a success:
+ * the payload, or `AlreadyApplied`. The `Error` interface passes too, which is
+ * what makes a bare `... on Error` arm classify correctly.
+ */
+export const isErrorTypename = (
+  typename: string,
+): typename is MutationErrorTypename => typename.endsWith('Error');
+
+/**
+ * Every mutation selects exactly one top-level field, so the payload is the only
+ * entry. `null` means present but empty — how the offline queue reports a queued
+ * write, so it must reach the caller and not be folded into "missing".
+ * `undefined` means `data` was absent, had a field count other than one, or held
+ * a non-object — every `Mutation` field returns a `*Result` union.
+ */
+export function extractMutationPayload(
+  data: unknown,
+): { __typename?: MutationPayloadTypename; code?: string } | null | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const fields = Object.entries(data).filter(([key]) => key !== '__typename');
+  if (fields.length !== 1) return undefined;
+  const value: unknown = fields[0]?.[1];
+  if (value === null) return null;
+  return typeof value === 'object' ? value : undefined;
+}
+
+type PayloadOf<TData> = TData extends object
+  ? NonNullable<TData[Exclude<keyof TData, '__typename'>]>
+  : never;
+
+/**
+ * A mutation's payload: its result union minus every `…Error` member and
+ * `AlreadyApplied`, a success that answers no payload.
+ */
+export type AppliedPayload<TData> = Exclude<
+  PayloadOf<TData>,
+  { __typename: `${string}Error` | 'AlreadyApplied' }
+>;
+
+/**
+ * The row the write names is already gone. A removal settled with
+ * `removal: true` reports that as applied, so its cache update must converge on
+ * it too — otherwise the row stays on screen under a silent success.
+ */
+export function isAlreadyGone(data: unknown): boolean {
+  const payload = extractMutationPayload(data);
+  return (
+    payload?.__typename === 'NotFoundError' ||
+    payload?.code === TopLevelErrorCode.NotFound
+  );
+}
+
+/** A resend of a write that applied, whose rows are gone or whose answer was a secret. */
+export const ALREADY_APPLIED = 'AlreadyApplied';
+
+/**
+ * The payload of a mutation's result, or null for a refusal, a queued write,
+ * or `AlreadyApplied`: applied, with nothing to answer.
+ */
+export function appliedPayload<TData>(
+  data: TData | null | undefined,
+): AppliedPayload<TData> | null {
+  const payload = extractMutationPayload(data);
+  if (
+    !payload?.__typename ||
+    payload.__typename === ALREADY_APPLIED ||
+    isErrorTypename(payload.__typename)
+  ) {
+    return null;
+  }
+  return payload as AppliedPayload<TData>;
+}
+
+/**
+ * The payload fields a batch answers its elements' `BatchElementResult`s in:
+ * `itemResults` is a list create's lines (`elementResultFields.test.ts`).
+ */
+export const ELEMENT_RESULT_FIELDS: readonly string[] = [
+  'results',
+  'itemResults',
+];
+
+/** A batch answer's per-element results, in request order; none for any other answer. */
+export function elementResultsOf(payload: unknown): readonly unknown[] {
+  if (!isRecord(payload)) return [];
+  for (const field of ELEMENT_RESULT_FIELDS) {
+    const answered: unknown = payload[field];
+    if (Array.isArray(answered)) {
+      const results: readonly unknown[] = answered;
+      return results;
+    }
+  }
+  return [];
+}
+
+/**
+ * The path of the first field a `ValidationError` or batch failure names, from
+ * its `issues` in the order the server checked them; null for a whole-input rule.
+ */
+export function firstIssuePath(issues: unknown): string | null {
+  if (!Array.isArray(issues)) return null;
+  const first: unknown = issues[0];
+  return isRecord(first) && typeof first.path === 'string'
+    ? firstNonBlank(first.path) ?? null
+    : null;
+}
+
+/**
+ * Which input a refusal was about, as a BARE field name (an issue's path can be
+ * dotted). `message` is deliberately NOT returned — it is server-authored English
+ * — so the field routes to localized copy. The cost: one field can carry several
+ * rules, and one string has to cover them all.
+ */
+export function validationFieldName(data: unknown): string | null {
+  const payload = extractMutationPayload(data);
+  if (!payload || payload.__typename !== 'ValidationError') return null;
+  const field = firstIssuePath('issues' in payload ? payload.issues : null);
+  if (!field) return null;
+  const segments = field.split('.');
+  return firstNonBlank(segments[segments.length - 1]) ?? null;
+}

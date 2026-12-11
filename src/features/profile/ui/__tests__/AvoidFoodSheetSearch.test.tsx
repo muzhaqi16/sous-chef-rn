@@ -2,16 +2,14 @@
 
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { GraphQLError, Kind, valueFromASTUntyped, visit } from 'graphql';
+import { Kind, valueFromASTUntyped, visit } from 'graphql';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
-import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import { storeApi } from '#store';
+import { useStore } from '#store';
 import { profileTestIDs } from '#features/profile/testIDs';
 import {
   CommonlyAvoidedFoodsDocument,
@@ -27,18 +25,26 @@ jest.mock('#components/atoms/Icon', () => ({
 const BACON = { id: 'bacon', name: 'Bacon' };
 const TURKEY_BACON = { id: 'turkey-bacon', name: 'Turkey Bacon' };
 
-const searchMock = (foods: Array<{ id: string; name: string }>) =>
-  recordMock(SearchAvoidableFoodsDocument, {
-    data: { searchItems: { edges: foods.map(node => ({ node })) } },
+/** A server whose search finds `foods`, for any term. */
+const finding = (foods: Array<{ id: string; name: string }>) =>
+  new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+    searchItems: { edges: foods.map(node => ({ node })) },
   });
 
 const MILK = { id: 'milk', name: 'Milk' };
 const PEANUTS = { id: 'peanuts', name: 'Peanuts' };
 
-const suggestedMock = (foods: Array<{ id: string; name: string }>) =>
-  recordMock(CommonlyAvoidedFoodsDocument, {
-    data: { items: { edges: foods.map(node => ({ node })) } },
+/** `server`, listing `foods` as the ones people commonly avoid. */
+const suggesting = (
+  foods: Array<{ id: string; name: string }>,
+  server = new EdgeServer(),
+) =>
+  server.answers(CommonlyAvoidedFoodsDocument, {
+    items: { edges: foods.map(node => ({ node })) },
   });
+
+const searches = (server: EdgeServer) =>
+  server.requestsFor(SearchAvoidableFoodsDocument);
 
 const sheet = (visible: boolean) => (
   <AvoidFoodSheet visible={visible} onDismiss={jest.fn()} onPick={jest.fn()} />
@@ -71,10 +77,7 @@ const searchFilters = () => {
 };
 
 beforeEach(() => {
-  storeApi.setState({
-    isOnline: true,
-    apiReachable: null,
-  });
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 beforeEach(() => {
@@ -87,8 +90,8 @@ afterEach(() => {
 
 describe('AvoidFoodSheet search', () => {
   it('lists nothing and asks nothing for an empty or short term', async () => {
-    const search = searchMock([BACON]);
-    renderWithApollo(sheet(true), { operationMocks: [search.mock] });
+    const server = finding([BACON]);
+    renderOnDevice(sheet(true), { link: server.link });
 
     expect(row(BACON.id)).toBeNull();
 
@@ -96,7 +99,7 @@ describe('AvoidFoodSheet search', () => {
     type('  ba  ');
     await drainTimers();
 
-    expect(search.fired).toEqual([]);
+    expect(searches(server)).toEqual([]);
     expect(row(BACON.id)).toBeNull();
     expect(
       screen.queryByText(t('empty.noResultsFor', { query: 'ba' })),
@@ -104,8 +107,8 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('searches public foods only, never products, from three characters', async () => {
-    const search = searchMock([BACON, TURKEY_BACON]);
-    renderWithApollo(sheet(true), { operationMocks: [search.mock] });
+    const server = finding([BACON, TURKEY_BACON]);
+    renderOnDevice(sheet(true), { link: server.link });
 
     type('bac');
     await drainTimers();
@@ -113,12 +116,14 @@ describe('AvoidFoodSheet search', () => {
     expect(row(BACON.id)).toBeTruthy();
     expect(screen.getByText('Bacon')).toBeTruthy();
     expect(screen.getByText('Turkey Bacon')).toBeTruthy();
-    expect(search.fired).toEqual([expect.objectContaining({ query: 'bac' })]);
+    expect(searches(server)).toEqual([
+      expect.objectContaining({ query: 'bac' }),
+    ]);
     expect(searchFilters()).toEqual({ level: 'CONCEPT', visibility: 'PUBLIC' });
   });
 
   it('says when nothing matched', async () => {
-    renderWithApollo(sheet(true), { operationMocks: [searchMock([]).mock] });
+    renderOnDevice(sheet(true), { link: finding([]).link });
 
     type('zzz');
     await drainTimers();
@@ -129,9 +134,7 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('lists nothing once the search is cleared', async () => {
-    renderWithApollo(sheet(true), {
-      operationMocks: [searchMock([BACON]).mock],
-    });
+    renderOnDevice(sheet(true), { link: finding([BACON]).link });
 
     type('bacon');
     await drainTimers();
@@ -144,8 +147,8 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('lists nothing when opened again after a search', async () => {
-    const { rerender } = renderWithApollo(sheet(true), {
-      operationMocks: [searchMock([BACON]).mock],
+    const { rerender } = renderOnDevice(sheet(true), {
+      link: finding([BACON]).link,
     });
 
     type('bacon');
@@ -159,9 +162,9 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('says the search needs a connection while offline, and asks nothing', async () => {
-    storeApi.setState({ isOnline: false, apiReachable: null });
-    const search = searchMock([BACON]);
-    renderWithApollo(sheet(true), { operationMocks: [search.mock] });
+    useStore.setState({ isOnline: false, apiReachable: null });
+    const server = finding([BACON]);
+    renderOnDevice(sheet(true), { link: server.link });
 
     expect(
       screen.getByText(t('dietaryProfile.avoidSearchNeedsConnection')),
@@ -170,7 +173,7 @@ describe('AvoidFoodSheet search', () => {
     type('bacon');
     await drainTimers();
 
-    expect(search.fired).toEqual([]);
+    expect(searches(server)).toEqual([]);
     expect(row(BACON.id)).toBeNull();
     expect(screen.getByTestId(profileTestIDs.avoidSearchInput)).toBeTruthy();
   });
@@ -178,9 +181,9 @@ describe('AvoidFoodSheet search', () => {
   describe('with nothing typed', () => {
     it('lists the foods people commonly avoid, and a tap picks one', async () => {
       const onPick = jest.fn(() => Promise.resolve(true));
-      renderWithApollo(
+      renderOnDevice(
         <AvoidFoodSheet visible onDismiss={jest.fn()} onPick={onPick} />,
-        { operationMocks: [suggestedMock([MILK, PEANUTS]).mock] },
+        { link: suggesting([MILK, PEANUTS]).link },
       );
       await drainTimers();
 
@@ -200,14 +203,14 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('leaves out a food already avoided', async () => {
-      renderWithApollo(
+      renderOnDevice(
         <AvoidFoodSheet
           visible
           onDismiss={jest.fn()}
           avoided={new Set([MILK.id])}
           onPick={jest.fn()}
         />,
-        { operationMocks: [suggestedMock([MILK, PEANUTS]).mock] },
+        { link: suggesting([MILK, PEANUTS]).link },
       );
       await drainTimers();
 
@@ -216,11 +219,8 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('gives way to the results once a search is typed', async () => {
-      renderWithApollo(sheet(true), {
-        operationMocks: [
-          suggestedMock([MILK, PEANUTS]).mock,
-          searchMock([BACON]).mock,
-        ],
+      renderOnDevice(sheet(true), {
+        link: suggesting([MILK, PEANUTS], finding([BACON])).link,
       });
       await drainTimers();
       expect(row(MILK.id)).toBeTruthy();
@@ -236,9 +236,7 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('shows no title while the list is empty', async () => {
-      renderWithApollo(sheet(true), {
-        operationMocks: [suggestedMock([]).mock],
-      });
+      renderOnDevice(sheet(true), { link: suggesting([]).link });
       await drainTimers();
 
       expect(
@@ -247,18 +245,16 @@ describe('AvoidFoodSheet search', () => {
     });
 
     it('asks for nothing while the sheet is closed or the device is offline', async () => {
-      const suggested = suggestedMock([MILK]);
-      const { rerender } = renderWithApollo(sheet(false), {
-        operationMocks: [suggested.mock],
-      });
+      const server = suggesting([MILK]);
+      const { rerender } = renderOnDevice(sheet(false), { link: server.link });
       await drainTimers();
-      expect(suggested.fired).toEqual([]);
+      expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
 
-      storeApi.setState({ isOnline: false, apiReachable: null });
+      useStore.setState({ isOnline: false, apiReachable: null });
       rerender(sheet(true));
       await drainTimers();
 
-      expect(suggested.fired).toEqual([]);
+      expect(server.requestsFor(CommonlyAvoidedFoodsDocument)).toEqual([]);
       expect(row(MILK.id)).toBeNull();
       expect(
         screen.getByText(t('dietaryProfile.avoidSearchNeedsConnection')),
@@ -267,17 +263,12 @@ describe('AvoidFoodSheet search', () => {
   });
 
   it('says why a search failed', async () => {
-    const throttled: MockFor<typeof SearchAvoidableFoodsDocument> = {
-      request: { query: SearchAvoidableFoodsDocument, variables: () => true },
-      result: {
-        errors: [
-          new GraphQLError('Too many requests', {
-            extensions: { code: TopLevelErrorCode.OperationRateLimited },
-          }),
-        ],
-      },
-    };
-    renderWithApollo(sheet(true), { operationMocks: [throttled] });
+    renderOnDevice(sheet(true), {
+      link: new EdgeServer().fails(SearchAvoidableFoodsDocument, {
+        message: 'Too many requests',
+        extensions: { code: 'OPERATION_RATE_LIMITED' },
+      }).link,
+    });
 
     type('bacon');
     await drainTimers();

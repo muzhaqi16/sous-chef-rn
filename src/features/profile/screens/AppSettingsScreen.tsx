@@ -10,23 +10,29 @@ import {
   useAppSettings,
   type AppSettings,
 } from '#features/profile/hooks/useAppSettings';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { UnitSystem } from '#entities/account/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { AppPressable } from '#components/atoms/AppPressable';
 import {
-  useAppStore,
+  useHapticFeedbackOn,
   useShowNavigationLabels,
+  useUsageDataConsent,
   useUserId,
 } from '#store/useAppStore';
-import { useStore } from '#store';
-import { replayTipsFor } from '#hooks/settings/useFeatureHint';
+import {
+  recordUsageDataConsent,
+  setNavigationLabelsShown,
+} from '#store/accessors';
+import { setHapticFeedbackOn } from '#store/preferenceAccessors';
+import { telemetryConfig } from '#store/telemetryAccessors';
+import { replayTipsFor } from '#store/tipAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { useUserPreferences } from '#hooks/settings/useUserPreferences';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Telemetry } from '#services/telemetry';
 import { Text } from '#components/atoms/Text';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { useReceiptPhotoConsent } from '#features/receipts/hooks/useReceiptPhotoConsent';
@@ -41,7 +47,6 @@ export const AppSettingsScreen: React.FC = () => {
     settings,
     loading,
     hasLoadedSettings,
-    error,
     refetch,
     updateAppSetting,
     resetToDefaults,
@@ -51,22 +56,12 @@ export const AppSettingsScreen: React.FC = () => {
   // to come from `hasLoadedSettings`.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: hasLoadedSettings,
     isEmpty: false,
   });
 
-  // PERFORMANCE: Use selective selectors instead of inline functions
-  const hapticFeedbackEnabled = useAppStore(
-    state => state.hapticFeedbackEnabled,
-  );
-  const setHapticFeedbackEnabled = useAppStore(
-    state => state.setHapticFeedbackEnabled,
-  );
+  const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
-  const setShowNavigationLabels = useAppStore(
-    state => state.setShowNavigationLabels,
-  );
 
   // Per-user preferences
   const {
@@ -81,14 +76,12 @@ export const AppSettingsScreen: React.FC = () => {
     useReceiptPhotoConsent();
 
   // Telemetry consent
-  const userConsent = useAppStore(state => state.userConsent);
-  const setUserConsent = useAppStore(state => state.setUserConsent);
+  const userConsent = useUsageDataConsent();
 
   const handleConsentChange = (consent: boolean) => {
-    setUserConsent(consent);
+    recordUsageDataConsent(consent);
     // Immediately update running telemetry service to respect new consent
-    const config = useStore.getState().getTelemetryConfig();
-    Telemetry.updateConfig(config);
+    Telemetry.updateConfig(telemetryConfig());
   };
 
   /**
@@ -142,10 +135,10 @@ export const AppSettingsScreen: React.FC = () => {
   // `ModalPicker`, NOT `@react-native-picker/picker`: on Android its dropdown is
   // an Activity-themed DIALOG that follows the OS `uiMode`, not the app's theme
   // (so do `Alert.alert` and the date pickers).
-  const unitSystemOptions = [
-    { label: t('settings.unitMetric'), value: UnitSystem.Metric },
-    { label: t('settings.unitImperial'), value: UnitSystem.Imperial },
-    { label: t('settings.unitSystemDefault'), value: UnitSystem.System },
+  const unitSystemOptions: { label: string; value: UnitSystem }[] = [
+    { label: t('settings.unitMetric'), value: 'METRIC' },
+    { label: t('settings.unitImperial'), value: 'IMPERIAL' },
+    { label: t('settings.unitSystemDefault'), value: 'SYSTEM' },
   ];
   const selectedUnitLabel =
     unitSystemOptions.find(o => o.value === settings.preferredUnitSystem)
@@ -248,14 +241,14 @@ export const AppSettingsScreen: React.FC = () => {
           title={t('settings.hapticFeedback')}
           description={t('settings.hapticFeedbackDesc')}
           value={hapticFeedbackEnabled}
-          onValueChange={setHapticFeedbackEnabled}
+          onValueChange={setHapticFeedbackOn}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsNavigationLabelsSwitch}
           title={t('settings.navigationLabels')}
           description={t('settings.navigationLabelsDesc')}
           value={showNavigationLabels}
-          onValueChange={setShowNavigationLabels}
+          onValueChange={setNavigationLabelsShown}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsShowShoppingListImagesSwitch}

@@ -4,7 +4,6 @@ import {
   filterMealPlans,
   isPlanActiveOn,
   resolveCurrentMealPlan,
-  toMealPlanServerFilters,
 } from '../mealPlanFilters';
 
 const TODAY = '2026-03-10';
@@ -138,50 +137,6 @@ describe('filterMealPlans', () => {
   });
 });
 
-describe('toMealPlanServerFilters', () => {
-  it('sends nothing when no filter is set, whitespace search included', () => {
-    expect(
-      toMealPlanServerFilters(EMPTY_MEAL_PLAN_FILTERS, TODAY),
-    ).toBeUndefined();
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, search: '  ' },
-        TODAY,
-      ),
-    ).toBeUndefined();
-  });
-
-  it('names only the filters that are set, search trimmed', () => {
-    expect(
-      toMealPlanServerFilters(
-        { search: ' soup ', activeOnly: true, planType: null },
-        TODAY,
-      ),
-    ).toEqual({ search: 'soup', isActive: true, today: TODAY });
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, planType: MealPlanType.Monthly },
-        TODAY,
-      ),
-    ).toEqual({ planType: MealPlanType.Monthly });
-  });
-
-  it('states the device day beside isActive, and only there', () => {
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, activeOnly: true },
-        '2026-12-31',
-      ),
-    ).toEqual({ isActive: true, today: '2026-12-31' });
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, search: 'soup' },
-        '2026-12-31',
-      ),
-    ).toEqual({ search: 'soup' });
-  });
-});
-
 describe('resolveCurrentMealPlan', () => {
   const upcomingSoon = {
     id: 'soon',
@@ -205,20 +160,33 @@ describe('resolveCurrentMealPlan', () => {
     ).toBe('soon');
   });
 
-  it('keeps a plan current through its last day, over one starting tomorrow', () => {
-    const endingToday = {
-      id: 'ending',
-      startDate: '2026-03-05',
-      endDate: '2026-03-11',
-    };
+  // A plan's last day is one of its days: it is current until that day ends.
+  it.each([
+    ['its last day', '2026-03-05', '2026-03-11', '2026-03-11', 'ours'],
+    [
+      'the one day of a one-day plan',
+      '2026-03-11',
+      '2026-03-11',
+      '2026-03-11',
+      'ours',
+    ],
+    [
+      'the day after its last day',
+      '2026-03-05',
+      '2026-03-11',
+      '2026-03-12',
+      'soon',
+    ],
+  ])(
+    'judges the current plan on %s, over one starting the day after',
+    (_day, startDate, endDate, today, current) => {
+      const ours = { id: 'ours', startDate, endDate };
 
-    expect(
-      resolveCurrentMealPlan([upcomingSoon, endingToday], '2026-03-11')?.id,
-    ).toBe('ending');
-    expect(
-      resolveCurrentMealPlan([upcomingSoon, endingToday], '2026-03-12')?.id,
-    ).toBe('soon');
-  });
+      expect(resolveCurrentMealPlan([upcomingSoon, ours], today)?.id).toBe(
+        current,
+      );
+    },
+  );
 
   it('takes a plan that starts today as active, not as upcoming', () => {
     expect(

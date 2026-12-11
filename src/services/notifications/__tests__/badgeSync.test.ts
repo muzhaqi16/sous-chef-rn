@@ -1,154 +1,112 @@
 /**
- * The OS badge follows the cached unread count.
- *
- * Exercised against a real `InMemoryCache` rather than a mocked store
- * subscription: the count is server state now, and the property that matters —
- * "a not-yet-loaded count must not be applied as 0" — is a fact about reading
- * an empty cache, which a mock would only restate.
+ * The OS badge follows the unread count over the account's notification rows.
+ * The property that matters is that a count not read yet is never applied as
+ * 0, which only a real replica, empty or not, shows.
  */
 import notifee from 'react-native-notify-kit';
-import type { InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
-import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
-import { NotificationSummaryReadersFragmentDoc } from '#graphql/readers/notificationSummaryReaders.generated';
+import { anAccount } from '#/test-utils/builders/account';
+import { aNotification } from '#/test-utils/builders/notification';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { logger } from '#utils/environment';
+import { setupBadgeSync } from '../badgeSync';
 
 jest.mock('react-native-notify-kit', () => ({
   __esModule: true,
   default: { setBadgeCount: jest.fn().mockResolvedValue(undefined) },
 }));
 
-// A getter, not a captured value: the module under test imports `client` at
-// load time, which is before `mockCache` is assigned. Reading it lazily is what
-// lets each test start from a fresh cache.
-let mockCache: InMemoryCache;
-jest.mock('#app/apolloClient', () => ({
-  get client() {
-    return { cache: mockCache };
-  },
-}));
+const badge = jest.mocked(notifee.setBadgeCount);
 
-import { setupBadgeSync } from '../badgeSync';
-import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
-
-const mockSetBadgeCount = notifee.setBadgeCount as jest.Mock;
-
-const writeCount = (count: number) =>
-  seedQuery(mockCache, {
-    query: NotificationSummaryDocument,
-    data: {
-      __typename: 'Query',
-      notificationSummary: {
-        __typename: 'NotificationSummary',
-        id: 'me',
-        unreadCount: count,
-        hasUrgent: false,
-      },
-    },
-  });
+const unread = (...ids: string[]) => ids.map(id => aNotification({ id }));
+/** The account read whole: its notifications are all the device holds. */
+const ME = anAccount({ id: 'me' });
 
 describe('setupBadgeSync', () => {
   let teardown: () => void = () => {};
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCache = makeCache();
   });
 
-  afterEach(() => teardown());
-
-  // No hydration gate is needed. A cold start reads an empty cache, which is
-  // distinguishable from a real 0 — so there is no window where a default value
-  // could stomp a badge the server set on delivery.
-  it('applies nothing while the count is unknown', () => {
-    teardown = setupBadgeSync();
-
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+  afterEach(() => {
+    teardown();
   });
 
-  it('applies the count once it lands in the cache', async () => {
-    teardown = setupBadgeSync();
-
-    writeCount(3);
-    await Promise.resolve();
-
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(3);
-  });
-
-  it('applies a count already present when it starts', () => {
-    writeCount(5);
+  // A cold start leaves the badge the server set on delivery until the
+  // account's notifications are held.
+  it('applies nothing while the notifications are not held', () => {
+    seedDevice(...unread('n1'));
 
     teardown = setupBadgeSync();
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(5);
+    expect(badge).not.toHaveBeenCalled();
   });
 
-  it('applies each change, including a clear to zero', async () => {
-    writeCount(2);
+  it('applies the count once the account is read whole', () => {
+    seedDevice();
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
 
-    writeCount(0);
-    await Promise.resolve();
+    seedDevice(...unread('n1', 'n2', 'n3'), ME);
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(0);
+    expect(badge).toHaveBeenLastCalledWith(3);
   });
 
-  // Sign-out runs `client.clearStore()`, after which the read misses again.
-  // Before, that read returned early and left the previous user's count on the
-  // app icon for whoever signed in next.
-  it('clears the badge when the store is cleared after a count was applied', async () => {
-    writeCount(7);
+  it('applies a count already held when it starts', () => {
+    seedDevice(...unread('n1', 'n2'), ME);
+
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
 
-    await mockCache.reset();
-    await Promise.resolve();
-
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(0);
+    expect(badge).toHaveBeenCalledWith(2);
   });
 
-  // A notification write's payload states the summary; it lands on the
-  // normalized entity, never through `Query.notificationSummary` itself.
-  it("applies the count a write's payload states", async () => {
-    writeCount(4);
+  it('follows a replica opened after it starts', () => {
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
 
-    seedFragment(mockCache, {
-      id: 'NotificationSummary:me',
-      fragment: NotificationSummaryReadersFragmentDoc,
-      data: {
-        __typename: 'NotificationSummary',
-        id: 'me',
-        unreadCount: 7,
-        hasUrgent: false,
-      },
-    });
-    await Promise.resolve();
+    seedDevice(...unread('n1'), ME);
 
-    expect(mockSetBadgeCount).toHaveBeenCalledWith(7);
+    expect(badge).toHaveBeenLastCalledWith(1);
   });
 
-  it('does not re-apply an unchanged count', async () => {
-    writeCount(4);
+  it('applies each change, a clear to zero included', () => {
+    seedDevice(...unread('n1'), ME);
     teardown = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
-    writeCount(4);
-    await Promise.resolve();
+    seedDevice(aNotification({ id: 'n1', read: true }));
 
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+    expect(badge).toHaveBeenCalledWith(0);
+  });
+
+  // A session end empties the replica; the last person's count must not stay
+  // on the icon for whoever signs in next.
+  it('clears the badge when the session ends', () => {
+    seedDevice(...unread('n1', 'n2'), ME);
+    teardown = setupBadgeSync();
+    badge.mockClear();
+
+    resetSessionScopedStores();
+
+    expect(badge).toHaveBeenCalledWith(0);
+  });
+
+  it('does not re-apply an unchanged count', () => {
+    seedDevice(...unread('n1'), ME);
+    teardown = setupBadgeSync();
+    badge.mockClear();
+
+    seedDevice(...unread('n1'));
+
+    expect(badge).not.toHaveBeenCalled();
   });
 
   it('logs and does not throw when setBadgeCount rejects', async () => {
-    mockSetBadgeCount.mockRejectedValueOnce(new Error('no permission'));
+    badge.mockRejectedValueOnce(new Error('no permission'));
+    seedDevice(...unread('n1'), ME);
 
     expect(() => {
-      writeCount(2);
       teardown = setupBadgeSync();
     }).not.toThrow();
-
     await Promise.resolve();
     await Promise.resolve();
 
@@ -158,15 +116,14 @@ describe('setupBadgeSync', () => {
     );
   });
 
-  it('stops applying after teardown', async () => {
-    writeCount(1);
+  it('stops applying after teardown', () => {
+    seedDevice(...unread('n1'), ME);
     const stop = setupBadgeSync();
-    mockSetBadgeCount.mockClear();
+    badge.mockClear();
 
     stop();
-    writeCount(9);
-    await Promise.resolve();
+    seedDevice(aNotification({ id: 'n1', read: true }));
 
-    expect(mockSetBadgeCount).not.toHaveBeenCalled();
+    expect(badge).not.toHaveBeenCalled();
   });
 });

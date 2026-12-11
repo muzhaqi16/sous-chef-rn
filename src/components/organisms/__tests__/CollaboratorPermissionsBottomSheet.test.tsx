@@ -1,27 +1,25 @@
 'use no memo';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
 import React from 'react';
 import { screen, fireEvent } from '@testing-library/react-native';
 import CollaboratorPermissionsBottomSheet from '#features/shoppingList/components/CollaboratorPermissionsBottomSheet';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UpdateCollaboratorPermissionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));
 
-const makeCollaborator = (): ShoppingListCollaboratorFragment => ({
-  __typename: 'ShoppingListCollaborator',
+const makeCollaborator = (): ListCollaborator => ({
   id: 'c-1',
   collaboratorId: 'collab-1',
   email: 'test@example.com',
-  role: CollaboratorRole.Editor,
-  status: CollaboratorStatus.Active,
+  role: 'EDITOR',
+  status: 'ACTIVE',
   canEdit: true,
   canAddItems: true,
   canRemoveItems: true,
@@ -53,12 +51,12 @@ describe('CollaboratorPermissionsBottomSheet', () => {
   });
 
   it('shows nothing with no collaborator to edit', () => {
-    renderWithApollo(<CollaboratorPermissionsBottomSheet {...defaultProps} />);
+    renderOnDevice(<CollaboratorPermissionsBottomSheet {...defaultProps} />);
     expect(screen.queryByText('test@example.com')).toBeNull();
   });
 
   it('opens and shows collaborator email after calling open', () => {
-    renderWithApollo(
+    renderOnDevice(
       <CollaboratorPermissionsBottomSheet
         {...defaultProps}
         collaborator={makeCollaborator()}
@@ -68,7 +66,7 @@ describe('CollaboratorPermissionsBottomSheet', () => {
   });
 
   it('renders role options after opening', () => {
-    renderWithApollo(
+    renderOnDevice(
       <CollaboratorPermissionsBottomSheet
         {...defaultProps}
         collaborator={makeCollaborator()}
@@ -80,7 +78,7 @@ describe('CollaboratorPermissionsBottomSheet', () => {
   });
 
   it('offers Update and close in the header', () => {
-    renderWithApollo(
+    renderOnDevice(
       <CollaboratorPermissionsBottomSheet
         {...defaultProps}
         collaborator={makeCollaborator()}
@@ -91,7 +89,7 @@ describe('CollaboratorPermissionsBottomSheet', () => {
   });
 
   it('renders the granular permission toggles after opening', () => {
-    renderWithApollo(
+    renderOnDevice(
       <CollaboratorPermissionsBottomSheet
         {...defaultProps}
         collaborator={makeCollaborator()}
@@ -103,21 +101,22 @@ describe('CollaboratorPermissionsBottomSheet', () => {
   });
 
   it('fires the permissions mutation when a toggle changes', async () => {
-    const update = recordMock(UpdateCollaboratorPermissionsDocument, {
-      held: true,
-      data: {},
-    });
-    renderWithApollo(
+    const server = new EdgeServer().holds(
+      UpdateCollaboratorPermissionsDocument,
+    );
+    renderOnDevice(
       <CollaboratorPermissionsBottomSheet
         {...defaultProps}
         collaborator={makeCollaborator()}
       />,
-      { operationMocks: [update.mock] },
+      { link: server.link },
     );
     const switches = screen.getAllByRole('switch');
     fireEvent(switches[0]!, 'valueChange', false);
     await drainTimers();
-    expect(update.fired).toHaveLength(1);
+    expect(
+      server.requestsFor(UpdateCollaboratorPermissionsDocument),
+    ).toHaveLength(1);
     // The answer is held: the switch flips before the mutation resolves.
     expect(switches[0]!.props.value).toBe(false);
   });

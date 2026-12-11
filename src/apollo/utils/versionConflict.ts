@@ -1,0 +1,55 @@
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+
+/**
+ * The optimistic-lock failure: one spelling for the union member's `code` and
+ * the thrown `extensions.code`. `CONFLICT` refuses on state (already completed,
+ * already a member) and is deliberately not it.
+ */
+const VERSION_CONFLICT_CODE: string = ErrorCode.VersionConflict;
+
+/**
+ * Minimal shape of a GraphQL error carrying conflict metadata in `extensions`.
+ */
+interface GraphQLErrorLike {
+  extensions?: Record<string, unknown>;
+}
+
+/** Either an Apollo error wrapping `graphQLErrors`, or a single GraphQL error. */
+interface ConflictErrorLike extends GraphQLErrorLike {
+  graphQLErrors?: GraphQLErrorLike[];
+}
+
+function asConflictError(error: unknown): ConflictErrorLike | null {
+  return error && typeof error === 'object' ? error : null;
+}
+
+export const isVersionConflictCode = (code: unknown): boolean =>
+  code === VERSION_CONFLICT_CODE;
+
+export function isVersionConflictError(error: unknown): boolean {
+  const err = asConflictError(error);
+  if (!err) {
+    return false;
+  }
+
+  if (err.graphQLErrors) {
+    return err.graphQLErrors.some(gqlErr =>
+      isVersionConflictCode(gqlErr.extensions?.code),
+    );
+  }
+
+  if (err.extensions) {
+    return isVersionConflictCode(err.extensions.code);
+  }
+
+  return false;
+}
+
+/**
+ * Always the generic "updated elsewhere" body: `ConflictError.currentVersion`
+ * says which version won, which tells the person nothing.
+ */
+export function getVersionConflictMessage(): string {
+  return t('errors.codes.versionConflict');
+}

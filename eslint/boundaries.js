@@ -65,7 +65,7 @@ const BOUNDARY_ELEMENTS = [
   {
     type: 'shared',
     pattern:
-      'src/(components|hooks|screens|apollo|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
+      'src/(components|hooks|screens|apollo|replica|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
     partialMatch: false,
   },
   // An entity several features write: importable by every feature, below all
@@ -114,12 +114,29 @@ const BOUNDARY_POLICIES = [
           captured: { featureName: '!{{ from.element.captured.featureName }}' },
         },
       },
-      // A type-only import of a generated fragment is a feature's data
-      // contract, not a reach into its internals.
       dependency: { kind: 'value' },
     },
     message:
       "Cross-feature import into {{ to.element.captured.featureName }}'s internals is not allowed. Use a public hook from src/features/{{ to.element.captured.featureName }}/hooks/, or compose your own GraphQL operation. Type imports from its *Fragments.generated.ts are allowed.",
+  },
+  {
+    // A type-only import of a generated fragment is a feature's data contract;
+    // any other type from its internals is a reach into them.
+    from: {
+      element: { types: { anyOf: ['feature', ...FEATURE_INTERNALS] } },
+    },
+    disallow: {
+      to: {
+        element: {
+          types: { anyOf: FEATURE_INTERNALS },
+          captured: { featureName: '!{{ from.element.captured.featureName }}' },
+        },
+        file: { path: '!**/*Fragments.generated.ts' },
+      },
+      dependency: { kind: 'type' },
+    },
+    message:
+      "A type from {{ to.element.captured.featureName }}'s internals ties this file to them as a value import does. Take the app's type from its domain/ or a public hook; only its *Fragments.generated.ts types are importable.",
   },
   {
     from: { element: { types: { anyOf: ['shared', 'root'] } } },
@@ -272,24 +289,9 @@ const ONE_DOOR_POLICIES = [
   }),
 ];
 
-// ── The data layer stays out of what renders ──
-const DATA_LAYER_ZONE = {
-  target: [
-    './src/features/*/screens/**',
-    './src/features/*/components/**',
-    './src/features/*/ui/**',
-    './src/screens/**',
-    './src/components/**',
-  ],
-  from: './src/apollo',
-  message:
-    "A screen, sheet or list cell must not import the data layer. Move the cache read/write into a hook in the feature's hooks/ directory, or one beside the UI that owns its query, and return plain values and callbacks. See CLAUDE.md and openspec data-layer-boundary.",
-};
-
 /**
  * A data hook beside the UI whose query it runs: a display query belongs to
- * that UI, so its hook does too. It is held to the feature-hook rules, and the
- * data-layer zone does not apply to it.
+ * that UI, so its hook does too. It is held to the feature-hook rules.
  */
 const COLOCATED_DATA_HOOKS = [
   'src/features/*/{screens,components,ui}/**/use*.{ts,tsx}',
@@ -330,14 +332,7 @@ const BOUNDARY_ZONES = [
     message:
       'A molecule composes atoms. Importing an organism inverts the composition order — move the consumer up to organisms/. See src/components/atoms/README.md.',
   },
-
-  DATA_LAYER_ZONE,
 ];
-
-/** Every zone but the data layer's, for `COLOCATED_DATA_HOOKS`. */
-const COLOCATED_DATA_HOOK_ZONES = BOUNDARY_ZONES.filter(
-  zone => zone !== DATA_LAYER_ZONE,
-);
 
 // ── Layers ──
 //
@@ -418,7 +413,6 @@ const CORE_PATTERNS = LAYERS.filter(entry => entry.layer === 'core').flatMap(
 module.exports = {
   BOUNDARY_ZONES,
   COLOCATED_DATA_HOOKS,
-  COLOCATED_DATA_HOOK_ZONES,
   BOUNDARY_ELEMENTS,
   BOUNDARY_POLICIES,
   ONE_DOOR_POLICIES,

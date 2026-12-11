@@ -1,0 +1,45 @@
+import { Telemetry } from '#services/telemetry';
+import { sourceLabel } from '#domain/acquisition';
+import { accountAcquisition } from './installReferral';
+
+/**
+ * A new account's steps to activation; each names where its install came from,
+ * `none` for an account another sign-up on the install made.
+ */
+export type FunnelStep =
+  | 'signup_completed'
+  | 'onboarding_completed'
+  | 'activation_reached';
+
+export function trackFunnelStep(step: FunnelStep, method?: string): void {
+  Telemetry.trackEvent(step, {
+    ...(method ? { method } : {}),
+    acq_source: sourceLabel(accountAcquisition()),
+  });
+}
+
+export type InviteTarget = 'home' | 'list';
+
+/**
+ * `link`: a join link shared, as the share sheet reports it (Android counts a
+ * dismissed sheet). `code`: the join code copied. `email`: the API sent it.
+ */
+export function trackInviteShared(
+  target: InviteTarget,
+  method: 'link' | 'code' | 'email',
+): void {
+  Telemetry.trackEvent(
+    target === 'home' ? 'home_invite_shared' : 'list_invite_shared',
+    { method },
+  );
+}
+
+/** `link`: a join link (or one carried through the install); `code`: typed. */
+export function trackJoined(
+  target: InviteTarget,
+  method: 'link' | 'code' | 'email',
+): void {
+  Telemetry.trackEvent(target === 'home' ? 'home_joined' : 'list_joined', {
+    method,
+  });
+}

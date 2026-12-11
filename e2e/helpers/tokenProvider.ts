@@ -120,8 +120,10 @@ export async function getAuthTokens(): Promise<AuthTokens> {
           login(input: $input) {
             __typename
             ... on AuthPayload {
-              accessToken
-              refreshToken
+              session {
+                accessToken
+                refreshToken
+              }
               user {
                 id
                 email
@@ -165,7 +167,13 @@ export async function getAuthTokens(): Promise<AuthTokens> {
   // compiler can know, so it is stated once here rather than at each read.
   const json = (await response.json()) as {
     errors?: Array<{ message?: string }>;
-    data: { login: { __typename: string } & Partial<AuthTokens> };
+    data: {
+      login: {
+        __typename: string;
+        session?: Pick<AuthTokens, 'accessToken' | 'refreshToken'>;
+        user?: AuthTokens['user'];
+      };
+    };
   };
 
   if (json.errors) {
@@ -177,7 +185,9 @@ export async function getAuthTokens(): Promise<AuthTokens> {
   // A refusal (bad credentials, locked account) resolves as a different union
   // member with no `accessToken`, which would otherwise cache `undefined` and
   // fail later as an unauthenticated request rather than a login problem.
-  const { __typename, accessToken, refreshToken, user } = json.data.login;
+  const { __typename, session, user } = json.data.login;
+  const accessToken = session?.accessToken;
+  const refreshToken = session?.refreshToken;
   if (!accessToken || !refreshToken || !user) {
     throw new Error(
       `Login returned ${__typename} rather than AuthPayload — no access token. Check the test account (${TEST_USER.email}) exists and is not locked.`,

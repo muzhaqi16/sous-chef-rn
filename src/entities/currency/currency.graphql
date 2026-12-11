@@ -1,0 +1,9 @@
+# A currency as the reference feed lands it, retired ones included.
+fragment currency_row on Currency {
+  id
+  code
+  name
+  symbol
+  decimalPlaces
+  isActive
+}

@@ -23,10 +23,7 @@ export function useHomeManagement() {
     });
 
   // Mutations hook - CRUD operations
-  const { createHome, creating } = useHomeMutations({
-    refetch,
-    setSelectedPantryId,
-  });
+  const { createHome, creating } = useHomeMutations({ setSelectedPantryId });
 
   // Invitations hook - invite and join operations
   const {

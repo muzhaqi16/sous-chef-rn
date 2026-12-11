@@ -1,6 +1,9 @@
 import { useQuery } from '@apollo/client/react';
 import { useConnectionData } from '#hooks/utils/useConnectionData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
+import { useRecipeSummaries } from '#entities/recipe/recipeData';
+import { photoDisplayUrl } from '#utils/imageUtils';
+import type { Submission } from '#features/profile/domain/submission';
 import {
   MyReviewSubmissionsDocument,
   type MyReviewSubmissionsQuery,
@@ -8,9 +11,56 @@ import {
 
 const PAGE_SIZE = 20;
 
-/** A submission as the list holds it: the row reads its own fragment off this ref. */
-export type MyReportNode =
-  MyReviewSubmissionsQuery['myReviewSubmissions']['edges'][number]['node'];
+type SubmissionNode = NonNullable<
+  MyReviewSubmissionsQuery['me']
+>['reviewSubmissionsConnection']['edges'][number]['node'];
+
+/** The submission as the person's list shows it; `names` holds each recipe still shown. */
+function submissionOf(
+  node: SubmissionNode,
+  names: ReadonlyMap<string, string>,
+): Submission {
+  const sent = {
+    id: node.id,
+    sentAt: node.sentAt,
+    status: node.status,
+    senderNote: node.senderNote,
+    reviewNote: node.reviewNote,
+  };
+  switch (node.__typename) {
+    case 'UserReportSubmission':
+      return {
+        ...sent,
+        kind: 'report',
+        about: node.report.contentType,
+        reason: node.report.type,
+        subject:
+          (node.recipe && names.get(node.recipe.id)) ??
+          node.reportedUser.displayName,
+      };
+    case 'ItemReportSubmission':
+      return {
+        ...sent,
+        kind: 'itemReport',
+        subject: node.item.name,
+        photoUrl: node.photo ? photoDisplayUrl(node.photo, 'small') : null,
+      };
+    case 'ItemSuggestionSubmission':
+      return {
+        ...sent,
+        kind: 'suggestion',
+        subject: node.item.name,
+        photoUrl: null,
+      };
+    case 'ItemPhotoSubmission':
+      return {
+        ...sent,
+        kind: 'photo',
+        subject: node.item.name,
+        photoUrl: node.photo ? photoDisplayUrl(node.photo, 'small') : null,
+      };
+  }
+}
 
 /**
  * Everything the signed-in person sent for review, newest first, a page at a
@@ -24,12 +74,27 @@ export function useMyReports() {
 
   const connection = useConnectionData({
     data,
-    selector: result => result.myReviewSubmissions,
+    selector: result => result.me?.reviewSubmissionsConnection,
     key: 'MyReviewSubmissions',
     loading,
     observable,
     refetch,
   });
+
+  // A reported recipe is named by its held row, else by the copy this query
+  // cached; one the device removed names none.
+  const reported = connection.items.flatMap(node =>
+    node.__typename === 'UserReportSubmission' && node.recipe
+      ? [node.recipe.id]
+      : [],
+  );
+  const summaries = useRecipeSummaries(reported);
+  const names = new Map(
+    reported.flatMap((id, at): [string, string][] => {
+      const recipe = summaries[at]?.recipe;
+      return recipe ? [[id, recipe.name]] : [];
+    }),
+  );
 
   const state = useDataState({
     loading,
@@ -39,7 +104,7 @@ export function useMyReports() {
   });
 
   return {
-    reports: connection.items,
+    reports: connection.items.map(node => submissionOf(node, names)),
     state,
     hasMore: connection.hasMore,
     isLoadingMore: connection.isLoadingMore,

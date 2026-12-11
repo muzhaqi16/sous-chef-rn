@@ -3,10 +3,10 @@ import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation, type TranslationKey } from '#i18n';
 import type { CreateItemFormData } from '#features/catalog/utils/itemValidation';
 import {
-  StorageState,
-  ItemType,
-  BaseDimension,
-} from '#graphql/generated/schemaTypes';
+  ITEM_TYPES,
+  type BaseDimension,
+} from '#domain/items/createItemMapping';
+import { STORAGE_STATES } from '#entities/pantryItem/domain/pantryItem';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { FormNumberInput } from '#features/catalog/components/FormNumberInput';
@@ -32,8 +32,8 @@ export const isEditMode = (mode: AddItemFormMode): boolean =>
 export const requiresEditNote = (mode: AddItemFormMode): boolean =>
   mode === 'edit';
 
-const STORAGE_STATES = Object.values(StorageState);
-const ITEM_TYPES = Object.values(ItemType);
+/** The dimensions the picker offers after "none", in its order. */
+const DIMENSION_CHOICES: readonly BaseDimension[] = ['VOLUME', 'MASS', 'COUNT'];
 
 export type PageName = 'Basics' | 'Product' | 'Storage' | 'Inventory';
 export const PAGES: readonly [PageName, ...PageName[]] = [
@@ -185,18 +185,10 @@ export const buildTabFieldGroups = (
     props: { componentType: 'select' },
     options: [
       { label: t('baseDimension.none'), value: '' },
-      {
-        label: t(`baseDimension.${BaseDimension.Volume}`),
-        value: BaseDimension.Volume,
-      },
-      {
-        label: t(`baseDimension.${BaseDimension.Mass}`),
-        value: BaseDimension.Mass,
-      },
-      {
-        label: t(`baseDimension.${BaseDimension.Count}`),
-        value: BaseDimension.Count,
-      },
+      ...DIMENSION_CHOICES.map(dimension => ({
+        label: t(`baseDimension.${dimension}`),
+        value: dimension,
+      })),
     ],
   };
 

@@ -6,40 +6,8 @@
 //    a live session bound to the device, so the refresh-token revoke ends
 //    delivery. It unsubscribes the rotation listener and resets local state.
 //
-// Both read the registered Apollo client and module boundaries, so each
-// dependency is mocked at its module edge (the pattern in
-// authService.register.test.ts).
-
-import { ApolloClient, ApolloLink } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-
-const client = new ApolloClient({
-  cache: makeCache(),
-  link: ApolloLink.empty(),
-  defaultOptions: APOLLO_DEFAULT_OPTIONS,
-});
-const mockMutate = jest.spyOn(client, 'mutate');
-const mockQuery = jest.spyOn(client, 'query').mockResolvedValue({ data: {} });
-const mockCache = {
-  evict: jest.spyOn(client.cache, 'evict').mockReturnValue(true),
-  gc: jest.spyOn(client.cache, 'gc').mockReturnValue([]),
-};
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
-
-const mockStoreState = jest
-  .requireActual<typeof import('#store')>('#store')
-  .useStore.getState();
-jest.mock('#store', () => {
-  const actual = jest.requireActual<typeof import('#store')>('#store');
-  return {
-    ...actual,
-    useStore: { ...actual.useStore, getState: () => mockStoreState },
-  };
-});
+// The app's client sends to a fake API; the device's own services (its
+// information, notification permission and push tokens) are its edge.
 
 const mockCollect = jest.fn().mockResolvedValue({ deviceId: 'local-1' });
 jest.mock('#native/deviceInfo', () => ({
@@ -66,28 +34,16 @@ jest.mock('#services/push/pushTokenProvider', () => ({
     mockOnRefresh(listener),
 }));
 
-const mockPerformLogoutCleanup = jest.fn().mockResolvedValue(undefined);
-const mockCompleteLogout = jest.fn();
-jest.mock('#apollo/logoutCleanup', () => ({
-  LogoutCleanup: {
-    performLogoutCleanup: (...a: unknown[]) => mockPerformLogoutCleanup(...a),
-    completeLogout: (...a: unknown[]) => mockCompleteLogout(...a),
-  },
-}));
-
-jest.mock('#apollo/offlineQueue/queueManager', () => ({
-  queueManager: { onLogout: jest.fn(), onUserChange: jest.fn() },
-}));
-
 jest.mock('#services/auth/deviceId');
 
-jest.mock('#native/storage/keychain', () => ({
-  removeBiometricCredentials: jest.fn().mockResolvedValue(true),
-}));
+jest.mock('#native/storage/keychain', () =>
+  jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
+);
 
-import type { RootState } from '#store';
-import { createResetManager } from '#store/resetManager';
-import { registerApolloClient } from '#apollo/clientRegistry';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
+import { memoryKeychain } from '#/test-utils/memoryKeychain';
+import { useStore } from '#store';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
@@ -99,93 +55,150 @@ import {
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
 import { MOCK_DEVICE_ID } from '#services/auth/__mocks__/deviceId';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import * as backoff from '#utils/backoff';
+import { isRecord } from '#utils/isRecord';
+import {
+  registerSessionTeardown,
+  runSessionTeardown,
+} from '#store/sessionTeardown';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import {
+  RegisterDeviceDocument,
+  UpdateDeviceDocument,
+} from '#operations/auth/device.generated';
+import {
+  MyDeviceCredentialsDocument,
+  RevokeDeviceCredentialDocument,
+} from '#operations/auth/auth.generated';
+import { AccountRowDocument } from '#entities/account/account.generated';
 
 // A sign-out revokes and drops the slot through the step the app registers.
 registerMobileSessionHost();
 
-// The client the code under test reads from the registry.
-registerApolloClient(client);
-
-/** Route client.mutate: RegisterDevice by the `deviceId` it carries. */
-const routeMutate = () =>
-  mockMutate.mockImplementation(({ variables }) => {
-    const input = (variables?.input ?? {}) as Record<string, unknown>;
-    if ('deviceId' in input) {
-      return Promise.resolve({
-        data: {
-          registerDevice: {
-            __typename: 'RegisterDevicePayload',
-            device: { id: 'srv-1' },
-          },
-        },
-      });
-    }
-    return Promise.resolve({
-      data: {
-        updateDevice: {
-          __typename: 'UpdateDevicePayload',
-          device: { id: 'srv-1' },
-        },
-      },
-    });
-  });
-
-/** Flush the fire-and-forget registration promise chain. */
-const flush = async () => {
-  for (let i = 0; i < 12; i++) await Promise.resolve();
+const USER = {
+  id: 'u1',
+  email: 'u1@example.com',
+  emailVerified: true,
+  onBoarded: true,
 };
 
-/**
- * UpdateDevice call inputs carrying the given key. UpdateDevice inputs use `id`;
- * RegisterDevice uses `deviceId` (and always carries a `pushToken` key), so
- * requiring `id` excludes the registration call.
- */
-const updateCallsWith = (key: string) =>
-  mockMutate.mock.calls
-    .map(([opts]) => opts?.variables?.input)
+const REGISTERED: AnswerOf<typeof RegisterDeviceDocument> = {
+  registerDevice: {
+    __typename: 'RegisterDevicePayload',
+    device: { __typename: 'Device', id: 'srv-1' },
+  },
+};
+
+const REGISTER_REFUSED: AnswerOf<typeof RegisterDeviceDocument> = {
+  registerDevice: {
+    __typename: 'ValidationError',
+    code: ErrorCode.ValidationFailed,
+    disposition: ErrorDisposition.Fail,
+    message: 'refused',
+  },
+};
+
+const UPDATED: AnswerOf<typeof UpdateDeviceDocument> = {
+  updateDevice: {
+    __typename: 'UpdateDevicePayload',
+    device: { __typename: 'Device', id: 'srv-1' },
+  },
+};
+
+let server: EdgeServer;
+
+type Level = 'info' | 'warn' | 'error';
+const listening: {
+  level: Level;
+  text: string;
+  left: number;
+  done: () => void;
+}[] = [];
+
+/** Resolves once the logger has said `text` at `level`, `times` times. */
+const says = (level: Level, text: string, times = 1) =>
+  new Promise<void>(done => {
+    listening.push({ level, text, left: times, done });
+  });
+
+/** Resolves once a registration has landed. */
+const registered = () => says('info', 'Device registered successfully');
+
+/** The inputs of the requests for `document` that carry `key`. */
+const inputsWith = (
+  document: typeof RegisterDeviceDocument | typeof UpdateDeviceDocument,
+  key: string,
+) =>
+  server
+    .requestsFor(document)
+    .map(variables => variables.input)
     .filter(
       (input): input is Record<string, unknown> =>
-        !!input && 'id' in input && key in input,
+        isRecord(input) && key in input,
     );
+
+/** The device's registration as the server received it. */
+const registration = () => {
+  const [input] = inputsWith(RegisterDeviceDocument, 'deviceId');
+  if (!input) throw new Error('The device was not registered');
+  return input;
+};
+
+/** The device updates the server received that carry `key`. */
+const updatesWith = (key: string) => inputsWith(UpdateDeviceDocument, key);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  listening.length = 0;
+  for (const level of ['info', 'warn', 'error'] as const) {
+    jest.mocked(logger[level]).mockImplementation((...args: unknown[]) => {
+      const [message] = args;
+      if (typeof message !== 'string') return;
+      for (const listener of [...listening]) {
+        if (listener.level !== level || !message.startsWith(listener.text)) {
+          continue;
+        }
+        listener.left -= 1;
+        if (listener.left > 0) continue;
+        listening.splice(listening.indexOf(listener), 1);
+        listener.done();
+      }
+    });
+  }
   // `clearAllMocks` clears calls, not implementations, so a case that stands the
   // identity down has to be undone here or it leaks into every case after it.
   jest.mocked(ensureDeviceId).mockResolvedValue(MOCK_DEVICE_ID);
   jest.mocked(recordRegisteredLocale).mockReturnValue(false);
   mockCollect.mockResolvedValue({ deviceId: 'local-1' });
-  routeMutate();
-  Object.assign(mockStoreState, {
+  memoryKeychain.reset();
+  useStore.setState({
     isOnline: true,
+    apiReachable: true,
     user: null,
     // Registration belongs to a session; the cases below run inside one.
     accessToken: 'access-1',
     refreshToken: 'refresh-1',
-    clearAuth: jest.fn(),
-    // The real session end over this fake store, so a sign-out runs the
-    // teardown and the reset it runs in the app.
-    endSession: (...args: Parameters<RootState['endSession']>) =>
-      createResetManager(
-        partial => Object.assign(mockStoreState, partial),
-        () => mockStoreState,
-      ).endSession(...args),
-    setNavigationState: jest.fn(),
-    getUserNavigationState: jest.fn(() => ({})),
-    setUserNavigationState: jest.fn(),
   });
+  server = new EdgeServer()
+    .answers(RegisterDeviceDocument, REGISTERED)
+    .answers(UpdateDeviceDocument, UPDATED)
+    .answers(MyDeviceCredentialsDocument, {
+      me: { __typename: 'User', id: USER.id, deviceCredentials: [] },
+    });
+  deviceClient({ server });
 });
 
-/** The RegisterDevice input (it carries `deviceId`, not `id`). */
-const registerCall = () =>
-  mockMutate.mock.calls
-    .map(([opts]) => opts?.variables?.input)
-    .find(
-      (input): input is Record<string, unknown> =>
-        !!input && 'deviceId' in input,
-    );
+afterEach(() => {
+  if (jest.isMockFunction(backoff.sleep)) {
+    jest.mocked(backoff.sleep).mockRestore();
+  }
+});
+
+/** A registration's retries wait for ever, so a refused one sends once. */
+const noRetries = () =>
+  jest
+    .spyOn(backoff, 'sleep')
+    .mockImplementation(() => new Promise<void>(() => undefined));
 
 /**
  * Revoking OS notifications leaves the FCM token valid, so nothing server-side
@@ -197,20 +210,22 @@ describe('registerDeviceInBackground — push token write intent', () => {
     mockPermissionCheck.mockResolvedValueOnce('granted');
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-1');
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
-    expect(registerCall()).toMatchObject({ pushToken: 'apns-1' });
+    expect(registration()).toMatchObject({ pushToken: 'apns-1' });
   });
 
   it('clears the stored token when permission is not granted', async () => {
     mockPermissionCheck.mockResolvedValueOnce('blocked');
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
-    expect(registerCall()?.pushToken).toBeNull();
+    expect(registration().pushToken).toBeNull();
     // The provider is never consulted — a blocked permission cannot yield one.
     expect(mockAcquireToken).not.toHaveBeenCalled();
   });
@@ -224,71 +239,49 @@ describe('registerDeviceInBackground — push token write intent', () => {
     mockPermissionCheck.mockResolvedValueOnce('granted');
     mockAcquireToken.mockResolvedValueOnce(null);
     mockGetToken.mockResolvedValueOnce(null);
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
-    expect(registerCall()?.pushToken).toBeUndefined();
+    expect(registration().pushToken).toBeUndefined();
   });
 });
 
 // The server reads a "Device default" user's unit system from the registered
 // locale, so a picker asked before registration, or under another locale,
 // answered in the wrong system.
-describe('registerDeviceInBackground — the unit pickers', () => {
-  const droppedPickers = () =>
-    mockCache.evict.mock.calls.map(([options]) => options?.fieldName);
-
-  it('drops them once a registration lands a locale new to this session', async () => {
-    mockCollect.mockResolvedValueOnce({
-      deviceId: 'local-1',
-      language: 'en-US',
-    });
-    jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
-
-    registerDeviceInBackground();
-    await flush();
-
-    expect(recordRegisteredLocale).toHaveBeenCalledWith('en-US');
-    expect(droppedPickers()).toEqual([
-      'consumptionUnitsForPantryItem',
-      'restockUnitsForPantryItem',
-    ]);
-  });
-
-  // Over the cached settings, never by evicting a field of them: a settings
-  // read left incomplete falls back to metric until the answer lands.
+describe('registerDeviceInBackground — a new locale', () => {
+  // The account's row, landed over the one the device holds.
   it("re-reads what the new locale means for the device's unit system", async () => {
     jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
+    server.answers(AccountRowDocument, {
+      me: { __typename: 'User', id: USER.id },
+    });
 
     registerDeviceInBackground();
-    await flush();
+    await server.receives(AccountRowDocument);
 
-    expect(mockQuery).toHaveBeenCalledWith({
-      query: GetUserSettingsDocument,
-      fetchPolicy: 'network-only',
-    });
-    expect(droppedPickers()).not.toContain('deviceUnitSystem');
+    expect(server.requestsFor(AccountRowDocument)).toHaveLength(1);
   });
 
-  it('keeps them when the locale is the one already registered', async () => {
+  it('reads nothing again when the locale is the one already registered', async () => {
+    const landed = registered();
+
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
     expect(recordRegisteredLocale).toHaveBeenCalled();
-    expect(mockCache.evict).not.toHaveBeenCalled();
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(server.requestsFor(AccountRowDocument)).toEqual([]);
   });
 
   it('records nothing when the registration did not land', async () => {
-    mockMutate.mockResolvedValue({
-      data: {
-        registerDevice: { __typename: 'ValidationError', message: 'no' },
-      },
-    });
+    noRetries();
+    server.answers(RegisterDeviceDocument, REGISTER_REFUSED);
+    const refused = says('error', 'Device registration failed:');
 
     registerDeviceInBackground();
-    await flush();
+    await refused;
 
     expect(recordRegisteredLocale).not.toHaveBeenCalled();
   });
@@ -297,12 +290,12 @@ describe('registerDeviceInBackground — the unit pickers', () => {
   // so an en-US an earlier build guessed would never clear.
   it("clears the stored locale when the device's cannot be read", async () => {
     mockCollect.mockResolvedValueOnce({ deviceId: 'local-1', language: null });
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
-    const location = registerCall()?.location;
-
+    const location = registration().location;
     expect(location).toHaveProperty('language', null);
     // Nor a country it never read.
     expect(location).not.toHaveProperty('ipCountry');
@@ -311,10 +304,12 @@ describe('registerDeviceInBackground — the unit pickers', () => {
   // A LAN address says nothing about where the device is; the API records the
   // public address it sees.
   it("sends no address of the device's own", async () => {
-    registerDeviceInBackground();
-    await flush();
+    const landed = registered();
 
-    expect(registerCall()?.location).not.toHaveProperty('ipAddress');
+    registerDeviceInBackground();
+    await landed;
+
+    expect(registration().location).not.toHaveProperty('ipAddress');
   });
 });
 
@@ -324,13 +319,14 @@ describe('registerDeviceInBackground — the unit pickers', () => {
 describe('registerDeviceInBackground — no identity to register under', () => {
   it('collects nothing and does not retry', async () => {
     jest.mocked(ensureDeviceId).mockResolvedValue(null);
+    const gaveUp = says('warn', 'Background device registration failed');
 
     registerDeviceInBackground();
-    await flush();
+    await gaveUp;
 
     expect(mockCollect).not.toHaveBeenCalled();
     expect(ensureDeviceId).toHaveBeenCalledTimes(1);
-    expect(mockMutate).not.toHaveBeenCalled();
+    expect(server.requestsFor(RegisterDeviceDocument)).toEqual([]);
   });
 });
 
@@ -338,25 +334,8 @@ describe('registerDeviceInBackground — no identity to register under', () => {
 // the registration it started is still retrying. Each retry would go out with no
 // credential and set off a refresh that has no token to present.
 describe('registerDeviceInBackground — a session that ends', () => {
-  const refuse = () =>
-    mockMutate.mockResolvedValue({
-      data: {
-        registerDevice: {
-          __typename: 'ValidationError',
-          code: 'VALIDATION_FAILED',
-          message: 'refused',
-        },
-      },
-    });
-  const registerCalls = () =>
-    mockMutate.mock.calls.filter(
-      ([opts]) => 'deviceId' in (opts?.variables?.input ?? {}),
-    ).length;
-
-  afterEach(() => {
-    if (jest.isMockFunction(backoff.sleep)) {
-      jest.mocked(backoff.sleep).mockRestore();
-    }
+  beforeEach(() => {
+    server.answers(RegisterDeviceDocument, REGISTER_REFUSED);
   });
 
   it('stops retrying once the session ends', async () => {
@@ -371,27 +350,26 @@ describe('registerDeviceInBackground — a session that ends', () => {
           };
         }),
     );
-    refuse();
+    const refused = says('error', 'Device registration failed:');
 
     registerDeviceInBackground();
-    await flush();
-    expect(registerCalls()).toBe(1);
+    await refused;
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(1);
 
-    await require('#store/sessionTeardown').runSessionTeardown();
+    await runSessionTeardown();
     wake();
-    await flush();
+    // The retry loop resumes in the turn the wake queued, ahead of this one.
+    await Promise.resolve();
 
-    expect(registerCalls()).toBe(1);
+    expect(ensureDeviceId).toHaveBeenCalledTimes(1);
   });
 
-  it('does not start once the session has already ended', async () => {
-    Object.assign(mockStoreState, { accessToken: null, refreshToken: null });
+  it('does not start once the session has already ended', () => {
+    useStore.setState({ accessToken: null, refreshToken: null });
 
     registerDeviceInBackground();
-    await flush();
 
-    expect(mockCollect).not.toHaveBeenCalled();
-    expect(mockMutate).not.toHaveBeenCalled();
+    expect(ensureDeviceId).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalledWith(
       'Background device registration failed',
     );
@@ -403,13 +381,12 @@ describe('registerDeviceInBackground — a session that ends', () => {
       .spyOn(backoff, 'sleep')
       .mockResolvedValueOnce(undefined)
       .mockImplementation(() => new Promise<void>(() => undefined));
-    refuse();
+    const refusedTwice = says('error', 'Device registration failed:', 2);
 
     registerDeviceInBackground();
-    await flush();
-    await flush();
+    await refusedTwice;
 
-    expect(registerCalls()).toBe(2);
+    expect(server.requestsFor(RegisterDeviceDocument)).toHaveLength(2);
   });
 });
 
@@ -418,13 +395,13 @@ describe('registerDeviceInBackground — getToken dead-window re-check (P2-13)',
     // acquirePushToken timed out (null); the token arrives before the re-check.
     mockAcquireToken.mockResolvedValueOnce(null);
     mockGetToken.mockResolvedValueOnce('apns-late');
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
     // The device was registered (with no token) then updated with the late one.
-    const updates = updateCallsWith('pushToken');
-    expect(updates).toContainEqual(
+    expect(updatesWith('pushToken')).toContainEqual(
       expect.objectContaining({ id: 'srv-1', pushToken: 'apns-late' }),
     );
   });
@@ -432,130 +409,97 @@ describe('registerDeviceInBackground — getToken dead-window re-check (P2-13)',
   it('does not send a spurious update when the token is unchanged', async () => {
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-1');
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
     // No updateDevice(pushToken) — the token at registration already matched.
-    expect(updateCallsWith('pushToken')).toHaveLength(0);
+    expect(updatesWith('pushToken')).toHaveLength(0);
   });
 });
 
 describe('logout — session teardown and pacing', () => {
   it('runs the session teardown, as every other path that ends a session does', async () => {
-    const { registerSessionTeardown } = require('#store/sessionTeardown');
     const step = jest.fn();
     registerSessionTeardown('probe', step);
+    useStore.setState({ user: USER });
 
-    mockStoreState.user = {
-      id: 'u1',
-      email: 'u1@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    };
     await authService.logout();
 
     expect(step).toHaveBeenCalledTimes(1);
   });
 
   it('does not hold the sign-out behind a revoke while offline', async () => {
-    mockStoreState.user = {
-      id: 'u1',
-      email: 'u1@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    };
-    mockStoreState.isOnline = false;
-    mockQuery.mockClear();
+    useStore.setState({ user: USER, isOnline: false, apiReachable: null });
 
     await authService.logout();
 
     // Nothing to revoke against, so the round trip is not attempted at all.
-    expect(mockQuery).not.toHaveBeenCalled();
-    expect(mockStoreState.user).toBeNull();
+    expect(server.requestsFor(MyDeviceCredentialsDocument)).toEqual([]);
+    expect(useStore.getState().user).toBeNull();
   });
 });
 
 describe('revoking this device’s credential', () => {
-  // Restored here, not after the assertions, which a failing one skips.
-  afterEach(() => {
-    Object.assign(mockStoreState, { isOnline: true, apiReachable: null });
-  });
-
-  const listed = {
-    data: {
-      deviceCredentials: [
-        {
-          __typename: 'DeviceCredential',
-          id: 'dc-1',
-          deviceId: MOCK_DEVICE_ID,
-        },
-      ],
-    },
-  };
-
   it('is sent when the API answers although the network flag reads offline', async () => {
-    Object.assign(mockStoreState, { isOnline: false, apiReachable: true });
-    mockQuery.mockResolvedValueOnce(listed);
-    mockMutate.mockResolvedValueOnce({
-      data: {
+    useStore.setState({ isOnline: false, apiReachable: true });
+    server
+      .answers(MyDeviceCredentialsDocument, {
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          deviceCredentials: [
+            {
+              __typename: 'DeviceCredential',
+              id: 'dc-1',
+              deviceId: MOCK_DEVICE_ID,
+            },
+          ],
+        },
+      })
+      .answers(RevokeDeviceCredentialDocument, {
         revokeDeviceCredential: {
           __typename: 'RevokeDeviceCredentialPayload',
         },
-      },
-    });
+      });
 
     const revoked =
       await biometricService.revokeDeviceCredentialForThisDevice();
 
-    expect(mockMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ variables: { input: { id: 'dc-1' } } }),
-    );
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([
+      { input: { id: 'dc-1' } },
+    ]);
     expect(revoked).toBe(true);
   });
 
   it('is reported as not done when the listing fails', async () => {
-    mockQuery.mockResolvedValueOnce({
-      data: undefined,
-      error: new Error('listing failed'),
-    });
+    server.fails(MyDeviceCredentialsDocument, { message: 'listing failed' });
 
     const revoked =
       await biometricService.revokeDeviceCredentialForThisDevice();
 
     expect(revoked).toBe(false);
-    expect(mockMutate).not.toHaveBeenCalled();
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 });
 
 describe('a device update is judged by its result, not by not throwing', () => {
-  const refuse = (typename: string, code: string) =>
-    mockMutate.mockImplementation(({ variables }) => {
-      const input = (variables?.input ?? {}) as Record<string, unknown>;
-      if ('deviceId' in input) {
-        return Promise.resolve({
-          data: {
-            registerDevice: {
-              __typename: 'RegisterDevicePayload',
-              device: { id: 'srv-1' },
-            },
-          },
-        });
-      }
-      return Promise.resolve({
-        data: {
-          updateDevice: { __typename: typename, code, message: 'refused' },
-        },
-      });
-    });
-
   it('does not report a refused token rotation as delivered', async () => {
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-2');
-    refuse('NotFoundError', 'RESOURCE_NOT_FOUND');
+    server.answers(UpdateDeviceDocument, {
+      updateDevice: {
+        __typename: 'NotFoundError',
+        code: ErrorCode.NotFound,
+        disposition: ErrorDisposition.Fail,
+        message: 'refused',
+      },
+    });
+    const landed = registered();
 
     registerDeviceInBackground();
-    await flush();
+    await landed;
 
     expect(logger.info).not.toHaveBeenCalledWith(
       'Device push token updated after rotation',
@@ -571,33 +515,28 @@ describe('a device update is judged by its result, not by not throwing', () => {
 // registration: signing back in resumes delivery without re-registering, and a
 // write here would need the credential the session end is discarding.
 describe('a session end leaves the push registration to the server', () => {
-  const teardown = () =>
-    require('#store/sessionTeardown').runSessionTeardown() as Promise<void>;
-
-  it('sends no device update from the teardown', async () => {
+  it('sends nothing from the teardown', async () => {
+    const landed = registered();
     registerDeviceInBackground();
-    await flush();
-    mockMutate.mockClear();
+    await landed;
+    const sentBefore = server.received.length;
 
-    await teardown();
-    await flush();
+    await runSessionTeardown();
 
-    expect(mockMutate).not.toHaveBeenCalled();
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(server.received).toHaveLength(sentBefore);
   });
 
   it('forgets the registered locale, which the next account has not sent', async () => {
-    await teardown();
+    await runSessionTeardown();
 
     expect(clearRegisteredLocale).toHaveBeenCalled();
   });
 
   it('cannot skip the rest of the teardown', async () => {
-    const { registerSessionTeardown } = require('#store/sessionTeardown');
     const later = jest.fn();
     registerSessionTeardown('after-device-push-token', later);
 
-    await teardown();
+    await runSessionTeardown();
 
     expect(later).toHaveBeenCalledTimes(1);
   });
@@ -607,26 +546,21 @@ describe('logout — push/notification teardown', () => {
   it('unsubscribes the rotation listener and resets the session state', async () => {
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-1');
+    const landed = registered();
     registerDeviceInBackground();
-    await flush();
+    await landed;
     expect(mockOnRefresh).toHaveBeenCalledTimes(1);
 
-    mockStoreState.user = {
-      id: 'u1',
-      email: 'u1@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    };
-    mockMutate.mockClear();
+    useStore.setState({ user: USER });
     mockUnsubscribe.mockClear(); // count only logout's unsubscribe
 
     await authService.logout({ keepBiometricCredentials: true });
 
     // No clear: the row carries the device credential biometric sign-in
     // exchanges after a deliberate sign-out.
-    expect(updateCallsWith('clearPushToken')).toEqual([]);
+    expect(updatesWith('clearPushToken')).toEqual([]);
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
-    expect(mockStoreState.user).toBeNull();
+    expect(useStore.getState().user).toBeNull();
   });
 });
 
@@ -641,16 +575,16 @@ describe('a rotated push token', () => {
     );
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-1');
+    const landed = registered();
     registerDeviceInBackground();
-    await flush();
-    mockMutate.mockClear();
+    await landed;
 
     const [listener] = rotationListeners;
     listener?.('');
     listener?.('apns-2');
-    await flush();
+    await server.receives(UpdateDeviceDocument);
 
-    expect(updateCallsWith('pushToken')).toEqual([
+    expect(updatesWith('pushToken')).toEqual([
       { id: 'srv-1', pushToken: 'apns-2' },
     ]);
   });

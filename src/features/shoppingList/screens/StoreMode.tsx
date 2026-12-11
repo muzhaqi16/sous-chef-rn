@@ -12,6 +12,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useScreenTelemetry } from '#hooks/performance/useScreenTelemetry';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { SortableShoppingList } from '#features/shoppingList/components/SortableShoppingList/SortableList';
 import { StoreModeHeader } from '#features/shoppingList/components/storeMode/StoreModeHeader';
@@ -23,6 +24,7 @@ import {
 import { useStoreMode } from '#features/shoppingList/screens/useStoreMode';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type StoreModeProps = StaticScreenProps<{ listId: string }>;
 
@@ -38,6 +40,7 @@ const StoreModeBody: React.FC<{
   const { openMoveToAisle, openPurchaseAmount, openQuantityEdit } =
     useShoppingListModalActions();
   const showImages = useShowShoppingListImages();
+  const networkWithheld = useIsApiUnavailable();
   const [refreshing, setRefreshing] = useState(false);
 
   // A read, failed or in flight, leaves the lines the trip holds on screen: in
@@ -108,6 +111,7 @@ const StoreModeBody: React.FC<{
             hasMore={state.hasMore}
             isFetchingMore={state.isLoadingMore}
             itemCount={state.rows.length}
+            networkWithheld={networkWithheld}
           />
         }
         refreshing={refreshing}
@@ -140,7 +144,7 @@ const StoreModeBody: React.FC<{
  * Store mode: one list walked aisle by aisle in the store's order, the screen
  * kept awake. Opt-in from Settings while it is measured against the list.
  */
-export const StoreMode: React.FC<StoreModeProps> = ({ route }) => {
+const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
   const { listId } = route.params;
   const { t } = useTranslation();
   const { goBack, toBarcode } = useAppNavigation();
@@ -199,5 +203,18 @@ export const StoreMode: React.FC<StoreModeProps> = ({ route }) => {
         </ShoppingListModalsProvider>
       </ShoppingListPermissionsProvider>
     </SubScreen>
+  );
+};
+
+export const StoreMode: typeof StoreModeContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('labels.shoppingList'), back: goBack }}
+      testID={shoppingListTestIDs.storeModeScreen}
+    >
+      <StoreModeContent {...props} />
+    </HeldDataGate>
   );
 };

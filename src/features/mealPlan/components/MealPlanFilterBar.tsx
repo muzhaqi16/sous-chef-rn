@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { Chip } from '#components/molecules/Chip';
-import { MealPlanType } from '#graphql/generated/schemaTypes';
+import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import type { MealPlanFilterState } from '#features/mealPlan/utils/mealPlanFilters';
 
 interface MealPlanFilterBarProps {
@@ -41,13 +41,13 @@ export const MealPlanFilterBar: React.FC<MealPlanFilterBarProps> = ({
         />
         <Chip
           label={t('mealPlan.weekly')}
-          selected={filters.planType === MealPlanType.Weekly}
-          onPress={() => togglePlanType(MealPlanType.Weekly)}
+          selected={filters.planType === 'WEEKLY'}
+          onPress={() => togglePlanType('WEEKLY')}
         />
         <Chip
           label={t('mealPlan.monthly')}
-          selected={filters.planType === MealPlanType.Monthly}
-          onPress={() => togglePlanType(MealPlanType.Monthly)}
+          selected={filters.planType === 'MONTHLY'}
+          onPress={() => togglePlanType('MONTHLY')}
         />
       </View>
     </View>

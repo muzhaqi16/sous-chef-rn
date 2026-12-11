@@ -8,9 +8,9 @@ import { ThemedTextInput } from '#components/atoms/themedComponents';
 import {
   type EditableMatch,
   type MatchUpdate,
-  type PantryStackOption,
   getAvailabilityStatus,
-} from '#features/recipes/hooks/useRecipeIngredientMatching';
+} from '#features/recipes/domain/cookReview';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { Badge, type BadgeVariant } from '#components/atoms/Badge';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -35,7 +35,6 @@ const BADGE_CONFIG: Record<
   available: { labelKey: 'labels.available', variant: 'success' },
   partial: { labelKey: 'labels.partial', variant: 'warning' },
   missing: { labelKey: 'labels.missing', variant: 'danger' },
-  unsure: { labelKey: 'labels.check', variant: 'warning' },
 };
 
 const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
@@ -45,7 +44,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
   onUpdate,
 }) => {
   const { t } = useTranslation();
-  const stackAmount = (stack: PantryStackOption) =>
+  const stackAmount = (stack: PantryItem) =>
     formatAmountLeft(stack, readingSystem);
   const {
     match,
@@ -58,11 +57,11 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
     selectedSubstitute,
     includedBeforeSubstitute,
   } = editableMatch;
-  const status = getAvailabilityStatus(match);
+  const status = getAvailabilityStatus(editableMatch);
   const badge = BADGE_CONFIG[status];
   const isOptional = ingredient.isOptional;
   // The server's availability speaks for its own pick only.
-  const showsServerPick = selectedStack?.id === match.matchedPantryItem?.id;
+  const showsServerPick = (selectedStack?.id ?? null) === match.matchedStackId;
 
   // The field keeps its own text so a half-typed decimal ("1.") survives; it is
   // reseeded only when the quantity changes from outside the field.
@@ -147,7 +146,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
             >
               {t('ingredientMatch.substitutePart', {
                 part: part.text,
-                name: part.stack.itemName,
+                name: part.stack.name,
                 amount: stackAmount(part.stack),
               })}
             </Text>
@@ -157,14 +156,13 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
             options={stackOptions.map(stack => ({
               key: stack.id,
               label: t('labels.nameWithDetail', {
-                name: stack.itemName,
+                name: stack.name,
                 detail: stackAmount(stack),
               }),
             }))}
             selected={selectedStack.id}
             onSelect={id => {
               const picked = stackOptions.find(stack => stack.id === id);
-              // Picking a stack is the confirmation an unsure match waits for.
               if (picked) {
                 onUpdate(index, { selectedStack: picked, isIncluded: true });
               }
@@ -175,17 +173,11 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
           !!selectedStack && (
             <Text role="caption" tone="secondary" numberOfLines={1}>
               {t('ingredientMatch.matchedPantryItem', {
-                name: selectedStack.itemName,
+                name: selectedStack.name,
                 amount: stackAmount(selectedStack),
               })}
             </Text>
           )
-        )}
-
-        {status === 'unsure' && !isIncluded && (
-          <Text role="caption" tone="warning">
-            {t('ingredientMatch.unsureHint')}
-          </Text>
         )}
 
         <View style={styles.bottomRow}>

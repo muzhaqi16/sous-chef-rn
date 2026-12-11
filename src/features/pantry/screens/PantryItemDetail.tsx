@@ -1,12 +1,11 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React, { useEffect, useState } from 'react';
 import { alertService } from '#services/alertService';
-import { PantryItemHeldDetail } from '#features/pantry/components/PantryItemHeldDetail';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useTranslation } from '#i18n';
 import {
   usePantryItemDetailData,
-  type PantryItemDetailItem,
+  type PantryItemDetailData,
 } from './usePantryItemDetailData';
 import { pantryItemHeaderActions } from './pantryItemHeaderActions';
 import {
@@ -15,7 +14,7 @@ import {
 } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
-import { resolveImageUrl } from '#utils/imageUtils';
+import { imageUrl as imageUrlOf } from '#domain/image';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { GalleryHero } from '#features/catalog/ui/GalleryHero';
@@ -35,8 +34,9 @@ import {
   PantryItemDetailSheets,
   type PantryItemSheet,
 } from '#features/pantry/components/PantryItemDetailSheets';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const PantryItemDetail: React.FC<
+const PantryItemDetailContent: React.FC<
   StaticScreenProps<{
     itemId: string;
   }>
@@ -59,11 +59,10 @@ export const PantryItemDetail: React.FC<
 
   const data = usePantryItemDetailData(itemId);
   // A deleted stack stays on screen while the screen leaves: its removal lands
-  // in the cache first, and an absent row would read as a failed load.
-  const [deleting, setDeleting] = useState<PantryItemDetailItem | null>(null);
+  // on the device first, and an absent row would read as a failed load.
+  const [deleting, setDeleting] = useState<PantryItemDetailData['item']>(null);
   const {
     item: liveItem,
-    listedRow,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -114,11 +113,11 @@ export const PantryItemDetail: React.FC<
     toPantryItem({ itemId });
   };
 
-  const imageUrl = resolveImageUrl(item, 'large');
-  const gallery = entryGallery(item?.image, item?.item.photos);
+  const imageUrl = item ? imageUrlOf(item.image, 'large') : null;
+  const gallery = entryGallery(item?.entryImage, item?.catalogItem.photos);
   const reportPhoto = useReportPhotoHeaderAction(
-    item?.item,
-    item?.image,
+    item?.catalogItem,
+    item?.entryImage,
     gallery,
     pantryTestIDs.itemReportPhotoButton,
   );
@@ -185,17 +184,6 @@ export const PantryItemDetail: React.FC<
     );
   }
 
-  if (!item && itemState === 'offline' && listedRow) {
-    return (
-      <PantryItemHeldDetail
-        item={listedRow}
-        onBack={goBack}
-        onRetry={handleRefresh}
-        onEdit={permissions.canEditItems ? handleEdit : undefined}
-      />
-    );
-  }
-
   if (!item) {
     return (
       <CollapsingHeroDetail
@@ -228,7 +216,7 @@ export const PantryItemDetail: React.FC<
           }),
           ...reportPhoto.actions,
         ]}
-        title={item.itemName}
+        title={item.name}
         refreshing={refreshing}
         onRefresh={handleRefresh}
         parallax
@@ -256,7 +244,7 @@ export const PantryItemDetail: React.FC<
           actions={actions}
           canEdit={permissions.canEditItems}
         />
-        <PantryItemRecipesSection itemName={item.itemName} />
+        <PantryItemRecipesSection itemName={item.name} />
       </CollapsingHeroDetail>
 
       <PantryItemDetailSheets
@@ -270,5 +258,18 @@ export const PantryItemDetail: React.FC<
         onConflictRefresh={handleRefresh}
       />
     </>
+  );
+};
+
+export const PantryItemDetail: typeof PantryItemDetailContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      hero={{ title: t('labels.details'), onBack: goBack }}
+      testID={pantryTestIDs.itemDetail}
+    >
+      <PantryItemDetailContent {...props} />
+    </HeldDataGate>
   );
 };

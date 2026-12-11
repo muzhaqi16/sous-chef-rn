@@ -36,14 +36,6 @@ jest.mock('#native/storage/keychain', () => ({
   clearCredentials: jest.fn(() => Promise.resolve()),
 }));
 
-jest.mock('#apollo/client', () => ({
-  client: { clearStore: jest.fn(() => Promise.resolve()) },
-}));
-
-jest.mock('#apollo/offline/ApolloCachePersistence', () => ({
-  apolloCachePersistence: { clear: jest.fn() },
-}));
-
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { useBarcodeScannerStore } from '#features/barcode/store/barcodeScannerStore';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
@@ -55,6 +47,11 @@ import {
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
 import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
+import {
+  useNoteSeenItems,
+  useSeenItems,
+} from '#features/catalog/store/seenItemsStore';
+import { act, renderHook } from '@testing-library/react-native';
 import { registeredSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore, PERSISTED_KEYS } from '#store';
 import { featureHintKey } from '#store/slices/tutorialSlice';
@@ -65,7 +62,8 @@ import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
  *
  * The bar is "cannot identify the previous person or show their content to the
  * next one". A key belongs here only if that holds — not merely because
- * clearing it would be inconvenient.
+ * clearing it would be inconvenient. The replica's REFERENCE scope meets it
+ * too, and is kept (`localReplica.test.ts`).
  */
 const KEPT_ON_PURPOSE: Record<string, string> = {
   // Device-level appearance and input choices. They describe the device, not
@@ -81,8 +79,6 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   showNavigationLabels: 'device appearance choice',
   pantrySortOption: 'sort order, carries no content',
   pantrySortDirection: 'sort order, carries no content',
-  currencyDecimals:
-    "each currency's precision, the same table for every account",
 
   // Sign-in affordances, scoped per account by design.
   hasStoredCredentials:
@@ -116,18 +112,6 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
     'Record keyed by user id; a flag that the account was set up elsewhere',
   tipFacts:
     'Record keyed by user id; which first steps happened (a saved recipe), no content',
-
-  // Catalog data warmed for offline autocomplete. Identical for every account
-  // and independent of who was signed in; clearing it costs offline
-  // autocomplete and gains nothing.
-  cachedUnits: 'shared catalog reference data',
-  cachedCategories: 'shared catalog reference data',
-  cachedBrands: 'shared catalog reference data',
-  cachedStores: 'shared catalog reference data',
-  lastUnitsFetchedAt: 'freshness stamp for shared catalog data',
-  lastCategoriesFetchedAt: 'freshness stamp for shared catalog data',
-  lastBrandsFetchedAt: 'freshness stamp for shared catalog data',
-  lastStoresFetchedAt: 'freshness stamp for shared catalog data',
 
   // The route-level state machine. Set to 'auth' by the sign-out itself, so it
   // never carries a signed-in route forward.
@@ -181,8 +165,12 @@ describe('a session end leaves no data belonging to the previous person', () => 
     // The specific fields the review found. Named separately from the sweep
     // above so a regression reads as what it is, rather than as an unclassified
     // new key.
+    const seen = renderHook(() => ({
+      seen: useSeenItems(),
+      note: useNoteSeenItems(),
+    }));
+    act(() => seen.result.current.note([{ id: 'i1', as: 'suggestion' }]));
     useStore.setState({
-      cachedItemSuggestions: [{ id: 'i1', name: 'Insulin pens' }],
       selectedHomeId: 'home-1',
       selectedPantryId: 'pantry-1',
       selectedShoppingListId: 'list-1',
@@ -190,10 +178,10 @@ describe('a session end leaves no data belonging to the previous person', () => 
       user: { id: 'u1', email: 'first@example.com' },
     } as never);
 
-    await useStore.getState().endSession('signed_out');
+    await act(() => useStore.getState().endSession('signed_out'));
 
+    expect(seen.result.current.seen).toEqual([]);
     const state = useStore.getState();
-    expect(state.cachedItemSuggestions).toEqual([]);
     expect(state.selectedHomeId).toBeNull();
     expect(state.selectedPantryId).toBeNull();
     expect(state.selectedShoppingListId).toBeNull();
@@ -286,20 +274,6 @@ describe('a session end leaves no data belonging to the previous person', () => 
 
     expect(useOpenedCatalogRecipesStore.getState().recipeIds).toEqual({});
     expect(registeredSessionScopedStores()).toContain('openedCatalogRecipes');
-  });
-
-  it('keeps the offline reference caches, which belong to no account', async () => {
-    // The counterpart assertion: a session end that cleared these would pass
-    // the sweep above while silently regressing offline autocomplete.
-    useStore.setState({
-      cachedUnits: [{ id: 'u1', name: 'gram' }],
-      cachedCategories: [{ id: 'c1', name: 'Dairy' }],
-    } as never);
-
-    await useStore.getState().endSession('signed_out');
-
-    expect(useStore.getState().cachedUnits).toHaveLength(1);
-    expect(useStore.getState().cachedCategories).toHaveLength(1);
   });
 
   it('Signing out and back in: a finished guide does not show again', async () => {

@@ -1,7 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { ResolveShareLinkDocument } from '#operations/home/home.generated';
+import { shareLinkPreview } from '../domain/shareLink';
 
 /**
  * Identify what a `join/:code` link points at. `resolveShareLink` is
@@ -14,7 +15,7 @@ export function useResolveShareLink(code: string) {
   );
   // A null link is the server's "no match"; a failed read is `undefined`.
   const held = usePreservedQueryData(data, undefined, code);
-  const link = held?.resolveShareLink ?? null;
+  const link = shareLinkPreview(held?.resolveShareLink);
   const state = useDataState({
     loading,
     error,
@@ -23,5 +24,12 @@ export function useResolveShareLink(code: string) {
     skipped: !code,
   });
 
-  return { link, loading, state, refetch };
+  return {
+    link,
+    loading,
+    state,
+    refetch: async () => {
+      await refetch();
+    },
+  };
 }

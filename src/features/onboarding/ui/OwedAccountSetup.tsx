@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useOnboardingSetup } from '#features/onboarding/hooks/useOnboardingSetup';
 import { unreadAccountState } from '#features/onboarding/utils/unreadAccountState';
-import { useAppStore, useUser } from '#store/useAppStore';
+import { useStoredUserPreference, useUser } from '#store/useAppStore';
 import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
 
 const FinishAccountSetup = () => {
@@ -36,8 +36,6 @@ const FinishAccountSetup = () => {
  */
 export const OwedAccountSetup = () => {
   const userId = useUser()?.id;
-  const owed = useAppStore(state =>
-    userId ? state.userPreferences[userId]?.accountSetupOwed === true : false,
-  );
+  const owed = useStoredUserPreference(userId, 'accountSetupOwed') === true;
   return owed ? <FinishAccountSetup key={userId} /> : null;
 };

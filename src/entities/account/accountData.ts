@@ -1,0 +1,301 @@
+import type { ApolloClient } from '@apollo/client';
+import { useApolloClient } from '@apollo/client/react';
+import { asc } from 'drizzle-orm';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
+import {
+  sendLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import {
+  mirroredFrom,
+  refusedMirror,
+  settingsInput,
+  type SettingValues,
+} from '#domain/serverSettings';
+import { useTranslation } from '#i18n';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { heldIn } from '#replica/heldRows';
+import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { serverRowOf } from '#replica/serverState';
+import { useTableRead } from '#replica/useLiveRows';
+import { useServerChange } from '#replica/useServerChange';
+import {
+  mirrorSettings,
+  mirroredSettings,
+  signedInUserId,
+} from '#store/accessors';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
+import { snapshotFields } from '#utils/snapshotFields';
+import type { Account } from './domain/account';
+import type { BrandList } from './domain/brandList';
+import type { DietaryRestriction } from './domain/dietaryRestriction';
+import {
+  heldAccountRow,
+  rereadAccountRow,
+  useAccountHeld,
+  useAccountRow,
+} from './accountRow';
+import {
+  ACCOUNT_TABLE,
+  BRAND_LIST_ENTRY_TABLE,
+  BRAND_LIST_TABLE,
+  brandListEntryRows,
+  brandListRows,
+  DIETARY_RESTRICTION_TABLE,
+  dietaryRestrictionRows,
+  type AccountRow,
+  type DietaryRestrictionRow,
+} from './accountRows.generated';
+
+const toAccount = (row: AccountRow): Account => ({
+  id: row.id,
+  profile: row.profile && {
+    firstName: row.profile.firstName,
+    lastName: row.profile.lastName,
+    displayName: row.profile.displayName,
+    bio: row.profile.bio,
+    avatar: row.profile.avatar,
+    phone: row.profile.phone,
+    dateOfBirth: row.profile.dateOfBirth,
+    gender: row.profile.gender,
+    profileVisibility: row.profile.profileVisibility,
+  },
+  settings: row.settings && {
+    id: row.settings.id,
+    theme: row.settings.theme,
+    compactMode: row.settings.compactMode,
+    showTutorials: row.settings.showTutorials,
+    preferredUnitSystem: row.settings.preferredUnitSystem,
+    deviceUnitSystem: row.settings.deviceUnitSystem,
+    storeMode: row.settings.storeMode,
+    budgetAndPrices: row.settings.budgetAndPrices,
+    preferredCurrency: row.settings.preferredCurrency,
+    timezone: row.settings.timezone,
+  },
+  dietaryProfile: row.dietaryProfile && {
+    id: row.dietaryProfile.id,
+    calorieTarget: row.dietaryProfile.calorieTarget,
+    proteinTarget: row.dietaryProfile.proteinTarget,
+    carbsTarget: row.dietaryProfile.carbsTarget,
+    fatTarget: row.dietaryProfile.fatTarget,
+    cooksFor: row.dietaryProfile.cooksFor,
+    religiousDiet: row.dietaryProfile.religiousDiet,
+    maxCookTimeMinutes: row.dietaryProfile.maxCookTimeMinutes,
+  },
+  defaultHomeId: row.defaultHomeId,
+});
+
+const catchUp = async () => {
+  feedEngine.catchUp();
+};
+
+/**
+ * The signed-in person's account, live; null until the device holds its row.
+ * A screen waits for it only while the API is reachable; sign-in lands it.
+ */
+export function useAccount() {
+  const row = useAccountRow(useUserId() ?? null);
+  const offline = useIsApiUnavailable();
+  return {
+    account: row ? toAccount(row) : null,
+    loading: !row && !offline,
+    refetch: catchUp,
+  };
+}
+
+/**
+ * Asks the server for the account again: whether its address is verified now.
+ * Null when the read failed.
+ */
+export function useRereadAccount(): () => Promise<{
+  id: string;
+  emailVerified: boolean;
+} | null> {
+  const client = useApolloClient();
+  return async () => {
+    const row = await rereadAccountRow(client);
+    return row && { id: row.id, emailVerified: row.emailVerified === true };
+  };
+}
+
+/**
+ * The one writer of the account's settings: shown on the account's row and the
+ * store's mirror at once, replayed when the API is reachable, and put back
+ * only when the server refuses it, where no later change has replaced it.
+ * Module scope so the timezone effect's dependency never re-arms it. True when
+ * the change counts as saved (queued included).
+ */
+export async function applyAccountSettings(
+  client: ApolloClient,
+  updates: Partial<SettingValues>,
+  settle: WriteSettle,
+): Promise<boolean> {
+  const userId = signedInUserId() ?? undefined;
+  const settings = userId ? heldAccountRow(userId)?.settings : null;
+  // The store's mirror is no row, so its refusal is put back here.
+  const previous = snapshotFields<SettingValues>(
+    settings ?? mirroredSettings(),
+    updates,
+  );
+  mirrorSettings(mirroredFrom(updates));
+
+  const settled = await sendLocalWrite(
+    client.cache,
+    updateUserPreferencesWrite,
+    { input: settingsInput(updates) },
+    write =>
+      client.mutate({ mutation: UpdateUserPreferencesDocument, ...write }),
+    settle,
+    { userId, fields: updates },
+  );
+  const landed = settled.status !== 'failed';
+  if (!landed) {
+    mirrorSettings(
+      refusedMirror(
+        mirroredFrom(previous),
+        mirroredFrom(updates),
+        mirroredSettings(),
+      ),
+    );
+  }
+  return landed;
+}
+
+/** The account-settings writer, for a component; its settle is the only alerter. */
+export function useUpdateSettings() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+
+  const updateSettings = (
+    updates: Partial<SettingValues>,
+    failureMessage: string = t('settings.updateFailed'),
+  ): Promise<boolean> =>
+    applyAccountSettings(client, updates, { fallback: failureMessage });
+
+  return { updateSettings };
+}
+
+const toRestriction = (row: DietaryRestrictionRow): DietaryRestriction => ({
+  id: row.id,
+  diet: row.diet,
+  intolerance: row.intolerance,
+  healthGoal: row.healthGoal,
+  religiousDiet: row.religiousDiet,
+  item: row.item && { id: row.item.id, name: row.item.name },
+  severity: row.severity,
+  notes: row.notes,
+});
+
+/**
+ * The person's own restrictions, oldest first, live; `held` once the device
+ * holds the account, so none read is none.
+ */
+export function useDietaryRestrictions(): {
+  restrictions: readonly DietaryRestriction[];
+  held: boolean;
+} {
+  const { values } = useTableRead<MappedRows<DietaryRestriction>>(
+    heldReplica(),
+    DIETARY_RESTRICTION_TABLE.name,
+    'own-restrictions',
+    (store, previous) =>
+      mapRows(
+        rowDb(store)
+          .select()
+          .from(dietaryRestrictionRows)
+          .orderBy(
+            asc(dietaryRestrictionRows.createdAt),
+            asc(dietaryRestrictionRows.id),
+          )
+          .all(),
+        previous,
+        toRestriction,
+      ),
+    NO_MAPPED_ROWS,
+  );
+  return { restrictions: values, held: useAccountHeld() };
+}
+
+/** What the server screens suggestions by, as it holds it; null before the account is held. */
+function screeningOf(store: RowStore, userId: string | null): string | null {
+  const account = userId ? serverRowOf(store, ACCOUNT_TABLE, userId) : null;
+  if (!account) return null;
+  // A restriction carries no version, so its whole copy is compared.
+  const restrictions = heldIn(store, [DIETARY_RESTRICTION_TABLE])
+    .map(({ id }) => id)
+    .sort()
+    .flatMap(id => serverRowOf(store, DIETARY_RESTRICTION_TABLE, id) ?? []);
+  return JSON.stringify([
+    account.dietaryProfile?.religiousDiet ?? null,
+    restrictions,
+  ]);
+}
+
+/**
+ * Runs `onChange` once the server's copy of what screens suggestions (the
+ * religious diet and the restrictions) changes, by this device's write or
+ * another's.
+ */
+export function useScreeningChange(onChange: () => void): void {
+  const userId = useUserId() ?? null;
+  const screening = useTableRead(
+    heldReplica(),
+    [ACCOUNT_TABLE.name, DIETARY_RESTRICTION_TABLE.name],
+    `screening:${userId ?? ''}`,
+    open => screeningOf(open, userId),
+    null,
+  );
+  useServerChange(screening, onChange);
+}
+
+const NO_LISTS: readonly BrandList[] = [];
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name);
+
+/** The lists and their brands, by name: neither row carries when it was made. */
+const readBrandLists = (store: RowStore): readonly BrandList[] => {
+  const db = rowDb(store);
+  const entries = db.select().from(brandListEntryRows).all();
+  return db
+    .select()
+    .from(brandListRows)
+    .orderBy(asc(brandListRows.name), asc(brandListRows.id))
+    .all()
+    .map(list => ({
+      id: list.id,
+      name: list.name,
+      enabled: list.enabled,
+      brands: entries
+        .filter(entry => entry.brandListId === list.id)
+        .map(entry => ({
+          entryId: entry.id,
+          brandId: entry.brand.id,
+          name: entry.brand.name,
+          reason: entry.reason,
+        }))
+        .sort(byName),
+    }));
+};
+
+/**
+ * The person's own brand lists, live; `held` once the device holds the
+ * account, so none read is none.
+ */
+export function useHeldBrandLists(): {
+  lists: readonly BrandList[];
+  held: boolean;
+} {
+  const lists = useTableRead(
+    heldReplica(),
+    [BRAND_LIST_TABLE.name, BRAND_LIST_ENTRY_TABLE.name],
+    'brand-lists',
+    readBrandLists,
+    NO_LISTS,
+  );
+  return { lists, held: useAccountHeld() };
+}

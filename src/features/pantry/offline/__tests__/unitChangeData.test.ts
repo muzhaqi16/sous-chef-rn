@@ -1,0 +1,362 @@
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import { theReference } from '#/test-utils/builders/reference';
+import {
+  EdgeServer,
+  queueDrained,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
+import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
+import type {
+  ChangeOutcome,
+  PreviewOutcome,
+} from '#features/pantry/domain/unitChange';
+import {
+  ChangePantryItemUnitDocument,
+  PreviewPantryItemUnitChangeDocument,
+} from '#features/pantry/hooks/usePantryUnitChange.generated';
+import { t } from '#i18n';
+import { useStore } from '#store';
+import { usePantryUnitChange } from '../unitChangeData';
+
+/** Ounces and pounds, as the device's reference data holds them. */
+const OUNCES_AND_POUNDS = theReference({
+  units: [
+    { id: 'u-oz', symbol: 'oz', type: 'WEIGHT' },
+    { id: 'u-lb', symbol: 'lb', type: 'WEIGHT' },
+  ],
+});
+
+/** A preview from ounces into pounds, as the server states it. */
+const OZ_TO_LB = { fromUnit: { id: 'u-oz' }, toUnit: { id: 'u-lb' } };
+
+/** The pound a held stack of ounces moves into. */
+const POUNDS = theReference({
+  units: [{ id: 'unit-lb', symbol: 'lb', type: 'WEIGHT' }],
+});
+
+/** Previews moving stack pi-1 into pounds, as the edit form asks. */
+async function previewOn(
+  server: EdgeServer,
+): Promise<PreviewOutcome | undefined> {
+  const { result } = renderHookOnDevice(() => usePantryUnitChange(), {
+    link: server.link,
+    seed: [OUNCES_AND_POUNDS],
+  });
+  let outcome: PreviewOutcome | undefined;
+  await act(async () => {
+    outcome = await result.current.preview('pi-1', { unitId: 'u-lb' });
+  });
+  return outcome;
+}
+
+/**
+ * Previews stack pi-1 at version 3 and makes that change to stack `id`,
+ * which `server` answers.
+ */
+async function changeOn(
+  server: EdgeServer,
+  id = 'pi-1',
+): Promise<ChangeOutcome | undefined> {
+  const { result } = renderHookOnDevice(() => usePantryUnitChange(), {
+    link: server.answers(PreviewPantryItemUnitChangeDocument, {
+      previewPantryItemUnitChange: { version: 3, ...OZ_TO_LB },
+    }).link,
+    seed: [OUNCES_AND_POUNDS],
+  });
+  let made: ChangeOutcome | undefined;
+  await act(async () => {
+    const outcome = await result.current.preview('pi-1', { unitId: 'u-lb' });
+    if (outcome.status !== 'ready') throw new Error('Not previewed');
+    made = await result.current.change(
+      id,
+      { unitId: 'u-lb' },
+      outcome.seen,
+      outcome.preview,
+    );
+  });
+  return made;
+}
+
+afterEach(() => {
+  useStore.setState({ isOnline: true, apiReachable: null });
+});
+
+describe('a preview', () => {
+  it('asks nothing of a server it cannot reach', async () => {
+    useStore.setState({ apiReachable: false });
+    const server = new EdgeServer();
+
+    await expect(previewOn(server)).resolves.toEqual({ status: 'offline' });
+    expect(server.received).toEqual([]);
+  });
+
+  it("returns the server's before and after, in the app's terms", async () => {
+    const server = new EdgeServer().answers(
+      PreviewPantryItemUnitChangeDocument,
+      {
+        previewPantryItemUnitChange: {
+          version: 3,
+          ...OZ_TO_LB,
+          quantityBefore: 2,
+          quantityAfter: 1.1,
+          refusal: {
+            code: 'UNIT_CHANGE_NEEDS_RESOLUTION',
+            field: 'resolution',
+          },
+        },
+      },
+    );
+
+    const outcome = await previewOn(server);
+
+    expect(server.requestsFor(PreviewPantryItemUnitChangeDocument)).toEqual([
+      { input: { id: 'pi-1', unitId: 'u-lb' } },
+    ]);
+    const preview = outcome?.status === 'ready' ? outcome.preview : null;
+    expect(preview).toMatchObject({
+      quantityBefore: 2,
+      quantityAfter: 1.1,
+      refusal: {
+        code: 'UNIT_CHANGE_NEEDS_RESOLUTION',
+        field: 'resolution',
+        needsResolution: true,
+      },
+    });
+    // The lock its change goes with stays with the data layer.
+    expect(preview).not.toHaveProperty('version');
+  });
+});
+
+describe('a change', () => {
+  it('is made at the version its preview read', async () => {
+    const server = new EdgeServer().answers(ChangePantryItemUnitDocument, {
+      changePantryItemUnit: { __typename: 'ChangePantryItemUnitPayload' },
+    });
+
+    await expect(changeOn(server)).resolves.toEqual({ status: 'changed' });
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
+      {
+        input: {
+          id: 'pi-1',
+          unitId: 'u-lb',
+          version: 3,
+        },
+        batchesFirst: 100,
+      },
+    ]);
+  });
+
+  it('shows at once in the confirmed figures when the connection drops, and is sent once back', async () => {
+    const server = new EdgeServer()
+      .answers(PreviewPantryItemUnitChangeDocument, {
+        previewPantryItemUnitChange: {
+          version: 1,
+          fromUnit: { id: 'unit-oz' },
+          toUnit: { id: 'unit-lb' },
+          quantityAfter: 2.5,
+          heldQuantityAfter: 2.5,
+          batches: [],
+          refusal: null,
+          conflictingPantryItemId: null,
+        },
+      })
+      .answers(ChangePantryItemUnitDocument, {
+        changePantryItemUnit: { __typename: 'ChangePantryItemUnitPayload' },
+      });
+    const { result } = renderHookOnDevice(
+      () => ({ ...usePantryUnitChange(), stack: usePantryItem('pi-1') }),
+      {
+        seed: [
+          anAccount({ id: 'user-1' }),
+          POUNDS,
+          aPantry({
+            id: 'p1',
+            items: [
+              aPantryItem({
+                id: 'pi-1',
+                quantity: 40,
+                unit: { symbol: 'oz', type: 'WEIGHT' },
+              }),
+            ],
+          }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    let previewed: PreviewOutcome | undefined;
+    await act(async () => {
+      previewed = await result.current.preview('pi-1', { unitId: 'unit-lb' });
+    });
+    if (previewed?.status !== 'ready') throw new Error('Not previewed');
+    const { seen, preview } = previewed;
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    let made: ChangeOutcome | undefined;
+    act(() => {
+      void result.current
+        .change('pi-1', { unitId: 'unit-lb' }, seen, preview)
+        .then(outcome => {
+          made = outcome;
+        });
+    });
+    await act(async () => undefined);
+
+    expect(made).toEqual({ status: 'changed' });
+    expect(result.current.stack).toMatchObject({
+      quantity: 2.5,
+      unit: { id: 'unit-lb' },
+    });
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([]);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
+      {
+        input: {
+          id: 'pi-1',
+          unitId: 'unit-lb',
+          version: 1,
+        },
+        batchesFirst: 100,
+      },
+    ]);
+  });
+
+  /**
+   * Confirms stack pi-1's move from 40 oz to 2.5 lb, drops the connection,
+   * and replays it on reconnecting to a server that calls it stale and holds
+   * the stack as `held` now.
+   */
+  async function replayedStale(held: {
+    quantity: number;
+    unit: { id: string };
+  }) {
+    const server = new EdgeServer()
+      .answers(PreviewPantryItemUnitChangeDocument, {
+        previewPantryItemUnitChange: {
+          version: 1,
+          fromUnit: { id: 'unit-oz' },
+          toUnit: { id: 'unit-lb' },
+          quantityAfter: 2.5,
+          heldQuantityAfter: 2.5,
+          batches: [],
+          refusal: null,
+          conflictingPantryItemId: null,
+        },
+      })
+      .answers(ChangePantryItemUnitDocument, {
+        changePantryItemUnit: {
+          __typename: 'ConflictError',
+          code: 'VERSION_CONFLICT',
+        },
+      })
+      .answers(PantryItemForConflictDocument, {
+        pantryItem: { id: 'pi-1', version: 2, ...held },
+      });
+    const { result } = renderHookOnDevice(
+      () => ({ ...usePantryUnitChange(), ...useChangesNotSaved() }),
+      {
+        seed: [
+          anAccount({ id: 'user-1' }),
+          POUNDS,
+          aPantry({
+            id: 'p1',
+            items: [
+              aPantryItem({
+                id: 'pi-1',
+                quantity: 40,
+                unit: { symbol: 'oz', type: 'WEIGHT' },
+              }),
+            ],
+          }),
+        ],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    let previewed: PreviewOutcome | undefined;
+    await act(async () => {
+      previewed = await result.current.preview('pi-1', { unitId: 'unit-lb' });
+    });
+    if (previewed?.status !== 'ready') throw new Error('Not previewed');
+    const { seen, preview } = previewed;
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+    act(() => {
+      void result.current.change('pi-1', { unitId: 'unit-lb' }, seen, preview);
+    });
+    await act(async () => undefined);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toHaveLength(1);
+    expect(server.requestsFor(PantryItemForConflictDocument)).toEqual([
+      { id: 'pi-1' },
+    ]);
+    return result.current.changes;
+  }
+
+  it('is kept as not saved where the stack moved on before it was sent', async () => {
+    // Someone used some meanwhile: still ounces, and fewer of them.
+    await expect(
+      replayedStale({ quantity: 30, unit: { id: 'unit-oz' } }),
+    ).resolves.toEqual([expect.objectContaining({ reason: 'conflict' })]);
+  });
+
+  it('settles where the server already holds the change', async () => {
+    await expect(
+      replayedStale({ quantity: 2.5, unit: { id: 'unit-lb' } }),
+    ).resolves.toEqual([]);
+  });
+
+  it('sends nothing confirmed from the preview of another stack', async () => {
+    const server = new EdgeServer();
+
+    await expect(changeOn(server, 'pi-2')).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([]);
+  });
+
+  it('reports a stack that moved on since the preview, to preview again', async () => {
+    const server = new EdgeServer().answers(ChangePantryItemUnitDocument, {
+      changePantryItemUnit: {
+        __typename: 'ConflictError',
+        code: 'VERSION_CONFLICT',
+      },
+    });
+
+    await expect(changeOn(server)).resolves.toEqual({ status: 'conflict' });
+  });
+
+  it('names the refused input in its own copy', async () => {
+    const server = new EdgeServer().answers(ChangePantryItemUnitDocument, {
+      changePantryItemUnit: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'raw server words',
+        issues: [{ path: 'quantity' }],
+      },
+    });
+
+    await expect(changeOn(server)).resolves.toEqual({
+      status: 'failed',
+      field: 'quantity',
+      message: t('errors.field.quantity'),
+    });
+  });
+});

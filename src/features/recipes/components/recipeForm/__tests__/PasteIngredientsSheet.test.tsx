@@ -1,52 +1,44 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useStore } from '#store';
 import { t } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { pastedLines } from '#features/recipes/utils/pastedIngredients';
 import { PasteIngredientsSheet } from '../PasteIngredientsSheet';
 
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
-
 beforeEach(() => {
-  jest.useFakeTimers();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.mocked(useIsApiUnavailable).mockReturnValue(false);
-});
-
+/** The server reads each pasted line back as written. */
 function renderSheet(room: number) {
-  const parse = recordMock(ParseIngredientLinesDocument, {
-    dataFor: vars => ({
+  const server = new EdgeServer().answersFrom(
+    ParseIngredientLinesDocument,
+    vars => ({
       parseIngredientLines: {
         lines: (vars.input as { lines: string[] }).lines.map(line => ({
           originalText: line,
         })),
       },
     }),
-  });
+  );
   const onPasted = jest.fn();
   const onDismiss = jest.fn();
-  renderWithApollo(
+  renderOnDevice(
     <PasteIngredientsSheet
       visible
       room={room}
       onPasted={onPasted}
       onDismiss={onDismiss}
     />,
-    { operationMocks: [parse.mock] },
+    { link: server.link },
   );
-  return { onPasted, onDismiss };
+  return { server, onPasted, onDismiss };
 }
 
 const paste = (text: string) =>
@@ -55,14 +47,22 @@ const paste = (text: string) =>
     text,
   );
 
+const add = () =>
+  userEvent
+    .setup()
+    .press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
+
 describe('PasteIngredientsSheet', () => {
   it('adds a row per pasted line, keeping each line as written', async () => {
-    const { onPasted, onDismiss } = renderSheet(10);
+    const { server, onPasted, onDismiss } = renderSheet(10);
 
     paste('2 cups flour\n\nsalt, to taste');
-    fireEvent.press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
+    await add();
+    await server.answered(ParseIngredientLinesDocument);
 
-    await drainTimers();
+    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([
+      { input: { lines: ['2 cups flour', 'salt, to taste'], locale: 'en-US' } },
+    ]);
     expect(onPasted).toHaveBeenCalledTimes(1);
     expect(onPasted.mock.calls[0][0]).toEqual([
       expect.objectContaining({ originalText: '2 cups flour' }),
@@ -85,7 +85,7 @@ describe('PasteIngredientsSheet', () => {
   });
 
   it('cannot read lines while the API is unavailable, and says why', () => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(true);
+    useStore.setState({ apiReachable: false });
     renderSheet(10);
 
     paste('2 cups flour');
@@ -100,14 +100,14 @@ describe('PasteIngredientsSheet', () => {
   });
 
   it('says on the field that nothing was pasted, and reads nothing', async () => {
-    const { onPasted } = renderSheet(5);
+    const { server, onPasted } = renderSheet(5);
 
-    fireEvent.press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
-    await drainTimers();
+    await add();
 
     expect(
       screen.getByText(t('recipes.pasteIngredientsRequired')),
     ).toBeTruthy();
+    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([]);
     expect(onPasted).not.toHaveBeenCalled();
   });
 

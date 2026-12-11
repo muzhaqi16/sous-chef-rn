@@ -27,6 +27,8 @@ export const SESSION_SCOPED_PERSISTED_KEYS: string[] = [
   'sous-chef-receipt-photo-consent',
   // features/catalog/store/storePickerStore.ts: the zip stores were found near.
   'sous-chef-store-picker',
+  // features/catalog/store/seenItemsStore.ts: the items searches answered.
+  'sous-chef-seen-items',
   // features/onboarding/store/onboardingProgressStore.ts: answers and the step reached.
   'sous-chef-onboarding-progress',
   // features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away.

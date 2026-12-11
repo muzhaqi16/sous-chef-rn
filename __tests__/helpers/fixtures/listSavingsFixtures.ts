@@ -1,5 +1,7 @@
+import { landListSeed } from '#/test-utils/scopeRowSeed';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
+import { money } from './money';
 import { asAbbreviation } from './unitLabels';
 
 export type SavingsAnswer = ListSavingsQuery['shoppingListStoreSavings'];
@@ -8,13 +10,6 @@ export type SavingsCell = SavingsCandidate['lines'][number];
 
 export const ANSWERED_AT = '2026-10-29T15:00:00.000Z';
 export const SEEN_TODAY = '2026-10-29T09:00:00.000Z';
-
-const USD: SavingsAnswer['currency'] = {
-  __typename: 'Currency',
-  id: 'usd',
-  code: 'USD',
-  decimalPlaces: 2,
-};
 
 export const OZ: SavingsCell['packageNetWeightUnit'] = asAbbreviation({
   __typename: 'Unit',
@@ -36,16 +31,28 @@ export const GIANT_EAGLE = savingsStore('s-ge', 'Giant Eagle Banksville');
 export const ALDI = savingsStore('s-aldi', 'ALDI Banksville');
 export const KROGER = savingsStore('s-kroger', 'Kroger Mt Lebanon');
 
+const lineNames = new Map<string, string>();
+
+/** A line the answer names; its row, with this name, is held by `holdSavingsLines`. */
 export const savingsLine = (
   id: string,
   itemName: string,
-): SavingsCell['line'] => ({
-  __typename: 'ShoppingListItem',
-  version: 1,
-  id,
-  itemName,
-  image: null,
-});
+): SavingsCell['line'] => {
+  lineNames.set(id, itemName);
+  return { __typename: 'ShoppingListItem', version: 1, id };
+};
+
+/** Holds every line `savingsLine` named as a row of list-1, its name and photo read there. */
+export const holdSavingsLines = () =>
+  landListSeed(
+    [...lineNames].map(([id, itemName]) => ({
+      __typename: 'ShoppingListItem',
+      id,
+      shoppingListId: 'list-1',
+      itemName,
+      image: null,
+    })),
+  );
 
 /** A current Same price; each case states what differs. */
 export const cell = (
@@ -55,7 +62,7 @@ export const cell = (
   __typename: 'StoreSavingsLine',
   line,
   kind: StoreLineMatch.Same,
-  amount: 3.49,
+  amount: money(3.49),
   isCurrent: true,
   observedAt: SEEN_TODAY,
   product: null,
@@ -74,7 +81,7 @@ export const candidate = (
   chain: null,
   isTarget: false,
   standIn: null,
-  total: 60,
+  total: money(60),
   savingVsTarget: null,
   lines: [],
   ...overrides,
@@ -86,8 +93,8 @@ export const saving = (
   aboutTheSame = false,
 ): SavingsCandidate['savingVsTarget'] => ({
   __typename: 'StoreSaving',
-  amount,
-  targetAmount: 60,
+  amount: money(amount),
+  targetAmount: money(60),
   coveredLines,
   aboutTheSame,
 });
@@ -97,6 +104,5 @@ export const savingsAnswer = (
 ): SavingsAnswer => ({
   __typename: 'ShoppingListStoreSavings',
   answeredAt: ANSWERED_AT,
-  currency: USD,
   candidates,
 });

@@ -14,6 +14,21 @@ import {
 } from './waitFor';
 import { kitTestIDs } from '../../src/components/testIDs';
 
+// UIKit's back button (`BackButton`) where the bar draws its own, else the
+// kit's: the first screen of a nested stack, or a bar over a photo with chips.
+const BAR_BACK_BUTTON = new RegExp(
+  `^(BackButton|${kitTestIDs.headerBackButton})$`,
+);
+
+/** Goes back as a person would: the bar's back on iOS, the system's on Android. */
+export async function tapBarBack() {
+  if (device.getPlatform() === 'ios') {
+    await waitForElementAndTap(element(by.id(BAR_BACK_BUTTON)));
+  } else {
+    await device.pressBack();
+  }
+}
+
 export async function tapByID(
   testID: string,
   timeout: number = TIMEOUTS.DEFAULT,

@@ -1,26 +1,25 @@
 import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import { BatchStatus, UnitType } from '#graphql/generated/schemaTypes';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import {
-  PantryItemBatchFragmentDoc,
-  type PantryItemBatchFragment,
-} from '#entities/pantryItem/batches.generated';
+  usePantryItem,
+  usePantryItemBatch,
+} from '#entities/pantryItem/pantryItemData';
 import {
   formatQuantityForDisplay,
   formatQuantityWithUnit,
+  formatReading,
 } from '#utils/formatQuantity';
-import { shownStock } from '#entities/pantryItem/stockDisplay';
-import { currentReading, formatReading } from '#domain/measure';
+import { shownStock } from '#entities/pantryItem/domain/stockDisplay';
+import { currentReading } from '#domain/measure';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { BatchListItem_PantryItemFragmentDoc } from './BatchListItem.generated';
 import { Text } from '#components/atoms/Text';
 import { Badge } from '#components/atoms/Badge';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -28,7 +27,7 @@ import { useToday } from '#hooks/app/useToday';
 import { pantryTestIDs } from '../testIDs';
 
 interface BatchListItemProps {
-  batch: PantryItemBatchFragment;
+  batch: PantryItemBatch;
   /** A use taken from this batch alone, not the stack's usual order. */
   onUse?: (batchId: string) => void;
   onOpen?: (batchId: string) => void;
@@ -60,30 +59,18 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const money = useMoney();
   const readingSystem = useReadingSystem();
   const showsCost = useBudgetAndPricesEnabled();
-  // Per-entity cache subscription: re-renders only when this batch's
-  // PantryItemBatchFragment fields change (e.g., status, isOpened, quantity
-  // updated by openBatch / wasteBatch mutations). Falls back to the source
-  // prop on cache miss so the list cell never blanks out.
-  const fragmentResult = useFragment({
-    fragment: PantryItemBatchFragmentDoc,
-    fragmentName: 'PantryItemBatchFragment',
-    from: batchSource,
-  });
-  const batch = fragmentResult.complete ? fragmentResult.data : batchSource;
+  // The batch as the device holds it, so an open or a waste re-renders this
+  // cell alone; the prop stands in until the device holds it whole.
+  const batch = usePantryItemBatch(batchSource.id) ?? batchSource;
   // A batch reads as its stack does: "1 doz" when that is whole or a common
   // fraction of the dozen the stack is shown in, else its own unit.
-  const stack = useFragment({
-    fragment: BatchListItem_PantryItemFragmentDoc,
-    fragmentName: 'BatchListItem_pantryItem',
-    from: { __typename: 'PantryItem', id: batch.pantryItemId },
-  });
-  const shown = stack.complete
-    ? shownStock(batch.quantity, stack.data.unit, stack.data.displayUnit)
+  const stack = usePantryItem(batch.pantryItemId);
+  const shown = stack?.unit
+    ? shownStock(batch.quantity, stack.unit, stack.displayUnit)
     : null;
-  const netWeightUnit = stack.complete ? stack.data.netWeightUnit : null;
+  const netWeightUnit = stack?.netWeightUnit ?? null;
   const holdsContents =
-    batch.netWeight != null ||
-    (stack.complete && stack.data.unit.type === UnitType.Count);
+    batch.netWeight != null || stack?.unit?.type === 'COUNT';
 
   // In the user's unit system while the reading still describes the stored
   // size; after a local correction, as stored until the server answers.
@@ -99,7 +86,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     : null;
 
   const expiry = readExpiry(batch.expiresOn, batch.expiryKind, today);
-  const isActive = batch.status === BatchStatus.Active;
+  const isActive = batch.status === 'ACTIVE';
 
   return (
     <View style={styles.container}>
@@ -113,10 +100,10 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               {t('pantryItemDetail.batch.opened')}
             </Badge>
           )}
-          {batch.status === BatchStatus.Wasted && (
+          {batch.status === 'WASTED' && (
             <Badge variant="danger">{t('pantryItemDetail.batch.wasted')}</Badge>
           )}
-          {batch.status === BatchStatus.Depleted && (
+          {batch.status === 'DEPLETED' && (
             <Badge>{t('pantryItemDetail.batch.depleted')}</Badge>
           )}
         </View>
@@ -144,16 +131,16 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
           </View>
         ) : null}
 
-        {batch.store?.name ? (
+        {batch.storeName ? (
           <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {batch.store.name}
+            {batch.storeName}
           </Text>
         ) : null}
 
         {showsCost && batch.costPerUnit != null ? (
           <Text role="caption" tone="tertiary" style={styles.metaText}>
             {t('pantryItemDetail.batch.costPerUnit', {
-              cost: money(batch.costPerUnit, batch.currency),
+              cost: money(batch.costPerUnit),
             })}
           </Text>
         ) : null}
@@ -163,7 +150,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
             {/* `depletedAt` is when the batch reached zero, whichever way —
                 so the label follows the STATUS. */}
             {t(
-              batch.status === BatchStatus.Wasted
+              batch.status === 'WASTED'
                 ? 'pantryItemDetail.batch.wastedOn'
                 : 'pantryItemDetail.batch.depletedOn',
               { date: formatDate(batch.depletedAt) },

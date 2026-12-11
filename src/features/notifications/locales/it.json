@@ -74,6 +74,7 @@
     },
     "copy": {
       "title": {
+        "ACCOUNT_WARNING": "Avviso sull'account",
         "COLLABORATION_ACCEPTED": "Invito accettato",
         "COLLABORATION_DECLINED": "Invito rifiutato",
         "COLLABORATION_INVITE": "Invito a una lista della spesa",
@@ -105,6 +106,7 @@
         "unknown": "Notifica"
       },
       "message": {
+        "ACCOUNT_WARNING": "Un moderatore ha inviato un avviso al tuo account.",
         "homeInvitation": "{{inviterName}} ti invita a unirti a {{homeName}}",
         "homeInvitationNoInviter": "Hai un invito a unirti a {{homeName}}",
         "homeInvitationGeneric": "Hai un invito a unirti a una casa",
@@ -206,9 +208,6 @@
     },
     "categoryRecipe": "Ricette",
     "markAllRead": "Segna tutte come lette",
-    "actionRequiredTitle": "Azione richiesta",
-    "actionRequiredBody": "Questa notifica richiede un'azione: {{action}}",
-    "goToNotifications": "Vai alle notifiche",
     "urgentUnread_one": "{{count}} notifica urgente",
     "urgentUnread_other": "{{count}} notifiche urgenti",
     "expiryAsk": {

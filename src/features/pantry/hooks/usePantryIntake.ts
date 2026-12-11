@@ -1,26 +1,10 @@
-import { useApolloClient } from '@apollo/client/react';
-import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import { localIntakeRow } from '#entities/pantryItem/localIntake';
-import type { CreateItemInputs } from '#features/pantry/offline/localWrites';
-import { readHeldStackUnit } from '#features/pantry/utils/pantryCacheReaders';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { generateEntityId } from '#utils/generateEntityId';
-import { todayKey } from '#utils/dateUtils';
-import { useTranslation } from '#i18n';
 import type {
-  CreatePantryItemInput,
-  PantryItemSourceInput,
-} from '#graphql/generated/schemaTypes';
-import { createPantryItemWrite } from '#features/pantry/offline/localWrites';
-
-/**
- * A typed item goes under an id minted here, which the row names at once: the
- * server creates the item under it, or remembers it for the item it matched.
- */
-const withMintedItemId = (item: PantryItemSourceInput): PantryItemSourceInput =>
-  item.inline && !item.inline.id
-    ? { inline: { ...item.inline, id: generateEntityId() } }
-    : item;
+  NewPantryItem,
+  NewPantryItemPreview,
+} from '#entities/pantryItem/domain/newPantryItem';
+import { readHeldStackUnit } from '#entities/pantryItem/pantryItemData';
+import { useSendPantryIntake } from '#features/pantry/offline/pantryIntake';
+import { useTranslation } from '#i18n';
 
 /**
  * What became of an add. The caller owns the toast and the animation. An add
@@ -36,8 +20,8 @@ export type AddPantryItemOutcome =
   | { status: 'rejected'; reason: string; field?: string };
 
 interface AddItemOptions {
-  /** What the row shows before the server answers, over what `input` states. */
-  local?: Omit<LocalPantryItem, 'pantryId' | 'itemName'>;
+  /** What the row shows before the server answers, over what the add states. */
+  local?: NewPantryItemPreview;
   /** `'alert'` tells the user about a refusal here as well as in `reason`. */
   present?: 'alert' | 'none';
   /** The refusal copy when nothing more specific describes it. */
@@ -51,9 +35,8 @@ interface AddItemOptions {
  */
 export function usePantryIntake(pantryId: string | undefined) {
   const { t } = useTranslation();
-  const client = useApolloClient();
 
-  const create = useLocalWrite(createPantryItemWrite, {
+  const create = useSendPantryIntake({
     fallback: t('errors.addItemFailedRetry'),
     present: 'none',
   });
@@ -61,7 +44,7 @@ export function usePantryIntake(pantryId: string | undefined) {
   /** Show the row, send the create, and report what became of it. */
   const addItem = async (
     itemName: string,
-    input: Omit<CreatePantryItemInput, 'id' | 'pantryId' | 'today'>,
+    stack: NewPantryItem,
     {
       local,
       present = 'none',
@@ -72,23 +55,11 @@ export function usePantryIntake(pantryId: string | undefined) {
       return { status: 'rejected', reason: fallback };
     }
 
-    const id = generateEntityId();
-    const sent = {
-      ...input,
-      item: withMintedItemId(input.item),
-      forceAdd: true,
-    };
-    const today = todayKey();
-    const inputs: CreateItemInputs = {
-      row: localIntakeRow(pantryId, itemName, sent, local),
-      now: new Date().toISOString(),
-    };
     // A refusal naming a field reads as its localized `errors.field.*` copy.
-    const settled = await create.send(
-      { input: { ...sent, id, pantryId, today }, today },
-      inputs,
-      { settle: { fallback, present } },
-    );
+    const settled = await create.send(pantryId, itemName, stack, local, {
+      fallback,
+      present,
+    });
     let outcome: AddPantryItemOutcome = { status: 'added' };
     if (settled.status === 'failed') {
       const field = settled.failure?.field ?? undefined;
@@ -103,8 +74,7 @@ export function usePantryIntake(pantryId: string | undefined) {
   };
 
   /** The unit this pantry holds `itemId` in, a counted stack first; null if none. */
-  const heldUnitOf = (itemId: string) =>
-    readHeldStackUnit(client.cache, pantryId, itemId);
+  const heldUnitOf = (itemId: string) => readHeldStackUnit(pantryId, itemId);
 
   return { addItem, adding: create.sending, heldUnitOf };
 }

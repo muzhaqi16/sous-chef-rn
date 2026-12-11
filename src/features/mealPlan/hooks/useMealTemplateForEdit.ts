@@ -1,41 +1,35 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
-import { useConnectionData } from '#hooks/utils/useConnectionData';
-import { useLoadRemainingPages } from '#hooks/utils/useLoadRemainingPages';
-import { GetMealTemplateForEditDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
+import {
+  useHeldMealTemplate,
+  useTemplateMeals,
+} from '#entities/mealPlan/mealTemplateData';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import { useDataState } from '#hooks/app/useDataState';
+import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 
-/** The template an edit session loads; undefined while creating a new one. */
+/** The template an edit session loads from the device; none while creating a new one. */
 export function useMealTemplateForEdit(templateId: string | undefined) {
-  const { data, loading, error, observable, refetch } = useQuery(
-    GetMealTemplateForEditDocument,
-    templateId
-      ? { variables: { id: templateId, itemsFirst: MEALS_PAGE_SIZE } }
-      : skipToken,
+  const offline = useIsApiUnavailable();
+  const { template, notFound, refetch } = useHeldMealTemplate(
+    templateId ?? null,
   );
-  const held = usePreservedQueryData(data, undefined, templateId ?? '');
-  const template = held?.mealTemplate;
+  const meals = useTemplateMeals(templateId ?? null);
+  const cards = usePlannedRecipes(
+    meals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
+  );
   const state = useDataState({
-    loading,
-    error,
-    hasResult: held !== undefined,
+    loading: !!templateId && !template && !notFound && !offline,
+    hasResult: !!template,
     isEmpty: !template,
     skipped: !templateId,
   });
 
-  // Every meal, not the first page: each row is edited on its own, so a meal
-  // on an unread page is only missing from the list, never removed by a save.
-  const meals = useConnectionData({
-    data,
-    selector: result => result.mealTemplate?.itemsConnection,
-    key: templateId ?? '',
-    loading,
-    observable,
-    cursorVariableName: 'itemsAfter',
+  return {
+    template,
+    items: meals,
+    /** The name a meal's recipe card gives it; empty until a card is held. */
+    recipeNameOf: (recipeId: string) =>
+      cards.find(card => card?.id === recipeId)?.name ?? '',
+    state,
     refetch,
-  });
-  useLoadRemainingPages(!!templateId, loading, meals, templateId ?? '');
-
-  return { template, items: meals.items, state, refetch };
+  };
 }

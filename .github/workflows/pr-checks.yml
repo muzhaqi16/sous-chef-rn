@@ -61,6 +61,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # The suppressions check reads the file at the PR's previous head.
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -81,6 +84,9 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: No bulk suppressions
+        run: npx jest __tests__/lint/noBulkSuppressions.test.ts
 
   # i18n key parity
   i18n-check:
@@ -244,9 +250,6 @@ jobs:
       # build error. `.madgerc` skips `import type` and `await import()` edges.
       - name: Import cycles
         run: npm run check:import-cycles
-
-      - name: Optimistic fillers are up to date
-        run: npm run check:fillers
 
   # Unit tests
   # The app's unit suites, split by Jest across three runners that start

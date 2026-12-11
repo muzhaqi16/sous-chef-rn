@@ -1,0 +1,40 @@
+import type { Money } from '#domain/money';
+
+/** What recording a line's purchase states. */
+export interface PurchaseAmounts {
+  readonly purchasedQuantity: number;
+  /**
+   * PER UNIT — the API multiplies it by `purchasedQuantity` to record
+   * `Purchase.totalPrice`, and move-to-pantry derives its per-unit cost from it.
+   */
+  readonly purchasedPrice: number | null;
+}
+
+/**
+ * The product a purchase bought, where the line names a concept above it: a
+ * catalog item, or a barcode's product record, whose pack the price is for.
+ */
+export type BoughtProduct =
+  | { readonly itemId: string }
+  | { readonly variationId: string };
+
+/** One purchase of a line's item, as its history lists it. */
+export interface ItemPurchase {
+  readonly id: string;
+  /** When it was bought: the receipt's day when a receipt backs it. */
+  readonly purchaseDate: string;
+  readonly quantity: number;
+  readonly unitPrice: Money | null;
+  readonly totalPrice: Money | null;
+  readonly unitSymbol: string;
+  /** Who recorded it; null once their account is gone. */
+  readonly purchasedBy: {
+    readonly id: string;
+    readonly email: string | null;
+    readonly displayName: string | null;
+    readonly profile: {
+      readonly id: string;
+      readonly displayName: string | null;
+    } | null;
+  } | null;
+}

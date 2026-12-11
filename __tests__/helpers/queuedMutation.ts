@@ -1,5 +1,4 @@
 import { Kind, type DocumentNode } from 'graphql';
-import type { ApolloCache, StoreObject } from '@apollo/client';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { QueueStatus } from '#apollo/offlineQueue/types';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
@@ -40,21 +39,4 @@ export function queuedMutationFor(
     mutation: document,
     ...overrides,
   };
-}
-
-export interface SyncCacheStub extends ApolloCache {
-  readFragment: jest.Mock;
-  identify: jest.Mock;
-}
-
-/**
- * The two cache methods a sync builder calls, keyed exactly as the real cache
- * keys entities. Only these two: a builder's cache access is one
- * `identify` + `readFragment` to backfill a field the queued input omits.
- */
-export function makeSyncCacheStub(): SyncCacheStub {
-  return {
-    readFragment: jest.fn(),
-    identify: jest.fn((obj: StoreObject) => `${obj.__typename}:${obj.id}`),
-  } as unknown as SyncCacheStub;
 }

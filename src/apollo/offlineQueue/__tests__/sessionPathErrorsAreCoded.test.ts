@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { classifyError } from '../queueErrorPolicy';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 
 /**

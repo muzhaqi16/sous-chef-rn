@@ -46,6 +46,7 @@ const DefaultErrorFallback: React.FC<{
       <View style={styles.content}>
         <Text
           role="subheading"
+          accessibilityRole="header"
           align="center"
           tone="danger"
           style={styles.title}

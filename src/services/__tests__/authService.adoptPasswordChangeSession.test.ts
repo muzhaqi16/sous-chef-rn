@@ -1,15 +1,14 @@
 import { useStore } from '#store';
 import { authService } from '#services/authService';
-import { reconnectWebSocket } from '#apollo/links/wsLink';
 import { registerSessionHost } from '#services/auth/sessionHost';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
+import { listensForPokes } from '#/test-utils/builders/feed';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 
 const mockRenewStoredSignIn = jest.fn();
-
-jest.mock('#apollo/links/wsLink', () => ({
-  ...jest.requireActual('#apollo/links/wsLink'),
-  reconnectWebSocket: jest.fn(),
-}));
 
 const NEW_SESSION = { accessToken: 'new-access', refreshToken: 'new-refresh' };
 
@@ -20,6 +19,14 @@ const signedIn = (userId: string) => {
     refreshToken: 'old-refresh',
   } as never);
 };
+
+let server: EdgeServer;
+
+/** The device, its feed holding the live channel open over the server's socket. */
+async function onTheDevice() {
+  renderHookOnDevice(() => undefined, { link: server.link, feed: true });
+  await listensForPokes(server);
+}
 
 beforeAll(() => {
   registerSessionHost({
@@ -32,7 +39,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  jest.mocked(reconnectWebSocket).mockClear();
+  server = new EdgeServer();
   mockRenewStoredSignIn.mockReset().mockResolvedValue('renewed');
   resetSessionEndingGate();
 });
@@ -40,6 +47,7 @@ beforeEach(() => {
 describe('authService.adoptPasswordChangeSession', () => {
   it('keeps the sender signed in on the new pair, and renews its stored sign-in', async () => {
     signedIn('u1');
+    await onTheDevice();
 
     await expect(
       authService.adoptPasswordChangeSession(NEW_SESSION, 'u1'),
@@ -48,12 +56,17 @@ describe('authService.adoptPasswordChangeSession', () => {
     expect(useStore.getState().refreshToken).toBe('new-refresh');
     expect(mockRenewStoredSignIn).toHaveBeenCalledWith('u1@example.com');
     // The socket was opened on a token the change revoked.
-    expect(reconnectWebSocket).toHaveBeenCalledTimes(1);
+    await listensForPokes(server, 2);
+    expect(server.sockets()).toEqual([
+      expect.objectContaining({ token: 'old-access', open: false }),
+      expect.objectContaining({ token: 'new-access', open: true }),
+    ]);
   });
 
   // A pair minted for one account must never be stored under another.
   it('discards the pair when another account signed in during the change', async () => {
     signedIn('u2');
+    await onTheDevice();
 
     await expect(
       authService.adoptPasswordChangeSession(NEW_SESSION, 'u1'),
@@ -61,12 +74,15 @@ describe('authService.adoptPasswordChangeSession', () => {
 
     expect(useStore.getState().refreshToken).toBe('old-refresh');
     expect(mockRenewStoredSignIn).not.toHaveBeenCalled();
-    expect(reconnectWebSocket).not.toHaveBeenCalled();
+    expect(server.sockets()).toEqual([
+      expect.objectContaining({ token: 'old-access', open: true }),
+    ]);
   });
 
   // A session end mints nothing: the guarded writer refuses inside its scope.
   it('discards the pair when a session end is under way', async () => {
     signedIn('u1');
+    await onTheDevice();
 
     const outcome = await whileSessionEnds(() =>
       authService.adoptPasswordChangeSession(NEW_SESSION, 'u1'),
@@ -76,6 +92,8 @@ describe('authService.adoptPasswordChangeSession', () => {
     expect(useStore.getState().refreshToken).toBe('old-refresh');
     expect(mockRenewStoredSignIn).not.toHaveBeenCalled();
     // A re-dial here would reopen the socket the teardown drops.
-    expect(reconnectWebSocket).not.toHaveBeenCalled();
+    expect(server.sockets()).toEqual([
+      expect.objectContaining({ token: 'old-access', open: true }),
+    ]);
   });
 });

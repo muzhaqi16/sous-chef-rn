@@ -17,8 +17,6 @@ export const recipesTestIDs = {
   myRecipesScreen: 'my-recipes-screen',
   /** `FilterTabs` builds each tab's id under this prefix. */
   savedRecipesFilterTabPrefix: 'saved-recipes-filter-tab',
-  searchIncompleteNotice: 'recipes-search-incomplete-notice',
-  searchIncompleteRetry: 'recipes-search-incomplete-retry',
 
   addManually: 'recipes-add-manually',
   addFromLink: 'recipes-add-from-link',

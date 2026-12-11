@@ -11,8 +11,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRecyclingState } from '@shopify/flash-list';
-import { useFragment } from '@apollo/client/react';
-import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftSlot';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
@@ -24,14 +22,14 @@ import {
   usePantryActions,
   usePantryReadingSystem,
 } from './PantryActionsContext';
-import { resolveImageUrl } from '#utils/imageUtils';
+import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { PantryItemCard_PantryItemFragmentDoc } from './PantryItemCard.generated';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { motion } from '#theme/motion';
 
 // Slide animation distance only; no reactive updates needed.
@@ -110,40 +108,31 @@ interface PantryItemCardProps {
 }
 
 /**
- * Subscribes to its own PantryItem via `useFragment`, so the cell re-renders
- * only when its own fields change. Display values are computed inline — the
- * React Compiler memoizes them, so no module-level cache is needed.
+ * Subscribes to its own stack's row, so the cell re-renders only when that row
+ * changes. Display values are computed inline — the React Compiler memoizes
+ * them, so no module-level cache is needed.
  */
 export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   pantryItemId,
   accessory,
 }) => {
   const { t } = useTranslation();
-  const {
-    data: pantryItem,
-    complete,
-    missing,
-  } = useFragment({
-    fragment: PantryItemCard_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemCard_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
-  });
-  useIncompleteCellReport('PantryItemCard_pantryItem', missing);
+  const pantryItem = usePantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
   const readingSystem = usePantryReadingSystem();
 
-  // BEFORE the `!complete` early return: a hook after it is conditional, which
-  // bails the whole component out of the React Compiler.
-  const isPendingSync = useIsPendingSync(pantryItem.id);
-  const pendingUses = usePendingUses(pantryItem.id, isPendingSync);
+  // BEFORE the early return: a hook after it is conditional, which bails the
+  // whole component out of the React Compiler.
+  const isPendingSync = useIsPendingSync(pantryItemId);
+  const pendingUses = usePendingUses(pantryItemId, isPendingSync);
   const today = useToday();
 
-  if (!complete) return null;
+  if (!pantryItem) return null;
 
   const id = pantryItem.id;
-  const name = pantryItem.itemName;
-  const imageUrl = resolveImageUrl(pantryItem);
+  const name = pantryItem.name;
+  const photoUrl = imageUrl(pantryItem.image);
 
   const isOutOfStock = pantryItem.heldQuantity <= 0;
   const expiry = readExpiry(pantryItem.expiresOn, pantryItem.expiryKind, today);
@@ -160,7 +149,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
 
   const quantity = formatAmountLeft(pantryItem, readingSystem);
   // Custom names only; the default locations are the filter tabs.
-  const location = pantryItem.storageLocation?.name ?? null;
+  const location = pantryItem.storageLocationName;
   // Each of the row's four text slots has ONE owner, and an absent value leaves
   // its slot empty rather than letting another value move in. Amounts and
   // breakdowns belong to the detail screen.
@@ -180,7 +169,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   // otherwise an alerting date outranks stock, and stock outranks a check.
   const isStockStatus = isOutOfStock || (!alert && pantryItem.isLowStock);
 
-  const leftElement = <CardLeftSlot imageUrl={imageUrl} />;
+  const leftElement = <CardLeftSlot imageUrl={photoUrl} />;
 
   const stockText = isOutOfStock
     ? t('pantryScreen.outOfStock')

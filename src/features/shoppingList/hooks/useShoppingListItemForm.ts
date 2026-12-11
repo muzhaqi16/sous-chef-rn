@@ -8,22 +8,19 @@ import {
 } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 
-import type { UseShoppingListItemForm_ItemFragment } from './useShoppingListItemForm.generated';
+import type { EditedLine } from '#entities/shoppingList/domain/listLine';
 import type {
-  BatchAddShoppingListItemInput,
-  UpdateShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
+  LineEdit,
+  LineRequest,
+} from '#entities/shoppingList/domain/lineAdd';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
   normalizeNumericTextForApi,
   parseDecimalInput,
 } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import {
-  formatQuantityForInput,
-  parseStoredQuantityText,
-  unitLabel,
-} from '#utils/formatQuantity';
+import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
+import { parseStoredQuantityText } from '#domain/quantityText';
 import { refByIdOrName } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
 import {
@@ -71,7 +68,7 @@ export function useShoppingListItemForm(
    * `dirtyFields` is computed against the values passed here, so opening an item
    * and saving without touching it sends nothing.
    */
-  const setFromItem = (item: UseShoppingListItemForm_ItemFragment) => {
+  const setFromItem = (item: EditedLine) => {
     // The API echoes `quantityInput` as a float string, so it is re-formatted;
     // text no parser reads ("a pinch") stays as the person wrote it.
     const typed = item.quantityInput?.trim();
@@ -87,11 +84,11 @@ export function useShoppingListItemForm(
       unit: item.unitName ?? '',
       notes: item.notes ?? '',
       category: item.category ?? '',
-      selectedUnitId: item.unit?.id ?? null,
-      estimatedPrice: formatNumberForInput(item.priceEstimate.estimated),
+      selectedUnitId: item.unitId,
+      estimatedPrice: formatNumberForInput(item.estimatedPrice?.amount),
       priority: item.priority,
-      storeId: item.storeInfo.preferredStore?.id ?? null,
-      storeName: item.storeInfo.preferredStore?.name ?? '',
+      storeId: item.preferredStore?.id ?? null,
+      storeName: item.preferredStore?.name ?? '',
       brand: item.brand?.name ?? '',
       brandId: item.brand?.id ?? null,
       netWeight: formatNumberForInput(item.netWeight),
@@ -131,91 +128,66 @@ export function useShoppingListItemForm(
     return Number.isFinite(value) ? value : undefined;
   };
 
-  const buildUnitInput = (): Pick<
-    BatchAddShoppingListItemInput,
-    'unit' | 'unitLabel'
-  > => {
+  const buildUnitInput = (): Pick<LineRequest, 'unit' | 'unitLabel'> => {
     const { unit, selectedUnitId } = getValues();
     return lineUnitFields(selectedUnitId, unit) ?? {};
   };
 
   // Only dirty fields, for edit mode. `dirtyFields` OMITS clean fields, so every
-  // read below is a truthiness check, never `=== false`.
-  const buildDirtyInput = (): Partial<UpdateShoppingListItemInput> => {
-    const input: Partial<UpdateShoppingListItemInput> = {};
+  // read below is a truthiness check, never `=== false`. An estimate is in
+  // `currencyCode`, the list's.
+  const buildDirtyInput = (currencyCode: string): LineEdit => {
     const v = getValues();
+    const netWeight = parseNetWeightInput();
 
-    if (dirtyFields.itemName) {
-      input.itemName = v.itemName;
-    }
-
-    if (dirtyFields.quantityInput) {
+    return {
+      ...(dirtyFields.itemName && { itemName: v.itemName }),
       // FlexibleQuantity reads "1/3", "1 1/4", "0.5" — a period decimal only.
-      input.quantity = normalizeNumericTextForApi(v.quantityInput);
-    }
-
-    // An emptied unit clears the line's unit, and its label with it.
-    if (dirtyFields.unit || dirtyFields.selectedUnitId) {
-      Object.assign(
-        input,
-        lineUnitFields(v.selectedUnitId, v.unit) ?? { unit: null },
-      );
-    }
-
-    if (dirtyFields.notes) {
-      input.notes = v.notes;
-    }
-
-    if (dirtyFields.category) {
-      input.category = v.category;
-    }
-
-    // An emptied price is a clear: `PricingEstimatesInput.estimatedPrice` takes null.
-    if (dirtyFields.estimatedPrice) {
-      input.pricing = {
-        estimatedPrice: v.estimatedPrice
-          ? parseDecimalInput(v.estimatedPrice)
-          : null,
-      };
-    }
-
-    if (dirtyFields.priority) {
-      input.priority = v.priority;
-    }
-
-    // Store — nest preferred store into StorePreferencesInput.
-    if (dirtyFields.storeId) {
-      input.storePrefs = { preferredStoreId: v.storeId };
-    }
-
-    // The server find-or-creates a brand name it does not know; `brand: null`
-    // is the only way to remove one (omitting it leaves the brand alone).
-    if (dirtyFields.brand || dirtyFields.brandId) {
-      input.brand = refByIdOrName(v.brandId, v.brand) ?? null;
-    }
-
-    // Net weight — NetWeightInput. `netWeight: null` clears the value and its
-    // unit together on the server; a unit is only ever sent beside a value,
-    // because a unit with no value is rejected. A value with no unit keeps the
-    // row's existing unit.
-    if (
-      dirtyFields.netWeight ||
+      ...(dirtyFields.quantityInput && {
+        quantity: normalizeNumericTextForApi(v.quantityInput),
+      }),
+      // An emptied unit clears the line's unit, and its label with it.
+      ...(dirtyFields.unit || dirtyFields.selectedUnitId
+        ? lineUnitFields(v.selectedUnitId, v.unit) ?? { unit: null }
+        : {}),
+      ...(dirtyFields.notes && { notes: v.notes }),
+      ...(dirtyFields.category && { category: v.category }),
+      // An emptied price is a clear: `PricingEstimatesInput.estimatedPrice` takes null.
+      ...(dirtyFields.estimatedPrice && {
+        pricing: {
+          estimatedPrice: v.estimatedPrice
+            ? { amount: parseDecimalInput(v.estimatedPrice), currencyCode }
+            : null,
+        },
+      }),
+      ...(dirtyFields.priority && { priority: v.priority }),
+      ...(dirtyFields.storeId && {
+        storePrefs: { preferredStoreId: v.storeId },
+      }),
+      // The server find-or-creates a brand name it does not know; `brand: null`
+      // is the only way to remove one (omitting it leaves the brand alone).
+      ...(dirtyFields.brand || dirtyFields.brandId
+        ? { brand: refByIdOrName(v.brandId, v.brand) ?? null }
+        : {}),
+      // `netWeight: null` clears the value and its unit together on the server;
+      // a unit is only ever sent beside a value, because a unit with no value
+      // is rejected. A value with no unit keeps the row's existing unit.
+      ...(dirtyFields.netWeight ||
       dirtyFields.netWeightUnit ||
       dirtyFields.netWeightUnitId
-    ) {
-      const value = parseNetWeightInput();
-      input.netWeight =
-        value === undefined
-          ? { netWeight: null }
-          : {
-              netWeight: value,
-              ...(v.netWeightUnitId && {
-                netWeightUnitId: v.netWeightUnitId,
-              }),
-            };
-    }
-
-    return input;
+        ? {
+            netWeight:
+              netWeight === undefined
+                ? { netWeight: null }
+                : {
+                    netWeight,
+                    ...(v.netWeightUnitId && {
+                      netWeightUnitId: v.netWeightUnitId,
+                    }),
+                  },
+          }
+        : {}),
+    };
   };
 
   const parseQuantityInput = () => {

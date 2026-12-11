@@ -7,7 +7,7 @@ import {
 import { GenericAutocompleteField } from '#features/catalog/components/AutocompleteField/GenericAutocompleteField';
 import { AutocompleteRow } from '#features/catalog/components/AutocompleteField/AutocompleteRow';
 import type { FieldChaining } from '#features/catalog/components/InlineAutocomplete';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { unitLabel } from '#utils/formatQuantity';
 
 interface UnitAutocompleteFieldProps {
@@ -76,9 +76,6 @@ export const UnitAutocompleteField: React.FC<UnitAutocompleteFieldProps> = ({
               : unitLabel(item)
           }
           title={unitLabel(item, { form: 'name' })}
-          trailingText={
-            item.abbreviation ? `(${item.abbreviation})` : undefined
-          }
         />
       )}
       keyExtractor={item => item.id}

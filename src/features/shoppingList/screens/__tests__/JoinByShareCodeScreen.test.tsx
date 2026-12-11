@@ -1,33 +1,20 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { anAccount } from '#/test-utils/builders/account';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { toastService } from '#services/toastService';
+import { useStore } from '#store';
 import { JoinByShareCodeScreen } from '../JoinByShareCodeScreen';
 
-jest.mock('#components/organisms/Header', () => ({ Header: () => null }));
-
-jest.mock('#hooks/deepLink/useJoinLinkAuthGate', () => ({
-  useJoinLinkAuthGate: () => false,
-}));
-
-jest.mock('#hooks/auth/useEmailVerification', () => ({
-  useVerifiedEmailGate: () => ({
-    requireVerifiedEmail: () => true,
-    hasUnverifiedEmail: false,
-  }),
-}));
-
-const mockGoBack = jest.fn();
-const mockToShoppingListMain = jest.fn();
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    goBack: mockGoBack,
-    toShoppingListMain: mockToShoppingListMain,
-  }),
-}));
+jest.mock('#hooks/navigation/useAppNavigation');
 
 const CODE = 'ABC123';
 const route = {
@@ -35,112 +22,95 @@ const route = {
   name: 'JoinByShareCode',
   params: { shareCode: CODE },
 };
+const navigation = jest.mocked(useAppNavigation)();
 
-const rateLimited = () =>
-  Object.assign(new Error('rate limited'), {
-    errors: [
-      {
-        message: 'Too many requests',
-        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-      },
-    ],
-  });
-
-const pressJoin = async () => {
+/** Signed in, presses Join on the code `params` carries, answered by `server`. */
+const join = async (
+  server: EdgeServer,
+  params: { shareCode?: string } = route.params,
+) => {
   const user = userEvent.setup();
+  renderOnDevice(<JoinByShareCodeScreen route={{ ...route, params }} />, {
+    seed: [
+      anAccount({ id: 'user-1' }),
+      aShoppingList({ id: 'list-9', name: 'Party' }),
+    ],
+    link: server.link,
+  });
   await user.press(screen.getByText('Join List'));
+  await drainTimers();
 };
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
 });
 
 afterEach(() => {
   jest.useRealTimers();
 });
 
-beforeEach(() => jest.clearAllMocks());
-
 describe('JoinByShareCodeScreen', () => {
   it('tells a throttled join how long to wait, not that the code is bad', async () => {
-    const { mock, fired } = recordMock(JoinShoppingListByShareCodeDocument, {
-      error: rateLimited(),
-    });
-    renderWithApollo(<JoinByShareCodeScreen route={route} />, {
-      operationMocks: [mock],
-    });
+    const server = new EdgeServer().fails(JoinShoppingListByShareCodeDocument, [
+      {
+        message: 'Too many requests',
+        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+      },
+    ]);
 
-    await pressJoin();
+    await join(server);
 
-    await drainTimers();
     expect(toastService.error).toHaveBeenCalledWith(
       'Too many requests. Please try again in 10 minutes.',
     );
-    expect(fired).toEqual([{ input: { shareCode: CODE } }]);
-    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(server.requestsFor(JoinShoppingListByShareCodeDocument)).toEqual([
+      { input: { shareCode: CODE } },
+    ]);
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
   it('says the code may be invalid when no list has it', async () => {
-    const { mock } = recordMock(JoinShoppingListByShareCodeDocument, {
-      data: {
+    await join(
+      new EdgeServer().answers(JoinShoppingListByShareCodeDocument, {
         joinShoppingListByShareCode: {
           __typename: 'NotFoundError',
           code: ErrorCode.NotFound,
           message: 'ShoppingList not found',
           resource: 'ShoppingList',
         },
-      },
-    });
-    renderWithApollo(<JoinByShareCodeScreen route={route} />, {
-      operationMocks: [mock],
-    });
+      }),
+    );
 
-    await pressJoin();
-
-    await drainTimers();
     expect(toastService.error).toHaveBeenCalledWith(
       'Failed to join list. The code may be invalid or expired.',
     );
-    expect(mockToShoppingListMain).not.toHaveBeenCalled();
+    expect(navigation.toShoppingListMain).not.toHaveBeenCalled();
   });
 
   it('asks for a code on the field when Join is pressed without one', async () => {
-    const { mock, fired } = recordMock(JoinShoppingListByShareCodeDocument, {
-      held: true,
-    });
-    renderWithApollo(
-      <JoinByShareCodeScreen route={{ ...route, params: {} }} />,
-      { operationMocks: [mock] },
-    );
+    const server = new EdgeServer();
 
-    await pressJoin();
+    await join(server, {});
 
     expect(screen.getByText('Please enter a share code')).toBeOnTheScreen();
     expect(toastService.error).not.toHaveBeenCalled();
-    expect(fired).toEqual([]);
+    expect(server.requestsFor(JoinShoppingListByShareCodeDocument)).toEqual([]);
   });
 
-  it('opens the joined list', async () => {
-    const { mock } = recordMock(JoinShoppingListByShareCodeDocument, {
-      data: {
+  it('opens the joined list and names it from its row', async () => {
+    await join(
+      new EdgeServer().answers(JoinShoppingListByShareCodeDocument, {
         joinShoppingListByShareCode: {
           __typename: 'JoinShoppingListByShareCodePayload',
-          shoppingList: {
-            id: 'list-9',
-            name: 'Party',
-          },
+          shoppingList: { id: 'list-9' },
         },
-      },
-    });
-    renderWithApollo(<JoinByShareCodeScreen route={route} />, {
-      operationMocks: [mock],
-    });
+      }),
+    );
 
-    await pressJoin();
-
-    await drainTimers();
-    expect(mockToShoppingListMain).toHaveBeenCalled();
-    expect(mockGoBack).toHaveBeenCalled();
+    expect(useStore.getState().selectedShoppingListId).toBe('list-9');
+    expect(navigation.toShoppingListMain).toHaveBeenCalled();
+    expect(navigation.goBack).toHaveBeenCalled();
     expect(toastService.error).not.toHaveBeenCalled();
     expect(toastService.success).toHaveBeenCalledWith(
       expect.stringContaining('Party'),

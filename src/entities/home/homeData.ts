@@ -1,0 +1,370 @@
+import { and, asc, desc, eq } from 'drizzle-orm';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { readInRow } from '#apollo/feed/readInRow';
+import type { Pantry } from '#entities/pantryItem/domain/pantry';
+import {
+  PANTRY_TABLE,
+  pantryRows,
+  type PantryRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
+import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
+import { useRow } from '#replica/useRow';
+import type {
+  Home,
+  HomeListing,
+  HomeMember,
+  MembershipRole,
+} from './domain/home';
+import {
+  HOME_MEMBERSHIP_TABLE,
+  HOME_TABLE,
+  homeMembershipRows,
+  homeRows,
+  type HomeMembershipRow,
+  type HomeRow,
+} from './homeRows.generated';
+
+const toHome = (row: HomeRow): Home => ({ id: row.id, name: row.name });
+
+const toHomeMember = (row: HomeMembershipRow): HomeMember => ({
+  id: row.id,
+  homeId: row.homeId,
+  userId: row.userId,
+  role: row.role,
+  displayName: row.displayName,
+  sharesDietaryNeeds: row.sharesDietaryNeeds,
+  canViewPantry: row.canViewPantry,
+  canAddItems: row.canAddItems,
+  canRemoveItems: row.canRemoveItems,
+  canEditPantry: row.canEditPantry,
+  canInviteOthers: row.canInviteOthers,
+  canManageHome: row.canManageHome,
+  user: {
+    id: row.user.id,
+    displayName: row.user.displayName,
+    profile: row.user.profile
+      ? { displayName: row.user.profile.displayName }
+      : null,
+  },
+});
+
+const NO_ROLES: ReadonlyMap<string, MembershipRole> = new Map();
+
+/** A home the device holds, live; null until it holds all of it. */
+export function useHeldHome(id: string | null): Home | null {
+  const row = useRow(HOME_TABLE, id);
+  return row ? toHome(row) : null;
+}
+
+/**
+ * Whether the device holds home `id` once the feed has read what the person
+ * now reaches, as after a join.
+ */
+export async function holdsHome(id: string): Promise<boolean> {
+  return (await readInRow(HOME_TABLE, id)) !== null;
+}
+
+/** A membership the device holds, live; null until it holds all of it. */
+export function useHomeMember(id: string | null): HomeMember | null {
+  const row = useRow(HOME_MEMBERSHIP_TABLE, id);
+  return row ? toHomeMember(row) : null;
+}
+
+/** A home's members the device holds, live, ordered by membership id. */
+export function useMembersOf(homeId: string | null): readonly HomeMember[] {
+  return useTableRead<MappedRows<HomeMember>>(
+    homeId ? heldReplica() : null,
+    HOME_MEMBERSHIP_TABLE.name,
+    `home-members:${homeId ?? ''}`,
+    (store, previous) =>
+      homeId
+        ? mapRows(
+            rowDb(store)
+              .select()
+              .from(homeMembershipRows)
+              .where(eq(homeMembershipRows.homeId, homeId))
+              .orderBy(asc(homeMembershipRows.id))
+              .all(),
+            previous,
+            toHomeMember,
+          )
+        : NO_MAPPED_ROWS,
+    NO_MAPPED_ROWS,
+  ).values;
+}
+
+/** `userId`'s membership of `homeId`, live; null when the device holds none. */
+export function useMembershipOf(
+  homeId: string | null,
+  userId: string | null,
+): HomeMember | null {
+  const row = useTableRead<HomeMembershipRow | null>(
+    homeId && userId ? heldReplica() : null,
+    HOME_MEMBERSHIP_TABLE.name,
+    `membership-of:${homeId ?? ''}:${userId ?? ''}`,
+    store =>
+      homeId && userId
+        ? rowDb(store)
+            .select()
+            .from(homeMembershipRows)
+            .where(
+              and(
+                eq(homeMembershipRows.homeId, homeId),
+                eq(homeMembershipRows.userId, userId),
+              ),
+            )
+            .get() ?? null
+        : null,
+    null,
+  );
+  return row ? toHomeMember(row) : null;
+}
+
+/** `userId`'s role in each home the device holds a membership of, by home id. */
+export function useRolesOf(
+  userId: string | null,
+): ReadonlyMap<string, MembershipRole> {
+  return useTableRead(
+    userId ? heldReplica() : null,
+    HOME_MEMBERSHIP_TABLE.name,
+    `roles-of:${userId ?? ''}`,
+    store =>
+      new Map(
+        userId
+          ? rowDb(store)
+              .select({
+                homeId: homeMembershipRows.homeId,
+                role: homeMembershipRows.role,
+              })
+              .from(homeMembershipRows)
+              .where(eq(homeMembershipRows.userId, userId))
+              .all()
+              .map(row => [row.homeId, row.role])
+          : [],
+      ),
+    NO_ROLES,
+  );
+}
+
+const toPantry = (row: PantryRow): Pantry => ({
+  id: row.id,
+  homeId: row.homeId,
+  name: row.name,
+  isDefault: row.isDefault,
+});
+
+// A position's kind is the feed's string.
+const HOME_KIND: string = SyncScopeKind.Home;
+const PANTRY_KIND: string = SyncScopeKind.Pantry;
+const NO_ROWS: never[] = [];
+
+const groupBy = <T extends { homeId: string }>(rows: readonly T[]) => {
+  const byHome = new Map<string, T[]>();
+  for (const row of rows) {
+    const held = byHome.get(row.homeId);
+    if (held) held.push(row);
+    else byHome.set(row.homeId, [row]);
+  }
+  return byHome;
+};
+
+/**
+ * The person's homes from the replica: the default is the account's, the
+ * viewer's membership the one with their id, and a home's pantries the ones
+ * held, counted only once every pantry the person reaches is held.
+ */
+function readListings(
+  store: RowStore,
+  userId: string | null,
+  defaultHomeId: string | null,
+): HomeListing[] {
+  const db = rowDb(store);
+  const members = groupBy(
+    db
+      .select()
+      .from(homeMembershipRows)
+      .orderBy(asc(homeMembershipRows.id))
+      .all(),
+  );
+  const pantries = groupBy(
+    db
+      .select()
+      .from(pantryRows)
+      .orderBy(asc(pantryRows.name), asc(pantryRows.id))
+      .all(),
+  );
+  const pantriesHeld = holdsKind(store, PANTRY_KIND);
+  return db
+    .select()
+    .from(homeRows)
+    .orderBy(asc(homeRows.createdAt), asc(homeRows.id))
+    .all()
+    .map(home => {
+      const homeMembers = members.get(home.id) ?? NO_ROWS;
+      const mine = homeMembers.find(member => member.userId === userId);
+      return {
+        ...toHome(home),
+        isDefault: home.id === defaultHomeId,
+        myMembership: mine ? toHomeMember(mine) : null,
+        pantries: (pantries.get(home.id) ?? NO_ROWS).map(toPantry),
+        pantriesComplete: pantriesHeld,
+        memberCount: homeMembers.length,
+      };
+    });
+}
+
+const catchUp = async () => {
+  feedEngine.catchUp();
+};
+
+/**
+ * The person's homes from the replica. An answer only once every home the
+ * person reaches is held: short of that, an absent home is not a home gone, so
+ * nothing is answered, loading while the server can be reached.
+ */
+export function useHomeListings({
+  active,
+  userId,
+  defaultHomeId,
+  offline,
+}: {
+  active: boolean;
+  userId: string | null;
+  defaultHomeId: string | null;
+  offline: boolean;
+}): {
+  homes: readonly HomeListing[] | undefined;
+  loading: boolean;
+  refetch: () => Promise<void>;
+} {
+  const store = heldReplica();
+  const held = useTableRead(
+    store,
+    [HOME_TABLE.name, REACH_TABLE],
+    'homes-held',
+    open => holdsKind(open, HOME_KIND),
+    false,
+  );
+  const homes = useTableRead<HomeListing[] | undefined>(
+    active && held ? store : null,
+    [
+      HOME_TABLE.name,
+      HOME_MEMBERSHIP_TABLE.name,
+      PANTRY_TABLE.name,
+      REACH_TABLE,
+    ],
+    `home-listings:${userId ?? ''}:${defaultHomeId ?? ''}`,
+    open => readListings(open, userId, defaultHomeId),
+    undefined,
+  );
+  return {
+    homes: active ? homes : undefined,
+    loading: active && !held && !offline,
+    refetch: catchUp,
+  };
+}
+
+/**
+ * Whether `pantryId` is one of `homeId`'s pantries, as the replica holds
+ * them: `unknown` while the pantry is not held and not every pantry is.
+ */
+export function pantryInHome(
+  homeId: string,
+  pantryId: string,
+): 'valid' | 'invalid' | 'unknown' {
+  const store = heldReplica();
+  if (!store) return 'unknown';
+  const pantry = rowDb(store)
+    .select({ homeId: pantryRows.homeId })
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
+  if (pantry) return pantry.homeId === homeId ? 'valid' : 'invalid';
+  return holdsKind(store, PANTRY_KIND) ? 'invalid' : 'unknown';
+}
+
+/** A held home's default pantry: its default, else its first; null with none held. */
+export function heldDefaultPantryId(homeId: string): string | null {
+  const store = heldReplica();
+  if (!store) return null;
+  const pantry = rowDb(store)
+    .select({ id: pantryRows.id })
+    .from(pantryRows)
+    .where(eq(pantryRows.homeId, homeId))
+    .orderBy(
+      desc(pantryRows.isDefault),
+      asc(pantryRows.name),
+      asc(pantryRows.id),
+    )
+    .limit(1)
+    .get();
+  return pantry?.id ?? null;
+}
+
+/** Whether `homeId` is the only home the device holds. */
+export function isOnlyHeldHome(homeId: string): boolean {
+  const store = heldReplica();
+  if (!store) return false;
+  const held = rowDb(store)
+    .select({ id: homeRows.id })
+    .from(homeRows)
+    .limit(2)
+    .all();
+  const [only] = held;
+  return held.length === 1 && only?.id === homeId;
+}
+
+const NO_PANTRIES: MappedRows<Pantry> = NO_MAPPED_ROWS;
+
+/** A home's pantries the device holds, live, by name. */
+export function usePantriesOf(homeId: string | null): readonly Pantry[] {
+  return useTableRead<MappedRows<Pantry>>(
+    homeId ? heldReplica() : null,
+    PANTRY_TABLE.name,
+    `pantries-of:${homeId ?? ''}`,
+    (store, previous) =>
+      homeId
+        ? mapRows(
+            rowDb(store)
+              .select()
+              .from(pantryRows)
+              .where(eq(pantryRows.homeId, homeId))
+              .orderBy(asc(pantryRows.name), asc(pantryRows.id))
+              .all(),
+            previous,
+            toPantry,
+          )
+        : NO_PANTRIES,
+    NO_PANTRIES,
+  ).values;
+}
+
+/**
+ * Whether `homeId` is gone: the homes the person reaches are read and leave
+ * it out, and no create of it waits to be sent.
+ */
+export function useHomeGone(homeId: string | null): boolean {
+  const store = heldReplica();
+  const held = useRow(HOME_TABLE, homeId);
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'home-reach',
+    open => reachOf(open, HOME_KIND),
+    null,
+  );
+  return (
+    !!homeId &&
+    !held &&
+    reach !== null &&
+    !reach.has(homeId) &&
+    !queueStore.holdsCreateFor(homeId)
+  );
+}

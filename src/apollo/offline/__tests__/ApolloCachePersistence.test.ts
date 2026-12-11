@@ -16,7 +16,7 @@ const CACHE_KEY = 'apollo-cache-v1';
 const VERSION_KEY = 'apollo-cache-version';
 // Identifies the shape of a persisted blob, not the app version that wrote it
 // — `CURRENT_CACHE_VERSION` in ApolloCachePersistence. Keep in step with it.
-const CURRENT_VERSION = 'shape-9';
+const CURRENT_VERSION = 'shape-11';
 
 const schedule = (cache: NormalizedCacheObject) =>
   apolloCachePersistence.scheduleExtractAndSave(() => cache);
@@ -94,6 +94,18 @@ describe('ApolloCachePersistence', () => {
     it('returns null and clears on JSON parse error', () => {
       storage.set(VERSION_KEY, CURRENT_VERSION);
       storage.set(CACHE_KEY, 'invalid-json{{{');
+
+      expect(apolloCachePersistence.load()).toBeNull();
+      expect(storage.getString(CACHE_KEY)).toBeUndefined();
+    });
+
+    it.each([
+      ['a value that is not an object', '42'],
+      ['an entity that is not an object', '{"PantryItem:1":"Kitchen"}'],
+      ['pins that are not ids', '{"__META":{"extraRootIds":[1]}}'],
+    ])('returns null and clears on %s', (_, stored) => {
+      storage.set(VERSION_KEY, CURRENT_VERSION);
+      storage.set(CACHE_KEY, stored);
 
       expect(apolloCachePersistence.load()).toBeNull();
       expect(storage.getString(CACHE_KEY)).toBeUndefined();

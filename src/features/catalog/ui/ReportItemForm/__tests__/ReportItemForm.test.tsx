@@ -1,13 +1,11 @@
 import React from 'react';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo as render,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { ReportItemForm } from '../ReportItemForm';
 
 const REASON = 'The photo shows a completely different product.';
@@ -19,23 +17,23 @@ const CANDIDATES = [
 
 const renderForm = (
   props: Partial<React.ComponentProps<typeof ReportItemForm>> = {},
-  operationMocks: MockedResponse[] = [],
+  server = new EdgeServer(),
 ) => {
   const onClose = jest.fn();
-  render(
+  renderOnDevice(
     <ReportItemForm candidates={CANDIDATES} onClose={onClose} {...props} />,
-    { operationMocks },
+    { link: server.link },
   );
   return { onClose };
 };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** Types the reason and sends it, waiting for the server's answer. */
+async function send(server: EdgeServer) {
+  await userEvent.type(screen.getByTestId('report-item-reason-input'), REASON);
+  await userEvent.press(screen.getByTestId('report-item-submit-button'));
+  await server.answered(CreateItemReportDocument);
+  await act(async () => undefined);
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -65,48 +63,36 @@ describe('ReportItemForm', () => {
   });
 
   it('sends the report and returns to the search step on success', async () => {
-    const { mock, fired } = recordMock(MarkItemForReviewDocument, {
-      data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
-          item: { id: 'item-1' },
-        },
+    const server = new EdgeServer().answers(CreateItemReportDocument, {
+      createItemReport: {
+        __typename: 'CreateItemReportPayload',
+        alreadyReported: false,
+        item: { id: 'item-1' },
       },
     });
-    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] }, [mock]);
+    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] }, server);
 
-    await userEvent.type(
-      screen.getByTestId('report-item-reason-input'),
-      REASON,
-    );
-    await userEvent.press(screen.getByTestId('report-item-submit-button'));
+    await send(server);
 
-    await drainTimers();
     expect(onClose).toHaveBeenCalled();
-    expect(fired).toContainEqual({
-      input: { itemId: 'item-1', reason: REASON },
-    });
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([
+      { input: { itemId: 'item-1', reason: REASON } },
+    ]);
   });
 
   // The reason has to survive a retry, so a refusal must leave the step in place.
   it('stays on the step when the report is refused', async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
-      data: {
-        markItemForReview: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'Reason too short',
-          field: 'reason',
-        },
+    const server = new EdgeServer().answers(CreateItemReportDocument, {
+      createItemReport: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'Reason too short',
+        issues: [{ path: 'reason' }],
       },
     });
-    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] }, [mock]);
+    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] }, server);
 
-    await userEvent.type(
-      screen.getByTestId('report-item-reason-input'),
-      REASON,
-    );
-    await userEvent.press(screen.getByTestId('report-item-submit-button'));
+    await send(server);
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId('report-item-reason-input').props.value).toBe(
@@ -114,15 +100,15 @@ describe('ReportItemForm', () => {
     );
   });
 
-  // Submit is disabled below MIN_EDIT_REASON_LENGTH, so no mock is needed —
-  // firing one would surface as an unmatched-operation failure.
   it('does not submit a reason shorter than the minimum', async () => {
-    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] });
+    const server = new EdgeServer();
+    const { onClose } = renderForm({ candidates: [CANDIDATES[0]!] }, server);
 
     await userEvent.type(screen.getByTestId('report-item-reason-input'), 'bad');
     await userEvent.press(screen.getByTestId('report-item-submit-button'));
 
     expect(onClose).not.toHaveBeenCalled();
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([]);
   });
 
   // RN's TextInput defaults to dark text, so an input style without an explicit

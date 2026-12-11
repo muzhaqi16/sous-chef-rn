@@ -1,7 +1,9 @@
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
-import { ExpiryKind } from '#graphql/generated/schemaTypes';
-import { fromDateKey, toDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
+
+/** Where a date came from: the label, or a shelf-life guess. */
+export type ExpiryKind = 'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE';
 
 /**
  * The server's expiring-soon window (`PantryStats.expiringCount`): dated today
@@ -34,8 +36,7 @@ export interface ExpiryReading {
 
 /** Whether a date of this kind is a shelf-life guess, never the label's date. */
 export const isEstimateKind = (kind: ExpiryKind | null | undefined): boolean =>
-  kind === ExpiryKind.PerishableEstimate ||
-  kind === ExpiryKind.LongLifeEstimate;
+  kind === 'PERISHABLE_ESTIMATE' || kind === 'LONG_LIFE_ESTIMATE';
 
 /**
  * A date `days` away, read by its kind. No kind (a date older than kinds, or a
@@ -46,7 +47,7 @@ export const expiryFromDays = (
   kind: ExpiryKind | null | undefined,
 ): ExpiryReading => {
   const estimate = isEstimateKind(kind);
-  if (kind === ExpiryKind.LongLifeEstimate) {
+  if (kind === 'LONG_LIFE_ESTIMATE') {
     return { days, estimate, state: days < 0 ? 'check' : 'later' };
   }
   const state: ExpiryState =

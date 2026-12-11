@@ -1,149 +1,62 @@
-'use no memo';
 import React from 'react';
-import { makeCache } from '#apollo/cache';
 import { screen } from '@testing-library/react-native';
-import {
-  renderWithApollo,
-  toFragmentRef,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
+import { Text } from '#components/atoms/Text';
+import type { HomeInvite, InviteStatus } from '#entities/home/domain/home';
+import { t } from '#i18n';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeInviteCard } from '../HomeInviteCard';
-import {
-  HomeInviteCard_InviteFragmentDoc,
-  type HomeInviteCard_InviteFragment,
-} from '../HomeInviteCard.generated';
-import { InviteStatus, MembershipRole } from '#graphql/generated/schemaTypes';
-import { Text as AppText } from '#components/atoms/Text';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{name}</Text>;
-  },
-}));
+const anInvite = (status: InviteStatus): HomeInvite => ({
+  id: 'invite-1',
+  email: 'sam@example.com',
+  recipientName: 'Sam',
+  status,
+  inviterId: null,
+});
 
-function buildInvite(
-  overrides: Partial<{ id: string; status: InviteStatus }> = {},
-): HomeInviteCard_InviteFragment {
-  return {
-    __typename: 'HomeInvite',
-    version: 1,
-    id: '1',
-    email: 'user@test.com',
-    recipientName: 'Test User',
-    role: MembershipRole.Member,
-    status: InviteStatus.Pending,
-    expiresAt: '2099-01-01T00:00:00.000Z',
-    message: null,
-    ...overrides,
-  };
-}
-
-/**
- * Build a cache pre-seeded with the invite via its colocated fragment doc.
- * The card's `useFragment` then reads back complete data and renders.
- */
-function buildCache(invite: HomeInviteCard_InviteFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: invite.__typename, id: invite.id }) ??
-      `HomeInvite:${invite.id}`,
-    fragment: HomeInviteCard_InviteFragmentDoc,
-    fragmentName: 'HomeInviteCard_invite',
-    data: invite,
-  });
-  return cache;
-}
+const renderCard = (status: InviteStatus, canRevoke: boolean) =>
+  renderOnDevice(
+    <HomeInviteCard
+      invite={anInvite(status)}
+      displayName="Sam"
+      canRevoke={canRevoke}
+      onRevoke={jest.fn()}
+    />,
+  );
 
 describe('HomeInviteCard', () => {
-  const onRevoke = jest.fn();
+  it('names the invitee and the address it went to', () => {
+    renderCard('PENDING', false);
 
-  it('renders invite display name and email', () => {
-    const invite = buildInvite();
-    renderWithApollo(
-      <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
-        displayName="Test User"
-        onRevoke={onRevoke}
-      />,
-      { cache: buildCache(invite) },
-    );
-    expect(screen.getByText('Test User')).toBeTruthy();
-    expect(screen.getByText('user@test.com')).toBeTruthy();
+    expect(screen.getByText('Sam')).toBeTruthy();
+    expect(screen.getByText('sam@example.com')).toBeTruthy();
   });
 
-  it('shows revoke button for pending invites when canRevoke is true', () => {
-    const invite = buildInvite();
-    renderWithApollo(
-      <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
-        displayName="Test User"
-        canRevoke
-        onRevoke={onRevoke}
-      />,
-      { cache: buildCache(invite) },
-    );
-    expect(screen.getByText('close')).toBeTruthy();
-  });
-
-  it('hides revoke button for pending invites when canRevoke is false', () => {
-    const invite = buildInvite();
-    renderWithApollo(
-      <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
-        displayName="Test User"
-        canRevoke={false}
-        onRevoke={onRevoke}
-      />,
-      { cache: buildCache(invite) },
-    );
-    expect(screen.queryByText('close')).toBeNull();
-  });
-
-  it('hides revoke button for non-pending invites', () => {
-    const accepted = buildInvite({ status: InviteStatus.Accepted });
-    renderWithApollo(
-      <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          accepted,
-        )}
-        displayName="Test User"
-        canRevoke
-        onRevoke={onRevoke}
-      />,
-      { cache: buildCache(accepted) },
-    );
-    expect(screen.queryByText('close')).toBeNull();
-  });
-
-  it.each([
-    [InviteStatus.Pending, 'Invited', 'warning'],
-    [InviteStatus.Accepted, 'Accepted', 'success'],
-    [InviteStatus.Declined, 'Declined', 'danger'],
-    [InviteStatus.Expired, 'Expired', 'tertiary'],
+  it.each<[string, InviteStatus, boolean, boolean]>([
+    ['pending, allowed', 'PENDING', true, true],
+    ['pending, not allowed', 'PENDING', false, false],
+    ['accepted, allowed', 'ACCEPTED', true, false],
   ])(
-    'colours the %s status text through tone, not a style',
+    'offers to withdraw only a pending invite the viewer may: %s',
+    (_, status, canRevoke, offered) => {
+      renderCard(status, canRevoke);
+
+      expect(!!screen.queryByLabelText(t('a11y.revokeInvite'))).toBe(offered);
+    },
+  );
+
+  it.each<[InviteStatus, string, string]>([
+    ['PENDING', 'Invited', 'warning'],
+    ['ACCEPTED', 'Accepted', 'success'],
+    ['DECLINED', 'Declined', 'danger'],
+    ['EXPIRED', 'Expired', 'tertiary'],
+  ])(
+    'colours the %s status through tone, not a style',
     (status, label, tone) => {
-      const invite = buildInvite({ status });
-      renderWithApollo(
-        <HomeInviteCard
-          inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-            invite,
-          )}
-          displayName="Test User"
-          onRevoke={onRevoke}
-        />,
-        { cache: buildCache(invite) },
-      );
+      renderCard(status, false);
+
       const statusText = screen
-        .UNSAFE_getAllByType(AppText)
+        .UNSAFE_getAllByType(Text)
         .find(node => node.props.children === label);
       expect(statusText?.props.tone).toBe(tone);
       expect(statusText?.props.style).toBeUndefined();

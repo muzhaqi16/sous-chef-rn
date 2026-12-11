@@ -1,32 +1,20 @@
 import { useRef } from 'react';
-import {
+import type { Diet, Intolerance } from '#domain/diet';
+import type {
+  RestrictionKind,
   RestrictionSeverity,
-  type Diet,
-  type Intolerance,
-  type ReligiousDiet,
-  type RestrictionKindInput,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/account/domain/dietaryRestriction';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isLifestyleDiet } from '#domain/dietary';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardingProgressStore';
-
-/** What the dietary step holds until Continue. */
-export interface DietarySelection {
-  allergens: {
-    value: Intolerance;
-    severity: RestrictionSeverity.Allergy | RestrictionSeverity.Intolerance;
-  }[];
-  /** One animal-food diet and one eating style at most (`withDietPicked`). */
-  diets: Diet[];
-  /** Foods to avoid, each with the severity the avoid sheet chose. */
-  foods: { id: string; name: string; severity: RestrictionSeverity }[];
-  /** Private to the user; null when none. */
-  religiousDiet: ReligiousDiet | null;
-}
+import type {
+  AllergenSeverity,
+  DietarySelection,
+} from '#features/onboarding/domain/dietarySelection';
 
 interface Wanted {
-  kind: RestrictionKindInput;
+  kind: RestrictionKind;
   severity: RestrictionSeverity;
 }
 
@@ -49,10 +37,7 @@ function wantedOf(selection: DietarySelection): Map<string, Wanted> {
     });
   }
   for (const diet of selection.diets) {
-    wanted.set(`diet:${diet}`, {
-      kind: { diet },
-      severity: RestrictionSeverity.Preference,
-    });
+    wanted.set(`diet:${diet}`, { kind: { diet }, severity: 'PREFERENCE' });
   }
   for (const food of selection.foods) {
     wanted.set(`item:${food.id}`, {
@@ -63,13 +48,10 @@ function wantedOf(selection: DietarySelection): Map<string, Wanted> {
   return wanted;
 }
 
-type Allergen = DietarySelection['allergens'][number];
-
 const isAllergenSeverity = (
   severity: RestrictionSeverity,
-): severity is Allergen['severity'] =>
-  severity === RestrictionSeverity.Allergy ||
-  severity === RestrictionSeverity.Intolerance;
+): severity is AllergenSeverity =>
+  severity === 'ALLERGY' || severity === 'INTOLERANCE';
 
 /**
  * Saves the dietary step's selection to the user's own profile on Continue:
@@ -84,7 +66,7 @@ export function useDietaryIntake() {
     updateDietaryProfile,
     addDietaryRestriction,
     removeDietaryRestriction,
-  } = useDietaryProfile({ fetchPolicy: 'cache-first' });
+  } = useDietaryProfile();
   // Whether this step set the religious diet, so it may clear it again.
   const setReligiousDiet = useRef(false);
   const { recordDietarySaved } = useRecordOnboardingProgress();

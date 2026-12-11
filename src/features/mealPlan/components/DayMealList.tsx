@@ -2,17 +2,19 @@ import React from 'react';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
-import { MealTypeSection, type MealPlanItemRef } from './MealTypeSection';
+import { MealTypeSection } from './MealTypeSection';
 import { EmptyDayState } from './EmptyDayState';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import type { MealTypeGroup } from '#features/mealPlan/hooks/useDailyMeals';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { getScrollClearancePadding } from '#constants/layout';
 
 interface DayMealListProps {
   selectedDate: Date;
-  dailyMeals: MealTypeGroup<MealPlanItemRef>[];
+  dailyMeals: MealTypeGroup[];
   isEmpty: boolean;
+  /** Whether cooking the meal took stock from the pantry, as the server last said. */
+  pantryUpdated?: (mealId: string) => boolean;
   onToggleCompleted?: (
     id: string,
     isCompleted: boolean,
@@ -30,6 +32,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   selectedDate,
   dailyMeals,
   isEmpty,
+  pantryUpdated,
   onToggleCompleted,
   onItemPress,
   onDeleteItem,
@@ -64,6 +67,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
               mealType={group.mealType}
               label={group.label}
               items={group.items}
+              pantryUpdated={pantryUpdated}
               onToggleCompleted={onToggleCompleted}
               onItemPress={onItemPress}
               onDeleteItem={onDeleteItem}

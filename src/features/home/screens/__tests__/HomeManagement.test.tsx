@@ -6,38 +6,33 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { deviceStore } from '#/test-utils/builders/deviceClient';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { homesData } from '#/test-utils/fixtures/homeFixtures';
-import { useStore } from '#store';
-import { resetSessionScopedStores } from '#store/sessionScopedStores';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { t } from '#i18n';
+import { useStore } from '#store';
 import { alertService } from '#services/alertService';
-import {
-  ErrorCode,
-  ErrorDisposition,
-  MembershipRole,
-  ShareLinkTargetType,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   CreateHomeDocument,
-  GetHomesDocument,
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
 } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { SubScreen } from '#components/templates/SubScreen';
 import { HomeCard } from '#features/home/components/HomeCard';
 import { CreateHomeForm } from '#features/home/components/CreateHomeForm';
 import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { homeTestIDs } from '#features/home/testIDs';
+import { kitTestIDs } from '#components/testIDs';
+import { isRecord } from '#utils/isRecord';
 import { HomeManagement } from '../HomeManagement';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -46,69 +41,43 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-let log = operationLog();
-
 interface Held {
   id: string;
   name: string;
   isDefault?: boolean;
+  /** The person's role in it; its owner by default. */
   role?: MembershipRole;
-  canInviteOthers?: boolean;
 }
 
 const KITCHEN: Held = { id: 'home-1', name: 'Kitchen', isDefault: true };
 const CABIN: Held = { id: 'home-2', name: 'Cabin' };
 
-/** The homes read, the person holding the role stated in each (owner by default). */
-const homesRead = (homes: Held[]): MockDataFor<typeof GetHomesDocument> => {
-  const data = homesData(homes);
-  return {
-    ...data,
-    homes: {
-      ...data.homes,
-      edges: data.homes.edges.map(edge => {
-        const held = homes.find(home => home.id === edge.node.id);
-        return {
-          ...edge,
-          node: {
-            ...edge.node,
-            myMembership: {
-              ...edge.node.myMembership,
-              role: held?.role ?? MembershipRole.Owner,
-              canInviteOthers: held?.canInviteOthers ?? true,
-            },
-          },
-        };
-      }),
-    },
-  };
-};
-
-async function openHomes({
+/**
+ * The screen over the homes the device holds (none read yet, unless `held`),
+ * the server at the network's edge answering what `server` states.
+ */
+function openHomes({
   homes = [KITCHEN, CABIN],
-  readFails = false,
-  answers = [],
+  held = true,
+  server = new EdgeServer(),
+  emailVerified = true,
 }: {
   homes?: Held[];
-  readFails?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
+  held?: boolean;
+  server?: EdgeServer;
+  emailVerified?: boolean;
 } = {}) {
-  renderWithApollo(<HomeManagement />, {
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      ...(readFails
-        ? [
-            recordMock(GetHomesDocument, {
-              error: new Error('Network request failed'),
-              maxUsageCount: 1,
-            }).mock,
-          ]
-        : []),
-      recordMock(GetHomesDocument, { data: homesRead(homes) }).mock,
-    ],
-  });
-  await log.landed(GetHomesDocument);
+  const seed: Seed[] = [
+    anAccount({
+      id: 'user-1',
+      emailVerified,
+      defaultHomeId: homes.find(home => home.isDefault)?.id ?? null,
+    }),
+    ...(held
+      ? homes.map(({ id, name, role }) => aHome({ id, name, role }))
+      : []),
+  ];
+  renderOnDevice(<HomeManagement />, { seed, link: server.link });
 }
 
 const cardOf = (homeId: string) => {
@@ -119,31 +88,21 @@ const cardOf = (homeId: string) => {
   return card;
 };
 
-const idOf = (vars: Record<string, unknown>) => {
-  const { id } = inputOf(vars);
-  if (typeof id !== 'string') throw new Error('sent with no id');
-  return id;
-};
-
-const created = () =>
-  recordMock(CreateHomeDocument, {
-    dataFor: (vars): MockDataFor<typeof CreateHomeDocument> => ({
+/** Creates what it is asked to, under the id the client minted. */
+const creating = () =>
+  new EdgeServer()
+    .answersFrom(CreateHomeDocument, ({ input }) => ({
       createHome: {
         __typename: 'CreateHomePayload',
-        home: { __typename: 'Home', id: idOf(vars), isDefault: false },
+        home: { id: isRecord(input) ? String(input.id) : '' },
       },
-    }),
-  });
-
-const pantryCreated = () =>
-  recordMock(CreatePantryDocument, {
-    dataFor: (vars): MockDataFor<typeof CreatePantryDocument> => ({
+    }))
+    .answersFrom(CreatePantryDocument, ({ input }) => ({
       createPantry: {
         __typename: 'CreatePantryPayload',
-        pantry: { __typename: 'Pantry', id: idOf(vars) },
+        pantry: { id: isRecord(input) ? String(input.id) : '' },
       },
-    }),
-  });
+    }));
 
 const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.press(screen.getByTestId(homeTestIDs.managementAddButton));
@@ -155,17 +114,6 @@ const joinMode = async (user: ReturnType<typeof userEvent.setup>) => {
   return screen.getByPlaceholderText(t('labels.enterJoinCode'));
 };
 
-const unverified = () => {
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'cook@example.com',
-      emailVerified: false,
-      onBoarded: true,
-    },
-  });
-};
-
 const askedToVerify = () =>
   expect(alertService.alert).toHaveBeenCalledWith(
     t('auth.verifyToCollaborateTitle'),
@@ -173,37 +121,20 @@ const askedToVerify = () =>
     expect.any(Array),
   );
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  log = operationLog();
-  resetSessionScopedStores();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: null,
-    selectedPantryId: null,
-    isOnline: true,
-    apiReachable: true,
-  });
-});
+beforeEach(() => jest.clearAllMocks());
+afterEach(() => useStore.setState({ isOnline: true, apiReachable: true }));
 
 describe('the homes', () => {
-  it('say they could not be read, and are read again', async () => {
-    await openHomes({ readFails: true });
+  it('are shown from the device offline', () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    openHomes();
 
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetHomesDocument, 2);
-
-    expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByText('Kitchen')).toBeOnTheScreen();
+    expect(screen.getByText('Cabin')).toBeOnTheScreen();
   });
 
-  it('list the server default first, marked Default', async () => {
-    useStore.setState({ selectedHomeId: CABIN.id });
-    await openHomes({
+  it('list the account default first, marked Default', () => {
+    openHomes({
       homes: [
         { ...KITCHEN, isDefault: false },
         { ...CABIN, isDefault: true },
@@ -215,14 +146,14 @@ describe('the homes', () => {
     ).toEqual([CABIN.id, KITCHEN.id]);
     expect(
       within(cardOf(CABIN.id)).getByText(t('homeManagement.cardDefault')),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
     expect(
       within(cardOf(KITCHEN.id)).queryByText(t('homeManagement.cardDefault')),
     ).not.toBeOnTheScreen();
   });
 
   it('open a home pressed', async () => {
-    await openHomes();
+    openHomes();
 
     await userEvent.setup().press(screen.getByText('Cabin'));
 
@@ -230,47 +161,32 @@ describe('the homes', () => {
   });
 
   // Deleting lives on the home's details; a card offers only the invite.
-  it('offer invite to whoever may, and delete on no card', async () => {
-    await openHomes({
+  it('offer invite to whoever may, and delete on no card', () => {
+    openHomes({
       homes: [
         KITCHEN,
-        { ...CABIN, role: MembershipRole.Admin },
-        {
-          id: 'home-3',
-          name: 'Loft',
-          role: MembershipRole.Member,
-          canInviteOthers: false,
-        },
+        { ...CABIN, role: 'ADMIN' },
+        { id: 'home-3', name: 'Loft', role: 'MEMBER' },
       ],
     });
 
     expect(screen.queryByText(t('labels.delete'))).not.toBeOnTheScreen();
     expect(
       within(cardOf(KITCHEN.id)).getByLabelText(t('labels.inviteMemberToHome')),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
     expect(
       within(cardOf(CABIN.id)).getByLabelText(t('labels.inviteMemberToHome')),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
     expect(
       within(cardOf('home-3')).queryByLabelText(t('labels.inviteMemberToHome')),
     ).not.toBeOnTheScreen();
-  });
-
-  it('read again on a pull', async () => {
-    await openHomes();
-
-    act(() => {
-      screen.UNSAFE_getByType(SubScreen).props.refresh.onRefresh();
-    });
-
-    await log.requested(GetHomesDocument, 2);
   });
 });
 
 describe('an invite', () => {
   it('goes out with the role picked', async () => {
-    const invite = recordMock(InviteToHomeDocument, { held: true });
-    await openHomes({ answers: [invite] });
+    const server = new EdgeServer().holds(InviteToHomeDocument);
+    openHomes({ server });
 
     await userEvent
       .setup()
@@ -280,20 +196,17 @@ describe('an invite', () => {
     const modal = screen.UNSAFE_getByType(InviteUserModal);
     expect(modal.props.visible).toBe(true);
     act(() => {
-      void modal.props.onSubmit('sam@example.com', MembershipRole.Admin);
+      void modal.props.onSubmit('sam@example.com', 'ADMIN');
     });
-    await log.requested(InviteToHomeDocument);
+    await server.receives(InviteToHomeDocument);
 
-    expect(inputOf(invite.fired[0] ?? {})).toEqual({
-      homeId: CABIN.id,
-      email: 'sam@example.com',
-      role: MembershipRole.Admin,
-    });
+    expect(server.requestsFor(InviteToHomeDocument)).toEqual([
+      { input: { homeId: CABIN.id, email: 'sam@example.com', role: 'ADMIN' } },
+    ]);
   });
 
   it('asks for a verified email first', async () => {
-    unverified();
-    await openHomes();
+    openHomes({ emailVerified: false });
 
     await userEvent
       .setup()
@@ -308,8 +221,8 @@ describe('an invite', () => {
 
 describe('a new home', () => {
   it('is created as named, and the form closes', async () => {
-    const create = created();
-    await openHomes({ answers: [create, pantryCreated()] });
+    const server = creating();
+    openHomes({ server });
     const user = userEvent.setup();
 
     await openForm(user);
@@ -318,35 +231,30 @@ describe('a new home', () => {
       'Loft',
     );
     await user.press(screen.getByTestId(homeTestIDs.createHomeSubmitButton));
-    await log.landed(CreateHomeDocument);
-    await log.landed(CreatePantryDocument);
-    await act(async () => undefined);
+    await server.answered(CreateHomeDocument);
+    await server.answered(CreatePantryDocument);
 
-    expect(inputOf(create.fired[0] ?? {})).toMatchObject({
-      name: 'Loft',
-      allowJoinCode: true,
-    });
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([
+      {
+        input: expect.objectContaining({ name: 'Loft', allowJoinCode: true }),
+      },
+    ]);
     expect(
       screen.queryByTestId(homeTestIDs.createHomeNameInput),
     ).not.toBeOnTheScreen();
   });
 
   it('keeps the form open when it is refused', async () => {
-    await openHomes({
-      answers: [
-        recordMock(CreateHomeDocument, {
-          data: {
-            createHome: {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              disposition: ErrorDisposition.Fail,
-              message: 'No',
-              field: 'input.name',
-            },
-          },
-        }),
-      ],
+    const server = new EdgeServer().answers(CreateHomeDocument, {
+      createHome: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        disposition: ErrorDisposition.Fail,
+        message: 'No',
+        issues: [{ path: 'input.name' }],
+      },
     });
+    openHomes({ server });
     const user = userEvent.setup();
 
     await openForm(user);
@@ -355,16 +263,16 @@ describe('a new home', () => {
       'Loft',
     );
     await user.press(screen.getByTestId(homeTestIDs.createHomeSubmitButton));
-    await log.landed(CreateHomeDocument);
-    await act(async () => undefined);
+    await server.answered(CreateHomeDocument);
 
     expect(alertService.alert).toHaveBeenCalled();
-    expect(screen.getByTestId(homeTestIDs.createHomeNameInput)).toBeTruthy();
+    expect(
+      screen.getByTestId(homeTestIDs.createHomeNameInput),
+    ).toBeOnTheScreen();
   });
 
   it('offers no join code to an unverified email', async () => {
-    unverified();
-    await openHomes();
+    openHomes({ emailVerified: false });
 
     await openForm(userEvent.setup());
 
@@ -373,88 +281,85 @@ describe('a new home', () => {
     ).toBe(false);
   });
 
-  it('can be started when the homes could not be read', async () => {
-    await openHomes({ readFails: true });
+  it('can be started before the homes are held', async () => {
+    openHomes({ held: false });
 
     await openForm(userEvent.setup());
 
-    expect(screen.getByTestId(homeTestIDs.createHomeNameInput)).toBeTruthy();
+    expect(
+      screen.getByTestId(homeTestIDs.createHomeNameInput),
+    ).toBeOnTheScreen();
   });
 
   it('starts again in create mode after a cancel', async () => {
-    await openHomes();
+    openHomes();
     const user = userEvent.setup();
 
     await joinMode(user);
     await user.press(screen.getByText(t('labels.cancel')));
     await openForm(user);
 
-    expect(screen.getByTestId(homeTestIDs.createHomeNameInput)).toBeTruthy();
+    expect(
+      screen.getByTestId(homeTestIDs.createHomeNameInput),
+    ).toBeOnTheScreen();
   });
 });
 
 describe('joining by code', () => {
   it('previews a code once it is long enough, joins it, and closes the form', async () => {
-    const preview = recordMock(ResolveShareLinkDocument, {
-      data: {
+    const server = new EdgeServer()
+      .answers(ResolveShareLinkDocument, {
         resolveShareLink: {
-          targetType: ShareLinkTargetType.HomeJoin,
-          homeId: 'home-9',
+          targetType: 'HOME_JOIN',
           name: 'Loft',
           memberCount: 3,
         },
-      },
-    });
-    const join = recordMock(JoinHomeByCodeDocument, {
-      data: {
+      })
+      .answers(JoinHomeByCodeDocument, {
         joinHomeByCode: {
           __typename: 'JoinHomeByCodePayload',
-          membership: {
-            __typename: 'Membership',
-            id: 'member-9',
-            homeId: 'home-9',
-          },
+          membership: { id: 'member-9', home: { id: 'home-9' } },
         },
-      },
-    });
-    await openHomes({ answers: [preview, join] });
+      });
+    openHomes({ server });
     const user = userEvent.setup();
     const code = await joinMode(user);
 
     fireEvent.changeText(code, 'ABC');
     fireEvent(code, 'blur');
-    expect(preview.fired).toEqual([]);
+    expect(server.requestsFor(ResolveShareLinkDocument)).toEqual([]);
     fireEvent.changeText(code, 'ABCD');
     fireEvent(code, 'blur');
-    await log.landed(ResolveShareLinkDocument);
-    expect(screen.getByText('Loft')).toBeTruthy();
+    await server.answered(ResolveShareLinkDocument);
+    expect(screen.getByText('Loft')).toBeOnTheScreen();
 
     await user.press(screen.getByText(t('homeManagement.join')));
-    await log.landed(JoinHomeByCodeDocument);
+    await server.answered(JoinHomeByCodeDocument);
     await act(async () => undefined);
 
-    expect(inputOf(join.fired[0] ?? {})).toEqual({ joinCode: 'ABCD' });
+    expect(server.requestsFor(JoinHomeByCodeDocument)).toEqual([
+      { input: { joinCode: 'ABCD' } },
+    ]);
     expect(
       screen.queryByPlaceholderText(t('labels.enterJoinCode')),
     ).not.toBeOnTheScreen();
   });
 
   it('asks for a verified email first', async () => {
-    unverified();
-    const join = recordMock(JoinHomeByCodeDocument, { held: true });
-    await openHomes({ answers: [join] });
+    const server = new EdgeServer().holds(JoinHomeByCodeDocument);
+    openHomes({ server, emailVerified: false });
     const user = userEvent.setup();
 
     fireEvent.changeText(await joinMode(user), 'ABCD');
     await user.press(screen.getByText(t('homeManagement.join')));
 
     askedToVerify();
-    expect(join.fired).toEqual([]);
+    expect(server.requestsFor(JoinHomeByCodeDocument)).toEqual([]);
   });
 
   it('asks for a code on the field when Join is pressed without one', async () => {
-    const join = recordMock(JoinHomeByCodeDocument, { held: true });
-    await openHomes({ answers: [join] });
+    const server = new EdgeServer().holds(JoinHomeByCodeDocument);
+    openHomes({ server });
     const user = userEvent.setup();
 
     fireEvent.changeText(await joinMode(user), '   ');
@@ -464,56 +369,91 @@ describe('joining by code', () => {
       screen.getByText(t('labels.pleaseEnterAJoinCode')),
     ).toBeOnTheScreen();
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(join.fired).toEqual([]);
+    expect(server.requestsFor(JoinHomeByCodeDocument)).toEqual([]);
   });
 });
 
 describe('making a home the default', () => {
   it('highlights it once the change stands', async () => {
-    await openHomes({
-      answers: [
-        recordMock(MarkHomeAsDefaultDocument, {
-          data: {
-            markHomeAsDefault: { __typename: 'MarkHomeAsDefaultPayload' },
-          },
-        }),
-      ],
+    const server = new EdgeServer().answers(MarkHomeAsDefaultDocument, {
+      markHomeAsDefault: {
+        __typename: 'MarkHomeAsDefaultPayload',
+        settings: { user: { id: 'user-1', defaultHomeId: CABIN.id } },
+        defaultPantry: null,
+      },
     });
+    openHomes({ server });
 
     await userEvent
       .setup()
       .press(within(cardOf(CABIN.id)).getByLabelText(t('labels.setDefault')));
-    await log.landed(MarkHomeAsDefaultDocument);
+    await server.answered(MarkHomeAsDefaultDocument);
     await act(async () => undefined);
 
     expect(cardOf(CABIN.id).props.isHighlighted).toBe(true);
   });
 
   it('does not highlight one refused, and says so', async () => {
-    await openHomes({
-      answers: [
-        recordMock(MarkHomeAsDefaultDocument, {
-          data: {
-            markHomeAsDefault: {
-              __typename: 'NotFoundError',
-              code: ErrorCode.NotFound,
-              disposition: ErrorDisposition.Fail,
-              message: 'Gone',
-              resource: 'Home',
-              resourceId: CABIN.id,
-            },
-          },
-        }),
-      ],
+    const server = new EdgeServer().answers(MarkHomeAsDefaultDocument, {
+      markHomeAsDefault: {
+        __typename: 'NotFoundError',
+        code: ErrorCode.NotFound,
+        disposition: ErrorDisposition.Fail,
+        message: 'Gone',
+        resource: 'Home',
+        resourceId: CABIN.id,
+      },
     });
+    openHomes({ server });
 
     await userEvent
       .setup()
       .press(within(cardOf(CABIN.id)).getByLabelText(t('labels.setDefault')));
-    await log.landed(MarkHomeAsDefaultDocument);
+    await server.answered(MarkHomeAsDefaultDocument);
     await act(async () => undefined);
 
     expect(alertService.alert).toHaveBeenCalled();
     expect(cardOf(CABIN.id).props.isHighlighted).toBe(false);
+  });
+});
+
+describe('where the device’s store did not open', () => {
+  const openUnavailable = () =>
+    renderOnDevice(<HomeManagement />, { storeOpens: false });
+
+  it('says storage is unavailable in place of the homes', () => {
+    openUnavailable();
+
+    expect(screen.getByTestId(kitTestIDs.stateUnavailable)).toBeOnTheScreen();
+    expect(screen.getByText(t('dataState.unavailableTitle'))).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(homeTestIDs.managementScroll),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens the store again on Try again, and shows the screen', async () => {
+    openUnavailable();
+
+    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
+    // The screen's own reads, mounted by the press, settle.
+    await act(async () => undefined);
+
+    expect(
+      screen.queryByTestId(kitTestIDs.stateUnavailable),
+    ).not.toBeOnTheScreen();
+    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeOnTheScreen();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 0 });
+  });
+
+  it('removes the store’s file on Reset device data, then opens it anew', async () => {
+    openUnavailable();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText(t('labels.resetDeviceData')));
+    await act(async () => undefined);
+
+    expect(screen.getByTestId(homeTestIDs.managementScroll)).toBeOnTheScreen();
+    expect(deviceStore()).toEqual({ opens: 2, removed: 1 });
   });
 });

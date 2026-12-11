@@ -6,30 +6,23 @@ import {
   EnableHomeJoinLinkDocument,
   UpdateHomeJoinCodeDocument,
   TransferHomeOwnershipDocument,
-  UpdateMembershipDocument,
   RemoveMemberDocument,
   DeleteHomeInviteDocument,
   LeaveHomeDocument,
   DeleteHomeDocument,
 } from '#operations/home/home.generated';
-import type { UpdateMembershipInput } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import {
   settleMutation,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
-import { chainVersionedWrite } from '#apollo/utils/entityWriteChain';
-import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
+import { appliedPayload, isAlreadyGone } from '#apollo/utils/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
-import { forgetHome } from '#domain/forgetHome';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
+import { forgetHome } from '../offline/forgetHome';
+import { useUpdateMembership } from '../offline/membershipWrites';
 
-const removeFromMembers = createRemoveFromParentConnectionUpdater(
-  'Home',
-  'membersConnection',
-  'Membership',
-);
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'Home',
   'invitesConnection',
@@ -64,23 +57,13 @@ export function useHomeMembership(
   // started still holds that render's `transferringOwnership`.
   const transferInFlight = useRef(false);
 
-  // No update callback: the response normalizes by Membership id. A manual
-  // `cache.modify` on a permission-only toggle writes `role: undefined`, which
-  // DELETES the field and blanks the card.
-  const [updateMembershipMutation] = useMutation(UpdateMembershipDocument);
+  const { updateMembership } = useUpdateMembership();
 
-  const [removeMemberMutation] = useMutation(RemoveMemberDocument, {
-    update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
-      removeFromMembers(cache, homeId, variables.input.membershipId, {
-        evictItem: true,
-      });
-    },
-  });
+  const [removeMemberMutation] = useMutation(RemoveMemberDocument);
 
   const [revokeInviteMutation] = useMutation(DeleteHomeInviteDocument, {
     update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
+      if (!removalLanded(data)) return;
       removeFromInvites(cache, homeId, variables.input.id, { evictItem: true });
     },
   });
@@ -94,30 +77,13 @@ export function useHomeMembership(
   const settleWrite = async (
     document: DocumentNode,
     run: () => Promise<{ data?: unknown; error?: unknown }>,
-    fallback = t('errors.updateHomeFailed'),
   ) => {
-    const settled = await settleMutation(run, { document, fallback });
+    const settled = await settleMutation(run, {
+      document,
+      fallback: t('errors.updateHomeFailed'),
+    });
     return settled.status !== 'failed';
   };
-
-  /** One membership edit, stating the version the cache holds for that row. */
-  const updateMembership = (
-    membershipId: string,
-    fields: Omit<UpdateMembershipInput, 'id' | 'version'>,
-  ) =>
-    settleWrite(
-      UpdateMembershipDocument,
-      () =>
-        chainVersionedWrite(
-          client.cache,
-          { __typename: 'Membership', id: membershipId },
-          version =>
-            updateMembershipMutation({
-              variables: { input: { id: membershipId, ...fields, version } },
-            }),
-        ),
-      t('errors.updateMemberRoleFailed'),
-    );
 
   /**
    * Takes the home out of the cache and moves the selection on. Run for every
@@ -154,8 +120,8 @@ export function useHomeMembership(
       ]);
     });
 
-  // Not `createRemoveOperation`: it sends `{ id }`, and this input's key is
-  // `membershipId`.
+  // Not `createRemoveOperation`: its confirm reads Remove, and a conflict
+  // re-reads the home.
   const removeMember = (membershipId: string, memberName: string) =>
     confirmRemoval(
       t('confirmations.removeMemberTitle'),
@@ -164,7 +130,9 @@ export function useHomeMembership(
       () =>
         settleMutation(
           () =>
-            removeMemberMutation({ variables: { input: { membershipId } } }),
+            removeMemberMutation({
+              variables: { input: { id: membershipId } },
+            }),
           {
             document: RemoveMemberDocument,
             fallback: t('errors.removeMemberFailed'),
@@ -174,7 +142,10 @@ export function useHomeMembership(
         ),
     );
 
-  const revokeInvite = (inviteId: string, inviteEmail: string) => {
+  const revokeInvite = async (
+    inviteId: string,
+    inviteEmail: string,
+  ): Promise<void> => {
     const operation = createRemoveOperation({
       mutation: revokeInviteMutation,
       document: DeleteHomeInviteDocument,
@@ -185,7 +156,7 @@ export function useHomeMembership(
         name: inviteEmail,
       }),
     });
-    return operation();
+    await operation();
   };
 
   const leaveHome = async (homeName: string): Promise<boolean> => {
@@ -195,7 +166,7 @@ export function useHomeMembership(
       t('labels.leave'),
       () =>
         settleMutation(
-          () => leaveHomeMutation({ variables: { input: { homeId } } }),
+          () => leaveHomeMutation({ variables: { input: { id: homeId } } }),
           {
             document: LeaveHomeDocument,
             fallback: t('errors.codes.genericRetry'),
@@ -240,14 +211,13 @@ export function useHomeMembership(
       rotateJoinCodeMutation({ variables: { input: { id: homeId } } }),
     );
 
-  // Hand the home off to another member. The server flips the OWNER role; the
-  // response carries the refreshed membersConnection so roles update in-place.
+  // Hand the home off to another member. The server flips the OWNER role.
   const transferOwnership = async (newOwnerId: string) => {
     if (transferInFlight.current) return false;
     transferInFlight.current = true;
     const transferred = await settleWrite(TransferHomeOwnershipDocument, () =>
       transferOwnershipMutation({
-        variables: { input: { homeId, newOwnerId } },
+        variables: { input: { id: homeId, newOwnerId } },
       }),
     );
     transferInFlight.current = false;

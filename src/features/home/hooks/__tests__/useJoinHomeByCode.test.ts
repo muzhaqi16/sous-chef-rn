@@ -1,245 +1,64 @@
-import { useApolloClient, useQuery } from '@apollo/client/react';
-import type { MockDataFor, MockFor } from '#/test-utils/apolloMockProvider';
-import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetHomesDocument,
-  JoinHomeByCodeDocument,
-} from '#operations/home/home.generated';
-import { useJoinHomeByCode } from '../useJoinHomeByCode';
+import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { JoinHomeByCodeDocument } from '#operations/home/home.generated';
+import { aHome } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useJoinHomeByCode } from '../useJoinHomeByCode';
 
-type HomesData = MockDataFor<typeof GetHomesDocument>;
-type HomeEdgeData = NonNullable<
-  NonNullable<NonNullable<HomesData['homes']>['edges']>[number]
->;
-
-const homeEdge = (id: string): HomeEdgeData => ({
-  __typename: 'HomeEdge',
-  cursor: id,
-  node: { __typename: 'Home', id, name: `Home ${id}` },
-});
-
-const homesMock = (ids: string[]): MockFor<typeof GetHomesDocument> => ({
-  request: { query: GetHomesDocument, variables: () => true },
-  result: {
-    data: {
-      homes: { __typename: 'HomeConnection', edges: ids.map(homeEdge) },
-    },
-  },
-});
-
-/** The rest of the node is completed from the SDL. */
-type JoinedHome = { __typename: 'Home'; id: string; name: string } | null;
-
-const joinMock = (
-  home: JoinedHome = null,
-  landingListId: string | null = null,
-) =>
-  recordMock(JoinHomeByCodeDocument, {
-    data: {
-      joinHomeByCode: {
-        __typename: 'JoinHomeByCodePayload',
-        membership: {
-          __typename: 'Membership',
-          id: 'member-2',
-          homeId: 'home-2',
-        },
-        home,
-        landingShoppingList: landingListId
-          ? { __typename: 'ShoppingList', id: landingListId }
-          : null,
-      },
-    },
-  });
-
-const failingHomesMock = (): MockFor<typeof GetHomesDocument> => ({
-  request: { query: GetHomesDocument, variables: () => true },
-  error: new Error('network down'),
-});
-
-const cachedHomeIds = (cache: ReturnType<typeof seedCache>) =>
-  cache
-    .readQuery({ query: GetHomesDocument })
-    ?.homes.edges.map(edge => edge.node.id);
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useJoinHomeByCode', () => {
-  // The join's own answer carries the home, so no second read can fail it.
-  it('puts the joined home in the list from its own answer, with the list read failing', async () => {
-    const join = joinMock({ __typename: 'Home', id: 'home-2', name: 'Shared' });
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        join: useJoinHomeByCode({ code: '', skip: true }),
-      }),
-      {
-        cache,
-        operationMocks: [homesMock(['home-1']), join.mock, failingHomesMock()],
-      },
-    );
-    await drained(() =>
-      result.current.client.query({ query: GetHomesDocument }),
-    );
-
-    let outcome: Awaited<
-      ReturnType<typeof result.current.join.joinHome>
-    > | null = null;
-    outcome = await drained(() => result.current.join.joinHome('ABCD'));
-
-    expect(outcome).toEqual({
-      joined: true,
-      homeId: 'home-2',
-      homeKnown: true,
-      landingListId: null,
-    });
-    expect(cachedHomeIds(cache)).toEqual(['home-1', 'home-2']);
-  });
-
-  it('reports the home unknown when the answer has none and the list read fails', async () => {
-    const join = joinMock();
-    const { result } = renderHookWithApollo(
-      () => useJoinHomeByCode({ code: '', skip: true }),
-      {
-        cache: seedCache([]),
-        operationMocks: [join.mock, failingHomesMock()],
-      },
-    );
-
+/** Joining by code, with the server at the network's edge; home-2 is held. */
+function joining(server: EdgeServer) {
+  const { result } = renderHookOnDevice(
+    () => useJoinHomeByCode({ code: '', skip: true }),
+    { seed: [aHome({ id: 'home-2' })], link: server.link },
+  );
+  return async (code: string, landingListId?: string) => {
     let outcome: Awaited<ReturnType<typeof result.current.joinHome>> | null =
       null;
-    outcome = await drained(() => result.current.joinHome('ABCD'));
-
-    expect(outcome).toEqual({
-      joined: true,
-      homeId: 'home-2',
-      homeKnown: false,
-      landingListId: null,
+    await act(async () => {
+      outcome = await result.current.joinHome(code, landingListId);
     });
+    return outcome;
+  };
+}
+
+it('sends the list a join link names, and answers the home and list the server opens', async () => {
+  const server = new EdgeServer().answers(JoinHomeByCodeDocument, {
+    joinHomeByCode: {
+      __typename: 'JoinHomeByCodePayload',
+      membership: { id: 'member-2', home: { id: 'home-2' } },
+      landingShoppingList: { id: 'list-7' },
+    },
   });
 
-  // Without a home in the answer, the list is read before the caller selects.
-  it('has the joined home in the homes list when it reports joined', async () => {
-    const join = joinMock();
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => {
-        const homes = useQuery(GetHomesDocument);
-        return {
-          homeIds: homes.data?.homes.edges.map(edge => edge.node.id),
-          join: useJoinHomeByCode({ code: '', skip: true }),
-        };
-      },
-      {
-        cache,
-        operationMocks: [
-          homesMock(['home-1']),
-          join.mock,
-          homesMock(['home-1', 'home-2']),
-        ],
-      },
-    );
-    await drainTimers();
-    expect(result.current.homeIds).toEqual(['home-1']);
+  const outcome = await joining(server)('ABCD', 'list-7');
 
-    let cachedWhenJoined: string[] | undefined;
-    await drained(async () => {
-      const outcome = await result.current.join.joinHome('ABCD');
-      expect(outcome).toEqual({
-        joined: true,
-        homeId: 'home-2',
-        homeKnown: true,
-        landingListId: null,
-      });
-      cachedWhenJoined = cache
-        .readQuery({ query: GetHomesDocument })
-        ?.homes.edges.map(edge => edge.node.id);
-    });
-
-    expect(cachedWhenJoined).toEqual(['home-1', 'home-2']);
-  });
-  // Nothing watches the homes list while the join screen is on top, and a
-  // refetch re-runs only watched queries.
-  it('loads the joined home into the cached list when no screen watches it', async () => {
-    const join = joinMock();
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        join: useJoinHomeByCode({ code: '', skip: true }),
-      }),
-      {
-        cache,
-        operationMocks: [
-          homesMock(['home-1']),
-          join.mock,
-          homesMock(['home-1', 'home-2']),
-        ],
-      },
-    );
-    // Cached by a one-off read, so no observer is left watching it.
-    await drained(() =>
-      result.current.client.query({ query: GetHomesDocument }),
-    );
-
-    await drained(() => result.current.join.joinHome('ABCD'));
-
-    expect(cachedHomeIds(cache)).toEqual(['home-1', 'home-2']);
+  expect(server.requestsFor(JoinHomeByCodeDocument)).toEqual([
+    { input: { joinCode: 'ABCD', landingShoppingListId: 'list-7' } },
+  ]);
+  expect(outcome).toEqual({
+    joined: true,
+    homeId: 'home-2',
+    homeKnown: true,
+    landingListId: 'list-7',
   });
 });
 
 // A code never undoes a removal: the person is told why, in the app's words,
 // and where to turn.
-it('sends the list a join link names, and answers the one the server opens', async () => {
-  const join = joinMock(
-    { __typename: 'Home', id: 'home-2', name: 'Home 2' },
-    'list-7',
-  );
-  const { result } = renderHookWithApollo(
-    () => useJoinHomeByCode({ code: '', skip: true }),
-    { cache: seedCache([]), operationMocks: [join.mock] },
-  );
-
-  const outcome = await drained(() =>
-    result.current.joinHome('ABCD', 'list-7'),
-  );
-
-  expect(join.fired).toEqual([
-    { input: { joinCode: 'ABCD', landingShoppingListId: 'list-7' } },
-  ]);
-  expect(outcome).toMatchObject({ joined: true, landingListId: 'list-7' });
-});
-
 it('tells a removed member to ask for an invite back', async () => {
-  const refused = recordMock(JoinHomeByCodeDocument, {
-    data: {
-      joinHomeByCode: {
-        __typename: 'ForbiddenError',
-        code: ErrorCode.HomeMembershipRemoved,
-        message: 'You cannot rejoin this home',
-      },
+  const server = new EdgeServer().answers(JoinHomeByCodeDocument, {
+    joinHomeByCode: {
+      __typename: 'ForbiddenError',
+      code: ErrorCode.HomeMembershipRemoved,
+      message: 'You cannot rejoin this home',
     },
   });
-  const { result } = renderHookWithApollo(
-    () => useJoinHomeByCode({ code: '', skip: true }),
-    { operationMocks: [refused.mock] },
-  );
 
-  let outcome: Awaited<ReturnType<typeof result.current.joinHome>> | undefined;
-  outcome = await drained(() => result.current.joinHome('ABC123'));
+  const outcome = await joining(server)('ABC123');
 
   expect(outcome).toEqual({
     joined: false,

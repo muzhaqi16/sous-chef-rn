@@ -1,15 +1,17 @@
 # Sous Chef RN — project instructions
 
 React Native 0.87 (New Architecture) · React 19.2 + React Compiler · Apollo
-Client 4.2 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
-React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land in
-the cache immediately and replay through an offline queue.
+Client 4.3 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
+React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land on
+the device's rows immediately and replay through an offline queue.
 
 ## How rules are held
 
 - **Lint and tests carry most rules, and report them where you break them.**
   Every file an agent edits is linted at once and the findings come back as a
-  blocking result; a stop runs `typecheck`. `docs/rules/README.md` indexes every
+  blocking result (a hook in the untracked `.claude/`, so this checkout only);
+  every staged file is linted at commit, and `typecheck` runs before each push
+  and in CI. `docs/rules/README.md` indexes every
   `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
   `no-restricted-syntax` entry, each message naming the replacement. This file
   holds what NO gate catches, and names the enforcer where one exists.
@@ -17,7 +19,9 @@ the cache immediately and replay through an offline queue.
   baselines, git hooks, workflows and `.claude/` hooks are `ask`-gated; a command
   that skips git hooks (`--no-verify`, `-n`, `HUSKY=0`, `core.hooksPath`) is
   refused. A disable comment is an error; a justified exemption is a file-scoped
-  override in `eslint/project.js`. Never allowlist a finding — fix it.
+  override in `eslint/project.js`. Never allowlist a finding — fix it: no
+  bulk-suppressions file (`noBulkSuppressions.test.ts`), so a new rule lands
+  with its findings fixed.
 - **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
   that runs the installed package, so an upgrade that changes the behaviour fails
   CI. What only a device shows is stated at the code it shapes. A pinned version
@@ -29,9 +33,9 @@ the cache immediately and replay through an offline queue.
 
 ```bash
 npm start / npm run ios / npm run android    # dev loop
-npm run codegen      # re-pull schema + regenerate types (after any .graphql change)
+npm run codegen      # schema from @muzhaqi16/api-schema + regenerate types (after any .graphql change)
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
-npm run lint         # ESLint incl. every .graphql vs the pulled schema; --max-warnings 0
+npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
 npm test             # full suite, unfiltered (~830 suites)
 
 # after a change, before pushing
@@ -57,6 +61,55 @@ Every other whole-tree gate and which hook or workflow runs it:
   from a device (an emulator understates, an iOS simulator overstates), with a
   control run first. The full protocol: `docs/performance-monitoring.md`
   § Measurement protocol.
+
+## Architecture: the dependency rule
+
+Storage, the API and every library are details behind the app's own types, so
+swapping one stays inside the data layer. This axis sits beside core and mobile.
+New code follows it; old code moves when a change touches it. Folder roles, the
+end state and when its larger pieces start: `docs/architecture.md`
+§ Dependency rule.
+
+- **Dependencies point toward the domain**: presentation → hooks → domain ←
+  data layer. The data layer is `offline/`, `cache/`, `graphql/`, an entity's
+  data module and generated files, `src/hooks/data/`, `src/hooks/apollo/`,
+  `src/replica/` and `src/apollo/`. Every `src/` file has exactly one role
+  (`eslint/dependencyRoles.js`, `dependencyRoles.test.ts`).
+- **Presentation** (the components and screens in `screens/`, `components/`,
+  `ui/`, `context/` and `src/components/`) imports domain types, its feature's
+  hooks, an entity data module's read hooks, other features' public API and
+  the kit, never `#replica`,
+  `drizzle-orm`, `@apollo/client`, `#apollo`, `#app/apolloClient`, `#graphql` or a
+  `*.generated` file
+  (`sous-chef/presentation-imports`). Support code
+  (`src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/`,
+  a feature's `utils/` and `types.ts`) is held to the same bans
+  (`sous-chef/support-imports`).
+- **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it
+  reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`,
+  or its feature's `offline/`), never the replica, Drizzle or a row type
+  (`sous-chef/view-model-imports`), and returns the app's values. A kit hook
+  beside a component runs no transport (`@apollo/client`, `src/apollo`).
+- **A type the UI reads is the app's**, written in a feature's or entity's
+  `domain/` (`src/domain/` when 2+ features share it) under the app's name,
+  matching the API's only where the two coincide. Generated GraphQL and row
+  types stay in the data layer, which maps them: no component's props and
+  nothing a hook, data module, store or service exports carries one, inferred
+  or not, by any export form or a `Pick`/`Omit` copy
+  (`sous-chef/exposes-no-generated-type`).
+- **A business rule is a pure function in `domain/`**, which imports no
+  framework, storage or transport library, only the pure ones the rule lists
+  (`sous-chef/domain-imports`).
+- **A write takes ids and values**; the data layer reads `version` when it sends
+  (`sous-chef/no-version-outside-data`).
+- **Tests check behaviour**: what the person sees, what a hook returns, or what
+  the server received; outside the data layer, never Apollo's client or cache,
+  `MockLink`, a row-seeding helper or a transport-shaped fixture
+  (`sous-chef/test-fakes-edges`), and never a mock of a feature, entity or hook
+  module (`sous-chef/test-mocks-only-edges`): the network edge is `EdgeServer`,
+  which records what was sent and answers an online read from the SDL.
+- **A shared mechanism changes on one feature first**, and its contract is fixed
+  before the rest move.
 
 ## Structure & boundaries
 
@@ -121,22 +174,23 @@ Map and reasoning: `docs/architecture.md`.
 
 ## State ownership
 
-- **Server owns it → Apollo; else Zustand** via `#store/useAppStore`'s named
-  hooks, never a whole-store subscription; a context only for what a subtree
+- **Server owns it → the replica's rows for a scope it holds, Apollo for the
+  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
+  whole-store subscription; Zustand and a store itself (`useAppStore`, a
+  feature's `use…Store`) are imported only in the store folders
+  (`sous-chef/store-access`). A context only for what a subtree
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
-- **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
-  is `Query.notificationSummary` (`NotificationSummary:<userId>`), stated by
-  every notification write's payload; a local write moves it by a delta only
-  until the response lands, never after one; a server event re-reads
-  `notificationSummary`; `addNotificationToFeed` scopes with
-  `skipUnmatchedFilterVariants` — `docs/apollo-client-patterns.md` § Server
-  events, the unread badge, and write scoping.
+- **Notifications are the account's rows** (`NOTIFICATION_TABLE`): the badge is
+  a count over them (`unreadNotificationCount`), `null` until the account's
+  feed is read whole, so neither the bell nor the OS badge shows a 0 it never
+  read; a write moves the row and the count follows (`badgeSync.test.ts`).
 
 ## TypeScript & comments
 
-- **Types come from codegen**, never hand-written.
+- **Transport and storage types come from codegen**, never hand-written; the
+  app's domain types are written in `domain/` (§ Architecture).
 - **A condition the types say cannot matter is an error** (`no-unnecessary-condition`,
   all production `src/`). **Never delete a runtime guard to satisfy it**: delete a
   dead branch, or widen the type where DECLARED — annotate the receiving variable
@@ -156,6 +210,21 @@ Map and reasoning: `docs/architecture.md`.
 Deep dive: `docs/apollo-client-patterns.md`; offline model:
 `docs/local-first-architecture.md`.
 
+- **Apollo is the transport and the cache for online-only data, never the
+  offline database** (`docs/data-tiers-decision.md`): what a person changes
+  offline is the local replica's rows. Shopping lists, pantries, homes, meal
+  plans, templates, the account (profile, settings, notifications, saves,
+  dismissals), the recipes it wrote or saved and the stores it or its homes own
+  are rows; a recipe or store outside them is read online. No local write
+  touches Apollo's cache: a row write is sent `no-cache` and lands through its
+  mutator (`rowWritesRouting.test.ts`).
+- **One copy per held instance**: a document Apollo caches selects a replica
+  type's key and what the server computes beside it, never a column of a row
+  the device holds (`cacheTierSelectsNoRowFields.test.ts`; a partly held type
+  at its `reach.roots`). A reader of an online answer resolves the held row
+  first by id and the answer fills the rest (`rowFirst`,
+  `recipeReadsAreRowFirst.test.ts`).
+
 - **What renders gets data from a data hook**, as plain values and callbacks: its
   feature's `hooks/`, or a `use*.ts` beside the UI that owns a display query
   (`COLOCATED_DATA_HOOKS`). **A write is a core hook's**: no mobile-layer module
@@ -163,50 +232,67 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   services write about the device through the client. The `src/apollo` import
   zone and `sous-chef/hook-returns-no-library-type` hold part of the rest; a
   screen or component calling `useQuery` or the client directly is caught only
-  by review. `useFragment` and masking types stay allowed.
-- **Fragments**: a component or hook owns a sibling `<Consumer>_<entity>`
-  fragment; screens spread children's, queries the screen's. A core document
-  spreads only core fragments (`documentOwnership.test.ts`), so a list a core
-  hook runs spreads `<entity>_listed` and its cells read their fragment by id
-  (`listedFragmentsCoverCells.test.ts`).
+  by review. `useFragment` and masking types belong in hooks; a component takes
+  the app's values.
+- **The data layer reads a held row whole or not at all**: `useRow` / `useRows`
+  / `heldRow` (`src/replica/useRow.ts`), or Drizzle through `rowDb`, inside the
+  entity's data module, which hands the UI the app's type.
+- **Fragments are for what Apollo caches** and live with the hook that owns the
+  online read, which returns the app's values; a component owns no fragment. The
+  hook's fragment is named `<Consumer>_<entity>`, and a query spreads the
+  fragments of the hooks it feeds. A core document spreads only core fragments
+  (`documentOwnership.test.ts`), and a fragment read by id is selected whole by
+  a query (`fragmentsReadByIdAreFetched.test.ts`).
 - **Never `readFragment` while rendering**: a masked result keeps its identity
   when only masked fields change, so the read freezes. `useFragment`
   (`from: x ?? null`), or `useFragmentList` for a list (`renderTimeReadFragment`).
   Probe: `maskedResultIdentity.library.test.ts`.
 - **A mutation returns what the queries read** (`find-stale-cache-fields`,
   strict): it spreads the generated `...<Type>Readers` (`src/graphql/readers/`,
-  `npm run codegen:readers`) on each entity it returns and on the collection
-  whose totals it moves, plus its hook's own fragment. A removal returns only
-  the key; connections stay with their edge writers.
-- **A response that states a count settles it**: no handler adjusts on top
-  (`carriesListTotals`, `carriesPantryCount`).
-- **A local-first write is one `LocalWrite`**, bound to its document by
-  `bindLocalWrite` beside it (a feature's `offline/localWrites.ts`; shared documents'
-  `sharedWrites.ts`) and sent through `useLocalWrite(binding, settle)` (its core
-  `sendLocalWrite` outside a hook), which checks the inputs against the write; held
-  as an optimistic layer (`localWriteCoverage.test.ts`): the root holds
-  only what the server said, and a refusal just drops the layer. `apply` re-runs, so it
-  is deterministic (`sous-chef/local-write-is-deterministic`). **`commit` writes what
-  the answer does NOT state**, so read the mutation's selection first; no gate catches
-  a `commit` that misses one — `docs/local-first-architecture.md` § 2.
+  `npm run codegen:readers`) on each entity it returns, plus its hook's own
+  fragment. A removal returns only the key; connections stay with their edge
+  writers.
+- **A response that states a count settles it**: no handler adjusts on top. The
+  replica's scopes count from their rows.
+- **A local-first write is one `defineRowWrite`** beside it (a feature's
+  `offline/localWrites.ts`; the account's in `sharedWrites.ts`): its queue
+  settings, the rows it changes and its replay hooks, listed in that feature's
+  `*_ROW_WRITES`; the kernel derives its tables from them. It is sent through
+  `useLocalWrite(binding, settle)` (its core `sendLocalWrite` outside a hook),
+  which checks the inputs against the write. A row mutator's `apply` runs again
+  over every newer server copy, so it is deterministic
+  (`sous-chef/local-write-is-deterministic`). **`commit` lands what the answer
+  does NOT state**, so read the mutation's selection first; no gate catches a
+  `commit` that misses one — `docs/local-first-architecture.md` § 2.
+- **Every mutation declares what it does offline** (`docs/data-tiers-decision.md`
+  § What works offline): a local write, or `defineOnlineWrite(Document, { needs })`
+  in its feature's `offline/onlineWrites.ts`, which `queueLink` refuses while the
+  API is unavailable and never queues (`everyWriteDeclaresItsOfflineClass.test.ts`).
+  The API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`), in the
+  installed `@muzhaqi16/api-schema`, say what a client may queue: a write may be
+  stricter, never looser (the same test).
+- **A row write's answer states each row it lands whole** (every column of its
+  table) or names it by its key; a partly held type is whole at its
+  `reach.roots`. A short answer leaves a created row's columns empty once it
+  settles (`optimisticEntityCompleteness.test.ts`).
 - **A refusal keeps the change** (`QueueStatus.REFUSED`, the Changes not saved list):
-  a `LocalWrite` declaring `conflict` settles a `VERSION_CONFLICT` from the row
+  a write declaring `conflict` settles a `VERSION_CONFLICT` from the row
   (`conflictOutcome`), and `recoverable: false` is only for a flow with its own
   retry — `docs/local-first-architecture.md` § Offline queue.
-- **A local-first create writes its row with `writeLocalEntity`** over a row
-  fragment spreading the entity's readers: known, else held, else the SDL
-  neutral (`generate-optimistic-fillers`). A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
-  and 1+ hook. List cells are **strict** (`null` on `!complete`); detail panels and
-  sheets **resilient** with guarded scalar reads. A detail screen offline falls back
-  to a complete smaller fragment, read with `useFragment` by entity, never to a
-  partial read; an edit form reads its fragment by entity, and the row carries it.
+- **A local-first create builds its row as its table's type**: what it knows,
+  else what Apollo's cache holds whole of an online entity it names
+  (`cachedRecord`), else its table's default (`<TABLE>_DEFAULTS`, generated by
+  `generate-row-tables.mjs`). A shared `*Fragments.graphql` has a consumer-list
+  header, 2+ operations and 1+ hook. A cell over Apollo-cached data is
+  **strict** (`null` on `!complete`), a panel **resilient** with guarded scalar
+  reads; offline, a detail of a recipe the device does not hold falls back to a
+  complete smaller fragment read by entity, never to a partial read.
 - **A selection that spreads a fragment on a type with an `id` selects `id`
   directly** — masking hides the spread's `id` and `cache.identify` throws
   (`sous-chef/selects-key-field-directly`).
-- **`Unmasked<>` only where Apollo's signature carries it**: an
-  `optimisticResponse` return, or data a cache writer round-trips through
-  `readFragment`/`writeFragment`. Never a prop, state or render-facing return;
-  never `@unmask`.
+- **`Unmasked<>` only where Apollo's signature carries it**: data a cache writer
+  round-trips through `readFragment`/`writeFragment`. Never a prop, state or
+  render-facing return; never `@unmask`.
 - **`errorPolicy: 'all'` is the default: a failed mutation RESOLVES
   `{ data: undefined, error }`** — handle failure on the result, not only in a `catch`.
 - **Settle a write with `settleMutation`** (`applied | queued | failed`; queued
@@ -216,13 +302,12 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   per-call context object replaces the hook's, so extra keys use the callback form
   (`sous-chef/queueable-write-is-local-first`).
 - **Pick a mutation pattern from `docs/apollo-client-patterns.md` § Choosing a pattern** (no `update` callback by
-  default, `refetchQueries` last); build optimistic responses from
-  `cache.readFragment` + spread, never hand-rolled shapes.
-- **A field with a write-time invariant goes through its ONE writer** —
-  `cache.writeFragment` (`writePurchaseInfo`), never `cache.modify`.
-- **An optimistic entity is COMPLETE for every query reading it**: a new read
-  field reaches every connection writer (builder, create and its replay,
-  move/restock, subscription read-back) — `optimisticEntityCompleteness.test.ts`.
+  default, `refetchQueries` last). No write passes an `optimisticResponse`: a
+  local-first one shows on its rows (`sous-chef/queueable-write-is-local-first`,
+  `optimisticResponseCast`).
+- **A field whose rules live in a merge policy is written with
+  `cache.writeFragment`**, never `cache.modify`, which skips the merge.
+  Probe: `cacheModifyFieldAddition.library.test.ts`.
 - **Suspense hooks are not adopted** (`docs/apollo-client-patterns.md`
   § Apollo Client 4.x Notes).
 - **Gate a screen on `loading && !data`, NEVER `loading`** — it is true on every
@@ -233,10 +318,11 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   subject can change while skipped checks `result.variables` first. Probe:
   `useShoppingListItemsQuery.test.ts`.
 - **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Probe: `loadingOnMount.library.test.ts`.
-- **A read in flight never undoes a local-first write** (`localWritePrecedenceLink`):
-  the write answers it from the cache and its late answer lands under the write's
-  layer, so no hook refetches for this. Probe: `inflightReadVsLocalWrite.test.ts`.
+  writer writes the full shape its reader selects. Probes: `loadingOnMount.library.test.ts`,
+  `partialAfterFailedRead.library.test.ts`.
+- **A read in flight never undoes a local-first write**: its copy of a held row
+  lands as the server's, under the pending writes, which apply again over it,
+  so no hook refetches for this (`src/replica/__tests__/rowWrites.test.ts`).
 - **A field `merge` identifies a row by its reference** (`readEdgeNodeId`,
   `fieldPolicyReadsRowId`): a row selecting its parent is not stored yet when the
   parent's merge runs. Probe: `normalizedRowMergeProbe.test.ts`.
@@ -258,11 +344,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   (`transientQueriesDeclineResync.test.ts`), and a lazy query re-issued to refresh
   sets `nextFetchPolicy: 'network-only'`. Probe:
   `lazyReexecuteFetchPolicy.test.tsx`.
-- **Envelope + `node { id }` event subscriptions run `fetchPolicy: 'no-cache'`**
-  (`eventSubscriptionFetchPolicy.test.ts`); **every `useSubscription` is followed
-  by `useSubscriptionTransportRecovery`** (`transportRecoveryCoverage.test.ts`);
-  **a WebSocket close is judged by code** (`src/apollo/links/wsCloseCodes.ts`),
-  never reason.
+- **Every `useSubscription` is followed by `useSubscriptionTransportRecovery`**
+  (`transportRecoveryCoverage.test.ts`); **a WebSocket close is judged by code**
+  (`src/apollo/links/wsCloseCodes.ts`), never reason.
 
 ## Session end & token rotation
 
@@ -303,7 +387,8 @@ Mechanism, evidence and traps for everything below: `docs/ui-layer.md`.
 
 Each concern is solved once; an import ban or `sous-chef/*` rule names the
 replacement when you reach past it — a growing list (`FlashList`), an image
-(`CachedImage`), a modal (`useStandardBottomSheet` / `alertService`), a date or
+(`CachedImage`), a modal (`useStandardBottomSheet` / `alertService`), a bar's
+menu (an action's `menu`, the platform's through `ActionMenu`), a date or
 quantity (`src/utils` formatters), money (`useMoney`, at its currency's
 `decimalPlaces`), device storage (a Zustand slice), loading
 (`Loading`), a toast (`toastService`), navigation (`useAppNavigation`), text
@@ -334,6 +419,10 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 
 - **`Screen` never applies the top inset** — the navigator does. A bare
   `<SafeAreaView>` (no `edges`) insets all four sides.
+- **A screen's header is the platform's bar**: every native stack spreads
+  `stackScreenOptions`, which hides it, and a scaffold that draws a `standard`
+  header turns it on for its route (`ScreenHeader` → `NativeHeader`), so no
+  route sets `headerShown`. Over a photo it lies clear (`background`).
 - **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
   handle slot; `view` and `form` scroll their content, a form sized to it.
   A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).
@@ -491,7 +580,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **No `useMemo`/`useCallback`/`React.memo`** until a profile shows a re-render
   on unchanged props, noted in a comment. Hook returns and inline `renderItem`s
   are already memoized; a dependency-array reference is a module-scope function
-  (`syncAsAccountDefault`, `useDefaultHome.ts`). Memoization skips re-renders,
+  (`checkPantryBelongsToHome`, `useDefaultHome.ts`). Memoization skips re-renders,
   never a mount: a slow `(mount)` needs fewer elements.
 - **`check-compiler-bailouts` holds production `src` to zero bailouts and zero
   `'use no memo'`.**
@@ -526,11 +615,17 @@ defaults, prose literals, rendered enums, number–noun concatenation, and serve
 
 Patterns: `docs/development.md` § Testing.
 
-- Assert a mutation on the **cache**; drive a failure with a mock carrying
-  `error`, never a stubbed throw.
+- **Assert what the person sees, what a hook returns, or what the server
+  received**; a cache or store is asserted only in its own data-layer tests.
+  Drive a failure with a mock carrying `error`, never a stubbed throw.
+- **A test outside the data layer runs on the device**: it seeds through the
+  builders and renders with `renderOnDevice` (`__tests__/helpers/builders/`,
+  `docs/development.md` § On the device); the Apollo test helpers stay with
+  the data layer's tests (`sous-chef/test-fakes-edges`).
 - A mock's `data` is completed from the SDL: state only what you assert on;
   `partial: true` opts out. `operationMocks: []` is not "answer from the schema".
-  A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`).
+  A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`),
+  in the data layer's tests only.
 - **`Environment` and `Telemetry` are auto-mocked** (`jest.setup.js`): override
   with `mockReturnValue`, never a partial `jest.mock` factory.
 - Never stub a react-hook-form form with an object: use the real hook, and pair

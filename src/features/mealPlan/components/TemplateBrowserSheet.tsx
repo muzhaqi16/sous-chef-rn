@@ -7,7 +7,6 @@ import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { StyleSheet } from 'react-native-unistyles';
-import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { TemplateCard } from './TemplateCard';
 import {
@@ -18,14 +17,12 @@ import {
   ChipScrollRow,
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
-import {
-  useMealTemplates,
-  type MealTemplateRef,
-} from '#features/mealPlan/hooks/useMealTemplates';
-import { TemplateCategory } from '#graphql/generated/schemaTypes';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import { useMealTemplates } from '#features/mealPlan/hooks/useMealTemplates';
+import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
+import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 const CATEGORY_KEYS: {
@@ -33,32 +30,32 @@ const CATEGORY_KEYS: {
   labelKey: TranslationKey;
 }[] = [
   { key: undefined, labelKey: 'templateBrowser.categoryAll' },
-  { key: TemplateCategory.Weekly, labelKey: 'labels.weekly' },
+  { key: 'WEEKLY', labelKey: 'labels.weekly' },
   {
-    key: TemplateCategory.Monthly,
+    key: 'MONTHLY',
     labelKey: 'labels.monthly',
   },
   {
-    key: TemplateCategory.Breakfast,
+    key: 'BREAKFAST',
     labelKey: 'labels.breakfast',
   },
-  { key: TemplateCategory.Lunch, labelKey: 'labels.lunch' },
-  { key: TemplateCategory.Dinner, labelKey: 'labels.dinner' },
+  { key: 'LUNCH', labelKey: 'labels.lunch' },
+  { key: 'DINNER', labelKey: 'labels.dinner' },
   {
-    key: TemplateCategory.Holiday,
+    key: 'HOLIDAY',
     labelKey: 'saveAsTemplate.categoryHoliday',
   },
   {
-    key: TemplateCategory.SpecialDiet,
+    key: 'SPECIAL_DIET',
     labelKey: 'saveAsTemplate.categorySpecialDiet',
   },
-  { key: TemplateCategory.Custom, labelKey: 'saveAsTemplate.categoryCustom' },
+  { key: 'CUSTOM', labelKey: 'saveAsTemplate.categoryCustom' },
 ];
 
-const keyExtractor = (item: MealTemplateRef) => item.id;
+const keyExtractor = (item: MealTemplate) => item.id;
 
 const TemplateBrowserRenderItemComponent: React.FC<{
-  item: MealTemplateRef;
+  item: MealTemplate;
 }> = ({ item }) => {
   const { onSelectTemplate } = useTemplateBrowserActions();
   return <TemplateCard template={item} onPress={onSelectTemplate} />;
@@ -66,7 +63,7 @@ const TemplateBrowserRenderItemComponent: React.FC<{
 
 const TemplateBrowserRenderItem = TemplateBrowserRenderItemComponent;
 
-const renderTemplate = ({ item }: { item: MealTemplateRef }) => (
+const renderTemplate = ({ item }: { item: MealTemplate }) => (
   <TemplateBrowserRenderItem item={item} />
 );
 
@@ -75,7 +72,7 @@ const getTemplateItemType = () => 'item';
 interface TemplateBrowserSheetProps {
   visible: boolean;
   onClose: () => void;
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
+  onSelectTemplate: (templateId: string) => void;
 }
 
 export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
@@ -89,25 +86,22 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
 
   const {
-    state: {
-      templates,
-      loading,
-      error,
-      hasResult,
-      searchQuery,
-      selectedCategory,
-      hasMore,
-      isLoadingMore,
-    },
-    actions: { setSearchQuery, setSelectedCategory, loadMore, refetch },
+    templates,
+    loading,
+    hasResult,
+    searchQuery,
+    selectedCategory,
+    setSearchQuery,
+    setSelectedCategory,
+    refetch,
   } = useMealTemplates();
 
   const dataState = useDataState({
     loading,
-    error,
     hasResult,
     isEmpty: templates.length === 0,
   });
+  const noMatch = useNoMatchCopy(searchQuery.trim(), true);
 
   return (
     <Sheet
@@ -148,7 +142,9 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
             onRetry={refetch}
             empty={{
               icon: 'document-text-outline',
-              title: t('templateBrowser.noTemplates'),
+              title: searchQuery.trim()
+                ? noMatch.title
+                : t('templateBrowser.noTemplates'),
             }}
           />
         ) : (
@@ -163,14 +159,6 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
-              onEndReached={hasMore ? loadMore : undefined}
-              ListFooterComponent={
-                <PaginationFooter
-                  hasMore={hasMore}
-                  isFetchingMore={isLoadingMore}
-                  itemCount={templates.length}
-                />
-              }
             />
           </TemplateBrowserProvider>
         )}

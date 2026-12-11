@@ -1,8 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { useAppStore, useUser } from '#store/useAppStore';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
+import { useAccount, useUpdateSettings } from '#entities/account/accountData';
+import { useStoredUserPreference, useUser } from '#store/useAppStore';
 
 /**
  * Carries an "on" from the device's Budget & prices switch, which predates the
@@ -11,14 +9,9 @@ import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
  */
 export function useBudgetAndPricesCarryOver(): void {
   const user = useUser();
-  const { data } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const answer = data?.me?.settings?.budgetAndPrices;
-  const deviceOn = useAppStore(state =>
-    user ? state.userPreferences[user.id]?.budgetAndPrices === true : false,
-  );
+  const answer = useAccount().account?.settings?.budgetAndPrices;
+  const deviceOn =
+    useStoredUserPreference(user?.id, 'budgetAndPrices') === true;
   const { updateSettings } = useUpdateSettings();
   const carriedFor = useRef<string | null>(null);
 

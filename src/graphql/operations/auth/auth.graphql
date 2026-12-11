@@ -6,16 +6,21 @@ mutation Login($input: LoginInput!) {
   login(input: $input) {
     __typename
     ... on AuthPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
       user {
         id
         ...UserReaders
         ...LoginUser
+        ...account_row
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -33,7 +38,9 @@ mutation Register($input: RegisterInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -47,11 +54,15 @@ mutation RefreshToken($input: RefreshInput!) {
   refresh(input: $input) {
     __typename
     ... on RefreshTokenPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -81,7 +92,9 @@ mutation VerifyEmail($input: VerifyEmailInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -98,7 +111,9 @@ mutation RequestPasswordReset($input: RequestPasswordResetInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -119,7 +134,9 @@ mutation ValidatePasswordResetToken($input: ValidatePasswordResetTokenInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -136,7 +153,9 @@ mutation ResetPassword($input: ResetPasswordInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -156,7 +175,9 @@ mutation ResendVerificationEmail($input: ResendVerificationEmailInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -178,7 +199,9 @@ mutation ChangePassword($input: ChangePasswordInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -204,7 +227,9 @@ mutation IssueDeviceCredential($input: IssueDeviceCredentialInput!) {
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -221,17 +246,22 @@ mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
   exchangeDeviceCredential(input: $input) {
     __typename
     ... on DeviceCredentialSessionPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
       credentialExpiresAt
       user {
         id
         ...UserReaders
         ...LoginUser
+        ...account_row
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -245,9 +275,12 @@ mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
 # keychain holds the secret only. This finds it by the device id it is bound to,
 # which also reaches a credential issued before the current install.
 query MyDeviceCredentials {
-  deviceCredentials {
+  me {
     id
-    deviceId
+    deviceCredentials {
+      id
+      deviceId
+    }
   }
 }
 
@@ -265,7 +298,9 @@ mutation RevokeDeviceCredential($input: RevokeDeviceCredentialInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

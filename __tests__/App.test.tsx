@@ -1,7 +1,8 @@
 /**
  * The app's shell: the splash until the core is ready, then the navigation
- * inside the app's providers. The screens behind the navigator, the network
- * client and the native services are its boundary; Detox drives the rest.
+ * inside the app's providers, over the client the app started with. The
+ * screens behind the navigator and the native services are its boundary;
+ * Detox drives the rest.
  */
 
 // What the navigator renders stands in for every screen behind it, reading
@@ -20,10 +21,7 @@ jest.mock('../src/navigation/RootNavigator', () => {
   };
 });
 
-// Native SDKs and the network client: the app's boundary.
-jest.mock('../src/hooks/app/useNetworkStatusSync', () => ({
-  useNetworkStatusSync: jest.fn(),
-}));
+// Native SDKs: the app's boundary.
 jest.mock('../src/services/performance/MemoryMonitor', () => ({
   MemoryMonitor: { start: jest.fn(), stop: jest.fn() },
 }));
@@ -38,29 +36,26 @@ jest.mock('react-native-screens', () => ({
   enableScreens: jest.fn(),
   enableFreeze: jest.fn(),
 }));
-// The persisted cache and the app's client open sockets and timers that keep
-// Jest alive; an offline client stands in.
-jest.mock('../src/apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
-jest.mock('../src/app/apolloClient', () => {
-  const { ApolloClient, ApolloLink, InMemoryCache } =
-    jest.requireActual('@apollo/client');
-  return {
-    client: new ApolloClient({
-      cache: new InMemoryCache(),
-      link: ApolloLink.empty(),
-    }),
-  };
-});
 
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useStore } from '../src/store';
 import { kitTestIDs } from '../src/components/testIDs';
 import { catalogFieldRenderers } from '../src/features/catalog/ui/catalogFieldRenderers';
 import App from '../App';
+
+/** The core is ready: device storage has hydrated. */
+const ready = () => {
+  act(() => {
+    useStore.setState({ isHydrated: true });
+  });
+};
 
 beforeEach(() => {
   useStore.setState({ isHydrated: false });
@@ -68,22 +63,34 @@ beforeEach(() => {
 
 describe('the app', () => {
   it('shows the splash until the core is ready', () => {
-    render(<App />);
+    renderOnDevice(<App />, { realLinks: true });
 
     expect(screen.getByTestId(kitTestIDs.splashScreen)).toBeTruthy();
     expect(screen.queryByTestId('navigation')).not.toBeOnTheScreen();
   });
 
   it('opens the navigation once ready, with the named form fields supplied', () => {
-    render(<App />);
+    renderOnDevice(<App />, { realLinks: true });
 
-    act(() => {
-      useStore.setState({ isHydrated: true });
-    });
+    ready();
 
     expect(screen.queryByTestId(kitTestIDs.splashScreen)).not.toBeOnTheScreen();
     expect(screen.getByTestId('navigation')).toHaveTextContent(
       Object.keys(catalogFieldRenderers).sort().join(','),
     );
+  });
+
+  it('reads over the client the app started with', async () => {
+    const server = new EdgeServer();
+    renderOnDevice(<App />, {
+      seed: [anAccount()],
+      link: server.link,
+      realLinks: true,
+    });
+
+    ready();
+    await server.receives(MyFeatureFlagsDocument);
+
+    expect(server.requestsFor(MyFeatureFlagsDocument)).toHaveLength(1);
   });
 });

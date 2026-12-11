@@ -1,415 +1,294 @@
-import { act } from '@testing-library/react-native';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { Fragment, createElement, useEffect } from 'react';
+import { View } from 'react-native';
+import { Text } from '#components/atoms/Text';
+import { act, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { SuggestedUnit } from '#domain/items/itemSuggestion';
 import {
   AutocompleteItemsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
+import { useStore } from '#store';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
-import type { RootState } from '#store/index';
-import {
-  ItemLevel,
-  ItemType,
-  type ItemSuggestion,
-} from '#graphql/generated/schemaTypes';
 
-const makeSuggestion = (id: string, name: string): ItemSuggestion => ({
-  __typename: 'ItemSuggestion',
-  id,
-  name,
-  type: ItemType.Food,
-  level: ItemLevel.Concept,
-  brands: [],
-  category: null,
-  defaultUnit: null,
-  displayUnit: null,
+const LITRE: SuggestedUnit = {
+  id: 'unit-l',
+  name: 'litre',
+  symbol: 'L',
+  localizedSymbol: 'L',
+  localizedSymbolForms: { one: 'L', other: 'L' },
+};
+const PIECE: SuggestedUnit = {
+  id: 'unit-pc',
+  name: 'piece',
+  symbol: 'pc',
+  localizedSymbol: 'pc',
+  localizedSymbolForms: { one: 'pc', other: 'pc' },
+};
+
+const CATALOG = [
+  {
+    id: 'milk',
+    name: 'Milk',
+    imageUrl: null,
+    defaultUnit: LITRE,
+    brands: [{ id: 'b1', name: 'Dairyland' }],
+    category: { id: 'dairy', name: 'Dairy' },
+  },
+  {
+    id: 'mince',
+    name: 'Mince',
+    imageUrl: null,
+    defaultUnit: null,
+    brands: [],
+    category: null,
+  },
+];
+
+const CHICKEN_BREAST = {
+  id: 'chicken',
+  name: 'Chicken Breast',
   imageUrl: null,
-  netWeight: null,
-});
-
-let mockIsOnline = true;
-let mockApiReachable: boolean | null = null;
-let mockCachedItemSuggestions: ItemSuggestion[] = [];
-const mockAddCachedItemSuggestions = jest.fn();
-jest.mock('#store/useAppStore', () => {
-  const getState = () =>
-    ({
-      isOnline: mockIsOnline,
-      apiReachable: mockApiReachable,
-      cachedItemSuggestions: mockCachedItemSuggestions,
-      addCachedItemSuggestions: mockAddCachedItemSuggestions,
-    } as Partial<RootState> as RootState);
-  return {
-    useAppStore: <T>(selector: (state: RootState) => T): T =>
-      selector(getState()),
-  };
-});
+  quickAddUnit: PIECE,
+  brands: [{ id: 'ib1', brand: { id: 'b2', name: 'Farmhouse' } }],
+  categories: [
+    { id: 'ic1', isPrimary: false, category: { id: 'meat', name: 'Meat' } },
+    {
+      id: 'ic2',
+      isPrimary: true,
+      category: { id: 'poultry', name: 'Poultry' },
+    },
+  ],
+};
 
 /**
- * Per CLAUDE.md "Apollo Test Patterns": variable-recording mocks via the
- * `variables: () => true` matcher capture the inputs the hook fires through
- * useLazyQuery, replacing the legacy `mockFetchItems.toHaveBeenCalledWith`
- * spy pattern.
+ * The API: autocomplete finds the catalog's items whose name starts with the
+ * term; the meaning search finds Chicken Breast.
  */
-function createItemsMock(
-  recorded: Array<Record<string, unknown>>,
-): MockFor<typeof AutocompleteItemsDocument> {
-  return {
-    request: {
-      query: AutocompleteItemsDocument,
-      variables: vars => {
-        recorded.push(vars);
-        return true;
-      },
-    },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-    result: {
-      data: {
-        autocompleteItems: {
-          totalCount: 0,
-          suggestions: [],
-        },
-      },
-    },
-  };
-}
-function createSemanticMock(
-  prompts: string[] = [],
-): MockFor<typeof SearchItemsSemanticDocument> {
-  return {
-    request: {
-      query: SearchItemsSemanticDocument,
-      variables: vars => {
-        prompts.push(vars.prompt);
-        return true;
-      },
-    },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-    result: {
-      data: {
-        searchItemsSemantic: { edges: [] },
-      },
-    },
-  };
+const api = () =>
+  new EdgeServer()
+    .answersFrom(AutocompleteItemsDocument, variables => {
+      const { query } = variables.input as { query: string };
+      const suggestions = CATALOG.filter(item =>
+        item.name.toLowerCase().startsWith(query.toLowerCase()),
+      );
+      return {
+        autocompleteItems: { totalCount: suggestions.length, suggestions },
+      };
+    })
+    .answersFrom(SearchItemsSemanticDocument, () => ({
+      searchItemsSemantic: [CHICKEN_BREAST],
+    }));
+
+/** Milk stocked in the pantry, by the piece. */
+const MILK_STOCKED = [
+  anAccount({ id: 'user-1' }),
+  aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+  aPantry({
+    id: 'pantry-1',
+    homeId: 'home-1',
+    items: [
+      aPantryItem({
+        id: 'stack-milk',
+        item: { id: 'milk' },
+        name: 'Milk',
+        unit: { symbol: 'pc' },
+      }),
+    ],
+  }),
+];
+
+const renderPicker = (server: EdgeServer, seed: readonly Seed[] = []) =>
+  renderHookOnDevice(() => useItemAutocomplete({ debounceMs: 0 }), {
+    link: server.link,
+    seed,
+  });
+
+/** The link dropped: the API's probe finds it down, and nothing proves it back. */
+/** An item picker on screen with `term` typed in, listing what it offers. */
+function ItemPicker({ term }: { term: string }) {
+  const { displayItems, handleSearchTermChange } = useItemAutocomplete({
+    debounceMs: 0,
+  });
+  useEffect(() => handleSearchTermChange(term), [term, handleSearchTermChange]);
+  return createElement(
+    View,
+    null,
+    displayItems.map(item => createElement(Text, { key: item.id }, item.name)),
+  );
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.useFakeTimers();
-  mockIsOnline = true;
-  mockApiReachable = null;
-  mockCachedItemSuggestions = [];
-});
+const offline = (server: EdgeServer) => {
+  server.health('down');
+  useStore.setState({ isOnline: false, apiReachable: null });
+};
+
+/** Searches `term`, and waits for autocomplete's `nth` answer. */
+async function search(
+  picker: ReturnType<typeof renderPicker>,
+  server: EdgeServer,
+  term: string,
+  nth = 1,
+) {
+  act(() => picker.result.current.handleSearchTermChange(term));
+  await server.requested(AutocompleteItemsDocument, nth);
+  await server.answered(AutocompleteItemsDocument, nth);
+}
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: null });
+  resetSessionScopedStores();
 });
 
 describe('useItemAutocomplete', () => {
-  it('returns empty displayItems initially', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
+  it('lists what autocomplete finds, each in its own unit, and asks nothing more', async () => {
+    const server = api();
+    const picker = renderPicker(server);
 
-    expect(result.current.displayItems).toEqual([]);
+    await search(picker, server, 'mil');
+
+    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
+      { input: { query: 'mil', limit: 10 } },
+    ]);
+    expect(picker.result.current.displayItems).toEqual([
+      {
+        id: 'milk',
+        name: 'Milk',
+        imageUrl: null,
+        defaultUnit: LITRE,
+        brands: [{ id: 'b1', name: 'Dairyland' }],
+        category: { id: 'dairy', name: 'Dairy' },
+      },
+    ]);
+    expect(picker.result.current.isLoading).toBe(false);
   });
 
-  it('lists none of the seen items while the term is under two characters', () => {
-    mockCachedItemSuggestions = [
-      makeSuggestion('i1', 'Lemon Juice'),
-      makeSuggestion('i2', 'Lemonade Lemon Juice'),
-    ];
+  it("asks the meaning search once the typing pauses on a miss, and offers its hit in the household's unit", async () => {
+    const server = api();
+    const picker = renderPicker(server);
 
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
+    await search(picker, server, 'chiken');
+    await search(picker, server, 'chiken brest', 2);
+    // Loading through the quiet window, so no empty state shows before it.
+    expect(picker.result.current.isLoading).toBe(true);
+    await server.requested(SearchItemsSemanticDocument);
+    await server.answered(SearchItemsSemanticDocument);
 
-    expect(result.current.displayItems).toEqual([]);
-    act(() => {
-      result.current.handleSearchTermChange('l');
-    });
-    expect(result.current.displayItems).toEqual([]);
-  });
-
-  it('returns empty searchTerm initially', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    expect(result.current.searchTerm).toBe('');
-  });
-
-  it('updates searchTerm via handleSearchTermChange', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    act(() => {
-      result.current.handleSearchTermChange('milk');
-    });
-
-    expect(result.current.searchTerm).toBe('milk');
-  });
-
-  it('triggers lazy query after debounce when term meets minChars', () => {
-    const recorded: Array<Record<string, unknown>> = [];
-    const { result } = renderHookWithApollo(() => useItemAutocomplete(), {
-      operationMocks: [createItemsMock(recorded), createSemanticMock()],
-    });
-
-    act(() => {
-      result.current.handleSearchTermChange('mi');
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(250);
-    });
-
-    expect(recorded).toContainEqual({ input: { query: 'mi', limit: 10 } });
-  });
-
-  it('uses custom debounceMs when provided', () => {
-    const recorded: Array<Record<string, unknown>> = [];
-    const { result } = renderHookWithApollo(
-      () => useItemAutocomplete({ debounceMs: 500 }),
-      { operationMocks: [createItemsMock(recorded), createSemanticMock()] },
-    );
-
-    act(() => {
-      result.current.handleSearchTermChange('egg');
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(250);
-    });
-    expect(recorded).toEqual([]);
-
-    act(() => {
-      jest.advanceTimersByTime(250);
-    });
-    expect(recorded).toContainEqual({ input: { query: 'egg', limit: 10 } });
-  });
-
-  it('does not trigger search when term is below minChars', () => {
-    const recorded: Array<Record<string, unknown>> = [];
-    const { result } = renderHookWithApollo(() => useItemAutocomplete(), {
-      operationMocks: [createItemsMock(recorded), createSemanticMock()],
-    });
-
-    act(() => {
-      result.current.handleSearchTermChange('m');
-    });
-
-    act(() => {
-      jest.advanceTimersByTime(500);
-    });
-
-    expect(recorded).toEqual([]);
-  });
-
-  it('sets shouldSearch to true when searchTerm meets minChars and is online', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    act(() => {
-      result.current.handleSearchTermChange('ab');
-    });
-
-    expect(result.current.shouldSearch).toBe(true);
+    expect(server.requestsFor(SearchItemsSemanticDocument)).toEqual([
+      { prompt: 'chiken brest', first: 10 },
+    ]);
+    expect(picker.result.current.displayItems).toEqual([
+      {
+        id: 'chicken',
+        name: 'Chicken Breast',
+        imageUrl: null,
+        defaultUnit: PIECE,
+        brands: [{ id: 'b2', name: 'Farmhouse' }],
+        category: { id: 'poultry', name: 'Poultry' },
+      },
+    ]);
+    expect(picker.result.current.isLoading).toBe(false);
   });
 
   it.each([
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
-  ])('sends no search with %s', (_cause, isOnline, apiReachable) => {
-    mockIsOnline = isOnline;
-    mockApiReachable = apiReachable;
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    act(() => {
-      result.current.handleSearchTermChange('milk');
-    });
-
-    expect(result.current.shouldSearch).toBe(false);
-  });
-
-  it('resets state when reset is called', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    act(() => {
-      result.current.handleSearchTermChange('test');
-    });
-    expect(result.current.searchTerm).toBe('test');
-
-    act(() => {
-      result.current.reset();
-    });
-
-    expect(result.current.searchTerm).toBe('');
-    expect(result.current.displayItems).toEqual([]);
-  });
-
-  it('returns isLoading false when query is not loading', () => {
-    const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-    expect(result.current.isLoading).toBe(false);
-  });
-
-  describe('semantic fallback', () => {
-    // The sheets pass `debounceMs: 0` behind a 250 ms SearchBar debounce, so
-    // each keystroke at phone speed reaches the hook as its own term.
-    async function typeAtPhoneSpeed(
-      onChange: (text: string) => void,
-      phrase: string,
-    ) {
-      for (let i = 1; i <= phrase.length; i++) {
-        act(() => onChange(phrase.slice(0, i)));
-        await act(async () => {
-          await jest.advanceTimersByTimeAsync(300);
-        });
-      }
-    }
-
-    it('asks once the typing pauses, not for every keystroke', async () => {
-      const prompts: string[] = [];
-      const { result } = renderHookWithApollo(
-        () => useItemAutocomplete({ debounceMs: 0 }),
-        { operationMocks: [createItemsMock([]), createSemanticMock(prompts)] },
-      );
-
-      await typeAtPhoneSpeed(
-        result.current.handleSearchTermChange,
-        'chiken brest',
-      );
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(2000);
-      });
-
-      expect(prompts).toEqual(['chiken brest']);
-    });
-
-    it('stays loading through the quiet window', async () => {
-      const { result } = renderHookWithApollo(
-        () => useItemAutocomplete({ debounceMs: 0 }),
-        { operationMocks: [createItemsMock([]), createSemanticMock()] },
-      );
+  ] as const)(
+    'with %s, finds an item seen only in a search, and sends nothing more',
+    async (_cause, isOnline, apiReachable) => {
+      const server = api();
+      const picker = renderPicker(server);
+      await search(picker, server, 'mi');
 
       act(() => {
-        result.current.handleSearchTermChange('chiken');
+        server.health('down');
+        useStore.setState({ isOnline, apiReachable });
       });
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(300);
-      });
+      act(() => picker.result.current.handleSearchTermChange('mil'));
 
-      expect(result.current.isLoading).toBe(true);
-
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(2000);
-      });
-
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    it("offers a semantic hit in the household's quick-add unit", async () => {
-      const semanticMock = createSemanticMock();
-      const { result } = renderHookWithApollo(
-        () => useItemAutocomplete({ debounceMs: 0 }),
-        {
-          operationMocks: [
-            createItemsMock([]),
-            {
-              ...semanticMock,
-              result: {
-                data: {
-                  searchItemsSemantic: {
-                    edges: [
-                      {
-                        node: {
-                          id: 'lava',
-                          name: 'Chocolate Lava Cakes',
-                          quickAddUnit: { id: 'unit-pc', symbol: 'pc' },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-            },
-          ],
-        },
-      );
-
-      act(() => {
-        result.current.handleSearchTermChange('choclate lava');
-      });
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(2000);
-      });
-
-      expect(result.current.displayItems).toEqual([
-        expect.objectContaining({
-          id: 'lava',
-          defaultUnit: expect.objectContaining({ id: 'unit-pc', symbol: 'pc' }),
-        }),
+      expect(picker.result.current.displayItems).toEqual([
+        expect.objectContaining({ id: 'milk', defaultUnit: LITRE }),
       ]);
-    });
-
-    it('does not ask when autocomplete finds the item', async () => {
-      const prompts: string[] = [];
-      const itemsMock = createItemsMock([]);
-      const { result } = renderHookWithApollo(
-        () => useItemAutocomplete({ debounceMs: 0 }),
-        {
-          operationMocks: [
-            {
-              ...itemsMock,
-              result: {
-                data: {
-                  autocompleteItems: {
-                    totalCount: 1,
-                    suggestions: [makeSuggestion('i1', 'Milk')],
-                  },
-                },
-              },
-            },
-            createSemanticMock(prompts),
-          ],
-        },
-      );
-
-      act(() => {
-        result.current.handleSearchTermChange('milk');
-      });
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(2000);
-      });
-
-      expect(prompts).toEqual([]);
-    });
-  });
-
-  it.each([
-    ['no connection', false, null],
-    ['the API down on working Wi-Fi', true, false],
-  ])(
-    'serves persisted seen-items with %s',
-    (_cause, isOnline, apiReachable) => {
-      // A cold start where the persisted LRU (cachedItemSuggestions) was rehydrated
-      // but the server can't be reached: a matching cached item must surface
-      // without any query firing.
-      mockIsOnline = isOnline;
-      mockApiReachable = apiReachable;
-      mockCachedItemSuggestions = [
-        makeSuggestion('i1', 'Milk'),
-        makeSuggestion('i2', 'Bread'),
-      ];
-
-      const { result } = renderHookWithApollo(() => useItemAutocomplete());
-
-      act(() => {
-        result.current.handleSearchTermChange('mil');
-      });
-      act(() => {
-        jest.advanceTimersByTime(500);
-      });
-
-      expect(result.current.displayItems).toContainEqual(
-        expect.objectContaining({ id: 'i1', name: 'Milk' }),
-      );
-      expect(result.current.displayItems).not.toContainEqual(
-        expect.objectContaining({ id: 'i2' }),
-      );
+      expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
+        { input: { query: 'mi', limit: 10 } },
+      ]);
     },
   );
+
+  it('offline, finds an item a meaning search found, in the unit it was offered in', async () => {
+    const server = api();
+    const picker = renderPicker(server);
+    await search(picker, server, 'chiken');
+    await server.answered(SearchItemsSemanticDocument);
+
+    act(() => offline(server));
+    act(() => picker.result.current.handleSearchTermChange('chi'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({ id: 'chicken', defaultUnit: PIECE }),
+    ]);
+  });
+
+  it('offline, finds what the device holds, in the unit it holds it in', () => {
+    const server = api();
+    offline(server);
+    const picker = renderPicker(server, MILK_STOCKED);
+
+    act(() => picker.result.current.handleSearchTermChange('mil'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({
+        id: 'milk',
+        name: 'Milk',
+        defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
+      }),
+    ]);
+    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([]);
+  });
+
+  it('offline, lists an item both held and seen once, in the unit the device holds', async () => {
+    const server = api();
+    const picker = renderPicker(server, MILK_STOCKED);
+    await search(picker, server, 'mi');
+
+    act(() => offline(server));
+    act(() => picker.result.current.handleSearchTermChange('mil'));
+
+    expect(picker.result.current.displayItems).toEqual([
+      expect.objectContaining({
+        id: 'milk',
+        defaultUnit: expect.objectContaining({ id: 'unit-pc' }),
+      }),
+    ]);
+  });
+
+  it('offers a fresh picker what was seen, until the person signs out', async () => {
+    const server = api();
+    const view = renderOnDevice(createElement(ItemPicker, { term: 'mi' }), {
+      link: server.link,
+    });
+    await server.answered(AutocompleteItemsDocument);
+    expect(screen.getByText('Mince')).toBeOnTheScreen();
+
+    view.rerender(createElement(Fragment));
+    offline(server);
+    view.rerender(createElement(ItemPicker, { term: 'mil' }));
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+
+    // The screens leave with the session; the next person's picker is new.
+    view.rerender(createElement(Fragment));
+    await act(() => useStore.getState().endSession('signed_out'));
+    view.rerender(createElement(ItemPicker, { term: 'mil' }));
+
+    expect(screen.queryByText('Milk')).not.toBeOnTheScreen();
+  });
 });

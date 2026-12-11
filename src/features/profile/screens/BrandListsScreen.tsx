@@ -10,6 +10,7 @@ import { ListItem } from '#components/molecules/ListItem';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { TextEditBottomSheet } from '#components/organisms/TextEditBottomSheet/TextEditBottomSheet';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { brandListNameSchema } from './brandListName';
@@ -19,7 +20,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
  * The user's own brand lists, each with its switch: a list applies to their
  * scans only while it is on.
  */
-export const BrandListsScreen: React.FC = () => {
+const BrandListsContent: React.FC = () => {
   const { t } = useTranslation();
   const { toBrandList } = useAppNavigation();
   const { lists, state, refetch, createList, setEnabled } = useBrandLists();
@@ -107,6 +108,19 @@ export const BrandListsScreen: React.FC = () => {
         }}
       />
     </SubScreen>
+  );
+};
+
+export const BrandListsScreen: React.FC = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('brandLists.title'), back: goBack }}
+      testID={profileTestIDs.brandListsScreen}
+    >
+      <BrandListsContent />
+    </HeldDataGate>
   );
 };
 

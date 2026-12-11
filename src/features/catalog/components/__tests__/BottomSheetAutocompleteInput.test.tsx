@@ -1,9 +1,9 @@
 'use no memo';
 
+import { useStore } from '#store';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
-import { useStandardBottomSheet } from '#hooks/ui/useStandardBottomSheet';
 
 // Mock iconUtils
 jest.mock('#components/atoms/Icon', () => {
@@ -38,22 +38,6 @@ jest.mock('#components/atoms/FormFieldWrapper', () => {
       ),
   };
 });
-
-// Spied, not replaced: the picker's `visible` is what the person sees.
-jest.mock('#hooks/ui/useStandardBottomSheet', () => {
-  const actual = jest.requireActual<
-    typeof import('#hooks/ui/useStandardBottomSheet')
-  >('#hooks/ui/useStandardBottomSheet');
-  return {
-    ...actual,
-    useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
-  };
-});
-
-const mockIsOffline = jest.fn(() => false);
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => mockIsOffline(),
-}));
 
 interface TestItem {
   id: string;
@@ -273,7 +257,7 @@ describe('BottomSheetAutocompleteInput', () => {
   });
 
   it('shows offline message when not online', () => {
-    mockIsOffline.mockReturnValue(true);
+    useStore.setState({ isOnline: false });
 
     openPicker(
       data => <BottomSheetAutocompleteInput {...defaultProps} data={data} />,
@@ -283,46 +267,27 @@ describe('BottomSheetAutocompleteInput', () => {
     expect(
       screen.getByText('You can still type a custom value and press done'),
     ).toBeTruthy();
-    mockIsOffline.mockReturnValue(false);
+    useStore.setState({ isOnline: true });
   });
 
-  it('syncs searchTerm with external value when modal is closed', () => {
-    const { rerender } = render(
-      <BottomSheetAutocompleteInput {...defaultProps} value="initial" />,
-    );
-
-    // Change value prop
-    rerender(
-      <BottomSheetAutocompleteInput {...defaultProps} value="updated" />,
-    );
-    // Should not throw; just verify it renders
-    expect(screen.getByPlaceholderText('Type ingredient name...')).toBeTruthy();
-  });
-
-  it('renders with custom snapPoint', () => {
-    const { toJSON } = render(
-      <BottomSheetAutocompleteInput {...defaultProps} snapPoint="50%" />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom minSearchLength', () => {
-    const { toJSON } = render(
-      <BottomSheetAutocompleteInput {...defaultProps} minSearchLength={3} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with autoCapitalize', () => {
+  it('opens once what is typed reaches its minimum length', () => {
     render(
-      <BottomSheetAutocompleteInput {...defaultProps} autoCapitalize="none" />,
+      <BottomSheetAutocompleteInput
+        {...defaultProps}
+        data={testItems}
+        minSearchLength={3}
+      />,
     );
-    expect(screen.getByPlaceholderText('Type ingredient name...')).toBeTruthy();
+    const input = screen.getByPlaceholderText('Type ingredient name...');
+
+    fireEvent.changeText(input, 'ap');
+    expect(screen.queryByText('Search Ingredients')).toBeNull();
+
+    fireEvent.changeText(input, 'app');
+    expect(screen.getByText('Search Ingredients')).toBeTruthy();
   });
 
   describe('footer', () => {
-    const pickerVisible = () =>
-      jest.mocked(useStandardBottomSheet).mock.calls.at(-1)?.[0].visible;
     const footer = (onPress = jest.fn()) => ({
       content: React.createElement('Text', null, 'Add kiwi'),
       onPress,
@@ -338,7 +303,7 @@ describe('BottomSheetAutocompleteInput', () => {
         'kiwi',
       );
 
-      expect(pickerVisible()).toBe(true);
+      expect(screen.getByText('Search Ingredients')).toBeTruthy();
       expect(screen.getByText('Add kiwi')).toBeTruthy();
     });
 
@@ -350,7 +315,7 @@ describe('BottomSheetAutocompleteInput', () => {
         'kiwi',
       );
 
-      expect(pickerVisible()).toBe(false);
+      expect(screen.queryByText('Search Ingredients')).toBeNull();
     });
 
     it('runs its action, then closes the picker as a pick does', () => {
@@ -372,23 +337,25 @@ describe('BottomSheetAutocompleteInput', () => {
 
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(onModalClose).toHaveBeenCalledTimes(1);
-      expect(pickerVisible()).toBe(false);
+      expect(screen.queryByText('Search Ingredients')).toBeNull();
     });
   });
 
-  it('calls onModalClose and onSearchChange callbacks', () => {
+  it("hands what is typed in the picker's search to its owner", () => {
     const onSearchChange = jest.fn();
-    const onModalClose = jest.fn();
-
-    render(
+    const onChangeText = jest.fn();
+    openPicker(data => (
       <BottomSheetAutocompleteInput
         {...defaultProps}
+        data={data}
+        onChangeText={onChangeText}
         onSearchChange={onSearchChange}
-        onModalClose={onModalClose}
-      />,
-    );
+      />
+    ));
 
-    // Just verify render completes - callbacks triggered by user interaction
-    expect(screen.getByPlaceholderText('Type ingredient name...')).toBeTruthy();
+    fireEvent.changeText(screen.getByPlaceholderText('Search...'), 'apple');
+
+    expect(onSearchChange).toHaveBeenCalledWith('apple');
+    expect(onChangeText).toHaveBeenLastCalledWith('apple');
   });
 });

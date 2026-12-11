@@ -1,5 +1,10 @@
-import { BatchStatus } from '#graphql/generated/schemaTypes';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { Money } from '#domain/money';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+
+type Priced = Pick<
+  PantryItemBatch,
+  'status' | 'costPerUnit' | 'totalCost' | 'purchasedOn' | 'createdAt'
+>;
 
 /** What the batches say ABOUT the item's own money fields, never a substitute. */
 export interface BatchPricingSummary {
@@ -12,20 +17,18 @@ export interface BatchPricingSummary {
    */
   isRateDiluted: boolean;
   /**
-   * The newest priced batch: what the last acquisition cost, when, and in
-   * WHICH currency — a batch bought abroad keeps its own, and the item-level
-   * currency is null precisely when the batches disagree.
+   * The newest priced batch: what the last acquisition cost, in its own
+   * currency (a batch bought abroad keeps it), and when.
    */
   lastPurchase: {
     /** Its purchase's day (a receipt's printed one), else when it was recorded. */
     date: string;
-    totalCost: number | null;
-    currency: PantryItemBatchFragment['currency'];
+    totalCost: Money | null;
   } | null;
 }
 
-const acquiredAt = (batch: PantryItemBatchFragment): string =>
-  batch.purchase?.purchaseDate ?? batch.createdAt;
+const acquiredAt = (batch: Priced): string =>
+  batch.purchasedOn ?? batch.createdAt;
 
 /**
  * `PantryItem.costPerUnit`/`totalCost` are the server's, derived from these same
@@ -33,9 +36,9 @@ const acquiredAt = (batch: PantryItemBatchFragment): string =>
  * weight-tracked stack off `remainingNetWeight` rather than quantity.
  */
 export function summarizeBatchPricing(
-  batches: readonly PantryItemBatchFragment[],
+  batches: readonly Priced[],
 ): BatchPricingSummary {
-  const active = batches.filter(b => b.status === BatchStatus.Active);
+  const active = batches.filter(b => b.status === 'ACTIVE');
   // A batch recorded at 0.00 is priced at zero, not unpriced — counting it as
   // unknown makes a fully-known set look partial.
   const priced = active.filter(b => b.costPerUnit != null);
@@ -64,8 +67,7 @@ export function summarizeBatchPricing(
     lastPurchase: newest
       ? {
           date: acquiredAt(newest),
-          totalCost: newest.totalCost ?? null,
-          currency: newest.currency,
+          totalCost: newest.totalCost,
         }
       : null,
   };

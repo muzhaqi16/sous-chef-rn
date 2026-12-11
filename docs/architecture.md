@@ -5,8 +5,9 @@ it first, then follow the links into the deep dives.
 
 - [The shape of the app](#the-shape-of-the-app)
 - [Layers](#layers)
+- [Dependency rule](#dependency-rule)
 - [Feature modules](#feature-modules)
-- [State: two systems, one rule](#state-two-systems-one-rule)
+- [State: three systems, one rule](#state-three-systems-one-rule)
 - [The data layer](#the-data-layer)
 - [Offline-first](#offline-first)
 - [Data ingestion seams](#data-ingestion-seams)
@@ -26,21 +27,26 @@ writable while offline, and consistent across everyone in a shared home.
 
 That goal drives most of the architectural choices below.
 
+Each scope the device holds is rows in the local replica, which the feed keeps
+in step with the server and every write lands on first; Apollo carries requests
+and caches only what is read online (`docs/data-tiers-decision.md`). The domain,
+the app's own types and pure rules, sits beside this stack: everything above
+imports it, and it imports nothing below (§ Dependency rule).
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  Screens & components  (features/, screens/)            │
 ├─────────────────────────────────────────────────────────┤
-│  Hooks — the seam between UI and data                   │
-│    feature hooks · shared hooks · store hooks           │
-├───────────────────────────┬─────────────────────────────┤
-│  Apollo Client 4          │  Zustand                    │
-│  server state             │  device & UI state          │
-│  ├ normalized cache       │  ├ selections               │
-│  ├ data masking           │  ├ preferences              │
-│  ├ offline queue          │  ├ auth session             │
-│  └ subscriptions          │  └ network status           │
-├───────────────────────────┴─────────────────────────────┤
-│  MMKV (persistence) · Keychain (secrets)                │
+│  Hooks — view models: the app's values and callbacks    │
+├────────────────────────────┬────────────────────────────┤
+│  Data layer                │  Zustand                   │
+│  ├ replica: the device's   │  device & UI state         │
+│  │  rows (SQLite, Drizzle) │  ├ selections              │
+│  ├ feed + offline queue    │  ├ preferences             │
+│  └ Apollo: transport and   │  ├ auth session            │
+│     online-only cache      │  └ network status          │
+├────────────────────────────┴────────────────────────────┤
+│  SQLite · MMKV (persistence) · Keychain (secrets)       │
 ├─────────────────────────────────────────────────────────┤
 │  GraphQL API  (HTTP + WebSocket)                        │
 └─────────────────────────────────────────────────────────┘
@@ -64,6 +70,7 @@ react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 | --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | platform              | core   | `platform/**`                                                                                                                            |
 | apollo                | core   | `apollo/**`                                                                                                                              |
+| replica               | core   | `replica/**`                                                                                                                             |
 | bootstrap             | core   | `bootstrap/**`                                                                                                                           |
 | domain                | core   | `domain/**`                                                                                                                              |
 | entities              | core   | `entities/**`                                                                                                                            |
@@ -79,6 +86,7 @@ react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 | hooks/session         | core   | `hooks/{app,offline,subscriptions}/**`                                                                                                   |
 | theme/foundations     | core   | `theme/foundations/**`                                                                                                                   |
 | features/utils        | core   | `features/*/utils/**`                                                                                                                    |
+| features/domain       | core   | `features/*/domain/**`                                                                                                                   |
 | features/graphql      | core   | `features/*/graphql/**`                                                                                                                  |
 | features/cache        | core   | `features/*/cache/**`                                                                                                                    |
 | features/data         | core   | `features/*/{hooks,offline,store,locales,constants}/**`                                                                                  |
@@ -154,6 +162,7 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 | `installReferrer`     | Where the store says this install came from                | `InstallReferrerModule` (Play Install Referrer); none on iOS                 |
 | `fileParts`           | Appends a picked file to a multipart body                  | `{ uri, type, name }`, streamed from disk                                    |
 | `screen`              | Navigation intents and focus, as hooks run in a screen     | `useAppNavigation`, React Navigation's focus hooks                           |
+| `rowDatabase`         | Encrypted SQLite databases, opened synchronously           | op-sqlite with SQLCipher (`native/storage/rowDatabase`)                      |
 
 `src/app/installNativePlatform.ts` assembles the mobile adapters, and `index.js`
 imports it right after the startup clock, the startup profiler and the crypto
@@ -175,6 +184,110 @@ created later hydrates as it registers.
 The `screen` service is hooks rather than an object to call: a screen calls a
 data hook in its own body, above anything a context provider in it could wrap,
 so the host supplies the hooks themselves. `#platform/screen` exports them.
+
+---
+
+## Dependency rule
+
+Storage, the API and every library are details behind the app's own types, so
+replacing one (SQLite, Apollo, GraphQL for REST, Zustand), or reusing the code
+against another API, changes the data layer and not the screens, hooks, rules or
+tests. It is the dependency rule of Clean Architecture and of ports and
+adapters, applied to the folders the app already has. It is a second axis beside
+core and mobile: a file has a place on both.
+
+```
+presentation  -->  hooks (view models)  -->  domain  <--  data layer
+                                                              |
+                                          replica, Drizzle, Apollo, MMKV, generated types
+```
+
+### Where each folder sits
+
+| Folder | Role | May import |
+|---|---|---|
+| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain, `src/types`, `src/constants`, `src/i18n/types`, pure libraries (`date-fns`, `fraction.js`, ids, hashes); no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
+| `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks |
+| `hooks/`, `src/hooks/` (not `src/hooks/data/` or `src/hooks/apollo/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
+| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/`, `src/apollo/` | data layer | anything |
+| `store/`, `src/store/` | app state | as § State says |
+| `src/utils/`, a feature's `utils/` and `types.ts`, `src/{types,constants,context,navigation,config,i18n,styles,theme}/` | support code | domain types and values passed in; no storage, transport or generated module (`sous-chef/support-imports`) |
+
+- **An entity's data module** is `src/entities/<entity>/<entity>Data.ts`. It
+  exports read hooks under the app's names (`usePantryItem(id)`) and the
+  commands that write the entity, and maps generated row and GraphQL types to
+  the domain's. A feature-only read lives in the feature's `offline/`.
+- **A domain type is written by the app**, under the app's name, matching the
+  API's only where the two coincide (the signed-in `User` is `Account`). It
+  holds what the app reads, with no `version`, `__typename` or copied-out
+  column. The data module maps where the API's name or shape differs
+  (`itemName` is `name`, `purchase.purchaseDate` is `purchasedOn`).
+- **A write takes ids and values.** The data layer reads the `version` lock when
+  it sends. A write that must catch a change made while the person looked
+  (stock check, recipe form) takes an opaque `Seen` token, minted by the data
+  module's `see(record)` from the read the person looks at.
+- **Tests check behaviour**: what the person sees, what a hook returns, or what
+  the server received, over the in-memory replica and a fake server. A cache or
+  store is asserted only in its own data-layer tests.
+
+### The worked example: pantry items and batches
+
+`src/entities/pantryItem/` is the first entity moved whole; a new entity, or a
+change that converts one, copies it.
+
+- **Domain types** (`domain/pantryItem.ts`): `PantryItem` and
+  `PantryItemBatch`, `readonly`, holding what the app reads under its own
+  names. A nested shape is a type of the app's (`Amount`, `Measure`, `Unit`,
+  `Money`) in the domain of the concept it belongs to (`src/domain/`,
+  `src/entities/unit/domain/`). An enum is a string union there
+  (`BatchStatus`); codegen emits schema enums as string unions too, so a
+  generated value passes into the domain's unchanged.
+- **Reads** (`pantryItemData.ts`): `usePantryItem(id)` and
+  `usePantryItemBatch(id)` return the app's type, or `null` until the device
+  holds the record whole; `usePantryItemBatches(pantryItemId)` returns a list
+  that keeps each record's object identity across reads (`mapRows`), so a list
+  re-renders only the row that changed. The mappers (`toPantryItem`) stay
+  private to the module.
+- **Writes** sit in the same module: `useOpenPantryItemBatch().openBatch(id)`
+  takes an id, shows the change at once and resolves whether it stands. Its
+  descriptor (`pantryItemWrites.ts`) and document (`pantryItemWrites.graphql`)
+  sit beside it; the feature lists the descriptor in its `*_ROW_WRITES`.
+- **Components call the data module** (`BatchListItem` reads
+  `usePantryItemBatch(id)`). A view-model hook is written where it adds logic,
+  never as a pass-through.
+- **Rules are pure functions in the entity's `domain/`**: the order batches
+  are used in is one function (`domain/batchOrder.ts`), read by the list and
+  the history alike.
+- **Tests** seed through builders in the app's terms and render on the device
+  (`docs/development.md` § On the device): `BatchListItem.test.tsx`,
+  `useOpenPantryItemBatch.test.ts`.
+- **No finding waits to be fixed:** the findings recorded when the rules
+  landed reached none, and the repo keeps no suppressions file
+  (`__tests__/lint/noBulkSuppressions.test.ts`).
+
+### Getting there
+
+The rule arrived after most of the code, so the code reaches it in steps
+(Strangler Fig, not a rewrite):
+
+- **New code follows it from its first file**; lint holds that as each rule
+  lands.
+- **Old code moves when a change touches it**: the prop that takes a row type,
+  the hook that queries storage, the write that passes `version`, the test that
+  mocks Apollo. Callers move only when the change needs them.
+- **A shared mechanism changes on one feature first**, and its contract is fixed
+  before the rest move, so features are not rewritten twice.
+
+The larger pieces start when something calls for them, each as its own change:
+
+| Piece | Starts when |
+|---|---|
+| The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads | the next API contract change that forces a queue migration, or reuse against a second API |
+| Repository contracts and their injection | a second implementation exists |
+| Online reads leave hooks for the data layer | another client or REST is chosen, or a converted hook's online read is in the way |
+| A feature converted whole | little of it is left to convert |
+
+Where a decision could go either way, take the one closer to that end state.
 
 ---
 
@@ -312,7 +425,7 @@ each. The fork's `appConfig.featureFlags` overrides the default, and a build's
 `FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
 flag only through `useFeatureFlag`. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
-the build allows it AND the user's `myFeatureFlags` entry is `enabled`, which is
+the build allows it AND the user's `me.featureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks
 (`UPGRADE_REQUIRED`) reads as off. It is off until the first answer, and the
 cached answer holds offline; a `FEATURE_DISABLED` or `PREMIUM_REQUIRED` refusal
@@ -411,24 +524,22 @@ runtime — so an alias is added in that one place.
 
 ---
 
-## State: two systems, one rule
+## State: three systems, one rule
 
-**The rule: if the server owns it, Apollo owns it. Otherwise Zustand owns it.**
+**The rule: if the server owns it, the local replica holds it for a scope the feed
+carries, and Apollo for the rest. Otherwise Zustand owns it.**
 
-|              | Apollo Client                                                         | Zustand (`useAppStore`)                                                        |
-| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Owns         | Pantry items, lists, recipes, meal plans, homes, users, notifications | Selected home/pantry/list, preferences, auth session, network status, UI flags |
-| Persisted to | MMKV via `cache.extract()` / `cache.restore()`                        | MMKV via `zustandStorage` (tokens go to Keychain)                              |
-| Read with    | `useQuery` / `useFragment` / `cache.readFragment`                     | Named hooks from `#store/useAppStore`                                          |
+|              | Local replica (`src/replica/`)                                                      | Apollo Client                                     | Zustand (`useAppStore`)                                                        |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Owns         | Lists, pantries, homes, meal plans and templates, the account and its notifications | Recipes, stores, search and other online reads    | Selected home/pantry/list, preferences, auth session, network status, UI flags |
+| Persisted to | Encrypted SQLite, filled by the change feed                                         | MMKV via `cache.extract()` / `cache.restore()`    | MMKV via `zustandStorage` (tokens go to Keychain)                              |
+| Read with    | `useRow` / `useRows` / `heldRow`, or Drizzle via `rowDb`: row types, whole          | `useQuery` / `useFragment` / `cache.readFragment` | Named hooks from `#store/useAppStore`                                          |
 
 Notifications are the worked example of that rule. The feed, each row's
-read-state and the unread count are server state, so they live only in the
-cache: a copy in a Zustand slice, written from the same server events with no
-rule for which is current, lets a mark-read from this device and a `READ` event
-from another leave the row and the badge disagreeing.
-`features/notifications/utils/notificationCacheWrites.ts` is the single
-place those transitions are applied, by both the user acting locally and the
-subscription handler. What stays in the slice is the one part the cache cannot
+read-state and the unread count are server state, so they are the account's
+rows and nothing else: the count is read from them, so a mark-read from this
+device and one the feed brings from another can never leave the row and the
+badge disagreeing. What stays in the Zustand slice is the one part no row can
 hold: `openedFromPush`, the notification a tapped push opened before the
 signed-in app was there to mark it read.
 
@@ -489,22 +600,22 @@ store is emptied by `LOGOUT`.
 ### Codegen, not hand-written types
 
 `.graphql` operation files sit next to the component or hook that uses them.
-`npm run codegen` pulls the schema, then emits a `TypedDocumentNode` and
+`npm run codegen` takes the installed API schema package's schema, then emits a `TypedDocumentNode` and
 TypeScript types into a sibling `*.generated.ts`:
 
 ```
-PantryItemCard.tsx
-PantryItemCard.graphql        # fragment PantryItemCard_pantryItem on PantryItem
-PantryItemCard.generated.ts   # generated — committed
+useProductOrigin.ts
+useProductOrigin.graphql         # fragment useProductOrigin_item on Item
+useProductOrigin.generated.ts    # generated
 ```
 
 Codegen output is gitignored and rebuilt — by CI, and by the `npm run codegen`
 that setup already asks for. One artifact is tracked because nothing else
-carries what it holds: `schema.graphql`, where a live server change lands in the
-branch. A pre-push hook fails if it is stale, and its pathspec names exactly
+carries what it holds: `schema.graphql`, where an API schema version's change lands
+in the branch. A pre-push hook fails if it is stale, and its pathspec names exactly
 that file — a gitignored path there would check nothing.
 
-`npm run lint` validates every `.graphql` file against the pulled schema through
+`npm run lint` validates every `.graphql` file against the checked-in schema through
 `@graphql-eslint`'s `flat/operations-recommended`, so a renamed or newly
 deprecated server field, an undefined variable, a missing required argument or an
 unspreadable fragment surfaces at lint time rather than as a surprise codegen
@@ -524,10 +635,12 @@ rules report nothing without it.
 
 ### Fragment colocation and data masking
 
-`dataMasking: true` is on globally. Each component or hook owns its fragment
-(`<Consumer>_<entity>`), screens compose children's fragments by spread, and
-queries spread the screen fragment. Components materialize data through
-`useFragment` rather than receiving deep prop trees.
+`dataMasking: true` is on globally. The hook that owns an online read owns its
+fragment (`<Consumer>_<entity>`), reads it through `useFragment`, and returns the
+app's values; a query spreads the fragments of the hooks it feeds, and a
+component owns no fragment (§ Dependency rule). A row the device holds is read
+by its entity's data module, never through a fragment. Components that still own
+a fragment move when a change touches them.
 
 One rule worth internalizing: **any selection set on a type that has an `id`
 must select it directly** — spreading a fragment that selects it is not enough.
@@ -604,9 +717,14 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 
 ## Offline-first
 
+Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
+every entity a person changes offline is a row in the local replica
+(`src/replica/`), filled by the server's change feed, and Apollo is the
+transport and the cache for online-only data, with one copy per held instance.
+
 Three mechanisms, working together:
 
-**1. Cache persistence.** The Apollo cache is written to MMKV verbatim via
+**1. Cache persistence.** The Apollo cache, online-only data, is written to MMKV verbatim via
 `cache.extract()` and restored with `cache.restore()` on launch
 (`src/apollo/offline/ApolloCachePersistence.ts`). No transformation — connection
 fields (`edges`, `pageInfo`) are preserved, so queries resolve from cache
@@ -615,17 +733,17 @@ brief stale pagination state is expected and self-corrects.
 
 **2. A mutation queue.** `src/apollo/offlineQueue/` intercepts mutations while
 offline and replays each as the canonical mutation it was queued as, each safe
-to send again, when the device reconnects. Writes apply to the cache **before** firing (local-first) rather than
-via `optimisticResponse`, because Apollo tears optimistic layers down when a
-mutation "completes" — and offline, completion is the queue's null result, which
-would visibly revert the change while it sits queued.
+to send again, when the device reconnects. Writes apply to the device's rows
+**before** firing (local-first) rather than via `optimisticResponse`, because
+Apollo tears optimistic layers down when a mutation "completes" — and offline,
+completion is the queue's null result, which would visibly revert the change
+while it sits queued.
 
-Because there's no refetch to paper over gaps offline, **optimistic entities
-must be complete for every query that reads them**. A single missing field makes
-the whole cache read incomplete and the row disappears.
-`__tests__/apollo/optimisticEntityCompleteness.test.ts` runs the real schema and
-asserts `cache.diff()` reads complete for the optimistic builder, the create
-mutation's selection, and the queue's replay fragment.
+Because there's no refetch to paper over gaps offline, **a created row is
+complete**, built as its table's row type: every column from what the create
+knows, else an online answer, else its table's default, and its answer states
+every column it lands
+(`__tests__/apollo/optimisticEntityCompleteness.test.ts`).
 
 **3. Subscriptions.** `graphql-ws` pushes changes from other members of a shared
 home; handlers write entities through with `cache.writeFragment`.
@@ -670,7 +788,7 @@ those repos.
 - `assembleReceiptRows` rebuilds the printed rows from the recognised lines' geometry. A tilted page is read along its slope. A level page is read by height, with its price column moved back by the offset at least three of its prices agree on: ML Kit can read every price a fraction of a row above or below its name. The offset is looked for within half a row of what the page's tilt predicts, because on evenly spaced rows a column a whole row away agrees as well.
 - The phone's text is scored stage by stage against the corpus answer key by `scripts/receipt-corpus/text-fidelity.mjs`: Vision's from `ocr-variants.mjs`, and ML Kit's laid out by `mlkit-root.mjs` from a device run and the API's receipt corpus. A recognition or assembly change ships only if no item is lost there.
 
-**Receipt check-in.** A confirmed receipt is recorded by one `createReceiptCheckIn` per 100 lines (`useReceiptCheckIn`), never by a write per line.
+**Receipt check-in.** A confirmed receipt is recorded by one check-in, sent as `createReceiptCheckIn` requests of at most 50 lines that each name its id (`useReceiptCheckIn`), never by a write per line.
 
 - Its ids are minted once and kept in the draft (`receiptDraftStore.checkIn`): the check-in's own, and each line's purchase, stack and typed item. A retry, a restart and a replay send the same ids, so nothing is recorded twice.
 - Every line's local rows are written before the call fires, by the writers the pantry add and the list move use (`writeLocalIntake`, `writeLocalMove`). `applyReceiptCheckIn` settles each line from its result: a refused line withdraws only its own writes, and a merged stack or a matched item is adopted.

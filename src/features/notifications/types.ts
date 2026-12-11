@@ -1,26 +1,4 @@
-import { NotificationCategory } from '#graphql/generated/schemaTypes';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
-
-export const NOTIFICATION_CATEGORIES = Object.values(NotificationCategory);
-
-/** Every field optional, at every depth, except each member's `__typename`. */
-type Shown<Value> = Value extends readonly (infer Item)[]
-  ? Shown<Item>[]
-  : Value extends { __typename: string }
-  ? Pick<Value, '__typename'> & {
-      [Field in Exclude<keyof Value, '__typename'>]?: Shown<Value[Field]>;
-    }
-  : Value;
-
-/**
- * What the copy builder reads: `Notification.data` as the feed selects it. A
- * push fills the same shape from its display parameters, which carry no ids
- * and can be dropped to fit the provider's size limit, so any field may be
- * missing.
- */
-export type NotificationCopyData = Shown<
-  NonNullable<UseNotificationsOnLaunch_NotificationFragment['data']>
->;
+import type { NotificationCopyData } from '#features/notifications/domain/notification';
 
 /** A pending invite as the acceptance modal and its action handler see it. */
 export interface InvitationData {

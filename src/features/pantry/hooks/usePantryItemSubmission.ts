@@ -1,13 +1,14 @@
 import { useTranslation } from '#i18n';
-import { AcquisitionMethod } from '#graphql/generated/schemaTypes';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { contentsOf, statedContents } from '#domain/stockAmount';
+import { contentsOf } from '#domain/stockAmount';
+import { statedContents } from '#utils/packageContents';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { refByIdOrName } from '#utils/refInput';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import type { AddPantryItemFormData } from '#features/pantry/types';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function usePantryItemSubmission({
   pantryId,
@@ -19,6 +20,7 @@ export function usePantryItemSubmission({
   const { t } = useTranslation();
   const { addItem, adding } = usePantryIntake(pantryId);
   const asksCost = useBudgetAndPricesEnabled();
+  const preferredCurrency = usePreferredCurrency();
 
   const handleConfirm = async ({
     itemName,
@@ -73,13 +75,16 @@ export function usePantryItemSubmission({
       parsedCost !== undefined && !isNaN(parsedCost) && parsedCost > 0
         ? parsedCost
         : undefined;
+    // A typed cost is in the account's currency, as the form shows it.
+    const cost =
+      costValue === undefined
+        ? undefined
+        : { amount: costValue, currencyCode: preferredCurrency };
     const purchase =
-      storeId ||
-      costValue !== undefined ||
-      acquisitionMethod !== AcquisitionMethod.Purchased
+      storeId || costValue !== undefined || acquisitionMethod !== 'PURCHASED'
         ? {
             storeId: storeId ?? undefined,
-            costPerUnit: costValue,
+            costPerUnit: cost,
             acquisitionMethod,
           }
         : undefined;
@@ -92,8 +97,7 @@ export function usePantryItemSubmission({
           .filter(Boolean)
       : undefined;
     const input = {
-      quantity,
-      unit: refByIdOrName(unitId, unit),
+      amount: { measured: { quantity, unit: refByIdOrName(unitId, unit) } },
       storage: {
         storageState,
         condition,
@@ -136,7 +140,7 @@ export function usePantryItemSubmission({
         : null,
       condition,
       acquisitionMethod,
-      costPerUnit: costValue ?? null,
+      costPerUnit: cost ?? null,
       storageNotes: storageNotes.trim() || null,
       tags: tagList ?? [],
     };

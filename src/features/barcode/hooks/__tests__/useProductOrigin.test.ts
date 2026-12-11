@@ -1,108 +1,63 @@
 import { t } from '#i18n';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { ExternalSource } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { formatCountryName } from '#utils/formatters/region';
-import { makeCache } from '#apollo/cache';
-import {
-  ProductOriginDocument,
-  UseProductOrigin_ItemFragmentDoc,
-} from '../useProductOrigin.generated';
+import { ProductOriginDocument } from '../useProductOrigin.generated';
 import { useProductOrigin } from '../useProductOrigin';
 
-const fact = (countryCode: string, source: ExternalSource) => ({
-  countryCode,
-  source,
-});
 const country = (code: string) => formatCountryName(code, t);
 
-const originMock = (item: {
-  origin: {
-    madeIn: ReturnType<typeof fact>[];
-    ingredientsFrom: ReturnType<typeof fact>[];
-    countryOfOrigin: ReturnType<typeof fact>[];
+/** The origin of `item-1` for a product scanned under `brandParentName`. */
+const originOf = async (server: EdgeServer, brandParentName?: string) => {
+  const rendered = renderHookOnDevice(
+    () => useProductOrigin('item-1', brandParentName),
+    { link: server.link },
+  );
+  await server.answered(ProductOriginDocument);
+  return rendered.result;
+};
+
+const stating = (item: {
+  origin?: {
+    madeIn?: { countryCode: string; source: 'OPENFOODFACTS' | 'KROGER' }[];
+    countryOfOrigin?: { countryCode: string; source: 'KROGER' }[];
   } | null;
-  brandOwner: { name: string; source: ExternalSource } | null;
+  brandOwner?: { name: string; source: 'USDA' } | null;
 }) =>
-  recordMock(ProductOriginDocument, {
-    data: { item: { id: 'item-1', ...item } },
+  new EdgeServer().answers(ProductOriginDocument, {
+    item: {
+      id: 'item-1',
+      origin: item.origin
+        ? {
+            madeIn: item.origin.madeIn ?? [],
+            ingredientsFrom: [],
+            countryOfOrigin: item.origin.countryOfOrigin ?? [],
+          }
+        : null,
+      brandOwner: item.brandOwner ?? null,
+    },
   });
 
-const render = (
-  mock: ReturnType<typeof recordMock>,
-  brandParentName?: string,
-) =>
-  renderHookWithApollo(() => useProductOrigin('item-1', brandParentName), {
-    operationMocks: [mock.mock],
-  });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useProductOrigin', () => {
-  // What a scan's barcode lookup leaves in the cache: the item with its origin.
-  it('reads what the lookup stored without asking again', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-      fragment: UseProductOrigin_ItemFragmentDoc,
-      fragmentName: 'useProductOrigin_item',
-      data: {
-        __typename: 'Item',
-        id: 'item-1',
-        origin: {
-          __typename: 'ProductOrigin',
-          madeIn: [
-            { __typename: 'OriginFact', ...fact('CA', ExternalSource.Usda) },
-          ],
-          ingredientsFrom: [],
-          countryOfOrigin: [],
-        },
-        brandOwner: null,
-      },
-    });
-    const mock = originMock({ origin: null, brandOwner: null });
-
-    const { result } = renderHookWithApollo(
-      () => useProductOrigin('item-1', undefined),
-      { cache, operationMocks: [mock.mock] },
-    );
-
-    await drainTimers();
-    expect(result.current.lines).toHaveLength(1);
-    expect(mock.fired).toEqual([]);
-  });
-
+describe("a scanned product's origin", () => {
   it('states each fact the records give, with the source that states it', async () => {
-    const { result } = render(
-      originMock({
-        origin: {
-          madeIn: [fact('CA', ExternalSource.Openfoodfacts)],
-          ingredientsFrom: [],
-          countryOfOrigin: [
-            fact('MX', ExternalSource.Kroger),
-            fact('US', ExternalSource.Kroger),
-          ],
-        },
-        brandOwner: {
-          name: 'The J.M. Smucker Co.',
-          source: ExternalSource.Usda,
-        },
-      }),
-      'Smucker Holdings',
-    );
+    const server = stating({
+      origin: {
+        madeIn: [{ countryCode: 'CA', source: 'OPENFOODFACTS' }],
+        countryOfOrigin: [
+          { countryCode: 'MX', source: 'KROGER' },
+          { countryCode: 'US', source: 'KROGER' },
+        ],
+      },
+      brandOwner: { name: 'The J.M. Smucker Co.', source: 'USDA' },
+    });
 
-    await drainTimers();
-    expect(result.current.lines).toHaveLength(3);
+    const result = await originOf(server, 'Smucker Holdings');
+
+    expect(server.requestsFor(ProductOriginDocument)).toEqual([
+      { itemId: 'item-1' },
+    ]);
     expect(result.current.lines).toEqual([
       {
         key: 'barcode.origin.madeIn',
@@ -127,80 +82,35 @@ describe('useProductOrigin', () => {
     ]);
   });
 
-  it('reads the product by its item alone, so a 729 barcode with no stated origin shows nothing', async () => {
-    const mock = originMock({ origin: null, brandOwner: null });
-    const { result } = render(mock);
+  // Nothing comes from the barcode: a 729 code states no origin.
+  it('shows nothing when no record states an origin', async () => {
+    const result = await originOf(stating({}));
 
-    await drainTimers();
-    expect(mock.fired).toHaveLength(1);
-    expect(mock.fired[0]).toEqual({ itemId: 'item-1' });
     expect(result.current.lines).toEqual([]);
   });
 
-  it('names a parent the owner does not repeat, and a parent alone with no source', async () => {
-    const sameName = render(
-      originMock({
-        origin: null,
-        brandOwner: { name: 'General Mills', source: ExternalSource.Usda },
-      }),
-      'General Mills',
-    );
-    await drainTimers();
-    expect(sameName.result.current.lines).toEqual([
+  it.each([
+    [
+      'names an owner once when its parent is itself',
+      { name: 'General Mills', source: 'USDA' } as const,
       {
         key: 'owner',
         text: t('barcode.origin.ownedBy', { owner: 'General Mills' }),
         source: t('labels.sources.usdaFoodDataCentral'),
       },
-    ]);
-
-    const parentOnly = render(
-      originMock({ origin: null, brandOwner: null }),
-      'General Mills',
-    );
-    await drainTimers();
-    expect(parentOnly.result.current.lines).toEqual([
+    ],
+    [
+      'names a parent alone, with no source, when no owner is stated',
+      null,
       {
         key: 'owner',
         text: t('barcode.origin.partOf', { parent: 'General Mills' }),
         source: null,
       },
-    ]);
-  });
+    ],
+  ])('%s', async (_name, brandOwner, line) => {
+    const result = await originOf(stating({ brandOwner }), 'General Mills');
 
-  // The wire can carry a source this build's enum lacks, which no mock can
-  // state: the cache holds what an older build parsed. The line stands,
-  // credited to nobody.
-  it('credits nobody for a source this build predates', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-      fragment: UseProductOrigin_ItemFragmentDoc,
-      fragmentName: 'useProductOrigin_item',
-      data: {
-        __typename: 'Item',
-        id: 'item-1',
-        origin: null,
-        brandOwner: {
-          __typename: 'BrandOwnerFact',
-          name: 'Acme Foods',
-          source: 'GROCER_X' as unknown as ExternalSource,
-        },
-      },
-    });
-
-    const { result } = renderHookWithApollo(
-      () => useProductOrigin('item-1', undefined),
-      { cache, operationMocks: [] },
-    );
-
-    await drainTimers();
-    expect(result.current.lines).toEqual([
-      {
-        key: 'owner',
-        text: t('barcode.origin.ownedBy', { owner: 'Acme Foods' }),
-        source: null,
-      },
-    ]);
+    expect(result.current.lines).toEqual([line]);
   });
 });

@@ -6,17 +6,13 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import {
-  AutocompleteItemsDocument,
-  SearchItemsSemanticDocument,
-} from '#operations/item/item.generated';
+import { AutocompleteItemsDocument } from '#operations/item/item.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { Text } from '#components/atoms/Text';
@@ -28,8 +24,6 @@ import type {
 import type { AddItemSheetConfig } from '../types';
 import { AddItemSheet } from '../AddItemSheet';
 import { SuggestionDrilldown } from '../SuggestionDrilldown';
-
-let log = operationLog();
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 
@@ -68,19 +62,21 @@ const suggestionsOf = (
   ...over,
 });
 
-type Found = NonNullable<
-  MockDataFor<typeof AutocompleteItemsDocument>['autocompleteItems']
->;
-
-const found = (...names: string[]): Found => ({
-  __typename: 'AutocompleteResult',
-  suggestions: names.map(name => ({
-    __typename: 'ItemSuggestion',
-    id: `found-${name}`,
-    name,
-    brands: [],
-  })),
-});
+/** A server whose item search finds `names`; the semantic search stays unanswered. */
+const finding = (...names: string[]) => {
+  const found: AnswerOf<typeof AutocompleteItemsDocument> = {
+    autocompleteItems: {
+      __typename: 'AutocompleteResult',
+      suggestions: names.map(name => ({
+        __typename: 'ItemSuggestion',
+        id: `found-${name}`,
+        name,
+        brands: [],
+      })),
+    },
+  };
+  return new EdgeServer().answers(AutocompleteItemsDocument, found);
+};
 
 const props = {
   visible: true,
@@ -94,22 +90,16 @@ const props = {
 
 async function openSheet(
   over: Partial<React.ComponentProps<typeof AddItemSheet>> = {},
-  answers: ReturnType<typeof recordMock>[] = [],
+  server = new EdgeServer(),
 ) {
-  renderWithApollo(
+  renderOnDevice(
     <AddItemSheet
       {...props}
       config={CONFIG}
       suggestions={suggestionsOf()}
       {...over}
     />,
-    {
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        recordMock(SearchItemsSemanticDocument, { held: true }).mock,
-      ],
-    },
+    { link: server.link },
   );
   // The suggestions paint once the sheet's opening has gone idle.
   await act(
@@ -125,23 +115,17 @@ async function openSheet(
  * outside `act`: the search bar's debounce fires on a timer, and a held `act`
  * scope keeps back the render that sends it.
  */
-async function search(text: string) {
+async function search(server: EdgeServer, text: string) {
   fireEvent.changeText(
     screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
     text,
   );
-  await log.requested(AutocompleteItemsDocument);
-  await log.landed(AutocompleteItemsDocument);
+  await server.requested(AutocompleteItemsDocument);
+  await server.answered(AutocompleteItemsDocument);
 }
-
-const searching = (...names: string[]) =>
-  recordMock(AutocompleteItemsDocument, {
-    data: { autocompleteItems: found(...names) },
-  });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({ isOnline: true, apiReachable: true });
 });
 
@@ -271,17 +255,16 @@ describe('the add-item sheet', () => {
 });
 
 describe('its search', () => {
+  // Opened on one letter, the search runs at once, with no debounce to wait out.
   it('waits for two letters', async () => {
-    const answer = searching('Milk');
-    await openSheet({}, [answer]);
+    const server = finding('Milk');
+    await openSheet({ initialSearchQuery: 'm' }, server);
 
-    fireEvent.changeText(
-      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
-      'm',
-    );
-    await search('mi');
+    await search(server, 'mi');
 
-    expect(answer.fired).toHaveLength(1);
+    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
+      { input: { query: 'mi', limit: 10 } },
+    ]);
     expect(
       screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
     ).toBeTruthy();
@@ -290,6 +273,7 @@ describe('its search', () => {
   // The query goes out a timer after the term lands; read as "nothing found"
   // in between, the overview unmounts and remounts, and every row exits.
   it('keeps the suggestions standing until the search answers', async () => {
+    const server = finding('Milk').holds(AutocompleteItemsDocument);
     await openSheet(
       {
         suggestions: suggestionsOf({
@@ -297,12 +281,7 @@ describe('its search', () => {
           grouped: { lowStock: [item('Eggs')] },
         }),
       },
-      [
-        recordMock(AutocompleteItemsDocument, {
-          data: { autocompleteItems: found('Milk') },
-          held: true,
-        }),
-      ],
+      server,
     );
     const row = screen.getByText('Eggs');
 
@@ -310,7 +289,7 @@ describe('its search', () => {
       screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
       'mi',
     );
-    await log.requested(AutocompleteItemsDocument);
+    await server.requested(AutocompleteItemsDocument);
 
     expect(screen.getByText('Eggs')).toBe(row);
     expect(
@@ -319,8 +298,9 @@ describe('its search', () => {
   });
 
   it('adds a result picked, and clears for the next', async () => {
-    await openSheet({}, [searching('Milk')]);
-    await search('milk');
+    const server = finding('Milk');
+    await openSheet({}, server);
+    await search(server, 'milk');
 
     await userEvent
       .setup()
@@ -337,6 +317,7 @@ describe('its search', () => {
   // The owner's own state reaches the sheet a render late, after a form the
   // step mounts has read its defaults: the step is handed the name itself.
   it('turns to the details holding what was typed from their first render', async () => {
+    const server = finding('Oat drink');
     const namesSeen: string[] = [];
     await openSheet(
       {
@@ -345,9 +326,9 @@ describe('its search', () => {
           return <Text role="body">Details step</Text>;
         },
       },
-      [searching('Oat drink')],
+      server,
     );
-    await search('oat milk');
+    await search(server, 'oat milk');
 
     await userEvent
       .setup()
@@ -359,6 +340,7 @@ describe('its search', () => {
   });
 
   it('comes back from the details to the search it left', async () => {
+    const server = finding('Oat drink');
     let goBack: () => void = () => undefined;
     await openSheet(
       {
@@ -367,9 +349,9 @@ describe('its search', () => {
           return <Text role="body">Details step</Text>;
         },
       },
-      [searching('Oat drink')],
+      server,
     );
-    await search('oat milk');
+    await search(server, 'oat milk');
     await userEvent
       .setup()
       .press(screen.getByTestId(catalogTestIDs.addManuallyButton(PREFIX)));
@@ -385,8 +367,9 @@ describe('its search', () => {
   });
 
   it('turns to a report in place', async () => {
-    await openSheet({}, [searching('Milk')]);
-    await search('milk');
+    const server = finding('Milk');
+    await openSheet({}, server);
+    await search(server, 'milk');
 
     await userEvent
       .setup()

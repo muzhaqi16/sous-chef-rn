@@ -1,25 +1,36 @@
 'use no memo';
 import type { ReactElement, ReactNode } from 'react';
-import {
-  ApolloClient,
-  ApolloLink,
-  InMemoryCache,
-  gql,
-  type ObservableQuery,
-} from '@apollo/client';
-import { ApolloProvider, useApolloClient } from '@apollo/client/react';
+import { createStaticNavigation } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '#components/atoms/Text';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
 } from '#context/TabBarActionsContext';
-import { RESYNC_SCOPE } from '#apollo/scopedClient';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  apiBecameReachable,
+  appForegrounded,
+  EdgeServer,
+  renderOnDevice,
+  settled,
+} from '#/test-utils/builders/renderOnDevice';
+import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
+import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
+import { navigationRef } from '#services/NavigationService';
 
-// Capture the config `HomeTabs` hands to react-navigation. Without this the
-// navigator factory swallows it, and the screen options below — the reason
-// this module exists as a literal — are unobservable.
+// The resync reads which tab is on screen from a real container, whose
+// navigators read a real safe-area context.
+jest.unmock('@react-navigation/native');
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+
+// Capture the config `HomeTabs` hands to react-navigation, which still builds
+// the real navigator from it: the screen options below, the reason this
+// module exists as a literal, are otherwise unobservable.
 interface TabScreenConfig {
   screen: unknown;
   options?: Record<string, unknown>;
@@ -35,27 +46,62 @@ interface NavigatorConfig {
 }
 let mockNavigatorConfig: NavigatorConfig | undefined;
 
-jest.mock('@react-navigation/bottom-tabs', () => ({
-  createBottomTabNavigator: (config: NavigatorConfig) => {
-    mockNavigatorConfig = config;
-    return { Navigator: 'Navigator', Screen: 'Screen', Group: 'Group' };
-  },
-  createBottomTabScreen: <T,>(config: T): T => config,
-}));
-jest.mock('../TodayStack', () => ({ TodayStack: 'TodayStack' }));
-jest.mock('../PantryStack', () => ({ PantryStack: 'PantryStack' }));
+jest.mock('@react-navigation/bottom-tabs', () => {
+  const tabs = jest.requireActual<
+    typeof import('@react-navigation/bottom-tabs')
+  >('@react-navigation/bottom-tabs');
+  return {
+    ...tabs,
+    createBottomTabNavigator: (
+      config: NavigatorConfig &
+        Parameters<typeof tabs.createBottomTabNavigator>[0],
+    ) => {
+      mockNavigatorConfig = config;
+      return tabs.createBottomTabNavigator(config);
+    },
+  };
+});
+
+/** Stands in for a tab's screen: what a recipe lacks, as the server matched it. */
+function Missing({ recipeId }: { recipeId: string }) {
+  const missing = useRecipeMissingIngredients(recipeId);
+  return <Text>{missing ? [...missing].join(', ') : 'Not known'}</Text>;
+}
+
+function mockTab(id: string) {
+  return <Missing recipeId={id} />;
+}
+
+// Each home tab stands in for its stack: what the tab asks, by its own id.
+jest.mock('../TodayStack', () => ({ TodayStack: () => mockTab('today') }));
+jest.mock('../PantryStack', () => ({ PantryStack: () => mockTab('pantry') }));
 jest.mock('../ShoppingListStack', () => ({
-  ShoppingListStack: 'ShoppingListStack',
+  ShoppingListStack: () => mockTab('lists'),
 }));
-jest.mock('../RecipeStack', () => ({ RecipeStack: 'RecipeStack' }));
-jest.mock('../MealPlanStack', () => ({ MealPlanStack: 'MealPlanStack' }));
-jest.mock('#app/FloatingTabBar/FloatingTabBar', () => ({
-  FloatingTabBar: 'FloatingTabBar',
+jest.mock('../RecipeStack', () => ({ RecipeStack: () => mockTab('recipes') }));
+jest.mock('../MealPlanStack', () => ({
+  MealPlanStack: () => mockTab('plans'),
 }));
 
-import '../HomeTabs';
+import { HomeTabs } from '../HomeTabs';
 import { TAB_APPEARANCE, TAB_FEATURES } from '#features/registry';
 import { STATIC_FEATURE_REGISTRY } from '#features/registry.static';
+
+const Navigation = createStaticNavigation(
+  createNativeStackNavigator({ screens: { Home: HomeTabs } }),
+);
+
+/** Stands in for the tab bar's add button, which opens the add menu. */
+function AddMenuButton() {
+  const { setAddMenuOpen } = useTabBarSetters();
+  return <Text onPress={() => setAddMenuOpen(true)}>Add</Text>;
+}
+
+const showTab = (tab: 'Today' | 'Pantry') => {
+  act(() => {
+    navigationRef.navigate('Home', { screen: tab });
+  });
+};
 
 describe('HomeTabs', () => {
   const screenOptions = () => mockNavigatorConfig?.screenOptions ?? {};
@@ -116,55 +162,56 @@ describe('HomeTabs', () => {
   // deliberately opts out. See CLAUDE.md's `inactiveBehavior` section.
   // Mounted while hidden, a tab's queries stay active: its scope is what lets
   // a resync leave them until it is shown.
-  it('scopes every query a tab watches to that tab', () => {
-    const client = new ApolloClient({
-      cache: new InMemoryCache(),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      link: ApolloLink.empty(),
-    });
-    let watched: ObservableQuery | undefined;
-    const Probe = () => {
-      watched = useApolloClient().watchQuery({
-        query: gql`
-          query TabProbe {
-            probe
-          }
-        `,
-      });
-      return null;
-    };
-    const layout = mockNavigatorConfig?.screenLayout;
-    expect(layout).toBeDefined();
+  it.each([
+    ['the app comes back to the foreground', appForegrounded],
+    ['the API can be reached again', apiBecameReachable],
+  ])(
+    "leaves a hidden tab's query until the tab is shown, when %s",
+    async (_, resync) => {
+      const server = new EdgeServer().answersFrom(
+        RecipeMissingIngredientsDocument,
+        ({ id }) => ({
+          recipe: { id, missingIngredientsConnection: { edges: [] } },
+        }),
+      );
+      const asked = () =>
+        server
+          .requestsFor(RecipeMissingIngredientsDocument)
+          .map(({ id }) => id);
+      renderOnDevice(
+        <TabBarActionsProvider>
+          <Navigation ref={navigationRef} />
+        </TabBarActionsProvider>,
+        {
+          seed: [anAccount({ id: 'user-1' })],
+          link: server.link,
+          resync: true,
+        },
+      );
+      // A tab's screen renders, and asks, once its navigator has committed.
+      await server.requested(RecipeMissingIngredientsDocument);
+      await server.answered(RecipeMissingIngredientsDocument);
+      showTab('Pantry');
+      await server.requested(RecipeMissingIngredientsDocument, 2);
+      await server.answered(RecipeMissingIngredientsDocument, 2);
 
-    render(
-      <TabBarActionsProvider>
-        <ApolloProvider client={client}>
-          {layout?.({ route: { name: 'Pantry' }, children: <Probe /> })}
-        </ApolloProvider>
-      </TabBarActionsProvider>,
-    );
+      await resync();
+      await server.answered(RecipeMissingIngredientsDocument, 3);
+      await settled();
+      expect(asked()).toEqual(['today', 'pantry', 'pantry']);
 
-    expect(watched?.options.context).toEqual({ [RESYNC_SCOPE]: 'Pantry' });
-  });
+      showTab('Today');
+      await server.answered(RecipeMissingIngredientsDocument, 4);
+      expect(asked()).toEqual(['today', 'pantry', 'pantry', 'today']);
+    },
+  );
 
   it('takes the tab out of either screen reader while the add menu covers it', () => {
     const layout = mockNavigatorConfig?.screenLayout;
-    const client = new ApolloClient({
-      cache: new InMemoryCache(),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      link: ApolloLink.empty(),
-    });
-    let openMenu: (open: boolean) => void = () => undefined;
-    const Opener = () => {
-      openMenu = useTabBarSetters().setAddMenuOpen;
-      return null;
-    };
-    render(
+    renderOnDevice(
       <TabBarActionsProvider>
-        <Opener />
-        <ApolloProvider client={client}>
-          {layout?.({ route: { name: 'Pantry' }, children: <Text>Row</Text> })}
-        </ApolloProvider>
+        <AddMenuButton />
+        {layout?.({ route: { name: 'Pantry' }, children: <Text>Row</Text> })}
       </TabBarActionsProvider>,
     );
     /** The tab's own wrapper: the nearest view above the row that hides it. */
@@ -180,9 +227,7 @@ describe('HomeTabs', () => {
     };
     expect(screen.getByText('Row')).toBeTruthy();
 
-    act(() => {
-      openMenu(true);
-    });
+    fireEvent.press(screen.getByText('Add'));
 
     expect(screen.queryByText('Row')).toBeNull();
     expect(wrapper()).toMatchObject({

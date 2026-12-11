@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { RecurringPattern } from '#graphql/generated/schemaTypes';
 import { useRecurringShoppingList } from '#features/shoppingList/hooks/mutations/useRecurringShoppingList';
-import type { SettingsList } from './types';
+import type {
+  ListDetail,
+  RepeatPattern,
+} from '#entities/shoppingList/domain/shoppingList';
 
 interface ListRecurrenceOptions {
   listId: string | undefined;
-  shoppingList: SettingsList;
+  shoppingList: ListDetail | null;
   /** Runs the work under the screen's one saving flag, saying `failure` if it throws. */
   runSaving: (work: () => Promise<void>, failure: string) => Promise<void>;
   openList: (id: string) => void;
@@ -24,17 +26,17 @@ export function useListRecurrenceSection({
   const { setRecurring, cancelRecurring, generateNext, generating } =
     useRecurringShoppingList();
 
-  const patternLabel = (pattern: RecurringPattern | null): string => {
+  const patternLabel = (pattern: RepeatPattern | null): string => {
     switch (pattern) {
-      case RecurringPattern.Daily:
+      case 'DAILY':
         return t('shoppingListScreens.patternDaily');
-      case RecurringPattern.Weekly:
+      case 'WEEKLY':
         return t('shoppingListScreens.patternWeekly');
-      case RecurringPattern.Biweekly:
+      case 'BIWEEKLY':
         return t('shoppingListScreens.patternBiweekly');
-      case RecurringPattern.Monthly:
+      case 'MONTHLY':
         return t('shoppingListScreens.patternMonthly');
-      case RecurringPattern.Custom:
+      case 'CUSTOM':
         return t('shoppingListScreens.patternCustom');
       case null:
       default:
@@ -50,7 +52,7 @@ export function useListRecurrenceSection({
     showPatternPicker,
     setShowPatternPicker,
     // Interval defaults to 1; custom intervals are not exposed here.
-    handleSelectPattern: (pattern: RecurringPattern) => {
+    handleSelectPattern: (pattern: RepeatPattern) => {
       setShowPatternPicker(false);
       if (listId) void setRecurring(listId, pattern, 1);
     },

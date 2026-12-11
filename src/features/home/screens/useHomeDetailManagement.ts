@@ -1,29 +1,21 @@
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
-import { useFragment, useQuery } from '@apollo/client/react';
 import { useUpdateHomeFields } from '#features/home/hooks/useUpdateHomeFields';
 import { useHomeMembership } from '#features/home/hooks/useHomeMembership';
-import type { MembershipPermissionKey } from '#features/home/types';
-import { HomeDetailScreen_HomeFragmentDoc } from '#features/home/screens/HomeDetailScreen.generated';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import { t } from '#i18n';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { cleanName } from '#utils/validation/common';
+import { useHomeDetailRead } from './useHomeDetailRead';
 
 /**
  * Custom hook for HomeDetailScreen business logic
  * Manages home details, members, and invites
  */
 export function useHomeDetailManagement(homeId: string) {
-  // PERFORMANCE: Hardcoded policies prevent query cascade from network status changes
-  // - cache-and-network: Shows cached data immediately, then fetches full HomeFragment
-  // - errorPolicy: 'all' returns cached data AND errors (needed to distinguish "not found" from "failed to load")
-
-  // Query
-  const { data, loading, error, refetch } = useQuery(GetHomeDocument, {
-    variables: { homeId },
-  });
+  const { home, homeState, inviteSurfaceHeld, refetch } =
+    useHomeDetailRead(homeId);
 
   const { updateHomeFields } = useUpdateHomeFields(homeId);
   const { requireVerifiedEmail } = useVerifiedEmailGate();
@@ -46,36 +38,12 @@ export function useHomeDetailManagement(homeId: string) {
     },
   });
 
-  // `errorPolicy: 'ignore'` yields undefined on error, so the last good data is
-  // kept. `!complete` shows the loader: partial data renders an owner as a
-  // non-owner while `myMembership.role` is absent.
-  const homeRef = usePreservedQueryData(data?.home, null, homeId);
-  const { data: unmaskedData, complete: unmaskedComplete } = useFragment({
-    fragment: HomeDetailScreen_HomeFragmentDoc,
-    fragmentName: 'HomeDetailScreen_home',
-    from: homeRef ? { __typename: 'Home', id: homeId } : null,
-  });
-  const home = homeRef && unmaskedComplete ? unmaskedData : null;
-  // An answer naming no home is not found, never a failed load.
-  const homeState = useDataState({
-    loading,
-    error,
-    hasResult: data !== undefined,
-    isEmpty: !home,
-  });
-
-  /**
-   * Local-first: an absolute field set keyed by the home id, written to the
-   * cache before firing and idempotent on a queued replay. The server requires
-   * the version for its optimistic-concurrency check.
-   */
   /** The reason a rename was refused, for its field; null once it is taken. */
   const saveName = async (typed: string): Promise<string | null> => {
     const name = cleanName(typed);
     if (!home || !name) return null;
     const failure = await updateHomeFields(
       { name },
-      home,
       t('errors.updateHomeNameFailed'),
       { onField: true },
     );
@@ -85,12 +53,11 @@ export function useHomeDetailManagement(homeId: string) {
   const changeRole = (membershipId: string, role: MembershipRole) =>
     updateMembership(membershipId, { role });
 
-  // Toggle a single membership permission override. updateMembership returns the
-  // updated member (HomeMemberCard_member), so Apollo normalizes it and the
-  // toggle reflects the server state.
+  // Toggle a single membership permission override; the membership's row
+  // takes the server's state from the feed.
   const updateMemberPermission = (
     membershipId: string,
-    permission: MembershipPermissionKey,
+    permission: MemberPermission,
     value: boolean,
   ) => updateMembership(membershipId, { [permission]: value });
 
@@ -107,7 +74,6 @@ export function useHomeDetailManagement(homeId: string) {
     if (!home) return;
     await updateHomeFields(
       { allowJoinCode: false },
-      home,
       t('errors.updateHomeFailed'),
     );
   };
@@ -116,6 +82,7 @@ export function useHomeDetailManagement(homeId: string) {
     // Data
     home,
     homeState,
+    inviteSurfaceHeld,
     leaving,
     deleting,
     refetch,

@@ -1,44 +1,36 @@
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { OfflineTransitionAnnouncer } from '../OfflineTransitionAnnouncer';
-import { useOfflineStatus } from '#hooks/ui/useOfflineStatus';
+import type { OfflineBannerCause } from '#store/slices/networkSlice';
+import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 
-jest.mock('#hooks/ui/useOfflineStatus');
-
-const offlineStatus = useOfflineStatus as jest.MockedFunction<
-  typeof useOfflineStatus
->;
-
-const status = (
-  offline: boolean,
-  message = 'You are offline',
-): ReturnType<typeof useOfflineStatus> => ({
-  offline,
-  title: 'You are offline',
-  detail: 'Changes will sync',
-  message,
-  pendingCount: 0,
-});
+const shows = (offlineBannerCause: OfflineBannerCause | null) => {
+  act(() => {
+    useStore.setState({ offlineBannerCause });
+  });
+};
 
 describe('OfflineTransitionAnnouncer', () => {
   const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 
-  beforeEach(() => announce.mockClear());
+  beforeEach(() => {
+    announce.mockClear();
+    useStore.setState({ offlineBannerCause: null });
+  });
 
   it('reads going offline and coming back, and shows no toast', () => {
     const toast = jest.spyOn(toastService, 'warning');
-    offlineStatus.mockReturnValue(status(false));
-    const { rerender } = render(<OfflineTransitionAnnouncer />);
+    render(<OfflineTransitionAnnouncer />);
     expect(announce).not.toHaveBeenCalled();
 
-    offlineStatus.mockReturnValue(status(true));
-    rerender(<OfflineTransitionAnnouncer />);
-    expect(announce).toHaveBeenLastCalledWith('You are offline');
+    shows('device-offline');
+    expect(announce).toHaveBeenLastCalledWith(
+      "You're offline, Changes will sync when you're back online",
+    );
 
-    offlineStatus.mockReturnValue(status(false));
-    rerender(<OfflineTransitionAnnouncer />);
+    shows(null);
     expect(announce).toHaveBeenLastCalledWith(
       'Back online — syncing your changes',
     );
@@ -47,12 +39,11 @@ describe('OfflineTransitionAnnouncer', () => {
     toast.mockRestore();
   });
 
-  it('reads nothing more while the pending count ticks', () => {
-    offlineStatus.mockReturnValue(status(true));
-    const { rerender } = render(<OfflineTransitionAnnouncer />);
+  it('reads nothing more while the cause changes and it stays offline', () => {
+    shows('device-offline');
+    render(<OfflineTransitionAnnouncer />);
 
-    offlineStatus.mockReturnValue(status(true, 'You are offline · 2 waiting'));
-    rerender(<OfflineTransitionAnnouncer />);
+    shows('api-unreachable');
 
     expect(announce).not.toHaveBeenCalled();
   });

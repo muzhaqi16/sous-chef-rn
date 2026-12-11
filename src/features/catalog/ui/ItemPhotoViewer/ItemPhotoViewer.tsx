@@ -31,12 +31,8 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
 import { CachedImage } from '#components/atoms/CachedImage';
-import { ItemImageStatus } from '#graphql/generated/schemaTypes';
+import type { ItemPhoto } from '#domain/image';
 import { photoDisplayUrl, getPerspectiveLabel } from '#utils/imageUtils';
-import {
-  useItemPhoto,
-  type ItemPhotoRef,
-} from '#features/catalog/ui/useItemPhoto';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
@@ -67,8 +63,8 @@ function clampPan(value: number, extent: number, scaleValue: number): number {
 
 interface ItemPhotoViewerProps {
   visible: boolean;
-  /** Same refs the carousel renders, in the same order. */
-  photos: readonly ItemPhotoRef[];
+  /** The photos the carousel renders, in the same order. */
+  photos: readonly ItemPhoto[];
   /** Page to open on — the photo the user tapped. */
   initialIndex: number;
   onClose: () => void;
@@ -134,7 +130,7 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
         keyExtractor={(_, i) => String(i)}
         renderItem={({ item, index: pageIndex }) => (
           <ZoomablePhoto
-            photoRef={item}
+            photo={item}
             width={width}
             height={height}
             isActive={pageIndex === index}
@@ -162,30 +158,27 @@ const ItemPhotoViewerContent: React.FC<ItemPhotoViewerContentProps> = ({
         pointerEvents="box-none"
       >
         {!!canEdit && !!photos[index] && (
-          <SetPrimaryAction photoRef={photos[index]} />
+          <SetPrimaryAction photo={photos[index]} />
         )}
         {!!reportableItemId && !!photos[index] && (
-          <ReportPhotoAction
-            photoRef={photos[index]}
-            itemId={reportableItemId}
-          />
+          <ReportPhotoAction photo={photos[index]} itemId={reportableItemId} />
         )}
         {!!entryPhoto && !!photos[index] && (
           <UsePhotoAction
-            photoRef={photos[index]}
+            photo={photos[index]}
             currentPhotoId={entryPhoto.currentPhotoId}
             onUse={entryPhoto.onUse}
           />
         )}
         <View style={styles.captionStack} pointerEvents="none">
-          {!!photos[index] && <PhotoCaption photoRef={photos[index]} />}
+          {!!photos[index] && <PhotoCaption photo={photos[index]} />}
           {total > 1 && (
             <Text role="caption" style={styles.counter}>
               {t('itemPhotos.counter', { current: index + 1, total })}
             </Text>
           )}
         </View>
-        {!!photos[index] && <CurrentPhotoCredit photoRef={photos[index]} />}
+        {!!photos[index] && <CurrentPhotoCredit photo={photos[index]} />}
       </View>
     </GestureHandlerRootView>
   );
@@ -219,15 +212,14 @@ export const ItemPhotoViewer: React.FC<ItemPhotoViewerProps> = ({
 
 /** One zoomable page. Owns its own transform state. */
 const ZoomablePhoto: React.FC<{
-  photoRef: ItemPhotoRef;
+  photo: ItemPhoto;
   width: number;
   height: number;
   isActive: boolean;
   onZoomChange: (zoomed: boolean) => void;
   onClose: () => void;
-}> = ({ photoRef, width, height, isActive, onZoomChange, onClose }) => {
+}> = ({ photo, width, height, isActive, onZoomChange, onClose }) => {
   const { t } = useTranslation();
-  const photo = useItemPhoto(photoRef);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -374,8 +366,6 @@ const ZoomablePhoto: React.FC<{
     ],
   }));
 
-  if (!photo) return <View style={{ width, height }} />;
-
   return (
     <GestureDetector gesture={composed}>
       <View style={[styles.page, { width, height }]}>
@@ -412,13 +402,10 @@ const ZoomablePhoto: React.FC<{
  * the viewer's own private item and APPROVED photos — the server refuses to promote a PENDING
  * one, so the affordance could only produce a ValidationError.
  */
-const SetPrimaryAction: React.FC<{ photoRef: ItemPhotoRef }> = ({
-  photoRef,
-}) => {
+const SetPrimaryAction: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
   const { t } = useTranslation();
   const { markPrimary, loading } = useMarkPrimaryItemImage();
-  const photo = useItemPhoto(photoRef);
-  if (!photo || photo.status !== ItemImageStatus.Approved) return null;
+  if (photo.status !== 'APPROVED') return null;
 
   if (photo.isPrimary) {
     return (
@@ -457,13 +444,12 @@ const SetPrimaryAction: React.FC<{ photoRef: ItemPhotoRef }> = ({
  * viewer's own submission, the one photo they would never be reporting.
  */
 const ReportPhotoAction: React.FC<{
-  photoRef: ItemPhotoRef;
+  photo: ItemPhoto;
   itemId: string;
-}> = ({ photoRef, itemId }) => {
+}> = ({ photo, itemId }) => {
   const { t } = useTranslation();
   const { reportWrongPhoto, loading } = useReportWrongPhoto();
-  const photo = useItemPhoto(photoRef);
-  if (!photo || photo.status !== ItemImageStatus.Approved) return null;
+  if (photo.status !== 'APPROVED') return null;
 
   return (
     <Pressable
@@ -487,13 +473,12 @@ const ReportPhotoAction: React.FC<{
  * server refuses a pending one, and the current choice is already in use.
  */
 const UsePhotoAction: React.FC<{
-  photoRef: ItemPhotoRef;
+  photo: ItemPhoto;
   currentPhotoId: string | null;
   onUse: (photoId: string) => void;
-}> = ({ photoRef, currentPhotoId, onUse }) => {
+}> = ({ photo, currentPhotoId, onUse }) => {
   const { t } = useTranslation();
-  const photo = useItemPhoto(photoRef);
-  if (!photo || photo.status !== ItemImageStatus.Approved) return null;
+  if (photo.status !== 'APPROVED') return null;
   if (photo.id === currentPhotoId) return null;
 
   return (
@@ -513,15 +498,13 @@ const UsePhotoAction: React.FC<{
 };
 
 /** Perspective label + pending state for the photo currently on screen. */
-const PhotoCaption: React.FC<{ photoRef: ItemPhotoRef }> = ({ photoRef }) => {
+const PhotoCaption: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
   const { t } = useTranslation();
-  const photo = useItemPhoto(photoRef);
-  if (!photo) return null;
   const label = photo.perspective
     ? getPerspectiveLabel(photo.perspective, t)
     : null;
 
-  if (!label && photo.status !== ItemImageStatus.Pending) return null;
+  if (!label && photo.status !== 'PENDING') return null;
 
   return (
     <View style={styles.captionRow}>
@@ -530,7 +513,7 @@ const PhotoCaption: React.FC<{ photoRef: ItemPhotoRef }> = ({ photoRef }) => {
           {label}
         </Text>
       )}
-      {photo.status === ItemImageStatus.Pending && (
+      {photo.status === 'PENDING' && (
         <View style={styles.pendingBadge}>
           <Icon name="time-outline" size="2xs" tone="onScrim" />
           <Text role="label" style={styles.captionText}>
@@ -543,11 +526,8 @@ const PhotoCaption: React.FC<{ photoRef: ItemPhotoRef }> = ({ photoRef }) => {
 };
 
 /** The licence credit of the photo on screen; its links take taps. */
-const CurrentPhotoCredit: React.FC<{ photoRef: ItemPhotoRef }> = ({
-  photoRef,
-}) => {
-  const photo = useItemPhoto(photoRef);
-  if (!photo?.credit) return null;
+const CurrentPhotoCredit: React.FC<{ photo: ItemPhoto }> = ({ photo }) => {
+  if (!photo.credit) return null;
   return <PhotoCredit credit={photo.credit} overPhoto />;
 };
 

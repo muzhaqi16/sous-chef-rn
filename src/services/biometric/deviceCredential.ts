@@ -9,16 +9,22 @@ import {
   MyDeviceCredentialsDocument,
   RevokeDeviceCredentialDocument,
 } from '#operations/auth/auth.generated';
-import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { authService } from '#services/authService';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import type {
   PostSignInGate,
+  SigningInAccount,
   StoredSignInRenewal,
 } from '#services/auth/sessionHost';
 import { toastService } from '#services/toastService';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import {
+  biometricHeldUntil,
+  clearBiometricBackoff,
+  recordStoredCredentials,
+  registerBiometricRefusal,
+} from '#store/biometricAccessors';
+import { accountNavigationState } from '#store/navigationAccessors';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { t } from '#i18n';
 import { logger } from '#utils/environment';
 import { withinMs } from '#utils/withinMs';
@@ -50,7 +56,7 @@ async function deviceCredentialIsLive(
 ): Promise<boolean | null> {
   // Asked once: the sign-in waits on it, and retryLink's attempts would hold it
   // through the whole budget on a link that is failing anyway.
-  if (isApiUnavailable(useStore.getState())) return null;
+  if (isApiUnavailable()) return null;
   try {
     const deviceId = await ensureDeviceId();
     if (!deviceId) return null;
@@ -59,10 +65,11 @@ async function deviceCredentialIsLive(
     const listed = await requireApolloClient().query({
       query: MyDeviceCredentialsDocument,
       fetchPolicy: 'no-cache',
-      context: { signInToken, skipRetryLink: true, oneShot: true },
+      context: { signInToken, skipRetryLink: true },
     });
-    if (!listed.data) return null;
-    return listed.data.deviceCredentials.some(
+    const me = listed.data?.me;
+    if (!me) return null;
+    return me.deviceCredentials.some(
       credential => credential.deviceId === deviceId,
     );
   } catch (error) {
@@ -85,8 +92,7 @@ async function shouldShowPostLoginBiometricPrompt(
     return { shouldShow: false, reason: 'No user found' };
   }
 
-  const store = useStore.getState();
-  const navState = store.getUserNavigationState(targetUser.id);
+  const navState = accountNavigationState(targetUser.id);
 
   try {
     const biometricInfo = await getBiometricCapability();
@@ -124,7 +130,7 @@ async function shouldShowPostLoginBiometricPrompt(
  * being offered without waiting for a remount.
  */
 function forgetBiometricSlot(): void {
-  useStore.getState().setHasStoredCredentials(false);
+  recordStoredCredentials(false);
 }
 
 /**
@@ -135,7 +141,7 @@ async function signInWithDeviceCredential(email: string): Promise<boolean> {
   try {
     // Every attempt spends the server's per-device budget, so a refused one is
     // held off rather than re-offered. A DEADLINE, so a relaunch cannot skip it.
-    const heldUntil = useStore.getState().biometricRetryAt;
+    const heldUntil = biometricHeldUntil();
     const waitMs = heldUntil - Date.now();
     if (waitMs > 0) {
       toastService.error(
@@ -191,7 +197,7 @@ async function signInWithDeviceCredential(email: string): Promise<boolean> {
     );
     switch (exchange.status) {
       case 'signedIn':
-        useStore.getState().clearBiometricBackoff();
+        clearBiometricBackoff();
         logger.info('Auto-login successful');
         return true;
       case 'dead':
@@ -203,11 +209,11 @@ async function signInWithDeviceCredential(email: string): Promise<boolean> {
       case 'refused':
         // The slot survives, so the button is offered again — hold it off, or
         // every tap spends another of the server's attempts for nothing.
-        useStore.getState().registerBiometricRefusal();
+        registerBiometricRefusal();
         return false;
       case 'failed':
         logger.warn('Auto-login failed; stored credentials kept');
-        useStore.getState().registerBiometricRefusal(exchange.retryAfterMs);
+        registerBiometricRefusal(exchange.retryAfterMs);
         return false;
       case 'unreachable':
         // A lockout recorded here is PERSISTED and not session-scoped, so one
@@ -236,7 +242,7 @@ async function revokeDeviceCredentialForThisDevice(): Promise<boolean> {
   // With the API unreachable there is nothing to revoke against, and httpLink's
   // abort plus retryLink's attempts would otherwise hold the sign-out for ~30s
   // on the one path where the person is trying to leave the device.
-  if (isApiUnavailable(useStore.getState())) return false;
+  if (isApiUnavailable()) return false;
   try {
     // `DeviceCredential.deviceId` is non-null, so a null here matches nothing
     // and the revoke would resolve having done nothing at all.
@@ -252,11 +258,12 @@ async function revokeDeviceCredentialForThisDevice(): Promise<boolean> {
     const listed = await requireApolloClient().query({
       query: MyDeviceCredentialsDocument,
       fetchPolicy: 'network-only',
-      context: { allowDuringLogout: true, oneShot: true },
+      context: { allowDuringLogout: true },
     });
     // A failed listing resolves with no data; it is not "nothing to revoke".
-    if (!listed.data) return false;
-    const mine = listed.data.deviceCredentials.find(
+    const me = listed.data?.me;
+    if (!me) return false;
+    const mine = me.deviceCredentials.find(
       credential => credential.deviceId === deviceId,
     );
     if (!mine) return true;
@@ -359,7 +366,7 @@ async function shouldOfferRememberMe(
     logger.error('Error checking biometric capability');
   }
 
-  const navState = useStore.getState().getUserNavigationState(userId);
+  const navState = accountNavigationState(userId);
   if (biometricAvailable || navState?.biometricDeclinedPermanently) {
     return false;
   }
@@ -369,7 +376,7 @@ async function shouldOfferRememberMe(
 
 /** Biometric enrolment for an eligible account, else the remember-me offer. */
 export async function resolvePostSignInGate(
-  user: LoginUserFragment,
+  user: SigningInAccount,
   email: string,
   offerRememberMe: boolean,
   signInToken: string,

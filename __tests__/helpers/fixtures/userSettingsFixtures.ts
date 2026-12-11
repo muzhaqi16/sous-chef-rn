@@ -1,27 +1,70 @@
-import type { ApolloCache } from '@apollo/client';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+import type { AccountFields } from '#entities/account/accountRows.generated';
 import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
-import type { QueryDataFor } from '../apolloMockProvider';
-import { seedQuery } from '#/test-utils/apolloMockProvider';
+import { seedAccount } from '#/test-utils/scopeRowSeed';
+import { useStore } from '#store';
 
-type Settings = NonNullable<
-  NonNullable<QueryDataFor<typeof GetUserSettingsDocument>['me']>['settings']
+type Settings = NonNullable<AccountFields['settings']>;
+/** What a seed states of the profile; the rest is completed from the SDL. */
+export type DietaryProfileRowSeed = Partial<
+  NonNullable<AccountFields['dietaryProfile']>
+>;
+/** What a seed states of the person's profile; the rest from the SDL. */
+export type ProfileRowSeed = Partial<NonNullable<AccountFields['profile']>>;
+/** The person's notification choices, as the row holds them. */
+export type NotificationPreferencesRowSeed = NonNullable<
+  AccountFields['notificationPreferences']
 >;
 
+/** Who the settings belong to when a suite has signed nobody in. */
+const SETTINGS_OWNER = {
+  id: 'user-1',
+  email: 'cook@example.com',
+  emailVerified: true,
+  onBoarded: true,
+};
+
 /**
- * Seeds `GetUserSettings` with the whole selection, so a settings reader
- * answers from the cache with no request. Writing it again changes a setting.
+ * Seeds the signed-in account's settings whole on its row, so a settings
+ * reader answers with no request; with nobody signed in, `user-1` is. Writing
+ * it again changes a setting; null seeds an account with no settings row.
+ * `dietaryProfile`, `profile` and `notificationPreferences`, when stated, land
+ * beside them; `held: false`
+ * leaves the account's feed unread. The suite opens the replica the row lands in.
  */
 export function writeUserSettings(
-  cache: ApolloCache,
-  overrides: Partial<Omit<Settings, '__typename' | 'id'>> = {},
+  overrides: Partial<Omit<Settings, '__typename' | 'id'>> | null = {},
+  {
+    dietaryProfile,
+    profile,
+    notificationPreferences,
+    canAccessDevTools,
+    emailVerified,
+    defaultHomeId = null,
+    held = true,
+  }: {
+    dietaryProfile?: DietaryProfileRowSeed | null;
+    profile?: ProfileRowSeed | null;
+    notificationPreferences?: NotificationPreferencesRowSeed | null;
+    canAccessDevTools?: boolean;
+    emailVerified?: boolean;
+    defaultHomeId?: string | null;
+    held?: boolean;
+  } = {},
 ) {
-  const data: QueryDataFor<typeof GetUserSettingsDocument> = {
-    __typename: 'Query',
-    me: {
-      __typename: 'User',
-      id: 'user-1',
-      settings: {
+  const userId = useStore.getState().user?.id ?? SETTINGS_OWNER.id;
+  if (!useStore.getState().user) useStore.setState({ user: SETTINGS_OWNER });
+  seedAccount(
+    {
+      id: userId,
+      defaultHomeId,
+      ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
+      ...(profile === undefined ? {} : { profile }),
+      ...(notificationPreferences === undefined
+        ? {}
+        : { notificationPreferences }),
+      ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
+      ...(emailVerified === undefined ? {} : { emailVerified }),
+      settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
         theme: AppTheme.System,
@@ -37,20 +80,17 @@ export function writeUserSettings(
         preferredCurrency: 'USD',
         storeMode: true,
         budgetAndPrices: null,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
         ...overrides,
       },
     },
-  };
-  seedQuery(cache, { query: GetUserSettingsDocument, data });
+    { held },
+  );
 }
 
 /** `writeUserSettings` with a unit system, for `useReadingSystem`. */
 export function writeUnitSystemSettings(
-  cache: ApolloCache,
   preferredUnitSystem: UnitSystem,
   deviceUnitSystem: UnitSystem,
 ) {
-  writeUserSettings(cache, { preferredUnitSystem, deviceUnitSystem });
+  writeUserSettings({ preferredUnitSystem, deviceUnitSystem });
 }

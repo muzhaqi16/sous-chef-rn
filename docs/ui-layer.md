@@ -33,11 +33,35 @@ optional:
   does, and `__tests__/navigation/screenTopInset.test.tsx` renders the
   composition to prove the inset lands once. A bare `<SafeAreaView>` with no
   `edges` insets all four sides, and is the usual way a second inset happens.
-- **One geometry.** A header bar's first and last glyphs sit on the page gutter:
+- **A screen's header is the platform's bar.** Every native stack spreads
+  `stackScreenOptions` (`src/navigation/stackScreenOptions.ts`), which keeps
+  the bar hidden and gives it the theme's colours. A scaffold that draws a
+  `standard` header turns it on for its route through `ScreenHeader` and
+  `NativeHeader` (`setHeaderOptions`), so a route shows the bar exactly when
+  its screen has a header; a camera, a nested stack or a step with no header
+  shows none, and no route sets `headerShown`. The bar is UINavigationBar with
+  the system's back on iOS, the top app bar on Android: the title, a
+  `switchable` one as the title view; the actions, offline pill and "more" as
+  `headerRight`; a close in place of back; and the back the platform leaves
+  out when nothing is beneath in the same stack, as on a nested stack's first
+  screen. A screen presented as a modal starts a bar of its own with no back
+  in it, so it takes `close`, and a step inside a modal flow pushes as a card
+  (`ReceiptReview`). `TopInsetLayout` leaves the top inset to it. The system's back pops
+  without asking the screen's `back`, so a state shown in place of a screen's
+  content takes every back with `usePreventRemove` (`LoginScreen`'s code
+  entry), as an unsaved form does (`FormScreen`).
+  `CollapsingHeroDetail` lays it over its photo (`background`), clear until
+  the content card reaches it, and hands it the title only once the large
+  title has scrolled under it; there iOS 26 sets the buttons on glass, and
+  earlier iOS and Android give them the kit's chip (`commonStyles.photoChip`).
+  A custom title view would neither truncate beside the bar's buttons nor
+  stay out of VoiceOver, so the bar keeps the platform's title. Outside
+  a navigator, as in a test, `ScreenHeader` draws the kit's `Header`.
+- **One geometry.** A kit bar's first and last glyphs sit on the page gutter:
   `commonStyles.barInset` pads by `pageGutter − (touchTarget.md − icon.md) / 2`,
-  so a 24pt icon centred in its 44pt target starts where content does. `Header`
-  and `CollapsingHeroDetail`'s bar both use it and are both 60pt tall
-  (`__tests__/ui/headerGeometry.test.tsx`). Standard titles are always centred.
+  so a 24pt icon centred in its 44pt target starts where content does
+  (`Header`, `__tests__/ui/headerGeometry.test.tsx`). Standard titles are
+  always centred.
 - **One action contract.** Every bar's actions are `BarAction`s, an icon (or a
   photo, `photoUri`, for Profile) or a text label, rendered by `BarActions` (`src/components/molecules/BarActions.tsx`);
   no bar takes a bare node. In `Header` each is a whole 44pt target and a label
@@ -49,12 +73,15 @@ optional:
   it: a touch never reaches past the parent's bounds. The same test pins all of
   it, density included.
 - **Three trailing slots.** Past three actions, `Header` and
-  `CollapsingHeroDetail` keep the first two and put the rest behind "more" (an
-  `ActionTray` of `ActionMenuRow`s, `src/components/organisms/HeaderActionMenu.tsx`),
-  so the offline pill and a crowded bar never squeeze the title. A text action
-  and one a spotlight measures always stay; callers lead with the most used. A
-  menu action runs once the tray has closed, so a sheet it opens never stacks on
-  one animating out.
+  `NativeHeader` keep the first two and put the rest behind "more"
+  (`src/components/organisms/HeaderActionMenu.tsx`), so the offline pill and a
+  crowded bar never squeeze the title. A text action, one a spotlight measures
+  and one with its own `menu` always stay; callers lead with the most used.
+- **A bar's menu is the platform's.** An action with a `menu` opens
+  `ActionMenu` (`@react-native-menu/menu`: UIMenu on iOS, a popup menu on
+  Android) in place of running `onPress`; "more" is one. The menu takes the
+  tap, so its trigger is a plain view. On iOS each choice shows an SF Symbol
+  when every choice in the menu has one, and the menu follows the app's theme.
 - **A tab header is its title and at most two actions for that tab.** Nothing
   above or below the title restates it, and `TabScreenHeader` refuses a third
   action in development (`TabScreenHeader.test.tsx`), so a further action moves
@@ -871,10 +898,10 @@ they read it.
 
 - **Money is shown at its currency's `decimalPlaces`**, the precision the server
   stores it in, so iOS, Android and the admin show the same digits; Intl still
-  places the symbol and separators for the locale. `useAccountCurrencySync`
-  mirrors the table into the store (`currencyDecimals`), so a list cell reads it
-  without an Apollo watcher per row. Until the device holds it, Intl's digits for
-  the code apply.
+  places the symbol and separators for the locale. `useCurrencyDecimals` reads
+  the device's currency rows (the reference data), retired currencies included,
+  so a list cell needs no Apollo watcher. Until the first sync holds them, Intl's
+  digits for the code apply.
 - **Render code formats through `useMoney`** (a figure's own currency, else the
   account's) **or `useFormatCurrency`** (a known code; null shows a bare number).
   `formatCurrency` takes the precision as a required argument, so a call outside

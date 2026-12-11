@@ -12,17 +12,15 @@ import { PasswordInput } from '#components/molecules/PasswordInput';
 import { NameInput } from '#components/molecules/NameInput';
 import { signUpSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
-import type { RegisterInput } from '#graphql/generated/schemaTypes';
+import type { NewAccount } from '#features/auth/domain/credentials';
 import { authService } from '#services/authService';
-import { useAppStore } from '#store/useAppStore';
+import { useAuthIsLoading } from '#store/useAppStore';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
 import { authTestIDs } from '#features/auth/testIDs';
 
-type SignUpValues = RegisterInput & { name: string };
-
 export const SignUpScreen = (): React.JSX.Element => {
   const { t } = useTranslation();
-  const isRegistering = useAppStore(state => state.authIsLoading);
+  const isRegistering = useAuthIsLoading();
   const { navigateToLogin } = useAuthNavigation();
 
   // A successful `register` mails a code and signs in, which hands over to the
@@ -30,7 +28,7 @@ export const SignUpScreen = (): React.JSX.Element => {
   // (taken, or a deleted account) swaps the form for code entry instead.
   const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
-  const form = useForm<SignUpValues>({
+  const form = useForm<NewAccount>({
     resolver: yupResolver(signUpSchema),
     defaultValues: {
       name: '',
@@ -39,9 +37,9 @@ export const SignUpScreen = (): React.JSX.Element => {
     },
   });
 
-  const onSubmit = async (data: SignUpValues) => {
+  const onSubmit = async (data: NewAccount) => {
     const { name, email, password } = data;
-    const input: RegisterInput = { name, email, password };
+    const input: NewAccount = { name, email, password };
 
     const outcome = await authService.register(input);
     if (outcome === 'verificationSent') {
@@ -58,7 +56,7 @@ export const SignUpScreen = (): React.JSX.Element => {
 
   return (
     <AuthWrapper testID={authTestIDs.signUpScreen}>
-      <AuthFormTemplate<SignUpValues>
+      <AuthFormTemplate<NewAccount>
         title={t('auth.signupTitle')}
         subtitle={t('auth.signupSubtitle')}
         fields={[

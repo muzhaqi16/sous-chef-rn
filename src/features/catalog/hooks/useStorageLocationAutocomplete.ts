@@ -1,4 +1,5 @@
-import type { StorageState, StorageType } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { filterByTerm } from '#hooks/search/useLocalSearch';
 
 /** What the storage-location picker reads off a location, and hands back on select. */
@@ -8,7 +9,8 @@ export interface StorageLocationOption {
   type: StorageType;
   isDefault: boolean;
   temperature?: StorageState | null;
-  parentLocation?: { id: string; name: string } | null;
+  parentLocation?: { id: string } | null;
+  parentName?: string | null;
 }
 
 interface UseStorageLocationAutocompleteOptions {
@@ -28,7 +30,7 @@ export function useStorageLocationAutocomplete({
     return filterByTerm(storageLocations, searchTerm, [
       l => l.name,
       l => l.type,
-      l => l.parentLocation?.name,
+      l => l.parentName,
     ]);
   })();
 

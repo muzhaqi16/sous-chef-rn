@@ -1,168 +1,134 @@
-'use no memo';
-// `removeNotification` reaches the server, so closing the modal must never call
-// it: an invite the user only read stays in their feed on every device. An
-// invite whose token is gone is shown as un-actionable instead of removed.
-
+// Removing a notification reaches the server, so closing an invite must never
+// do it: an invite the person only read stays in their feed on every device.
 import React from 'react';
-import { act } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { Text } from '#components/atoms/Text';
+import { t } from '#i18n';
 import {
-  renderWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
+  aNotification,
+  type StatedNotificationData,
+} from '#/test-utils/builders/notification';
 import {
-  NotificationCategory,
-  NotificationType,
-  Priority,
-} from '#graphql/generated/schemaTypes';
-import type { DisplayNotification as NotificationItem } from '#features/notifications/utils/toDisplayNotification';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Notification } from '#features/notifications/domain/notification';
+import { DeleteNotificationDocument } from '#features/notifications/graphql/notificationMutations.generated';
+import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: Object.assign(
-    <T,>(selector: (state: { setHomeAndPantry: jest.Mock }) => T): T =>
-      selector({ setHomeAndPantry: jest.fn() }),
-    { getState: () => ({}), setState: jest.fn(), subscribe: jest.fn() },
-  ),
-}));
-
-const mockRemoveNotification = jest.fn();
-jest.mock('#features/notifications/hooks/useNotificationActionData', () => ({
-  useNotificationActionData: () => ({
-    removeNotification: (...args: unknown[]) => mockRemoveNotification(...args),
-  }),
-}));
-
-jest.mock('#features/pantry/ui/StockCheckSheet', () => ({
-  StockCheckSheet: () => null,
-}));
-// The reminder path reads it; this store stub holds no user to read flags for.
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: () => true,
-}));
-
-let capturedClose: (() => void) | null = null;
-jest.mock(
-  '#features/notifications/components/InvitationAcceptanceModal',
-  () => ({
-    InvitationAcceptanceModal: ({ onClose }: { onClose: () => void }) => {
-      capturedClose = onClose;
-      return null;
-    },
-  }),
-);
-
-const smithInvite = (token: string): NotificationItem['data'] => ({
-  __typename: 'HomeInvitationNotificationData',
+const smithInvite = (token: string): StatedNotificationData => ({
+  kind: 'homeInvitation',
   homeName: 'Smith',
   inviterName: 'Ada',
   inviteId: 'invite-1',
   token,
 });
 
-const inviteNotification = (
-  data: NotificationItem['data'],
-): NotificationItem => ({
+// Data of another kind, which names no invitation.
+const noInvite: StatedNotificationData = {
+  kind: 'expiryReminder',
+  itemName: 'Milk',
+  daysUntilExpiry: 2,
+  expiresOn: null,
+  isMultiBatch: false,
+  batchOpenedAt: null,
+  batchAddedAt: null,
+};
+
+const inviteNotification = (data: StatedNotificationData): Notification => ({
   id: 'n-invite',
-  type: NotificationType.ExpiryReminder,
+  type: 'HOME_INVITATION',
   isAuthoredContent: false,
-  category: NotificationCategory.Pantry,
-  priority: Priority.Normal,
+  category: 'HOME',
+  priority: 'NORMAL',
   data,
   isTest: false,
   details: null,
+  title: null,
+  message: null,
+  sourceId: 'invite-1',
+  pantryItemId: null,
   sentAt: '2026-07-01T00:00:00Z',
   isRead: false,
-  requiresAction: true,
-  actionType: 'ACCEPT_HOME_INVITE',
-  sourceId: 'invite-1',
+  action: 'ACCEPT_HOME_INVITE',
 });
 
-type HandlerProps = {
-  handleNotificationAction: (notification: NotificationItem) => void;
-};
-
-function renderHandler(operationMocks: MockedResponse[] = []) {
-  let captured: HandlerProps | null = null;
-  renderWithApollo(
-    <NotificationActionHandler>
-      {props => {
-        captured = props;
-        return <></>;
-      }}
-    </NotificationActionHandler>,
-    { operationMocks },
-  );
-  return () => captured!;
+/** Whether the device still holds the invite's notification. */
+function StillHeld() {
+  return useHeldNotification('n-invite') ? <Text role="body">held</Text> : null;
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  capturedClose = null;
-});
+/**
+ * The handler over the invite's notification as the device holds it, and a
+ * tap on `notification` as the feed sends it.
+ */
+const openHandler = (data: StatedNotificationData) => {
+  const server = new EdgeServer();
+  let actOn: (tapped: Notification) => void = () => undefined;
+  renderOnDevice(
+    <>
+      <NotificationActionHandler>
+        {props => {
+          actOn = props.handleNotificationAction;
+          return <></>;
+        }}
+      </NotificationActionHandler>
+      <StillHeld />
+    </>,
+    {
+      seed: [
+        aNotification({
+          id: 'n-invite',
+          type: 'HOME_INVITATION',
+          category: 'HOME',
+          data,
+          sourceId: 'invite-1',
+        }),
+      ],
+      link: server.link,
+    },
+  );
+  return {
+    server,
+    tap: (notification: Notification) =>
+      act(() => {
+        actOn(notification);
+      }),
+  };
+};
 
-describe('closing the invitation modal', () => {
-  // The close control and the Android back button are the same `onClose` prop,
-  // so one case covers both affordances.
-  it('leaves an un-actionable invite in the feed', async () => {
-    const getActions = renderHandler();
+const close = () =>
+  userEvent.setup().press(screen.getByLabelText(t('labels.close')));
 
-    await act(async () => {
-      getActions().handleNotificationAction(
-        inviteNotification(smithInvite('')),
-      );
-    });
-    await act(async () => {
-      capturedClose?.();
-    });
+describe('closing an invite', () => {
+  it.each([
+    ['one that can still be accepted', smithInvite('invite-token')],
+    ['one whose token is gone', smithInvite('')],
+    ['one naming no invitation', noInvite],
+  ])('leaves %s in the feed', async (_, data) => {
+    const { server, tap } = openHandler(data);
 
-    expect(mockRemoveNotification).not.toHaveBeenCalled();
+    tap(inviteNotification(data));
+    await close();
+
+    expect(screen.getByText('held')).toBeTruthy();
+    expect(server.requestsFor(DeleteNotificationDocument)).toEqual([]);
   });
 
-  it('leaves an invite that can still be accepted in the feed', async () => {
-    const getActions = renderHandler();
+  it('opens the same invite again after it was closed', async () => {
+    const data = smithInvite('invite-token');
+    const { tap } = openHandler(data);
+    const invite = inviteNotification(data);
 
-    await act(async () => {
-      getActions().handleNotificationAction(
-        inviteNotification(smithInvite('invite-token')),
-      );
-    });
-    await act(async () => {
-      capturedClose?.();
-    });
+    tap(invite);
+    await close();
+    tap(invite);
 
-    expect(mockRemoveNotification).not.toHaveBeenCalled();
-  });
-
-  it('deletes nothing when there is no invitation at all', async () => {
-    const getActions = renderHandler();
-
-    await act(async () => {
-      getActions().handleNotificationAction(inviteNotification(null));
-    });
-    await act(async () => {
-      capturedClose?.();
-    });
-
-    expect(mockRemoveNotification).not.toHaveBeenCalled();
-  });
-
-  it('reopens the same invite after it was closed', async () => {
-    const getActions = renderHandler();
-    const invite = inviteNotification(smithInvite('invite-token'));
-
-    await act(async () => {
-      getActions().handleNotificationAction(invite);
-    });
-    await act(async () => {
-      capturedClose?.();
-    });
-    await act(async () => {
-      getActions().handleNotificationAction(invite);
-    });
-
-    expect(mockRemoveNotification).not.toHaveBeenCalled();
-    expect(capturedClose).not.toBeNull();
+    expect(
+      screen.getByText(t('labels.invitedBy', { name: 'Ada' })),
+    ).toBeVisible();
   });
 });

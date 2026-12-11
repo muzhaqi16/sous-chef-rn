@@ -15,10 +15,11 @@ import { BrandAutocompleteField } from '#features/catalog/ui/autocomplete/BrandA
 import { CategoryAutocompleteField } from '#features/catalog/ui/autocomplete/CategoryAutocompleteField';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import { StorageState } from '#graphql/generated/schemaTypes';
+import {
+  STORAGE_STATES,
+  type StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import type { AddPantryItemFormData } from '#features/pantry/types';
-
-const STORAGE_STATES = Object.values(StorageState);
 
 export interface MainDetailsPageProps {
   /**
@@ -53,7 +54,7 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
 }) => {
   const { t } = useTranslation();
   // Keyed off the enum like every other StorageState picker, so `NONE` — which
-  // `Object.values(StorageState)` puts in this list — gets a label instead of
+  // `STORAGE_STATES` puts in this list — gets a label instead of
   // falling through to the raw "NONE". `enumKeyCoverage.test.ts` fails if
   // codegen adds a member this namespace lacks.
   const formatStorageStateLabel = (state: StorageState) =>

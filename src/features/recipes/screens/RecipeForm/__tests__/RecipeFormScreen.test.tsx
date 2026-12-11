@@ -1,24 +1,19 @@
 import React from 'react';
+import type { DocumentNode } from 'graphql';
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { usePreventRemove } from '@react-navigation/native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
+import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  recipeIngredientRead,
-  recipeRead,
-} from '#/test-utils/fixtures/recipeFixtures';
-import { useStore } from '#store';
+  EdgeServer,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { requirePlatform } from '#platform/install';
+import { isRecord } from '#utils/isRecord';
 import {
   Diet,
   ErrorCode,
@@ -36,7 +31,6 @@ import {
   GetRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
 import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
@@ -62,82 +56,72 @@ const navigation = jest.requireMock<{
 }>('@react-navigation/native');
 const guardOn = () => jest.mocked(usePreventRemove).mock.lastCall?.[0];
 
-/** The input of the first request a write sent. */
-const firstInput = (write: ReturnType<typeof recordMock>) => {
-  const [first] = write.fired;
+/** The input of the first request for `document` the device sent. */
+const firstInput = (server: EdgeServer, document: DocumentNode) => {
+  const [first] = server.requestsFor(document);
   if (!first) throw new Error('the write was never sent');
-  return inputOf(first);
+  return first.input;
 };
 
-let log = operationLog();
-
-interface Visit {
-  params?: { recipeId?: string; captureId?: string };
-  answers?: ReturnType<typeof recordMock>[];
-  cache?: ReturnType<typeof makeCache>;
-  /** Whether the server turns ingredient paste on for this person. */
-  paste?: boolean;
-}
-
-function openForm({
-  params,
-  answers = [],
-  cache = makeCache(),
-  paste = true,
-}: Visit = {}) {
-  const view = renderWithApollo(<RecipeFormScreen route={{ params }} />, {
-    cache,
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      recordMock(MyFeatureFlagsDocument, {
-        data: {
-          myFeatureFlags: paste
-            ? [
-                {
-                  __typename: 'FeatureFlagState',
-                  flag: FeatureFlagName.IngredientPaste,
-                  enabled: true,
-                },
-              ]
-            : [],
-        },
-      }).mock,
-    ],
+/** The server the form talks to, turning ingredient paste on unless said. */
+const serving = ({ paste = true }: { paste?: boolean } = {}) =>
+  new EdgeServer().answers(MyFeatureFlagsDocument, {
+    me: {
+      id: 'user-1',
+      featureFlags: paste
+        ? [{ flag: FeatureFlagName.IngredientPaste, enabled: true }]
+        : [],
+    },
   });
-  return { ...view, cache };
+
+/** The server applying each create, under the id the device minted. */
+const creating = (server: EdgeServer) =>
+  server.answersFrom(CreateRecipeDocument, variables => ({
+    createRecipe: {
+      __typename: 'CreateRecipePayload',
+      recipe: {
+        id: isRecord(variables.input) ? String(variables.input.id) : '',
+      },
+    },
+  }));
+
+function openForm(
+  server: EdgeServer,
+  params?: { recipeId?: string; captureId?: string },
+) {
+  return renderOnDevice(<RecipeFormScreen route={{ params }} />, {
+    seed: [anAccount({ id: 'user-1' })],
+    link: server.link,
+  });
 }
 
-const FEAST = recipeRead({
-  name: 'Feast',
-  version: 3,
-  instructions: [{ __typename: 'RecipeInstruction', step: 1, text: 'Cook' }],
-  ingredients: [recipeIngredientRead('ri-1', 'Salt')],
+type RecipeAnswer = AnswerOf<typeof GetRecipeDocument>;
+
+/** recipe-1 as the server answers it: one line, one step, at version 3. */
+const feast = (
+  fields: NonNullable<RecipeAnswer['recipe']> = {},
+  { more = false }: { more?: boolean } = {},
+): RecipeAnswer => ({
+  recipe: {
+    ...aRecipeAnswer(
+      {
+        id: 'recipe-1',
+        name: 'Feast',
+        lines: [{ id: 'ri-1', name: 'Salt', quantity: 1 }],
+      },
+      { more },
+    ).recipe,
+    version: 3,
+    instructions: [{ number: 1, text: 'Cook' }],
+    ...fields,
+  },
 });
 
-/** An edit of recipe-1: the first read answers `recipe`, later ones `rereads`. */
-async function openEdit({
-  recipe = FEAST,
-  rereads = [],
-  answers = [],
-}: {
-  recipe?: typeof FEAST;
-  rereads?: ReturnType<typeof recordMock>[];
-  answers?: ReturnType<typeof recordMock>[];
-} = {}) {
-  const view = openForm({
-    params: { recipeId: 'recipe-1' },
-    answers: [
-      recordMock(GetRecipeDocument, {
-        data: { recipe },
-        maxUsageCount: rereads.length > 0 ? 1 : 10,
-      }),
-      ...rereads,
-      ...answers,
-    ],
-  });
-  await log.landed(GetRecipeDocument);
-  return view;
+/** An edit of recipe-1, opened once the server's answer lands. */
+async function openEdit(server: EdgeServer, recipe: RecipeAnswer = feast()) {
+  server.answers(GetRecipeDocument, recipe);
+  openForm(server, { recipeId: 'recipe-1' });
+  await server.answered(GetRecipeDocument);
 }
 
 const formSave = () =>
@@ -195,25 +179,14 @@ beforeEach(() => {
   jest
     .spyOn(navigation, 'usePreventRemove')
     .mockImplementation(() => undefined);
-  log = operationLog();
   resetSessionScopedStores();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    isOnline: true,
-    apiReachable: true,
-  });
 });
 
 describe('a new recipe', () => {
   it('says on each field what it lacks, and saves nothing', async () => {
-    const create = recordMock(CreateRecipeDocument, { held: true });
+    const server = serving().holds(CreateRecipeDocument);
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
-    openForm({ answers: [create] });
+    openForm(server);
 
     await userEvent.setup().press(formSave());
 
@@ -224,13 +197,13 @@ describe('a new recipe', () => {
     // A screen reader hears the first.
     expect(announce).toHaveBeenCalledWith(t('recipes.nameRequired'));
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
     announce.mockRestore();
   });
 
-  it('sends what was typed and picked, written by the person', async () => {
-    const create = recordMock(CreateRecipeDocument, { held: true });
-    const { cache } = openForm({ answers: [create] });
+  it('sends what was typed and picked', async () => {
+    const server = serving().holds(CreateRecipeDocument);
+    openForm(server);
     const user = userEvent.setup();
     await fillNew(user);
     await user.press(screen.getByText(t('recipes.diets')));
@@ -238,23 +211,14 @@ describe('a new recipe', () => {
     await user.press(screen.getByRole('button', { name: t('labels.done') }));
 
     await user.press(formSave());
-    await log.requested(CreateRecipeDocument);
+    await server.requested(CreateRecipeDocument);
 
-    const sent = firstInput(create);
-    expect(sent).toMatchObject({
+    expect(firstInput(server, CreateRecipeDocument)).toMatchObject({
       name: 'Miso salmon',
       ingredients: [expect.objectContaining({ name: 'Salmon' })],
       instructions: [expect.objectContaining({ text: 'Roast' })],
       dietary: expect.objectContaining({ diets: [Diet.Vegetarian] }),
     });
-    // The new recipe shows at once, as the person's own.
-    const shown = cache.readFragment({
-      fragment: UseRecipeData_RecipeFragmentDoc,
-      fragmentName: 'useRecipeData_recipe',
-      id: `Recipe:${String(sent.id)}`,
-      optimistic: true,
-    });
-    expect(shown?.createdBy?.id).toBe('user-1');
   });
 
   it('leaves once the save lands, without asking about what it saved', async () => {
@@ -262,62 +226,47 @@ describe('a new recipe', () => {
     mockNav.goBack.mockImplementation(() => {
       guardAtLeave.push(guardOn());
     });
-    openForm({
-      answers: [
-        recordMock(CreateRecipeDocument, {
-          data: {
-            createRecipe: {
-              __typename: 'CreateRecipePayload',
-              recipe: { id: 'recipe-new' },
-            },
-          },
-        }),
-      ],
-    });
+    const server = creating(serving());
+    openForm(server);
     const user = userEvent.setup();
     await fillNew(user);
     expect(guardOn()).toBe(true);
 
     await user.press(formSave());
-    await log.landed(CreateRecipeDocument);
+    await server.answered(CreateRecipeDocument);
 
     expect(guardAtLeave).toEqual([false]);
   });
 
   it('takes no second save while one is out', async () => {
-    const create = recordMock(CreateRecipeDocument, { held: true });
-    openForm({ answers: [create] });
+    const server = serving().holds(CreateRecipeDocument);
+    openForm(server);
     const user = userEvent.setup();
     await fillNew(user);
 
     await user.press(formSave());
-    await log.requested(CreateRecipeDocument);
+    await server.requested(CreateRecipeDocument);
     await user.press(formSave());
 
-    expect(create.fired).toHaveLength(1);
+    expect(server.requestsFor(CreateRecipeDocument)).toHaveLength(1);
   });
 
   it('shows a refusal naming a field on that field, not in an alert', async () => {
-    openForm({
-      answers: [
-        recordMock(CreateRecipeDocument, {
-          data: {
-            createRecipe: {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              disposition: ErrorDisposition.Fail,
-              message: 'Name is too long',
-              field: 'input.name',
-            },
-          },
-        }),
-      ],
+    const server = serving().answers(CreateRecipeDocument, {
+      createRecipe: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        disposition: ErrorDisposition.Fail,
+        message: 'Name is too long',
+        issues: [{ path: 'input.name' }],
+      },
     });
+    openForm(server);
     const user = userEvent.setup();
     await fillNew(user);
 
     await user.press(formSave());
-    await log.landed(CreateRecipeDocument);
+    await server.answered(CreateRecipeDocument);
 
     // The refusal settles a few promise turns after its answer lands.
     await act(async () => undefined);
@@ -328,7 +277,7 @@ describe('a new recipe', () => {
   });
 
   it('closes from its header', async () => {
-    openForm();
+    openForm(serving());
 
     await userEvent
       .setup()
@@ -344,7 +293,7 @@ describe('a new recipe', () => {
 
 describe('its lists', () => {
   it('edit a line in place, remove it, and add the next from empty', async () => {
-    openForm();
+    openForm(serving());
     const user = userEvent.setup();
     await addIngredient(user, 'Salt');
     const name = () =>
@@ -377,7 +326,7 @@ describe('its lists', () => {
   });
 
   it('edit a step in place, remove it, and add the next from empty', async () => {
-    openForm();
+    openForm(serving());
     const user = userEvent.setup();
     await addStep(user, 'Roast');
     const instruction = () =>
@@ -410,30 +359,25 @@ describe('its lists', () => {
 
 describe('pasting ingredients', () => {
   it('reads pasted lines into the list, offering only the room it has', async () => {
-    openForm({
-      answers: [
-        recordMock(ParseIngredientLinesDocument, {
-          data: {
-            parseIngredientLines: {
-              lines: [
-                {
-                  originalText: '2 cups flour',
-                  name: 'flour',
-                  quantity: 2,
-                  unit: null,
-                  preparation: null,
-                  note: null,
-                  isOptional: false,
-                  section: null,
-                  item: null,
-                },
-              ],
-            },
+    const server = serving().answers(ParseIngredientLinesDocument, {
+      parseIngredientLines: {
+        lines: [
+          {
+            originalText: '2 cups flour',
+            name: 'flour',
+            quantity: 2,
+            unit: null,
+            preparation: null,
+            note: null,
+            isOptional: false,
+            section: null,
+            item: null,
           },
-        }),
-      ],
+        ],
+      },
     });
-    await log.landed(MyFeatureFlagsDocument);
+    openForm(server);
+    await server.answered(MyFeatureFlagsDocument);
     const user = userEvent.setup();
     await addIngredient(user, 'Salt');
 
@@ -450,14 +394,15 @@ describe('pasting ingredients', () => {
       '2 cups flour',
     );
     await user.press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
-    await log.landed(ParseIngredientLinesDocument);
+    await server.answered(ParseIngredientLinesDocument);
 
     expect(ingredients().getByText('flour')).toBeTruthy();
   });
 
   it('is not offered without the capability', async () => {
-    openForm({ paste: false });
-    await log.landed(MyFeatureFlagsDocument);
+    const server = serving({ paste: false });
+    openForm(server);
+    await server.answered(MyFeatureFlagsDocument);
 
     expect(
       screen.queryByTestId(recipesTestIDs.pasteIngredientsButton),
@@ -468,7 +413,7 @@ describe('pasting ingredients', () => {
 describe('a capture', () => {
   type Draft = NonNullable<
     NonNullable<
-      MockDataFor<typeof RecipeCaptureDocument>['recipeCapture']
+      AnswerOf<typeof RecipeCaptureDocument>['recipeCapture']
     >['draft']
   >;
   const line = (text: string) => ({
@@ -479,40 +424,36 @@ describe('a capture', () => {
     item: null,
     candidates: [],
   });
-  const captured = (id: string, draft: Draft) =>
-    recordMock(RecipeCaptureDocument, {
-      data: {
-        recipeCapture: {
-          id,
-          status: RecipeCaptureStatus.Incomplete,
-          recipe: null,
-          draft,
-        },
+  const captured = (server: EdgeServer, id: string, draft: Draft) =>
+    server.answers(RecipeCaptureDocument, {
+      recipeCapture: {
+        id,
+        status: RecipeCaptureStatus.Incomplete,
+        recipe: null,
+        draft,
       },
     });
 
   // A caption that lists ingredients and no method ends INCOMPLETE.
   it('opens filled with what an incomplete capture read, saving nothing', async () => {
-    const create = recordMock(CreateRecipeDocument, { held: true });
-    openForm({
-      params: { captureId: 'capture-1' },
-      answers: [
-        captured('capture-1', {
-          name: 'Miso salmon',
-          lines: ['2 tbsp white miso', '1 tbsp honey', 'salt, to taste'].map(
-            line,
-          ),
-          steps: [],
-        }),
-        create,
-      ],
-    });
-    await log.landed(RecipeCaptureDocument);
+    const server = captured(
+      serving().holds(CreateRecipeDocument),
+      'capture-1',
+      {
+        name: 'Miso salmon',
+        lines: ['2 tbsp white miso', '1 tbsp honey', 'salt, to taste'].map(
+          line,
+        ),
+        steps: [],
+      },
+    );
+    openForm(server, { captureId: 'capture-1' });
+    await server.answered(RecipeCaptureDocument);
 
     expect(screen.getByDisplayValue('Miso salmon')).toBeTruthy();
     expect(ingredients().getByText('1 tbsp honey')).toBeTruthy();
     expect(screen.getByText(t('recipes.stepRequired'))).toBeTruthy();
-    expect(create.fired).toEqual([]);
+    expect(server.requestsFor(CreateRecipeDocument)).toEqual([]);
   });
 
   it('saves a finished capture with the site and link it was read from, then clears it', async () => {
@@ -523,34 +464,21 @@ describe('a capture', () => {
       link: 'https://www.instagram.com/p/abc/',
       createdAt: new Date().toISOString(),
     });
-    const create = recordMock(CreateRecipeDocument, {
-      data: {
-        createRecipe: {
-          __typename: 'CreateRecipePayload',
-          recipe: { id: 'recipe-new' },
-        },
-      },
+    const server = captured(creating(serving()), 'capture-2', {
+      name: 'Miso salmon',
+      imageUrl: null,
+      author: 'Ana',
+      sourceName: 'instagram.com',
+      lines: [line('salmon')],
+      steps: [{ number: 1, text: 'Roast', section: null }],
     });
-    openForm({
-      params: { captureId: 'capture-2' },
-      answers: [
-        captured('capture-2', {
-          name: 'Miso salmon',
-          imageUrl: null,
-          author: 'Ana',
-          sourceName: 'instagram.com',
-          lines: [line('salmon')],
-          steps: [{ step: 1, text: 'Roast', section: null }],
-        }),
-        create,
-      ],
-    });
-    await log.landed(RecipeCaptureDocument);
+    openForm(server, { captureId: 'capture-2' });
+    await server.answered(RecipeCaptureDocument);
 
     await userEvent.setup().press(formSave());
-    await log.landed(CreateRecipeDocument);
+    await server.answered(CreateRecipeDocument);
 
-    expect(firstInput(create)).toMatchObject({
+    expect(firstInput(server, CreateRecipeDocument)).toMatchObject({
       attribution: {
         originalAuthor: 'Ana',
         source: 'instagram.com',
@@ -564,25 +492,21 @@ describe('a capture', () => {
   });
 
   it('offers to read a capture again rather than a blank form', async () => {
-    openForm({
-      params: { captureId: 'capture-3' },
-      answers: [
-        recordMock(RecipeCaptureDocument, {
-          error: new Error('Network request failed'),
-          maxUsageCount: 1,
-        }),
-        captured('capture-3', {
-          name: 'Miso salmon',
-          lines: [line('salmon')],
-          steps: [],
-        }),
-      ],
-    });
-    await log.landed(RecipeCaptureDocument);
+    const server = captured(
+      serving().fails(
+        RecipeCaptureDocument,
+        new Error('Network request failed'),
+        { times: 1 },
+      ),
+      'capture-3',
+      { name: 'Miso salmon', lines: [line('salmon')], steps: [] },
+    );
+    openForm(server, { captureId: 'capture-3' });
+    await server.answered(RecipeCaptureDocument);
 
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
     await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(RecipeCaptureDocument, 2);
+    await server.answered(RecipeCaptureDocument, 2);
 
     expect(screen.getByDisplayValue('Miso salmon')).toBeTruthy();
   });
@@ -590,23 +514,25 @@ describe('a capture', () => {
 
 describe('an edit', () => {
   it('opens filled from the recipe, and sends the form it read', async () => {
-    const update = recordMock(UpdateRecipeDocument, { held: true });
-    await openEdit({ answers: [update] });
+    const server = serving().holds(UpdateRecipeDocument);
+    await openEdit(server);
 
     expect(screen.getByText(t('recipes.editRecipe'))).toBeTruthy();
     expect(screen.getByDisplayValue('Feast')).toBeTruthy();
     await userEvent.setup().press(formSave());
-    await log.requested(UpdateRecipeDocument);
+    await server.requested(UpdateRecipeDocument);
 
-    expect(update.fired[0]).toEqual({
-      input: expect.objectContaining({
-        id: 'recipe-1',
-        version: 3,
-        name: 'Feast',
-        ingredients: [expect.objectContaining({ name: 'Salt', quantity: 1 })],
-      }),
-      ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-    });
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: 'recipe-1',
+          version: 3,
+          name: 'Feast',
+          ingredients: [expect.objectContaining({ name: 'Salt', quantity: 1 })],
+        }),
+        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+      },
+    ]);
   });
 
   it('asks before leaving once edited, and leaves without asking once saved', async () => {
@@ -614,153 +540,89 @@ describe('an edit', () => {
     mockNav.goBack.mockImplementation(() => {
       guardAtLeave.push(guardOn());
     });
-    await openEdit({
-      answers: [
-        recordMock(UpdateRecipeDocument, {
-          data: {
-            updateRecipe: {
-              __typename: 'UpdateRecipePayload',
-              recipe: { id: 'recipe-1' },
-            },
-          },
-        }),
-      ],
+    const server = serving().answers(UpdateRecipeDocument, {
+      updateRecipe: {
+        __typename: 'UpdateRecipePayload',
+        recipe: { id: 'recipe-1' },
+      },
     });
+    await openEdit(server);
     expect(guardOn()).toBe(false);
     const user = userEvent.setup();
 
     await user.type(screen.getByDisplayValue('Feast'), ' night');
     expect(guardOn()).toBe(true);
     await user.press(formSave());
-    await log.landed(UpdateRecipeDocument);
+    await server.answered(UpdateRecipeDocument);
 
     expect(guardAtLeave).toEqual([false]);
   });
 
   it('offers to read the recipe again in place of a blank form', async () => {
-    openForm({
-      params: { recipeId: 'recipe-1' },
-      answers: [
-        recordMock(GetRecipeDocument, {
-          error: new Error('Network request failed'),
-          maxUsageCount: 1,
-        }),
-        recordMock(GetRecipeDocument, { data: { recipe: FEAST } }),
-      ],
-    });
-    await log.landed(GetRecipeDocument);
+    const server = serving()
+      .fails(GetRecipeDocument, new Error('Network request failed'), {
+        times: 1,
+      })
+      .answers(GetRecipeDocument, feast());
+    openForm(server, { recipeId: 'recipe-1' });
+    await server.answered(GetRecipeDocument);
 
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
     await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetRecipeDocument, 2);
+    await server.answered(GetRecipeDocument, 2);
 
     expect(screen.getByDisplayValue('Feast')).toBeTruthy();
   });
 
-  it('keeps the form when a read fails over the recipe it holds', async () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: GetRecipeDocument,
-      variables: {
-        id: 'recipe-1',
-        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+  /** An edit whose save the server refuses for an edit made since. */
+  const refusedAsStale = () =>
+    serving().answers(UpdateRecipeDocument, {
+      updateRecipe: {
+        __typename: 'ConflictError',
+        code: ErrorCode.VersionConflict,
+        message: 'Stale',
       },
-      data: { recipe: FEAST },
     });
-    openForm({
-      params: { recipeId: 'recipe-1' },
-      cache,
-      answers: [
-        recordMock(GetRecipeDocument, {
-          error: new Error('Network request failed'),
-        }),
-      ],
-    });
-    await log.landed(GetRecipeDocument);
-
-    expect(screen.getByDisplayValue('Feast')).toBeTruthy();
-    expect(screen.queryByText(t('dataState.errorTitle'))).not.toBeOnTheScreen();
-  });
 
   it('reloads the form from an edit made elsewhere when the save is refused for it', async () => {
-    await openEdit({
-      rereads: [
-        recordMock(GetRecipeDocument, {
-          data: { recipe: { ...FEAST, name: 'Feast for six', version: 4 } },
-        }),
-      ],
-      answers: [
-        recordMock(UpdateRecipeDocument, {
-          data: {
-            updateRecipe: {
-              __typename: 'ConflictError',
-              code: ErrorCode.VersionConflict,
-              message: 'Stale',
-            },
-          },
-        }),
-      ],
-    });
+    const server = refusedAsStale();
+    await openEdit(server);
     await userEvent.setup().press(formSave());
-    await log.landed(UpdateRecipeDocument);
+    await server.answered(UpdateRecipeDocument);
+    server.answers(
+      GetRecipeDocument,
+      feast({ name: 'Feast for six', version: 4 }),
+    );
 
     await answerAlert(t('labels.refresh'));
-    await log.landed(GetRecipeDocument, 2);
+    await server.answered(GetRecipeDocument, 2);
 
     expect(screen.getByDisplayValue('Feast for six')).toBeTruthy();
   });
 
-  it('keeps what was typed and says so when that reload fails', async () => {
-    await openEdit({
-      rereads: [
-        recordMock(GetRecipeDocument, {
-          error: new Error('Network request failed'),
-        }),
-      ],
-      answers: [
-        recordMock(UpdateRecipeDocument, {
-          data: {
-            updateRecipe: {
-              __typename: 'ConflictError',
-              code: ErrorCode.VersionConflict,
-              message: 'Stale',
-            },
-          },
-        }),
-      ],
-    });
+  it('keeps the form, with what was typed, and says so when that reload fails', async () => {
+    const server = refusedAsStale();
+    await openEdit(server);
     await userEvent.setup().press(formSave());
-    await log.landed(UpdateRecipeDocument);
+    await server.answered(UpdateRecipeDocument);
+    server.fails(GetRecipeDocument, new Error('Network request failed'));
 
     await answerAlert(t('labels.refresh'));
-    await log.landed(GetRecipeDocument, 2);
+    await server.answered(GetRecipeDocument, 2);
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('recipes.loadFailed'),
       t('errors.codes.genericRetry'),
     );
     expect(screen.getByDisplayValue('Feast')).toBeTruthy();
+    expect(screen.queryByText(t('dataState.errorTitle'))).not.toBeOnTheScreen();
   });
 
   // `hasNextPage` on the one page the form reads: the form holds part of the
   // list, and no field of it can be fixed to make the save whole.
   it('sends nothing for a recipe over the ingredient limit, and says why', async () => {
-    const update = recordMock(UpdateRecipeDocument, { held: true });
-    await openEdit({
-      recipe: {
-        ...FEAST,
-        ingredientsConnection: {
-          ...FEAST.ingredientsConnection,
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: true,
-            endCursor: 'cursor-100',
-          },
-          totalCount: 150,
-        },
-      },
-      answers: [update],
-    });
+    const server = serving().holds(UpdateRecipeDocument);
+    await openEdit(server, feast({}, { more: true }));
 
     await userEvent.setup().press(formSave());
 
@@ -768,15 +630,15 @@ describe('an edit', () => {
       t('labels.error'),
       t('recipes.editIngredientsOverLimit', { count: MAX_RECIPE_INGREDIENTS }),
     );
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
   });
 
   // A pending edit made elsewhere can propose more than the form allows.
   it('reports a list over the ingredient limit on its section, not in an alert', async () => {
-    const update = recordMock(UpdateRecipeDocument, { held: true });
-    await openEdit({
-      recipe: {
-        ...FEAST,
+    const server = serving().holds(UpdateRecipeDocument);
+    await openEdit(
+      server,
+      feast({
         pendingRevision: {
           __typename: 'RecipeRevision',
           id: 'rev-1',
@@ -784,7 +646,7 @@ describe('an edit', () => {
             name: 'Feast',
             imageUrl: null,
             videoUrl: null,
-            instructions: [{ step: 1, text: 'Cook' }],
+            instructions: [{ number: 1, text: 'Cook' }],
             ingredients: Array.from(
               { length: MAX_RECIPE_INGREDIENTS + 1 },
               (_, sortOrder) => ({
@@ -795,9 +657,8 @@ describe('an edit', () => {
             ),
           },
         },
-      },
-      answers: [update],
-    });
+      }),
+    );
 
     await userEvent.setup().press(formSave());
 
@@ -807,6 +668,6 @@ describe('an edit', () => {
       ),
     ).toBeTruthy();
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
   });
 });

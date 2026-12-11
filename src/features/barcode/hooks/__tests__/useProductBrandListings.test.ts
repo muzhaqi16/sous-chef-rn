@@ -1,33 +1,26 @@
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { ProductBrandListingsDocument } from '../useProductBrandListings.generated';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import type { BrandListView } from '#features/profile/hooks/useBrandLists';
+import { ProductBrandListingsDocument } from '../useProductBrandListings.generated';
 import { useProductBrandListings } from '../useProductBrandListings';
 
-const match = (
-  list: { id: string; name: string; enabled: boolean },
-  entry: { id: string; reason: string | null; brand: string },
-  viaParent: boolean,
-) => ({
-  brandList: list,
-  entry: {
-    id: entry.id,
-    reason: entry.reason,
-    brand: { id: `b-${entry.brand}`, name: entry.brand },
-  },
-  brand: { id: 'b-jif', name: 'Jif' },
+const ITEM = 'jif-creamy';
+
+/** A match as the server reads it: the list and entry it reached, by key. */
+const match = (listId: string, entryId: string, viaParent: boolean) => ({
+  brandList: { id: listId },
+  entry: { id: entryId },
   viaParent,
 });
 
-const entry = (entryId: string, brandId: string, reason: string | null) => ({
-  entryId,
-  brandId,
-  name: brandId,
-  reason,
-});
+const entry = (
+  entryId: string,
+  brandId: string,
+  reason: string | null,
+  name = brandId,
+) => ({ entryId, brandId, name, reason });
 
 const list = (
   id: string,
@@ -36,49 +29,44 @@ const list = (
   brands: ReturnType<typeof entry>[],
 ): BrandListView => ({ id, name, enabled, brands });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** A server that matches the item to these lists' entries. */
+const matching = (...matches: ReturnType<typeof match>[]) =>
+  new EdgeServer().answers(ProductBrandListingsDocument, {
+    item: { id: ITEM, listMatches: matches },
+  });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The listings for a product scanned as `scannedBrandId`, over `lists`. */
+const listings = (
+  server: EdgeServer,
+  scannedBrandId: string,
+  lists: () => readonly BrandListView[] | null,
+) =>
+  renderHookOnDevice(
+    () => useProductBrandListings(ITEM, scannedBrandId, lists()),
+    { link: server.link },
+  );
 
-describe('useProductBrandListings', () => {
-  it("names each switched-on list, the parent it went through, and the user's note", async () => {
-    const mock = recordMock(ProductBrandListingsDocument, {
-      data: {
-        item: {
-          id: 'jif-creamy',
-          listMatches: [
-            match(
-              { id: 'l-boycott', name: 'Boycott', enabled: true },
-              { id: 'e-1', reason: 'parent company', brand: 'Smucker' },
-              true,
-            ),
-            match(
-              { id: 'l-avoid', name: 'Avoid', enabled: true },
-              { id: 'e-2', reason: null, brand: 'Jif' },
-              false,
-            ),
-            // Switched off on this device since the matches were read.
-            match(
-              { id: 'l-old', name: 'Old', enabled: false },
-              { id: 'e-3', reason: null, brand: 'Jif' },
-              false,
-            ),
-          ],
-        },
-      },
-    });
-    // The user's lists not read yet: the matches stand as the item carries them.
-    const { result } = renderHookWithApollo(
-      () => useProductBrandListings('jif-creamy', 'b-jif', null),
-      { operationMocks: [mock.mock] },
+describe('the lists a scanned brand is on', () => {
+  // Scanned as a Skippy record, so only the item's matches name these lists.
+  it("names each switched-on list from its row, the parent it went through, and the user's note", async () => {
+    const server = matching(
+      match('l-boycott', 'e-1', true),
+      match('l-avoid', 'e-2', false),
+      match('l-old', 'e-3', false),
     );
+    const { result } = listings(server, 'b-skippy', () => [
+      list('l-boycott', 'Boycott', true, [
+        entry('e-1', 'b-smucker', 'parent company', 'Smucker'),
+      ]),
+      list('l-avoid', 'Avoid', true, [entry('e-2', 'b-jif', null)]),
+      // Switched off on this device since the matches were read.
+      list('l-old', 'Old', false, [entry('e-3', 'b-jif', null)]),
+    ]);
+    await server.answered(ProductBrandListingsDocument);
 
-    await drainTimers();
-    expect(result.current.listings).toHaveLength(2);
+    expect(server.requestsFor(ProductBrandListingsDocument)).toEqual([
+      { itemId: ITEM },
+    ]);
     expect(result.current.listings).toEqual([
       {
         key: 'l-boycott:e-1',
@@ -90,18 +78,21 @@ describe('useProductBrandListings', () => {
     ]);
   });
 
-  it('shows a list holding the scanned brand before the matches are read again', () => {
-    const { result } = renderHookWithApollo(
-      () =>
-        useProductBrandListings('jif-creamy', 'b-jif', [
-          list('l-avoid', 'Avoid', true, [
-            entry('e-local', 'b-jif', 'too sweet'),
-          ]),
-          list('l-off', 'Off', false, [entry('e-off', 'b-jif', null)]),
-          list('l-other', 'Other', true, [entry('e-x', 'b-skippy', null)]),
-        ]),
-      { operationMocks: [] },
-    );
+  it("names no match until the user's lists are held", async () => {
+    const server = matching(match('l-avoid', 'e-2', false));
+    const { result } = listings(server, 'b-skippy', () => null);
+    await server.answered(ProductBrandListingsDocument);
+
+    expect(result.current.listings).toEqual([]);
+  });
+
+  it('shows a list holding the scanned brand before the matches are read', () => {
+    const server = new EdgeServer().holds(ProductBrandListingsDocument);
+    const { result } = listings(server, 'b-jif', () => [
+      list('l-avoid', 'Avoid', true, [entry('e-local', 'b-jif', 'too sweet')]),
+      list('l-off', 'Off', false, [entry('e-off', 'b-jif', null)]),
+      list('l-other', 'Other', true, [entry('e-x', 'b-skippy', null)]),
+    ]);
 
     expect(result.current.listings).toEqual([
       {
@@ -114,33 +105,15 @@ describe('useProductBrandListings', () => {
   });
 
   it("takes the list's own entry for the brand over a match through its parent", async () => {
-    const mock = recordMock(ProductBrandListingsDocument, {
-      data: {
-        item: {
-          id: 'jif-creamy',
-          listMatches: [
-            match(
-              { id: 'l-boycott', name: 'Boycott', enabled: true },
-              { id: 'e-1', reason: 'parent company', brand: 'Smucker' },
-              true,
-            ),
-          ],
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () =>
-        useProductBrandListings('jif-creamy', 'b-jif', [
-          list('l-boycott', 'Boycott', true, [
-            entry('e-1', 'b-Smucker', 'parent company'),
-            entry('e-2', 'b-jif', null),
-          ]),
-        ]),
-      { operationMocks: [mock.mock] },
-    );
+    const server = matching(match('l-boycott', 'e-1', true));
+    const { result } = listings(server, 'b-jif', () => [
+      list('l-boycott', 'Boycott', true, [
+        entry('e-1', 'b-smucker', 'parent company', 'Smucker'),
+        entry('e-2', 'b-jif', null),
+      ]),
+    ]);
+    await server.answered(ProductBrandListingsDocument);
 
-    await drainTimers();
-    expect(mock.fired).toHaveLength(1);
     expect(result.current.listings).toEqual([
       {
         key: 'l-boycott:e-2',
@@ -152,74 +125,22 @@ describe('useProductBrandListings', () => {
   });
 
   // The user sees the match, then changes the list from the scan result.
-  describe('once the user has changed their lists', () => {
-    const avoidMatch = () =>
-      recordMock(ProductBrandListingsDocument, {
-        data: {
-          item: {
-            id: 'jif-creamy',
-            listMatches: [
-              match(
-                { id: 'l-avoid', name: 'Avoid', enabled: true },
-                { id: 'e-2', reason: null, brand: 'Jif' },
-                false,
-              ),
-            ],
-          },
-        },
-      });
-    const AVOID_HOLDING_JIF = list('l-avoid', 'Avoid', true, [
-      entry('e-2', 'b-jif', null),
-    ]);
+  it.each<[string, BrandListView[]]>([
+    ['a list the user deleted', []],
+    [
+      'a brand the user took off the list',
+      [list('l-avoid', 'Avoid', true, [entry('e-9', 'b-nutella', null)])],
+    ],
+  ])('drops a match on %s', async (_change, changed) => {
+    const server = matching(match('l-avoid', 'e-2', false));
+    let lists = [list('l-avoid', 'Avoid', true, [entry('e-2', 'b-jif', null)])];
+    const { result, rerender } = listings(server, 'b-skippy', () => lists);
+    await server.answered(ProductBrandListingsDocument);
+    expect(result.current.listings).toHaveLength(1);
 
-    // Scanned as a Skippy record, so only the item's match can name Avoid.
-    const renderListings = (lists: BrandListView[] | null) => {
-      const mock = avoidMatch();
-      const hook = renderHookWithApollo(
-        (props: { lists: BrandListView[] | null }) =>
-          useProductBrandListings('jif-creamy', 'b-skippy', props.lists),
-        { operationMocks: [mock.mock], initialProps: { lists } },
-      );
-      return hook;
-    };
+    lists = changed;
+    rerender(undefined);
 
-    it('drops a match on a list the user deleted', async () => {
-      const { result, rerender } = renderListings(null);
-      await drainTimers();
-      expect(result.current.listings).toHaveLength(1);
-
-      rerender({ lists: [] });
-
-      expect(result.current.listings).toEqual([]);
-    });
-
-    it('drops a match whose brand the user took off the list', async () => {
-      const { result, rerender } = renderListings([AVOID_HOLDING_JIF]);
-      await drainTimers();
-      expect(result.current.listings).toHaveLength(1);
-
-      rerender({
-        lists: [
-          list('l-avoid', 'Avoid', true, [entry('e-9', 'b-nutella', null)]),
-        ],
-      });
-
-      expect(result.current.listings).toEqual([]);
-    });
-
-    it('keeps a match the list still holds', async () => {
-      const { result } = renderListings([AVOID_HOLDING_JIF]);
-
-      await drainTimers();
-      expect(result.current.listings).toHaveLength(1);
-      expect(result.current.listings).toEqual([
-        {
-          key: 'l-avoid:e-2',
-          listName: 'Avoid',
-          viaParent: null,
-          reason: null,
-        },
-      ]);
-    });
+    expect(result.current.listings).toEqual([]);
   });
 });

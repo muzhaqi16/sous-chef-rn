@@ -90,13 +90,13 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        'A schema enum value or typename is compared and keyed through its generated symbol.',
+        'A schema enum value or typename is compared and keyed through an operand typed with its values.',
       url: 'docs/rules/no-unchecked-domain-literal.md',
     },
     schema: [],
     messages: {
       enumLiteral:
-        "'{{value}}' is the generated {{members}}, compared against a plain string, so a renamed or removed value still compiles. Type the operand with the enum where it is declared and compare against the member.",
+        "'{{value}}' is the generated {{members}}, compared against a plain string, so a renamed or removed value still compiles. Type the operand with the enum, or the app's union of its values, where it is declared; tsc then checks the comparison.",
       typenameLiteral:
         "'{{value}}' is a schema typename compared against a plain-string `__typename`, so a renamed type still compiles. Read the value from a codegen type (its `__typename` is a literal), or narrow the result with `appliedPayload`.",
       enumKeyedTable:

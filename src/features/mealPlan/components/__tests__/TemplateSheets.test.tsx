@@ -1,174 +1,152 @@
-import React from 'react';
-import { act, render } from '@testing-library/react-native';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import React, { useState } from 'react';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aMealTemplate } from '#/test-utils/builders/mealPlan';
 import {
-  MembershipRole,
-  TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  CreateMealTemplateDocument,
+  DeleteMealTemplateDocument,
+} from '#features/mealPlan/graphql/mealTemplate.generated';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { alertService } from '#services/alertService';
 import { TemplateSheets } from '../TemplateSheets';
-
-interface PreviewProps {
-  visible: boolean;
-  template: MealTemplateDisplayFragment | null;
-  onEdit?: (templateId: string) => void;
-  onDelete?: (templateId: string) => void;
-  onDuplicate?: (templateId: string, newName: string) => Promise<void>;
-}
-
-const previewRenders: PreviewProps[] = [];
-const browserRenders: {
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
-}[] = [];
-
-jest.mock('../TemplatePreviewSheet', () => ({
-  TemplatePreviewSheet: (props: PreviewProps) => {
-    previewRenders.push(props);
-    return null;
-  },
-}));
-jest.mock('../TemplateBrowserSheet', () => ({
-  TemplateBrowserSheet: (props: (typeof browserRenders)[number]) => {
-    browserRenders.push(props);
-    return null;
-  },
-}));
-
-const mockDeleteTemplate = jest.fn(async () => true);
-const mockDuplicateTemplate = jest.fn(async () => ({ mealTemplateId: 'x' }));
-jest.mock('#features/mealPlan/hooks/useMealTemplateActions', () => ({
-  useMealTemplateActions: () => ({
-    createPlanFromTemplate: jest.fn(),
-    deleteTemplate: mockDeleteTemplate,
-    duplicateTemplate: mockDuplicateTemplate,
-    creatingFromTemplate: false,
-    duplicating: false,
-  }),
-}));
 
 const mockToBuilder = jest.fn();
 jest.mock('#hooks/navigation/useAppNavigation', () => ({
   useAppNavigation: () => ({ toMealTemplateBuilder: mockToBuilder }),
 }));
 
-jest.mock('#store/useAppStore', () => ({
-  useUser: () => ({ id: 'user-1' }),
-}));
+/** A screen offering templates: its browser open until one is picked. */
+function Templates() {
+  const [browsing, setBrowsing] = useState(true);
+  return (
+    <TemplateSheets
+      browserVisible={browsing}
+      onCloseBrowser={() => setBrowsing(false)}
+    />
+  );
+}
 
-const template = (
-  overrides: Partial<MealTemplateDisplayFragment> = {},
-): MealTemplateDisplayFragment => ({
-  __typename: 'MealTemplate',
-  id: 'tmpl-1',
-  name: 'Weekly Healthy',
-  description: null,
-  category: TemplateCategory.Weekly,
-  durationDays: 7,
-  defaultServings: 2,
-  tags: [],
-  usageCount: 0,
-  lastUsedAt: null,
-  homeId: null,
-  home: null,
-  user: { __typename: 'User', id: 'user-1' },
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
+/** `home-1`, where the person is only a guest. */
+const guestOfHome = aHome({
+  id: 'home-1',
+  name: 'Family',
+  role: MembershipRole.Guest,
 });
 
-const lastPreview = () => {
-  const props = previewRenders[previewRenders.length - 1];
-  if (!props) throw new Error('the preview sheet never rendered');
-  return props;
+const weeklyHealthy = aMealTemplate({ id: 'tmpl-1', name: 'Weekly Healthy' });
+
+/** Picks `Weekly Healthy` in the browser, opening its preview. */
+const pick = async (
+  seed: Seed[] = [weeklyHealthy],
+  server = new EdgeServer(),
+) => {
+  const user = userEvent.setup();
+  renderOnDevice(<Templates />, {
+    seed: [anAccount({ id: 'user-1' }), ...seed],
+    link: server.link,
+  });
+  await user.press(screen.getByText('Weekly Healthy'));
+  return user;
 };
 
-const openPreview = (selected: MealTemplateDisplayFragment) => {
-  const browser = browserRenders[browserRenders.length - 1];
-  if (!browser) throw new Error('the browser sheet never rendered');
-  act(() => browser.onSelectTemplate(selected));
-};
+const shown = (testID: string) => screen.queryByTestId(testID) !== null;
 
 describe('TemplateSheets', () => {
   beforeEach(() => {
-    previewRenders.length = 0;
-    browserRenders.length = 0;
     jest.clearAllMocks();
   });
 
-  it('offers edit, duplicate and delete on a template the user owns', () => {
-    const onCloseBrowser = jest.fn();
-    render(<TemplateSheets browserVisible onCloseBrowser={onCloseBrowser} />);
-    openPreview(template());
+  it('opens a picked template in place of the browser, offering its owner every action', async () => {
+    await pick();
 
-    expect(onCloseBrowser).toHaveBeenCalled();
-    const preview = lastPreview();
-    expect(preview.visible).toBe(true);
-    expect(preview.onEdit).toBeDefined();
-    expect(preview.onDuplicate).toBeDefined();
-    expect(preview.onDelete).toBeDefined();
+    expect(screen.queryByText('Browse Templates')).toBeNull();
+    expect(shown(mealPlanTestIDs.templatePreviewEditButton)).toBe(true);
+    expect(shown(mealPlanTestIDs.templatePreviewDuplicateButton)).toBe(true);
+    expect(shown(mealPlanTestIDs.templatePreviewDeleteButton)).toBe(true);
   });
 
-  it('offers only duplicate on a home template the user may only view', () => {
-    render(<TemplateSheets browserVisible onCloseBrowser={jest.fn()} />);
-    openPreview(
-      template({
+  it('offers only duplicate on a home template the user may only view', async () => {
+    await pick([
+      guestOfHome,
+      aMealTemplate({
+        id: 'tmpl-1',
+        name: 'Weekly Healthy',
         homeId: 'home-1',
-        user: { __typename: 'User', id: 'someone-else' },
-        home: {
-          __typename: 'Home',
-          version: 1,
-          id: 'home-1',
-          name: 'Family',
-          myMembership: {
-            __typename: 'Membership',
-            version: 1,
-            id: 'mem-1',
-            role: MembershipRole.Guest,
-          },
-        },
+        ownerId: 'someone-else',
       }),
-    );
+    ]);
 
-    const preview = lastPreview();
-    expect(preview.onEdit).toBeUndefined();
-    expect(preview.onDelete).toBeUndefined();
-    expect(preview.onDuplicate).toBeDefined();
+    expect(shown(mealPlanTestIDs.templatePreviewEditButton)).toBe(false);
+    expect(shown(mealPlanTestIDs.templatePreviewDeleteButton)).toBe(false);
+    expect(shown(mealPlanTestIDs.templatePreviewDuplicateButton)).toBe(true);
   });
 
-  it('closes the preview and opens the builder on edit', () => {
-    render(
-      <TemplateSheets browserVisible={false} onCloseBrowser={jest.fn()} />,
-    );
-    openPreview(template());
+  it('closes the preview and opens the builder on edit', async () => {
+    const user = await pick();
 
-    act(() => lastPreview().onEdit?.('tmpl-1'));
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templatePreviewEditButton),
+    );
 
     expect(mockToBuilder).toHaveBeenCalledWith({ templateId: 'tmpl-1' });
-    expect(lastPreview().visible).toBe(false);
+    expect(shown(mealPlanTestIDs.templatePreviewEditButton)).toBe(false);
   });
 
-  it('closes the preview before deleting the template it reads', () => {
-    render(
-      <TemplateSheets browserVisible={false} onCloseBrowser={jest.fn()} />,
+  it('deletes only once asked, closing the preview and sending the delete', async () => {
+    const server = new EdgeServer();
+    const user = await pick([weeklyHealthy], server);
+
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templatePreviewDeleteButton),
     );
-    openPreview(template());
+    const [title, message, buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect(title).toBe('Delete Template');
+    expect(message).toContain('Weekly Healthy');
 
-    act(() => lastPreview().onDelete?.('tmpl-1'));
+    act(() => buttons?.find(b => b.style === 'cancel')?.onPress?.());
+    expect(server.requestsFor(DeleteMealTemplateDocument)).toEqual([]);
+    expect(shown(mealPlanTestIDs.templatePreviewDeleteButton)).toBe(true);
 
-    expect(mockDeleteTemplate).toHaveBeenCalledWith('tmpl-1');
-    expect(lastPreview().visible).toBe(false);
+    act(() => buttons?.find(b => b.style === 'destructive')?.onPress?.());
+    await server.receives(DeleteMealTemplateDocument);
+
+    expect(server.requestsFor(DeleteMealTemplateDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'tmpl-1' }) },
+    ]);
+    expect(shown(mealPlanTestIDs.templatePreviewDeleteButton)).toBe(false);
   });
 
-  it('closes the preview once a duplicate settles', async () => {
-    render(
-      <TemplateSheets browserVisible={false} onCloseBrowser={jest.fn()} />,
-    );
-    openPreview(template());
-
-    await act(async () => {
-      await lastPreview().onDuplicate?.('tmpl-1', 'Spring Week');
+  it('copies under the name given, and closes the preview once the copy settles', async () => {
+    const server = new EdgeServer().answers(CreateMealTemplateDocument, {
+      createMealTemplate: { __typename: 'CreateMealTemplatePayload' },
     });
+    const user = await pick([weeklyHealthy], server);
 
-    expect(mockDuplicateTemplate).toHaveBeenCalledWith('tmpl-1', 'Spring Week');
-    expect(lastPreview().visible).toBe(false);
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templatePreviewDuplicateButton),
+    );
+    const name = screen.getByTestId(mealPlanTestIDs.templateDuplicateNameInput);
+    expect(name.props.value).toBe('Weekly Healthy (Copy)');
+    await user.clear(name);
+    await user.type(name, '  Spring Week ');
+    await user.press(
+      screen.getByTestId(mealPlanTestIDs.templateDuplicateConfirmButton),
+    );
+    await server.answered(CreateMealTemplateDocument);
+    await act(async () => undefined);
+
+    expect(server.requestsFor(CreateMealTemplateDocument)).toEqual([
+      { input: expect.objectContaining({ name: 'Spring Week' }) },
+    ]);
+    expect(shown(mealPlanTestIDs.templateDuplicateNameInput)).toBe(false);
+    expect(shown(mealPlanTestIDs.templatePreviewDuplicateButton)).toBe(false);
   });
 });

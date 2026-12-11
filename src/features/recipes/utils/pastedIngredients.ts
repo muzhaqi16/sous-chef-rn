@@ -1,12 +1,9 @@
-import type { ParseIngredientLinesQuery } from '#features/recipes/hooks/useIngredientPaste.generated';
+import type { ReadIngredientLine } from '#features/recipes/domain/capture';
 import type { IngredientFormState } from '#features/recipes/types';
 import { unitLabel } from '#utils/formatQuantity';
 
 /** The longest line `parseIngredientLines` reads. */
 export const MAX_PASTED_LINE_LENGTH = 500;
-
-type ParsedLine =
-  ParseIngredientLinesQuery['parseIngredientLines']['lines'][number];
 
 export type PastedIngredient = Omit<IngredientFormState, 'id' | 'sortOrder'>;
 
@@ -36,7 +33,7 @@ export function capPastedText(text: string, room: number): string {
 }
 
 /** A parsed line as a form row, keeping the line as written. */
-export function toPastedIngredient(line: ParsedLine): PastedIngredient {
+export function toPastedIngredient(line: ReadIngredientLine): PastedIngredient {
   return {
     name: line.name,
     quantity: line.quantity,

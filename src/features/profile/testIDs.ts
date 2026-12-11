@@ -7,7 +7,6 @@ export const profileTestIDs = {
   profileScrollView: 'profile-scroll-view',
   moreButton: 'profile-more-button',
   verifyEmailBanner: 'verify-email-banner',
-  logoutButton: 'profile-logout-button',
   logoutRow: 'profile-logout-row',
 
   settingsScreen: 'settings-screen',
@@ -32,6 +31,8 @@ export const profileTestIDs = {
   /** One food the avoid sheet's search found. */
   avoidCandidate: (itemId: string) => `dietary-avoid-candidate-${itemId}`,
   settingsShareUsageDataSwitch: 'settings-share-usage-data-switch',
+  /** The photo the crop screen loads before it can be cropped. */
+  cropSourceImage: 'profile-crop-source-image',
 
   /** A reason in the report sheet, by its `ReportType` value. */
   reportReason: (type: string) => `report-reason-${type}`,

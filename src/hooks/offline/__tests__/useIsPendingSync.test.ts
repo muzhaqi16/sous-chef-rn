@@ -7,45 +7,55 @@
  * returning the pending Set itself would re-render every visible row whenever
  * any queue entry changed.
  */
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { useBrandLists } from '#features/profile/hooks/useBrandLists';
+import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 
-jest.mock('#apollo/offlineQueue/queueStore', () => ({
-  queueStore: {
-    subscribe: jest.fn(() => () => {}),
-    getPendingClientIds: jest.fn(() => new Set<string>()),
-  },
-}));
+const LIST = 'list-1';
 
-const mockedStore = queueStore as unknown as {
-  subscribe: jest.Mock;
-  getPendingClientIds: jest.Mock;
-};
+/**
+ * Watches `id` while the person switches their brand list off and the
+ * transport loses the change, so the app's queue keeps it.
+ */
+async function watchWhileAChangeWaits(id: string | undefined) {
+  const server = new EdgeServer().fails(
+    UpdateBrandListDocument,
+    new NetworkRequestError('Network request failed'),
+  );
+  // Its own root, so only the queue's change can re-render it.
+  const watched = renderHook(() => useIsPendingSync(id));
+  const { result } = renderHookOnDevice(() => useBrandLists(), {
+    seed: [
+      anAccount({ id: 'user-1', brandLists: [{ id: LIST, name: 'Avoid' }] }),
+    ],
+    link: server.link,
+    realLinks: true,
+  });
+  expect(watched.result.current).toBe(false);
+
+  await act(async () => {
+    await result.current.setEnabled(LIST, false);
+  });
+  return watched.result.current;
+}
 
 describe('useIsPendingSync', () => {
-  beforeEach(() => jest.clearAllMocks());
-
-  it('is true for an id still waiting in the queue', () => {
-    mockedStore.getPendingClientIds.mockReturnValue(new Set(['item-1']));
-    const { result } = renderHook(() => useIsPendingSync('item-1'));
-    expect(result.current).toBe(true);
+  it('turns true for a row whose change waits in the queue', async () => {
+    expect(await watchWhileAChangeWaits(LIST)).toBe(true);
   });
 
-  it('is false for an id the queue does not hold', () => {
-    mockedStore.getPendingClientIds.mockReturnValue(new Set(['other']));
-    const { result } = renderHook(() => useIsPendingSync('item-1'));
-    expect(result.current).toBe(false);
+  it('stays false for a row the queue does not hold', async () => {
+    expect(await watchWhileAChangeWaits('list-2')).toBe(false);
   });
 
-  it('is false, and does not read the queue, without an id', () => {
-    const { result } = renderHook(() => useIsPendingSync(undefined));
-    expect(result.current).toBe(false);
-    expect(mockedStore.getPendingClientIds).not.toHaveBeenCalled();
-  });
-
-  it('subscribes to queue changes', () => {
-    renderHook(() => useIsPendingSync('item-1'));
-    expect(mockedStore.subscribe).toHaveBeenCalled();
+  it('stays false without an id', async () => {
+    expect(await watchWhileAChangeWaits(undefined)).toBe(false);
   });
 });

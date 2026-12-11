@@ -46,10 +46,11 @@ export function useRecipeDetail() {
     },
     [],
   );
-  const isCatalogRecipe = !!data.backendRecipe?.isExternal;
+  const isCatalogRecipe = !!data.backendRecipe?.isCatalog;
   const refetchRecipe = data.refetch;
   const favorites = useRecipeFavoriteState({
-    backendRecipe: data.backendRecipe,
+    recipe: data.backendRecipe,
+    savedDetails: data.savedDetails,
     onSaved: () => {
       if (!isCatalogRecipe) return;
       recheckTimers.current.push(
@@ -81,7 +82,8 @@ export function useRecipeDetail() {
 
   const shoppingList = useRecipeShoppingList({
     recipeId,
-    backendRecipe: data.backendRecipe,
+    lines: data.lines,
+    linesUnread: data.linesUnread,
   });
 
   const savedMetadata = useRecipeSavedMetadata({ recipeId });
@@ -117,12 +119,12 @@ export function useRecipeDetail() {
     handleUpdateTags: savedMetadata.handleUpdateTags,
     handleUpdateNotes: savedMetadata.handleUpdateNotes,
     handleUpdateRating: savedMetadata.handleUpdateRating,
-    savedFolder: data.backendRecipe?.savedDetails?.folder ?? null,
-    savedTags: data.backendRecipe?.savedDetails?.tags ?? [],
-    savedNotes: data.backendRecipe?.savedDetails?.notes ?? null,
-    savedRating: data.backendRecipe?.savedDetails?.personalRating ?? null,
-    cookedCount: data.backendRecipe?.savedDetails?.cookedCount ?? 0,
-    lastCookedAt: data.backendRecipe?.savedDetails?.lastCookedAt ?? null,
+    savedFolder: data.savedDetails?.folder ?? null,
+    savedTags: data.savedDetails?.tags ?? [],
+    savedNotes: data.savedDetails?.notes ?? null,
+    savedRating: data.savedDetails?.personalRating ?? null,
+    cookedCount: data.savedDetails?.cookedCount ?? 0,
+    lastCookedAt: data.savedDetails?.lastCookedAt ?? null,
 
     // Unfavorite
     handleUnfavoriteRecipe: savedMetadata.handleUnfavoriteRecipe,

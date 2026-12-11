@@ -13,13 +13,13 @@ import {
   type StorageLocationInitialData,
 } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
-import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
-import { useSelectedPantryId } from '#store/useAppStore';
+import type { StorageLocation } from '#entities/storageLocation/domain/storageLocation';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 const VIEW_MODES: ('flat' | 'tree')[] = ['flat', 'tree'];
 
@@ -27,13 +27,12 @@ type RouteParams = {
   homeId: string;
 };
 
-/** Flat storage-location node from `GetStorageLocations` — the richest shape. */
-type FlatStorageLocationNode =
-  GetStorageLocationsQuery['storageLocations']['edges'][number]['node'];
+/** Flat storage-location node, as the replica holds it — the richest shape. */
+type FlatStorageLocationNode = StorageLocation;
 
 /**
  * What the render/edit/delete handlers take: flat rows and the derived tree
- * share one `GetStorageLocations` node, so `childLocations` is optional, and
+ * share one location shape, so `childLocations` is optional, and
  * inherited field types keep enums intact into `StorageLocationInitialData`.
  */
 type StorageNode = Partial<FlatStorageLocationNode> &
@@ -41,14 +40,13 @@ type StorageNode = Partial<FlatStorageLocationNode> &
     childLocations?: StorageNode[] | null;
   };
 
-export const StorageLocationsScreen: React.FC<
+const StorageLocationsScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
   useScreenTransition('StorageLocationsScreen');
   const { homeId } = route.params;
   const { goBack } = useAppNavigation();
-  const selectedPantryId = useSelectedPantryId();
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingLocation, setEditingLocation] =
     useState<StorageLocationInitialData | null>(null);
@@ -66,7 +64,7 @@ export const StorageLocationsScreen: React.FC<
     createLocation,
     state: locationsState,
     refetch,
-  } = useStorageLocationManagement(homeId, selectedPantryId ?? undefined);
+  } = useStorageLocationManagement(homeId);
 
   // Open sheet for editing — map nested parentLocation to flat parentLocationId.
   const handleOpenEdit = (location: StorageNode) => {
@@ -137,7 +135,7 @@ export const StorageLocationsScreen: React.FC<
     const childCount = locations.filter(
       loc => loc.parentLocation?.id === location.id,
     ).length;
-    const itemCount = location.currentItemCount ?? 0;
+    const itemCount = location.itemCount ?? 0;
 
     if (itemCount > 0 || childCount > 0) {
       const parts: string[] = [];
@@ -293,3 +291,16 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.layout.stackGap,
   }),
 }));
+
+export const StorageLocationsScreen: typeof StorageLocationsScreenContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        header={{ title: t('labels.storageLocations'), back: goBack }}
+      >
+        <StorageLocationsScreenContent {...props} />
+      </HeldDataGate>
+    );
+  };

@@ -1,146 +1,127 @@
 'use no memo';
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
-import { MealType } from '#graphql/generated/schemaTypes';
+import { screen, userEvent } from '@testing-library/react-native';
+import { addDays } from 'date-fns';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
+import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { t } from '#i18n';
-import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
+import { toDateKey } from '#domain/dateKey';
+import { isRecord } from '#utils/isRecord';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 
-const mockAddRecipe = jest.fn(() => Promise.resolve(true));
-const mockPlanState = () => ({
-  addRecipeToMealPlan: mockAddRecipe,
-  adding: false,
-  hasPlan: true,
-  mealPlans: [
-    {
-      id: 'plan-1',
-      name: 'Week Plan',
-      startDate: '2024-01-01',
-      endDate: '2024-01-07',
-    },
-  ],
-  activePlanId: 'plan-1',
+const TODAY = new Date();
+
+/** `plan-1`, the week from today: the sheet opens on today. */
+const thisWeek = aMealPlan({
+  id: 'plan-1',
+  name: 'Week Plan',
+  startDate: toDateKey(TODAY),
+  endDate: toDateKey(addDays(TODAY, 6)),
 });
 
-jest.mock('#features/mealPlan/hooks/useAddRecipeToMealPlan', () => ({
-  useAddRecipeToMealPlan: jest.fn(() => mockPlanState()),
-}));
+/** The server queueing the meal, as the offline queue answers. */
+const queueing = () =>
+  new EdgeServer().answers(CreateMealPlanItemDocument, {
+    createMealPlanItem: null,
+  });
 
-jest.mock('#features/mealPlan/hooks/useMealPlans', () => ({
-  useMealPlans: jest.fn(),
-}));
+const onClose = jest.fn();
 
-const mockSelectedDate = new Date('2024-01-03');
-jest.mock('#features/mealPlan/hooks/useMealPlanCalendar', () => ({
-  useMealPlanCalendar: jest.fn(() => ({
-    weekDays: [],
-    selectedDate: mockSelectedDate,
-    selectDate: jest.fn(),
-    goToPrevWeek: jest.fn(),
-    goToNextWeek: jest.fn(),
-    canGoPrevWeek: true,
-    canGoNextWeek: true,
-  })),
-}));
+const sheetFor = (initialMealType?: MealType) => (
+  <AddToMealPlanSheet
+    visible
+    onClose={onClose}
+    recipeId="recipe-1"
+    initialMealType={initialMealType}
+  />
+);
 
-jest.mock('#features/mealPlan/components/WeekStrip', () => ({
-  WeekStrip: () => {
-    const { Text } = require('react-native');
-    return require('react').createElement(Text, null, 'WeekStrip');
-  },
-}));
+const openSheet = (
+  server: EdgeServer,
+  plans: Seed,
+  initialMealType?: MealType,
+) =>
+  renderOnDevice(sheetFor(initialMealType), {
+    seed: [anAccount({ id: 'user-1' }), plans],
+    link: server.link,
+  });
 
 const addButton = () => screen.getByRole('button', { name: t('labels.add') });
 
+/** The inputs of every meal the server was sent, oldest first. */
+const mealsSent = (server: EdgeServer): Record<string, unknown>[] =>
+  server
+    .requestsFor(CreateMealPlanItemDocument)
+    .map(({ input }) => (isRecord(input) ? input : {}));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
 describe('AddToMealPlanSheet', () => {
-  const defaultProps = {
-    visible: true,
-    onClose: jest.fn(),
-    recipeId: 'recipe-1',
-  };
+  it('asks for the day and the meal on the plan it adds to', () => {
+    openSheet(new EdgeServer(), thisWeek);
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('renders the title', () => {
-    render(<AddToMealPlanSheet {...defaultProps} />);
     expect(screen.getByText('Add to Meal Plan')).toBeTruthy();
-  });
-
-  it('renders all meal type options', () => {
-    render(<AddToMealPlanSheet {...defaultProps} />);
-    expect(screen.getByText('Breakfast')).toBeTruthy();
-    expect(screen.getByText('Lunch')).toBeTruthy();
-    expect(screen.getByText('Dinner')).toBeTruthy();
-    expect(screen.getByText('Snack')).toBeTruthy();
-  });
-
-  it('renders Meal Type section label', () => {
-    render(<AddToMealPlanSheet {...defaultProps} />);
-    expect(screen.getByText('Meal Type')).toBeTruthy();
-  });
-
-  it('renders Date section label when plan exists', () => {
-    render(<AddToMealPlanSheet {...defaultProps} />);
     expect(screen.getByText('Date')).toBeTruthy();
+    expect(screen.getByText('Meal Type')).toBeTruthy();
+    for (const meal of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
+      expect(screen.getByText(meal)).toBeTruthy();
+    }
   });
 
-  it('adds the recipe on the meal picked, then closes', async () => {
-    const user = userEvent.setup();
-    render(<AddToMealPlanSheet {...defaultProps} />);
+  it('adds the recipe on the meal picked, on the day shown, then closes', async () => {
+    const server = queueing();
+    openSheet(server, thisWeek);
 
+    const user = userEvent.setup();
     await user.press(screen.getByText('Lunch'));
     await user.press(addButton());
+    await server.answered(CreateMealPlanItemDocument);
 
-    expect(mockAddRecipe).toHaveBeenCalledWith({
-      recipeId: 'recipe-1',
-      mealType: MealType.Lunch,
-      date: mockSelectedDate,
-    });
-    expect(defaultProps.onClose).toHaveBeenCalled();
+    expect(mealsSent(server)).toEqual([
+      {
+        id: expect.any(String),
+        mealPlanId: 'plan-1',
+        meal: { recipeId: 'recipe-1' },
+        mealType: 'LUNCH',
+        date: toDateKey(TODAY),
+      },
+    ]);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('opens fresh: the meal picked goes with the closing', async () => {
+    const server = queueing();
+    const view = openSheet(server, thisWeek, 'SNACK');
     const user = userEvent.setup();
-    const view = render(
-      <AddToMealPlanSheet {...defaultProps} initialMealType={MealType.Snack} />,
-    );
     await user.press(screen.getByText('Lunch'));
 
     view.rerender(
       <AddToMealPlanSheet
-        {...defaultProps}
         visible={false}
-        initialMealType={MealType.Snack}
+        onClose={onClose}
+        recipeId="recipe-1"
+        initialMealType="SNACK"
       />,
     );
-    view.rerender(
-      <AddToMealPlanSheet {...defaultProps} initialMealType={MealType.Snack} />,
-    );
+    view.rerender(sheetFor('SNACK'));
     await user.press(addButton());
+    await server.answered(CreateMealPlanItemDocument);
 
-    expect(mockAddRecipe).toHaveBeenCalledWith(
-      expect.objectContaining({ mealType: MealType.Snack }),
-    );
+    expect(mealsSent(server).map(meal => meal.mealType)).toEqual(['SNACK']);
   });
 
-  // So an opening finds the plans held rather than saying there are none.
-  it('reads the plans while closed', () => {
-    render(<AddToMealPlanSheet {...defaultProps} visible={false} />);
-    expect(useMealPlans).toHaveBeenCalledWith({ fetchPolicy: 'cache-first' });
-  });
+  it('says there is no plan to add to, and adds nothing', () => {
+    openSheet(new EdgeServer(), noMealPlans);
 
-  it('shows warning when no active plan', () => {
-    const useAddRecipeToMealPlan =
-      require('#features/mealPlan/hooks/useAddRecipeToMealPlan').useAddRecipeToMealPlan;
-    useAddRecipeToMealPlan.mockReturnValue({
-      ...mockPlanState(),
-      hasPlan: false,
-      mealPlans: [],
-      activePlanId: null,
-    });
-    render(<AddToMealPlanSheet {...defaultProps} />);
     expect(
       screen.getByText('No active meal plan. Create one first.'),
     ).toBeTruthy();

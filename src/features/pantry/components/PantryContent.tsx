@@ -21,15 +21,12 @@ import {
   type PantryItemActions,
 } from './PantryActionsContext';
 import { usePantrySorting } from './hooks/usePantrySorting';
-import { PaginationFooter } from '#components/atoms/PaginationFooter';
-import { PantryItemSkeleton } from '#features/pantry/components/skeletons/PantryItemSkeleton';
 import { usePantryImagePreload } from '#features/pantry/components/usePantryImagePreload';
 import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdropProvider';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { RowReflowContext, useRowReflow } from '#hooks/animations/useRowReflow';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 
 import {
   DRAW_DISTANCE,
@@ -41,7 +38,6 @@ import {
   pantryListKeyExtractor,
   type PantryListNode,
 } from './pantryDisplay/renderItem';
-import { PartialDataNote } from '#components/molecules/PartialDataNote';
 import { PantryEmptyState } from './PantryEmptyState';
 import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
 import { StockCheckEntry } from './StockCheckEntry';
@@ -51,10 +47,6 @@ import type {
   PantryContentProps,
   PantryContentRef,
 } from './pantryDisplay/types';
-
-// Survives unmount/remount (stack navigation) so a return visit skips the
-// skeletons; resets on app restart.
-let hasEverShownContent = false;
 
 export const PantryContent = React.forwardRef<
   PantryContentRef,
@@ -73,24 +65,17 @@ export const PantryContent = React.forwardRef<
       initialSortOption = PREFERENCE_DEFAULTS.pantrySortOption,
       initialSortDirection = PREFERENCE_DEFAULTS.pantrySortDirection,
       onSortChange,
-      useServerSort = false,
       onItemPress,
       onItemEdit,
       onItemDelete,
       onItemConsume,
       onItemWaste,
       onItemRestock,
-      totalCount,
       onAddItem,
-      hasMore = false,
-      mayHoldMore = false,
-      isLoadingMore = false,
       onRefresh,
-      onEndReached,
       refreshing = false,
       loading = false,
       itemsFailure,
-      searching = false,
       noHomeSelected,
       noHomes,
       noPantries,
@@ -117,32 +102,6 @@ export const PantryContent = React.forwardRef<
         });
       },
     }));
-
-    const hasShownContent =
-      hasEverShownContent || (!loading && items.length > 0);
-
-    useEffect(() => {
-      if (hasShownContent) {
-        hasEverShownContent = true;
-      }
-    }, [hasShownContent]);
-
-    // Stats-backed: `pantry.stats` survives when `itemsConnection` reads empty
-    // (dangling edge refs, offline cold start), where its `totalCount` is 0 —
-    // so the connection's own count can't be the wait signal.
-    const expectedCount = locationCounts[locationFilter] ?? totalCount ?? 0;
-
-    // Expected but not arrived. Only while `loading`: a settled list is
-    // authoritative, so stale stats cannot hold an emptied tab off its empty
-    // state. Search and no-home/no-pantry show their own.
-    const awaitingItems =
-      loading &&
-      items.length === 0 &&
-      expectedCount > 0 &&
-      !searchQuery &&
-      !noHomeSelected &&
-      !noHomes &&
-      !noPantries;
 
     const {
       sortOption,
@@ -174,7 +133,7 @@ export const PantryContent = React.forwardRef<
     // Whole to FlashList, never via `useDeferredValue`: an interruptible render
     // throws "not enough layouts" (docs/flashlist-layout-index-race.md).
     // DRAW_DISTANCE bounds the mounted set.
-    const sortedItems = useServerSort ? items : sortItems(items);
+    const sortedItems = sortItems(items);
 
     // A new tab or sort shows other rows or another order, so a kept offset
     // would land on an arbitrary slice: the list starts again at its top.
@@ -187,11 +146,13 @@ export const PantryContent = React.forwardRef<
 
     // Gated on the UN-SMOOTHED loading signal: items reach FlashList the moment
     // they exist, and the anti-flash minimum lives on the overlay instead, so a
-    // fast load is never delayed by presentation smoothing.
-    const initialSkeletons = awaitingItems || (!hasShownContent && loading);
+    // fast load is never delayed by presentation smoothing. On every mount a
+    // pantry still coming is covered, never empty; a search and no home or
+    // pantry show their own.
+    const initialSkeletons =
+      loading && !searchQuery && !noHomeSelected && !noHomes && !noPantries;
     // Until a server search answers, an empty list is not "no results".
-    const searchSkeletons = searching && items.length === 0;
-    const showSkeletons = initialSkeletons || searchSkeletons;
+    const showSkeletons = initialSkeletons;
 
     // Skeletons and rows never show together. A tab switch needs no cover of
     // its own: a tab read before arrives with its rows, one never read with
@@ -218,17 +179,6 @@ export const PantryContent = React.forwardRef<
       hasRealContent: !initialSkeletons,
       rowCount: listData.length,
     });
-    // FlashList re-renders EVERY mounted cell when this prop's identity changes,
-    // so it must never change: the live handler (which flips to `undefined` as
-    // `hasMore` changes) is read from a ref at call time, never during render.
-    const onEndReachedRef = useRef(onEndReached);
-    useEffect(() => {
-      onEndReachedRef.current = onEndReached;
-    }, [onEndReached]);
-    const handleEndReached = () => {
-      onEndReachedRef.current?.();
-    };
-
     useDataReferenceTracker(
       items,
       'PantryContent.items',
@@ -369,21 +319,11 @@ export const PantryContent = React.forwardRef<
                         onPress={stockCheck.openSheet}
                         onNotNow={stockCheck.notNow}
                       />
-                    ) : mayHoldMore &&
-                      !isEmpty &&
-                      onRefresh &&
-                      (locationFilter !== 'all' || searchQuery) ? (
-                      <PartialDataNote
-                        onRetry={onRefresh}
-                        testID={pantryTestIDs.listPartial}
-                      />
                     ) : null
                   }
                   ListFooterComponent={
                     !footerVisible ? null : isEmpty ? (
                       <PantryEmptyState
-                        mayHoldMore={mayHoldMore}
-                        onRetryHeld={onRefresh}
                         showSkeletons={showSkeletons}
                         searchQuery={searchQuery}
                         itemCount={items.length}
@@ -399,20 +339,7 @@ export const PantryContent = React.forwardRef<
                         overallItemCount={locationCounts.all ?? 0}
                         failure={itemsFailure}
                       />
-                    ) : (
-                      <PaginationFooter
-                        hasMore={hasMore}
-                        isFetchingMore={isLoadingMore}
-                        itemCount={bodyItems.length}
-                        SkeletonComponent={PantryItemSkeleton}
-                        skeletonCount={3}
-                      />
-                    )
-                  }
-                  onEndReached={handleEndReached}
-                  onEndReachedThreshold={
-                    FLASHLIST_DEFAULTS.analyticsHeavyFullScreen
-                      .onEndReachedThreshold
+                    ) : null
                   }
                   onLoad={perfCallbacks.onLoad}
                   onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}

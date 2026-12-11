@@ -1,15 +1,11 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
+import { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -33,51 +29,50 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+const verified = () => true;
 
-const pending = (
-  edges: NonNullable<
-    NonNullable<
-      MockDataFor<typeof GetPendingListInvitesDocument>['me']
-    >['pendingCollaborationInvitesConnection']
-  >['edges'],
-) =>
-  recordMock(GetPendingListInvitesDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        pendingCollaborationInvitesConnection: { edges },
+/** Alice's invite to Weekly groceries, and one to Party from someone unnamed. */
+const twoInvites = () =>
+  new EdgeServer().answers(GetPendingListInvitesDocument, {
+    me: {
+      __typename: 'User',
+      id: 'user-1',
+      pendingCollaborationInvitesConnection: {
+        edges: [
+          {
+            node: {
+              __typename: 'ShoppingListCollaborator',
+              id: 'inv-1',
+              role: CollaboratorRole.Editor,
+              inviterName: 'Alice',
+              shoppingList: { id: 'list-1', name: 'Weekly groceries' },
+            },
+          },
+          {
+            node: {
+              __typename: 'ShoppingListCollaborator',
+              id: 'inv-2',
+              role: CollaboratorRole.Viewer,
+              inviterName: null,
+              shoppingList: { id: 'list-2', name: 'Party' },
+            },
+          },
+        ],
       },
     },
   });
 
-const TWO_INVITES = pending([
-  {
-    node: {
-      __typename: 'ShoppingListCollaborator',
-      id: 'inv-1',
-      role: CollaboratorRole.Editor,
-      inviterName: 'Alice',
-      shoppingList: {
-        __typename: 'ShoppingList',
-        id: 'list-1',
-        name: 'Weekly groceries',
-      },
-    },
-  },
-  {
-    node: {
-      __typename: 'ShoppingListCollaborator',
-      id: 'inv-2',
-      role: CollaboratorRole.Viewer,
-      inviterName: null,
-      shoppingList: { __typename: 'ShoppingList', id: 'list-2', name: 'Party' },
-    },
-  },
-]);
+const renderInvites = (
+  server: EdgeServer,
+  onAccepted: (listId: string) => void = jest.fn(),
+) =>
+  renderOnDevice(
+    <PendingListInvites
+      onAccepted={onAccepted}
+      requireVerifiedEmail={verified}
+    />,
+    { link: server.link },
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -95,19 +90,9 @@ afterEach(() => {
   useStore.setState({ user: null });
 });
 
-const verified = () => true;
-
 describe('PendingListInvites', () => {
   it('shows each invite with its sender, role, and both answers', async () => {
-    renderWithApollo(
-      <PendingListInvites
-        onAccepted={jest.fn()}
-        requireVerifiedEmail={verified}
-      />,
-      {
-        operationMocks: [TWO_INVITES.mock],
-      },
-    );
+    renderInvites(twoInvites());
 
     await drainTimers();
     expect(screen.getByText('Pending Invitations')).toBeTruthy();
@@ -126,35 +111,16 @@ describe('PendingListInvites', () => {
   });
 
   it('accepts by id and selects the list it joined', async () => {
-    const accept = recordMock(AcceptShoppingListInviteDocument, {
-      data: {
-        acceptShoppingListInvite: {
-          __typename: 'AcceptShoppingListInvitePayload',
-          collaborator: {
-            __typename: 'ShoppingListCollaborator',
-            id: 'inv-1',
-            status: CollaboratorStatus.Active,
-          },
-          shoppingList: {
-            __typename: 'ShoppingList',
-            id: 'list-1',
-            homeId: null,
-            home: null,
-          },
-        },
+    const server = twoInvites().answers(AcceptShoppingListInviteDocument, {
+      acceptShoppingListInvite: {
+        __typename: 'AcceptShoppingListInvitePayload',
+        collaborator: { id: 'inv-1' },
+        shoppingList: { id: 'list-1' },
       },
     });
     const onAccepted = jest.fn();
     const user = userEvent.setup();
-    renderWithApollo(
-      <PendingListInvites
-        onAccepted={onAccepted}
-        requireVerifiedEmail={verified}
-      />,
-      {
-        operationMocks: [TWO_INVITES.mock, accept.mock],
-      },
-    );
+    renderInvites(server, onAccepted);
 
     await drainTimers();
     await user.press(
@@ -163,20 +129,14 @@ describe('PendingListInvites', () => {
 
     await drainTimers();
     expect(onAccepted).toHaveBeenCalledWith('list-1');
-    expect(accept.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(server.requestsFor(AcceptShoppingListInviteDocument)).toEqual([
+      { input: { id: 'inv-1' } },
+    ]);
   });
 
   it('asks before declining', async () => {
     const user = userEvent.setup();
-    renderWithApollo(
-      <PendingListInvites
-        onAccepted={jest.fn()}
-        requireVerifiedEmail={verified}
-      />,
-      {
-        operationMocks: [TWO_INVITES.mock],
-      },
-    );
+    renderInvites(twoInvites());
 
     await drainTimers();
     await user.press(
@@ -191,20 +151,18 @@ describe('PendingListInvites', () => {
   });
 
   it('renders nothing while no invite is pending', async () => {
-    const none = pending([]);
-    renderWithApollo(
-      <PendingListInvites
-        onAccepted={jest.fn()}
-        requireVerifiedEmail={verified}
-      />,
-      {
-        operationMocks: [none.mock],
+    const server = new EdgeServer().answers(GetPendingListInvitesDocument, {
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        pendingCollaborationInvitesConnection: { edges: [] },
       },
-    );
+    });
+    renderInvites(server);
 
     await drainTimers();
 
-    expect(none.fired).toHaveLength(1);
+    expect(server.requestsFor(GetPendingListInvitesDocument)).toHaveLength(1);
     expect(screen.queryByTestId(shoppingListTestIDs.pendingInvites)).toBeNull();
   });
 });

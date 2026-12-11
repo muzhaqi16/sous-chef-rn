@@ -3,7 +3,6 @@ import {
   NetWeightKind,
   ReceiptMatchConfidence,
   ReceiptParser,
-  type ReceiptMatchMethod,
 } from '#graphql/generated/schemaTypes';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
@@ -13,27 +12,21 @@ import {
   type ResolveReceiptLinesQuery,
 } from './useReceiptMatches.generated';
 import type { PrintedStore } from '../store/receiptDraftStore';
+import type {
+  PrintedStoreChoice,
+  ProposedStore,
+  ReceiptCandidate,
+  ReceiptLineMatch,
+  ReceiptMatchState,
+  ReceiptStore,
+} from '../domain/receiptMatch';
 import { merchantInputOf } from '../utils/merchantInput';
-
-/** A catalog item the API proposes for a receipt line. */
-export interface ReceiptCandidate {
-  itemId: string;
-  itemName: string;
-  /**
-   * What sets it apart from another candidate of the same name: its brand,
-   * else its pack size. None when no other candidate shares its name.
-   */
-  detail: string | null;
-  method: ReceiptMatchMethod;
-}
-
-export interface ReceiptLineMatch {
-  /** Preselected when the API is sure of it (HIGH or MEDIUM). */
-  preselect?: ReceiptCandidate;
-  /** The API's best guess, offered but not preselected (LOW). */
-  guess?: ReceiptCandidate;
-  candidates: ReceiptCandidate[];
-}
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 export interface ReceiptMatchLine {
   index: number;
@@ -44,45 +37,47 @@ export interface ReceiptMatchLine {
   code?: string;
 }
 
-/**
- * A listing the receipt's printed address could be, and the receipt's own
- * chain and store number, which a pick sends so the store of that number
- * completes rather than a second one being made.
- */
-export interface PrintedStoreChoice {
-  placeId: string;
-  name: string;
-  address: string;
-  credit: string;
-  chainId: string | null;
-  storeNumber: string | null;
-}
-
-/** Whether the API has said which items the lines are, is asking, or could not be asked. */
-export type ReceiptMatchState = 'matching' | 'failed' | 'done';
-
 // The API's cap per call.
 const MAX_LINES = 100;
 
-const SURE = new Set([
+const SURE = new Set<ReceiptMatchConfidence>([
   ReceiptMatchConfidence.High,
   ReceiptMatchConfidence.Medium,
 ]);
 
-type ResolvedCandidate =
-  ResolveReceiptLinesQuery['resolveReceiptLines']['lines'][number]['candidates'][number];
+type Resolved = ResolveReceiptLinesQuery['resolveReceiptLines'];
+type ResolvedCandidate = Resolved['lines'][number]['candidates'][number];
 
-const candidateDetail = ({ item }: ResolvedCandidate): string | null => {
+const storeOf = (
+  store: { id: string; name: string } | null,
+): ReceiptStore | null => store && { id: store.id, name: store.name };
+
+const proposedOf = (
+  store: Resolved['proposedStore'],
+  chains: ChainIndex,
+): ProposedStore | null =>
+  store && {
+    name: store.name,
+    address: store.address,
+    storeNumber: store.storeNumber,
+    chain: heldEntry(chains, store.chain),
+  };
+
+const candidateDetail = (
+  { item }: ResolvedCandidate,
+  units: UnitIndex,
+): string | null => {
   const [onlyBrand, ...otherBrands] = item.brands;
   if (onlyBrand && otherBrands.length === 0) return onlyBrand.brand.name;
   return item.netWeightKind === NetWeightKind.Package
-    ? formatNetWeightDisplay(item.netWeight, item.displayUnit)
+    ? formatNetWeightDisplay(item.netWeight, heldEntry(units, item.displayUnit))
     : null;
 };
 
 const toCandidate = (
   candidate: ResolvedCandidate,
   among: readonly ResolvedCandidate[],
+  units: UnitIndex,
 ): ReceiptCandidate => {
   const { id, name } = candidate.item;
   const sharesItsName = among.some(
@@ -91,7 +86,7 @@ const toCandidate = (
   return {
     itemId: id,
     itemName: name,
-    detail: sharesItsName ? candidateDetail(candidate) : null,
+    detail: sharesItsName ? candidateDetail(candidate, units) : null,
     method: candidate.method,
   };
 };
@@ -122,6 +117,8 @@ export function useReceiptMatches(
   printedStore: PrintedStore | undefined,
 ) {
   const { pantry, currentHome } = useCurrentPantry();
+  const units = useUnitIndex();
+  const chains = useChainIndex();
   const sent = lines.slice(0, MAX_LINES);
   // Asked once the pantry is known (or known to be none), never twice.
   const pantryKnown = !!pantry || !!currentHome;
@@ -164,7 +161,7 @@ export function useReceiptMatches(
   const matches = new Map<number, ReceiptLineMatch>();
   for (const line of resolved?.lines ?? []) {
     const best = line.best
-      ? toCandidate(line.best, line.candidates)
+      ? toCandidate(line.best, line.candidates, units)
       : undefined;
     const sure = SURE.has(line.confidence);
     matches.set(Number(line.clientId), {
@@ -172,7 +169,7 @@ export function useReceiptMatches(
       ...(best && !sure ? { guess: best } : {}),
       candidates: distinctChoices(
         line.candidates.map(candidate =>
-          toCandidate(candidate, line.candidates),
+          toCandidate(candidate, line.candidates, units),
         ),
       ),
     });
@@ -196,9 +193,11 @@ export function useReceiptMatches(
      * The store the API resolved from the receipt's header, when it knows it.
      * Never the picked one, which the API echoes as the receipt's store.
      */
-    resolvedStore: pickedStoreId ? null : resolved?.store ?? null,
+    resolvedStore: pickedStoreId ? null : storeOf(resolved?.store ?? null),
     /** The store the receipt names that is not on file, to add on confirm. */
-    proposedStore: pickedStoreId ? null : resolved?.proposedStore ?? null,
+    proposedStore: pickedStoreId
+      ? null
+      : proposedOf(resolved?.proposedStore ?? null, chains),
     /**
      * The household's unlocated store of the proposed name, which a check-in
      * with the receipt's parse locates: offered, never placed. None once a
@@ -207,7 +206,7 @@ export function useReceiptMatches(
     completableStore:
       pickedStoreId || resolved?.store
         ? null
-        : resolved?.completableStore ?? null,
+        : storeOf(resolved?.completableStore ?? null),
     /**
      * The places the receipt's printed address could be, when the search could
      * not settle on one, also beside a placed store that has no address:

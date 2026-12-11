@@ -17,7 +17,7 @@ import {
   formatStorageState,
   getDaysInPantry,
 } from '#features/pantry/hooks/usePantryItemTransformation';
-import type { PantryItemDetailItem } from '#features/pantry/screens/usePantryItemDetailData';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { useToday } from '#hooks/app/useToday';
 
@@ -45,7 +45,15 @@ function expiryColumnOf(
 }
 
 interface PantryItemQuantitySectionProps {
-  item: PantryItemDetailItem;
+  item: Pick<
+    PantryItemDetail,
+    | 'name'
+    | 'storageState'
+    | 'expiresOn'
+    | 'expiryKind'
+    | 'createdAt'
+    | 'catalogItem'
+  >;
   quantityText: string;
 }
 
@@ -58,13 +66,13 @@ export const PantryItemQuantitySection: React.FC<
   const reading = readExpiry(item.expiresOn, item.expiryKind, today);
   const expiry = expiryColumnOf(reading, t);
   const storageState = formatStorageState(item.storageState, t);
-  const categoryName = item.item.categories[0]?.category.name ?? null;
+  const { categoryName } = item.catalogItem;
 
   return (
     <View style={styles.summary}>
       <View style={styles.heading}>
         <DetailTitleRow
-          title={item.itemName}
+          title={item.name}
           numberOfLines={2}
           trailing={
             <Text

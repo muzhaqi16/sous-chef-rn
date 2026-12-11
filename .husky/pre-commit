@@ -15,7 +15,22 @@ export NODE_OPTIONS=--max-old-space-size=1536
 # failure still restores the hidden hunks of partially staged files (17.1+) and
 # leaves the task's fixes to look at. Held below 17.6, which stages every
 # tracked file changed during the run — another session's edits included.
-npx lint-staged --no-revert || exit 1
+#
+# lint-staged prints a task's output only when it ends, and jest over many
+# files runs for minutes. The jest reporter `__tests__/setup/commitProgress.js`
+# appends each finished test file to $progress, and tail shows it as it lands.
+progress=$(mktemp "${TMPDIR:-/tmp}/commit-progress.XXXXXX")
+tail -f "$progress" >&2 &
+tail_pid=$!
+trap 'kill "$tail_pid" 2>/dev/null || true; rm -f "$progress"' EXIT
+if COMMIT_PROGRESS_FILE="$progress" npx lint-staged --no-revert; then
+  staged_ok=1
+else
+  staged_ok=0
+fi
+kill "$tail_pid" 2>/dev/null || true
+wait "$tail_pid" 2>/dev/null || true
+[ "$staged_ok" = 1 ] || exit 1
 
 # Whole-tree gates that cost ~0.2s together. They run here rather than on push
 # so a broken locale key or a version drift surfaces at the commit that caused

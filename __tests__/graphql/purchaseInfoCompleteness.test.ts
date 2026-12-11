@@ -28,11 +28,9 @@
  *
  * Anything between the two fails here, naming the document.
  *
- * `ItemDetail.graphql` is the one complete selection written out in full rather
- * than spread, because it is the reader and a named spread would mask the
- * fields from its direct reads under `dataMasking`. It passes by carrying the
- * whole set, which is the point — this test is what keeps it in step with the
- * fragment.
+ * A complete selection written out in full rather than spread, as the
+ * generated readers write it, passes by carrying the whole set — this test is
+ * what keeps it in step with the fragment.
  */
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join, resolve, relative, sep } from 'path';

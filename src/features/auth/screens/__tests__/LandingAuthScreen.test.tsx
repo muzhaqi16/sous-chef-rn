@@ -1,76 +1,30 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { Linking } from 'react-native';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { getWebAppUrl } from '#utils/environment';
 import { LandingAuthScreen } from '../LandingAuthScreen';
 
-const mockToLogin = jest.fn();
-const mockToSignUp = jest.fn();
-
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({
-    toLogin: mockToLogin,
-    toSignUp: mockToSignUp,
-  }),
-}));
-
-jest.mock('#features/auth/components/AuthWrapper', () => {
-  const { View } = require('react-native');
-  return {
-    AuthWrapper: ({
-      children,
-      testID,
-    }: {
-      children?: React.ReactNode;
-      testID?: string;
-    }) => <View testID={testID}>{children}</View>,
-  };
-});
-
-jest.mock('#components/molecules/Button', () => {
-  const { Pressable, Text } = require('react-native');
-  return {
-    Button: ({
-      title,
-      onPress,
-      testID,
-    }: {
-      title?: string;
-      onPress: () => void;
-      testID?: string;
-    }) => (
-      <Pressable onPress={onPress} testID={testID} accessibilityRole="button">
-        <Text>{title}</Text>
-      </Pressable>
-    ),
-  };
-});
+jest.mock('#hooks/navigation/useAppNavigation');
 
 // Environment is auto-mocked via jest.setup.js. Override `getWebAppUrl` so the
 // deep-link assertions resolve to `https://app.example.com/...`.
-import { getWebAppUrl } from '#utils/environment';
 beforeAll(() => {
-  (getWebAppUrl as jest.Mock).mockImplementation(
-    (path: string) => `https://app.example.com${path}`,
-  );
+  jest
+    .mocked(getWebAppUrl)
+    .mockImplementation((path = '') => `https://app.example.com${path}`);
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 describe('LandingAuthScreen', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('renders the screen with testID', () => {
+  it('says what the app does', () => {
     render(<LandingAuthScreen />);
+
     expect(screen.getByTestId('landing-auth-screen')).toBeTruthy();
-  });
-
-  it('renders the tagline title', () => {
-    render(<LandingAuthScreen />);
     expect(screen.getByText('End Waste, Save Time & Money')).toBeTruthy();
-  });
-
-  it('renders the subtitle description', () => {
-    render(<LandingAuthScreen />);
     expect(
       screen.getByText(
         "Know what you have, plan what's next, and shop smarter every time.",
@@ -78,36 +32,15 @@ describe('LandingAuthScreen', () => {
     ).toBeTruthy();
   });
 
-  it('leads with creating an account, in title case', () => {
-    render(<LandingAuthScreen />);
-    expect(screen.getByTestId('landing-signup-button')).toBeTruthy();
-    expect(screen.getByText('Create account')).toBeTruthy();
-  });
-
-  it('offers signing in to an existing account beneath it', () => {
-    render(<LandingAuthScreen />);
-    expect(screen.getByTestId('landing-login-button')).toBeTruthy();
-    expect(screen.getByText('I have an account')).toBeTruthy();
-  });
-
-  it('navigates to Login when Log In button is pressed', async () => {
+  it('leads with creating an account, and signs in beneath it', async () => {
     const user = userEvent.setup();
     render(<LandingAuthScreen />);
-    await user.press(screen.getByTestId('landing-login-button'));
-    expect(mockToLogin).toHaveBeenCalledTimes(1);
-  });
 
-  it('navigates to SignUp when Sign Up button is pressed', async () => {
-    const user = userEvent.setup();
-    render(<LandingAuthScreen />);
-    await user.press(screen.getByTestId('landing-signup-button'));
-    expect(mockToSignUp).toHaveBeenCalledTimes(1);
-  });
+    await user.press(screen.getByText('Create account'));
+    expect(useAppNavigation().toSignUp).toHaveBeenCalledTimes(1);
 
-  it('renders the footer legal text', () => {
-    render(<LandingAuthScreen />);
-    expect(screen.getByText(/Terms & Conditions/)).toBeTruthy();
-    expect(screen.getByText(/Privacy Policy/)).toBeTruthy();
+    await user.press(screen.getByText('I have an account'));
+    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
   });
 
   // Each is its own link to its own page, not one target for the whole line.

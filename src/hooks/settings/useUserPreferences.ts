@@ -1,4 +1,10 @@
-import { useAppStore, useUserId } from '#store/useAppStore';
+import {
+  useResetUserPreferences,
+  useSetUserPreference,
+  useStoredUserPreference,
+  useStoredUserPreferences,
+  useUserId,
+} from '#store/useAppStore';
 import {
   defaultUserPreferences,
   type UserPreferences,
@@ -9,13 +15,11 @@ import {
  */
 export const useUserPreferences = () => {
   const userId = useUserId();
-  const userPreferencesMap = useAppStore(state => state.userPreferences);
-  const setUserPreference = useAppStore(state => state.setUserPreference);
-  const resetUserPreferences = useAppStore(state => state.resetUserPreferences);
+  const stored = useStoredUserPreferences(userId);
+  const setUserPreference = useSetUserPreference();
+  const resetUserPreferences = useResetUserPreferences();
 
-  const preferences: UserPreferences = userId
-    ? userPreferencesMap[userId] ?? defaultUserPreferences
-    : defaultUserPreferences;
+  const preferences: UserPreferences = stored ?? defaultUserPreferences;
 
   const updatePreference = (prefs: Partial<UserPreferences>) => {
     if (userId) {
@@ -43,10 +47,8 @@ export function useUserPreference<K extends keyof UserPreferences>(
   (value: Required<UserPreferences>[K]) => void,
 ] {
   const userId = useUserId();
-  const stored = useAppStore(state =>
-    userId ? state.userPreferences[userId]?.[key] : undefined,
-  );
-  const setUserPreference = useAppStore(state => state.setUserPreference);
+  const stored = useStoredUserPreference(userId, key);
+  const setUserPreference = useSetUserPreference();
 
   const setValue = (value: Required<UserPreferences>[K]) => {
     if (!userId) return;

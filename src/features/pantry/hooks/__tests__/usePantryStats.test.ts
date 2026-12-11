@@ -97,17 +97,17 @@ describe('usePantryStats', () => {
         {
           id: '1',
           storageState: StorageState.Ambient,
-          storageLocation: { id: 'loc-1' },
+          storageLocationId: 'loc-1',
         },
         {
           id: '2',
           storageState: StorageState.Ambient,
-          storageLocation: { id: 'loc-1' },
+          storageLocationId: 'loc-1',
         },
         {
           id: '3',
           storageState: StorageState.Refrigerated,
-          storageLocation: { id: 'loc-2' },
+          storageLocationId: 'loc-2',
         },
         { id: '4', storageState: StorageState.Frozen },
       ];

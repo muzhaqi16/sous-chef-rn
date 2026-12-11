@@ -1,0 +1,10 @@
+# How many plans were made from a template. The server counts it without
+# stepping the template's version, so it is read online each time a card shows,
+# never held (`docs/data-tiers-decision.md`).
+query MealTemplateUsage($id: ID!) {
+  mealTemplate(id: $id) {
+    version
+    id
+    usageCount
+  }
+}

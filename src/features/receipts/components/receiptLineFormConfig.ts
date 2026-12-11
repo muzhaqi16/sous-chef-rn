@@ -1,8 +1,6 @@
-import { boolean, number, object, string, type ObjectSchema } from 'yup';
-import {
-  statesContents,
-  type PackageContentsValues,
-} from '#domain/stockAmount';
+import { boolean, object, string, type ObjectSchema } from 'yup';
+import type { UnitType } from '#domain/measure';
+import { statesContents } from '#domain/stockAmount';
 import {
   isWholeWhenSized,
   packageContentsFields,
@@ -18,8 +16,8 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { isRecord } from '#utils/isRecord';
-import type { UnitType } from '#graphql/generated/schemaTypes';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 import {
   seedChoice,
   type ReceiptReviewLine,
@@ -29,13 +27,19 @@ import {
  * The line's amount, and what one package holds when it counts packages:
  * `unitType` is the kind of the unit `unitValue` names, null when none.
  */
-export interface ReceiptLineFormValues extends PackageContentsValues {
+export interface ReceiptLineFormValues {
   itemName: string;
   /** Set only while the name is a picked suggestion's. */
   itemId: string | null;
   quantityInput: string;
   unitValue: string;
   unitId: string | null;
+  unitType: UnitType | null;
+  sizeInput: string;
+  /** The size unit as its field shows it; `sizeUnitId` is the unit picked. */
+  sizeUnitDisplay: string;
+  sizeUnitId: string | null;
+  sizeUnitType: UnitType | null;
   /** The total paid for the line; blank when unknown. */
   priceInput: string;
   /** Leave the shopping list line it matches open and add it on its own. */
@@ -44,7 +48,6 @@ export interface ReceiptLineFormValues extends PackageContentsValues {
   notStocked: boolean;
   /** The earlier purchase picked for this line to be the receipt for. */
   existingPurchaseId: string | null;
-  existingPurchaseVersion: number | null;
 }
 
 /** What the schema reads from the line beyond the form (`useForm`'s `context`). */
@@ -102,7 +105,6 @@ export const receiptLineSchema: ObjectSchema<ReceiptLineFormValues> = object({
   offList: boolean().defined(),
   notStocked: boolean().defined(),
   existingPurchaseId: string().nullable().defined(),
-  existingPurchaseVersion: number().nullable().defined(),
 });
 
 /** An amount in a unit the form opens with in place of the printed count. */
@@ -160,13 +162,13 @@ export const receiptLineDefaults = (
     offList: offList ?? false,
     notStocked: notStocked ?? false,
     existingPurchaseId: existingPurchase?.id ?? null,
-    existingPurchaseVersion: existingPurchase?.version ?? null,
   };
 };
 
-/** A valid form as the choice the draft keeps. */
+/** A valid form as the choice the draft keeps, with the purchase it picked. */
 export const toLineChoice = (
   values: ReceiptLineFormValues,
+  picked: PickedPurchase | null,
 ): ReceiptLineChoice => ({
   itemId: values.itemId,
   itemName: values.itemName.trim(),
@@ -186,14 +188,5 @@ export const toLineChoice = (
   ...(values.offList ? { offList: true } : {}),
   ...(values.notStocked ? { notStocked: true } : {}),
   // The receipt for a purchase already stocked adds nothing to the pantry.
-  ...(values.existingPurchaseId !== null &&
-  values.existingPurchaseVersion !== null
-    ? {
-        notStocked: true,
-        existingPurchase: {
-          id: values.existingPurchaseId,
-          version: values.existingPurchaseVersion,
-        },
-      }
-    : {}),
+  ...(picked ? { notStocked: true, existingPurchase: picked } : {}),
 });

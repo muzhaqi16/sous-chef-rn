@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { drainPendingRevocations } from '#services/auth/refreshTokenRevocation';
 
 /**

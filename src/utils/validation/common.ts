@@ -6,11 +6,7 @@ import { t, type TranslationKey } from '#i18n';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatDecimal } from '#utils/formatters/number';
-import {
-  MAX_MONEY,
-  MAX_QUANTITY,
-  MAX_TAG_LENGTH,
-} from '#utils/validation/entryLimits';
+import { MAX_MONEY, MAX_QUANTITY, MAX_TAG_LENGTH } from '#domain/entryLimits';
 
 /**
  * A rule's message. Schemas are built once at module scope, so a message

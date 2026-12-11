@@ -210,6 +210,10 @@ module.exports = {
       statements: 72,
     },
   },
-  reporters: ['<rootDir>/__tests__/setup/quietPassingFiles.js', 'default'],
+  reporters: [
+    '<rootDir>/__tests__/setup/quietPassingFiles.js',
+    'default',
+    '<rootDir>/__tests__/setup/commitProgress.js',
+  ],
   projects: [mobile, wholeTree, corePortability],
 };

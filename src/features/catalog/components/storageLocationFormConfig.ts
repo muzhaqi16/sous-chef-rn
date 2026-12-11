@@ -1,7 +1,14 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
 import type { KeyUnder } from '#i18n';
 import type { Translate } from '#i18n/types';
-import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
+import {
+  STORAGE_STATES,
+  type StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
+  STORAGE_TYPES,
+  type StorageType,
+} from '#entities/storageLocation/domain/storageLocation';
 import { colors } from '#theme/foundations/colors';
 import { lazyMessage } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
@@ -29,12 +36,10 @@ export interface StorageLocationFields {
 export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
   object({
     name: storageLocationNameRule,
-    type: mixed<StorageType>().oneOf(Object.values(StorageType)).defined(),
+    type: mixed<StorageType>().oneOf(STORAGE_TYPES).defined(),
     parentLocationId: string().nullable().defined(),
     description: string().defined(),
-    temperature: mixed<StorageState>()
-      .oneOf(Object.values(StorageState))
-      .defined(),
+    temperature: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
     color: string().nullable().defined(),
     isClimateControlled: boolean().defined(),
     // Blank is no capacity; anything typed must read as an amount above zero.
@@ -51,41 +56,25 @@ export const storageLocationSchema: ObjectSchema<StorageLocationFields> =
 
 type FormKey = KeyUnder<'storageLocationForm'>;
 
-/** Keyed by the enum, so a type the schema gains fails to compile until labelled. */
+/** Keyed by the type, so a type the app gains fails to compile until labelled. */
 export const STORAGE_TYPE_LABEL_KEYS: Record<StorageType, FormKey> = {
-  [StorageType.Refrigerator]: 'typeRefrigerator',
-  [StorageType.Freezer]: 'typeFreezer',
-  [StorageType.PantryShelf]: 'typePantryShelf',
-  [StorageType.Cabinet]: 'typeCabinet',
-  [StorageType.Drawer]: 'typeDrawer',
-  [StorageType.Counter]: 'typeCounter',
-  [StorageType.Basement]: 'typeBasement',
-  [StorageType.Garage]: 'typeGarage',
-  [StorageType.Closet]: 'typeCloset',
-  [StorageType.Outdoor]: 'typeOutdoor',
-  [StorageType.BoatStorage]: 'typeBoatStorage',
-  [StorageType.RvStorage]: 'typeRvStorage',
-  [StorageType.Custom]: 'typeCustom',
+  REFRIGERATOR: 'typeRefrigerator',
+  FREEZER: 'typeFreezer',
+  PANTRY_SHELF: 'typePantryShelf',
+  CABINET: 'typeCabinet',
+  DRAWER: 'typeDrawer',
+  COUNTER: 'typeCounter',
+  BASEMENT: 'typeBasement',
+  GARAGE: 'typeGarage',
+  CLOSET: 'typeCloset',
+  OUTDOOR: 'typeOutdoor',
+  BOAT_STORAGE: 'typeBoatStorage',
+  RV_STORAGE: 'typeRvStorage',
+  CUSTOM: 'typeCustom',
 };
 
-const STORAGE_TYPE_ORDER: StorageType[] = [
-  StorageType.Refrigerator,
-  StorageType.Freezer,
-  StorageType.PantryShelf,
-  StorageType.Cabinet,
-  StorageType.Drawer,
-  StorageType.Counter,
-  StorageType.Basement,
-  StorageType.Garage,
-  StorageType.Closet,
-  StorageType.Outdoor,
-  StorageType.BoatStorage,
-  StorageType.RvStorage,
-  StorageType.Custom,
-];
-
 export const STORAGE_TYPE_VALUES: Array<{ key: FormKey; value: StorageType }> =
-  STORAGE_TYPE_ORDER.map(value => ({
+  STORAGE_TYPES.map(value => ({
     key: STORAGE_TYPE_LABEL_KEYS[value],
     value,
   }));
@@ -94,10 +83,10 @@ export const TEMPERATURE_OPTION_VALUES: Array<{
   key: FormKey;
   value: StorageState;
 }> = [
-  { key: 'tempNone', value: StorageState.None },
-  { key: 'tempAmbient', value: StorageState.Ambient },
-  { key: 'tempRefrigerated', value: StorageState.Refrigerated },
-  { key: 'tempFrozen', value: StorageState.Frozen },
+  { key: 'tempNone', value: 'NONE' },
+  { key: 'tempAmbient', value: 'AMBIENT' },
+  { key: 'tempRefrigerated', value: 'REFRIGERATED' },
+  { key: 'tempFrozen', value: 'FROZEN' },
 ];
 
 export const COLOR_PRESETS: Array<{ key: FormKey; value: string }> = [

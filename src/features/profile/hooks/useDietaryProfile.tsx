@@ -1,26 +1,22 @@
 import { useRef } from 'react';
-import { useUser } from '#store/useAppStore';
+import { useApolloClient } from '@apollo/client/react';
+import { useUser, useIsApiUnavailable } from '#store/useAppStore';
+import { useDataState } from '#hooks/app/useDataState';
 import {
-  heldFetchPolicy,
-  type StandDownOptions,
-} from '#hooks/apollo/standDownOptions';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
+  useAccount,
+  useDietaryRestrictions,
+} from '#entities/account/accountData';
 import type {
-  Diet,
-  Intolerance,
-  HealthGoal,
-  ReligiousDiet,
-  RestrictionKindInput,
+  DietaryProfile,
+  DietaryProfileChanges,
+} from '#entities/account/domain/account';
+import type {
+  DietaryRestriction,
+  RestrictionKind,
   RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/account/domain/dietaryRestriction';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type {
-  AddRestrictionInputs,
-  RemoveRestrictionInputs,
-} from '#features/profile/offline/localWrites';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
 import {
@@ -28,149 +24,76 @@ import {
   removeDietaryRestrictionWrite,
   updateDietaryProfileWrite,
 } from '#features/profile/offline/localWrites';
+import { newRestrictionRow } from '#features/profile/offline/restrictionRow';
 
-export interface DietaryRestriction {
-  id: string;
-  diet?: Diet | null;
-  intolerance?: Intolerance | null;
-  healthGoal?: HealthGoal | null;
-  religiousDiet?: ReligiousDiet | null;
-  /** The avoided catalog item, as the root the server stored. */
-  item?: { id: string; name: string } | null;
-  severity: RestrictionSeverity;
-  notes?: string | null;
-}
-
-export interface DietaryProfileData {
-  id: string;
-  userId: string;
-  restrictions: DietaryRestriction[];
-  calorieTarget?: number | null;
-  proteinTarget?: number | null;
-  carbsTarget?: number | null;
-  fatTarget?: number | null;
-  /** How many people the user cooks for; null when not answered. */
-  cooksFor?: number | null;
-  /** A religious diet the user follows, private to them; null when none. */
-  religiousDiet: ReligiousDiet | null;
-  maxCookTimeMinutes?: number | null;
-}
-
-export type DietaryProfileValues = Omit<DietaryProfileData, 'id' | 'userId'>;
+/** The person's dietary profile with their own restrictions, oldest first. */
+type DietaryProfileWithRestrictions = DietaryProfile & {
+  readonly restrictions: readonly DietaryRestriction[];
+};
 
 /** What the server creates a profile with (`DietaryProfileRepository`). */
-const DIETARY_PROFILE_DEFAULTS: DietaryProfileValues = {
+const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfileWithRestrictions, 'id'> = {
   restrictions: [],
-  maxCookTimeMinutes: null,
+  calorieTarget: null,
+  proteinTarget: null,
+  carbsTarget: null,
+  fatTarget: null,
+  cooksFor: null,
   religiousDiet: null,
+  maxCookTimeMinutes: null,
+};
+
+const catchUp = async () => {
+  feedEngine.catchUp();
 };
 
 /**
  * Every write resolves to `true` once it landed or is queued and `false` when
  * it failed. A failure is alerted here, except a removal: its screen names it.
  */
-export const useDietaryProfile = ({
-  fetchPolicy,
-}: Pick<StandDownOptions, 'fetchPolicy'> = {}) => {
+export const useDietaryProfile = () => {
   const { t } = useTranslation();
   const user = useUser();
-
-  // Each mount of the default asks the network once; a screen that only reads
-  // the profile passes `cache-first`, which the profile's writes keep current.
-  const { data, loading, error, refetch } = useQuery(
-    GetDietaryProfileDocument,
-    user?.id ? heldFetchPolicy(fetchPolicy) : skipToken,
-  );
-
-  // A failed read answers `undefined`: keep the last answer.
-  const profileKey = user?.id ?? '';
-  const profile = usePreservedQueryData(
-    data?.me?.dietaryProfile,
-    null,
-    profileKey,
-  );
-  const hasLoadedProfile = usePreservedQueryData(
-    data?.me ? true : undefined,
-    false,
-    profileKey,
-  );
+  const client = useApolloClient();
+  const part = useAccount().account?.dietaryProfile ?? null;
+  const { restrictions, held } = useDietaryRestrictions();
+  const offline = useIsApiUnavailable();
+  const loading = !held && !offline;
   const state = useDataState({
     loading,
-    error,
-    hasResult: hasLoadedProfile,
+    hasResult: held,
     isEmpty: false,
     skipped: !user?.id,
   });
 
-  // A profile row is created by the first write, never by a read.
+  // The account carries a profile from its creation; a first write makes one
+  // for an account that predates that.
   const pendingCreation = useRef<Promise<boolean> | null>(null);
 
-  // ===== MUTATION 1: Update Dietary Profile =====
   const updateProfile = useLocalWrite(updateDietaryProfileWrite, {
     fallback: t('errors.codes.genericRetry'),
   });
-
-  // ===== MUTATION 2: Add Dietary Restriction =====
   const addRestriction = useLocalWrite(addDietaryRestrictionWrite, {
     fallback: t('errors.codes.genericRetry'),
     // Both callers alert on the false return; a second alert stacks, and
     // a bulk add stacks one per restriction.
     present: 'none',
   });
-
-  // ===== MUTATION 3: Remove Dietary Restriction =====
   const removeRestriction = useLocalWrite(removeDietaryRestrictionWrite, {
     fallback: t('dietary.removeRestrictionFailed'),
     removal: true,
     present: 'none',
   });
 
-  const getDietaryProfile = (): DietaryProfileData | null => {
-    if (!profile) return null;
+  const dietaryProfile: DietaryProfileWithRestrictions | null = part
+    ? { ...part, restrictions }
+    : null;
 
-    return {
-      id: profile.id,
-      userId: profile.userId,
-      restrictions: profile.restrictions.map(r => ({
-        id: r.id,
-        diet: r.diet,
-        intolerance: r.intolerance,
-        healthGoal: r.healthGoal,
-        religiousDiet: r.religiousDiet,
-        item: r.item,
-        severity: r.severity,
-        notes: r.notes,
-      })),
-      calorieTarget: profile.calorieTarget,
-      proteinTarget: profile.proteinTarget,
-      carbsTarget: profile.carbsTarget,
-      fatTarget: profile.fatTarget,
-      cooksFor: profile.cooksFor,
-      religiousDiet: profile.religiousDiet ?? null,
-      maxCookTimeMinutes: profile.maxCookTimeMinutes,
-    };
-  };
-
-  const updateDietaryProfile = async (updates: {
-    calorieTarget?: number | null;
-    proteinTarget?: number | null;
-    carbsTarget?: number | null;
-    fatTarget?: number | null;
-    cooksFor?: number | null;
-    maxCookTimeMinutes?: number | null;
-    religiousDiet?: ReligiousDiet | null;
-  }) => {
+  const updateDietaryProfile = async (updates: DietaryProfileChanges) => {
     // Null clears a field, as the API reads it; a field left out is kept.
-    const cleanedUpdates: Record<string, unknown> = { ...updates };
-
     const settled = await updateProfile.send(
-      { input: cleanedUpdates },
-      {
-        entity: profile
-          ? { __typename: 'DietaryProfile', id: profile.id }
-          : undefined,
-        fields: cleanedUpdates,
-      },
+      { input: updates },
+      { userId: user?.id, fields: updates },
     );
     return settled.status !== 'failed';
   };
@@ -178,7 +101,7 @@ export const useDietaryProfile = ({
   // Restrictions are added in parallel, and the server creates a missing
   // profile per add — concurrent creates collide on the unique `userId`.
   const ensureProfileExists = (): Promise<boolean> => {
-    if (profile) return Promise.resolve(true);
+    if (part) return Promise.resolve(true);
     const pending = pendingCreation.current;
     if (pending) return pending;
     const creation = updateDietaryProfile({}).then(created => {
@@ -190,40 +113,34 @@ export const useDietaryProfile = ({
   };
 
   const addDietaryRestriction = async (
-    restriction: RestrictionKindInput,
+    restriction: RestrictionKind,
     severity: RestrictionSeverity,
     notes?: string,
     id: string = generateEntityId(),
   ) => {
     if (!(await ensureProfileExists())) return false;
-    const inputs: AddRestrictionInputs = {
-      row: { id, kind: restriction, severity, notes },
-      now: new Date().toISOString(),
-    };
     const settled = await addRestriction.send(
       { input: { id, kind: restriction, severity, notes } },
-      inputs,
+      {
+        row: newRestrictionRow(client.cache, id, restriction, severity, notes),
+      },
     );
     return settled.status !== 'failed';
   };
 
   const removeDietaryRestriction = async (id: string) => {
-    const inputs: RemoveRestrictionInputs = { profileId: profile?.id };
-    const settled = await removeRestriction.send({ input: { id } }, inputs);
+    const settled = await removeRestriction.send({ input: { id } });
     return settled.status !== 'failed';
   };
-
-  const dietaryProfile = getDietaryProfile();
 
   return {
     profile: dietaryProfile,
     // What an editor shows: the server's defaults until the first write
-    // creates the row. `null` only while nothing has been read.
-    editableProfile:
-      dietaryProfile ?? (hasLoadedProfile ? DIETARY_PROFILE_DEFAULTS : null),
+    // creates the profile. `null` only while the account is not held.
+    editableProfile: dietaryProfile ?? (held ? DIETARY_PROFILE_DEFAULTS : null),
     loading,
     state,
-    refetch,
+    refetch: catchUp,
     updateDietaryProfile,
     addDietaryRestriction,
     removeDietaryRestriction,

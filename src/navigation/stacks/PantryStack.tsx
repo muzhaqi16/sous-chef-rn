@@ -3,6 +3,7 @@ import {
   createNativeStackNavigator,
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
+import { stackScreenOptions } from '#navigation/stackScreenOptions';
 import { PantryMain } from '#features/pantry/screens/PantryMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 
@@ -11,10 +12,7 @@ import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 // registration.ts) so a pushed detail screen covers the tab navigator and the
 // floating tab bar is structurally absent on it.
 export const PantryStack = createNativeStackNavigator({
-  screenOptions: ({ theme }) => ({
-    headerShown: false,
-    contentStyle: { backgroundColor: theme.colors.background },
-  }),
+  screenOptions: ({ theme }) => stackScreenOptions(theme),
   // Top safe-area inset for the main screen (Home opts out of the inset and
   // delegates it to each tab's stack — see RootNavigator).
   screenLayout: topInsetScreenLayout,

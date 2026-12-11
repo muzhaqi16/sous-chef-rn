@@ -9,15 +9,13 @@ import {
 } from '#features/profile/components/RestrictionSection/RestrictionSection';
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
+import type { Diet, Intolerance } from '#domain/diet';
 import type {
-  Diet,
-  Intolerance,
+  DietaryRestriction,
   HealthGoal,
-} from '#graphql/generated/schemaTypes';
-import {
+  RestrictionKind,
   RestrictionSeverity,
-  type RestrictionKindInput,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/account/domain/dietaryRestriction';
 import {
   DIET_OPTIONS,
   HEALTH_GOAL_OPTIONS,
@@ -35,16 +33,12 @@ const LIFESTYLE_DIETS = DIET_OPTIONS.filter(d => isLifestyleDiet(d.value));
 const CONSTRAINT_DIETS = DIET_OPTIONS.filter(d => !isLifestyleDiet(d.value));
 
 type DietaryRestrictionSelectorProps = {
-  existingRestrictions: {
-    id: string;
-    diet?: Diet | null;
-    intolerance?: Intolerance | null;
-    healthGoal?: HealthGoal | null;
-    item?: { id: string; name: string } | null;
-    severity: RestrictionSeverity;
-  }[];
+  existingRestrictions: readonly Pick<
+    DietaryRestriction,
+    'id' | 'diet' | 'intolerance' | 'healthGoal' | 'item' | 'severity'
+  >[];
   onAdd: (
-    restrictions: RestrictionKindInput[],
+    restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
   ) => Promise<boolean>;
   onRemove: (item: RestrictionSectionItem) => void;
@@ -99,9 +93,9 @@ export const DietaryRestrictionSelector: React.FC<
   // An allergen or avoided food says how strict it is: the profile is where
   // the user checks what onboarding and the avoid sheet saved.
   const withSeverity = (name: string, severity: RestrictionSeverity) =>
-    severity === RestrictionSeverity.Allergy
+    severity === 'ALLERGY'
       ? t('dietaryProfile.avoidAllergy', { name })
-      : severity === RestrictionSeverity.Intolerance
+      : severity === 'INTOLERANCE'
       ? t('dietaryProfile.avoidIntolerance', { name })
       : name;
 
@@ -228,14 +222,11 @@ export const DietaryRestrictionSelector: React.FC<
 
     void executeWriteWithFinally(
       async () => {
-        const restrictions: RestrictionKindInput[] = selectedConstraintIds.map(
+        const restrictions: RestrictionKind[] = selectedConstraintIds.map(
           diet => ({ diet }),
         );
 
-        const success = await onAdd(
-          restrictions,
-          RestrictionSeverity.Preference,
-        );
+        const success = await onAdd(restrictions, 'PREFERENCE');
 
         if (success) {
           setConstraintSheetVisible(false);
@@ -259,16 +250,13 @@ export const DietaryRestrictionSelector: React.FC<
 
     void executeWriteWithFinally(
       async () => {
-        const restrictions: RestrictionKindInput[] = selectedIntoleranceIds.map(
+        const restrictions: RestrictionKind[] = selectedIntoleranceIds.map(
           intolerance => ({
             intolerance,
           }),
         );
 
-        const success = await onAdd(
-          restrictions,
-          RestrictionSeverity.Intolerance,
-        );
+        const success = await onAdd(restrictions, 'INTOLERANCE');
 
         if (success) {
           setIntoleranceSheetVisible(false);
@@ -292,13 +280,13 @@ export const DietaryRestrictionSelector: React.FC<
 
     void executeWriteWithFinally(
       async () => {
-        const restrictions: RestrictionKindInput[] = selectedGoalIds.map(
+        const restrictions: RestrictionKind[] = selectedGoalIds.map(
           healthGoal => ({
             healthGoal,
           }),
         );
 
-        const success = await onAdd(restrictions, RestrictionSeverity.Goal);
+        const success = await onAdd(restrictions, 'GOAL');
 
         if (success) {
           setGoalSheetVisible(false);

@@ -1,6 +1,5 @@
 import { useTranslation } from '#i18n';
 import { formatCountryName } from '#utils/formatters/region';
-import { MeasurementRegionBasis } from '#graphql/generated/schemaTypes';
 import { useHeldCaptureId } from '#features/recipes/store/recipeCaptureStore';
 import {
   CAPTURE_WARNING_KEY,
@@ -28,7 +27,7 @@ export function useCaptureReview(recipeId: string | undefined) {
   const measures = region
     ? t(MEASUREMENT_BASIS_KEY[region.basis], {
         region:
-          region.basis === MeasurementRegionBasis.Default
+          region.basis === 'DEFAULT'
             ? region.region
             : formatCountryName(region.region, t),
       })

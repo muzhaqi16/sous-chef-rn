@@ -1,15 +1,13 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { pantryData } from '#/test-utils/fixtures/pantryFixtures';
 import { t } from '#i18n';
 import { IngredientSelectorSheet } from '../IngredientSelectorSheet';
 
-// Nine items, so the sheet offers its search.
-const PANTRY = pantryData({
-  id: 'pantry-1',
-  items: [
+/** Nine items, so the sheet offers its search. */
+const pantryItems = () =>
+  [
     'Apples',
     'Basil',
     'Carrots',
@@ -19,24 +17,22 @@ const PANTRY = pantryData({
     'Garlic',
     'Honey',
     'Rice',
-  ].map(itemName => ({ id: itemName, itemName })),
-});
-const SOURCE = {
-  pantryItems: (PANTRY.pantry?.itemsConnection.edges ?? []).map(
-    ({ node }) => node,
-  ),
-  pantryHasMore: false,
-  loadMorePantryItems: jest.fn(),
+  ].map(name => ({ id: name, name }));
+
+const source = () => ({
+  pantryItems: pantryItems(),
   selectedIngredients: new Set<string>(),
   toggleIngredient: jest.fn(),
   clearSelectedIngredients: jest.fn(),
   handleIngredientSearch: jest.fn(() => Promise.resolve()),
-};
+});
+
+let held: ReturnType<typeof source>;
 
 const sheet = (visible: boolean) => (
   <IngredientSelectorSheet
     visible={visible}
-    screen={SOURCE}
+    screen={held}
     onSheetChange={jest.fn()}
   />
 );
@@ -47,6 +43,7 @@ const snapTo = (index: number) =>
   fireEvent(screen.getByText(t('recipes.selectIngredients')), 'change', index);
 
 beforeEach(() => {
+  held = source();
   jest.useFakeTimers();
 });
 afterEach(() => {
@@ -55,7 +52,7 @@ afterEach(() => {
 
 describe('IngredientSelectorSheet', () => {
   it('keeps its search through a snap change', async () => {
-    renderWithApollo(sheet(true));
+    renderOnDevice(sheet(true));
     fireEvent.changeText(search(), 'garl');
     await drainTimers();
     expect(screen.queryByText('Apples')).toBeNull();
@@ -68,7 +65,7 @@ describe('IngredientSelectorSheet', () => {
   });
 
   it('opens again with no search', async () => {
-    const view = renderWithApollo(sheet(true));
+    const view = renderOnDevice(sheet(true));
     fireEvent.changeText(search(), 'garl');
     await drainTimers();
 

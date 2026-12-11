@@ -1,250 +1,157 @@
-import type { RootState } from '#store/index';
-import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drained } from '#/test-utils/drainTimers';
-import { CreateHomeDocument } from '#operations/home/home.generated';
+import type { DocumentNode } from 'graphql';
+import { act } from '@testing-library/react-native';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { CreateHomeDocument } from '#operations/home/home.generated';
 import { alertService } from '#services/alertService';
+import { isRecord } from '#utils/isRecord';
+import { anAccount } from '#/test-utils/builders/account';
+import { noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useHomeMutations } from '../useHomeMutations';
 
-const mockStoreState = {
-  selectedHomeId: 'home-1' as string | null,
-  setSelectedHomeId: jest.fn(),
-};
-
-let mockHasUnverifiedEmail = false;
-
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: (selector: (state: Partial<RootState>) => unknown) =>
-    selector(mockStoreState),
-  useHasUnverifiedEmail: jest.fn(() => mockHasUnverifiedEmail),
-  useHomeState: jest.fn(() => ({
-    selectedHomeId: mockStoreState.selectedHomeId,
-    setSelectedHomeId: mockStoreState.setSelectedHomeId,
-  })),
-  // The create writes the creator's own membership, so it reads the identity.
-  useUser: jest.fn(() => ({
-    id: 'user-1',
-    email: 'user@example.com',
-    displayName: 'Tani',
-  })),
-}));
-
-jest.mock('#services/errorService');
-
-jest.mock('#utils/connectionUtils', () => ({
-  extractNodes: jest.fn(
-    (conn?: { edges?: Array<{ node?: unknown } | null> | null } | null) =>
-      conn?.edges ? conn.edges.map(e => e?.node).filter(Boolean) : [],
-  ),
-  getConnectionTotalCount: jest.fn(
-    (conn?: { totalCount?: number | null } | null) => conn?.totalCount ?? 0,
-  ),
-}));
-
-jest.mock('../homeCacheUpdaters', () => ({
-  ...jest.requireActual('../homeCacheUpdaters'),
-  addToHomesCache: jest.fn(),
-}));
-
-const createOptions = () => ({
-  refetch: jest.fn().mockResolvedValue(undefined),
-  setSelectedPantryId: jest.fn(),
-});
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockStoreState.selectedHomeId = 'home-1';
-  mockHasUnverifiedEmail = false;
-});
-
-function createHomeMock(home: { id: string; name: string }) {
-  return recordMock(CreateHomeDocument, {
-    data: {
+/** A server that creates what it is asked to, under the ids the device mints. */
+const creating = () =>
+  new EdgeServer()
+    .answersFrom(CreateHomeDocument, ({ input }) => ({
       createHome: {
         __typename: 'CreateHomePayload',
-        home: { __typename: 'Home', id: home.id, name: home.name },
+        home: { id: isRecord(input) ? String(input.id) : '' },
       },
-    },
-  });
-}
-
-function createPantryMock(
-  pantry: { id: string; homeId: string },
-  { held = false }: { held?: boolean } = {},
-) {
-  return recordMock(CreatePantryDocument, {
-    held,
-    data: {
+    }))
+    .answersFrom(CreatePantryDocument, ({ input }) => ({
       createPantry: {
         __typename: 'CreatePantryPayload',
-        pantry: {
-          __typename: 'Pantry',
-          id: pantry.id,
-          homeId: pantry.homeId,
-        },
+        pantry: { id: isRecord(input) ? String(input.id) : '' },
       },
+    }));
+
+/** The id each request for `document` was sent under, oldest first. */
+const sentIds = (server: EdgeServer, document: DocumentNode) =>
+  server
+    .requestsFor(document)
+    .map(({ input }) => (isRecord(input) ? input.id : undefined));
+
+/** The person with no home yet, signed in under a verified email unless said. */
+const withNoHome = (server: EdgeServer, { emailVerified = true } = {}) =>
+  renderHookOnDevice(
+    () => useHomeMutations({ setSelectedPantryId: jest.fn() }),
+    {
+      seed: [anAccount({ id: 'user-1', emailVerified }), noHomes],
+      link: server.link,
     },
-  });
-}
+  );
 
-describe('useHomeMutations', () => {
-  it('returns mutation functions and loading states', () => {
-    const { result } = renderHookWithApollo(() =>
-      useHomeMutations(createOptions()),
-    );
+describe('creating a home', () => {
+  beforeEach(() => jest.mocked(alertService.alert).mockClear());
 
-    expect(typeof result.current.createHome).toBe('function');
-    expect(result.current.creating).toBe(false);
-  });
+  it('sends it under the id it mints, opening its join code and asking for no pantry', async () => {
+    const server = creating();
+    const { result } = withNoHome(server);
 
-  describe('createHome', () => {
-    it('creates home with string name', async () => {
-      const m = createHomeMock({ id: 'new-home', name: 'My Home' });
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [m.mock] },
-      );
+    await act(() => result.current.createHome('My Home'));
 
-      await drained(() => result.current.createHome('My Home'));
-
-      // The id is minted here, and the default pantry is asked for OFF — a
-      // server-minted pantry id is one no offline pantry write could name.
-      expect(m.fired[0]).toMatchObject({
-        input: {
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: expect.any(String),
           name: 'My Home',
           allowJoinCode: true,
           createDefaultPantry: false,
-        },
-      });
-      expect((m.fired[0] as { input: { id?: string } }).input.id).toBeTruthy();
-    });
-
-    it('creates home with options object', async () => {
-      const m = createHomeMock({ id: 'new-home', name: 'Test' });
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [m.mock] },
-      );
-
-      await drained(() =>
-        result.current.createHome({
-          name: 'Test',
-          allowJoinCode: false,
         }),
-      );
+      },
+    ]);
+  });
 
-      expect(m.fired[0]).toMatchObject({
-        input: { name: 'Test', allowJoinCode: false },
+  it.each([
+    [
+      'as asked',
+      { emailVerified: true },
+      { name: 'Test', allowJoinCode: false },
+    ],
+    ['for an unverified email', { emailVerified: false }, 'Test'],
+  ])('opens no join code %s', async (_, account, home) => {
+    const server = creating();
+    const { result } = withNoHome(server, account);
+
+    await act(() => result.current.createHome(home));
+
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([
+      {
+        input: expect.objectContaining({ name: 'Test', allowJoinCode: false }),
+      },
+    ]);
+  });
+
+  it('mints it a default pantry, since the create asks for none', async () => {
+    const server = creating();
+    const { result } = withNoHome(server);
+
+    await act(() => result.current.createHome('My Home'));
+
+    const [homeId] = sentIds(server, CreateHomeDocument);
+    expect(homeId).toEqual(expect.any(String));
+    expect(server.requestsFor(CreatePantryDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          homeId,
+          name: t('onBoarding.defaultPantryName'),
+          isDefault: true,
+        }),
+      },
+    ]);
+  });
+
+  it('stays creating until the default pantry has settled', async () => {
+    // The submit control reads `creating`; a second tap while the pantry is
+    // on its way would create a second home.
+    const server = creating().holds(CreatePantryDocument);
+    const { result } = withNoHome(server);
+
+    let settled = false;
+    let created: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      created = result.current.createHome('My Home');
+      void created.then(() => {
+        settled = true;
       });
     });
+    await server.receives(CreatePantryDocument);
 
-    it('mints the new home a default pantry, since the create asks for none', async () => {
-      // `createDefaultPantry` is forced off, so without this second write a
-      // home made here would have no pantry for any later write to name.
-      const home = createHomeMock({ id: 'new-home', name: 'My Home' });
-      const pantry = createPantryMock({ id: 'new-pantry', homeId: 'new-home' });
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [home.mock, pantry.mock] },
-      );
+    expect(settled).toBe(false);
+    expect(result.current.creating).toBe(true);
 
-      await drained(() => result.current.createHome('My Home'));
+    await server.release(CreatePantryDocument);
+    await act(() => created);
 
-      expect(pantry.fired[0]).toMatchObject({
-        input: { name: 'Kitchen Pantry', isDefault: true },
-      });
-      const pantryInput = (pantry.fired[0] as { input: { homeId: string } })
-        .input;
-      const homeInput = (home.fired[0] as { input: { id: string } }).input;
-      expect(pantryInput.homeId).toBe(homeInput.id);
+    expect(settled).toBe(true);
+    expect(result.current.creating).toBe(false);
+  });
+
+  it('keeps the home when its pantry is refused, and says so in its own words', async () => {
+    const server = creating().answers(CreatePantryDocument, {
+      createPantry: {
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        message: 'Pantries are capped on this plan',
+      },
+    });
+    const { result } = withNoHome(server);
+
+    let created: boolean | undefined;
+    await act(async () => {
+      created = await result.current.createHome('My Home');
     });
 
-    it('stays creating until the default pantry has settled', async () => {
-      // The home resolves at once; the pantry's request is held open. The
-      // submit control reads `creating`, so a second tap during that window
-      // must find it disabled — a duplicate home is what it would create.
-      const home = createHomeMock({ id: 'new-home', name: 'My Home' });
-      const pantry = createPantryMock(
-        { id: 'new-pantry', homeId: 'new-home' },
-        { held: true },
-      );
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [home.mock, pantry.mock] },
-      );
-
-      let settled = false;
-      await drained(async () => {
-        void result.current.createHome('My Home').then(() => {
-          settled = true;
-        });
-        await Promise.resolve();
-      });
-      expect(pantry.fired).toHaveLength(1);
-      expect(settled).toBe(false);
-      expect(result.current.creating).toBe(true);
-
-      await drained(() => pantry.release());
-      expect(settled).toBe(true);
-      expect(result.current.creating).toBe(false);
-    });
-
-    it('reports a refused default pantry and keeps the home', async () => {
-      // A refusal resolves as a union member; it never throws, so a `catch`
-      // around the create sees nothing and the user would learn of the missing
-      // pantry only from an empty pantry tab.
-      const home = createHomeMock({ id: 'new-home', name: 'My Home' });
-      const refused = recordMock(CreatePantryDocument, {
-        data: {
-          createPantry: {
-            __typename: 'ForbiddenError',
-            message: 'Pantries are capped on this plan',
-          },
-        },
-      });
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [home.mock, refused.mock] },
-      );
-
-      let created: boolean | undefined;
-      created = await drained(() => result.current.createHome('My Home'));
-
-      expect(created).toBe(true);
-      expect(refused.fired).toHaveLength(1);
-      // The caller's LOCALIZED copy, never the server's English message.
-      expect(alertService.alert).toHaveBeenCalledWith(
-        expect.any(String),
-        'Failed to create pantry',
-      );
-    });
-
-    it('creates the home without a join code when the email is unverified', async () => {
-      // The server refuses createHome outright for allowJoinCode: true from an
-      // unverified caller, so requesting one would fail the whole creation.
-      mockHasUnverifiedEmail = true;
-      const m = createHomeMock({ id: 'new-home', name: 'My Home' });
-      const { result } = renderHookWithApollo(
-        () => useHomeMutations(createOptions()),
-        { operationMocks: [m.mock] },
-      );
-
-      await drained(() => result.current.createHome('My Home'));
-
-      expect(m.fired[0]).toMatchObject({
-        input: { name: 'My Home', allowJoinCode: false },
-      });
-    });
+    expect(created).toBe(true);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      t('errors.codes.forbidden'),
+    );
   });
 });

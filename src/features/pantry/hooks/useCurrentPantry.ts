@@ -1,19 +1,21 @@
 import { useEffect } from 'react';
 import { usePantryState } from '#store/useAppStore';
-import { defaultPantryOf, pantriesOf } from '#domain/homePantries';
+import { defaultPantryOf } from '#domain/homePantries';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
+import type { Pantry } from '#entities/pantryItem/domain/pantry';
+
+const NO_PANTRIES: readonly Pantry[] = [];
 
 /**
  * Resolution order: the selected pantry, the home's default, the first, then a
- * minimal object. Reads cache-only — `useDefaultHome` owns the network fetch, so
- * querying here duplicates a GetHomes request during startup.
+ * minimal object.
  */
 export function useCurrentPantry() {
   const { selectedPantryId, setSelectedPantryId } = usePantryState();
   const { currentHome, homeCount, selectedHomeId, isHomeSelectionReady } =
     useCurrentHome();
 
-  const pantries = pantriesOf(currentHome);
+  const pantries = currentHome?.pantries ?? NO_PANTRIES;
 
   const defaultPantry = isHomeSelectionReady
     ? defaultPantryOf(currentHome) ?? null

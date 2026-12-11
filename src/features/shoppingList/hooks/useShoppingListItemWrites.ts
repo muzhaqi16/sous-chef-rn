@@ -1,142 +1,17 @@
-import type { ApolloCache } from '@apollo/client';
-import {
-  skipToken,
-  useApolloClient,
-  useFragment,
-  useQuery,
-} from '@apollo/client/react';
-import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
+import { useEditedLine } from '#entities/shoppingList/shoppingListData';
+import { retryRowRead } from '#features/shoppingList/offline/useRowListReads';
 import type {
-  ShoppingListItem,
-  UpdateShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { localBrand } from '#entities/brand/localBrand';
-import { localUnit } from '#entities/unit/localUnit';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { parseStoredQuantityText } from '#utils/formatQuantity';
-import { UseShoppingListItemForm_ItemFragmentDoc } from '#features/shoppingList/hooks/useShoppingListItemForm.generated';
-import type {
-  ShoppingRowFields,
-  ShoppingRowLine,
-} from '#entities/shoppingList/createShoppingListRow';
+  LineEdit,
+  LineRequest,
+  NewLineShown,
+  ShownLabels,
+} from '#entities/shoppingList/domain/lineAdd';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
-import { useDataState } from '#hooks/data/useDataState';
-import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
+import { useDataState } from '#hooks/app/useDataState';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
-import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
-
-type LocalItemFields = Partial<
-  Pick<
-    ShoppingListItem,
-    | 'itemName'
-    | 'notes'
-    | 'category'
-    | 'priority'
-    | 'sortOrder'
-    | 'quantity'
-    | 'quantityInput'
-    | 'unitName'
-    | 'netWeight'
-  >
-> &
-  Readonly<Record<string, unknown>>;
-
-/** What an edit's fields show, where its input carries only an id. */
-export interface ShownLabels {
-  brand: string;
-  store: string;
-  netWeightUnit: string;
-}
-
-function localUnitFields(
-  cache: ApolloCache,
-  { unit, unitLabel }: UpdateShoppingListItemInput,
-): LocalItemFields {
-  if (unit === undefined) return {};
-  const unitId = unit?.id ?? null;
-  return {
-    unitName: unitLabel ?? null,
-    unit: unitId ? localUnit(cache, unitId, unitLabel ?? '') : null,
-  };
-}
-
-function localNetWeightFields(
-  cache: ApolloCache,
-  { netWeight }: UpdateShoppingListItemInput,
-  label: string,
-): LocalItemFields {
-  if (!netWeight) return {};
-  const { netWeightUnitId } = netWeight;
-  if (netWeight.netWeight == null) {
-    return { netWeight: null, netWeightUnit: null };
-  }
-  return {
-    netWeight: netWeight.netWeight,
-    ...(netWeightUnitId && {
-      netWeightUnit: localUnit(cache, netWeightUnitId, label),
-    }),
-  };
-}
-
-function localBrandFields(
-  cache: ApolloCache,
-  { brand }: UpdateShoppingListItemInput,
-  label: string,
-): LocalItemFields {
-  if (brand === undefined) return {};
-  return { brand: brand ? localBrand(cache, brand.id, label) : null };
-}
-
-/**
- * The edited fields a cached `ShoppingListItem` holds, in the row's own shape.
- * `quantity`, `amount` and the rest the server derives wait for its answer.
- */
-function localItemFields(
-  cache: ApolloCache,
-  input: UpdateShoppingListItemInput,
-  labels: ShownLabels,
-): LocalItemFields {
-  const quantity: unknown = input.quantity;
-  const storeId = input.storePrefs?.preferredStoreId;
-  // The input carries API text, so "1.250" is one and a quarter on any device.
-  const parsed =
-    typeof quantity === 'string' ? parseStoredQuantityText(quantity) : null;
-  return {
-    ...(input.itemName !== undefined && { itemName: input.itemName }),
-    ...(input.notes !== undefined && { notes: input.notes }),
-    ...(input.category !== undefined && { category: input.category }),
-    ...(input.priority != null && { priority: input.priority }),
-    ...(input.sortOrder != null && { sortOrder: input.sortOrder }),
-    ...(typeof quantity === 'string' && {
-      quantityInput: quantity,
-      ...(parsed !== null && { quantity: parsed }),
-    }),
-    ...(typeof quantity === 'number' && {
-      quantity,
-      quantityInput: String(quantity),
-    }),
-    ...(input.pricing?.estimatedPrice !== undefined && {
-      priceEstimate: {
-        __typename: 'PriceEstimate',
-        estimated: input.pricing.estimatedPrice,
-      },
-    }),
-    ...(storeId !== undefined && {
-      storeInfo: {
-        __typename: 'ShoppingListItemStoreInfo',
-        preferredStore: storeId
-          ? { __typename: 'Store', id: storeId, name: labels.store }
-          : null,
-      },
-    }),
-    ...localBrandFields(cache, input, labels.brand),
-    ...localUnitFields(cache, input),
-    ...localNetWeightFields(cache, input, labels.netWeightUnit),
-  };
-}
+import { useEditLineFields } from '#features/shoppingList/offline/listWrites';
 
 /**
  * The item an edit form loads, and its two writes. The create caches the row
@@ -147,38 +22,22 @@ export function useShoppingListItemWrites(
   listId: string,
   itemId: string | undefined,
 ) {
-  const client = useApolloClient();
   const { t } = useTranslation();
 
-  const { loading, error, refetch } = useQuery(
-    ShoppingListItemForEditDocument,
-    itemId ? { variables: { id: itemId } } : skipToken,
-  );
-
-  // Watched by ENTITY key, not read off the query result: a line the list holds
-  // opens offline with no read, and an edit made elsewhere flows back in.
-  const itemFragmentResult = useFragment({
-    fragment: UseShoppingListItemForm_ItemFragmentDoc,
-    fragmentName: 'useShoppingListItemForm_item',
-    from: itemId ? { __typename: 'ShoppingListItem', id: itemId } : null,
-  });
-  const itemData = itemFragmentResult.complete ? itemFragmentResult.data : null;
+  // The line's row is whole: it opens offline with no read, and an edit made
+  // elsewhere flows back in.
+  const itemData = useEditedLine(itemId ?? null);
   const itemState = useDataState({
-    loading,
-    error,
+    loading: false,
     hasResult: itemData !== null,
     isEmpty: false,
   });
 
   const { addRow } = useAddShoppingRows();
 
-  const update = useLocalWrite(updateShoppingListItemWrite, {
-    fallback: t('shoppingListScreens.serverNotUpdated', {
-      action: t('shoppingListScreens.updated'),
-    }),
-  });
+  const editLine = useEditLineFields();
 
-  const createItem = async (row: ShoppingRowFields, line: ShoppingRowLine) => {
+  const createItem = async (row: NewLineShown, line: LineRequest) => {
     const created = await addRow({
       listId,
       row,
@@ -191,28 +50,26 @@ export function useShoppingListItemWrites(
       alertService.alert(created.failure.title, created.failure.body);
       return false;
     }
-    const [result] = appliedPayload(created.data)?.results ?? [];
-    if (result?.packageSizeCleared) {
+    if (created.packageSizeCleared) {
       toastService.info(t('shoppingListScreens.packageSizeCleared'));
     }
     return created.outcome === 'kept';
   };
 
-  const updateItem = async (
-    input: UpdateShoppingListItemInput,
+  // A refusal naming a field gets that field's copy: this mutation carries
+  // brand, net weight, unit and storage in one call.
+  const updateItem = (
+    lineId: string,
+    input: LineEdit,
     labels: ShownLabels,
     onConflictRefresh: () => void,
-  ): Promise<boolean> => {
-    const inputs: UpdateRowInputs = {
-      fields: localItemFields(client.cache, input, labels),
-    };
-    // A refusal naming a field gets that field's copy: this mutation carries
-    // brand, net weight, unit and storage in one call.
-    const settled = await update.send({ input }, inputs, {
-      settle: { onConflictRefresh },
-    });
-    return settled.status !== 'failed';
-  };
+  ): Promise<boolean> => editLine(lineId, input, labels, onConflictRefresh);
 
-  return { itemData, itemState, retryItem: refetch, createItem, updateItem };
+  return {
+    itemData,
+    itemState,
+    retryItem: retryRowRead,
+    createItem,
+    updateItem,
+  };
 }

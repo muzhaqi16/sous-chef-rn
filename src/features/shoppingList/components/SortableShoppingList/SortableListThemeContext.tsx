@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
 import type { RowThemeColors } from '#components/atoms/rowTheme';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
 import type { ReadingSystem } from '#domain/measure';
 
 /**
@@ -38,7 +37,7 @@ export interface ShoppingListRowOptions {
 export const ShoppingListRowOptionsContext =
   createContext<ShoppingListRowOptions>({
     showImages: true,
-    readingSystem: UnitSystem.Metric,
+    readingSystem: 'METRIC',
     showPrices: false,
   });
 

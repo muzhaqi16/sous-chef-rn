@@ -1,0 +1,110 @@
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import type {
+  IngredientMatch,
+  RecipeIngredient,
+} from '#entities/recipe/domain/recipe';
+
+/** One draw a reviewed cook states: an amount of a line, from one stack. */
+export interface CookUsage {
+  readonly recipeIngredientId: string;
+  readonly pantryItemId: string;
+  readonly actualQuantity: number;
+  readonly actualUnitId: string;
+  /** The swap it is a part of, drawn in place of the line. */
+  readonly substituteId?: string;
+}
+
+/** A swap the cook can use instead of a missing ingredient. */
+export interface CookSubstitute {
+  id: string;
+  /** Its parts, worded for the chip. */
+  label: string;
+  /** The parts the pantry holds, each drawn from the stack named. */
+  parts: {
+    key: string;
+    text: string;
+    stack: PantryItem;
+    quantity: number;
+    unitId: string;
+  }[];
+}
+
+export interface EditableMatch {
+  match: IngredientMatch;
+  /** The recipe's line the match is for, the held row first. */
+  ingredient: RecipeIngredient;
+  /** The server's pick, as the pantry holds it. */
+  matchedStack: PantryItem | null;
+  /** Every stack that could serve the ingredient, the server's pick first. */
+  stackOptions: PantryItem[];
+  /** The stack the deduction draws on: the server's pick until the user picks. */
+  selectedStack: PantryItem | null;
+  /** Null while the recipe states no amount and the cook has stated none. */
+  adjustedQuantity: number | null;
+  adjustedUnitId: string | null;
+  isIncluded: boolean;
+  /** Swaps for an ingredient the pantry does not cover, parts held first. */
+  substitutes: CookSubstitute[];
+  /** The swap the cook picked; its parts are drawn and the ingredient is not. */
+  selectedSubstitute: CookSubstitute | null;
+  /** `isIncluded` before a swap was picked, restored when it is unpicked. */
+  includedBeforeSubstitute: boolean;
+}
+
+export type MatchUpdate = Partial<
+  Pick<
+    EditableMatch,
+    | 'adjustedQuantity'
+    | 'isIncluded'
+    | 'selectedStack'
+    | 'selectedSubstitute'
+    | 'includedBeforeSubstitute'
+  >
+>;
+
+export interface MatchSummary {
+  total: number;
+  available: number;
+  partial: number;
+  missing: number;
+  included: number;
+}
+
+type AvailabilityStatus = 'available' | 'partial' | 'missing';
+
+/** `missing` is no stack held, or an empty one. */
+export function getAvailabilityStatus({
+  match,
+  matchedStack,
+}: {
+  match: Pick<IngredientMatch, 'isAvailable'>;
+  matchedStack: Pick<PantryItem, 'amountLeft'> | null;
+}): AvailabilityStatus {
+  if (!matchedStack) return 'missing';
+  if (match.isAvailable) return 'available';
+  // `availableQuantity` is null when the recipe's unit cannot express the
+  // stack (a loaf against a pound), so what the stack holds decides these two.
+  if (matchedStack.amountLeft.value > 0) return 'partial';
+  return 'missing';
+}
+
+/** How many lines the pantry covers, in part or not at all, and are drawn. */
+export function matchSummaryOf(
+  matches: readonly Pick<
+    EditableMatch,
+    'match' | 'matchedStack' | 'isIncluded'
+  >[],
+): MatchSummary {
+  const summary: MatchSummary = {
+    total: matches.length,
+    available: 0,
+    partial: 0,
+    missing: 0,
+    included: 0,
+  };
+  for (const line of matches) {
+    summary[getAvailabilityStatus(line)] += 1;
+    if (line.isIncluded) summary.included += 1;
+  }
+  return summary;
+}

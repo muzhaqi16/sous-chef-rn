@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
-import { UsagePurpose } from '#graphql/generated/schemaTypes';
 import type { StatedWaste } from '#features/pantry/types';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import {
@@ -32,7 +31,7 @@ export function useBatchWaste() {
           usageUnitId,
           batchId: batch.id,
           usage: {
-            purpose: UsagePurpose.Waste,
+            purpose: 'WASTE',
             wasteReason: details.wasteReason,
             isComposted: details.isComposted,
             isRecycled: details.isRecycled,

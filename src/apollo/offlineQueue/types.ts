@@ -4,7 +4,7 @@ import type {
   DefaultContext,
   OperationVariables,
 } from '@apollo/client';
-import type { LocalInputs } from '#apollo/pendingWrites/types';
+import type { LocalInputs } from '#replica/pendingWrite';
 
 export enum QueueStatus {
   PENDING = 'pending',
@@ -68,7 +68,7 @@ export interface QueuedMutation {
 
   mutation: DocumentNode;
   variables: OperationVariables;
-  context?: DefaultContext; // Allowlisted replay context (localFirst only).
+  context?: DefaultContext; // Allowlisted replay context: localFirst, the key.
   /**
    * The cache values the replay reads, captured when queued so a row that
    * leaves the cache stays replayable. Absent on entries queued before it.
@@ -78,11 +78,6 @@ export interface QueuedMutation {
   pendingWrite?: { id: string; inputs: LocalInputs };
   /** What the person calls what it changes, named when it was made. */
   name?: string;
-  /**
-   * The stored scopes whose rows that write's layer reads, captured when
-   * queued. Absent when unknown, so a launch restores every stored scope.
-   */
-  scopeIds?: string[];
   /** What it stays in order behind, beyond the rows it names (`LocalWrite.orderedBy`). */
   orderedBy?: string;
 
@@ -205,10 +200,22 @@ export type ReplayReconciler = (
 export type ReplayReconcilerTable = Record<string, ReplayReconciler>;
 
 /**
+ * The failed elements of a batch as a write of their own. `mutation` names
+ * another document where they cannot go on as the first: a list create's lines
+ * become an add to the list it made, as a create resent for it is refused.
+ */
+export type NarrowedEntry = Pick<
+  QueuedMutation,
+  'variables' | 'pendingWrite'
+> & {
+  mutation?: DocumentNode;
+};
+
+/**
  * A batch whose answer refused rows, as the entry those rows become: a write
  * of its own, so a retry never re-sends a row that landed. Null keeps it whole.
  */
 export type RefusedRowsNarrower = (
   mutation: QueuedMutation,
   payload: unknown,
-) => Pick<QueuedMutation, 'variables' | 'pendingWrite'> | null;
+) => NarrowedEntry | null;

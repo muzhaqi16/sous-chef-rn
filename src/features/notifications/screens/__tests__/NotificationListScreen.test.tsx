@@ -1,37 +1,28 @@
 import React from 'react';
-import type { ApolloClient } from '@apollo/client';
-import { FlashList } from '@shopify/flash-list';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { isRecord } from '#utils/isRecord';
 import { kitTestIDs } from '#components/testIDs';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { screenShows, withDeadline } from '#/test-utils/cacheWaits';
+  aNotification,
+  type NotificationSeed,
+} from '#/test-utils/builders/notification';
 import {
-  NotificationCategory,
-  NotificationStatus,
-  NotificationType,
-  Priority,
-} from '#graphql/generated/schemaTypes';
-import {
-  GetNotificationsDocument,
-  type NotificationSummaryQuery,
-} from '#features/notifications/graphql/notifications.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { withDeadline } from '#/test-utils/cacheWaits';
+import type { NotificationCategory } from '#features/notifications/domain/notification';
 import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
 import {
-  DeleteMultipleNotificationsDocument,
+  BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { NotificationListScreen } from '../NotificationListScreen';
 
@@ -42,200 +33,76 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const ME = 'user-1';
+type More = Omit<NotificationSeed, 'id'>;
 
-let log = operationLog();
-
-type Row = UseNotificationsOnLaunch_NotificationFragment;
-
-/** A notification as the server sends it, sent now unless it says when. */
-const row = (overrides: Partial<Row> & Pick<Row, 'id'>): Row => ({
-  __typename: 'Notification',
-  type: NotificationType.HomeJoined,
-  isAuthoredContent: false,
-  status: NotificationStatus.Sent,
-  priority: Priority.Normal,
-  title: null,
-  message: null,
-  payload: {},
-  data: null,
-  category: NotificationCategory.Home,
-  sentAt: new Date().toISOString(),
-  expiresAt: null,
-  sourceId: null,
-  sourceType: null,
-  pantryItemId: null,
-  actionUrl: null,
-  readAt: null,
-  ...overrides,
-});
-
-const homeJoined = (overrides: Partial<Row> = {}) =>
-  row({ id: 'joined', ...overrides });
-
-const lowStock = (overrides: Partial<Row> = {}) =>
-  row({
-    id: 'low',
-    type: NotificationType.LowStock,
-    category: NotificationCategory.Pantry,
+/** A monthly report, sent now. */
+const report = (more: More = {}) =>
+  aNotification({
+    id: 'report',
+    type: 'MONTHLY_REPORT',
+    category: 'SYSTEM',
     data: {
-      __typename: 'LowStockNotificationData',
+      kind: 'monthlyReport',
+      purchaseCount: 12,
+      recipesCooked: 4,
+      wastedItemCount: 1,
+    },
+    sentAt: new Date().toISOString(),
+    ...more,
+  });
+
+const lowStock = (more: More = {}) =>
+  aNotification({
+    id: 'low',
+    data: {
+      kind: 'lowStock',
       itemName: 'Milk',
       currentQuantity: 1,
     },
-    ...overrides,
+    sentAt: new Date().toISOString(),
+    ...more,
   });
 
-const invitation = (overrides: Partial<Row> = {}) =>
-  row({
+const invitation = () =>
+  aNotification({
     id: 'invite',
-    type: NotificationType.HomeInvitation,
+    type: 'HOME_INVITATION',
+    category: 'HOME',
     data: {
-      __typename: 'HomeInvitationNotificationData',
+      kind: 'homeInvitation',
       homeName: 'Beach house',
       inviterName: 'Sam',
       inviteId: 'invite-1',
       token: 'token-1',
     },
-    ...overrides,
+    sentAt: new Date().toISOString(),
   });
 
-type Edge = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof GetNotificationsDocument>['me']
-    >['notificationsConnection']
-  >['edges']
->[number];
-
-const edgeOf = (node: Row): Edge => ({ __typename: 'NotificationEdge', node });
-
-interface Page {
-  category?: NotificationCategory;
-  after?: string;
-  hasNextPage?: boolean;
-  error?: Error;
+/**
+ * The screen over the notifications the device holds; `held: false` is an
+ * account whose feed has not read them whole yet.
+ */
+function openList(
+  notifications: Seed[],
+  server = new EdgeServer(),
+  { held = true }: { held?: boolean } = {},
+) {
+  renderOnDevice(<NotificationListScreen />, {
+    seed: [anAccount({ id: 'user-1', held }), ...notifications],
+    link: server.link,
+  });
+  return server;
 }
 
-/** One page of the feed: the answer to the request naming its category and cursor. */
-const feed = (
-  rows: Row[],
-  { category, after, hasNextPage = false, error }: Page = {},
-) =>
-  recordMock(GetNotificationsDocument, {
-    match: variables =>
-      (isRecord(variables.filter) ? variables.filter.category : undefined) ===
-        category && variables.after === after,
-    error,
-    data: {
-      notificationSummary: {
-        __typename: 'NotificationSummary',
-        id: ME,
-        unreadCount: rows.filter(r => r.status === NotificationStatus.Sent)
-          .length,
-        hasUrgent: false,
-      },
-      me: {
-        __typename: 'User',
-        id: ME,
-        notificationsConnection: {
-          __typename: 'NotificationConnection',
-          totalCount: rows.length,
-          edges: rows.map(edgeOf),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage,
-            endCursor: hasNextPage ? `after-${rows.length}` : null,
-          },
-        },
-      },
-    },
-  });
-
-/** The badge as the server states it after a write. */
-const summary: NotificationSummaryQuery['notificationSummary'] = {
-  __typename: 'NotificationSummary',
-  id: ME,
-  unreadCount: 0,
-  hasUrgent: false,
-};
-
-const markedRead = (id: string, { held = false } = {}) =>
-  recordMock(MarkNotificationAsReadDocument, {
-    held,
-    data: {
+const answeringReads = () =>
+  new EdgeServer()
+    .answers(MarkNotificationAsReadDocument, {
       markNotificationAsRead: {
         __typename: 'MarkNotificationAsReadPayload',
-        notification: {
-          __typename: 'Notification',
-          id,
-          status: NotificationStatus.Read,
-        },
-        notificationSummary: summary,
+        notification: { __typename: 'Notification', id: 'report' },
       },
-    },
-  });
-
-const deleted = () =>
-  recordMock(DeleteNotificationDocument, {
-    data: {
-      deleteNotification: {
-        __typename: 'DeleteNotificationPayload',
-        converged: false,
-        notificationSummary: summary,
-      },
-    },
-  });
-
-const deletedMany = () =>
-  recordMock(DeleteMultipleNotificationsDocument, {
-    data: {
-      deleteMultipleNotifications: {
-        __typename: 'DeleteMultipleNotificationsPayload',
-        summary: { __typename: 'BulkSummary', total: 1 },
-        notificationSummary: summary,
-      },
-    },
-  });
-
-const allMarkedRead = () =>
-  recordMock(MarkAllNotificationsAsReadDocument, {
-    data: {
-      markAllNotificationsAsRead: {
-        __typename: 'MarkAllNotificationsAsReadPayload',
-        summary: { __typename: 'BulkSummary', total: 1 },
-        notificationSummary: summary,
-      },
-    },
-  });
-
-/** The screen once its first page landed; hands back its client. */
-async function openList(
-  pages: ReturnType<typeof recordMock>[],
-  answers: ReturnType<typeof recordMock>[] = [],
-) {
-  const { client } = renderWithApollo(<NotificationListScreen />, {
-    links: [log.link],
-    operationMocks: [...pages, ...answers].map(answer => answer.mock),
-  });
-  await act(() => log.landed(GetNotificationsDocument));
-  return client;
-}
-
-const UNFILTERED = { filter: undefined, first: 30 };
-
-/** Resolves once the unfiltered feed holds `count` notifications. */
-const feedHolds = (client: ApolloClient, count: number) =>
-  screenShows(
-    client,
-    { query: GetNotificationsDocument, variables: UNFILTERED },
-    () =>
-      client.readQuery({
-        query: GetNotificationsDocument,
-        variables: UNFILTERED,
-      })?.me?.notificationsConnection.edges.length,
-    seen => seen === count,
-  );
+    })
+    .holds(MarkNotificationAsReadDocument);
 
 /** Resolves once `fn` is called, failing with `what` if it never is. */
 const calledOnce = (fn: jest.Mock, what: string) =>
@@ -261,150 +128,95 @@ const pickCategory = (category: NotificationCategory) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({
-    user: {
-      id: ME,
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    isOnline: true,
-    apiReachable: null,
-  });
+});
+
+afterEach(() => {
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('the feed', () => {
-  it('shows each notification under the day it came', async () => {
-    await openList([feed([homeJoined()])]);
+  it('shows each notification under the day it came', () => {
+    openList([report()]);
 
     expect(screen.getByText(t('labels.today'))).toBeTruthy();
     expect(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     ).toBeTruthy();
   });
 
-  it('counts the unread urgent ones above the list', async () => {
-    await openList([feed([homeJoined({ priority: Priority.Urgent })])]);
+  it('counts the unread urgent ones above the list', () => {
+    openList([report({ priority: 'URGENT' })]);
 
     expect(
       screen.getByText(t('notifications.urgentUnread', { count: 1 })),
     ).toBeTruthy();
   });
 
-  it('says there are none when the server holds none', async () => {
-    await openList([feed([])]);
+  it('says there are none when the account holds none', () => {
+    openList([]);
 
     expect(screen.getByText(t('empty.noNotifications'))).toBeTruthy();
     expect(screen.queryByText(t('notifications.markAllRead'))).toBeNull();
   });
 
-  it('says the read failed, not that there are none', async () => {
-    await openList([feed([], { error: new Error('Server unavailable') })]);
+  it('says it is loading while the feed is not read whole, not that there are none', () => {
+    openList([], new EdgeServer(), { held: false });
 
-    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
     expect(screen.queryByText(t('empty.noNotifications'))).toBeNull();
   });
 
-  it('asks for the next page at the end of the list', async () => {
-    const next = feed([lowStock()], { after: 'after-1' });
-    const client = await openList([
-      feed([homeJoined()], { hasNextPage: true }),
-      next,
-    ]);
+  it('says it is offline when the feed is not read whole, not that there are none', () => {
+    goOffline();
+    openList([], new EdgeServer(), { held: false });
 
-    fireEvent(screen.UNSAFE_getByType(FlashList), 'endReached');
-    await act(() => feedHolds(client, 2));
-
-    expect(next.fired).toHaveLength(1);
-    expect(
-      screen.getByText(t('notifications.copy.title.LOW_STOCK')),
-    ).toBeTruthy();
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+    expect(screen.queryByText(t('empty.noNotifications'))).toBeNull();
   });
 });
 
 describe('a category', () => {
-  it('is asked of the server', async () => {
-    const pantry = feed([lowStock()], {
-      category: NotificationCategory.Pantry,
-    });
-    await openList([feed([homeJoined()]), pantry]);
+  it('narrows what the device holds, offline too', () => {
+    openList([report(), lowStock()]);
+    goOffline();
 
-    pickCategory(NotificationCategory.Pantry);
-    await act(() => log.landed(GetNotificationsDocument, 2));
+    pickCategory('PANTRY');
 
-    expect(pantry.fired).toHaveLength(1);
     expect(
       screen.getByText(t('notifications.copy.title.LOW_STOCK')),
     ).toBeTruthy();
     expect(
-      screen.queryByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.queryByText(t('notifications.copy.title.MONTHLY_REPORT')),
     ).toBeNull();
-  });
-
-  describe('offline', () => {
-    it('narrows what the device holds, saying more may be on the server', async () => {
-      await openList([feed([homeJoined(), lowStock()], { hasNextPage: true })]);
-      goOffline();
-
-      pickCategory(NotificationCategory.Pantry);
-
-      expect(
-        screen.getByText(t('notifications.copy.title.LOW_STOCK')),
-      ).toBeTruthy();
-      expect(screen.getByText(t('dataState.partialTitle'))).toBeTruthy();
-    });
-
-    it('says it is offline when the device holds none, not that there are none', async () => {
-      await openList([feed([homeJoined()], { hasNextPage: true })]);
-      goOffline();
-
-      pickCategory(NotificationCategory.Pantry);
-
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-      expect(screen.queryByText(t('empty.noNotifications'))).toBeNull();
-      expect(screen.queryByText(t('dataState.partialTitle'))).toBeNull();
-    });
   });
 });
 
 describe('pressing a notification', () => {
-  it('marks it read', async () => {
-    const read = markedRead('joined');
-    await openList([feed([homeJoined()])], [read]);
-
-    fireEvent.press(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
-    );
-    await act(() => log.landed(MarkNotificationAsReadDocument));
-
-    expect(read.fired).toEqual([{ input: { id: 'joined' } }]);
-  });
-
-  it('opens its detail at once, before the server answers the read', async () => {
-    const read = markedRead('joined', { held: true });
-    await openList([feed([homeJoined()])], [read]);
+  it('opens its detail at once and marks it read', async () => {
+    const server = openList([report()], answeringReads());
     const opened = calledOnce(
       mockNav.toNotificationDestination,
       'opening the detail',
     );
 
     fireEvent.press(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     );
     await opened;
 
     expect(mockNav.toNotificationDestination).toHaveBeenCalledWith({
       kind: 'detail',
-      id: 'joined',
+      id: 'report',
     });
-    read.release();
-    await act(() => log.landed(MarkNotificationAsReadDocument));
+    await server.release();
+    expect(server.requestsFor(MarkNotificationAsReadDocument)).toEqual([
+      { input: { id: 'report' } },
+    ]);
   });
 
   // As tapping its push does: a feature's notification opens that feature.
   it('opens the pantry for a pantry notification, not its detail', async () => {
-    await openList([feed([lowStock({ status: NotificationStatus.Read })])]);
+    openList([lowStock({ read: true })]);
     const opened = calledOnce(
       mockNav.toNotificationDestination,
       'opening the pantry',
@@ -421,8 +233,7 @@ describe('pressing a notification', () => {
   });
 
   it('offers to answer an invitation at once', async () => {
-    const read = markedRead('invite', { held: true });
-    await openList([feed([invitation()])], [read]);
+    const server = openList([invitation()], answeringReads());
 
     fireEvent.press(
       screen.getByText(t('notifications.copy.title.HOME_INVITATION')),
@@ -432,52 +243,70 @@ describe('pressing a notification', () => {
       screen.getByText(t('labels.invitedBy', { name: 'Sam' })),
     ).toBeVisible();
     expect(mockNav.toNotificationDestination).not.toHaveBeenCalled();
-    read.release();
-    await act(() => log.landed(MarkNotificationAsReadDocument));
+    await server.release();
   });
 });
 
 describe('the list actions', () => {
   it('dismiss one notification', async () => {
-    const dismissed = deleted();
-    await openList([feed([homeJoined()])], [dismissed]);
+    const server = openList(
+      [report()],
+      new EdgeServer().answers(DeleteNotificationDocument, {
+        deleteNotification: {
+          __typename: 'DeleteNotificationPayload',
+          converged: false,
+        },
+      }),
+    );
 
     fireEvent.press(screen.getByLabelText(t('notifications.dismissA11y')));
-    await act(() => log.landed(DeleteNotificationDocument));
+    await server.answered(DeleteNotificationDocument);
 
-    expect(dismissed.fired).toEqual([{ input: { id: 'joined' } }]);
+    expect(server.requestsFor(DeleteNotificationDocument)).toEqual([
+      { input: { id: 'report' } },
+    ]);
   });
 
   it('mark them all read', async () => {
-    const markAll = allMarkedRead();
-    await openList([feed([homeJoined()])], [markAll]);
+    const server = openList(
+      [report()],
+      new EdgeServer().answers(MarkAllNotificationsAsReadDocument, {
+        markAllNotificationsAsRead: {
+          __typename: 'MarkAllNotificationsAsReadPayload',
+          summary: { __typename: 'BulkSummary', total: 1 },
+        },
+      }),
+    );
 
     fireEvent.press(screen.getByText(t('notifications.markAllRead')));
-    await act(() => log.landed(MarkAllNotificationsAsReadDocument));
+    await server.answered(MarkAllNotificationsAsReadDocument);
 
-    expect(markAll.fired).toHaveLength(1);
+    expect(server.requestsFor(MarkAllNotificationsAsReadDocument)).toHaveLength(
+      1,
+    );
   });
 
   it('clear only the read ones', async () => {
-    const cleared = deletedMany();
-    await openList(
-      [
-        feed([
-          lowStock({ status: NotificationStatus.Read }),
-          homeJoined({ status: NotificationStatus.Sent }),
-        ]),
-      ],
-      [cleared],
+    const server = openList(
+      [lowStock({ read: true }), report()],
+      new EdgeServer().answers(BulkDeleteNotificationsDocument, {
+        bulkDeleteNotifications: {
+          __typename: 'BulkDeleteNotificationsPayload',
+          summary: { __typename: 'BulkSummary', total: 1 },
+        },
+      }),
     );
 
     fireEvent.press(screen.getByText(t('labels.clearRead')));
-    await act(() => log.landed(DeleteMultipleNotificationsDocument));
+    await server.answered(BulkDeleteNotificationsDocument);
 
-    expect(cleared.fired).toEqual([{ input: { ids: ['low'] } }]);
+    expect(server.requestsFor(BulkDeleteNotificationsDocument)).toEqual([
+      { input: { ids: ['low'] } },
+    ]);
   });
 
-  it('open the settings', async () => {
-    await openList([feed([])]);
+  it('open the settings', () => {
+    openList([]);
 
     fireEvent.press(screen.getByLabelText(t('a11y.notificationSettings')));
 

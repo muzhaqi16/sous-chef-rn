@@ -1,6 +1,6 @@
 import { ApolloLink } from '@apollo/client';
 import { tap } from 'rxjs';
-import { useStore } from '#store';
+import { clearClientUpgradeRequired } from '#store/networkAccessors';
 import { announceClientReleaseAvailable } from '../clientUpgradeNotice';
 
 // The version gate refuses before Apollo runs, with a 426; a 2xx passed it. A
@@ -38,7 +38,7 @@ export const createClientReleaseLink = () =>
       tap(result => {
         const response: unknown = operation.getContext().response;
         if (passedVersionGate(response)) {
-          useStore.getState().clearClientUpgradeRequired();
+          clearClientUpgradeRequired();
         }
         const recommended = readRecommendedVersion(result.extensions);
         if (recommended) announceClientReleaseAvailable(recommended);

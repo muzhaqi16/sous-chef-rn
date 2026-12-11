@@ -8,7 +8,7 @@ import { ShoppingListErrorBoundary } from '#components/providers/ScreenErrorBoun
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { ShoppingListSkeleton } from '#features/shoppingList/components/skeletons/ShoppingListSkeleton';
 
-import { useStore } from '#store';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
@@ -17,6 +17,7 @@ import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle'
 
 import { ShoppingListMainContent } from '#features/shoppingList/components/ShoppingListMainContent';
 import { Screen } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 /**
@@ -31,11 +32,12 @@ const ShoppingListMainInner: React.FC = () => {
   const route = useRoute();
   const deepLinkedListId = (route.params as { listId?: string } | undefined)
     ?.listId;
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
   useEffect(() => {
     if (deepLinkedListId) {
-      useStore.getState().setSelectedShoppingListId(deepLinkedListId);
+      setSelectedShoppingListId(deepLinkedListId);
     }
-  }, [deepLinkedListId]);
+  }, [deepLinkedListId, setSelectedShoppingListId]);
 
   // --- Screen Data Hook ---
   const screenData = useShoppingListScreen();
@@ -111,7 +113,6 @@ const ShoppingListMainFallback: React.FC = () => {
             <FilterTabBar
               navigationState={{ index: 0, routes: skeletonRoutes }}
               jumpTo={noop}
-              counts={{ shopping: 0, purchased: 0 }}
             />
           </>
         }
@@ -123,11 +124,19 @@ const ShoppingListMainFallback: React.FC = () => {
 };
 
 // Screen-level error boundary prevents full app reset on mutation failures
-export const ShoppingListMain: React.FC = () => (
-  <ShoppingListErrorBoundary>
-    <DeferredScreen
-      fallback={<ShoppingListMainFallback />}
-      component={ShoppingListMainInner}
-    />
-  </ShoppingListErrorBoundary>
-);
+export const ShoppingListMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <ShoppingListErrorBoundary>
+      <HeldDataGate
+        header={{ variant: 'tab', title: t('labels.shoppingList') }}
+        testID={shoppingListTestIDs.screen}
+      >
+        <DeferredScreen
+          fallback={<ShoppingListMainFallback />}
+          component={ShoppingListMainInner}
+        />
+      </HeldDataGate>
+    </ShoppingListErrorBoundary>
+  );
+};

@@ -4,40 +4,33 @@ import React from 'react';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  type MockDataFor,
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { homesData } from '#/test-utils/fixtures/homeFixtures';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
-import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { kitTestIDs } from '#components/testIDs';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { Text as AppText } from '#components/atoms/Text';
 import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
 } from '../FilteredPantryItems';
 
-// The day stays fixed: the hook's midnight timer re-arms itself.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: with no navigator, the screen is focused while
 // mounted.
@@ -54,30 +47,27 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type PantryAnswer = MockDataFor<typeof GetPantryDocument>;
-type Row = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<PantryAnswer['pantry']>['itemsConnection']>['edges']
-  >[number]['node']
->;
-
 const day = (offset: number) => {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   return toDateKey(date);
 };
 
-/** A stocked, undated row; its catalog item's id is unlike its own. */
-const row = (id: string, itemName: string, state: Row = {}): Row => ({
-  __typename: 'PantryItem',
-  id,
-  itemId: `catalog-${id}`,
-  itemName,
-  quantity: 1,
-  isLowStock: false,
-  expiresOn: null,
-  ...state,
-});
+/** A stocked, undated stack; its catalog item's id is unlike its own. */
+const row = (
+  id: string,
+  name: string,
+  state: Partial<PantryItemSeed> = {},
+): PantryItemSeed =>
+  aPantryItem({
+    id,
+    name,
+    item: { id: `catalog-${id}` },
+    quantity: 1,
+    isLowStock: false,
+    expiresOn: null,
+    ...state,
+  });
 
 const eggs = row('eggs', 'Eggs', { isLowStock: true });
 const rice = row('rice', 'Rice');
@@ -87,130 +77,64 @@ const yogurt = row('yogurt', 'Yogurt', { expiresOn: day(EXPIRING_SOON_DAYS) });
 const salmon = row('salmon', 'Salmon', { expiresOn: day(-6) });
 const emptyJam = row('jam', 'Jam', { quantity: 0, expiresOn: day(1) });
 
-/** What the server answers each view with; `expiringSoon` has no lower bound. */
-const SERVED = {
-  lowStock: [eggs],
-  expiringSoon: [yogurt, salmon, emptyJam, milk, soup],
-  all: [eggs, rice, soup, milk, yogurt, salmon, emptyJam],
-};
+const EVERY_ROW = [eggs, rice, soup, milk, yogurt, salmon, emptyJam];
 
-const pantryPage = (rows: Row[], hasNextPage = false): PantryAnswer => ({
-  pantry: {
-    id: 'p1',
-    itemsConnection: {
-      edges: rows.map(node => ({ node })),
-      pageInfo: { hasNextPage, endCursor: hasNextPage ? 'page-1' : null },
-    },
-  },
-});
-
-/** The server: each view's rows, one page unless a second is asked for. */
-function pantryServer({
-  morePages = false,
-  nextPage = [rice],
-}: { morePages?: boolean; nextPage?: Row[] } = {}) {
-  return recordMock(GetPantryDocument, {
-    dataFor: vars => {
-      if (vars.itemsCursor) return pantryPage(nextPage);
-      const filter = isRecord(vars.itemsFilter) ? vars.itemsFilter : {};
-      const rows = filter.lowStock
-        ? SERVED.lowStock
-        : filter.expiringSoon
-        ? SERVED.expiringSoon
-        : SERVED.all;
-      return pantryPage(rows, morePages);
+/** A server that adds to a list whatever it is sent. */
+const addsAll = () =>
+  new EdgeServer().answers(AddItemToShoppingListDocument, {
+    addItemsToShoppingList: {
+      __typename: 'AddItemsToShoppingListPayload',
+      results: [{ index: 0, success: true, failure: null }],
     },
   });
+
+const FAMILY = { id: 'h1', name: 'Family' };
+
+/** What Groceries lists to buy, by name, as its tab shows it. */
+function GroceriesToBuy() {
+  const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+  return state.unpurchased.items.map(({ id, itemName }) => (
+    <AppText key={id}>{`on Groceries: ${itemName ?? ''}`}</AppText>
+  ));
 }
-
-/**
- * A list of the home, where the user holds `role`. Both list reads select the
- * home's membership, so both state it, as the server would.
- */
-const homeList = (
-  id: string,
-  name: string,
-  role: MembershipRole,
-): NonNullable<
-  MockDataFor<typeof GetShoppingListDetailsDocument>['shoppingList']
-> => ({
-  __typename: 'ShoppingList',
-  id,
-  name,
-  homeId: 'h1',
-  home: {
-    __typename: 'Home',
-    id: 'h1',
-    myMembership: { __typename: 'Membership', id: 'm-h1', role },
-  },
-  ownerships: [],
-});
-
-const addLands = () =>
-  recordMock(AddItemToShoppingListDocument, {
-    data: {
-      addItemsToShoppingList: {
-        __typename: 'AddItemsToShoppingListPayload',
-        results: [{ index: 0, success: true, failure: null }],
-      },
-    },
-  });
-
-let log = operationLog();
 
 interface Render {
   mode?: FilteredPantryItemsMode;
-  /** The user's role in the home the chosen list belongs to. */
-  role?: MembershipRole;
-  /** Answers that take precedence over the ones every visit gets. */
-  answers?: ReturnType<typeof recordMock>[];
-  pantry?: ReturnType<typeof recordMock>;
+  /** The user's role in the home the lists belong to. */
+  role?: 'MEMBER' | 'GUEST';
+  server?: EdgeServer;
+  /** The stacks the pantry holds. */
+  held?: readonly PantryItemSeed[];
 }
 
-/** The screen as the pantry opens it, over homes the app has already read. */
+/** The screen as the pantry opens it, over the home, its pantry and its lists. */
 function renderScreen({
   mode,
-  role = MembershipRole.Member,
-  answers = [],
-  pantry = pantryServer(),
+  role = 'MEMBER',
+  server = addsAll(),
+  held = EVERY_ROW,
 }: Render = {}) {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesData([{ id: 'h1', pantries: [{ id: 'p1' }] }]),
-  });
-  renderWithApollo(
-    <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />,
+  renderOnDevice(
+    <>
+      <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />
+      <GroceriesToBuy />
+    </>,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        pantry.mock,
-        recordMock(GetShoppingListDetailsDocument, {
-          data: { shoppingList: homeList('list-1', 'Groceries', role) },
-        }).mock,
-        recordMock(GetShoppingListsLiteDocument, {
-          data: {
-            shoppingLists: {
-              edges: [
-                { node: homeList('list-1', 'Groceries', role) },
-                { node: homeList('list-2', 'Weekend', role) },
-              ],
-            },
-          },
-        }).mock,
-        addLands().mock,
+      seed: [
+        anAccount(),
+        aHome({ id: 'h1', name: 'Home', role, pantries: ['p1'] }),
+        aPantry({ id: 'p1', homeId: 'h1', items: held, selected: true }),
+        aShoppingList({ id: 'list-1', name: 'Groceries', home: FAMILY }),
+        aShoppingList({ id: 'list-2', name: 'Weekend', home: FAMILY }),
       ],
+      link: server.link,
     },
   );
+  return server;
 }
 
-/** The screen once its view has been read. */
-async function openScreen(options: Render = {}) {
-  renderScreen(options);
-  await log.landed(GetPantryDocument);
-}
+/** The screen over its held rows, which it reads as it mounts. */
+const openScreen = renderScreen;
 
 const names = () =>
   screen
@@ -227,17 +151,7 @@ const rowCarts = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'member@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: 'h1',
-    selectedPantryId: 'p1',
-    isHomeSelectionReady: true,
     selectedShoppingListId: 'list-1',
     isOnline: true,
     apiReachable: true,
@@ -246,125 +160,46 @@ beforeEach(() => {
 
 describe('which rows each view lists', () => {
   it('opens on low stock when no view is named', async () => {
-    await openScreen();
+    openScreen();
 
     expect(screen.getByText(t('filteredPantry.lowStockTitle'))).toBeTruthy();
   });
 
   // What the badge counts, not the `lowStockAlert` notification opt-in.
-  it('asks the server for low stock as the badge counts it', async () => {
-    const pantry = pantryServer();
-    await openScreen({ mode: 'lowStock', pantry });
+  it('lists low stock as the badge counts it', async () => {
+    openScreen({ mode: 'lowStock' });
 
-    expect(pantry.fired).toContainEqual(
-      expect.objectContaining({ itemsFilter: { lowStock: true } }),
-    );
     expect(names()).toEqual(['Eggs']);
   });
 
-  it('lists the stocked rows due within the window, from the superset the server sends', async () => {
-    const pantry = pantryServer();
-    await openScreen({ mode: 'expiring', pantry });
+  it('lists the stocked rows due within the window', async () => {
+    openScreen({ mode: 'expiring' });
 
-    expect(pantry.fired).toContainEqual(
-      expect.objectContaining({
-        itemsFilter: { expiringSoon: true, today: todayKey() },
-      }),
-    );
     expect(names().sort()).toEqual(['Milk', 'Soup', 'Yogurt']);
   });
 
   it('lists what expires soonest first', async () => {
-    await openScreen({ mode: 'expiring' });
+    openScreen({ mode: 'expiring' });
 
     expect(names()).toEqual(['Soup', 'Milk', 'Yogurt']);
   });
 
   it('lists as expired only what is past its date', async () => {
-    await openScreen({ mode: 'expired' });
+    openScreen({ mode: 'expired' });
 
     expect(names()).toEqual(['Salmon']);
   });
 
-  it('pages through the whole view online', async () => {
-    const pantry = pantryServer({ morePages: true, nextPage: [milk] });
-    renderScreen({ mode: 'expiring', pantry });
-    await log.landed(GetPantryDocument, 2);
-
-    expect(pantry.fired).toContainEqual(
-      expect.objectContaining({ itemsCursor: 'page-1' }),
-    );
-  });
-
-  it('says all is stocked when the server finds nothing low', async () => {
-    await openScreen({
-      mode: 'lowStock',
-      pantry: recordMock(GetPantryDocument, { data: pantryPage([]) }),
-    });
+  it('says all is stocked when nothing held is low', async () => {
+    openScreen({ mode: 'lowStock', held: [rice] });
 
     expect(screen.getByText(t('filteredPantry.lowStockEmpty'))).toBeTruthy();
-  });
-
-  it('shows the row skeleton while the view is read', () => {
-    renderScreen({
-      pantry: recordMock(GetPantryDocument, {
-        data: pantryPage([eggs]),
-        held: true,
-      }),
-    });
-
-    expect(screen.getByTestId(pantryTestIDs.loading)).toBeTruthy();
-  });
-
-  // "All items are above minimum stock levels" is good news the app has no
-  // evidence for when the read failed.
-  it('offers a retry, not good news, when the read fails', async () => {
-    await openScreen({
-      pantry: recordMock(GetPantryDocument, { error: new Error('500') }),
-    });
-
-    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
-    expect(screen.queryByText(t('filteredPantry.lowStockEmpty'))).toBeNull();
-  });
-
-  describe('offline', () => {
-    beforeEach(() => useStore.setState({ apiReachable: false }));
-
-    it('narrows the rows the pantry holds, asking for no view', async () => {
-      const pantry = pantryServer();
-      await openScreen({ mode: 'lowStock', pantry });
-
-      expect(pantry.fired.every(vars => vars.itemsFilter == null)).toBe(true);
-      expect(names()).toEqual(['Eggs']);
-    });
-
-    it('says there may be more, and pages no further', async () => {
-      const pantry = pantryServer({ morePages: true });
-      await openScreen({ mode: 'lowStock', pantry });
-
-      expect(screen.getByTestId(pantryTestIDs.filteredPartial)).toBeTruthy();
-      expect(pantry.fired).not.toContainEqual(
-        expect.objectContaining({ itemsCursor: 'page-1' }),
-      );
-    });
-
-    it('claims nothing about stock when no held row matches and there may be more', async () => {
-      await openScreen({
-        mode: 'lowStock',
-        pantry: recordMock(GetPantryDocument, {
-          data: pantryPage([rice], true),
-        }),
-      });
-
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-      expect(screen.queryByText(t('filteredPantry.lowStockEmpty'))).toBeNull();
-    });
   });
 });
 
 describe('a row', () => {
   it('opens its detail', async () => {
-    await openScreen();
+    openScreen();
 
     fireEvent.press(screen.getByText('Eggs'));
 
@@ -378,7 +213,7 @@ describe('the cart', () => {
   it.each<FilteredPantryItemsMode>(['lowStock', 'expiring', 'expired'])(
     'is offered on every row in %s',
     async mode => {
-      await openScreen({ mode });
+      openScreen({ mode });
 
       expect(rowCarts()).toHaveLength(names().length);
       expect(headerCart()).toBeTruthy();
@@ -387,14 +222,15 @@ describe('the cart', () => {
 
   // `item: { itemId }` is resolved as a catalog item: the row's own id is
   // refused, for every user, every time.
-  it('adds a row to the chosen list as its catalog item', async () => {
-    const add = addLands();
-    await openScreen({ answers: [add] });
+  it('adds a row to the chosen list as its catalog item, named as the row shows it', async () => {
+    const server = openScreen({
+      server: addsAll().holds(AddItemToShoppingListDocument),
+    });
 
     fireEvent.press(rowCarts()[0]!);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.receives(AddItemToShoppingListDocument);
 
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       {
         input: {
           shoppingListId: 'list-1',
@@ -404,19 +240,20 @@ describe('the cart', () => {
         },
       },
     ]);
+    // Held until the server answers, it is listed as the row names it.
+    expect(screen.getByText('on Groceries: Eggs')).toBeVisible();
+    await server.release(AddItemToShoppingListDocument);
   });
 
   it('asks which list to add to when none is chosen', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    const add = addLands();
-    await openScreen({ answers: [add] });
-    await log.landed(GetShoppingListsLiteDocument);
+    const server = openScreen();
 
     fireEvent.press(rowCarts()[0]!);
     fireEvent.press(screen.getByText('Weekend'));
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       {
         input: expect.objectContaining({ shoppingListId: 'list-2' }),
       },
@@ -424,22 +261,18 @@ describe('the cart', () => {
   });
 
   it('says so when the list refuses the add', async () => {
-    await openScreen({
-      answers: [
-        recordMock(AddItemToShoppingListDocument, {
-          data: {
-            addItemsToShoppingList: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'Not yours',
-            },
-          },
-        }),
-      ],
+    const server = openScreen({
+      server: new EdgeServer().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'Not yours',
+        },
+      }),
     });
 
     fireEvent.press(rowCarts()[0]!);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('labels.error'),
@@ -448,43 +281,47 @@ describe('the cart', () => {
   });
 
   it('is withheld from a guest of the chosen list', async () => {
-    await openScreen({ role: MembershipRole.Guest });
-    await log.landed(GetShoppingListDetailsDocument);
-    await log.landed(GetShoppingListsLiteDocument);
+    openScreen({ role: 'GUEST' });
 
     expect(screen.queryByLabelText(addLabel())).not.toBeOnTheScreen();
   });
 
   // Unknown is not a refusal: the cart is what asks which list.
-  it('is offered while the list’s permission is still being read', async () => {
-    const details = recordMock(GetShoppingListDetailsDocument, { held: true });
-    await openScreen({ answers: [details] });
+  it('is offered while the chosen list is not on the device', async () => {
+    useStore.setState({ selectedShoppingListId: 'list-9' });
+    openScreen();
 
     expect(rowCarts()).toHaveLength(1);
   });
 
-  it('adds from the header every row the view shows, and no other', async () => {
+  it('adds from the header every row the view shows, and no other, each named as it shows', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    const add = addLands();
-    await openScreen({ mode: 'expiring', answers: [add] });
-    await log.landed(GetShoppingListsLiteDocument);
+    // The last add held: until the server answers, it is listed as its row names it.
+    const edge = addsAll().holds(AddItemToShoppingListDocument, {
+      when: () => edge.requestsFor(AddItemToShoppingListDocument).length === 3,
+    });
+    const server = openScreen({ mode: 'expiring', server: edge });
 
     fireEvent.press(headerCart());
-    fireEvent.press(screen.getByText('Weekend'));
-    await log.landed(AddItemToShoppingListDocument, 3);
+    fireEvent.press(screen.getByText('Groceries'));
+    await server.receives(AddItemToShoppingListDocument, 3);
 
-    const added = add.fired.flatMap(vars =>
-      isRecord(vars.input) && Array.isArray(vars.input.items)
-        ? vars.input.items.map((item: unknown) =>
-            isRecord(item) && isRecord(item.item) ? item.item.itemId : null,
-          )
-        : [],
-    );
+    const added = server
+      .requestsFor(AddItemToShoppingListDocument)
+      .flatMap(vars =>
+        isRecord(vars.input) && Array.isArray(vars.input.items)
+          ? vars.input.items.map((item: unknown) =>
+              isRecord(item) && isRecord(item.item) ? item.item.itemId : null,
+            )
+          : [],
+      );
     expect(added).toEqual(['catalog-soup', 'catalog-milk', 'catalog-yogurt']);
+    expect(screen.getByText('on Groceries: Yogurt')).toBeVisible();
+    await server.release(AddItemToShoppingListDocument);
   });
 
   it('names a new list after the view', async () => {
-    await openScreen({ mode: 'lowStock' });
+    openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
     fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
@@ -497,7 +334,7 @@ describe('the cart', () => {
   });
 
   it('asks for a new list name on the field when there is none', async () => {
-    await openScreen({ mode: 'lowStock' });
+    openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
     fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));
@@ -518,7 +355,7 @@ describe('the cart', () => {
   });
 
   it('names a new list afresh each time naming opens', async () => {
-    await openScreen({ mode: 'lowStock' });
+    openScreen({ mode: 'lowStock' });
 
     fireEvent.press(headerCart());
     fireEvent.press(screen.getByText(t('shoppingListPicker.newList')));

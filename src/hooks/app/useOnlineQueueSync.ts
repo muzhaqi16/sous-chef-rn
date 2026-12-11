@@ -1,6 +1,15 @@
 import { useEffect } from 'react';
-import { useAppStore, useIsOnline, useUserId } from '#store/useAppStore';
-import { useStore } from '#store';
+import {
+  useHasSessionAccessToken,
+  useIsOnline,
+  useSessionAccessToken,
+  useUserId,
+} from '#store/useAppStore';
+import {
+  isTokenRefreshDeferred,
+  settleDeferredTokenRefresh,
+} from '#store/networkAccessors';
+import { sessionRefreshToken } from '#store/sessionAccessors';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 import { resumeWebSocketAfterOnline } from '#apollo/links/wsLink';
@@ -19,8 +28,8 @@ export function useOnlineQueueSync(): void {
   // `accessToken` comes from the keychain asynchronously, so they land at
   // different times. A boolean, so a token ROTATION does not re-run this.
   const userId = useUserId();
-  const hasAccessToken = useAppStore(state => !!state.accessToken);
-  const accessToken = useAppStore(state => state.accessToken);
+  const hasAccessToken = useHasSessionAccessToken();
+  const accessToken = useSessionAccessToken();
 
   // The permanent-failure handler is registered by `useCoreStartup`, not here —
   // `setFailureHandler` is last-write-wins and one owner is the whole point.
@@ -49,12 +58,11 @@ export function useOnlineQueueSync(): void {
     // and `performTokenRefresh` has no timeout over its retry loop), stranding
     // the queue silently. Replaying with a stale token costs one retry, since
     // the replay path refreshes and retries on an auth error.
-    const state = useStore.getState();
-    if (state.needsTokenRefresh && state.refreshToken) {
+    if (isTokenRefreshDeferred() && sessionRefreshToken()) {
       proactiveTokenRefresh()
         .then(newToken => {
           if (newToken) {
-            useStore.getState().setNeedsTokenRefresh(false);
+            settleDeferredTokenRefresh();
           }
         })
         .catch(() => {

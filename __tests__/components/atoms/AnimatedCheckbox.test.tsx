@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render, userEvent } from '@testing-library/react-native';
+import { render, userEvent, screen } from '@testing-library/react-native';
 import { AnimatedCheckbox } from '#features/shoppingList/components/AnimatedCheckbox';
 
 jest.mock('@shopify/flash-list', () => ({
@@ -18,26 +18,24 @@ jest.mock('../../../src/services/haptic/HapticService', () => ({
 
 describe('AnimatedCheckbox', () => {
   it('renders without crashing', () => {
-    const { toJSON } = render(
-      <AnimatedCheckbox checked={false} testID="checkbox" />,
-    );
-    expect(toJSON()).toBeTruthy();
+    render(<AnimatedCheckbox checked={false} testID="checkbox" />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('calls onPress when pressed', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    render(
       <AnimatedCheckbox checked={false} onPress={onPress} testID="checkbox" />,
     );
-    await user.press(getByTestId('checkbox'));
+    await user.press(screen.getByTestId('checkbox'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('does not call onPress when disabled', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
-    const { getByTestId } = render(
+    render(
       <AnimatedCheckbox
         checked={false}
         onPress={onPress}
@@ -45,14 +43,12 @@ describe('AnimatedCheckbox', () => {
         testID="checkbox"
       />,
     );
-    await user.press(getByTestId('checkbox'));
+    await user.press(screen.getByTestId('checkbox'));
     expect(onPress).not.toHaveBeenCalled();
   });
 
   it('renders checked state', () => {
-    const { toJSON } = render(
-      <AnimatedCheckbox checked={true} testID="checkbox" />,
-    );
-    expect(toJSON()).toBeTruthy();
+    render(<AnimatedCheckbox checked={true} testID="checkbox" />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 });

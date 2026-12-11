@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
@@ -7,6 +7,10 @@ import {
   TEMPLATE_CATEGORY_LABEL_KEYS,
 } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import {
+  TEMPLATE_CATEGORIES,
+  type MealType,
+} from '#entities/mealPlan/domain/mealPlan';
 import { StyleSheet } from 'react-native-unistyles';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Pressable } from '#components/atoms/themedComponents';
@@ -20,41 +24,31 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useMealTemplateEditor } from '#features/mealPlan/hooks/useMealTemplateEditor';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
 import { useCooksFor } from '#features/profile/hooks/useCooksFor';
-import { TemplateCategory, MealType } from '#graphql/generated/schemaTypes';
 import { generateId } from '#utils/generateId';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import {
-  parseCommaTags,
-  reportValidationErrors,
-} from '#utils/validation/common';
+import { reportValidationErrors } from '#utils/validation/common';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import {
-  changedMealRef,
   mealRefOf,
+  newMealTemplate,
+  templateChanges,
   templateDefaults,
+  templateFormValues,
   templateItemDefaults,
   templateItemSchema,
+  templateMealChanges,
+  templateMealOf,
   templateSchema,
   type TemplateFormValues,
   type TemplateItemFormValues,
 } from './mealTemplateBuilderFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-
-const CATEGORY_OPTIONS = [
-  TemplateCategory.Weekly,
-  TemplateCategory.Monthly,
-  TemplateCategory.Breakfast,
-  TemplateCategory.Lunch,
-  TemplateCategory.Dinner,
-  TemplateCategory.Holiday,
-  TemplateCategory.SpecialDiet,
-  TemplateCategory.Custom,
-];
 
 // A meal held in the builder before it becomes a server item (create mode) or
 // mirrored from a loaded template item (edit mode; `serverId` is set).
@@ -69,9 +63,13 @@ interface DraftItem {
   servings: number;
 }
 
-export const MealTemplateBuilderScreen: React.FC<
-  StaticScreenProps<{ templateId?: string } | undefined>
-> = ({ route }) => {
+type MealTemplateBuilderProps = StaticScreenProps<
+  { templateId?: string } | undefined
+>;
+
+const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
+  route,
+}) => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
   const templateId = route.params?.templateId;
@@ -80,9 +78,9 @@ export const MealTemplateBuilderScreen: React.FC<
   const {
     createTemplate,
     updateTemplate,
-    addItem,
-    updateItem,
-    removeItem,
+    addMeal,
+    updateMeal,
+    removeMeal,
     readRecipeName,
     creating,
     updating,
@@ -93,6 +91,7 @@ export const MealTemplateBuilderScreen: React.FC<
   const {
     template: loaded,
     items: loadedItems,
+    recipeNameOf,
     state: loadState,
     refetch: reloadTemplate,
   } = useMealTemplateForEdit(templateId);
@@ -100,20 +99,27 @@ export const MealTemplateBuilderScreen: React.FC<
   // Two forms on one screen: the template's own metadata, and the sub-form that
   // adds one meal to it.
   const cooksFor = useCooksFor();
+  const readValues = loaded ? templateFormValues(loaded) : undefined;
   const templateForm = useForm<TemplateFormValues>({
     resolver: yupResolver(templateSchema),
-    defaultValues: templateDefaults(TemplateCategory.Weekly, cooksFor),
+    defaultValues: readValues ?? templateDefaults('WEEKLY', cooksFor),
+    // The template as the device holds it, whenever that changes; a field the
+    // person changed keeps what they typed.
+    values: readValues,
+    resetOptions: { keepDirtyValues: true },
     mode: 'onTouched',
   });
+  const { dirtyFields: templateDirty } = templateForm.formState;
 
   // Draft items (create mode). In edit mode the list comes from the loaded template's meals.
   const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
 
   const itemForm = useForm<TemplateItemFormValues>({
     resolver: yupResolver(templateItemSchema),
-    defaultValues: templateItemDefaults(MealType.Breakfast, cooksFor),
+    defaultValues: templateItemDefaults('BREAKFAST', cooksFor),
     mode: 'onTouched',
   });
+  const { dirtyFields: itemDirty } = itemForm.formState;
   const [editingKey, setEditingKey] = useState<string | null>(null);
   // The profile can answer after the forms mounted: it fills the servings a
   // new template and a new meal start with, only while the user has not
@@ -137,22 +143,6 @@ export const MealTemplateBuilderScreen: React.FC<
     name: ['itemRecipeId', 'itemRecipeName', 'itemMealType'],
   });
 
-  // An effect, not a render-time adjustment: `reset` notifies every mounted
-  // `Controller` synchronously. Keyed on the id: a cache write emits a new
-  // object for the same template, and rehydrating on it discards unsaved edits.
-  const hydratedTemplateId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!loaded || hydratedTemplateId.current === loaded.id) return;
-    hydratedTemplateId.current = loaded.id;
-    templateForm.reset({
-      name: loaded.name,
-      category: loaded.category,
-      description: loaded.description ?? '',
-      defaultServings: String(loaded.defaultServings),
-      tags: loaded.tags.join(', '),
-    });
-  }, [loaded, templateForm]);
-
   const items: DraftItem[] = isEdit
     ? loadedItems.map(item => ({
         key: item.id,
@@ -161,13 +151,13 @@ export const MealTemplateBuilderScreen: React.FC<
         mealType: item.mealType,
         customMealName: item.customMealName ?? '',
         recipeId: item.recipe?.id ?? null,
-        recipeName: item.recipe?.name ?? '',
+        recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
         servings: item.servings ?? 2,
       }))
     : draftItems;
 
   const resetItemForm = () => {
-    itemForm.reset(templateItemDefaults(MealType.Breakfast, cooksFor));
+    itemForm.reset(templateItemDefaults('BREAKFAST', cooksFor));
     setEditingKey(null);
     setEditingServerId(null);
   };
@@ -188,7 +178,7 @@ export const MealTemplateBuilderScreen: React.FC<
   const handlePickRecipe = (recipeId: string, mealType: MealType) => {
     itemForm.setValue('itemRecipeId', recipeId);
     itemForm.setValue('itemRecipeName', readRecipeName(recipeId));
-    itemForm.setValue('itemMealType', mealType);
+    itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
     // The recipe satisfies the name rule, so re-run it to clear a stale error.
     void itemForm.trigger('itemName');
   };
@@ -197,7 +187,7 @@ export const MealTemplateBuilderScreen: React.FC<
     itemForm.setValue('itemRecipeId', '');
     itemForm.setValue('itemRecipeName', '');
     itemForm.setValue('itemName', name);
-    itemForm.setValue('itemMealType', mealType);
+    itemForm.setValue('itemMealType', mealType, { shouldDirty: true });
   };
 
   const clearRecipe = () => {
@@ -208,31 +198,19 @@ export const MealTemplateBuilderScreen: React.FC<
   // Reaching here means the sub-form's schema passed, so the missing-name rule
   // has already reported itself on the name field.
   const onValidItem = async (values: TemplateItemFormValues) => {
-    const { itemDay: day, itemMealType: mealType, itemServings } = values;
-    const dayOffset = parseInt(day) || 0;
-    const servings = parseInt(itemServings) || 2;
-
-    if (isEdit && templateId) {
+    if (templateId) {
       const original = items.find(it => it.serverId === editingServerId);
-      const meal = original ? changedMealRef(original, values) : undefined;
       const ok = editingServerId
-        ? await updateItem({
-            id: editingServerId,
-            dayOffset,
-            mealType,
-            servings,
-            ...(meal ? { meal } : {}),
-          })
-        : await addItem({
-            templateId,
-            dayOffset,
-            mealType,
-            meal: mealRefOf(values),
-            servings,
-          });
+        ? await updateMeal(
+            editingServerId,
+            templateMealChanges(values, itemDirty, original),
+          )
+        : await addMeal(templateId, templateMealOf(values));
       if (ok) resetItemForm();
       return;
     }
+
+    const { dayOffset, mealType, servings } = templateMealOf(values);
 
     setDraftItems(prev => {
       const next: DraftItem = {
@@ -256,7 +234,7 @@ export const MealTemplateBuilderScreen: React.FC<
 
   const handleRemoveItem = (item: DraftItem) => {
     if (isEdit && item.serverId) {
-      void removeItem(item.serverId, templateId);
+      void removeMeal(item.serverId);
     } else {
       setDraftItems(prev => prev.filter(it => it.key !== item.key));
     }
@@ -265,43 +243,33 @@ export const MealTemplateBuilderScreen: React.FC<
 
   // Reaching here means the template schema passed, so the missing-name rule
   // has already reported itself on the name field.
-  const onValidTemplate = async ({
-    name,
-    category,
-    description,
-    defaultServings,
-    tags,
-  }: TemplateFormValues) => {
-    const servingsValue = parseInt(defaultServings) || 2;
-
-    if (isEdit && templateId) {
-      const ok = await updateTemplate(templateId, {
-        name: name.trim(),
-        category,
-        description: description.trim() || null,
-        defaultServings: servingsValue,
-        tags: parseCommaTags(tags),
-      });
+  const onValidTemplate = async (values: TemplateFormValues) => {
+    if (templateId) {
+      const ok = await updateTemplate(
+        templateId,
+        templateChanges(values, templateDirty),
+        // The template as held, over what the refused save changed: the
+        // form's own reset keeps typed values.
+        () => templateForm.reset(undefined, { keepDirtyValues: false }),
+      );
       if (ok) goBack();
       return;
     }
 
-    const newId = await createTemplate({
-      name: name.trim(),
-      category,
-      description: description.trim() || undefined,
-      defaultServings: servingsValue,
-      tags: parseCommaTags(tags),
-      items: draftItems.map(item => ({
-        dayOffset: item.dayOffset,
-        mealType: item.mealType,
-        meal: mealRefOf({
-          itemRecipeId: item.recipeId ?? '',
-          itemName: item.customMealName,
-        }),
-        servings: item.servings,
-      })),
-    });
+    const newId = await createTemplate(
+      newMealTemplate(
+        values,
+        draftItems.map(item => ({
+          dayOffset: item.dayOffset,
+          mealType: item.mealType,
+          meal: mealRefOf({
+            itemRecipeId: item.recipeId ?? '',
+            itemName: item.customMealName,
+          }),
+          servings: item.servings,
+        })),
+      ),
+    );
     if (newId) goBack();
   };
 
@@ -360,7 +328,7 @@ export const MealTemplateBuilderScreen: React.FC<
             label={t('labels.category')}
             value={field.value}
             onValueChange={value => field.onChange(value)}
-            options={CATEGORY_OPTIONS.map(value => ({
+            options={TEMPLATE_CATEGORIES.map(value => ({
               label: t(TEMPLATE_CATEGORY_LABEL_KEYS[value]),
               value,
             }))}
@@ -599,6 +567,24 @@ export const MealTemplateBuilderScreen: React.FC<
         onAddCustomMeal={handlePickCustomMeal}
       />
     </FormScreen>
+  );
+};
+
+export const MealTemplateBuilderScreen: React.FC<
+  MealTemplateBuilderProps
+> = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.templateId
+    ? t('labels.editTemplate')
+    : t('labels.newTemplate');
+  return (
+    <HeldDataGate
+      header={{ title, back: goBack }}
+      testID={mealPlanTestIDs.templateBuilderScreen}
+    >
+      <MealTemplateBuilderContent {...props} />
+    </HeldDataGate>
   );
 };
 

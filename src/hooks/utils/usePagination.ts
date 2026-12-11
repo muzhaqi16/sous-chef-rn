@@ -1,13 +1,12 @@
 import { useRef, useEffect, useEffectEvent, useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
+import { refusalOf } from '#apollo/utils/refusal';
 import { errorService } from '#services/errorService';
-import { isDeadCursorError } from '#utils/errors/graphqlErrors';
 import { logger } from '#utils/environment';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { fetchPage, type PagedQuery } from '#hooks/utils/fetchPage';
 import type { PaginationState } from '#hooks/utils/types';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
  * Configuration for pagination from normalized data
@@ -30,8 +29,8 @@ export interface PaginationConfig {
   cursorVariableName?: string;
   /**
    * Re-read the collection from its FIRST page. Called when the server refuses
-   * the stored cursor, which strands the list otherwise — see
-   * {@link isDeadCursorError}. Without one the refusal is only reported.
+   * the stored cursor (a `staleCursor` refusal), which strands the list
+   * otherwise. Without one the refusal is only reported.
    */
   restart?: () => Promise<unknown>;
 }
@@ -41,8 +40,6 @@ export interface UsePaginationReturn extends PaginationState {
   /** Whether the last loadMore call failed; offline is not a failure. */
   loadMoreError: boolean;
 }
-
-const offlineNow = () => isApiUnavailable(useStore.getState());
 
 /**
  * Cursor pagination for any Apollo connection query exposing `pageInfo`. Only
@@ -116,7 +113,7 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
       return;
     }
 
-    if (offlineNow()) {
+    if (isApiUnavailable()) {
       pageOwed.current = true;
       return;
     }
@@ -140,7 +137,7 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
 
     // The connection went while the page was out: the same wait as above, and
     // no page landed for the re-entry guard to hold back behind.
-    const failed = !result && !offlineNow();
+    const failed = !result && !isApiUnavailable();
     if (!result && !failed) {
       pageOwed.current = true;
       isFetchingMoreRef.current = false;
@@ -152,7 +149,11 @@ export function usePagination(config: PaginationConfig): UsePaginationReturn {
     // A refused cursor cannot be retried — the same value is all this hook has,
     // and re-presenting it loops. Re-read from page one instead and show the
     // reader nothing: the list keeps working, and the refusal is in the log.
-    if (failed && restart && isDeadCursorError(failure, endCursor)) {
+    if (
+      failed &&
+      restart &&
+      refusalOf(failure, endCursor)?.kind === 'staleCursor'
+    ) {
       try {
         result = await restart();
       } catch (restartError) {

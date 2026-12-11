@@ -208,7 +208,12 @@ export const EmailVerificationDeepLinkScreen: React.FC = () => {
             <View style={styles.iconContainer}>
               <Icon name="checkmark-circle" size="2xl" tone="success" />
             </View>
-            <Text role="subheading" align="center" style={styles.title}>
+            <Text
+              role="subheading"
+              accessibilityRole="header"
+              align="center"
+              style={styles.title}
+            >
               {t('auth.emailVerifiedTitle')}
             </Text>
             <Text
@@ -245,7 +250,12 @@ export const EmailVerificationDeepLinkScreen: React.FC = () => {
             <View style={styles.iconContainer}>
               <Icon name="close-circle-outline" size="2xl" tone="error" />
             </View>
-            <Text role="subheading" align="center" style={styles.title}>
+            <Text
+              role="subheading"
+              accessibilityRole="header"
+              align="center"
+              style={styles.title}
+            >
               {t('auth.verificationFailedTitle')}
             </Text>
             <Text

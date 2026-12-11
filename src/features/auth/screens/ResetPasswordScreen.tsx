@@ -10,8 +10,7 @@ import { Icon } from '#components/atoms/Icon';
 import { PasswordInput } from '#components/molecules/PasswordInput';
 import { Button } from '#components/molecules/Button';
 import { Loading } from '#components/molecules/Loading';
-import { useStore } from '#store';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import { holdsSessionTokens } from '#store/sessionAccessors';
 import { authService } from '#services/authService';
 import {
   useResetPassword,
@@ -51,7 +50,7 @@ async function performPasswordReset(
     // may be this one, and nothing says whose it was. So a session held here
     // ends through the one sign-out, keeping this account's stored sign-in and
     // unsynced writes: resetting a password is not discarding them.
-    if (holdsSessionTokens(useStore.getState())) {
+    if (holdsSessionTokens()) {
       await authService.logout({
         keepBiometricCredentials: true,
         keepQueuedWrites: true,
@@ -203,7 +202,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <View style={styles.iconContainer}>
             <Icon name="checkmark-circle-outline" size="2xl" tone="success" />
           </View>
-          <Text role="subheading" align="center" style={styles.title}>
+          <Text
+            role="subheading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('auth.resetPasswordDoneTitle')}
           </Text>
           <Text
@@ -239,7 +243,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <View style={styles.iconContainer}>
             <Icon name="close-circle-outline" size="2xl" tone="error" />
           </View>
-          <Text role="subheading" align="center" style={styles.title}>
+          <Text
+            role="subheading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('auth.invalidResetLinkTitle')}
           </Text>
           <Text
@@ -285,7 +294,12 @@ export const ResetPasswordScreen: React.FC = () => {
           <Icon name="lock-closed-outline" size="2xl" tone="primary" />
         </View>
 
-        <Text role="subheading" align="center" style={styles.title}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          align="center"
+          style={styles.title}
+        >
           {t('auth.resetPasswordTitle')}
         </Text>
         <Text

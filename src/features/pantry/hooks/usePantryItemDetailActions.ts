@@ -6,16 +6,16 @@ import { errorService } from '#services/errorService';
 import { typedItemRef } from '#utils/refInput';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
-import { useAdjustPantryItemQuantity } from '#features/pantry/hooks/mutations/useAdjustPantryItemQuantity';
-import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorrectPackageSize';
-import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
-import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
-import { readExpiry, stillGoodMove } from '#domain/expiry';
 import {
-  StockCheckAnswer,
-  type ExpiryKind,
-} from '#graphql/generated/schemaTypes';
+  useAdjustPantryItemQuantity,
+  useCorrectPackageSize,
+  useUpdatePantryItem,
+} from '#features/pantry/offline/pantryData';
+import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
+import { useStacksToCheck } from '#features/pantry/offline/stockCheckData';
+import { readExpiry, stillGoodMove } from '#domain/expiry';
+import type { ExpiryKind } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
@@ -37,14 +37,11 @@ type PantryItemForActions =
   | {
       id: string;
       /**
-       * The item's OWN pantry, from `PantryItemDetail_pantryItem`,
-       * authoritative whatever pantry is selected: `selectedPantryId` starts
-       * null, and a deep link can land here before it resolves.
+       * The item's OWN pantry, from its row, authoritative whatever pantry
+       * is selected: `selectedPantryId` starts null, and a deep link can land
+       * here before it resolves.
        */
       pantryId?: string | null;
-      // `PantryItem.version` is `Int!`, and the server now requires it on every
-      // update — a mutation sent without one overwrites concurrent edits.
-      version: number;
       quantity?: number | null;
       unit?: {
         id: string;
@@ -52,13 +49,12 @@ type PantryItemForActions =
         symbol?: string | null;
         displayAsFraction?: boolean | null;
       } | null;
-      item?: { id?: string | null } | null;
-      itemName?: string | null;
+      /** The catalog item it is a stack of. */
+      itemId?: string | null;
+      name?: string | null;
       activeBatchCount?: number | null;
       expiresOn?: string | null;
       expiryKind?: ExpiryKind | null;
-      stillGoodStepDays?: number | null;
-      stillGoodKind?: ExpiryKind | null;
     }
   | null
   | undefined;
@@ -168,8 +164,10 @@ export function usePantryItemDetailActions({
   const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
-  const { clearExpiryDate } = useUpdatePantryItem({});
+  const { updatePantryItem } = useUpdatePantryItem();
   const answerStockCheck = useStockCheckAnswer();
+  // Still good answers the stack as a stock check reads it, from the same row the screen shows.
+  const [shown] = useStacksToCheck([itemId]);
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
 
@@ -192,7 +190,7 @@ export function usePantryItemDetailActions({
   };
 
   const handleDelete = () => {
-    const name = item?.itemName;
+    const name = item?.name;
     alertService.alert(
       // Names what goes, so the confirmation can't be read against another item.
       name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
@@ -213,8 +211,8 @@ export function usePantryItemDetailActions({
 
     setAddToListStatus('loading');
 
-    const catalogItemId = item?.item?.id ?? '';
-    const itemName = item?.itemName ?? '';
+    const catalogItemId = item?.itemId ?? '';
+    const itemName = item?.name ?? '';
     // An out-of-stock item (quantity 0) still adds one to the list.
     const quantity = item?.quantity === 0 ? 1 : item?.quantity ?? 1;
     const created = await addRow({
@@ -296,24 +294,24 @@ export function usePantryItemDetailActions({
       t('pantryItemDetail.stopTrackingDateTitle'),
       t('pantryItemDetail.stopTrackingDateBody'),
       destructiveConfirm(t('pantryItemDetail.stopTrackingDate'), () => {
-        void clearExpiryDate(item.id);
+        void updatePantryItem(item.id, { expiresOn: null });
       }),
     );
   };
 
   const confirmStillGood = async () => {
-    const move = item ? stillGoodMove(item, today) : null;
-    if (!item || !move || !resolvedPantryId) return;
+    const move = shown ? stillGoodMove(shown, today) : null;
+    if (!shown || !move) return;
     const { refused } = await answerStockCheck([
       {
         row: {
-          id: item.id,
-          pantryId: resolvedPantryId,
-          version: item.version,
-          name: item.itemName ?? '',
+          id: shown.id,
+          pantryId: shown.pantryId,
+          seen: shown.seen,
+          name: shown.name,
           stillGood: move,
         },
-        choice: { answer: StockCheckAnswer.StillGood },
+        choice: { answer: 'STILL_GOOD' },
       },
     ]);
     const [first] = refused;
@@ -332,26 +330,19 @@ export function usePantryItemDetailActions({
     remainingNetWeight?: number,
     units?: RecountUnits,
   ) => {
-    if (!item) return;
-    void adjustQuantity(
-      item.id,
+    void adjustQuantity(itemId, {
       newQuantity,
       reason,
-      item.version,
       remainingNetWeight,
       units,
-    );
+    });
   };
 
   const handleCorrectPackageSize = async (
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
-    return correctPackageSize({
-      ...input,
-      pantryItemId: itemId,
-      batchId: correctingBatchId,
-    });
+    return correctPackageSize(itemId, correctingBatchId, input);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The

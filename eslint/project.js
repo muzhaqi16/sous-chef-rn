@@ -19,7 +19,6 @@ const {
 const {
   BOUNDARY_ZONES,
   COLOCATED_DATA_HOOKS,
-  COLOCATED_DATA_HOOK_ZONES,
   BOUNDARY_ELEMENTS,
   BOUNDARY_POLICIES,
   ONE_DOOR_POLICIES,
@@ -171,6 +170,36 @@ const base = {
   },
 };
 
+// The dependency rule's layers, by folder (`docs/architecture.md`
+// § Dependency rule). A `use*.ts` beside a component is a view model.
+const PRESENTATION_FILES = [
+  'src/features/*/{screens,components,ui,context}/**/*.{ts,tsx}',
+  'src/components/**/*.{ts,tsx}',
+  'src/screens/**/*.{ts,tsx}',
+];
+const VIEW_MODELS_BESIDE_UI = [
+  'src/features/*/{screens,components,ui,context}/**/use*.{ts,tsx}',
+  'src/components/**/use*.{ts,tsx}',
+  'src/screens/**/use*.{ts,tsx}',
+];
+const VIEW_MODEL_FILES = [
+  'src/features/*/hooks/**/*.{ts,tsx}',
+  'src/hooks/**/*.{ts,tsx}',
+  ...VIEW_MODELS_BESIDE_UI,
+];
+// Support code: neither presentation, view model, domain nor data layer.
+const SUPPORT_FILES = [
+  'src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/**/*.{ts,tsx}',
+  'src/features/*/utils/**/*.{ts,tsx}',
+  'src/features/*/types.ts',
+];
+const DATA_LAYER_TESTS = [
+  'src/{replica,apollo,graphql,entities}/**',
+  'src/features/*/{offline,cache,graphql}/**',
+  'src/hooks/{data,apollo}/**',
+  '__tests__/{apollo,graphql,helpers}/**',
+];
+
 const overrides = [
   {
     // Repo-wide, Jest's globals let a stray `describe()` in `src/` pass
@@ -214,20 +243,44 @@ const overrides = [
   {
     // A hook's return type is the other half of the data-layer boundary: the
     // import rule cannot see a screen coupled by TYPE alone.
-    files: ['src/features/*/hooks/**/*.{ts,tsx}', ...COLOCATED_DATA_HOOKS],
-    ignores: [...TEST_FILES, '**/__mocks__/**', '**/*.generated.ts'],
+    files: [
+      'src/features/*/hooks/**/*.{ts,tsx}',
+      ...COLOCATED_DATA_HOOKS,
+      'src/hooks/**/*.{ts,tsx}',
+      'src/entities/*/*Data.{ts,tsx}',
+    ],
+    ignores: [
+      ...TEST_FILES,
+      '**/__mocks__/**',
+      '**/*.generated.ts',
+      'src/hooks/{data,apollo}/**',
+    ],
     languageOptions: { parserOptions: TYPED },
     rules: { 'sous-chef/hook-returns-no-library-type': 'error' },
   },
   {
-    // A hook beside the UI that owns its query reads the data layer like any
-    // feature hook; the rest of the boundary still holds.
-    files: COLOCATED_DATA_HOOKS,
-    ignores: [...TEST_FILES, '**/__mocks__/**'],
+    // The import bans cannot see a generated type that arrives inferred, so a
+    // component's props and a hook's or data module's exports are read by type.
+    files: [
+      ...PRESENTATION_FILES,
+      ...VIEW_MODEL_FILES,
+      'src/entities/*/*Data.{ts,tsx}',
+      // A store's hooks and a service's API reach screens as surely.
+      'src/store/**/*.{ts,tsx}',
+      'src/features/*/store/**/*.{ts,tsx}',
+      'src/services/**/*.{ts,tsx}',
+    ],
+    ignores: [
+      ...TEST_FILES,
+      '**/__mocks__/**',
+      '**/*.generated.ts',
+      'src/hooks/{data,apollo}/**',
+    ],
+    languageOptions: { parserOptions: TYPED },
     rules: {
-      'import/no-restricted-paths': [
+      'sous-chef/exposes-no-generated-type': [
         'error',
-        { zones: COLOCATED_DATA_HOOK_ZONES },
+        { exportForms: true, copiedShapes: true },
       ],
     },
   },
@@ -265,14 +318,26 @@ const overrides = [
     rules: { 'sous-chef/queueable-write-is-local-first': 'off' },
   },
   {
-    // A feature's local writes re-run on every rebuild and after a restart.
-    files: ['src/features/*/offline/localWrites.ts'],
+    // Row mutators re-run whenever the server copy under them changes, and
+    // after a restart.
+    files: [
+      'src/features/*/offline/localWrites.ts',
+      'src/entities/*/*Writes.ts',
+      'src/apollo/pendingWrites/sharedWrites.ts',
+      'src/apollo/pendingWrites/rowRemovals.ts',
+      'src/replica/entityFieldsMutator.ts',
+    ],
+    ignores: TEST_FILES,
     rules: { 'sous-chef/local-write-is-deterministic': 'error' },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    // The replica kernel: the one place SQL is written. Everything else
+    // queries rows through Drizzle (`rowDb`).
+    files: ['src/replica/**', 'src/native/storage/rowDatabase.ts'],
     ignores: TEST_FILES,
-    rules: { 'sous-chef/cache-read-states-optimism': 'error' },
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['sqlString'] }),
+    },
   },
   {
     // This module IS the parseFloat replacement.
@@ -370,24 +435,8 @@ const overrides = [
       'jest/no-mocks-import': 'off',
       'jest/no-export': 'off',
 
-      // Bug classes RNTL cannot report at runtime: an unawaited async query
-      // asserts on a promise, a `waitFor` with several assertions retries the
-      // ones that already passed, a side effect inside one runs on every retry.
-      // `no-debugging-utils` is absent: it matches any `.debug(`, including the
-      // app's own logger. The preference rules (`prefer-screen-queries`,
-      // `render-result-naming-convention`, `prefer-find-by`) are absent too —
-      // together they report ~700 findings and catch no defect.
-      'testing-library/await-async-queries': 'error',
-      'testing-library/await-async-utils': 'error',
-      'testing-library/no-await-sync-queries': 'error',
-      'testing-library/no-promise-in-fire-event': 'error',
-      'testing-library/no-wait-for-multiple-assertions': 'error',
-      'testing-library/no-wait-for-side-effects': 'error',
-      'testing-library/no-node-access': 'error',
-      'testing-library/no-container': 'error',
-      'testing-library/no-global-regexp-flag-in-query': 'error',
-      'testing-library/no-unnecessary-act': 'error',
-      'testing-library/prefer-presence-queries': 'error',
+      // The React preset (`eslint.config.js`) names React's package.
+      'testing-library/no-dom-import': ['error', 'react-native'],
 
       // The boundaries are about PRODUCTION dependency direction.
       'import/no-restricted-paths': 'off',
@@ -404,18 +453,24 @@ const overrides = [
     files: [
       '__tests__/helpers/apolloMockProvider.tsx',
       '__tests__/apollo/normalizedRowMergeProbe.test.ts',
-      '__tests__/apollo/pendingLayerProbe.test.ts',
-      '__tests__/apollo/pendingWriteAndReadsInFlight.test.ts',
-      '__tests__/apollo/pendingWriteOverServerAnswer.test.ts',
-      '__tests__/apollo/pendingWritesAcrossSessions.test.ts',
       '__tests__/core-portability/**/*.ts',
       'src/apollo/__tests__/refetchEvents.test.ts',
       'src/apollo/links/__tests__/answerOrderingLink.test.ts',
-      'src/apollo/pendingWrites/__tests__/pendingWrites.test.ts',
     ],
     rules: {
       'no-restricted-syntax': restrictedSyntaxForTests({
         allow: ['rawCacheSeed'],
+      }),
+    },
+  },
+  {
+    // These point at `apolloMockProvider`, which `test-fakes-edges` refuses
+    // outside the data layer: there they would send a test to a banned helper.
+    files: TEST_FILES,
+    ignores: DATA_LAYER_TESTS,
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForTests({
+        allow: ['apolloReactMock', 'rawCacheSeed', 'bareInMemoryCache'],
       }),
     },
   },
@@ -678,6 +733,7 @@ const overrides = [
     files: [
       'src/utils/formatQuantity.ts',
       'src/utils/fractionUtils.ts',
+      'src/domain/quantityText.ts',
       'src/utils/dateUtils.ts',
       'src/utils/formatters/date.ts',
     ],
@@ -945,6 +1001,58 @@ const overrides = [
         'error',
         { checksVoidReturn: { attributes: false } },
       ],
+    },
+  },
+  // The dependency rule (`docs/architecture.md` § Dependency rule).
+  {
+    files: [
+      'src/domain/**/*.{ts,tsx}',
+      'src/features/*/domain/**/*.{ts,tsx}',
+      'src/entities/*/domain/**/*.{ts,tsx}',
+    ],
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/domain-imports': ['error', { allowlist: true }] },
+  },
+  {
+    files: PRESENTATION_FILES,
+    ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
+    rules: { 'sous-chef/presentation-imports': ['error', { appClient: true }] },
+  },
+  {
+    files: SUPPORT_FILES,
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/support-imports': ['error', { appClient: true }] },
+  },
+  {
+    files: VIEW_MODEL_FILES,
+    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
+    rules: { 'sous-chef/view-model-imports': 'error' },
+  },
+  {
+    // A kit hook beside a component serves several features: it runs no
+    // transport of its own.
+    files: ['src/components/**/use*.{ts,tsx}', 'src/screens/**/use*.{ts,tsx}'],
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/view-model-imports': ['error', { transport: true }] },
+  },
+  {
+    files: [...PRESENTATION_FILES, ...VIEW_MODEL_FILES],
+    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
+    rules: {
+      'sous-chef/no-version-outside-data': ['error', { computed: true }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}', 'App.tsx'],
+    ignores: [...TEST_FILES, 'src/store/**', 'src/features/*/store/**'],
+    rules: { 'sous-chef/store-access': ['error', { importedStore: true }] },
+  },
+  {
+    files: TEST_FILES,
+    ignores: DATA_LAYER_TESTS,
+    rules: {
+      'sous-chef/test-fakes-edges': ['error', { cacheAndRows: true }],
+      'sous-chef/test-mocks-only-edges': 'error',
     },
   },
 ];

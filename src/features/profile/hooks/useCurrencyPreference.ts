@@ -1,10 +1,13 @@
-import { useMutation, useQuery } from '@apollo/client/react';
-import { useDataState } from '#hooks/data/useDataState';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useMutation } from '@apollo/client/react';
+import {
+  readCurrenciesAgain,
+  useCurrencies,
+} from '#entities/currency/currencyData';
+import { useDataState } from '#hooks/app/useDataState';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
-import { useAppStore, useUpdateUser } from '#store/useAppStore';
-import { usePreferredCurrency } from '#domain/money';
+import { useIsApiUnavailable, useUpdateUser } from '#store/useAppStore';
+import { setPreferredCurrency } from '#store/preferenceAccessors';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
@@ -22,20 +25,16 @@ export interface CurrencyOption {
 export function useCurrencyPreference() {
   const { t } = useTranslation();
   const preferredCurrency = usePreferredCurrency();
-  const setPreferredCurrency = useAppStore(state => state.setPreferredCurrency);
-  const { data, loading, error, refetch } = useQuery(GetCurrenciesDocument, {
-    fetchPolicy: 'cache-first',
-  });
-  useApolloErrorLogger(GetCurrenciesDocument, error);
+  const currencies = useCurrencies();
+  const offline = useIsApiUnavailable();
   const updateUser = useUpdateUser();
   const [updateSettings] = useMutation(UpdateUserPreferencesDocument);
 
   // A retired currency is one nobody may choose any more.
-  const offered = data?.currencies.filter(currency => currency.isActive) ?? [];
+  const offered = currencies?.filter(currency => currency.isActive) ?? [];
   const optionsState = useDataState({
-    loading,
-    error,
-    hasResult: !!data,
+    loading: !currencies && !offline,
+    hasResult: !!currencies,
     isEmpty: !offered.length,
   });
   const options: CurrencyOption[] = offered.map(currency => ({
@@ -47,7 +46,7 @@ export function useCurrencyPreference() {
 
   // The picker needs the full name to tell two dollars apart; a settings row
   // has one line beside its label, where the name only truncates.
-  const selected = data?.currencies.find(c => c.code === preferredCurrency);
+  const selected = currencies?.find(c => c.code === preferredCurrency);
   const currentLabel = selected
     ? `${selected.code} (${selected.symbol})`
     : preferredCurrency;
@@ -104,9 +103,7 @@ export function useCurrencyPreference() {
     currentLabel,
     options,
     optionsState,
-    retryOptions: () => {
-      void refetch();
-    },
+    retryOptions: readCurrenciesAgain,
     selectCurrency,
   };
 }

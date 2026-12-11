@@ -1,0 +1,314 @@
+import { asc, desc, eq, isNull, ne, or } from 'drizzle-orm';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
+import { useSyncExternalStore } from 'react';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { positionOf, subscribeToPositions } from '#replica/feedPositions';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import type {
+  ListCollaborator,
+  ListOwnership,
+} from '#entities/shoppingList/domain/collaborator';
+import type {
+  ListDetail,
+  ListSummary,
+} from '#entities/shoppingList/domain/shoppingList';
+import {
+  SHOPPING_LIST_COLLABORATOR_TABLE,
+  SHOPPING_LIST_TABLE,
+  shoppingListCollaboratorRows,
+  shoppingListRows,
+  type ShoppingListCollaboratorRow,
+  type ShoppingListRow,
+} from '#entities/shoppingList/listRows.generated';
+import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { heldEntry } from '#utils/heldEntry';
+
+const NO_LISTS: ListSummary[] = [];
+const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
+
+const listedOf = (list: ShoppingListRow): ListSummary => ({
+  id: list.id,
+  name: list.name,
+  isDefault: list.isDefault,
+  totalItems: list.totalItems,
+  completedItems: list.completedItems,
+  homeId: list.homeId,
+  home: list.home,
+  ownerships: list.ownerships,
+});
+
+const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
+  id: list.id,
+  name: list.name,
+  currency: list.currency,
+  tracksPrices: list.priceTracking,
+  description: list.description,
+  status: list.status,
+  isDefault: list.isDefault,
+  isPublic: list.isPublic,
+  homeId: list.homeId,
+  home: list.home,
+  totalItems: list.totalItems,
+  completedItems: list.completedItems,
+  canMoveToPantry: list.canMoveToPantry,
+  budget: list.budgetAmount,
+  totalCost: list.totalCost,
+  targetStore: list.targetStore && {
+    id: list.targetStore.id,
+    name: list.targetStore.name,
+    chain: heldEntry(chains, list.targetStore.chain),
+  },
+  completedShopDate: list.completedShopDate,
+  isRecurring: list.isRecurring,
+  recurringPattern: list.recurringPattern,
+  nextRecurringDate: list.nextRecurringDate,
+  reminderEnabled: list.reminderEnabled,
+  reminderDate: list.reminderDate,
+  shareCode: list.shareCode,
+  shareLink: list.shareLink?.universal ?? null,
+  templateName: list.templateName,
+  basedOnTemplate: list.basedOnTemplate,
+});
+
+const collaboratorOf = (
+  row: ShoppingListCollaboratorRow,
+): ListCollaborator => ({
+  id: row.id,
+  email: row.email,
+  role: row.role,
+  status: row.collaboratorStatus,
+  collaboratorId: row.collaboratorId,
+  canEdit: row.canEdit,
+  canAddItems: row.canAddItems,
+  canRemoveItems: row.canRemoveItems,
+  canEditItems: row.canEditItems,
+  canMarkPurchased: row.canMarkPurchased,
+  canInviteOthers: row.canInviteOthers,
+  invitedAt: row.invitedAt,
+  collaborator: row.collaborator,
+});
+
+const ownershipsOf = (list: ShoppingListRow): ListOwnership[] =>
+  list.ownerships;
+
+// A row landed without its status (an upgrade's import) is not a template.
+const readLists = (store: RowStore) =>
+  rowDb(store)
+    .select()
+    .from(shoppingListRows)
+    .where(
+      or(
+        isNull(shoppingListRows.status),
+        ne(shoppingListRows.status, ListStatus.Template),
+      ),
+    )
+    .orderBy(
+      desc(shoppingListRows.isDefault),
+      desc(shoppingListRows.updatedAt),
+      asc(shoppingListRows.id),
+    )
+    .all()
+    .map(listedOf);
+
+const readList = (store: RowStore, listId: string) =>
+  rowDb(store)
+    .select()
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, listId))
+    .get() ?? null;
+
+const readCollaborators = (store: RowStore, listId: string) =>
+  rowDb(store)
+    .select()
+    .from(shoppingListCollaboratorRows)
+    .where(eq(shoppingListCollaboratorRows.listId, listId))
+    .orderBy(asc(shoppingListCollaboratorRows.id))
+    .all();
+
+const catchUp = async () => {
+  feedEngine.catchUp();
+};
+
+// A position's kind is the feed's string.
+const LIST_KIND: string = SyncScopeKind.ShoppingList;
+
+/**
+ * The account's lists from the row store, as `useShoppingListsLite` lists them.
+ * They are `held` once the reach is read and every list in it read in full:
+ * short of that, what the store holds is not every list, so an empty read is
+ * not "no lists". Not held, they are loading while the server can be reached.
+ */
+export function useRowShoppingLists(active: boolean) {
+  const store = heldReplica();
+  const offline = useIsApiUnavailable();
+  const lists = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    'lists',
+    readLists,
+    NO_LISTS,
+  );
+  const held = useTableRead(
+    store,
+    [SHOPPING_LIST_TABLE.name, REACH_TABLE],
+    'lists-held',
+    open => holdsKind(open, LIST_KIND),
+    false,
+  );
+  return {
+    lists: active ? lists : NO_LISTS,
+    held: !active || held,
+    loading: active && (!store || (!held && !offline)),
+    refetch: catchUp,
+  };
+}
+
+/**
+ * One list's detail from the row store: the list, its collaborators and its
+ * owners. A list the store does not hold is not found once the reach is read
+ * and leaves it out (and no create of it waits to be sent); before that it is
+ * loading while the server can be reached, and held by nobody while it cannot.
+ */
+export function useRowListDetail(listId: string | null) {
+  const store = heldReplica();
+  const offline = useIsApiUnavailable();
+  const chains = useChainIndex();
+  const list = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    `list:${listId ?? ''}`,
+    held => (listId ? readList(held, listId) : null),
+    null,
+  );
+  const collaborators = useTableRead(
+    store,
+    SHOPPING_LIST_COLLABORATOR_TABLE.name,
+    `collaborators:${listId ?? ''}`,
+    held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
+    NO_COLLABORATORS,
+  );
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'list-reach',
+    open => reachOf(open, LIST_KIND),
+    null,
+  );
+  const notFound =
+    !!listId &&
+    !list &&
+    reach !== null &&
+    !reach.has(listId) &&
+    !queueStore.holdsCreateFor(listId);
+  return {
+    shoppingList: list ? detailOf(list, chains) : null,
+    collaborators: collaborators.map(collaboratorOf),
+    ownerships: list ? ownershipsOf(list) : [],
+    notFound,
+    loading: !!listId && !list && !notFound && (!store || !offline),
+    refetch: catchUp,
+  };
+}
+
+/**
+ * Whether a line the rows lack is gone: its list is out of the person's
+ * reach, or the feed has read the list in full without it.
+ */
+export function useRowLineGone(listId: string | null): boolean {
+  const store = heldReplica();
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'list-reach',
+    open => reachOf(open, LIST_KIND),
+    null,
+  );
+  const readInFull = useSyncExternalStore(
+    subscribeToPositions,
+    () => !!store && !!listId && !!positionOf(listId)?.cursor,
+  );
+  const outOfReach = !!listId && reach !== null && !reach.has(listId);
+  return outOfReach || readInFull;
+}
+
+/** Asks the feed again, as a row read's retry does. */
+export const retryRowRead = catchUp;
+
+/**
+ * A list's people as the replica holds them, for what the person may do to
+ * it: its collaborators, and its first owner.
+ */
+export function useRowListPeople(listId: string | null) {
+  const store = heldReplica();
+  const list = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    `list:${listId ?? ''}`,
+    held => (listId ? readList(held, listId) : null),
+    null,
+  );
+  const collaborators = useTableRead(
+    store,
+    SHOPPING_LIST_COLLABORATOR_TABLE.name,
+    `collaborators:${listId ?? ''}`,
+    held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
+    NO_COLLABORATORS,
+  );
+  const [owner] = list ? ownershipsOf(list) : [];
+  return {
+    collaborators: collaborators.map(collaboratorOf),
+    ownership: owner ?? null,
+  };
+}
+
+/**
+ * A list's row, for a reader that shapes it itself; loading, as a detail is,
+ * while the server can be reached and the list is not held yet.
+ */
+export function useRowList(listId: string | null) {
+  const store = heldReplica();
+  const offline = useIsApiUnavailable();
+  const chains = useChainIndex();
+  const list = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    `list:${listId ?? ''}`,
+    held => (listId ? readList(held, listId) : null),
+    null,
+  );
+  return {
+    list: list ? detailOf(list, chains) : null,
+    ownerships: list ? ownershipsOf(list) : [],
+    loading: !!listId && !list && (!store || !offline),
+    refetch: catchUp,
+  };
+}
+
+const NO_TEMPLATES: ShoppingListRow[] = [];
+
+/** The account's templates from the replica: list rows in the TEMPLATE status. */
+export function useRowTemplates(active: boolean) {
+  const store = heldReplica();
+  return useTableRead(
+    active ? store : null,
+    SHOPPING_LIST_TABLE.name,
+    'templates',
+    open =>
+      rowDb(open)
+        .select()
+        .from(shoppingListRows)
+        .where(eq(shoppingListRows.status, ListStatus.Template))
+        .orderBy(desc(shoppingListRows.updatedAt), asc(shoppingListRows.id))
+        .all(),
+    NO_TEMPLATES,
+  );
+}

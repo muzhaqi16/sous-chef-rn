@@ -1,34 +1,26 @@
 /** Creating a home. Renaming and deleting live in the detail screen's hooks. */
 
 import { t } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { useCreateHome } from '#features/home/hooks/useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
-import { readDefaultPantryId } from '#features/home/utils/homePantries';
+import { heldDefaultPantryId, isOnlyHeldHome } from '#entities/home/homeData';
 import { alertService } from '#services/alertService';
 import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';
-import { extractNodes } from '#utils/connectionUtils';
 
 interface UseHomeMutationsOptions {
-  refetch: () => Promise<void>;
   setSelectedPantryId: (pantryId: string | null) => void;
 }
 
 /** Home create mutation. */
 export function useHomeMutations({
-  refetch,
   setSelectedPantryId,
 }: UseHomeMutationsOptions) {
   const hasUnverifiedEmail = useHasUnverifiedEmail();
   const { setSelectedHomeId } = useHomeState();
-  const client = useApolloClient();
 
   // One home create, wherever it is made — the local-first one, which writes
   // the home and the creator's membership before it fires.
-  const { createHome: createHomeWrite, creating } = useCreateHome(() => {
-    void refetch();
-  });
+  const { createHome: createHomeWrite, creating } = useCreateHome();
   // `createDefaultPantry` is forced off so no pantry carries a server-minted
   // id, which makes minting the home's first pantry this caller's job.
   const { createPantry, creating: creatingPantry } = useCreatePantry();
@@ -94,19 +86,13 @@ export function useHomeMutations({
   }
 
   /**
-   * A first home becomes the selection. Read from the CACHE rather than a
-   * payload: a queued create has none, and the optimistic write already put the
-   * home there. No `MarkHomeAsDefault`: `createHome` makes a first home the
-   * account default on the server, and its payload carries `isDefault`.
+   * A first home becomes the selection. Read from the ROWS rather than a
+   * payload: a queued create has none, and its local write already holds the
+   * home. No `MarkHomeAsDefault`: `createHome` makes a first home the account
+   * default on the server.
    */
   function adoptNewHome(homeId: string) {
-    const cachedData = client.cache.readQuery({
-      query: GetHomesDocument,
-      optimistic: true,
-    });
-    const freshHomes = extractNodes(cachedData?.homes);
-    const isFirstHome = freshHomes.length === 1 && freshHomes[0]?.id === homeId;
-    if (!isFirstHome) return;
+    if (!isOnlyHeldHome(homeId)) return;
 
     setSelectedHomeId(homeId);
 
@@ -115,7 +101,7 @@ export function useHomeMutations({
     // at a pantry in a home `selectedHomeId` does not name, and every pantry
     // watcher fires across homes until `useCurrentPantry` reconciles a render
     // later.
-    const defaultPantry = readDefaultPantryId(client.cache, homeId);
+    const defaultPantry = heldDefaultPantryId(homeId);
     if (defaultPantry) setSelectedPantryId(defaultPantry);
   }
 

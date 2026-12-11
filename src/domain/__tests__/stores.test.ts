@@ -2,13 +2,12 @@ import { t } from '#i18n';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
 import {
   chainOption,
-  describeStoreOption,
   storeBranchLabel,
   storeChoiceKey,
-  storeChoiceOf,
   storeChoiceTarget,
   storeOption,
 } from '../stores';
+import { describeStoreOption } from '#utils/formatters/storeOption';
 
 const wilkinsburg = {
   id: 's-aldi-w',
@@ -27,16 +26,6 @@ describe('a store choice', () => {
     expect(storeChoiceTarget({ chain: aldi })).toEqual({
       chainId: 'chain-aldi',
     });
-  });
-
-  it('is read off a record naming a store, else a chain', () => {
-    expect(storeChoiceOf({ store: wilkinsburg, chain: aldi })).toEqual({
-      store: { id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
-    });
-    expect(storeChoiceOf({ store: null, chain: aldi })).toEqual({
-      chain: aldi,
-    });
-    expect(storeChoiceOf({ store: null, chain: null })).toBeNull();
   });
 });
 

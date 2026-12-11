@@ -11,9 +11,12 @@ import { storage } from '#store/deviceStorage';
 import {
   completeMockedResponse,
   recordMock,
-  seedFragment,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import {
   makeQueuedMutation,
   queuedMutationFor,
@@ -24,11 +27,7 @@ import {
   CreateShoppingListDocument,
   UpdateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import {
-  PantryItemConflict_PantryItemFragmentDoc,
-  PantryItemForConflictDocument,
-  type PantryItemConflict_PantryItemFragment,
-} from '#features/pantry/offline/pantryItemConflict.generated';
+import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import {
   registerQueueFailureHandler,
   setChangesNotSavedOpener,
@@ -117,11 +116,8 @@ const serverRow = (fields: Record<string, unknown>) =>
 /** The server, answering in this order. */
 function serverAnswers(...answers: RecordedMock[]): ApolloClient {
   const cache = makeCache();
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'PantryItem', id: ITEM_ID }),
-    fragment: PantryItemConflict_PantryItemFragmentDoc,
-    data: ROW,
-  });
+  attachReplicaForSeeds(cache);
+  landListSeed([{ ...ROW, pantryId: 'pantry-1' }]);
   const client = new ApolloClient({
     cache,
     dataMasking: true,
@@ -157,16 +153,14 @@ function queueEdit(
   );
 }
 
-const shownRow = (client: ApolloClient) =>
-  client.cache.readFragment<PantryItemConflict_PantryItemFragment>({
-    id: client.cache.identify({ __typename: 'PantryItem', id: ITEM_ID }),
-    fragment: PantryItemConflict_PantryItemFragmentDoc,
-    optimistic: true,
-  });
+/** The row as the device shows it, its pending writes included. */
+const shownRow = () => heldStack(ITEM_ID);
 
 const drain = () => queueManager.processQueue();
 
 let toastError: jest.SpyInstance;
+
+holdListsInReplica();
 
 // A sent entry leaves the queue on a timer, which must find nothing of a later test's.
 let entries = 0;
@@ -226,9 +220,7 @@ describe('a version conflict', () => {
     ]);
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getRefused()).toEqual([]);
-    // The answer schedules this rebuild, which gives the server's row back.
-    pendingWritesOf(client.cache).rebuild();
-    expect(shownRow(client)).toMatchObject({
+    expect(shownRow()).toMatchObject({
       itemName: 'Oat milk',
       storageNotes: 'my notes',
     });
@@ -246,7 +238,7 @@ describe('a version conflict', () => {
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getMutation(EDIT)).toBeNull();
     expect(queueStore.getRefused()).toEqual([]);
-    expect(shownRow(client)).toMatchObject({
+    expect(shownRow()).toMatchObject({
       version: 4,
       storageNotes: 'my notes',
     });
@@ -282,7 +274,7 @@ describe('a version conflict', () => {
 
     expect(first.fired).toHaveLength(1);
     expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'their notes' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'their notes' });
     const [[, options]] = toastError.mock.calls as [
       [string, { action: { onPress(): void } }],
     ];
@@ -304,7 +296,7 @@ describe('a version conflict', () => {
     expect(queueStore.getMutation(EDIT)?.status).toBe(QueueStatus.PENDING);
     expect(queueStore.getRefused()).toEqual([]);
     expect(toastError).not.toHaveBeenCalled();
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'my notes' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'my notes' });
   });
 
   it('keeps an entry from an older build, which saved no baseline, unless it landed', async () => {
@@ -456,7 +448,7 @@ describe('a write past the age limit', () => {
     await drain();
 
     expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'top shelf' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'top shelf' });
   });
 
   it('sends nothing when retried, as the server no longer knows its key', async () => {
@@ -507,7 +499,7 @@ describe('a write the queue has no room for', () => {
       t('errors.queueFull'),
       expect.anything(),
     );
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'top shelf' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'top shelf' });
   });
 });
 
@@ -554,18 +546,17 @@ describe('a kept change', () => {
     );
     queueEdit(client, EDIT);
     await drain();
-    return client;
   };
 
   it('shows again at once on a retry, and goes out at the row’s version', async () => {
     const again = stale();
     const row = serverRow({ version: 5, storageNotes: 'their notes' });
     const last = accepted(6, { storageNotes: 'my notes' });
-    const client = await refuse(again, row, last);
+    await refuse(again, row, last);
 
     const retried = retryRefusedChange(EDIT);
 
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'my notes' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'my notes' });
     expect(queueStore.getRefused()).toEqual([]);
 
     await retried;
@@ -580,7 +571,7 @@ describe('a kept change', () => {
 
   it('sends nothing once discarded', async () => {
     const never = accepted(6, {});
-    const client = await refuse(never);
+    await refuse(never);
 
     discardRefusedChange(EDIT);
     await drain();
@@ -588,7 +579,7 @@ describe('a kept change', () => {
     expect(never.fired).toEqual([]);
     expect(queueStore.getRefused()).toEqual([]);
     expect(queueStore.getMutation(EDIT)).toBeNull();
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'their notes' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'their notes' });
   });
 
   it('says the row is gone when a retry finds it deleted', async () => {

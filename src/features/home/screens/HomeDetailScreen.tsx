@@ -29,21 +29,21 @@ import { logger } from '#utils/environment';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { Text } from '#components/atoms/Text';
 import { getInviteDisplayName } from '#features/home/utils/inviteFormatters';
-import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
+import { getMemberDisplayName } from '#entities/home/domain/memberName';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
-import { trackInviteShared } from '#domain/growthEvents';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { canManageHome } from '#features/home/utils/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';
 import { fieldError, homeNameRule } from '#utils/validation/common';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type RouteParams = {
   homeId: string;
 };
 
-export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
+const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   useScreenTransition('HomeDetailScreen');
@@ -62,6 +62,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   const {
     home,
     homeState,
+    inviteSurfaceHeld,
     leaving,
     deleting,
     refetch,
@@ -103,7 +104,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   const handleShareJoinLink = () => {
     if (home?.joinCode) {
       // Prefer the server-built link; fall back to the client builder.
-      const url = home.joinLink?.universal ?? buildJoinHomeUrl(home.joinCode);
+      const url = home.joinLink ?? buildJoinHomeUrl(home.joinCode);
       void shareUrl(url, t('homeDetail.shareLinkMessage')).then(shared => {
         if (shared) trackInviteShared('home', 'link');
       });
@@ -154,7 +155,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   };
 
   const currentUserMembership = home?.myMembership;
-  const isOwner = currentUserMembership?.role === MembershipRole.Owner;
+  const isOwner = currentUserMembership?.role === 'OWNER';
   const canManage = canManageHome(currentUserMembership);
 
   const handleLeaveHome = async () => {
@@ -196,11 +197,6 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
     );
   }
 
-  // Edges from masked connections; node refs flow into the section's card
-  // components which call `useFragment` per row for cache-subscribed updates.
-  const memberNodes = home.membersConnection.edges.map(e => e.node);
-  const inviteNodes = home.invitesConnection.edges.map(e => e.node);
-
   const sections = [
     {
       title: t('homeDetail.sectionHomeInformation'),
@@ -214,7 +210,8 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
             readOnly={!canManage}
             validation={value => fieldError(homeNameRule, value)}
           />
-          {canManage ? (
+          {/* Its state is the online read's: offline it is unknown, not off. */}
+          {canManage && inviteSurfaceHeld ? (
             <SettingSwitch
               title={t('homeDetail.labelAllowJoinCode')}
               description={t('homeDetail.descriptionAllowJoinCode')}
@@ -272,8 +269,8 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
       title: t('homeDetail.sectionMembersInvites'),
       content: (
         <HomeMembersSection
-          members={memberNodes}
-          invites={inviteNodes}
+          members={home.members}
+          invites={home.invites}
           viewer={currentUserMembership ?? null}
           viewerUserId={currentUser?.id}
           resolveMemberLabel={member => {
@@ -305,7 +302,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
       ),
     },
     // Only a home with someone besides the user has dietary needs to share.
-    ...((home.membersConnection.totalCount ?? memberNodes.length) > 1
+    ...(home.members.length > 1
       ? [
           {
             title: t('homeDietaryNeeds.title'),
@@ -414,3 +411,13 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.layout.stackGap,
   },
 }));
+
+export const HomeDetailScreen: typeof HomeDetailScreenContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate header={{ title: t('homeDetail.title'), back: goBack }}>
+      <HomeDetailScreenContent {...props} />
+    </HeldDataGate>
+  );
+};

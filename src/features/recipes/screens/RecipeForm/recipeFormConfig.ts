@@ -2,22 +2,22 @@ import { array, mixed, number, object, string, type ObjectSchema } from 'yup';
 import type { TranslationKey } from '#i18n';
 import { commaTagsRule, lazyMessage } from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
-import {
-  RecipeStatus,
-  type Cuisine,
-  type Difficulty,
-  type RecipeCategory,
-  type Diet,
-  type HealthGoal,
-  type Intolerance,
-} from '#graphql/generated/schemaTypes';
+import type { Diet, Intolerance } from '#domain/diet';
+import type { Seen } from '#domain/seen';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
+import type {
+  Cuisine,
+  Difficulty,
+  RecipeCategory,
+} from '#entities/recipe/domain/recipeCategories';
 import type {
   CapturedFrom,
   IngredientFormState,
   RecipeFormState,
   StepFormState,
 } from '../../types';
-import { MAX_TAGS } from '#utils/validation/entryLimits';
+import { MAX_TAGS } from '#domain/entryLimits';
 
 // The API's URL scalar takes an absolute http(s) URL of at most 2048 characters
 // and refuses anything else before any resolver runs, with no field to report
@@ -32,6 +32,15 @@ export const httpUrl = (key: TranslationKey) =>
       excludeEmptyString: true,
     })
     .max(2048, lazyMessage(key));
+
+/** What a new recipe serves when its servings are left blank. */
+export const DEFAULT_SERVINGS = 4;
+
+const RECIPE_STATUSES: readonly RecipeStatus[] = [
+  'DRAFT',
+  'PENDING_REVIEW',
+  'PUBLISHED',
+];
 
 /** The API's JSON-scalar bounds. */
 const JSON_MAX_ITEMS = 1000;
@@ -92,7 +101,7 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   difficulty: mixed<Difficulty>().nullable().defined(),
   category: mixed<RecipeCategory>().nullable().defined(),
   cuisines: array().of(mixed<Cuisine>().defined()).defined(),
-  status: mixed<RecipeStatus>().oneOf(Object.values(RecipeStatus)).defined(),
+  status: mixed<RecipeStatus>().oneOf(RECIPE_STATUSES).defined(),
   diets: array().of(mixed<Diet>().defined()).defined(),
   healthGoals: array().of(mixed<HealthGoal>().defined()).defined(),
   intolerances: array().of(mixed<Intolerance>().defined()).defined(),
@@ -130,7 +139,7 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   originalAuthor: string().defined(),
   capturedFrom: mixed<CapturedFrom>().nullable().defined(),
   tags: commaTagsRule(MAX_TAGS),
-  version: number().nullable().defined(),
+  seen: mixed<Seen>().nullable().defined(),
   ingredientsUnread: mixed<boolean>().defined(),
 });
 
@@ -139,14 +148,14 @@ export const recipeFormDefaults = (): RecipeFormState => ({
   description: '',
   imageUrl: '',
   videoUrl: '',
-  servings: '4',
+  servings: String(DEFAULT_SERVINGS),
   prepTimeMinutes: '',
   cookTimeMinutes: '',
   caloriesPerServing: '',
   difficulty: null,
   category: null,
   cuisines: [],
-  status: RecipeStatus.Draft,
+  status: 'DRAFT',
   diets: [],
   healthGoals: [],
   intolerances: [],
@@ -157,6 +166,6 @@ export const recipeFormDefaults = (): RecipeFormState => ({
   originalAuthor: '',
   capturedFrom: null,
   tags: '',
-  version: null,
+  seen: null,
   ingredientsUnread: false,
 });

@@ -1,0 +1,197 @@
+import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
+import { makeCache } from '#apollo/cache';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  Diet,
+  ReligiousDiet,
+  RestrictionSeverity,
+} from '#graphql/generated/schemaTypes';
+import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
+import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
+import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
+import { heldReplicaWrites } from '#replica/heldReplica';
+import type { PendingWrite } from '#replica/pendingWrite';
+import { useStore } from '#store';
+import {
+  renderHookWithApollo,
+  seedQuery,
+} from '#/test-utils/apolloMockProvider';
+import {
+  completeSeed,
+  landListSeed,
+  seedAccount,
+} from '#/test-utils/scopeRowSeed';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { useScreenedAnswersFollowServer } from '#features/profile/hooks/useScreenedAnswersFollowServer';
+
+const writes = () => {
+  const held = heldReplicaWrites();
+  if (!held) throw new Error('the replica is not open');
+  return held;
+};
+
+/** A write as the queue sends it, its rows applied at once. */
+function begun(
+  document: DocumentNode,
+  input: Record<string, unknown>,
+  inputs: object,
+): PendingWrite {
+  const operationName = operationNameOf(document);
+  const variables = { input };
+  const write: PendingWrite = {
+    id: 'write-1',
+    operationName,
+    document,
+    variables,
+    inputs: {
+      ...inputs,
+      ...writes().capture(operationName, variables, {
+        given: {},
+        cache: makeCache(),
+      }),
+    },
+  };
+  writes().begin(write);
+  return write;
+}
+
+const restriction = (id: string, diet: Diet) => ({
+  __typename: 'DietaryRestriction',
+  id,
+  createdAt: '2026-11-10T00:00:00.000Z',
+  diet,
+  intolerance: null,
+  healthGoal: null,
+  religiousDiet: null,
+  item: null,
+  severity: RestrictionSeverity.Preference,
+  notes: null,
+});
+
+/** The rankings Today and Recipes show, as the server screened them. */
+function withScreenedAnswers() {
+  const cache = makeCache();
+  seedQuery(cache, {
+    query: RecipeSuggestionsDocument,
+    variables: {
+      first: 20,
+      today: '2026-11-10',
+      homeId: 'home-1',
+      excludeDietaryConflicts: true,
+    },
+    data: { recipeSuggestions: [] },
+  });
+  seedQuery(cache, {
+    query: CatalogRecipesByIngredientsDocument,
+    variables: { ingredients: ['milk'], first: 25 },
+    data: {
+      catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
+    },
+  });
+  return cache;
+}
+
+const screened = (cache: ReturnType<typeof makeCache>) =>
+  Object.keys(cache.extract().ROOT_QUERY ?? {})
+    .filter(
+      key =>
+        key.startsWith('recipeSuggestions') ||
+        key.startsWith('catalogRecipesByIngredients'),
+    )
+    .map(key => key.replace(/[(:].*$/, ''));
+
+const ALL = ['recipeSuggestions', 'catalogRecipesByIngredients'];
+
+function following() {
+  const cache = withScreenedAnswers();
+  renderHookWithApollo(() => useScreenedAnswersFollowServer(), { cache });
+  return cache;
+}
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'member@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+  });
+  seedAccount({ id: 'user-1', dietaryProfile: { religiousDiet: null } });
+  landListSeed(restriction('held', Diet.Vegetarian));
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
+describe('what the server screened by the restrictions', () => {
+  it('stays while an added restriction waits for the server', () => {
+    const cache = following();
+
+    act(() => {
+      begun(
+        AddDietaryRestrictionDocument,
+        { id: 'minted', kind: { diet: Diet.Vegan } },
+        { row: restriction('minted', Diet.Vegan) },
+      );
+    });
+
+    expect(screened(cache)).toEqual(ALL);
+  });
+
+  it('goes once the server takes the restriction', () => {
+    const cache = following();
+    const write = begun(
+      AddDietaryRestrictionDocument,
+      { id: 'minted', kind: { diet: Diet.Vegan } },
+      { row: restriction('minted', Diet.Vegan) },
+    );
+
+    act(() => {
+      writes().confirm(
+        write.id,
+        completeSeed(write.document, write.variables, {
+          addRestriction: {
+            __typename: 'AddRestrictionPayload',
+            dietaryRestriction: restriction('minted', Diet.Vegan),
+          },
+        }),
+      );
+    });
+
+    expect(screened(cache)).toEqual([]);
+  });
+
+  it('goes when another device’s restriction lands', () => {
+    const cache = following();
+
+    act(() => {
+      landListSeed(restriction('elsewhere', Diet.Vegan));
+    });
+
+    expect(screened(cache)).toEqual([]);
+  });
+
+  it('goes when the religious diet changes, and stays for another field', () => {
+    const cache = following();
+
+    act(() => {
+      seedAccount({ id: 'user-1', defaultHomeId: 'home-2' });
+    });
+    expect(screened(cache)).toEqual(ALL);
+
+    act(() => {
+      seedAccount({
+        id: 'user-1',
+        dietaryProfile: { religiousDiet: ReligiousDiet.Halal },
+      });
+    });
+    expect(screened(cache)).toEqual([]);
+  });
+});

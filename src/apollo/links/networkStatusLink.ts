@@ -2,11 +2,10 @@ import { ApolloLink, Observable } from '@apollo/client';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { Kind, OperationTypeNode } from 'graphql';
 import { isNetworkError } from '#utils/isNetworkError';
-import { isGatewayFault } from '#utils/isServerFault';
+import { isGatewayFault } from '#apollo/utils/isServerFault';
 import { noteCleanAnswer } from '../offlineQueue/serverAnswers';
 import { logger } from '#utils/environment';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { isOfflineRejectedError } from '../offlineQueue/OfflineRejectedError';
 import { apiReachabilityBreaker } from './apiReachabilityBreaker';
 
@@ -89,8 +88,7 @@ export const createNetworkStatusLink = () =>
             // One warning per operation: this link sits above retryLink, so
             // retries are absorbed. Suppressed once offline or the circuit is
             // open — the breaker's one-line verdict is the signal then.
-            const state = useStore.getState();
-            if (!isApiUnavailable(state)) {
+            if (!isApiUnavailable()) {
               logger.warn(
                 `Network error for ${operationName}: ${describeError(error)}`,
               );

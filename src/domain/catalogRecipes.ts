@@ -1,4 +1,18 @@
-import type { ExternalSource } from '#graphql/generated/schemaTypes';
+/** Where a catalog recipe comes from, by the API's names for its sources. */
+export type CatalogSource =
+  | 'ALDI'
+  | 'ALLRECIPES'
+  | 'BARCODE_LOOKUP'
+  | 'EDAMAM'
+  | 'GIANT_EAGLE'
+  | 'KROGER'
+  | 'OPENFOODFACTS'
+  | 'OPENSTREETMAP'
+  | 'RECEIPT'
+  | 'SPOONACULAR'
+  | 'TASTY'
+  | 'USDA'
+  | 'USER_CREATED';
 
 /** `catalogRecipesByIngredients` refuses a request naming more. */
 export const MAX_CATALOG_INGREDIENTS = 20;
@@ -6,7 +20,7 @@ export const MAX_CATALOG_INGREDIENTS = 20;
 /** `catalogRecipesByIngredients` refuses a request holding a longer name. */
 export const MAX_CATALOG_INGREDIENT_LENGTH = 100;
 
-/** `findRecipes` refuses a longer query, measured after it is normalised. */
+/** `searchRecipes` refuses a longer query, measured after it is normalised. */
 export const MAX_RECIPE_QUERY_LENGTH = 200;
 
 const normalized = (text: string): string =>
@@ -39,6 +53,6 @@ export const catalogIngredientNames = (names: readonly string[]): string[] =>
 
 /** A catalog recipe's list key, unique across providers. */
 export const catalogKey = (hit: {
-  provider: ExternalSource;
+  provider: CatalogSource;
   providerRecipeId: string;
 }): string => `catalog-${hit.provider}-${hit.providerRecipeId}`;

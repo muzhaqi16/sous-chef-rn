@@ -1,9 +1,10 @@
+import type { MembershipRole } from '#entities/home/domain/home';
+import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import {
   getPermissionLevel,
   canEdit,
   canDelete,
   canView,
-  type HomeLinkedResource,
 } from '#features/mealPlan/utils/homeLinkedPermissions';
 
 export interface MealPlanPermissions {
@@ -15,27 +16,27 @@ export interface MealPlanPermissions {
 }
 
 /**
- * Owner identity is the plan's `user` — the field the API resolves OWNER from —
- * NOT `createdBy`, which is display-only and can differ from the owner.
+ * Keys off the plan's owner, whom the API resolves OWNER from, never its
+ * creator, who is shown by name and can be someone else.
  */
-interface MealPlanData extends HomeLinkedResource {
-  user?: { id: string } | null;
-}
-
-/** Keys off `mealPlan.user.id`; `createdBy` would be the wrong owner. */
 export function isMealPlanOwner(
-  mealPlan: MealPlanData,
+  mealPlan: Pick<MealPlan, 'ownerId'>,
   userId?: string,
 ): boolean {
-  return !!mealPlan.user?.id && !!userId && mealPlan.user.id === userId;
+  return !!userId && mealPlan.ownerId === userId;
 }
 
 /** Via the shared HomeLinkedResource model: MEMBER edits but cannot delete. */
 export function getMealPlanPermissions(
-  mealPlan: MealPlanData,
-  userId?: string,
+  mealPlan: Pick<MealPlan, 'homeId' | 'ownerId'>,
+  userId: string | undefined,
+  homeRole: MembershipRole | null | undefined,
 ): MealPlanPermissions {
-  const level = getPermissionLevel(mealPlan, isMealPlanOwner(mealPlan, userId));
+  const level = getPermissionLevel(
+    mealPlan,
+    isMealPlanOwner(mealPlan, userId),
+    homeRole,
+  );
 
   return {
     canEdit: canEdit(level),

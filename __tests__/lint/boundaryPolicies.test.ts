@@ -24,7 +24,7 @@ const CASES: Case[] = [
   {
     label: "another feature's utils, imported for a value",
     filePath: RECIPES_HOOK,
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },
   {
@@ -43,7 +43,19 @@ const CASES: Case[] = [
     // The allowance that replaced a per-feature `except` list.
     label: "another feature's generated fragment, imported as a TYPE",
     filePath: RECIPES_HOOK,
-    code: "import type { X } from '#entities/pantryItem/batches.generated';\nexport type Y = X;\n",
+    code: "import type { X } from '#entities/pantryItem/stock.generated';\nexport type Y = X;\n",
+    blocked: false,
+  },
+  {
+    label: "another feature's internals, imported as a TYPE",
+    filePath: RECIPES_HOOK,
+    code: "import type { LocationFilter } from '#features/pantry/utils/pantryFilters';\nexport type Y = LocationFilter;\n",
+    blocked: true,
+  },
+  {
+    label: "another feature's *Fragments.generated.ts, imported as a TYPE",
+    filePath: RECIPES_HOOK,
+    code: "import type { ShoppingListItemPurchaseInfoFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';\nexport type Y = ShoppingListItemPurchaseInfoFragment;\n",
     blocked: false,
   },
   {
@@ -56,13 +68,13 @@ const CASES: Case[] = [
     // The capture negation: same feature, same directory, allowed.
     label: "the same feature's own internals",
     filePath: 'src/features/pantry/screens/FilteredPantryItems.tsx',
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: false,
   },
   {
     label: "shared code reaching into a feature's utils",
     filePath: 'src/hooks/ui/useAppearance.ts',
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },
   {
@@ -75,7 +87,7 @@ const CASES: Case[] = [
   {
     label: 'an entity reaching into a feature',
     filePath: 'src/entities/shoppingList/localMove.ts',
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },
   {
@@ -88,13 +100,7 @@ const CASES: Case[] = [
     // Matching by capture covers a feature nobody added to a list.
     label: 'a feature no zone ever enumerated',
     filePath: 'src/features/onboarding/hooks/useCompleteOnboarding.ts',
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
-    blocked: true,
-  },
-  {
-    label: 'a screen reaching into the data layer',
-    filePath: 'src/features/profile/screens/MyReportsScreen.tsx',
-    code: `import { x } from '#apollo/utils/settleMutation';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },
   {
@@ -107,13 +113,13 @@ const CASES: Case[] = [
   {
     label: "another feature's cache writers",
     filePath: RECIPES_HOOK,
-    code: `import { x } from '#features/pantry/cache/feedRows';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/cache/typePolicies';\n${VALUE_USE}`,
     blocked: true,
   },
   {
     label: "shared code reaching into a feature's cache",
     filePath: 'src/i18n/localeTypes.ts',
-    code: `import { x } from '#features/pantry/cache/feedRows';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/cache/typePolicies';\n${VALUE_USE}`,
     blocked: true,
   },
   {
@@ -127,7 +133,7 @@ const CASES: Case[] = [
   {
     label: "a registry reaching into a feature's internals",
     filePath: 'src/features/registry.static.ts',
-    code: `import { x } from '#features/pantry/utils/hybridSort';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
     blocked: true,
   },
 

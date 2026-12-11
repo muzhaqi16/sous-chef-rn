@@ -1,6 +1,11 @@
-import { storeApi } from '#store';
-import { trackFunnelStep } from '#domain/growthEvents';
-import { featureHintKey } from '#store/slices/tutorialSlice';
+import { trackFunnelStep } from '#services/telemetry/growthEvents';
+import { signedInUser } from '#store/sessionAccessors';
+import type { TipFact } from '#store/slices/tutorialSlice';
+import {
+  hasSeenFeatureHint,
+  hasTipFact,
+  recordTipFact,
+} from '#store/tipAccessors';
 
 /**
  * Under Detox every hint reports as already shown: the overlay dims the screen
@@ -23,36 +28,8 @@ export const hasFeatureHintBeenShown = (
   userId?: string,
 ): boolean => {
   if (suppressedForE2E) return true;
-  return (
-    storeApi.getState().featureHintsShown[featureHintKey(userId, featureId)] ??
-    false
-  );
+  return hasSeenFeatureHint(featureId, userId);
 };
-
-export const markFeatureHintShown = (
-  featureId: string,
-  userId?: string,
-): void => {
-  storeApi.getState().markFeatureHintShown(featureHintKey(userId, featureId));
-};
-
-/**
- * "Replay tips": every tour and tip for this account shows again. Other
- * accounts on the device keep their progress.
- */
-export const replayTipsFor = (userId: string): void => {
-  const store = storeApi.getState();
-  store.clearTipsFor(userId);
-  store.bumpTutorialResetGeneration();
-};
-
-/** What an account has done that a tip, or activation, waits for. */
-export type TipFact =
-  | 'recipeSaved'
-  | 'recipeAdded'
-  | 'recipeOpened'
-  | 'datedItem'
-  | 'activationReached';
 
 /** How soon after sign-up both first steps count as activation. */
 const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -63,27 +40,18 @@ const ACTIVATION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
  * three days of sign-up has reached activation, sent once.
  */
 export const noteTipFact = (fact: TipFact): void => {
-  const user = storeApi.getState().user;
+  const user = signedInUser();
   if (!user) return;
-  storeApi.getState().noteTipFact(user.id, fact);
-  const facts = storeApi.getState().tipFacts[user.id] ?? [];
+  recordTipFact(user.id, fact);
   if (
-    facts.includes('activationReached') ||
-    !facts.includes('datedItem') ||
-    !facts.includes('recipeOpened')
+    hasTipFact('activationReached', user.id) ||
+    !hasTipFact('datedItem', user.id) ||
+    !hasTipFact('recipeOpened', user.id)
   ) {
     return;
   }
   const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
   if (!(Date.now() - createdAt <= ACTIVATION_WINDOW_MS)) return;
-  storeApi.getState().noteTipFact(user.id, 'activationReached');
+  recordTipFact(user.id, 'activationReached');
   trackFunnelStep('activation_reached');
-};
-
-export const hasTipFact = (fact: TipFact, userId?: string): boolean =>
-  !!userId && (storeApi.getState().tipFacts[userId] ?? []).includes(fact);
-
-/** A sign-in here; `onBoarded`: the account was already set up. */
-export const recordSignIn = (userId: string, onBoarded: boolean): void => {
-  storeApi.getState().recordSignIn(userId, onBoarded);
 };

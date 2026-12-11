@@ -1,0 +1,33 @@
+# A home's invite surface, read online: the replica holds neither invites nor
+# the join code and link (API contract, 2026-12-01).
+query HomeInviteSurface($homeId: ID!) {
+  home(id: $homeId) {
+    version
+    id
+    allowJoinCode
+    joinCode
+    joinLink {
+      universal
+    }
+    invitesConnection(first: 20) {
+      edges {
+        node {
+          version
+          id
+          status
+          email
+          recipientName
+          # Whoever sent an invite may withdraw it without managing the home.
+          inviter {
+            id
+          }
+        }
+      }
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

@@ -13,14 +13,12 @@ import { INVITE_STATUS_TONE } from './inviteStatusTone';
 import {
   getMemberDisplayName,
   type Member,
-} from '#utils/formatters/memberFormatters';
+} from '#entities/home/domain/memberName';
 import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { HomeCard_HomeFragment } from './HomeCard.generated';
+import type { HomeInvite, MembershipRole } from '#entities/home/domain/home';
 
-type ListInvite =
-  HomeCard_HomeFragment['invitesConnection']['edges'][number]['node'];
+type ListInvite = Pick<HomeInvite, 'id' | 'email' | 'recipientName' | 'status'>;
 
 const InviteChip: React.FC<{ invite: ListInvite }> = ({ invite }) => {
   const { t } = useTranslation();
@@ -60,8 +58,8 @@ const MemberChip: React.FC<{
 };
 
 interface MembersListProps {
-  members: Member[];
-  invites?: ListInvite[];
+  members: readonly Member[];
+  invites?: readonly ListInvite[];
   /** Offered beside the heading when the viewer may invite. */
   onInvite?: () => void;
 }

@@ -2,14 +2,18 @@ import { useState, useEffect } from 'react';
 import performance from 'react-native-performance';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import {
+  useClearPerformanceData,
+  usePerformanceMetrics,
+  usePerformanceTracking,
+} from '#store/performanceStore';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import type {
   MemorySnapshot,
   RenderMetrics,
   ScreenMetrics,
-} from '#services/performance/types';
+} from '#store/slices/performanceSlice';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 export interface StartupMetrics {
@@ -85,16 +89,11 @@ const readRecentHttpRequests = (): HttpRequestMetric[] =>
  */
 export const usePerformanceDashboard = (): PerformanceDashboardData => {
   const { t } = useTranslation();
-  const isEnabled = usePerformanceStore(state => state.isEnabled);
-  const trackRenders = usePerformanceStore(state => state.trackRenders);
-  const trackMemory = usePerformanceStore(state => state.trackMemory);
-  const trackScreens = usePerformanceStore(state => state.trackScreens);
-  const componentMetrics = usePerformanceStore(state => state.componentMetrics);
-  const screenMetrics = usePerformanceStore(state => state.screenMetrics);
-  const memorySnapshots = usePerformanceStore(state => state.memorySnapshots);
-  const clearPerformanceData = usePerformanceStore(
-    state => state.clearPerformanceData,
-  );
+  const { isEnabled, trackRenders, trackMemory, trackScreens } =
+    usePerformanceTracking();
+  const { componentMetrics, screenMetrics, memorySnapshots } =
+    usePerformanceMetrics();
+  const clearPerformanceData = useClearPerformanceData();
 
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(0);

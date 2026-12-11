@@ -16,10 +16,10 @@
     "startDateRequiredTitle": "Kërkohet data e fillimit",
     "startDateRequiredMessage": "Zgjidh një datë fillimi.",
     "failedToCreate": "Nuk u krijua dot plani i vakteve.",
-    "needsThePlan": "Hap fillimisht planin, që vaktet e tij të jenë të disponueshme.",
+    "needsThePlan": "Ky plan nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
     "addNeedsPlan": "Krijo fillimisht një plan vaktesh, pastaj shto vaktet.",
     "noAddPermission": "Mund ta shohësh këtë plan, por jo t'i shtosh vakte.",
-    "needsTheTemplate": "Hap fillimisht modelin, që vaktet e tij të jenë të disponueshme.",
+    "needsTheTemplate": "Ky model nuk është ende në këtë pajisje. Lidhu me internetin për ta ngarkuar.",
     "daily": "Ditor",
     "guideCreateTitle": "Nis një plan",
     "guideCreateSubtitle": "Një plan mban vaktet e një jave. Nis një, pastaj vendos vakte në ditët e tij.",
@@ -50,6 +50,7 @@
   },
   "mealPlanItem": {
     "recipeUnavailable": "Receta nuk është e disponueshme",
+    "recipeNotHeld": "Receta shfaqet kur të jesh online",
     "pantryUpdated": "Qilari u përditësua",
     "calories": "{{count}} kal"
   },
@@ -76,8 +77,7 @@
   },
   "addToMealPlan": {
     "title": "Shto në planin e vakteve",
-    "dateLabel": "Data",
-    "morePlans": "Më shumë plane"
+    "dateLabel": "Data"
   },
   "duplicatePlan": {
     "duplicating": "Po dublohet...",
@@ -110,7 +110,7 @@
     "createdSuccess_other": "Lista e blerjeve \"{{name}}\" u krijua me {{count}} artikuj{{shared}}",
     "sharedSuffix": " (e ndarë me {{homeName}})",
     "generateFailed": "Krijimi i listës së blerjeve dështoi",
-    "planNotLoaded": "Hap fillimisht planin e vakteve, që recetat e tij të jenë të disponueshme.",
+    "recipesNotHeld": "Disa receta të këtij plani nuk janë ende në këtë pajisje. Lidhu me internetin për t'i shtuar në një listë.",
     "recipeOverLimit": "\"{{name}}\" ka më shumë se {{count}} përbërës, ndaj nuk mund të shtohet plotësisht në një listë blerjesh.",
     "nothingToAdd": "Asgjë për të shtuar — ky plan ende nuk ka përbërës recetash.",
     "defaultName": "Listë blerjesh për {{name}}",
@@ -156,8 +156,7 @@
     "planSettingsLabel": "Cilësimet e planit",
     "deleteMealPlanFailed": "Fshirja e planit të vakteve dështoi",
     "mealPlanDeleted": "Plani i vakteve u fshi",
-    "mealsIncompleteTitle": "Disa vakte nuk u ngarkuan",
-    "mealsIncompleteBody": "Ky plan po shfaq vetëm një pjesë të vakteve. Prek për të provuar sërish."
+    "nutritionNotHeld": "Shfaqet kur të jesh online"
   },
   "mealTemplateBuilder": {
     "namePlaceholder": "p.sh. Darka të javës",
@@ -189,8 +188,7 @@
     "createFromTemplate": "Modeli",
     "searchPlaceholder": "Kërko plane",
     "filterActive": "Aktivë",
-    "personalSubtitle": "Personal",
-    "loadMore": "Shfaq më shumë plane"
+    "personalSubtitle": "Personal"
   },
   "macroTargets": {
     "caloriesRange": "Kaloritë duhet të jenë midis {{min}} dhe {{max}}",

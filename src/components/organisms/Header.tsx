@@ -7,10 +7,7 @@ import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { OfflineStatusPill } from '#components/molecules/OfflineStatusPill';
 import { BarActions, type BarAction } from '#components/molecules/BarActions';
-import {
-  HeaderActionMenu,
-  useHeaderOverflow,
-} from '#components/organisms/HeaderActionMenu';
+import { useHeaderOverflow } from '#components/organisms/HeaderActionMenu';
 import { kitTestIDs } from '#components/testIDs';
 
 interface HeaderProps {
@@ -53,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { t } = useTranslation();
   const variantStyles = styles.useVariants({ borderless });
-  const { barActions, menu, overflow } = useHeaderOverflow(rightActions);
+  const barActions = useHeaderOverflow(rightActions);
 
   const showTitle = title !== undefined && title !== '';
   const leading: BarAction[] = onClose
@@ -126,6 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
       ) : showTitle ? (
         <Text
           role="heading"
+          accessibilityRole="header"
           align={centerTitle ? 'center' : undefined}
           style={variantStyles.title(leftImbalance, rightImbalance)}
           numberOfLines={1}
@@ -144,7 +142,6 @@ export const Header: React.FC<HeaderProps> = ({
         actions={barActions}
         onLayout={trackSide('right')}
       />
-      <HeaderActionMenu menu={menu} actions={overflow} />
     </View>
   );
 };

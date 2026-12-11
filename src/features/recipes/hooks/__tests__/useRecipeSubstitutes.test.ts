@@ -1,32 +1,23 @@
-import type { Unmasked } from '@apollo/client/masking';
-import { t } from '#i18n';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
+import { aRecipeAnswer } from '#/test-utils/builders/recipe';
 import {
-  completeMockedResponse,
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetRecipeDocument,
-  type GetRecipeQuery,
-} from '#features/recipes/graphql/recipe.generated';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+  EdgeServer,
+  renderHookOnDevice,
+  settled,
+} from '#/test-utils/builders/renderOnDevice';
+import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   DietaryAlertState,
-  MembershipRole,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { replaceSelectedHome } from '#store/accessors';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
+import { useRecipeData } from '../useRecipeData';
 import { useRecipeSubstitutes } from '../useRecipeSubstitutes';
-
-let mockHomeId: string | null = 'home-1';
-jest.mock('#store/useAppStore', () => ({
-  useSelectedHomeId: () => mockHomeId,
-  useSelectedPantryId: () => 'pantry-1',
-  useUser: () => ({ id: 'u-me' }),
-}));
 
 const CUP = { id: 'u-cup', symbol: 'cup' };
 const TBSP = { id: 'u-tbsp', symbol: 'tbsp' };
@@ -38,14 +29,10 @@ const part = (
   inPantry: boolean,
 ) => ({ quantity, unit, inPantry, item: { id, name } });
 
+// The person's own membership of the home, as `aHome` names it.
 const DAIRY_NOTE = {
   state: DietaryAlertState.Contains,
-  membership: {
-    id: 'm-me',
-    userId: 'u-me',
-    role: MembershipRole.Owner,
-    displayName: 'John',
-  },
+  membership: { id: 'member-home-1' },
   restriction: {
     id: 'r-dairy',
     diet: null,
@@ -94,54 +81,58 @@ const YOGURT_MILK = option(
   },
 );
 
-const substitutesMock = () =>
-  recordMock(RecipeSubstitutesDocument, {
-    data: {
-      recipe: {
-        id: 'recipe-1',
-        ingredientsConnection: {
-          edges: [
-            {
-              node: {
-                id: 'buttermilk',
-                substitutes: [MILK_LEMON, YOGURT_MILK],
-              },
+/** A server that knows the buttermilk's two swaps and none for the flour. */
+const swapping = () =>
+  new EdgeServer().answers(RecipeSubstitutesDocument, {
+    recipe: {
+      id: 'recipe-1',
+      ingredientsConnection: {
+        edges: [
+          {
+            node: {
+              id: 'buttermilk',
+              substitutes: [MILK_LEMON, YOGURT_MILK],
             },
-            { node: { id: 'flour', substitutes: [] } },
-          ],
-          pageInfo: {},
-        },
+          },
+          { node: { id: 'flour', substitutes: [] } },
+        ],
+        pageInfo: {},
       },
     },
   });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** The person in their home, its pantry the one shown. */
+const SEED = [
+  anAccount({ id: 'user-1' }),
+  aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+  aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true }),
+];
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The recipe's swaps, asked for while `wanted` is. */
+function renderSwaps(server = swapping(), { wanted = true } = {}) {
+  let asked = wanted;
+  const rendered = renderHookOnDevice(
+    () => useRecipeSubstitutes('recipe-1', asked),
+    { seed: SEED, link: server.link },
+  );
+  const want = (next: boolean) => {
+    asked = next;
+    rendered.rerender({});
+  };
+  return { ...rendered, server, want };
+}
 
 describe('useRecipeSubstitutes', () => {
-  beforeEach(() => {
-    mockHomeId = 'home-1';
-  });
-
   it('words each swap: parts in the recipe amount, what the pantry holds, note and notes', async () => {
-    const mock = substitutesMock();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSubstitutes('recipe-1', true),
-      { operationMocks: [mock.mock] },
-    );
+    const { result, server } = renderSwaps();
+    await server.answered(RecipeSubstitutesDocument);
 
-    await drainTimers();
-    expect(result.current.substitutesFor('buttermilk')).toHaveLength(2);
-    expect(mock.fired[0]).toMatchObject({
-      homeId: 'home-1',
-      pantryId: 'pantry-1',
-    });
-    const [milkLemon, yogurt] = result.current.substitutesFor('buttermilk');
+    expect(server.requestsFor(RecipeSubstitutesDocument)).toEqual([
+      expect.objectContaining({ homeId: 'home-1', pantryId: 'pantry-1' }),
+    ]);
+    const [milkLemon, yogurt, ...others] =
+      result.current.substitutesFor('buttermilk');
+    expect(others).toEqual([]);
     expect(milkLemon).toEqual({
       id: 's-milk-lemon',
       parts: [
@@ -177,97 +168,68 @@ describe('useRecipeSubstitutes', () => {
   });
 
   it('asks for nothing while no row is flagged', () => {
-    const mock = substitutesMock();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSubstitutes('recipe-1', false),
-      { operationMocks: [mock.mock] },
-    );
+    const { result, server } = renderSwaps(swapping(), { wanted: false });
 
-    expect(mock.fired).toHaveLength(0);
+    expect(server.requestsFor(RecipeSubstitutesDocument)).toEqual([]);
     expect(result.current.substitutesFor('buttermilk')).toEqual([]);
   });
 
-  // A skipped query keeps its last answer, which is another household's.
-  it('offers no swaps once the home is left', async () => {
-    const { result, rerender } = renderHookWithApollo(
-      () => useRecipeSubstitutes('recipe-1', true),
-      { operationMocks: [substitutesMock().mock] },
-    );
-    await drainTimers();
+  // A skipped read keeps its last answer, which is another household's.
+  it('offers no swaps once no home is shown', async () => {
+    const { result, server } = renderSwaps();
+    await server.answered(RecipeSubstitutesDocument);
     expect(result.current.substitutesFor('buttermilk')).toHaveLength(2);
 
-    mockHomeId = null;
-    rerender({});
+    act(() => {
+      replaceSelectedHome(null);
+    });
 
     expect(result.current.substitutesFor('buttermilk')).toEqual([]);
   });
 
   it('offers no swaps once no row is flagged', async () => {
-    const { result, rerender } = renderHookWithApollo(
-      ({ wanted }: { wanted: boolean }) =>
-        useRecipeSubstitutes('recipe-1', wanted),
-      {
-        operationMocks: [substitutesMock().mock],
-        initialProps: { wanted: true },
-      },
-    );
-    await drainTimers();
+    const { result, server, want } = renderSwaps();
+    await server.answered(RecipeSubstitutesDocument);
     expect(result.current.substitutesFor('buttermilk')).toHaveLength(2);
 
-    rerender({ wanted: false });
+    want(false);
 
     expect(result.current.substitutesFor('buttermilk')).toEqual([]);
   });
 
-  // Both queries cache the recipe's `ingredientsConnection`, whose first page a
-  // write replaces: this one's write must leave the recipe's own read whole.
+  // Both reads cache the recipe's `ingredientsConnection`, whose first page a
+  // write replaces: the swaps' answer must leave the recipe's own read whole.
   it('leaves the recipe readable once its swaps land', async () => {
-    const recipeVars = {
-      id: 'recipe-1',
-      ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-    };
-    const completed = completeMockedResponse({
-      request: { query: GetRecipeDocument, variables: recipeVars },
-      result: {
-        data: {
-          recipe: {
-            __typename: 'Recipe',
-            id: 'recipe-1',
-            ingredientsConnection: {
-              __typename: 'RecipeIngredientConnection',
-              edges: ['buttermilk', 'flour'].map(id => ({
-                __typename: 'RecipeIngredientEdge',
-                node: { __typename: 'RecipeIngredient', id },
-              })),
-              pageInfo: {
-                __typename: 'PageInfo',
-              },
-            },
-          },
-        },
-      },
-    }).result as (vars: typeof recipeVars) => {
-      data: Unmasked<GetRecipeQuery>;
-    };
-    const cache = seedCache([]);
-    seedQuery(cache, {
-      query: GetRecipeDocument,
-      variables: recipeVars,
-      data: completed(recipeVars).data,
-    });
-
-    const { result } = renderHookWithApollo(
-      () => useRecipeSubstitutes('recipe-1', true),
-      { cache, operationMocks: [substitutesMock().mock] },
+    const server = swapping().answers(
+      GetRecipeDocument,
+      aRecipeAnswer({
+        id: 'recipe-1',
+        name: 'Pancakes',
+        lines: [
+          { id: 'buttermilk', name: 'Buttermilk' },
+          { id: 'flour', name: 'Flour' },
+        ],
+      }),
     );
-    await drainTimers();
-    expect(result.current.substitutesFor('buttermilk')).toHaveLength(2);
+    const { result } = renderHookOnDevice(
+      () => ({
+        swaps: useRecipeSubstitutes('recipe-1', true),
+        page: useRecipeData({
+          recipeId: 'recipe-1',
+          hint: undefined,
+          openFailure: null,
+        }),
+      }),
+      { seed: SEED, link: server.link },
+    );
+    await server.answered(GetRecipeDocument);
+    await server.answered(RecipeSubstitutesDocument);
+    await settled();
 
-    const recipe = cache.readQuery({
-      query: GetRecipeDocument,
-      variables: recipeVars,
-    });
-    expect(recipe?.recipe?.id).toBe('recipe-1');
-    expect(recipe?.recipe?.ingredientsConnection.edges).toHaveLength(2);
+    expect(result.current.swaps.substitutesFor('buttermilk')).toHaveLength(2);
+    expect(result.current.page.error).toBeNull();
+    expect(
+      result.current.page.displayData?.ingredients.map(line => line.name),
+    ).toEqual(['Buttermilk', 'Flour']);
   });
 });

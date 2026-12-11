@@ -22,7 +22,7 @@ const TRANSPORT = [
   /^src\/store\//,
   /^src\/services\/telemetry\//,
   /^src\/hooks\/app\/useOnlineQueueSync\.ts$/,
-  /^src\/hooks\/subscriptions\/useSubscriptionTransportRecovery\.ts$/,
+  /^src\/hooks\/apollo\/useSubscriptionTransportRecovery\.ts$/,
 ];
 
 function filesUnder(dir: string): string[] {

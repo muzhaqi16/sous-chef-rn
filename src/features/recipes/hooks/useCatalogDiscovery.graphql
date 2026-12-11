@@ -8,11 +8,10 @@ query CatalogRecipesByIngredients($ingredients: [String!]!, $first: Int) {
     first: $first
     excludeDietaryConflicts: true
   ) {
-    edges {
-      cursor
+    matches {
       usedIngredientCount
       missedIngredientCount
-      node {
+      recipe {
         provider
         providerRecipeId
         name
@@ -38,17 +37,14 @@ query RandomCatalogRecipes(
     intolerances: $intolerances
     first: $first
   ) {
-    edges {
-      cursor
-      node {
-        provider
-        providerRecipeId
-        name
-        imageUrl
-        servings
-        totalTimeMinutes
-        likes
-      }
+    recipes {
+      provider
+      providerRecipeId
+      name
+      imageUrl
+      servings
+      totalTimeMinutes
+      likes
     }
     catalogAvailable
   }

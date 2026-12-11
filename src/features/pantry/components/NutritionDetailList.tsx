@@ -10,9 +10,9 @@ import {
   groupNutrientsByCategory,
   getCategoryLabel,
   formatNutritionValue,
-  formatServing,
   hasNutritionData,
 } from '#domain/nutrition';
+import { formatServing } from '#utils/formatters/nutrition';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';

@@ -72,7 +72,7 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
         </Text>
         {options.length > 0 && (
           <View style={styles.list}>
-            <Text role="heading">
+            <Text role="heading" accessibilityRole="header">
               {t('recipes.substitutes.title', { name: ingredientName })}
             </Text>
             {options.map(option => (

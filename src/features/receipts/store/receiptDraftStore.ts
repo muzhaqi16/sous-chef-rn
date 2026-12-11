@@ -7,6 +7,7 @@ import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { generateEntityId } from '#utils/generateEntityId';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { ParsedReceipt, ReceiptTotalsGap } from '../utils/parsedReceipt';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 
 /** What one receipt line becomes in the pantry. */
 export interface ReceiptLineChoice {
@@ -30,9 +31,9 @@ export interface ReceiptLineChoice {
   notStocked?: boolean;
   /**
    * The purchase, already recorded without a receipt, that this line is the
-   * receipt for, at the version read: picked by the user, never inferred.
+   * receipt for, as the user picked it: never inferred.
    */
-  existingPurchase?: { id: string; version: number };
+  existingPurchase?: PickedPurchase;
 }
 
 /**
@@ -80,7 +81,6 @@ export interface CheckInLineOutcome {
 }
 
 const ERROR_CODES: ReadonlySet<string> = new Set(Object.values(ErrorCode));
-const isErrorCode = (code: string): code is ErrorCode => ERROR_CODES.has(code);
 
 /** A line's ids on the check-in, minted the first time it is confirmed. */
 export interface CheckInLineIds {
@@ -95,7 +95,7 @@ export interface CheckInLineIds {
  * retries, restarts and the offline queue, so the API records nothing twice.
  */
 export interface ReceiptCheckIn {
-  /** One per check-in sent: the API takes at most 100 lines in one. */
+  /** Its id first: every request for its lines names it. */
   ids: string[];
   lines: Partial<Record<number, CheckInLineIds>>;
   state: 'idle' | 'sending' | 'queued';
@@ -149,10 +149,10 @@ export interface ReceiptDraft {
   added?: number[];
   checkIn?: ReceiptCheckIn;
   /**
-   * Why each line the API refused failed, by line index: null for a code this
-   * build does not know, or none.
+   * Why each line the API refused failed, by line index: the error code, null
+   * for a code this build does not know, or none.
    */
-  failed?: Partial<Record<number, ErrorCode | null>>;
+  failed?: Partial<Record<number, string | null>>;
   /** The fact each refused line was refused on, by line index, where the API named one. */
   failedOn?: Partial<Record<number, string>>;
   /** Lines sent whose answer has not come: added on the device, not yet by the server. */
@@ -167,7 +167,7 @@ interface ReceiptDraftState {
   /** Lines shown, then taken back without being sent: left to add, not failed. */
   markUnsent: (indexes: readonly number[]) => void;
   /** Keeps every id already minted. */
-  ensureCheckInIds: (indexes: readonly number[], sends: number) => void;
+  ensureCheckInIds: (indexes: readonly number[]) => void;
   setCheckInState: (state: ReceiptCheckIn['state']) => void;
   /** Ignored for a check-in the draft does not hold. */
   settleCheckIn: (
@@ -200,10 +200,8 @@ const PERSIST_KEY = 'sous-chef-receipt-draft';
 const withCheckInIds = (
   checkIn: ReceiptCheckIn | undefined,
   indexes: readonly number[],
-  sends: number,
 ): ReceiptCheckIn => {
-  const ids = [...(checkIn?.ids ?? [])];
-  while (ids.length < sends) ids.push(generateEntityId());
+  const ids = checkIn?.ids.length ? [...checkIn.ids] : [generateEntityId()];
   const lines = { ...checkIn?.lines };
   for (const index of indexes) {
     lines[index] ??= {
@@ -258,9 +256,9 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
               index => !indexes.includes(index),
             ),
           })),
-        ensureCheckInIds: (indexes, sends) =>
+        ensureCheckInIds: indexes =>
           patchDraft(({ checkIn }) => ({
-            checkIn: withCheckInIds(checkIn, indexes, sends),
+            checkIn: withCheckInIds(checkIn, indexes),
           })),
         setCheckInState: state =>
           patchDraft(({ checkIn }) =>
@@ -283,12 +281,12 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
                   .map(result => result.index),
               ]),
             ].filter(index => !refused.has(index));
-            const failed: Partial<Record<number, ErrorCode | null>> = {};
+            const failed: Partial<Record<number, string | null>> = {};
             const failedOn: Partial<Record<number, string>> = {};
             for (const { index, success, failure } of results) {
               if (success) continue;
               failed[index] =
-                failure && isErrorCode(failure.code) ? failure.code : null;
+                failure && ERROR_CODES.has(failure.code) ? failure.code : null;
               if (failure?.field) failedOn[index] = failure.field;
             }
             const stillFailed = {
@@ -416,7 +414,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
       name: PERSIST_KEY,
       storage: createJSONStorage(() => zustandStorage),
       skipHydration: true,
-      version: 3,
+      version: 4,
       partialize: state => ({ draft: state.draft }),
     },
   ),
@@ -429,6 +427,37 @@ registerSessionScopedStore('receiptDraft', () =>
 );
 
 export const useReceiptDraft = () => useReceiptDraftStore(state => state.draft);
+
+/** The check-in ids the saved receipt holds now, read when called. */
+export const savedCheckIn = (): ReceiptCheckIn | undefined =>
+  useReceiptDraftStore.getState().draft?.checkIn;
+
+/** A receipt is still saved on the device. */
+export const isReceiptSaved = (): boolean =>
+  !!useReceiptDraftStore.getState().draft;
+
+/**
+ * Settles check-in `checkInId` on the saved receipt; one it does not hold
+ * changes nothing. Returns the receipt the settle ended, so its lookups can
+ * go; null while one stays.
+ */
+/** The receipt line a check-in line's purchase id was minted for. */
+export const receiptLineOfPurchase = (purchaseId: string): number | null => {
+  const lines = useReceiptDraftStore.getState().draft?.checkIn?.lines ?? {};
+  const found = Object.entries(lines).find(
+    ([, ids]) => ids?.purchaseId === purchaseId,
+  );
+  return found ? Number(found[0]) : null;
+};
+
+export const settleSavedCheckIn = (
+  checkInId: string,
+  outcomes: readonly CheckInLineOutcome[],
+): ReceiptDraft | null => {
+  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
+  settleCheckIn(checkInId, outcomes);
+  return useReceiptDraftStore.getState().draft ? null : draft;
+};
 
 /** The draft's writes. Stable, so reading them never re-renders. */
 export const useReceiptDraftActions = () =>

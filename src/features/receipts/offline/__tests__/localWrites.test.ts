@@ -1,25 +1,28 @@
-import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import {
-  completeSeed,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { usualStoreRows } from '#entities/store/storeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import {
-  readUsualStores,
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  landStores,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
+import type { CheckInLineToSend } from '../checkInLine';
 import {
-  checkIn,
+  createReceiptCheckInWrite,
+  localCheckInLines,
   type CheckInInputs,
   type LocalCheckInLine,
 } from '../localWrites';
@@ -27,86 +30,17 @@ import {
 const NOW = '2026-10-30T10:00:00.000Z';
 const PANTRY_ID = 'pantry-1';
 
-const PANTRY = gql`
-  query LocalWritesPantry {
-    pantry(id: "pantry-1") {
-      id
-      stats {
-        totalItems
-      }
-      itemsConnection(filters: {}, orderBy: {}) {
-        totalCount
-        edges {
-          node {
-            id
-          }
-        }
-      }
-    }
-  }
-`;
-
-const STOCK = gql`
-  fragment LocalWritesStock on PantryItem {
-    quantity
-    createdAt
-  }
-`;
-
-type Pantry = {
-  pantry: {
-    stats: { totalItems: number };
-    itemsConnection: { edges: { node: { id: string } }[] };
-  };
-};
-
 function setup() {
   const cache = makeCache();
-  seedQuery(cache, {
-    query: PANTRY,
-    data: {
-      pantry: {
-        __typename: 'Pantry',
-        id: PANTRY_ID,
-        stats: { __typename: 'PantryStats', totalItems: 1 },
-        itemsConnection: {
-          __typename: 'PantryItemConnection',
-          totalCount: 1,
-          edges: [
-            {
-              __typename: 'PantryItemEdge',
-              node: { __typename: 'PantryItem', id: 'held' },
-            },
-          ],
-        },
-      },
-    },
-  });
-  seedFragment(cache, {
-    id: 'PantryItem:held',
-    fragment: STOCK,
-    data: { __typename: 'PantryItem', id: 'held', quantity: 3, createdAt: NOW },
-  });
-  const table = { CreateReceiptCheckIn: checkIn };
-  return { cache, writes: new PendingWrites(cache, table) };
+  const table = { CreateReceiptCheckIn: createReceiptCheckInWrite.write };
+  const { refused } = createReceiptCheckInWrite.replay;
+  const refusals = Object.fromEntries(
+    refused ? [['CreateReceiptCheckIn', refused]] : [],
+  );
+  return { cache, writes: new PendingWrites(cache, table, refusals) };
 }
 
 type Setup = ReturnType<typeof setup>;
-
-const shown = ({ cache }: Setup, optimistic = true) => {
-  const pantry = cache.readQuery<Pantry>({ query: PANTRY, optimistic })?.pantry;
-  return {
-    ids: pantry?.itemsConnection.edges.map(({ node }) => node.id),
-    total: pantry?.stats.totalItems,
-  };
-};
-
-const stock = ({ cache }: Setup, id: string, optimistic = true) =>
-  cache.readFragment<{ quantity: number; createdAt: string }>({
-    id: `PantryItem:${id}`,
-    fragment: STOCK,
-    optimistic,
-  });
 
 const line = (id: string, itemName = 'Milk'): LocalCheckInLine => ({
   stack: { id, row: { pantryId: PANTRY_ID, itemName, quantity: 1 } },
@@ -131,7 +65,9 @@ const recordOf = (
         id,
         pantryId: PANTRY_ID,
         lines: lines.map(({ stack }, index) => ({
-          clientId: String(index),
+          purchaseId:
+            useReceiptDraftStore.getState().draft?.checkIn?.lines[index]
+              ?.purchaseId,
           pantryItemId: stack?.id,
         })),
       },
@@ -140,60 +76,18 @@ const recordOf = (
   );
 };
 
-/** The server answers: Apollo writes it to the root, then the write commits. */
-function answered(
-  { cache, writes }: Setup,
-  { id, document, variables }: PendingWrite,
-  results: Record<string, unknown>[],
-  totalItems: number,
-): void {
-  const stated = completeSeed(document, variables, {
-    createReceiptCheckIn: {
-      __typename: 'CreateReceiptCheckInPayload',
-      receiptCheckIn: { __typename: 'ReceiptCheckIn', id: 'check-in-1' },
-      pantry: {
-        __typename: 'Pantry',
-        id: PANTRY_ID,
-        stats: { __typename: 'PantryStats', totalItems },
-      },
-      results,
-    },
-  });
-  seedQuery(cache, {
-    id: 'ROOT_MUTATION',
-    query: document,
-    variables,
-    data: stated,
-  });
-  writes.confirm(id, stated);
-  writes.rebuild();
-}
-
 const recorded = (index: number, id: string, quantity: number) => ({
-  __typename: 'ReceiptCheckInLineResult',
+  __typename: 'ReceiptCheckInLineOutcome',
   index,
-  clientId: String(index),
   success: true,
   pantryItem: { __typename: 'PantryItem', id, quantity },
-});
-
-const refused = (index: number) => ({
-  __typename: 'ReceiptCheckInLineResult',
-  index,
-  clientId: String(index),
-  success: false,
-  failure: {
-    __typename: 'ReceiptCheckInLineFailure',
-    code: 'VALIDATION_FAILED',
-  },
-  pantryItem: null,
 });
 
 describe('a check-in', () => {
   // It adds its store to the usual ones, and a removal names that store.
   it('keeps the order of the store it was sent with', () => {
     const sent = (input: Record<string, unknown>) =>
-      checkIn.orderedBy?.({
+      createReceiptCheckInWrite.write.orderedBy?.({
         id: 'write-1',
         operationName: operationNameOf(CreateReceiptCheckInDocument),
         document: CreateReceiptCheckInDocument,
@@ -204,201 +98,201 @@ describe('a check-in', () => {
     expect(sent({ storeId: 'store-1' })).toBe('store-1');
     expect(sent({})).toBeUndefined();
   });
+});
 
-  it('shows every line and counts each once, however often it is rebuilt', () => {
-    const screen = setup();
-
-    recordOf(screen, [line('line-a'), line('line-b', 'Eggs')]);
-    screen.writes.rebuild();
-    screen.writes.rebuild();
-
-    expect(shown(screen)).toEqual({
-      ids: ['line-b', 'line-a', 'held'],
-      total: 3,
-    });
-    expect(shown(screen, false)).toEqual({ ids: ['held'], total: 1 });
+describe("a check-in's lines on the device", () => {
+  const sent = (
+    index: number,
+    input: Partial<CheckInLineToSend['input']> = {},
+    itemName = `Item ${index}`,
+  ): CheckInLineToSend => ({
+    index,
+    itemName,
+    stocked: true,
+    input: {
+      purchaseId: `pur-${index}`,
+      pantryItemId: `pi-${index}`,
+      item: { id: 'cat-milk' },
+      amount: { packages: { count: 1 } },
+      ...input,
+    },
   });
+  const shown = (lines: CheckInLineToSend[]) =>
+    localCheckInLines(PANTRY_ID, lines).map(({ stack }) => ({
+      id: stack?.id,
+      joined: stack?.joined ?? false,
+      quantity: stack?.row.quantity,
+    }));
 
-  it('shows nothing of its own for a line joined to an earlier row', () => {
-    const screen = setup();
-    const joined = line('line-b');
-
-    recordOf(screen, [
-      line('line-a'),
-      { ...joined, stack: joined.stack && { ...joined.stack, joined: true } },
+  it('shows two lines of one known item as one row at their total', () => {
+    expect(shown([sent(0), sent(1)])).toEqual([
+      { id: 'pi-0', joined: false, quantity: 2 },
+      { id: 'pi-1', joined: true, quantity: 1 },
     ]);
-
-    expect(shown(screen)).toEqual({ ids: ['line-a', 'held'], total: 2 });
-    expect(screen.cache.extract(true)['PantryItem:line-b']).toBeUndefined();
   });
 
-  it('dates each row when it was made, not when it is rebuilt', () => {
-    const screen = setup();
-
-    recordOf(screen, [line('line-a')]);
-    screen.writes.rebuild();
-
-    expect(stock(screen, 'line-a')).toMatchObject({ createdAt: NOW });
+  it('keeps apart one item bought in two units', () => {
+    const inUnit = (index: number, unitId: string) =>
+      sent(index, { amount: { packages: { count: 1, unitId } } });
+    expect(
+      shown([inUnit(0, 'unit-a'), inUnit(1, 'unit-b')]).map(
+        ({ joined }) => joined,
+      ),
+    ).toEqual([false, false]);
   });
 
-  it('leaves nothing when refused whole', () => {
-    const screen = setup();
-
-    screen.writes.drop(recordOf(screen, [line('line-a')]).id);
-
-    expect(shown(screen)).toEqual({ ids: ['held'], total: 1 });
-    expect(screen.cache.extract(true)['PantryItem:line-a']).toBeUndefined();
+  // Only the server can tell whether two typed names are one item.
+  it('never joins typed names', () => {
+    const typed = (index: number) =>
+      sent(
+        index,
+        { item: { inline: { id: `typed-${index}`, name: 'Oat milk' } } },
+        'Oat milk',
+      );
+    expect(shown([typed(0), typed(1)]).map(({ joined }) => joined)).toEqual([
+      false,
+      false,
+    ]);
   });
 
-  it('keeps the lines the server took, with the count it states', () => {
-    const screen = setup();
-
-    answered(
-      screen,
-      recordOf(screen, [line('line-a'), line('line-b', 'Eggs')]),
-      [recorded(0, 'line-a', 1), recorded(1, 'line-b', 1)],
-      3,
-    );
-
-    expect(shown(screen, false)).toEqual({
-      ids: ['line-b', 'line-a', 'held'],
-      total: 3,
-    });
+  // IN-01: the spinach whose price went unread costs nothing known, never 0.
+  it('shows a line whose price went unread at no cost', () => {
+    const [spinach] = localCheckInLines(PANTRY_ID, [
+      {
+        ...sent(
+          0,
+          {
+            shoppingListItemId: 'line-1',
+            amount: { measured: { quantity: 0.5, unitId: 'unit-lb' } },
+          },
+          'Spinach',
+        ),
+        listLine: { id: 'line-1', unit: null, item: { id: 'cat-milk' } },
+      },
+    ]);
+    expect(spinach?.stack?.row.costPerUnit ?? null).toBeNull();
   });
 
-  it('withdraws a line the server refused and keeps the rest', () => {
-    const screen = setup();
-
-    answered(
-      screen,
-      recordOf(screen, [line('line-a'), line('line-b', 'Eggs')]),
-      [recorded(0, 'line-a', 1), refused(1)],
-      2,
-    );
-
-    expect(shown(screen)).toEqual({ ids: ['line-a', 'held'], total: 2 });
-    expect(screen.cache.extract(true)['PantryItem:line-b']).toBeUndefined();
-  });
-
-  // The count is the server's, so a row that took two lines counts once.
-  it('ends two lines of one product on one row, at the amount the server states', () => {
-    const screen = setup();
-
-    answered(
-      screen,
-      recordOf(screen, [line('line-a'), line('line-b')]),
-      [recorded(0, 'line-a', 2), recorded(1, 'line-a', 2)],
-      2,
-    );
-
-    expect(shown(screen, false)).toEqual({ ids: ['line-a', 'held'], total: 2 });
-    expect(shown(screen)).toEqual({ ids: ['line-a', 'held'], total: 2 });
-    expect(stock(screen, 'line-a')).toMatchObject({ quantity: 2 });
-    expect(screen.cache.extract(true)['PantryItem:line-b']).toBeUndefined();
-  });
-
-  it('adds a line merged into a held stack to that row, and no count', () => {
-    const screen = setup();
-
-    answered(
-      screen,
-      recordOf(screen, [line('line-a')]),
-      [recorded(0, 'held', 4)],
-      1,
-    );
-
-    expect(shown(screen)).toEqual({ ids: ['held'], total: 1 });
-    expect(stock(screen, 'held')).toMatchObject({ quantity: 4 });
+  it('ticks the list line of a line kept out of the pantry', () => {
+    const [kept] = localCheckInLines(PANTRY_ID, [
+      {
+        ...sent(0, { pantryItemId: undefined, stock: false }),
+        stocked: false,
+        listLine: { id: 'line-1', unit: null },
+      },
+    ]);
+    expect(kept).toEqual({ listLineId: 'line-1' });
   });
 });
 
 describe('the store a check-in adds to the household', () => {
-  const HOME_ID = 'home-1';
   const ALDI = { store: { id: 'store-aldi', name: 'ALDI' } };
-  const held = (id: string): UsualStoreEntry => ({
-    __typename: 'UsualStore',
-    id: `${HOME_ID}:${id}`,
-    addedVia: UsualStoreSource.Picked,
-    pinned: false,
-    compared: true,
-    lastUsedAt: NOW,
-    store: { __typename: 'Store', id, name: id, address: null, chain: null },
-    chain: null,
-  });
-  const withStores = (...ids: string[]) => {
-    const set = setup();
-    writeUsualStores(set.cache, HOME_ID, ids.map(held));
-    return set;
-  };
-  const adding = (set: Setup) =>
-    recordOf(set, [line('new-1')], 'check-in-1', {
-      newStore: { homeId: HOME_ID, choice: ALDI },
+  const receiptRow = (over: Parameters<typeof usualStoreRow>[1] = {}) =>
+    usualStoreRow(namedStore('store-aldi', 'ALDI'), {
+      addedVia: UsualStoreSource.Receipt,
+      lastUsedAt: NOW,
+      ...over,
     });
-  const stores = ({ cache }: Setup) =>
-    readUsualStores(cache, HOME_ID)?.map(entry => entry.store?.id);
-  const serverStores = ({ cache }: Setup) =>
-    cache
-      .readQuery({
-        query: UsualStoresDocument,
-        variables: { homeId: HOME_ID },
-        optimistic: false,
-      })
-      ?.usualStores.map(entry => entry.store?.id);
+  const homeRow = receiptRow();
+  const shopperRow = receiptRow({ ownerHomeId: null, ownerUserId: 'user-1' });
 
-  it('shows from the layer, with the root as the server said it', () => {
-    const set = withStores('store-ge');
+  let writes: ReturnType<typeof pendingWritesOf>;
 
-    adding(set);
-
-    expect(stores(set)).toEqual(['store-ge', 'store-aldi']);
-    expect(serverStores(set)).toEqual(['store-ge']);
+  beforeEach(() => {
+    openReplicaForSeeds();
+    const cache = makeCache();
+    attachReplicaForSeeds(cache);
+    writes = pendingWritesOf(cache);
   });
 
-  it('shows again after a restart, carried by the queued write', () => {
-    const before = withStores('store-ge');
-    const write = adding(before);
+  afterEach(dropReplicaForSeeds);
 
-    // The queue hands the write to a new cache, which holds only the root.
-    const after = withStores('store-ge');
-    after.writes.restore([write]);
+  const adding = () =>
+    writes.begin(
+      CreateReceiptCheckInDocument,
+      {
+        input: {
+          id: 'check-in-1',
+          pantryId: PANTRY_ID,
+          storeId: 'store-aldi',
+          lines: [{ pantryItemId: 'new-1' }],
+        },
+      },
+      {
+        pantryId: PANTRY_ID,
+        lines: [line('new-1')],
+        now: NOW,
+        newStore: { choice: ALDI, rows: [homeRow, shopperRow] },
+      } satisfies CheckInInputs,
+    );
 
-    expect(stores(after)).toEqual(['store-ge', 'store-aldi']);
+  /** The usual stores the device holds, by id. */
+  const held = () => {
+    const store = heldReplica();
+    return new Map(
+      (store ? rowDb(store).select().from(usualStoreRows).all() : []).map(
+        row => [row.id, row],
+      ),
+    );
+  };
+
+  /** The answer, which states the stacks and no usual store. */
+  const answer = {
+    createReceiptCheckIn: {
+      __typename: 'CreateReceiptCheckInPayload',
+      receiptCheckIn: { __typename: 'ReceiptCheckIn', id: 'check-in-1' },
+      pantry: { __typename: 'Pantry', id: PANTRY_ID },
+      results: [recorded(0, 'new-1', 1)],
+    },
+  };
+
+  it("shows at once, for the household and the shopper, as a receipt's", () => {
+    adding();
+
+    expect(held().get(homeRow.id)).toMatchObject({
+      addedVia: UsualStoreSource.Receipt,
+      ownerHomeId: 'home-1',
+    });
+    expect(held().get(shopperRow.id)).toMatchObject({
+      ownerUserId: 'user-1',
+    });
   });
 
   it('leaves nothing when the check-in is refused', () => {
-    const set = withStores('store-ge');
-    const { id } = adding(set);
+    const { id } = adding();
 
-    set.writes.refuse(id);
+    writes.refuse(id);
 
-    expect(stores(set)).toEqual(['store-ge']);
+    expect([...held().keys()]).toEqual([]);
   });
 
-  it('is listed once the server has answered, as from a receipt', () => {
-    const set = withStores('store-ge');
+  it('stays once the server has answered, though the answer names none', () => {
+    const { id } = adding();
 
-    answered(set, adding(set), [recorded(0, 'new-1', 1)], 2);
+    writes.confirm(id, answer);
 
-    expect(serverStores(set)).toEqual(['store-ge', 'store-aldi']);
-    expect(readUsualStores(set.cache, HOME_ID)?.[1]).toMatchObject({
-      addedVia: UsualStoreSource.Receipt,
+    expect([...held().keys()].sort()).toEqual(
+      [homeRow.id, shopperRow.id].sort(),
+    );
+  });
+
+  it('records a use on a store held already, a picked one staying picked', () => {
+    landStores({
+      usualStores: [
+        receiptRow({
+          addedVia: UsualStoreSource.Picked,
+          lastUsedAt: '2026-10-01T10:00:00.000Z',
+        }),
+      ],
     });
-  });
+    const { id } = adding();
 
-  it('keeps the entry of a store the list already names', () => {
-    const set = withStores('store-aldi');
+    writes.confirm(id, answer);
 
-    answered(set, adding(set), [recorded(0, 'new-1', 1)], 2);
-
-    expect(readUsualStores(set.cache, HOME_ID)).toEqual([held('store-aldi')]);
-  });
-
-  it('writes nothing to a list never read, which would claim to be whole', () => {
-    const set = setup();
-
-    answered(set, adding(set), [recorded(0, 'new-1', 1)], 2);
-
-    expect(readUsualStores(set.cache, HOME_ID)).toBeNull();
+    expect(held().get(homeRow.id)).toMatchObject({
+      addedVia: UsualStoreSource.Picked,
+      lastUsedAt: NOW,
+    });
   });
 });
 
@@ -406,18 +300,17 @@ describe('a queued check-in refused for good', () => {
   beforeEach(() => {
     useReceiptDraftStore.setState({ draft: null });
     seedDraft();
-    useReceiptDraftStore.getState().ensureCheckInIds([0], 1);
+    useReceiptDraftStore.getState().ensureCheckInIds([0]);
     useReceiptDraftStore.getState().markAdded([0]);
     useReceiptDraftStore.getState().setCheckInState('queued');
   });
 
-  it('takes its rows back, and puts its lines back to send on the receipt', () => {
+  it('puts its lines back to send on the receipt', () => {
     const screen = setup();
     const checkInId = useReceiptDraftStore.getState().draft?.checkIn?.ids[0];
 
     screen.writes.refuse(recordOf(screen, [line('line-a')], checkInId).id);
 
-    expect(shown(screen)).toEqual({ ids: ['held'], total: 1 });
     const draft = useReceiptDraftStore.getState().draft;
     expect(draft?.added).toEqual([]);
     expect(draft?.failed).toEqual({ 0: null });

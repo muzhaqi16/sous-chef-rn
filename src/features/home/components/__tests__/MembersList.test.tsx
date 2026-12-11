@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { MembersList } from '../MembersList';
-import { InviteStatus } from '#graphql/generated/schemaTypes';
+import type { InviteStatus } from '#entities/home/domain/home';
 import { Text } from '#components/atoms/Text';
 
 function textNode(label: string) {
@@ -11,11 +11,11 @@ function textNode(label: string) {
 }
 
 describe('MembersList', () => {
-  it.each([
-    [InviteStatus.Pending, 'Invited', 'warning'],
-    [InviteStatus.Accepted, 'Accepted', 'success'],
-    [InviteStatus.Declined, 'Declined', 'danger'],
-    [InviteStatus.Revoked, 'Revoked', 'tertiary'],
+  it.each<[InviteStatus, string, string]>([
+    ['PENDING', 'Invited', 'warning'],
+    ['ACCEPTED', 'Accepted', 'success'],
+    ['DECLINED', 'Declined', 'danger'],
+    ['REVOKED', 'Revoked', 'tertiary'],
   ])(
     'colours a %s invite chip text through tone, not a style',
     (status, label, tone) => {
@@ -24,7 +24,6 @@ describe('MembersList', () => {
           members={[]}
           invites={[
             {
-              __typename: 'HomeInvite',
               id: 'invite-1',
               email: 'alice@example.com',
               recipientName: 'Alice',

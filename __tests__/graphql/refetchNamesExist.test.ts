@@ -141,7 +141,7 @@ const refetches = scans.flatMap(scan => scan.names);
 describe('queries refetched by name', () => {
   it('finds the named refetches, so the check below is not vacuous', () => {
     expect(refetches).toContainEqual(
-      expect.objectContaining({ name: 'GetMealPlan' }),
+      expect.objectContaining({ name: 'ListSavings' }),
     );
     expect(queryNames.size).toBeGreaterThan(50);
   });

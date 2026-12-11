@@ -1,56 +1,36 @@
 'use no memo';
 import React from 'react';
-import { makeCache } from '#apollo/cache';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount, type AccountSeed } from '#/test-utils/builders/account';
+import { theReference } from '#/test-utils/builders/reference';
 import {
-  renderWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
-import { screenShows } from '#/test-utils/cacheWaits';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
-import { PantryItemCard } from '../PantryItemCard';
-import { StatusLine } from '#components/atoms/StatusLine';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { StatusLine } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import {
-  makeQueuedMutation,
-  queuedMutationFor,
-} from '#/test-utils/queuedMutation';
+import { Button } from '#components/molecules/Button';
 import {
   CreatePantryItemUsageDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { useStore } from '#store';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { gql, type ApolloClient } from '@apollo/client';
-import { t } from '#i18n';
-import {
-  PantryItemCard_PantryItemFragmentDoc,
-  type PantryItemCard_PantryItemFragment,
-} from '../PantryItemCard.generated';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
+import { changeLanguage, t } from '#i18n';
+import { toDateKey } from '#domain/dateKey';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { useRecordPantryUsage } from '../../hooks/mutations/useRecordPantryUsage';
 import {
   PantryActionsProvider,
   type PantryItemActions,
 } from '../PantryActionsContext';
-import {
-  EntryImageSource,
-  ExpiryKind,
-  StorageState,
-  UnitSystem,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
-import { toDateKey } from '#utils/dateUtils';
-import { changeLanguage } from '#i18n';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
-
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
+import { PantryItemCard } from '../PantryItemCard';
 
 const defaultActions = {
   onItemPress: jest.fn(),
@@ -73,214 +53,97 @@ const rowActions = (): string[] =>
     (action: { name: string }) => action.name,
   );
 
-/** Less of a row than the card reads. */
-const PantryItem_PartialTestFragmentDoc = gql`
-  fragment PantryItemCardTestPartial on PantryItem {
-    id
-    itemName
-  }
-`;
-
-/**
- * Resolves once the cache's watchers read the user's system as `system`: a
- * cache write reaches a watching query a task later (`scheduleNotify`).
- */
-const settingsRead = (client: ApolloClient, system: UnitSystem) =>
-  screenShows(
-    client,
-    { query: GetUserSettingsDocument },
-    () =>
-      client.readQuery({ query: GetUserSettingsDocument })?.me?.settings
-        ?.preferredUnitSystem,
-    seen => seen === system,
-  );
-
 const inDays = (days: number) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return toDateKey(date);
 };
 
-interface BuildItemOverrides {
-  id?: string;
-  itemName?: string;
-  quantity?: number;
-  heldQuantity?: number;
-  isLowStock?: boolean;
-  /** The server's display amount; the held amount in the tracking unit if absent. */
-  shown?: { quantity: number; symbol: string };
-  unitSymbol?: string;
-  storageLocationName?: string | null;
-  expiresOn?: string | null;
-  expiryKind?: ExpiryKind | null;
-  imageUrl?: string | null;
-  image?: PantryItemCard_PantryItemFragment['image'];
-  packageBreakdown?: {
-    count: number;
-    contentUnit: { id: string; name: string; symbol: string };
-    perUnitNetWeight?: number | null;
-    perUnitNetWeightUnit?: { id: string; name: string; symbol: string } | null;
-    totalNetWeight?: number | null;
-  } | null;
-  activeBatchCount?: number;
-  remainingPortions?: number | null;
-  portionUnit?: { id: string; name: string; symbol: string } | null;
-  /** The server's readings; the shown amount in both systems unless stated. */
-  amountLeft?: PantryItemCard_PantryItemFragment['amountLeft'];
-}
+type Stack = Omit<PantryItemSeed, 'id'>;
 
-const unitRead = (id: string, symbol: string) =>
-  readingAsAbbreviation({
-    unitId: id,
-    symbol,
-    displayAsFraction: false,
-    type: UnitType.Weight,
+/** Two gallons of milk. */
+const MILK: Stack = {
+  name: 'Milk',
+  quantity: 2,
+  unit: { symbol: 'gal', type: 'VOLUME' },
+};
+
+/** Stack `pantry-1` in a pantry the device holds. */
+const held = (stack: Stack = {}) =>
+  aPantry({
+    id: 'p1',
+    items: [aPantryItem({ id: 'pantry-1', ...MILK, ...stack })],
   });
 
-/** A count that reads the same in both systems. */
-function readsAs(
-  value: number,
-  symbol: string,
-): PantryItemCard_PantryItemFragment['amountLeft'] {
-  const reading = {
-    __typename: 'MeasureReading',
-    value,
-    ...unitRead(`unit-${symbol}`, symbol),
-    type: UnitType.Count,
-  } as const;
-  return {
-    __typename: 'Measure',
-    value,
-    unitId: reading.unitId,
-    metric: reading,
-    imperial: reading,
-  };
-}
-
-function buildItem(
-  overrides: BuildItemOverrides = {},
-): PantryItemCard_PantryItemFragment {
-  return {
-    __typename: 'PantryItem',
-    id: overrides.id ?? 'pantry-1',
-    image: overrides.image ?? null,
-    itemName: overrides.itemName ?? 'Milk',
-    quantity: overrides.quantity ?? 2,
-    heldQuantity: overrides.heldQuantity ?? overrides.quantity ?? 2,
-    isLowStock: overrides.isLowStock ?? false,
-    displayAmount: {
-      __typename: 'DisplayAmount',
-      quantity:
-        overrides.shown?.quantity ??
-        overrides.heldQuantity ??
-        overrides.quantity ??
-        2,
-      localizedSymbol: overrides.shown?.symbol ?? overrides.unitSymbol ?? 'gal',
-      fraction: null,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: overrides.shown ? 'unit-shown' : 'unit-1',
-        symbol: overrides.shown?.symbol ?? overrides.unitSymbol ?? 'gal',
-      }),
-    },
-    amountLeft:
-      overrides.amountLeft ??
-      readsAs(
-        overrides.shown?.quantity ??
-          overrides.heldQuantity ??
-          overrides.quantity ??
-          2,
-        overrides.shown?.symbol ?? overrides.unitSymbol ?? 'gal',
-      ),
-    portionUnitId: overrides.portionUnit?.id ?? null,
-    portionUnit: overrides.portionUnit
-      ? asAbbreviation({ __typename: 'Unit', ...overrides.portionUnit })
-      : null,
-    remainingPortions: overrides.remainingPortions ?? null,
-    expiresOn: overrides.expiresOn ?? null,
-    expiryKind: overrides.expiryKind ?? null,
-    storageState: StorageState.Refrigerated,
-    lastUsedAt: null,
-    netWeight: null,
-    remainingNetWeight: null,
-    activeBatchCount: overrides.activeBatchCount ?? 1,
-    updatedAt: '2025-01-01',
-    item: {
-      __typename: 'Item',
-      id: `item-${overrides.id ?? 'pantry-1'}`,
-      imageUrl: overrides.imageUrl ?? null,
-      images: [] as PantryItemCard_PantryItemFragment['item']['images'],
-    },
-    unit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'unit-1',
-      symbol: overrides.unitSymbol ?? 'gal',
-    }),
-    netWeightUnit: null,
-    storageLocation:
-      overrides.storageLocationName == null
-        ? null
-        : {
-            __typename: 'StorageLocation',
-            id: 'loc-1',
-            name: overrides.storageLocationName,
-          },
-    packageBreakdown: overrides.packageBreakdown
-      ? {
-          __typename: 'PackageBreakdown',
-          count: overrides.packageBreakdown.count,
-          perUnitNetWeight: overrides.packageBreakdown.perUnitNetWeight ?? null,
-          totalNetWeight: overrides.packageBreakdown.totalNetWeight ?? null,
-          contentUnit: asAbbreviation({
-            __typename: 'Unit',
-            ...overrides.packageBreakdown.contentUnit,
-          }),
-          perUnitNetWeightUnit: overrides.packageBreakdown.perUnitNetWeightUnit
-            ? asAbbreviation({
-                __typename: 'Unit',
-                ...overrides.packageBreakdown.perUnitNetWeightUnit,
-              })
-            : null,
-        }
-      : null,
-  };
-}
-
-function buildCache(item: PantryItemCard_PantryItemFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: item.__typename, id: item.id }) ??
-      `PantryItem:${item.id}`,
-    fragment: PantryItemCard_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemCard_pantryItem',
-    data: item,
-  });
-  return cache;
-}
-
-/** Caches the user's settings, as a signed-in session holds them. */
 function renderCard(
-  overrides: BuildItemOverrides = {},
-  actions: PantryItemActions = defaultActions,
-  settings?: { preferred: UnitSystem; device: UnitSystem },
+  stack: Stack = {},
+  {
+    actions = defaultActions,
+    account,
+    accessory,
+    server = new EdgeServer(),
+  }: {
+    actions?: PantryItemActions;
+    account?: AccountSeed;
+    accessory?: React.ReactNode;
+    server?: EdgeServer;
+  } = {},
 ) {
-  const item = buildItem(overrides);
-  const cache = buildCache(item);
-  if (settings)
-    writeUnitSystemSettings(cache, settings.preferred, settings.device);
-  return renderWithApollo(
+  return renderOnDevice(
     <PantryActionsProvider actions={actions}>
-      <PantryItemCard pantryItemId={item.id} />
+      <PantryItemCard pantryItemId="pantry-1" accessory={accessory} />
     </PantryActionsProvider>,
-    { cache },
+    {
+      seed: account ? [anAccount(account), held(stack)] : [held(stack)],
+      link: server.link,
+    },
   );
 }
 
-// A test that queues a write leaves none behind.
-afterEach(() => {
-  queueStore.clearQueueForUser('user-1');
-});
+type StackWrites = ReturnType<typeof useUpdatePantryItem> &
+  ReturnType<typeof useRecordPantryUsage>;
+
+let sending: Promise<unknown> = Promise.resolve();
+
+/** The card, beside a control that makes `change` to its stack. */
+function Changing({
+  change,
+}: {
+  change: (writes: StackWrites) => Promise<unknown>;
+}) {
+  const writes = { ...useUpdatePantryItem(), ...useRecordPantryUsage() };
+  return (
+    <PantryActionsProvider actions={defaultActions}>
+      <PantryItemCard pantryItemId="pantry-1" />
+      <Button
+        title="Change"
+        onPress={() => {
+          sending = change(writes);
+        }}
+      />
+    </PantryActionsProvider>
+  );
+}
+
+/** The person makes `change` while the transport fails: it waits in the queue. */
+async function changeOffline(
+  change: (writes: StackWrites) => Promise<unknown>,
+  seed: Seed[] = [],
+) {
+  const lost = new NetworkRequestError('Network request failed');
+  const server = new EdgeServer()
+    .fails(UpdatePantryItemDocument, lost)
+    .fails(CreatePantryItemUsageDocument, lost);
+  renderOnDevice(<Changing change={change} />, {
+    seed: [anAccount(), held(), ...seed],
+    link: server.link,
+    realLinks: true,
+  });
+  fireEvent.press(screen.getByText('Change'));
+  await act(async () => {
+    await sending;
+  });
+}
 
 describe('PantryItemCard', () => {
   beforeEach(() => {
@@ -300,37 +163,32 @@ describe('PantryItemCard', () => {
   it('shows the stack as the server shows it: 12 pc as 1 doz', () => {
     renderCard({
       quantity: 12,
-      unitSymbol: 'pc',
-      shown: { quantity: 1, symbol: 'doz' },
+      unit: { symbol: 'pc' },
+      amountLeft: { value: 1, unit: 'doz' },
     });
     expect(screen.getByText('1 doz')).toBeTruthy();
     expect(screen.queryByText('12 pc')).toBeNull();
   });
 
   it('renders custom storage location when provided', () => {
-    renderCard({ storageLocationName: 'Kitchen Cabinet' });
+    renderCard({ storageLocation: 'Kitchen Cabinet' });
     expect(screen.getByText('Kitchen Cabinet')).toBeTruthy();
   });
 
   it('shows the storage location whether or not there is an expiry', () => {
-    renderCard({ storageLocationName: 'Freezer' });
+    renderCard({ storageLocation: 'Freezer' });
     expect(screen.getByText('Freezer')).toBeTruthy();
   });
 
   it('keeps every slot with its own owner when several values compete', () => {
-    const expires = new Date();
-    expires.setDate(expires.getDate() + 3);
-    renderCard({
-      expiresOn: toDateKey(expires),
-      storageLocationName: 'Freezer',
-    });
+    renderCard({ expiresOn: inDays(3), storageLocation: 'Freezer' });
     // The status slot takes the expiry and the location keeps its own.
     expect(screen.getAllByText(/day/i).length).toBeGreaterThan(0);
     expect(screen.getByText('Freezer')).toBeTruthy();
   });
 
   it('does not render default storage tab labels as location', () => {
-    renderCard({ storageLocationName: null });
+    renderCard({ storageLocation: null });
     expect(screen.queryByText('Fridge')).toBeNull();
     expect(screen.queryByText('Freezer')).toBeNull();
     expect(screen.queryByText('Pantry')).toBeNull();
@@ -339,7 +197,7 @@ describe('PantryItemCard', () => {
   // The image placeholder is an icon: derived by RNGH's button, its glyph
   // led the label.
   it('names the row by what it shows, in reading order', () => {
-    renderCard({ quantity: 0, storageLocationName: 'Kitchen Cabinet' });
+    renderCard({ quantity: 0, storageLocation: 'Kitchen Cabinet' });
     expect(
       screen.getByLabelText('Milk, Out of stock, 0 gal, Kitchen Cabinet'),
     ).toBeTruthy();
@@ -358,9 +216,7 @@ describe('PantryItemCard', () => {
   // A compiled row re-runs a label helper only when one of its arguments
   // changes, so the helper takes the row's own `t`.
   it('re-reads its expiry text when the language changes', async () => {
-    const expires = new Date();
-    expires.setDate(expires.getDate() + 3);
-    renderCard({ expiresOn: toDateKey(expires) });
+    renderCard({ expiresOn: inDays(3) });
     expect(screen.getByText('Expires in 3 days')).toBeTruthy();
 
     await act(() => changeLanguage('es'));
@@ -381,7 +237,7 @@ describe('PantryItemCard', () => {
   });
 
   it('leads with the item photo', () => {
-    renderCard({ imageUrl: 'https://example.com/milk.jpg' });
+    renderCard({ image: { originalUrl: 'https://example.com/milk.jpg' } });
     expect(screen.UNSAFE_getByType(CachedImage).props.uri).toBe(
       'https://example.com/milk.jpg',
     );
@@ -390,12 +246,12 @@ describe('PantryItemCard', () => {
   // The household overrides the item photo on its own entries.
   it("shows the household's photo over the catalog's", () => {
     renderCard({
-      imageUrl: 'https://example.com/catalog-milk.jpg',
       image: {
-        __typename: 'EntryImage',
-        url: 'https://example.com/our-milk.jpg',
-        source: EntryImageSource.Household,
-        catalogImageId: null,
+        originalUrl: 'https://example.com/catalog-milk.jpg',
+        entryImage: {
+          url: 'https://example.com/our-milk.jpg',
+          source: 'HOUSEHOLD',
+        },
       },
     });
     expect(screen.UNSAFE_getByType(CachedImage).props.uri).toBe(
@@ -431,14 +287,14 @@ describe('PantryItemCard', () => {
       names: ['consume', 'waste', 'restock', 'edit', 'delete'],
     },
   ])('offers $offered of the row actions', ({ actions, names }) => {
-    renderCard({}, { onItemPress: jest.fn(), ...actions });
+    renderCard({}, { actions: { onItemPress: jest.fn(), ...actions } });
 
     expect(rowActions().sort()).toEqual([...names].sort());
   });
 
   it('runs a row action on this stack', () => {
     const onItemRestock = jest.fn();
-    renderCard({}, { onItemPress: jest.fn(), onItemRestock });
+    renderCard({}, { actions: { onItemPress: jest.fn(), onItemRestock } });
 
     fireEvent(actionsHost(), 'accessibilityAction', {
       nativeEvent: { actionName: 'restock' },
@@ -448,83 +304,41 @@ describe('PantryItemCard', () => {
   });
 
   it("shows a screen's own action beside the amount", () => {
-    const item = buildItem();
-    renderWithApollo(
-      <PantryActionsProvider actions={defaultActions}>
-        <PantryItemCard
-          pantryItemId={item.id}
-          accessory={<Text>Add to cart</Text>}
-        />
-      </PantryActionsProvider>,
-      { cache: buildCache(item) },
-    );
+    renderCard({}, { accessory: <Text>Add to cart</Text> });
 
     expect(screen.getByText('Add to cart')).toBeTruthy();
   });
 
-  it('says a row with a write waiting to reach the server is syncing', () => {
-    queueStore.setCurrentUserId('user-1');
-    queueStore.addMutation(
-      makeQueuedMutation({
-        ...queuedMutationFor(UpdatePantryItemDocument),
-        variables: { input: { id: 'pantry-1' } },
-      }),
+  it('says a row with a write waiting to reach the server is syncing', async () => {
+    await changeOffline(({ updatePantryItem }) =>
+      updatePantryItem('pantry-1', { storageNotes: 'Top shelf' }),
     );
-    renderCard();
 
-    expect(screen.getByText(t('status.syncing'))).toBeTruthy();
+    expect(screen.getByText(t('status.syncing'))).toBeVisible();
   });
 
   // USE-05 offline: only the server turns 4 oz into the stack's pounds, so the
   // row shows the use as entered, waiting, and moves no stock.
-  it('shows a queued use only the server can convert as the amount entered', () => {
-    useStore
-      .getState()
-      .setCachedUnits([{ id: 'unit-oz', name: 'ounce', symbol: 'oz' }]);
-    queueStore.setCurrentUserId('user-1');
-    queueStore.addMutation(
-      makeQueuedMutation({
-        ...queuedMutationFor(CreatePantryItemUsageDocument),
-        variables: {
-          input: {
-            pantryItemId: 'pantry-1',
-            amount: { quantity: 4 },
-            usageUnitId: 'unit-oz',
-          },
-        },
-        pendingWrite: {
-          id: 'use-1',
-          inputs: {
-            delta: null,
-            stated: { amount: 4, unitId: 'unit-oz' },
-            now: '2026-11-15T15:00:00.000Z',
-          },
-        },
-      }),
+  it('shows a queued use only the server can convert as the amount entered', async () => {
+    await changeOffline(
+      ({ recordUsage }) =>
+        recordUsage({
+          pantryItemId: 'pantry-1',
+          quantity: 4,
+          usageUnitId: 'unit-oz',
+          usage: { purpose: 'COOKING' },
+          fallback: '',
+        }),
+      [
+        theReference({
+          units: [{ id: 'unit-oz', name: 'oz', symbol: 'oz', type: 'WEIGHT' }],
+        }),
+      ],
     );
-    renderCard();
 
     expect(
       screen.getByText(t('pantryScreen.pendingAmount', { amount: '4 oz' })),
-    ).toBeTruthy();
-    useStore.getState().setCachedUnits([]);
-  });
-
-  // A row whose fields are not all held would show what it does not have.
-  it('shows nothing of a row the cache holds only part of', () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: PantryItem_PartialTestFragmentDoc,
-      data: { __typename: 'PantryItem', id: 'pantry-1', itemName: 'Milk' },
-    });
-    renderWithApollo(
-      <PantryActionsProvider actions={defaultActions}>
-        <PantryItemCard pantryItemId="pantry-1" />
-      </PantryActionsProvider>,
-      { cache },
-    );
-
-    expect(screen.queryByText('Milk')).toBeNull();
+    ).toBeVisible();
   });
 
   describe('row status', () => {
@@ -564,7 +378,7 @@ describe('PantryItemCard', () => {
     it('asks for a check, never "expired", on flour past its long-life estimate', () => {
       renderCard({
         expiresOn: inDays(-21),
-        expiryKind: ExpiryKind.LongLifeEstimate,
+        expiryKind: 'LONG_LIFE_ESTIMATE',
       });
       expect(screen.getByText(t('labels.expiryDueCheck'))).toBeTruthy();
       expect(screen.queryByText(/expired/i)).toBeNull();
@@ -572,24 +386,18 @@ describe('PantryItemCard', () => {
     });
 
     it('shows nothing for flour nearing its long-life estimate', () => {
-      renderCard({
-        expiresOn: inDays(5),
-        expiryKind: ExpiryKind.LongLifeEstimate,
-      });
+      renderCard({ expiresOn: inDays(5), expiryKind: 'LONG_LIFE_ESTIMATE' });
       expect(screen.queryByText(/day/i)).toBeNull();
     });
 
     it('warns of chicken on its perishable estimate, as an estimate', () => {
-      renderCard({
-        expiresOn: inDays(0),
-        expiryKind: ExpiryKind.PerishableEstimate,
-      });
+      renderCard({ expiresOn: inDays(0), expiryKind: 'PERISHABLE_ESTIMATE' });
       expect(screen.getByText('≈ Expires today')).toBeTruthy();
       expect(statusTone()).toBe('warning');
     });
 
     it('reads yogurt past its label date as expired', () => {
-      renderCard({ expiresOn: inDays(-1), expiryKind: ExpiryKind.Label });
+      renderCard({ expiresOn: inDays(-1), expiryKind: 'LABEL' });
       expect(screen.getByText('Expired 1 day ago')).toBeTruthy();
       expect(statusTone()).toBe('error');
     });
@@ -598,7 +406,7 @@ describe('PantryItemCard', () => {
       renderCard({
         isLowStock: true,
         expiresOn: inDays(-21),
-        expiryKind: ExpiryKind.LongLifeEstimate,
+        expiryKind: 'LONG_LIFE_ESTIMATE',
       });
       expect(screen.getByText('Running low')).toBeTruthy();
     });
@@ -610,64 +418,44 @@ describe('PantryItemCard', () => {
     });
   });
 
-  // The server reads what is left in each unit system; the row shows the user's.
-  describe('the held amount in the user\u2019s unit system', () => {
-    const honey = {
-      shown: { quantity: 1360.78, symbol: 'g' },
+  // The server reads what is left in each unit system; the row shows the
+  // person's. Which system SYSTEM means on a device: `measure.test.ts`.
+  describe('the held amount in the user’s unit system', () => {
+    const honey: Stack = {
+      quantity: 1360.78,
+      unit: { symbol: 'g', type: 'WEIGHT' },
       amountLeft: {
-        __typename: 'Measure',
         value: 1360.78,
-        unitId: 'unit-shown',
-        metric: {
-          __typename: 'MeasureReading',
-          value: 1.36,
-          ...unitRead('unit-kg', 'kg'),
-        },
-        imperial: {
-          __typename: 'MeasureReading',
-          value: 3,
-          ...unitRead('unit-lb', 'lb'),
-        },
+        unit: 'g',
+        type: 'WEIGHT',
+        metric: { value: 1.36, unit: 'kg' },
+        imperial: { value: 3, unit: 'lb' },
       },
-    } satisfies BuildItemOverrides;
+    };
 
-    it('reads it in pounds on an imperial device', () => {
-      renderCard(honey, defaultActions, {
-        preferred: UnitSystem.System,
-        device: UnitSystem.Imperial,
-      });
+    it('reads it in pounds for an imperial reader', () => {
+      renderCard(honey, { account: { readsIn: 'IMPERIAL' } });
       expect(screen.getByText('3 lb')).toBeTruthy();
     });
 
     it('reads it in kilograms for a metric user', () => {
-      renderCard(honey, defaultActions, {
-        preferred: UnitSystem.Metric,
-        device: UnitSystem.Imperial,
-      });
+      renderCard(honey, { account: { readsIn: 'METRIC' } });
       expect(screen.getByText('1.36 kg')).toBeTruthy();
     });
 
-    // The settings screen writes the change to the cache at once, offline
-    // too; the row follows it with nothing fetched.
-    it('follows a change of setting at once, with no request', async () => {
-      const item = buildItem(honey);
-      const cache = buildCache(item);
-      writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
-      const { client } = renderWithApollo(
-        <PantryActionsProvider actions={defaultActions}>
-          <PantryItemCard pantryItemId={item.id} />
-        </PantryActionsProvider>,
-        { cache, operationMocks: [] },
-      );
+    // The settings screen writes the change to the account's row at once,
+    // offline too; the row follows it with nothing fetched.
+    it('follows a change of setting at once, with no request', () => {
+      const server = new EdgeServer();
+      renderCard(honey, { account: { readsIn: 'IMPERIAL' }, server });
       expect(screen.getByText('3 lb')).toBeTruthy();
 
-      await act(async () => {
-        const changed = settingsRead(client, UnitSystem.Metric);
-        writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Metric);
-        await changed;
+      act(() => {
+        seedDevice(anAccount({ readsIn: 'METRIC' }));
       });
 
       expect(screen.getByText('1.36 kg')).toBeTruthy();
+      expect(server.received).toEqual([]);
     });
   });
 });

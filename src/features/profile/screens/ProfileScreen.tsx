@@ -1,19 +1,15 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React from 'react';
 import { useTranslation } from '#i18n';
 
-import { ActionMenuRow } from '#components/molecules/ActionMenuRow';
 import {
   useSharedValue,
   useAnimatedScrollHandler,
 } from 'react-native-reanimated';
-import { StyleSheet } from 'react-native-unistyles';
 import { ProfileHero } from '#features/profile/components/ProfileHero';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useProfileData } from '#features/profile/hooks/useProfileData';
 import { useConfigurableSettings } from '#features/profile/screens/useConfigurableSettings';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { ActionTray } from '#components/templates/ActionTray/ActionTray';
 import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { DEVELOPER_SECTION_ID } from './settingsConfig';
@@ -28,7 +24,7 @@ import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { SubScreen } from '#components/templates/SubScreen';
 import { profileTestIDs } from '#features/profile/testIDs';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 export const ProfileScreen = () => {
   const { t } = useTranslation();
@@ -43,9 +39,8 @@ export const ProfileScreen = () => {
     goBack,
   } = useAppNavigation();
   const changesNotSaved = useChangesNotSaved().changes.length;
-  const { profile, user, loading } = useProfileData();
+  const { profile, email, loading } = useProfileData();
   const { sections, BiometricModal, logout } = useConfigurableSettings();
-  const [moreOpen, setMoreOpen] = useState(false);
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
@@ -66,18 +61,11 @@ export const ProfileScreen = () => {
 
   const handleLogout = () => {
     Telemetry.trackEvent('logout_clicked', { source: 'ProfileScreen' });
-    setMoreOpen(false);
     logout();
-  };
-
-  const handleMorePress = () => {
-    Telemetry.trackEvent('profile_more_menu_opened');
-    setMoreOpen(true);
   };
 
   const handleDeleteAccount = () => {
     Telemetry.trackEvent('delete_account_clicked');
-    setMoreOpen(false);
     toDeleteAccount();
   };
 
@@ -98,7 +86,19 @@ export const ProfileScreen = () => {
       actions={[
         {
           icon: 'ellipsis-vertical',
-          onPress: handleMorePress,
+          menu: [
+            {
+              icon: 'log-out-outline',
+              label: t('profile.labels.logout'),
+              onPress: handleLogout,
+            },
+            {
+              icon: 'trash-outline',
+              label: t('account.deleteTitle'),
+              onPress: handleDeleteAccount,
+              destructive: true,
+            },
+          ],
           accessibilityLabel: t('labels.moreOptions'),
           testID: profileTestIDs.moreButton,
         },
@@ -107,7 +107,7 @@ export const ProfileScreen = () => {
       <ProfileHero
         avatarUrl={profile?.avatar}
         name={headerName}
-        subtitle={user?.email ?? ''}
+        subtitle={email ?? ''}
         onAvatarPress={handleAvatarPress}
         scrollY={scrollY}
       />
@@ -171,28 +171,6 @@ export const ProfileScreen = () => {
         ]}
       />
       {BiometricModal}
-      <ActionTray visible={moreOpen} onDismiss={() => setMoreOpen(false)}>
-        <View style={styles.menu}>
-          <ActionMenuRow
-            icon="log-out-outline"
-            label={t('profile.labels.logout')}
-            onPress={handleLogout}
-            testID={profileTestIDs.logoutButton}
-          />
-          <ActionMenuRow
-            icon="trash-outline"
-            label={t('account.deleteTitle')}
-            onPress={handleDeleteAccount}
-            destructive
-          />
-        </View>
-      </ActionTray>
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  menu: {
-    gap: theme.spacing.sm,
-  },
-}));

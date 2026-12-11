@@ -10,10 +10,7 @@ import { SRC, walk } from '#/test-utils/queueableOperations';
  */
 const ROOT = path.join(SRC, '..');
 
-const KIT = [
-  'src/apollo/utils/settleMutation.ts',
-  'src/apollo/utils/localFirstFields.ts',
-];
+const KIT = ['src/apollo/utils/settleMutation.ts'];
 
 const isScanned = (relative: string) =>
   !/(^|\/)__mocks__\//.test(relative) &&

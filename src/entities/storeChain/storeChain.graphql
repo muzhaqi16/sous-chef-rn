@@ -1,0 +1,5 @@
+# A store chain as the reference feed lands it.
+fragment storeChain_row on StoreChain {
+  id
+  name
+}

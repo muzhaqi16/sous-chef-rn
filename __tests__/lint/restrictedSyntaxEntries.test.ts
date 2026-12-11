@@ -250,6 +250,20 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     invalid: ['const refreshing = networkStatus === NetworkStatus.refetch;'],
     valid: ['const fetching = networkStatus === NetworkStatus.loading;'],
   },
+  {
+    id: 'sqlString',
+    invalid: [
+      'store.read("SELECT * FROM line WHERE id = ?", [id]);',
+      'store.read(`SELECT id FROM ${TABLE.name} WHERE listId = ?`, [listId]);',
+      'run(" DELETE FROM line");',
+    ],
+    valid: [
+      'rowDb(store).select().from(lineRows).all();',
+      'const status = "SELECTED";',
+      'if (typed !== "DELETE") confirm();',
+      'const note = `Selected ${count}`;',
+    ],
+  },
 ];
 
 const TEST_FIXTURES: Fixture[] = [

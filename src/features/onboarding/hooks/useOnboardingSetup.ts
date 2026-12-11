@@ -1,13 +1,11 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { HomeType } from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
-import { extractNodes } from '#utils/connectionUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { errorService } from '#services/errorService';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import {
   useCreateHome,
   type CreateHomeFn,
@@ -18,11 +16,13 @@ import {
 } from '#features/pantry/hooks/useCreatePantry';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
-import { useOnboardingSetupStore } from '#features/onboarding/store/onboardingProgressStore';
+import { recordOnboardingSetupStatus } from '#features/onboarding/store/onboardingProgressStore';
 import {
-  useAppStore,
   useHasUnverifiedEmail,
+  useSetSelectedHomeId,
   useSetSelectedPantryId,
+  useSetSelectedShoppingListId,
+  useSetUserPreference,
   useUser,
 } from '#store/useAppStore';
 
@@ -143,10 +143,9 @@ export function startOnboardingSetup(
   run: ReturnType<typeof useOnboardingSetup>['run'],
   createMissingHome: boolean,
 ): void {
-  const { setSetupStatus } = useOnboardingSetupStore.getState();
-  setSetupStatus({ kind: 'running', createMissingHome });
+  recordOnboardingSetupStatus({ kind: 'running', createMissingHome });
   void run({ createMissingHome }).then(outcome => {
-    setSetupStatus(
+    recordOnboardingSetupStatus(
       outcome.status === 'done'
         ? { kind: 'done' }
         : { kind: 'failed', message: outcome.message, createMissingHome },
@@ -163,9 +162,9 @@ export function useOnboardingSetup() {
   const user = useUser();
   const userId = user?.id;
   const hasUnverifiedEmail = useHasUnverifiedEmail();
-  const homesQuery = useQuery(GetHomesDocument, userId ? {} : skipToken);
+  const homesQuery = useHomesRead({ skip: !userId });
   const homesHeld = usePreservedQueryData(
-    homesQuery.data,
+    homesQuery.homes,
     undefined,
     userId ?? '',
   );
@@ -175,24 +174,19 @@ export function useOnboardingSetup() {
     state: listsState,
     refetch: refetchLists,
   } = useShoppingListsLite({ skip: !userId });
-  const { createHome } = useCreateHome(() => {
-    void homesQuery.refetch();
-  });
+  const { createHome } = useCreateHome();
   const { createPantry } = useCreatePantry();
   const { createShoppingList } = useCreateShoppingList(
     t('errors.createShoppingListFailed'),
   );
-  const setUserPreference = useAppStore(state => state.setUserPreference);
-  const setSelectedHomeId = useAppStore(state => state.setSelectedHomeId);
+  const setUserPreference = useSetUserPreference();
+  const setSelectedHomeId = useSetSelectedHomeId();
   const setSelectedPantryId = useSetSelectedPantryId();
-  const setSelectedShoppingListId = useAppStore(
-    state => state.setSelectedShoppingListId,
-  );
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
-  const home = extractNodes(homesHeld?.homes)[0];
+  const home = homesHeld?.[0];
   const homesState = useDataState({
     loading: homesQuery.loading,
-    error: homesQuery.error,
     hasResult: homesHeld !== undefined,
     isEmpty: !home,
     skipped: !userId,

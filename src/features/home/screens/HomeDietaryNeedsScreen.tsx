@@ -6,7 +6,7 @@ import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useUser } from '#store/useAppStore';
-import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
+import { getMemberDisplayName } from '#entities/home/domain/memberName';
 import {
   useHomeDietaryNeeds,
   type MemberDietaryNeeds,
@@ -14,11 +14,13 @@ import {
 import { DietaryNeedsSummary } from '#features/home/components/DietaryNeedsSummary';
 import { homeTestIDs } from '#features/home/testIDs';
 import { RowGroup } from '#components/atoms/RowGroup';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
 type HomeDietaryNeedsScreenProps = StaticScreenProps<{ homeId: string }>;
 
 /** What each member who shares with a home cannot or will not eat, by name. */
-export const HomeDietaryNeedsScreen: React.FC<HomeDietaryNeedsScreenProps> = ({
+const HomeDietaryNeedsScreenContent: React.FC<HomeDietaryNeedsScreenProps> = ({
   route,
 }) => {
   const { homeId } = route.params;
@@ -72,3 +74,17 @@ export const HomeDietaryNeedsScreen: React.FC<HomeDietaryNeedsScreenProps> = ({
     </SubScreen>
   );
 };
+
+export const HomeDietaryNeedsScreen: typeof HomeDietaryNeedsScreenContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        header={{ title: t('homeDietaryNeeds.title'), back: goBack }}
+        testID={homeTestIDs.dietaryNeedsScreen}
+      >
+        <HomeDietaryNeedsScreenContent {...props} />
+      </HeldDataGate>
+    );
+  };

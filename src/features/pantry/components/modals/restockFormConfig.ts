@@ -1,5 +1,4 @@
 import { date, object, string, type ObjectSchema } from 'yup';
-import { UnitType } from '#graphql/generated/schemaTypes';
 import type { PackageContentsValues } from '#domain/stockAmount';
 import {
   isPickedWhenSized,
@@ -50,7 +49,7 @@ export const restockSchema: ObjectSchema<RestockFormValues> = object({
             'whole-packages',
             lazyMessage('packageSize.wholePackages'),
             (value, context: { parent: RestockFormValues }) =>
-              isWholeWhenSized(value, UnitType.Count, context.parent.sizeInput),
+              isWholeWhenSized(value, 'COUNT', context.parent.sizeInput),
           )
         : schema,
   ),
@@ -74,11 +73,7 @@ export const restockSchema: ObjectSchema<RestockFormValues> = object({
             'size-unit-picked',
             lazyMessage('packageSize.unitRequired'),
             (value, context: { parent: RestockFormValues }) =>
-              isPickedWhenSized(
-                value,
-                UnitType.Count,
-                context.parent.sizeInput,
-              ),
+              isPickedWhenSized(value, 'COUNT', context.parent.sizeInput),
           )
         : schema,
     ),

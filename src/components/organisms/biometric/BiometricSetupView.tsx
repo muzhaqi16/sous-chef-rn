@@ -48,7 +48,12 @@ export const BiometricSetupView: React.FC<BiometricSetupViewProps> = ({
       </View>
     </View>
 
-    <Text role="subheading" align="center" style={styles.title}>
+    <Text
+      role="subheading"
+      accessibilityRole="header"
+      align="center"
+      style={styles.title}
+    >
       {title}
     </Text>
     <Text tone="secondary" align="center" style={styles.description}>

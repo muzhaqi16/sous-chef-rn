@@ -1,219 +1,223 @@
 import { act } from '@testing-library/react-native';
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
-import {
-  GetShoppingListSuggestionsDocument,
-  type GetShoppingListSuggestionsQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { SuggestionSource } from '#graphql/generated/schemaTypes';
+import { GetShoppingListSuggestionsDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
+import { SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { useShoppingListSuggestions } from '../useShoppingListSuggestions';
-
-jest.mock('#utils/imageUtils', () => ({
-  resolveImageUrl: jest.fn(() => null),
-}));
-
-jest.mock('#components/atoms/CachedImage', () => ({
-  preloadImages: jest.fn(),
-}));
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 afterEach(() => {
   jest.useRealTimers();
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  useStore.setState({ isOnline: true, apiReachable: true });
+type Section = 'recentlyDeleted' | 'frequentlyAdded' | 'popular';
+
+/** A suggestion the server makes for `item-<id>`, in its section. */
+interface SuggestionSeed {
+  id: string;
+  section: Section;
+}
+
+const suggestionRow = ({ id }: SuggestionSeed) => ({
+  id,
+  itemId: `item-${id}`,
+  name: `Item ${id}`,
+  category: null,
+  imageUrl: null,
+  defaultUnitId: null,
 });
 
-interface SuggestionInput {
-  id: string;
-  source: SuggestionSource;
-  itemName?: string;
-}
-
-type Suggestion = NonNullable<
-  GetShoppingListSuggestionsQuery['shoppingList']
->['suggestions']['recentlyDeleted'][number];
-
-function buildSuggestion(input: SuggestionInput): MockPart<Suggestion> {
+/** The server's suggestions for list-1, each in its section. */
+const suggestionsFor = (suggestions: readonly SuggestionSeed[]) => {
+  const inSection = (section: Section) =>
+    suggestions.filter(s => s.section === section).map(suggestionRow);
   return {
-    __typename: 'ShoppingListSuggestion',
-    id: input.id,
-    itemId: `item-${input.id}`,
-    name: input.itemName ?? `Item ${input.id}`,
-    category: null,
-    imageUrl: null,
-    defaultUnitId: null,
-  };
-}
-
-function buildSuggestionsMock(
-  listId: string,
-  suggestions: SuggestionInput[],
-  limit = 20,
-): MockFor<typeof GetShoppingListSuggestionsDocument> {
-  // Each input names its section; bucket the flat input.
-  const bySource = (source: SuggestionSource) =>
-    suggestions.filter(s => s.source === source).map(s => buildSuggestion(s));
-  return {
-    request: {
-      query: GetShoppingListSuggestionsDocument,
-      variables: { id: listId, limit },
-    },
-    result: {
-      data: {
-        shoppingList: {
-          __typename: 'ShoppingList',
-          id: listId,
-          suggestions: {
-            __typename: 'ShoppingListSuggestions',
-            recentlyDeleted: bySource(SuggestionSource.RecentlyDeleted),
-            frequentlyAdded: bySource(SuggestionSource.FrequentlyAdded),
-            popular: bySource(SuggestionSource.Popular),
-          },
-        },
+    shoppingList: {
+      id: 'list-1',
+      version: 1,
+      suggestions: {
+        recentlyDeleted: inSection('recentlyDeleted'),
+        frequentlyAdded: inSection('frequentlyAdded'),
+        popular: inSection('popular'),
       },
     },
-    maxUsageCount: 10,
   };
-}
+};
 
-function buildSuggestionsErrorMock(
-  listId: string,
-  error: Error,
-  limit = 20,
-): MockFor<typeof GetShoppingListSuggestionsDocument> {
-  return {
-    request: {
-      query: GetShoppingListSuggestionsDocument,
-      variables: { id: listId, limit },
+const suggesting = (suggestions: readonly SuggestionSeed[]) =>
+  new EdgeServer().answers(
+    GetShoppingListSuggestionsDocument,
+    suggestionsFor(suggestions),
+  );
+
+/** The suggestions for `listId` on a device holding list-1, read through `server`. */
+const suggestionsOn = (server: EdgeServer, listId: string | null = 'list-1') =>
+  renderHookOnDevice(
+    () => useShoppingListSuggestions({ shoppingListId: listId ?? undefined }),
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aShoppingList({ id: 'list-1', version: 1 }),
+      ],
+      link: server.link,
     },
-    error,
-    maxUsageCount: 10,
-  };
-}
+  ).result;
 
 describe('useShoppingListSuggestions', () => {
   it('is loading before the network resolves', () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      { operationMocks: [buildSuggestionsMock('list-1', [])] },
-    );
+    const suggestions = suggestionsOn(new EdgeServer());
 
-    expect(result.current.state).toBe('loading');
+    expect(suggestions.current.state).toBe('loading');
   });
 
   it('is empty when the server has no suggestions', async () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      { operationMocks: [buildSuggestionsMock('list-1', [])] },
-    );
+    const suggestions = suggestionsOn(suggesting([]));
 
     await drainTimers();
-    expect(result.current.state).toBe('empty');
-    expect(result.current.grouped.recentlyDeleted).toEqual([]);
-    expect(result.current.grouped.frequentlyAdded).toEqual([]);
-    expect(result.current.grouped.popular).toEqual([]);
+    expect(suggestions.current.state).toBe('empty');
+    expect(suggestions.current.grouped.recentlyDeleted).toEqual([]);
+    expect(suggestions.current.grouped.frequentlyAdded).toEqual([]);
+    expect(suggestions.current.grouped.popular).toEqual([]);
   });
 
   it('groups suggestions by source', async () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      {
-        operationMocks: [
-          buildSuggestionsMock('list-1', [
-            {
-              id: '1',
-              source: SuggestionSource.RecentlyDeleted,
-            },
-            {
-              id: '2',
-              source: SuggestionSource.FrequentlyAdded,
-            },
-            { id: '3', source: SuggestionSource.Popular },
-            {
-              id: '4',
-              source: SuggestionSource.RecentlyDeleted,
-            },
-          ]),
-        ],
-      },
+    const suggestions = suggestionsOn(
+      suggesting([
+        { id: '1', section: 'recentlyDeleted' },
+        { id: '2', section: 'recentlyDeleted' },
+        { id: '3', section: 'frequentlyAdded' },
+        { id: '4', section: 'popular' },
+      ]),
     );
 
     await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.recentlyDeleted).toHaveLength(2);
-    expect(result.current.grouped.frequentlyAdded).toHaveLength(1);
-    expect(result.current.grouped.popular).toHaveLength(1);
+    expect(suggestions.current.state).toBe('ready');
+    expect(suggestions.current.grouped.recentlyDeleted).toHaveLength(2);
+    expect(suggestions.current.grouped.frequentlyAdded).toHaveLength(1);
+    expect(suggestions.current.grouped.popular).toHaveLength(1);
   });
 
   it('is an error, not empty, when the read fails online', async () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      {
-        operationMocks: [
-          buildSuggestionsErrorMock('list-1', new Error('Network error')),
-        ],
-      },
+    const suggestions = suggestionsOn(
+      new EdgeServer().fails(
+        GetShoppingListSuggestionsDocument,
+        new Error('Network error'),
+      ),
     );
 
     await drainTimers();
-    expect(result.current.state).toBe('error');
+    expect(suggestions.current.state).toBe('error');
   });
 
   it('is offline, not empty, when the server is unreachable and nothing was cached', async () => {
     useStore.setState({ isOnline: false, apiReachable: null });
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      {
-        operationMocks: [
-          buildSuggestionsErrorMock('list-1', new Error('Network error')),
-        ],
-      },
+    const suggestions = suggestionsOn(
+      new EdgeServer().fails(
+        GetShoppingListSuggestionsDocument,
+        new Error('Network error'),
+      ),
     );
 
     await drainTimers();
-    expect(result.current.state).toBe('offline');
+    expect(suggestions.current.state).toBe('offline');
   });
 
   it('retries the read', async () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
-      {
-        operationMocks: [
-          {
-            ...buildSuggestionsErrorMock('list-1', new Error('Network error')),
-            maxUsageCount: 1,
-          },
-          buildSuggestionsMock('list-1', [
-            { id: '1', source: SuggestionSource.Popular },
-          ]),
-        ],
-      },
+    const suggestions = suggestionsOn(
+      suggesting([{ id: '1', section: 'popular' }]).fails(
+        GetShoppingListSuggestionsDocument,
+        new Error('Network error'),
+        { times: 1 },
+      ),
     );
     await drainTimers();
-    expect(result.current.state).toBe('error');
+    expect(suggestions.current.state).toBe('error');
 
     act(() => {
-      result.current.refetch();
+      suggestions.current.refetch();
     });
 
     await drainTimers();
-    expect(result.current.state).toBe('ready');
+    expect(suggestions.current.state).toBe('ready');
   });
 
   it('does not read without a list id', () => {
-    const { result } = renderHookWithApollo(
-      () => useShoppingListSuggestions({ shoppingListId: undefined }),
-      { operationMocks: [] },
-    );
+    const server = suggesting([]);
+    const suggestions = suggestionsOn(server, null);
 
-    expect(result.current.state).toBe('empty');
+    expect(suggestions.current.state).toBe('empty');
+    expect(server.received).toEqual([]);
+  });
+});
+
+describe('useShoppingListSuggestions over held dismissals', () => {
+  /** The list's suggestions, beside a dismissal from `surface`, once read. */
+  const render = async (surface: SuggestionSurface) => {
+    const { result } = renderHookOnDevice(
+      () => ({
+        suggestions: useShoppingListSuggestions({ shoppingListId: 'list-1' }),
+        dismissal: useSuggestionDismissal(surface),
+      }),
+      {
+        seed: [
+          anAccount({ id: 'user-1' }),
+          aShoppingList({ id: 'list-1', version: 1 }),
+        ],
+        link: suggesting([
+          { id: 'a', section: 'frequentlyAdded' },
+          { id: 'b', section: 'popular' },
+          { id: 'c', section: 'popular' },
+        ]).link,
+      },
+    );
+    await drainTimers();
+    return result;
+  };
+
+  type View = Awaited<ReturnType<typeof render>>;
+
+  const shown = (view: View) => {
+    const {
+      recentlyDeleted = [],
+      frequentlyAdded = [],
+      popular = [],
+    } = view.current.suggestions.grouped;
+    return [...recentlyDeleted, ...frequentlyAdded, ...popular].map(
+      ({ itemId }) => itemId,
+    );
+  };
+
+  const dismiss = (view: View, itemId: string) =>
+    act(() => {
+      view.current.dismissal.dismissSuggestion({ itemId, name: itemId });
+    });
+
+  it('leaves out a dismissed suggestion, and moves nothing else', async () => {
+    const view = await render(SuggestionSurface.Shopping);
+    expect(shown(view)).toEqual(['item-a', 'item-b', 'item-c']);
+
+    dismiss(view, 'item-b');
+
+    expect(shown(view)).toEqual(['item-a', 'item-c']);
+  });
+
+  it('keeps a suggestion dismissed only from the pantry', async () => {
+    const view = await render(SuggestionSurface.Pantry);
+
+    dismiss(view, 'item-b');
+
+    expect(shown(view)).toEqual(['item-a', 'item-b', 'item-c']);
   });
 });

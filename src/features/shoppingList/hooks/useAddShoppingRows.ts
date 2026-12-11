@@ -1,32 +1,55 @@
 import { useApolloClient, useMutation } from '@apollo/client/react';
-import type { BatchAddShoppingListItemInput } from '#graphql/generated/schemaTypes';
-import { settledStatus } from '#apollo/utils/settleMutation';
+import { CreateOutcome } from '#graphql/generated/schemaTypes';
+import {
+  settledStatus,
+  type SettledFailure,
+} from '#apollo/utils/settleMutation';
+import type {
+  AddedLine,
+  LineRequest,
+  NewLineShown,
+} from '#entities/shoppingList/domain/lineAdd';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { AddItemToShoppingListMutation } from '#features/shoppingList/graphql/shoppingList.generated';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   addItemsInSlices,
   createShoppingListRow,
-  type ShoppingRowFields,
-  type ShoppingRowLine,
-} from '#entities/shoppingList/createShoppingListRow';
-import { isListedToBuy } from '#entities/shoppingList/connections';
+} from '#features/shoppingList/offline/createShoppingListRow';
+import { newLines } from '#features/shoppingList/offline/newLines';
+import { isListedToBuy } from '#features/shoppingList/offline/readListRow';
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 
-/** What an add-to-list answers, for a surface that reads it. */
-export type AddShoppingRowsAnswer = AddItemToShoppingListMutation;
+/** How each line of an applied answer ended. */
+const addedLinesOf = (
+  data: AddItemToShoppingListMutation | null | undefined,
+): AddedLine[] =>
+  (appliedPayload(data)?.results ?? []).map(line => ({
+    index: line.index,
+    rowId: line.success ? line.item?.id ?? null : null,
+    merged: line.outcome === CreateOutcome.Merged,
+  }));
 
-/** The rows an applied answer names. */
-const answeredRowIds = (data: AddShoppingRowsAnswer | null | undefined) =>
-  (appliedPayload(data)?.results ?? []).flatMap(line =>
-    line.item ? [line.item.id] : [],
-  );
+/** How the add of one line ended. */
+interface AddedRow {
+  /**
+   * The line it landed on: the server's when it folded the add into a line
+   * the list had, else the id the add minted.
+   */
+  id: string;
+  /** `kept` once the line is added or its add queued. */
+  outcome: 'kept' | 'reverted';
+  /** Why the line was taken back, for the surface to present; never presented here. */
+  failure: SettledFailure | null;
+  /** The server dropped the package size the line asked for. */
+  packageSizeCleared: boolean;
+}
 
 /** One batch, as it ended: what was sent, and what the server said of it. */
 export interface AddedBatch<TItem> {
   sent: readonly TItem[];
-  /** The server's answer; none when the batch failed. */
-  answer: AddShoppingRowsAnswer | null | undefined;
+  /** How each line ended, by its place in `sent`; none when failed or queued. */
+  lines: readonly AddedLine[];
   /** The batch was refused whole, so none of its rows landed. */
   failed: boolean;
   /** Whether the list showed this row before the answer landed. */
@@ -46,39 +69,45 @@ export function useAddShoppingRows() {
     { context: { localFirst: true } },
   );
 
-  const addRow = (args: {
+  const addRow = async (args: {
     listId: string;
-    row: ShoppingRowFields;
-    line: ShoppingRowLine;
+    row: NewLineShown;
+    line: LineRequest;
     fallback: string;
-  }) =>
-    createShoppingListRow(client.cache, {
+  }): Promise<AddedRow> => {
+    const { data, ...created } = await createShoppingListRow(client.cache, {
       ...args,
       send: mutate,
       write: addItemToShoppingListWrite,
     });
+    const [answered] = appliedPayload(data)?.results ?? [];
+    return { ...created, packageSizeCleared: !!answered?.packageSizeCleared };
+  };
 
-  const addRows = <TItem extends BatchAddShoppingListItemInput>(
+  const addRows = <TItem extends LineRequest & { readonly id: string }>(
     listId: string,
     items: readonly TItem[],
-    rowOf: (line: TItem) => LocalShoppingListItem | null,
+    rowOf: (line: TItem) => (NewLineShown & { readonly id: string }) | null,
     fallback: string,
     onBatch?: (batch: AddedBatch<TItem>) => void,
-  ) =>
+  ): Promise<SettledFailure | null> =>
     addItemsInSlices(
       client.cache,
       listId,
       items,
-      rowOf,
+      line => {
+        const row = rowOf(line);
+        return row && { ...row, shoppingListId: listId };
+      },
       write => {
         const sent = write.variables.input.items;
-        let answer: AddShoppingRowsAnswer | null | undefined = null;
+        let lines: readonly AddedLine[] = [];
         let listed: ReadonlySet<string> = new Set();
         // Once, as the batch ended: the update runs for a refusal too.
         const report = (failed: boolean) =>
           onBatch?.({
             sent,
-            answer: failed ? null : answer,
+            lines: failed ? [] : lines,
             failed,
             wasListed: rowId => !failed && listed.has(rowId),
           });
@@ -87,10 +116,10 @@ export function useAddShoppingRows() {
           // Read before the answer is committed: a merged line counts as
           // already listed only when the list showed it beforehand.
           update: (cache, result) => {
-            answer = result.data;
+            lines = addedLinesOf(result.data);
             listed = new Set(
-              answeredRowIds(result.data).filter(rowId =>
-                isListedToBuy(cache, listId, rowId),
+              lines.flatMap(({ rowId }) =>
+                rowId && isListedToBuy(listId, rowId) ? [rowId] : [],
               ),
             );
             write.update(cache, result);
@@ -106,12 +135,27 @@ export function useAddShoppingRows() {
           },
         );
       },
-      { write: addItemToShoppingListWrite, fallback },
+      {
+        write: addItemToShoppingListWrite,
+        fallback,
+        linesReported: onBatch !== undefined,
+      },
     );
+
+  /** Adds `lines` to the list in the app's values; resolves to the first refusal, or null. */
+  const addLines = (
+    listId: string,
+    lines: readonly NewListLine[],
+    fallback: string,
+  ) => {
+    const sent = newLines(lines, listId);
+    return addRows(listId, sent.items, sent.rowOf, fallback);
+  };
 
   return {
     addRow,
     addRows,
+    addLines,
     /** A batch is on its way to the server. */
     adding,
   };

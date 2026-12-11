@@ -1,172 +1,94 @@
 import React from 'react';
-import { act, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { alertService } from '#services/alertService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
-import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { LoginScreen } from '../LoginScreen';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
+import { authTestIDs } from '#features/auth/testIDs';
+import { LoginScreen } from '../LoginScreen';
 
-// --- Mocks ---
+jest.mock('#hooks/navigation/useAppNavigation');
 
-// LoginScreen drives login through `authService` and biometrics through
-// `biometricService` directly; it only
-// consumes `useRememberMe` for the remember-login prompt.
-// `mockRealRememberMe` swaps the real hook in for the enrolment cases.
-let mockRealRememberMe = false;
-const mockShowRememberMePrompt = jest.fn();
-jest.mock('#features/auth/hooks/useRememberMe', () => ({
-  useRememberMe: (
-    events: Parameters<
-      typeof import('#features/auth/hooks/useRememberMe').useRememberMe
-    >[0],
-  ) =>
-    mockRealRememberMe
-      ? jest
-          .requireActual<typeof import('#features/auth/hooks/useRememberMe')>(
-            '#features/auth/hooks/useRememberMe',
-          )
-          .useRememberMe(events)
-      : // A new closure per render, as a changed `t` or store action gives.
-        {
-          showRememberMePrompt: (
-            credentials: import('#features/auth/hooks/useRememberMe').RememberMeCredentials,
-          ) => mockShowRememberMePrompt(credentials),
-        },
-}));
+const navigation = jest.mocked(useAppNavigation)();
+const EMAIL = 'chef@example.com';
+const BIOMETRIC = /fingerprint|biometric|touch id|face id/i;
 
-const mockNavigateToForgotPassword = jest.fn();
-const mockNavigateToSignUp = jest.fn();
-const mockNavigateToLogin = jest.fn();
+/** The server refuses the sign-in with `code`. */
+const refusing = (code: string) =>
+  jest
+    .spyOn(authService, 'login')
+    .mockImplementation(async (_input, options) => {
+      options?.onRefusal?.(code);
+      return false;
+    });
 
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => ({
-    navigateToForgotPassword: mockNavigateToForgotPassword,
-    navigateToSignUp: mockNavigateToSignUp,
-    // Reached from the verification screen this one swaps in. It resolves to
-    // the route already focused, which is why the exit needs the host too.
-    navigateToLogin: mockNavigateToLogin,
-  }),
-}));
-
-jest.mock('#features/auth/components/AuthWrapper', () => {
-  const { View } = require('react-native');
-  return {
-    AuthWrapper: ({
-      children,
-      testID,
-    }: {
-      children?: React.ReactNode;
-      testID?: string;
-    }) => <View testID={testID}>{children}</View>,
-  };
-});
-
-jest.mock('#features/auth/components/AuthFormTemplate', () => {
-  const { View, Text, Pressable, TextInput } = require('react-native');
-  // One real field, so an edit after a refusal can be driven.
-  const EmailField = ({ control }: { control: unknown }) => {
-    const { useController } = require('react-hook-form');
-    const { field } = useController({ name: 'email', control });
-    return (
-      <TextInput
-        testID="mock-email-input"
-        value={field.value}
-        onChangeText={field.onChange}
-      />
-    );
-  };
-  return {
-    AuthFormTemplate: ({
-      title,
-      subtitle,
-      submitText,
-      submitButtonTestID,
-      onSubmit,
-      linkText,
-      linkTestID,
-      onLinkPress,
-      footerText,
-      footerLinkText,
-      footerLinkTestID,
-      onFooterLinkPress,
-      control,
-      submitError,
-    }: {
-      title?: string;
-      subtitle?: string;
-      submitText?: string;
-      submitButtonTestID?: string;
-      onSubmit?: () => void;
-      linkText?: string;
-      linkTestID?: string;
-      onLinkPress?: () => void;
-      footerText?: string;
-      footerLinkText?: string;
-      footerLinkTestID?: string;
-      onFooterLinkPress?: () => void;
-      control?: unknown;
-      submitError?: string | null;
-    }) => (
-      <View testID="auth-form-template">
-        <Text>{title}</Text>
-        <EmailField control={control} />
-        {submitError ? (
-          <Text testID="mock-submit-error">{submitError}</Text>
-        ) : null}
-        {subtitle ? <Text>{subtitle}</Text> : null}
-        <Pressable testID={submitButtonTestID} onPress={onSubmit}>
-          <Text>{submitText}</Text>
-        </Pressable>
-        {linkText ? (
-          <Pressable testID={linkTestID} onPress={onLinkPress}>
-            <Text>{linkText}</Text>
-          </Pressable>
-        ) : null}
-        {footerText ? <Text>{footerText}</Text> : null}
-        {footerLinkText ? (
-          <Pressable testID={footerLinkTestID} onPress={onFooterLinkPress}>
-            <Text>{footerLinkText}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
-// A REAL yup schema, permissive: `yupResolver` calls schema methods, so a plain
-// `{}` throws the moment a submit actually validates — which no test did until
-// the refusal tests below. Permissive because the mocked AuthFormTemplate
-// renders no inputs to type into; the login rules themselves are covered by
-// `utils/validation/__tests__/auth`.
-jest.mock('#utils/validation/auth', () => {
-  const yup = jest.requireActual('yup');
-  return {
-    // Spread, not replace: the screen this routes to on a refusal builds its
-    // own schema from the same module.
-    ...jest.requireActual('#utils/validation/auth'),
-    loginSchema: yup.object({}),
-  };
-});
+/** Types a well-formed sign-in and sends it. */
+async function signIn() {
+  fireEvent.changeText(screen.getByTestId(authTestIDs.loginEmailInput), EMAIL);
+  fireEvent.changeText(
+    screen.getByTestId(authTestIDs.loginPasswordInput),
+    'Secret123',
+  );
+  fireEvent.press(screen.getByTestId(authTestIDs.loginSubmitButton));
+  await drainTimers();
+}
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
+  useStore.getState().setPostLoginCredentials(null);
   jest.useRealTimers();
 });
 
 describe('LoginScreen', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  it('says it needs a connection offline, sends nothing, and keeps what was typed', async () => {
+    const server = new EdgeServer();
+    renderOnDevice(<LoginScreen />, { link: server.link, realLinks: true });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    await signIn();
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      t('errors.codes.needsConnection'),
+    );
+    expect(server.received).toEqual([]);
+    expect(screen.getByTestId(authTestIDs.loginEmailInput)).toHaveDisplayValue(
+      EMAIL,
+    );
+    expect(
+      screen.getByTestId(authTestIDs.loginPasswordInput),
+    ).toHaveDisplayValue('Secret123');
+  });
+
+  it('asks for a sign-in, with ways to a reset and to sign-up', () => {
+    renderOnDevice(<LoginScreen />);
+
+    expect(screen.getByText('Sign in to Sous Chef')).toBeTruthy();
+    expect(screen.getByText('Access your pantry and more')).toBeTruthy();
+    expect(screen.getByText('Log In')).toBeTruthy();
+    expect(screen.getByTestId(authTestIDs.loginSignUpLink)).toHaveTextContent(
+      "Don't have an account? Sign Up",
+    );
+    fireEvent.press(screen.getByText('Forgot password?'));
+    fireEvent.press(screen.getByTestId(authTestIDs.loginSignUpLink));
+
+    expect(navigation.toForgotPassword).toHaveBeenCalledTimes(1);
+    expect(navigation.toSignUp).toHaveBeenCalledTimes(1);
   });
 
   // The mount check cannot answer for a slot proven unusable AFTER it, and the
@@ -174,7 +96,7 @@ describe('LoginScreen', () => {
   it('takes the biometric affordance down when the slot is forgotten', async () => {
     jest
       .spyOn(biometricService, 'getLastBiometricEmail')
-      .mockResolvedValue('chef@example.com');
+      .mockResolvedValue(EMAIL);
     jest
       .spyOn(biometricService, 'checkStoredCredentials')
       .mockResolvedValue(true);
@@ -184,135 +106,44 @@ describe('LoginScreen', () => {
     });
     useStore.getState().setHasStoredCredentials(true);
 
-    render(<LoginScreen />);
+    renderOnDevice(<LoginScreen />);
     await drainTimers();
-    const button = screen.getByLabelText(
-      /fingerprint|biometric|touch id|face id/i,
-    );
-    expect(button).toBeTruthy();
+    expect(screen.getByLabelText(BIOMETRIC)).toBeTruthy();
 
-    // What `forgetBiometricSlot` writes when a slot is proven unusable. That
-    // it writes it is covered in biometric/__tests__/deviceCredential; this is the
-    // half that decides whether the affordance is still offered.
+    // What `forgetBiometricSlot` writes when a slot is proven unusable.
     useStore.getState().setHasStoredCredentials(false);
-
     await drainTimers();
-    expect(
-      screen.queryByLabelText(/fingerprint|biometric|touch id|face id/i),
-    ).toBeNull();
-  });
 
-  it('renders the login screen container', () => {
-    render(<LoginScreen />);
-    expect(screen.getByTestId('login-screen')).toBeTruthy();
-  });
-
-  it('renders the sign in title', () => {
-    render(<LoginScreen />);
-    expect(screen.getByText('Sign in to Sous Chef')).toBeTruthy();
-  });
-
-  it('renders the subtitle', () => {
-    render(<LoginScreen />);
-    expect(screen.getByText('Access your pantry and more')).toBeTruthy();
-  });
-
-  it('renders the submit button with Log In text', () => {
-    render(<LoginScreen />);
-    expect(screen.getByText('Log In')).toBeTruthy();
-    expect(screen.getByTestId('login-submit-button')).toBeTruthy();
-  });
-
-  it('renders the forgot password link', () => {
-    render(<LoginScreen />);
-    expect(screen.getByText('Forgot password?')).toBeTruthy();
-  });
-
-  it('navigates to forgot password when link is pressed', async () => {
-    const user = userEvent.setup();
-    render(<LoginScreen />);
-    await user.press(screen.getByTestId('login-forgot-password-link'));
-    expect(mockNavigateToForgotPassword).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders sign up footer link', () => {
-    render(<LoginScreen />);
-    expect(screen.getByText("Don't have an account?")).toBeTruthy();
-    expect(screen.getByText('Sign Up')).toBeTruthy();
-  });
-
-  it('navigates to sign up when footer link is pressed', async () => {
-    const user = userEvent.setup();
-    render(<LoginScreen />);
-    await user.press(screen.getByTestId('login-signup-link'));
-    expect(mockNavigateToSignUp).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText(BIOMETRIC)).toBeNull();
   });
 
   // AUTH_EMAIL_NOT_VERIFIED is a 403 that leaves the credential valid, and the
   // emailed code is what clears it. Left as a toast on this form, the only
   // thing the reader can do is submit the same password again.
-  it('offers code entry when the mailbox is unverified', async () => {
-    const loginSpy = jest
-      .spyOn(authService, 'login')
-      .mockImplementation(async (_input, options) => {
-        options?.onRefusal?.('AUTH_EMAIL_NOT_VERIFIED');
-        return false;
-      });
-    const user = userEvent.setup();
-    // Apollo-wrapped: the screen it routes to owns the verify mutation.
-    renderWithApollo(<LoginScreen />);
+  it('offers code entry when the mailbox is unverified, with a way back', async () => {
+    refusing('AUTH_EMAIL_NOT_VERIFIED');
+    renderOnDevice(<LoginScreen />);
 
-    await user.press(screen.getByTestId('login-submit-button'));
+    await signIn();
+    expect(screen.getByTestId(authTestIDs.codeVerificationScreen)).toBeTruthy();
+    expect(screen.getByText(EMAIL)).toBeTruthy();
 
+    // Every exit navigates to Login, the route already focused, so the screen
+    // swapped in takes itself away.
+    fireEvent.press(screen.getByTestId(authTestIDs.codeVerificationSignInLink));
     await drainTimers();
-    expect(screen.getByTestId('code-verification-screen')).toBeTruthy();
-    // Not a sign-out: nothing cleared the stored credentials on the way here.
-    expect(loginSpy).toHaveBeenCalledTimes(1);
-    loginSpy.mockRestore();
+
+    expect(screen.getByTestId(authTestIDs.loginScreen)).toBeTruthy();
+    expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
   });
 
-  // Every exit from the in-place verification screen navigates to Login, which
-  // is the route already focused — so nothing re-renders and the state that put
-  // the screen there survives. Without a host dismissal there is no way off it.
-  it('lets the reader back out of the verification screen it swaps in', async () => {
-    const loginSpy = jest
-      .spyOn(authService, 'login')
-      .mockImplementation(async (_input, options) => {
-        options?.onRefusal?.('AUTH_EMAIL_NOT_VERIFIED');
-        return false;
-      });
-    const user = userEvent.setup();
-    renderWithApollo(<LoginScreen />);
+  it('keeps wrong credentials on the form, without a toast, until a field changes', async () => {
+    refusing('AUTH_CREDENTIALS_INVALID');
+    renderOnDevice(<LoginScreen />);
 
-    await user.press(screen.getByTestId('login-submit-button'));
-    await drainTimers();
-    expect(screen.getByTestId('code-verification-screen')).toBeTruthy();
-
-    // The footer sign-in link is this context's documented way out.
-    await user.press(screen.getByTestId('code-verification-sign-in'));
-
-    await drainTimers();
-    expect(screen.getByTestId('login-screen')).toBeTruthy();
-    expect(screen.queryByTestId('code-verification-screen')).toBeNull();
-    loginSpy.mockRestore();
-  });
-
-  it('stays on the form for a refusal with nowhere to go', async () => {
-    const loginSpy = jest
-      .spyOn(authService, 'login')
-      .mockImplementation(async (_input, options) => {
-        options?.onRefusal?.('AUTH_CREDENTIALS_INVALID');
-        return false;
-      });
-    const user = userEvent.setup();
-    render(<LoginScreen />);
-
-    await user.press(screen.getByTestId('login-submit-button'));
-
-    await drainTimers();
-    expect(loginSpy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('code-verification-screen')).toBeNull();
-    expect(screen.getByTestId('login-screen')).toBeTruthy();
+    await signIn();
+    expect(screen.getByText('Invalid email or password')).toBeTruthy();
+    expect(screen.queryByTestId(authTestIDs.codeVerificationScreen)).toBeNull();
     expect(Telemetry.trackActivity).toHaveBeenCalledWith('login_attempt', {
       method: 'email_password',
     });
@@ -320,100 +151,65 @@ describe('LoginScreen', () => {
       'login_success',
       expect.anything(),
     );
-    loginSpy.mockRestore();
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByText('Invalid email or password')).toBeTruthy();
+    expect(toastService.error).not.toHaveBeenCalled();
+
+    fireEvent.changeText(
+      screen.getByTestId(authTestIDs.loginEmailInput),
+      'chef2@example.com',
+    );
+    expect(screen.queryByText('Invalid email or password')).toBeNull();
   });
 
   it('records the attempt and its success as activity, which ships at any log floor', async () => {
-    const loginSpy = jest.spyOn(authService, 'login').mockResolvedValue(true);
-    const user = userEvent.setup();
-    render(<LoginScreen />);
+    jest.spyOn(authService, 'login').mockResolvedValue(true);
+    renderOnDevice(<LoginScreen />);
 
-    await user.press(screen.getByTestId('login-submit-button'));
-    await drainTimers();
+    await signIn();
 
     expect(jest.mocked(Telemetry.trackActivity).mock.calls).toEqual([
       ['login_attempt', { method: 'email_password' }],
       ['login_success', { method: 'email_password' }],
     ]);
-    loginSpy.mockRestore();
-  });
-
-  it('keeps wrong credentials on the form, without a toast, until a field changes', async () => {
-    const loginSpy = jest
-      .spyOn(authService, 'login')
-      .mockImplementation(async (_input, options) => {
-        options?.onRefusal?.('AUTH_CREDENTIALS_INVALID');
-        return false;
-      });
-    const user = userEvent.setup();
-    render(<LoginScreen />);
-
-    await user.press(screen.getByTestId('login-submit-button'));
-    await drainTimers();
-    expect(screen.getByTestId('mock-submit-error')).toHaveTextContent(
-      'Invalid email or password',
-    );
-
-    await act(async () => {
-      jest.advanceTimersByTime(10_000);
-    });
-    expect(screen.getByTestId('mock-submit-error')).toBeTruthy();
-
-    await user.type(screen.getByTestId('mock-email-input'), 'a');
-    expect(screen.queryByTestId('mock-submit-error')).toBeNull();
-    loginSpy.mockRestore();
   });
 });
 
 describe('LoginScreen remembering the sign-in', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockRealRememberMe = true;
-  });
-  afterEach(() => {
-    mockRealRememberMe = false;
-    jest.restoreAllMocks();
+  it('prompts once per sign-in however often the screen renders', async () => {
+    useStore.getState().setPostLoginCredentials({ email: EMAIL });
+
+    const view = renderOnDevice(<LoginScreen />);
+    view.rerender(<LoginScreen />);
+    view.rerender(<LoginScreen />);
+    await drainTimers();
+
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining(EMAIL),
+      expect.any(Array),
+    );
   });
 
   it('says so when the sign-in could not be saved, and still enters the app', async () => {
     jest
       .spyOn(jest.requireActual('#services/auth/deviceId'), 'ensureDeviceId')
       .mockResolvedValue(null);
-    const alert = jest.mocked(alertService.alert);
-    useStore.getState().setPostLoginCredentials({ email: 'chef@example.com' });
+    useStore.getState().setPostLoginCredentials({ email: EMAIL });
 
-    render(<LoginScreen />);
+    renderOnDevice(<LoginScreen />);
     await drainTimers();
-    expect(alert).toHaveBeenCalled();
     // Button 1 is "Remember".
-    const [, , buttons] = alert.mock.calls[0] ?? [];
+    const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
     buttons?.[1]?.onPress?.();
-
     await drainTimers();
+
     expect(toastService.error).toHaveBeenCalledWith(
       'Failed to save login information',
     );
     expect(useStore.getState().navigationState).toBe('main_app');
-  });
-});
-
-describe('LoginScreen remember-login prompt', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-  afterEach(() => {
-    useStore.getState().setPostLoginCredentials(null);
-  });
-
-  it('prompts once per sign-in however often the prompt closure changes', async () => {
-    useStore.getState().setPostLoginCredentials({ email: 'chef@example.com' });
-
-    const { rerender } = render(<LoginScreen />);
-    rerender(<LoginScreen />);
-    rerender(<LoginScreen />);
-
-    await drainTimers();
-    expect(mockShowRememberMePrompt).toHaveBeenCalled();
-    expect(mockShowRememberMePrompt).toHaveBeenCalledTimes(1);
   });
 });

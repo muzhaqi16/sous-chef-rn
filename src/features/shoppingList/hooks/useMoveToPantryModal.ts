@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import type { DataState } from '#hooks/data/useDataState';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
+import type { DataState } from '#hooks/app/useDataState';
 import { useLazyHomeData } from '#features/home/hooks/useLazyHomeData';
 import { useSelectedHomeId } from '#store/useAppStore';
 import {
@@ -10,16 +10,17 @@ import {
   moveTargets,
   type MoveTarget,
 } from '#features/shoppingList/utils/moveTargets';
-import { useMoveToPantry, type MoveToPantryInput } from './useMoveToPantry';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
+import { useMoveToPantry } from './useMoveToPantry';
 
 export interface UseMoveToPantryModalOptions {
   currentListId: string | undefined;
-  items: ShoppingListItemDisplayFragment[];
+  items: readonly SheetLine[];
 }
 
 export interface UseMoveToPantryModalResult {
   visible: boolean;
-  /** Cache key for the modal's `useFragment`, not the item itself. */
+  /** The line the modal reads from its row, not the line itself. */
   selectedItemId: string | null;
   pantries: readonly MoveTarget[];
   pantriesState: DataState;
@@ -33,8 +34,8 @@ export interface UseMoveToPantryModalResult {
 }
 
 /**
- * The modal materializes the item from the Apollo cache via `useFragment`, so
- * only its id is held here and mutations to it are reflected live.
+ * The modal reads the line from its row, so only its id is held here and an
+ * edit to it reaches the open modal.
  */
 export function useMoveToPantryModal(
   options: UseMoveToPantryModalOptions,
@@ -103,8 +104,8 @@ export function useMoveToPantryModal(
 
   const confirm = async (input: MoveToPantryInput) => {
     if (!selectedItemId) return false;
-    // `moveToPantry` needs the item itself: it reads `purchaseInfo` to pick which
-    // filtered connection variant to remove the edge from.
+    // The pantry row shown until the server answers is built from the line's
+    // item and unit.
     const item = items.find(i => i.id === selectedItemId);
     if (!item) return false;
     return moveToPantry(item, input);

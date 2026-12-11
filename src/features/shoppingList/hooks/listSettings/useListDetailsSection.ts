@@ -4,10 +4,10 @@ import { toastService } from '#services/toastService';
 import { useLazyHomeData } from '#features/home/hooks/useLazyHomeData';
 import { useSetDefaultShoppingList } from '#features/shoppingList/hooks/mutations/useSetDefaultShoppingList';
 import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/useShoppingListTemplate';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
-import type { SettingsList } from './types';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 
 /** What the settings form saves; a new list also takes its home and template. */
 export interface ListSettingsValues {
@@ -19,7 +19,7 @@ export interface ListSettingsValues {
 
 interface ListDetailsOptions {
   listId: string | undefined;
-  shoppingList: SettingsList;
+  shoppingList: ListDetail | null;
   /** Runs the work under the screen's one saving flag, saying `failure` if it throws. */
   runSaving: (work: () => Promise<void>, failure: string) => Promise<void>;
   openList: (id: string) => void;
@@ -46,9 +46,7 @@ export function useListDetailsSection({
     fetchHomeData,
     isLoaded: homesLoaded,
   } = useLazyHomeData();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { saveDetails } = useEditList();
   const { setAsDefault } = useSetDefaultShoppingList();
   const { markAsTemplate, createFromTemplate, marking, creating } =
     useShoppingListTemplate();
@@ -91,10 +89,11 @@ export function useListDetailsSection({
           const defaultTurnedOn = isDefault && !shoppingList?.isDefault;
           const defaultTurnedOff = !isDefault && !!shoppingList?.isDefault;
           if (defaultTurnedOn) await setAsDefault(listId);
-          await updateShoppingList(listId, {
+          const saved = await saveDetails(listId, {
             name,
             ...(defaultTurnedOff && { isDefault: false }),
           });
+          if (!saved) toastService.error(t('errors.saveSettingsFailed'));
         }
       },
       listId ? t('errors.saveSettingsFailed') : t('errors.createListFailed'),
@@ -114,7 +113,7 @@ export function useListDetailsSection({
     templates,
     showTemplatePicker,
     setShowTemplatePicker,
-    isTemplate: shoppingList?.isTemplate ?? false,
+    isTemplate: shoppingList?.status === 'TEMPLATE',
     templateName: shoppingList?.templateName ?? null,
     basedOnTemplate: shoppingList?.basedOnTemplate ?? null,
     marking,

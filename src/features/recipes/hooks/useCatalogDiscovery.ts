@@ -1,87 +1,54 @@
 import { useState } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
-import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
-import type { PantryListItemNode } from '#features/pantry/hooks/usePantryQuery';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import { defaultPantryOf } from '#domain/homePantries';
-import type { Diet, Intolerance } from '#graphql/generated/schemaTypes';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
-import { useCatalogReadOptions } from './useCatalogReadOptions';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import type {
+  DiscoveryDiet,
+  RecipeResult,
+} from '#features/recipes/domain/discovery';
 import {
-  CatalogRecipesByIngredientsDocument,
-  RandomCatalogRecipesDocument,
-  type CatalogRecipesByIngredientsQuery,
-  type RandomCatalogRecipesQuery,
-} from './useCatalogDiscovery.generated';
-
-type DiscoveryMode = 'pantry' | 'random' | 'none';
+  useCatalogIdeas,
+  type CatalogIdeasMode,
+} from '#features/recipes/offline/discoveryData';
 
 const DISCOVERY_PAGE_SIZE = 15;
-const DISCOVERY_FETCH_SIZE = 25;
-const DISCOVERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** The dietary profile discovery screens catalog recipes by. */
-export interface DiscoveryDiet {
-  diets: Diet[];
-  intolerances: Intolerance[];
-}
+/** A pantry item the ingredient picker offers, by its name. */
+type IngredientChoice = Pick<PantryItem, 'id' | 'name'>;
 
 export interface CatalogDiscoveryResult {
-  mode: DiscoveryMode;
+  mode: CatalogIdeasMode;
   /** Any discovery's rows, so another source can stand in for these. */
-  rows: RecipeRow[];
+  rows: readonly RecipeResult[];
   loading: boolean;
   /** A refresh is in flight. */
   refreshing: boolean;
   /** Nothing to show because the API failed or could not ask the catalog. */
   failed: boolean;
   refresh: () => Promise<void>;
-  pantryItems: PantryListItemNode[];
+  pantryItems: IngredientChoice[];
   hasPantryItems: boolean;
-  pantryHasMore: boolean;
-  pantryLoadingMore: boolean;
-  loadMorePantryItems: () => void;
   discoveryHasMore: boolean;
   loadMoreDiscovery: () => void;
 }
 
-function modeOf(ready: boolean, ingredientCount: number): DiscoveryMode {
+function modeOf(ready: boolean, ingredientCount: number): CatalogIdeasMode {
   if (!ready) return 'none';
   return ingredientCount > 0 ? 'pantry' : 'random';
 }
 
-/** The page `mode` shows, the same object while unchanged, and its rows. */
-function shownOf(
-  mode: DiscoveryMode,
-  byIngredients: CatalogRecipesByIngredientsQuery | undefined,
-  random: RandomCatalogRecipesQuery | undefined,
-): { page: { catalogAvailable: boolean } | undefined; rows: RecipeRow[] } {
-  switch (mode) {
-    case 'pantry': {
-      const page = byIngredients?.catalogRecipesByIngredients;
-      return {
-        page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'pantry', edge }),
-        ),
-      };
-    }
-    case 'random': {
-      const page = random?.randomCatalogRecipes;
-      return {
-        page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'random', hit: edge.node }),
-        ),
-      };
-    }
-    case 'none':
-      return { page: undefined, rows: [] };
-  }
-}
+const NO_RESULTS: readonly RecipeResult[] = [];
+
+const NO_STACKS: readonly PantryItem[] = [];
+
+const choiceOf = ({ id, name }: IngredientChoice): IngredientChoice => ({
+  id,
+  name,
+});
 
 /** Every index below `count`, in a random order. */
 function shuffledIndices(count: number): number[] {
@@ -94,8 +61,8 @@ function shuffledIndices(count: number): number[] {
 }
 
 /** Answered without the catalog, so asking again may find more. */
-const isDegraded = (page: { catalogAvailable: boolean } | undefined): boolean =>
-  page?.catalogAvailable === false;
+const isDegraded = (page: { catalogAvailable: boolean }): boolean =>
+  !page.catalogAvailable;
 
 /**
  * Catalog recipes the pantry can make, or random ones screened by the dietary
@@ -111,30 +78,16 @@ export function useCatalogDiscovery(
   const { currentHome } = useCurrentHome();
   const defaultPantry = defaultPantryOf(currentHome);
 
-  // The Recipes tab stays mounted hidden, so blurred the pantry watch is
-  // skipped and `usePreservedConnection` holds it.
-  const isFocused = useIsScreenFocused();
-
-  const {
-    state: {
-      items: pantryItems,
-      loading: pantryLoading,
-      hasResult: pantryHasResult,
-      hasMore: pantryHasMore,
-      isLoadingMore: pantryLoadingMore,
-    },
-    actions: { loadMore: loadMorePantryItems },
-  } = usePantryManagement(defaultPantry?.id, {
-    skip: !isFocused,
-    fetchPolicy: 'cache-first',
-  });
+  const pantryId = defaultPantry?.id ?? null;
+  const held = usePantryItemsIn(pantryId);
+  const apiUnavailable = useIsApiUnavailable();
+  const pantryItems = held ?? NO_STACKS;
 
   const ingredients = catalogIngredientNames(
-    pantryItems.map(item => item.itemName),
+    pantryItems.map(item => item.name),
   );
-  // A pantry that has answered keeps its items through a refetch or a next
-  // page, so only one that never has holds discovery back.
-  const pantryPending = pantryLoading && !pantryHasResult;
+  // Only a pantry not yet held holds discovery back, while the API can answer.
+  const pantryPending = !!pantryId && held === undefined && !apiUnavailable;
   // Random ideas are screened by the person's diet, so they wait for it: read
   // before the profile answers, they would be recipes the person avoids.
   const dietPending = diet === null && ingredients.length === 0;
@@ -143,54 +96,9 @@ export function useCatalogDiscovery(
     ingredients.length,
   );
 
-  const pantryVariables =
-    mode === 'pantry' ? { ingredients, first: DISCOVERY_FETCH_SIZE } : null;
-  const pantryOptions = useCatalogReadOptions(
-    CatalogRecipesByIngredientsDocument,
-    pantryVariables,
-    {
-      field: 'catalogRecipesByIngredients',
-      maxAgeMs: DISCOVERY_MAX_AGE_MS,
-      pageOf: data => data.catalogRecipesByIngredients,
-    },
-  );
-  const byIngredients = useQuery(
-    CatalogRecipesByIngredientsDocument,
-    pantryVariables
-      ? { variables: pantryVariables, ...pantryOptions }
-      : skipToken,
-  );
-
-  const randomVariables =
-    mode === 'random' && diet
-      ? {
-          diets: diet.diets,
-          intolerances: diet.intolerances,
-          first: DISCOVERY_FETCH_SIZE,
-        }
-      : null;
-  const randomOptions = useCatalogReadOptions(
-    RandomCatalogRecipesDocument,
-    randomVariables,
-    {
-      field: 'randomCatalogRecipes',
-      maxAgeMs: DISCOVERY_MAX_AGE_MS,
-      pageOf: data => data.randomCatalogRecipes,
-    },
-  );
-  const random = useQuery(
-    RandomCatalogRecipesDocument,
-    randomVariables
-      ? { variables: randomVariables, ...randomOptions }
-      : skipToken,
-  );
-
-  // A skipped query keeps its last run's data, so only the current mode's is read.
-  const { page, rows: answered } = shownOf(
-    mode,
-    byIngredients.data,
-    random.data,
-  );
+  const ideas = useCatalogIdeas(mode, ingredients, diet);
+  const { page } = ideas;
+  const answered = page?.results ?? NO_RESULTS;
 
   // The API serves everyone one random draw for a day, so refreshing it
   // reorders the draw held; a new page drops the order.
@@ -225,18 +133,12 @@ export function useCatalogDiscovery(
     }));
   };
 
-  const active = mode === 'pantry' ? byIngredients : random;
-  const activeError = mode === 'pantry' ? byIngredients.error : random.error;
-  const loading =
-    enabled &&
-    (pantryPending ||
-      dietPending ||
-      (mode !== 'none' && active.loading && !active.data));
+  const loading = enabled && (pantryPending || dietPending || ideas.waiting);
   const failed =
     mode !== 'none' &&
     !loading &&
     found.length === 0 &&
-    (page ? isDegraded(page) : activeError !== undefined);
+    (page ? isDegraded(page) : ideas.failed);
 
   // Set by `refresh` only: a resync refetches the same page unseen.
   const [refreshing, setRefreshing] = useState(false);
@@ -246,7 +148,7 @@ export function useCatalogDiscovery(
       setShuffle({ of: page, order: shuffledIndices(answered.length) });
       return;
     }
-    await executeRefreshWithFinally(active.refetch, setRefreshing);
+    await executeRefreshWithFinally(ideas.refetch, setRefreshing);
   };
 
   return {
@@ -256,14 +158,8 @@ export function useCatalogDiscovery(
     refreshing: mode !== 'none' && refreshing,
     failed,
     refresh,
-    pantryItems,
+    pantryItems: pantryItems.map(choiceOf),
     hasPantryItems: pantryItems.length > 0,
-    pantryHasMore,
-    pantryLoadingMore,
-    // `usePagination` catches a failed page itself.
-    loadMorePantryItems: () => {
-      void loadMorePantryItems();
-    },
     discoveryHasMore,
     loadMoreDiscovery,
   };

@@ -1,43 +1,11 @@
-'use no memo';
-
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { DetailsPage } from '#features/pantry/components/modals/AddToPantrySheet/DetailsPage';
-
-jest.mock(
-  '../../../../src/components/atoms/BottomSheetKeyboardAwareScrollView',
-  () => ({
-    BottomSheetKeyboardAwareScrollView: ({
-      children,
-    }: {
-      children?: React.ReactNode;
-    }) => children,
-  }),
-);
-jest.mock('../../../../src/components/atoms/FormInput', () => ({
-  FormInput: (props: { label?: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{props.label}</Text>;
-  },
-}));
-jest.mock('../../../../src/components/molecules/EditableCounter', () => ({
-  EditableCounter: (props: { label?: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{props.label}</Text>;
-  },
-}));
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => ({
-  UnitAutocompleteField: (props: { label?: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{props.label}</Text>;
-  },
-}));
-jest.mock('../../../../src/components/atoms/FieldRow', () => ({
-  FieldRow: ({ children }: { children?: React.ReactNode }) => children,
-}));
+import { pantryTestIDs } from '#features/pantry/testIDs';
 
 describe('DetailsPage', () => {
-  const defaultProps = {
+  const props = {
     quantityInput: '1',
     setQuantityInput: jest.fn(),
     unit: '',
@@ -52,25 +20,18 @@ describe('DetailsPage', () => {
     insets: { bottom: 0 },
   };
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(<DetailsPage {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
-  });
+  it('asks how many, and what each one holds', () => {
+    renderOnDevice(<DetailsPage {...props} />);
 
-  it('renders Quantity field', () => {
-    const { getByText } = render(<DetailsPage {...defaultProps} />);
-    expect(getByText('Quantity')).toBeTruthy();
-  });
-
-  it('asks what each one holds', () => {
-    const { getByText } = render(<DetailsPage {...defaultProps} />);
-    expect(getByText('Each holds')).toBeTruthy();
+    expect(
+      screen.getByTestId(pantryTestIDs.addDetailsQuantityInput),
+    ).toHaveDisplayValue('1');
+    expect(screen.getByText('Each holds')).toBeOnTheScreen();
   });
 
   it('asks nothing of the kind for a measure', () => {
-    const { queryByText } = render(
-      <DetailsPage {...defaultProps} holdsContents={false} />,
-    );
-    expect(queryByText('Each holds')).toBeNull();
+    renderOnDevice(<DetailsPage {...props} holdsContents={false} />);
+
+    expect(screen.queryByText('Each holds')).toBeNull();
   });
 });

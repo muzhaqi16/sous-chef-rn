@@ -21,7 +21,7 @@ import {
 import { Text } from '#components/atoms/Text';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { quantityCapMessage } from '#utils/validation/common';
-import { MAX_QUANTITY } from '#utils/validation/entryLimits';
+import { MAX_QUANTITY } from '#domain/entryLimits';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -50,8 +50,6 @@ interface QuantityEditSheetItem {
   unitName?: string | null;
   unitId?: string | null;
   category?: string | null;
-  imageUrl?: string | null;
-  version: number;
   itemUnits?: ItemUnit[];
 }
 

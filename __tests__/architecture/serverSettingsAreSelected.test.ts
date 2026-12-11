@@ -1,5 +1,5 @@
 import { Kind, type DocumentNode, type SelectionSetNode } from 'graphql';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+import { Account_RowFragmentDoc } from '#entities/account/account.generated';
 import { LoginUserFragmentDoc } from '#operations/auth/userFragments.generated';
 import { MIRRORED_SETTING_KEYS, SETTING_KEYS } from '#domain/serverSettings';
 
@@ -24,8 +24,8 @@ function settingsFields(document: DocumentNode): Set<string> {
  * names that a document leaves out reads as its default on every device.
  */
 describe('the server settings registry', () => {
-  it('names only settings the settings read selects', () => {
-    const selected = settingsFields(GetUserSettingsDocument);
+  it("names only settings the account's row selects", () => {
+    const selected = settingsFields(Account_RowFragmentDoc);
     expect(SETTING_KEYS.filter(key => !selected.has(key))).toEqual([]);
   });
 

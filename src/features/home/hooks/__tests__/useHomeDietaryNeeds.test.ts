@@ -1,101 +1,35 @@
-import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  Diet,
-  Intolerance,
-  MembershipRole,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '../useHomeDietaryNeeds.generated';
-import { useHomeDietaryNeeds } from '../useHomeDietaryNeeds';
+import { aHome } from '#/test-utils/builders/home';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
+import { useHomeDietaryNeeds } from '../useHomeDietaryNeeds';
 
-const needsMock = (
-  dietaryNeeds: {
-    membership: {
-      id: string;
-      userId: string;
-      role: MembershipRole;
-      displayName: string | null;
-    };
-    restrictions: {
-      id: string;
-      diet: Diet | null;
-      intolerance: Intolerance | null;
-      healthGoal: null;
-      item: { id: string; name: string } | null;
-      severity: RestrictionSeverity;
-    }[];
-  }[],
-) =>
-  recordMock(HomeDietaryNeedsDocument, {
-    data: { home: { id: 'home-1', dietaryNeeds } },
-  });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useHomeDietaryNeeds', () => {
-  it("groups each sharing member's needs strictest first, an avoided item by its name", async () => {
-    const { result } = renderHookWithApollo(
-      () => useHomeDietaryNeeds('home-1'),
-      {
-        operationMocks: [
-          needsMock([
+describe("a home's dietary needs", () => {
+  it("group each sharing member's needs strictest first, an avoided food by its name", () => {
+    const { result } = renderHookOnDevice(() => useHomeDietaryNeeds('home-1'), {
+      seed: [
+        aHome({
+          id: 'home-1',
+          members: [
             {
-              membership: {
-                id: 'm-ana',
-                userId: 'u-ana',
-                role: MembershipRole.Member,
-                displayName: 'Ana',
-              },
+              userId: 'user-2',
+              name: 'Ana',
               restrictions: [
-                {
-                  id: 'r-1',
-                  diet: null,
-                  intolerance: Intolerance.Peanut,
-                  healthGoal: null,
-                  item: null,
-                  severity: RestrictionSeverity.Allergy,
-                },
-                {
-                  id: 'r-2',
-                  diet: null,
-                  intolerance: null,
-                  healthGoal: null,
-                  item: { id: 'bacon', name: 'Bacon' },
-                  severity: RestrictionSeverity.Preference,
-                },
-                {
-                  id: 'r-3',
-                  diet: Diet.Vegan,
-                  intolerance: null,
-                  healthGoal: null,
-                  item: null,
-                  severity: RestrictionSeverity.Preference,
-                },
+                { id: 'r-1', intolerance: 'PEANUT', severity: 'ALLERGY' },
+                { id: 'r-2', item: { id: 'item-bacon', name: 'Bacon' } },
+                { id: 'r-3', diet: 'VEGAN' },
               ],
             },
-          ]).mock,
-        ],
-      },
-    );
+          ],
+        }),
+      ],
+    });
 
-    await drainTimers();
     expect(result.current.state).toBe('ready');
     expect(result.current.members).toEqual([
       {
-        membershipId: 'm-ana',
-        userId: 'u-ana',
-        role: MembershipRole.Member,
+        membershipId: 'member-home-1-user-2',
+        userId: 'user-2',
+        role: 'MEMBER',
         displayName: 'Ana',
         groups: [
           {
@@ -104,19 +38,13 @@ describe('useHomeDietaryNeeds', () => {
               {
                 id: 'r-1',
                 label: t('recipes.intolerance.PEANUT'),
-                severity: RestrictionSeverity.Allergy,
+                severity: 'ALLERGY',
               },
             ],
           },
           {
             group: 'avoids',
-            needs: [
-              {
-                id: 'r-2',
-                label: 'Bacon',
-                severity: RestrictionSeverity.Preference,
-              },
-            ],
+            needs: [{ id: 'r-2', label: 'Bacon', severity: 'PREFERENCE' }],
           },
           {
             group: 'follows',
@@ -124,7 +52,7 @@ describe('useHomeDietaryNeeds', () => {
               {
                 id: 'r-3',
                 label: t('recipes.diet.VEGAN'),
-                severity: RestrictionSeverity.Preference,
+                severity: 'PREFERENCE',
               },
             ],
           },
@@ -133,13 +61,13 @@ describe('useHomeDietaryNeeds', () => {
     ]);
   });
 
-  it('is empty, not failed, when nobody shares', async () => {
-    const { result } = renderHookWithApollo(
-      () => useHomeDietaryNeeds('home-1'),
-      { operationMocks: [needsMock([]).mock] },
-    );
+  it('are empty, not failed, when nobody shares any', () => {
+    const { result } = renderHookOnDevice(() => useHomeDietaryNeeds('home-1'), {
+      seed: [
+        aHome({ id: 'home-1', members: [{ userId: 'user-2', name: 'Ana' }] }),
+      ],
+    });
 
-    await drainTimers();
     expect(result.current.state).toBe('empty');
     expect(result.current.members).toEqual([]);
   });

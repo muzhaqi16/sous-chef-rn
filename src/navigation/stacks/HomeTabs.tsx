@@ -12,36 +12,18 @@ import { TodayStack } from '#navigation/stacks/TodayStack';
 import { ShoppingListStack } from '#navigation/stacks/ShoppingListStack';
 import { RecipeStack } from '#navigation/stacks/RecipeStack';
 import { MealPlanStack } from '#navigation/stacks/MealPlanStack';
-import { ApolloProvider, useApolloClient } from '@apollo/client/react';
 import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
 import { FloatingTabBar } from '#app/FloatingTabBar/FloatingTabBar';
-import { scopedClient } from '#apollo/scopedClient';
+import { TabQueryScope } from '#app/TabQueryScope';
 
 function HomeTabsLayout({ children }: { children: React.ReactNode }) {
   return (
     <TabBarActionsProvider>
       <View style={styles.layout}>{children}</View>
     </TabBarActionsProvider>
-  );
-}
-
-// A hidden tab stays mounted, so its queries stay active. Scoped to the tab, a
-// resync leaves them until the tab is shown again (`homeTabOnScreen`).
-function TabQueryScope({
-  tab,
-  children,
-}: {
-  tab: string;
-  children: React.ReactNode;
-}) {
-  const client = useApolloClient();
-  return (
-    <ApolloProvider client={scopedClient(client, tab)}>
-      {children}
-    </ApolloProvider>
   );
 }
 

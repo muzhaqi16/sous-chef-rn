@@ -12,23 +12,18 @@ fragment useStorePriceMemory_item on Item {
     id
   }
   householdPriceSummary(homeId: $homeId) {
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     lastPaid {
-      unitPrice
+      unitPrice {
+        amount
+        currencyCode
+      }
       unit {
         id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
       }
-      normalizedPrice
+      normalizedPrice {
+        amount
+        currencyCode
+      }
       basis
       store {
         id
@@ -39,21 +34,25 @@ fragment useStorePriceMemory_item on Item {
     }
     usual {
       basis
-      medianPrice
-      unitPrice
+      medianPrice {
+        amount
+        currencyCode
+      }
+      unitPrice {
+        amount
+        currencyCode
+      }
     }
   }
   # What it typically costs by store and by chain, read for the list's store.
   priceComparison {
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     rows {
       basis
       scope
-      medianPrice
+      medianPrice {
+        amount
+        currencyCode
+      }
       meetsMinimumSample
       store {
         id
@@ -67,29 +66,12 @@ fragment useStorePriceMemory_item on Item {
 
 # The store the list is shopped at and its chain, whose typical price shows.
 # The scan's lookup carries it in store mode beside the item.
-fragment useStorePriceMemory_list on ShoppingList {
-  version
-  id
-  targetStore {
-    id
-    chain {
-      id
-      name
-    }
-  }
-}
-
 # The same for an item that came another way than the scan's lookup.
-query StorePriceMemory($itemId: ID!, $homeId: ID!, $listId: ID!) {
+query StorePriceMemory($itemId: ID!, $homeId: ID!) {
   item(id: $itemId) {
     version
     id
     ...useStorePriceMemory_item
-  }
-  shoppingList(id: $listId) {
-    version
-    id
-    ...useStorePriceMemory_list
   }
 }
 
@@ -102,7 +84,10 @@ query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unitId: ID!) {
     id
     householdPriceSummary(homeId: $homeId) {
       usual {
-        unitPrice(unitId: $unitId)
+        unitPrice(unitId: $unitId) {
+          amount
+          currencyCode
+        }
       }
     }
   }

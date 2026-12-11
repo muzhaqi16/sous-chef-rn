@@ -1,12 +1,13 @@
 import React from 'react';
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { anAccount } from '#/test-utils/builders/account';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { heldAccountRow } from '#entities/account/accountRow';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -25,8 +26,6 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-let log = operationLog();
-
 const PICKED = {
   uri: 'file:///picked.jpg',
   type: 'image/jpeg',
@@ -43,48 +42,13 @@ const CROPPED = {
   type: 'image/png',
 };
 
-/**
- * The object store the file is posted to: the network boundary under the
- * upload. It answers each upload with `status` once sent.
- */
-function stubUploads(status: number) {
-  class UploadRequest {
-    status = 0;
-    statusText = '';
-    timeout = 0;
-    upload = { onprogress: null };
-    onload: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-    ontimeout: (() => void) | null = null;
-    open() {}
-    setRequestHeader() {}
-    abort() {}
-    send() {
-      this.status = status;
-      queueMicrotask(() => this.onload?.());
-    }
-  }
-  const real = globalThis.XMLHttpRequest;
-  const install = (value: unknown) => {
-    Object.defineProperty(globalThis, 'XMLHttpRequest', {
-      value,
-      configurable: true,
-      writable: true,
-    });
-  };
-  install(UploadRequest);
-  return {
-    restore: () => {
-      install(real);
-    },
-  };
-}
-
-function openUpload(answers: ReturnType<typeof recordMock>[] = []) {
-  renderWithApollo(<ProfilePhotoUploadScreen />, {
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
+/** The photo screen of an account with no avatar yet, over `server`. */
+function openUpload(server = new EdgeServer()) {
+  renderOnDevice(<ProfilePhotoUploadScreen />, {
+    seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
+    link: server.link,
   });
+  return server;
 }
 
 async function pick(user: ReturnType<typeof userEvent.setup>) {
@@ -92,30 +56,26 @@ async function pick(user: ReturnType<typeof userEvent.setup>) {
   await user.press(screen.getByText(t('profile.selectPhoto')));
 }
 
-const uploadAnswers = () => [
-  recordMock(CreateImageUploadUrlDocument, {
-    data: {
+/** A server that hands out an upload URL and confirms the upload. */
+const uploading = () =>
+  new EdgeServer()
+    .answers(CreateImageUploadUrlDocument, {
       createImageUploadUrl: {
         __typename: 'CreateImageUploadUrlPayload',
         url: 'https://store.example/upload',
         key: 'avatars/user-1.jpg',
         fields: [],
       },
-    },
-  }),
-  recordMock(ConfirmProfileImageUploadDocument, {
-    data: {
+    })
+    .answers(ConfirmProfileImageUploadDocument, {
       confirmProfileImageUpload: {
         __typename: 'ConfirmProfileImageUploadPayload',
         url: 'https://cdn.example/avatars/user-1.jpg',
       },
-    },
-  }),
-];
+    });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
     user: {
       id: 'user-1',
@@ -166,11 +126,8 @@ describe('the profile photo screen', () => {
   });
 
   it('takes back a cropped photo, offering no second crop, and uploads that one', async () => {
-    const uploads = stubUploads(204);
-    const avatar = recordMock(UpdateUserProfileDocument, { held: true });
-    const [urlRequest, ...rest] = uploadAnswers();
-    if (!urlRequest) throw new Error('no upload URL answer');
-    openUpload([urlRequest, ...rest, avatar]);
+    const storage = new ObjectStorage();
+    const server = openUpload(uploading().holds(UpdateUserProfileDocument));
     const user = userEvent.setup();
     await pick(user);
 
@@ -187,15 +144,18 @@ describe('the profile photo screen', () => {
     expect(screen.queryByLabelText(t('a11y.cropPhoto'))).not.toBeOnTheScreen();
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await log.requested(UpdateUserProfileDocument);
-    uploads.restore();
+    await server.receives(UpdateUserProfileDocument);
+    storage.restore();
 
-    expect(inputOf(urlRequest.fired[0] ?? {})).toMatchObject({
-      mime: CROPPED.type,
-    });
-    expect(inputOf(avatar.fired[0] ?? {})).toMatchObject({
-      avatar: 'https://cdn.example/avatars/user-1.jpg',
-    });
+    expect(server.requestsFor(CreateImageUploadUrlDocument)).toMatchObject([
+      { input: { mime: CROPPED.type } },
+    ]);
+    expect(storage.posted.mock.calls).toEqual([
+      ['https://store.example/upload'],
+    ]);
+    expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
+      { input: { avatar: 'https://cdn.example/avatars/user-1.jpg' } },
+    ]);
   });
 
   it('drops a crop when another photo is picked', async () => {
@@ -218,11 +178,13 @@ describe('the profile photo screen', () => {
   });
 
   it('stays open while the upload is out', async () => {
-    openUpload([recordMock(CreateImageUploadUrlDocument, { held: true })]);
+    const server = openUpload(
+      new EdgeServer().holds(CreateImageUploadUrlDocument),
+    );
     const user = userEvent.setup();
     await pick(user);
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await log.requested(CreateImageUploadUrlDocument);
+    await server.receives(CreateImageUploadUrlDocument);
 
     await user.press(
       within(screen.UNSAFE_getByType(Screen)).getByTestId(
@@ -233,43 +195,42 @@ describe('the profile photo screen', () => {
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
-  it('leaves once the avatar is set', async () => {
-    const uploads = stubUploads(204);
-    openUpload([
-      ...uploadAnswers(),
-      recordMock(UpdateUserProfileDocument, {
-        data: {
-          updateProfile: {
-            __typename: 'UpdateProfilePayload',
-            userProfile: {
-              id: 'profile-1',
-              avatar: 'https://cdn.example/a.jpg',
-            },
+  it("leaves once the avatar is set, showing it on the account's row", async () => {
+    const storage = new ObjectStorage();
+    const avatar = 'https://cdn.example/avatars/user-1.jpg';
+    const server = openUpload(
+      uploading().answers(UpdateUserProfileDocument, {
+        updateProfile: {
+          __typename: 'UpdateProfilePayload',
+          userProfile: {
+            avatar,
+            user: { id: 'user-1', profile: { avatar } },
           },
         },
       }),
-    ]);
+    );
     const user = userEvent.setup();
     await pick(user);
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await log.landed(UpdateUserProfileDocument);
+    await server.answered(UpdateUserProfileDocument);
     await act(async () => undefined);
-    uploads.restore();
+    storage.restore();
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(heldAccountRow('user-1')?.profile?.avatar).toBe(avatar);
   });
 
   it('says so when the upload fails, and stays', async () => {
-    const uploads = stubUploads(500);
-    openUpload(uploadAnswers());
+    const storage = new ObjectStorage().answersNext(500);
+    const server = openUpload(uploading());
     const user = userEvent.setup();
     await pick(user);
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await log.landed(CreateImageUploadUrlDocument);
+    await server.answered(CreateImageUploadUrlDocument);
     await act(async () => undefined);
-    uploads.restore();
+    storage.restore();
 
     expect(alertService.alert).toHaveBeenCalled();
     expect(mockNav.goBack).not.toHaveBeenCalled();

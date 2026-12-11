@@ -5,35 +5,17 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import { NutritionGoalProgress } from './NutritionGoalProgress';
 import { Text } from '#components/atoms/Text';
-import type { GoalProgress } from '#graphql/generated/schemaTypes';
+import type {
+  NutritionGoals,
+  NutritionSummary,
+} from '#entities/mealPlan/domain/planFigures';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 
-// Structural prop types — only the fields the card actually renders. Keeps
-// the component reusable across MealPlanMain and MealPlanSettingsSheet
-// fragment shapes (which select different subsets of nutritionSummary).
-interface NutritionSummaryShape {
-  totalCalories: number;
-  avgDailyCalories: number;
-  avgDailyProtein: number;
-  avgDailyCarbs: number;
-  avgDailyFat: number;
-  totalMeals: number;
-  mealsWithNutrition: number;
-  coveragePercentage: number;
-}
-
-interface NutritionGoalProgressShape {
-  overallScore: number;
-  caloriesProgress: GoalProgress | null;
-  proteinProgress: GoalProgress | null;
-  carbsProgress: GoalProgress | null;
-  fatProgress: GoalProgress | null;
-}
-
 interface NutritionSummaryCardProps {
-  nutritionSummary: NutritionSummaryShape;
-  nutritionGoalProgress?: NutritionGoalProgressShape | null;
+  /** Null offline before the server answered: the card says it shows once online. */
+  nutritionSummary: NutritionSummary | null;
+  nutritionGoalProgress?: NutritionGoals | null;
 }
 
 function MacroStat({
@@ -66,6 +48,17 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   const [expanded, setExpanded] = useState(false);
 
   const toggle = () => setExpanded(prev => !prev);
+
+  if (!nutritionSummary) {
+    return (
+      <View style={styles.header}>
+        <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
+        <Text role="caption" tone="secondary">
+          {t('mealPlanMain.nutritionNotHeld')}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

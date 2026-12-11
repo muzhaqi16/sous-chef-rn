@@ -164,7 +164,7 @@ More detail: [`android-build-setup.md`](android-build-setup.md),
 
 ## GraphQL codegen
 
-Run after **any** `.graphql` change and whenever the backend schema moves:
+Run after **any** `.graphql` change and after moving `@muzhaqi16/api-schema` to another version:
 
 ```bash
 npm run codegen
@@ -172,9 +172,23 @@ npm run codegen
 
 Two steps run in order:
 
-1. `codegen:schema` — pulls the schema into `src/graphql/generated/schema.graphql`
+1. `codegen:schema` — writes the installed `@muzhaqi16/api-schema`'s schema to
+   `src/graphql/generated/schema.graphql`; that version's `offline-classes.json` is
+   what `everyWriteDeclaresItsOfflineClass.test.ts` holds the writes to. With
+   `API_URL` set it introspects that server instead, for an API change not yet
+   published.
 2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
    `beforeAllFileWrite` hook)
+
+The version is pinned exactly; every version is a prerelease, so a range
+matches none. A version names what was built,
+`<apiVersion>-<commit7>-s<hash16>`, the same in every environment; a dist-tag
+names where it runs (`dev`, `stg`, `prod`, never `latest`), and moves when a
+build is promoted. Align with the API's dev through:
+
+```bash
+npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
+```
 
 Generated files are **committed**. The pre-push hook re-runs codegen and fails
 if your committed copies are stale.
@@ -183,7 +197,7 @@ if your committed copies are stale.
 npm run codegen:watch          # regenerate on change while developing
 ```
 
-`npm run lint` validates every `.graphql` operation against the pulled schema
+`npm run lint` validates every `.graphql` operation against the schema
 (`fields-on-correct-type` and `no-deprecated` are both errors), which surfaces
 API drift one file at a time instead of as a surprise codegen batch failure. It
 reads the checked-in schema, so run `codegen` first if yours is stale.
@@ -200,8 +214,11 @@ npm run test:changed                        # only what changed vs main
 npx jest --findRelatedTests path/to/File.ts # what a specific file affects
 ```
 
-Apollo-touching tests must use `renderHookWithApollo` / `renderWithApollo` from
-`__tests__/helpers/apolloMockProvider.tsx`. Two layers, and a description has
+A test outside the data layer runs on the device (§ On the device below): it
+imports no Apollo test helper, replica, row type or fixture, and mocks no Apollo
+module or operation hook (`sous-chef/test-fakes-edges`). The data layer's
+own tests, and tests not yet moved, use `renderHookWithApollo` /
+`renderWithApollo` from `__tests__/helpers/apolloMockProvider.tsx`. Two layers, and a description has
 to say which is which, because crediting one's fidelity to the other hides a
 bare cache. The NETWORK is schema-driven: an
 executable schema built from the real SDL, mocked by `addMocksToSchema`. The
@@ -222,9 +239,73 @@ Shared auto-mocks live in `__mocks__/` folders next to their modules
 (`Environment`, `logger`, MMKV storage, navigation hooks, token scheduler, …) —
 override per-suite with `mockReturnValue` rather than replacing the module.
 
+### On the device: builders and `renderOnDevice`
+
+A test of a component, screen or hook seeds what the device holds and checks
+behaviour: what the person sees, what a hook returns, or what the server
+received. Only the device and the network are fakes; the replica, the hooks
+and the write path are the app's own.
+
+- **Builders** (`__tests__/helpers/builders/`) put data on the device in the
+  app's terms: `aPantry({ id, items: [aPantryItem({ name, unit: { symbol:
+  'cups', type: 'VOLUME' }, batches: [aPantryItemBatch({ id, expiresOn })] })]
+  })`. A test states only what it turns on; a builder gives every field the
+  app reads a default (a batch starts active, sealed, unpriced and undated; a
+  unit is named by its symbol and its id is `unit-<symbol>`) and the SDL
+  completes the rest. Outside the data layer builders are the only test code
+  that writes storage (`test-fakes-edges` refuses the replica and row types,
+  and with `cacheAndRows` Apollo's cache and the row-seeding helpers), so a
+  storage change edits them, not the tests. A field a test needs and no
+  builder states is added to the builder, never seeded around it; a new
+  entity adds its builder beside `pantry.ts`.
+- **Reference data** (units, categories, currencies, store chains): a seed or
+  an `EdgeServer` answer that names one lands its reference row too, so a test
+  states a unit by its symbol and nothing more. `theReference({ chains, ... })`
+  holds rows no seed names, `theUnits('g', 'kg')` units by symbol, and
+  `referenceRows` gives the rows for a test that opens its own store.
+- **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
+  the signed-in person's settings on their row and in the mirror a session
+  fills from it, and puts both back after the test. A test never mocks
+  `useReadingSystem` or a settings hook.
+- **`renderOnDevice(ui, { seed, link })`** opens the in-memory replica
+  (`installMemoryPlatform`, `nodeRowDatabase`), lands the seeds and renders
+  under a real client. Its default link is an `EdgeServer`, which receives
+  every request and answers none, so a write shows as the device made it.
+- **A hook**: `renderHookOnDevice(() => useThing(id), { seed, link })` returns
+  what it returns, on the same device (`useOpenPantryItemBatch.test.ts`).
+- **What the server received**: `await server.receives(Document)` waits inside
+  `act` for the request, then `server.requestsFor(Document)` gives each
+  request's variables. Never `findBy*` or `waitFor`, which wait on a clock.
+- **What the server answers**: `new EdgeServer().answers(Document, data)`
+  answers that operation, typed by its document and completed from the SDL:
+  a payload of `null` is a write the server queued, a `ValidationError` one a
+  refusal. Pass another fake's link (a `ListServer`'s) when the test needs a
+  server that keeps state.
+- **A fake API over the SDL**, one that keeps state and answers writes, is
+  built only when a converted feature's sending is under test and neither
+  `EdgeServer` nor `ListServer` can serve it.
+- **Real navigation** (a home tab the resync leaves until shown): the file
+  calls `jest.unmock('@react-navigation/native')`, mocks
+  `react-native-safe-area-context` with the library's own
+  `react-native-safe-area-context/jest/mock` (react-navigation's
+  `SafeAreaProviderCompat` calls `use()`, which takes only a real context),
+  wraps `HomeTabs` in `TabBarActionsProvider` for its tab bar, and binds the
+  app's `navigationRef`. A tab asks once its navigator has committed, so its
+  first request is awaited with `server.requested` outside `act`
+  (`__tests__/harness/resyncOnScreen.test.tsx`).
+- **A session that refreshes**: `refreshes: true` runs the app's own token
+  refresh where `jest.setup.js` mocks it, over the app's links, and the
+  session holds `DEVICE_REFRESH_TOKEN`; the server answers `RefreshTokenDocument`
+  (`__tests__/harness/tokenRefreshOnDevice.test.tsx`).
+
 ### Apollo testing patterns
 
-The rules are summarized in CLAUDE.md § Testing; this is the full pattern set.
+These are for data-layer tests (`src/apollo/`, `src/replica/`, `src/graphql/`,
+`src/entities/`, a feature's `offline/`, `cache/` and `graphql/`,
+`src/hooks/{data,apollo}/`, `__tests__/{apollo,graphql,helpers}/`). Outside
+them `test-fakes-edges` refuses `apolloMockProvider`, so a test seeds and
+renders on the device as above. The rules are summarized in CLAUDE.md
+§ Testing; this is the full pattern set.
 
 ```ts
 // ✅ Correct — production cache + schema-driven network mocks, type-safe
@@ -302,8 +383,8 @@ code relies on.
    `await Promise.resolve()` doesn't flush Apollo's microtask chain.
 
 4. **Schema-driven `mocks` for deep selections.** Queries with 3-4 levels of
-   fragment spreads (`GetPantry`, etc.) are impractical to mock literally —
-   use `{ mocks: { Query: () => ({ pantry: { id: 'p1' } }) } }` and let
+   fragment spreads (`MealPlanFigures`, etc.) are impractical to mock literally —
+   use `{ mocks: { Query: () => ({ mealPlan: { id: 'mp1' } }) } }` and let
    `@graphql-tools/mock` fill the rest.
 
 5. **The mock provider doesn't auto-flatten connections.** If a query selects
@@ -312,13 +393,7 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **Subscription hooks with `customOnData`.** When a hook delegates to
-   `subscriptionService.register({ customOnData })`, keep mocking
-   `subscriptionService.register` to capture and invoke `customOnData`
-   directly. Driving a real subscription event through `MockedProvider` is
-   brittle and not what the cache-update assertion is testing.
-
-7. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
+6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
    can't normalize/cache the entity. The schema-driven path adds it
    automatically; literal `operationMocks` must include it explicitly. Use the
    generated TypeScript types as a structural reference.
@@ -344,6 +419,13 @@ code relies on.
   joined with `client.query` (`renderWithApollo` returns `client`); a schema
   resolver's call, for what a screen sent. `waitFor` and `findBy*` owe a
   timeout, and a fake clock ties the test to the code's timers.
+- **A read's first answer is not always its last.** Two reads of one entity
+  (`me`, a stack and its batches) race: when one writes the entity while the
+  other is in flight, Apollo sends the other again once it answers, and a
+  failure in between never shows. A state that follows a read awaits
+  `settled(Doc)`, all its requests answered. A test of a failed read answers
+  the sibling after it: MockLink's answers wait 20 to 50 ms at random, so
+  their order is not the order sent.
 - **`act` holds the updates made while it is awaited.** A debounced term's
   update must render before its request goes, so await `requested` outside
   `act`, then `answered` in it; inside, the two wait on each other.
@@ -370,8 +452,9 @@ code relies on.
   `writeFragment`, with `data` completed from the real SDL as a mock's is, so a
   seed states only what the test asserts on and a field a query gains breaks no
   test. A stated key stands even where the SDL lacks it, and a type the SDL does
-  not know is written as stated. A raw write in a test is an error
-  (`rawCacheSeed`).
+  not know is written as stated. A raw write in a data-layer test is an
+  error (`rawCacheSeed`); outside the data layer a test seeds through the
+  builders.
 - **Pick ONE mocking strategy.** `operationMocks` and `mocks`/`resolvers` are
   mutually exclusive by type, because combined, the second is discarded in
   silence and a suite runs its hook on defaults with every test passing.
@@ -504,19 +587,19 @@ counters on independent sequences, read by `getBuildNumber()`.
 
 The whole-tree gates, and where each runs:
 
-| Gate                          | Holds                                                                                                                                                                                                                              | Runs in               |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `check-i18n`                  | `en`, `es`, `it`, `sq` carry the same keys, core and feature locales merged                                                                                                                                                        | pre-commit, CI        |
-| `check-version-sync`          | `package.json`, `versionName` and every `MARKETING_VERSION` agree                                                                                                                                                                  | pre-commit, CI        |
-| `check-startup-origin`        | the startup clock is the first module Metro's output evaluates                                                                                                                                                                     | pre-commit, CI        |
-| `check-launch-arg-auth`       | no distributable build accepts an injected session                                                                                                                                                                                 | pre-commit, CI, build |
-| `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                                                             | pre-push, CI          |
-| `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`                                        | pre-push, CI          |
-| `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                                                    | pre-push, CI          |
-| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns and on the collection it moves (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
-| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                                                     | build                 |
-| `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                                                    | build                 |
-| `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                                                          | store build           |
+| Gate                          | Holds                                                                                                                                                                                               | Runs in               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `check-i18n`                  | `en`, `es`, `it`, `sq` carry the same keys, core and feature locales merged                                                                                                                         | pre-commit, CI        |
+| `check-version-sync`          | `package.json`, `versionName` and every `MARKETING_VERSION` agree                                                                                                                                   | pre-commit, CI        |
+| `check-startup-origin`        | the startup clock is the first module Metro's output evaluates                                                                                                                                      | pre-commit, CI        |
+| `check-launch-arg-auth`       | no distributable build accepts an injected session                                                                                                                                                  | pre-commit, CI, build |
+| `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                              | pre-push, CI          |
+| `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`         | pre-push, CI          |
+| `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                     | pre-push, CI          |
+| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
+| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build                 |
+| `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                     | build                 |
+| `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                           | store build           |
 
 Everything else that used to be a script — the data-layer boundary, the
 canonical mechanisms, the token, typography and tier rules — is either a
@@ -533,7 +616,7 @@ The core/mobile split (`docs/architecture.md` § Layers) is held by:
 | `boundaries/dependencies` (`eslint/boundaries.js`) | a core file imports no mobile file, type imports included, and only the packages in `CORE_EXTERNALS`; `__tests__/lint/layerPolicies.test.ts` pins this                                                                   |
 | `tsconfig.core.json` (`npm run typecheck`)         | every core file compiles with no host's ambient types, at React Native's language level plus the DOM's                                                                                                                   |
 | `core-portability` (Jest project)                  | every core file loads in node with React Native unloadable, and core flows run there with no device: sign-out, the meal-plan writes                                                                                      |
-| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines; a list a core hook runs spreads its `<entity>_listed` fragment instead, which `listedFragmentsCoverCells.test.ts` holds to the cells its header names |
+| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines                                                                                                                                                        |
 | `scripts/lib/sourceRoots.js`                       | one list of production and operation roots, read by codegen, the release check's operation list, readers, GraphQL lint, the bailout check and the GraphQL scanner tests                                                  |
 
 `core-portability` runs inside `npm test`; the others run with `npm run lint`
@@ -553,6 +636,15 @@ that IS the canonical mechanism as its only exemption:
 | `react-native-turbo-image`            | `CachedImage`                                                                                     | `CachedImage`, and `RecipeHeroImage` for its shared-transition wrapper                 |
 | `@react-native-vector-icons/ionicons` | `Icon` with a `tone`; `type IconName` for a name                                                  | `Icon`, and `Toast` for a runtime nested-theme lookup                                  |
 
+### Bulk suppressions
+
+None. The dependency rule's findings older than its rules were recorded in
+ESLint's `eslint-suppressions.json` and burned down to zero, and the file went
+with them: a new rule lands with its findings fixed, and
+`__tests__/lint/noBulkSuppressions.test.ts` fails if the file or a
+`--suppress` flag comes back. `.claude/settings.json` asks before
+`--suppress-all` or `--suppress-rule`.
+
 ### Dependency vulnerabilities
 
 `npm audit --omit=dev --audit-level=high` (`npm run check:audit`) reports a
@@ -569,26 +661,25 @@ only. Detection does not depend on either.
 
 A pin names its reason and the test that lifts it; an upgrade PR runs that test.
 
-- **`@apollo/client` 4.2.12.** From 4.3.0 (apollographql/apollo-client#13406),
-  a read that fails while a local write's optimistic layer lands is handed the
-  cache's partial row as `dataState: 'partial'` under `returnPartialData: false`:
-  offline, an errored read plus any local write hands a screen a row missing
-  fields. Lifts when `src/apollo/__tests__/partialAfterFailedRead.library.test.ts`
-  passes on the newer version.
 - **`react-native-pager-view` 10.0.2.** `react-native-tab-view` 4.3 types
   `TabView`'s props as pager-view's minus a fixed list plus its own `lazy`,
   `lazyPreloadDistance` and `renderLazyPlaceholder`; 10.0.3 adds props of those
   names with other types, so a `TabView` passing `renderLazyPlaceholder` stops
   typechecking. The one left (`ShoppingListTabs`) passes only `lazy`, so the pin
   lifts when `npm run typecheck` passes on 10.0.3.
+- **`drizzle-orm` 0.45.x.** `rowDb` is a session built on Drizzle's
+  `sqlite-core` driver classes, which 1.0 reworks (PowerSync's driver pins
+  below 1.0 for the same reason), and keeps its own copy of the row mapper
+  Drizzle marks internal. Lifts when `src/replica/__tests__/rowDb.library.test.ts`
+  passes on the newer version.
 
 ### Git hooks (installed by husky on `npm install`)
 
 | Hook           | Runs                                                                                                                                                                                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files; a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
+| **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files, each finished test file shown as it ends (`__tests__/setup/commitProgress.js`); a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
 | **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                        |
-| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check and `check:fillers` (the generated optimistic fillers)                                                                 |
+| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check                                                                                                                        |
 
 The split is by cost. The five sub-second checks run per commit so a broken
 locale key or a version drift surfaces at the commit that caused it. The four

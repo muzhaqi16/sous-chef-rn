@@ -10,7 +10,7 @@ import { element, by, waitFor, expect } from 'detox';
 import { expect as jestExpect } from '@jest/globals';
 import { PantryScreen } from '../../screens/PantryScreen';
 import { bootstrapAuthenticatedSession } from '../../helpers/auth';
-import { openSwipeAction } from '../../helpers/actions';
+import { openSwipeAction, tapBarBack } from '../../helpers/actions';
 import { getAuthTokens } from '../../helpers/tokenProvider';
 import { launchAppWithFabricWorkaround } from '../../init';
 import { generateItemName } from '../../helpers/data';
@@ -38,7 +38,6 @@ import { pantryTestIDs } from '../../../src/features/pantry/testIDs';
 import { barcodeTestIDs } from '../../../src/features/barcode/testIDs';
 import { recipesTestIDs } from '../../../src/features/recipes/testIDs';
 import { mealPlanTestIDs } from '../../../src/features/mealPlan/testIDs';
-import { kitTestIDs } from '../../../src/components/testIDs';
 
 const WAIT = 15000;
 const COLD_START = 45000;
@@ -176,7 +175,7 @@ describe('Pantry tracking', () => {
     await waitFor(element(by.id(pantryTestIDs.detailAmount)))
       .toHaveText('56 fl oz')
       .withTimeout(WAIT);
-    await element(by.id(kitTestIDs.headerBackButton)).tap();
+    await tapBarBack();
     await bootstrapAuthenticatedSession();
     await new PantryScreen().navigateToTab();
     // The list mounts under its skeleton once the restored stacks lay out,

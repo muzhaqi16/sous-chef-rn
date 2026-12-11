@@ -1,0 +1,114 @@
+import { act } from '@testing-library/react-native';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import { MealPlanFiguresDocument } from '../useMealPlanFigures.generated';
+import { useMealPlanFigures } from '../useMealPlanFigures';
+
+/** `plan-1` holding the meals named, as the server's copy lands. */
+const planWith = (...mealIds: string[]) =>
+  aMealPlan({
+    id: 'plan-1',
+    meals: mealIds.map(id => aPlannedMeal({ id })),
+  });
+
+const figuresOf = (server: EdgeServer, seed: readonly Seed[] = []) =>
+  renderHookOnDevice(() => useMealPlanFigures('plan-1'), {
+    seed,
+    link: server.link,
+  }).result;
+
+const answering = () =>
+  new EdgeServer().answers(MealPlanFiguresDocument, {
+    mealPlan: { id: 'plan-1' },
+  });
+
+describe('useMealPlanFigures', () => {
+  it('asks nothing before the device holds the plan', async () => {
+    const server = answering();
+
+    figuresOf(server);
+    await act(async () => undefined);
+
+    expect(server.requestsFor(MealPlanFiguresDocument)).toEqual([]);
+  });
+
+  it('asks again when the server adds a meal to the plan', async () => {
+    const server = answering();
+    figuresOf(server, [planWith('mpi-1')]);
+    await server.answered(MealPlanFiguresDocument);
+
+    act(() => {
+      seedDevice(planWith('mpi-1', 'mpi-2'));
+    });
+    await server.answered(MealPlanFiguresDocument, 2);
+
+    expect(server.requestsFor(MealPlanFiguresDocument)).toHaveLength(2);
+  });
+
+  it("hands back the server's figures in the app's terms", async () => {
+    const summary = {
+      totalCalories: 14000,
+      avgDailyCalories: 2000,
+      avgDailyProtein: 80,
+      avgDailyCarbs: 250,
+      avgDailyFat: 70,
+      totalMeals: 21,
+      mealsWithNutrition: 18,
+      coveragePercentage: 85.7,
+    };
+    const calories = {
+      target: 2000,
+      current: 1800,
+      percentage: 90,
+      status: 'ON_TARGET' as const,
+    };
+    const server = new EdgeServer().answers(MealPlanFiguresDocument, {
+      mealPlan: {
+        id: 'plan-1',
+        actualCost: { amount: 42.5, currencyCode: 'EUR' },
+        nutritionSummary: summary,
+        nutritionGoalProgress: {
+          overallScore: 80,
+          caloriesProgress: calories,
+          proteinProgress: null,
+          carbsProgress: null,
+          fatProgress: null,
+        },
+        generatedShoppingListsConnection: { edges: [{ node: { id: 'sl-1' } }] },
+        mealPlanItemsConnection: {
+          edges: [
+            {
+              node: {
+                id: 'mpi-1',
+                usedPantryItems: [{ pantryItemId: 'pi-1', quantityUsed: 1 }],
+              },
+            },
+            { node: { id: 'mpi-2', usedPantryItems: [] } },
+          ],
+        },
+      },
+    });
+    const figures = figuresOf(server, [planWith('mpi-1', 'mpi-2')]);
+    await server.answered(MealPlanFiguresDocument);
+
+    expect(figures.current.nutritionSummary).toEqual(summary);
+    expect(figures.current.nutritionGoalProgress).toEqual({
+      overallScore: 80,
+      caloriesProgress: calories,
+      proteinProgress: null,
+      carbsProgress: null,
+      fatProgress: null,
+    });
+    expect(figures.current.actualCost).toEqual({
+      amount: 42.5,
+      currencyCode: 'EUR',
+    });
+    expect(figures.current.generatedListIds).toEqual(['sl-1']);
+    expect(figures.current.drewFromPantry('mpi-1')).toBe(true);
+    expect(figures.current.drewFromPantry('mpi-2')).toBe(false);
+  });
+});

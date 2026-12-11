@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useStore } from '#store';
+import { storedAppearance } from '#store/accessors';
 import { useIsHydrated } from '#store/useAppStore';
 import { applyAppearanceToRuntime } from '#theme/applyAppearance';
 
@@ -14,12 +14,6 @@ export function useAppearance() {
 
   useEffect(() => {
     if (!isHydrated) return;
-    const state = useStore.getState();
-    applyAppearanceToRuntime({
-      primaryColorOverride: state.primaryColorOverride,
-      densityPreference: state.densityPreference,
-      fontScalePreference: state.fontScalePreference,
-      highContrast: state.highContrast,
-    });
+    applyAppearanceToRuntime(storedAppearance());
   }, [isHydrated]);
 }

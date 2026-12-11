@@ -6,7 +6,8 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { SheetHeader } from '#components/templates/SheetHeader';
@@ -24,7 +25,7 @@ import {
 import { StorageLocationAdvancedSection } from '#features/catalog/components/StorageLocationAdvancedSection';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { reportValidationErrors } from '#utils/validation/common';
 
 /** Fields the form reads to seed its initial state. */
@@ -71,10 +72,10 @@ const seedFields = (
   initialData: StorageLocationFormInitialData | null | undefined,
 ): StorageLocationFields => ({
   name: initialData?.name ?? '',
-  type: initialData?.type ?? StorageType.PantryShelf,
+  type: initialData?.type ?? 'PANTRY_SHELF',
   parentLocationId: initialData?.parentLocationId ?? null,
   description: initialData?.description ?? '',
-  temperature: initialData?.temperature ?? StorageState.None,
+  temperature: initialData?.temperature ?? 'NONE',
   color: firstNonBlank(initialData?.color) ?? null,
   isClimateControlled: initialData?.isClimateControlled ?? false,
   capacity: formatNumberForInput(initialData?.capacity),
@@ -128,8 +129,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       type: fields.type,
       parentLocationId: fields.parentLocationId,
       description: fields.description.trim() || null,
-      temperature:
-        fields.temperature !== StorageState.None ? fields.temperature : null,
+      temperature: fields.temperature !== 'NONE' ? fields.temperature : null,
       color: fields.color,
       // `null` reads as "unchanged" to the API, so an unticked box sends false.
       isClimateControlled: fields.isClimateControlled,

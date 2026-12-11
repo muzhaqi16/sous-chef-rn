@@ -3,7 +3,7 @@
  * this module is evaluated at import, before the stored language is applied.
  */
 
-import { ProfileVisibility } from '#graphql/generated/schemaTypes';
+import type { ProfileVisibility } from '#entities/account/domain/account';
 import type { TranslationKey } from '#i18n';
 import type { SettingItem } from '#components/organisms/SettingRow';
 import type { TextEditKeyboardType } from '#components/organisms/TextEditBottomSheet/TextEditBottomSheet';
@@ -135,15 +135,15 @@ export const PERSONAL_INFO_CONFIG: SettingSectionConfig<PersonalInfoItemConfig>[
           options: [
             {
               labelKey: 'personalInformation.visibilityPublic',
-              value: ProfileVisibility.Public,
+              value: 'PUBLIC' satisfies ProfileVisibility,
             },
             {
               labelKey: 'labels.members',
-              value: ProfileVisibility.Friends,
+              value: 'FRIENDS' satisfies ProfileVisibility,
             },
             {
               labelKey: 'personalInformation.visibilityPrivate',
-              value: ProfileVisibility.Private,
+              value: 'PRIVATE' satisfies ProfileVisibility,
             },
           ],
         },

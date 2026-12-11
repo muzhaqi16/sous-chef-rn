@@ -14,7 +14,7 @@ jest.mock('#services/performance/types', () => ({
 }));
 
 const mockRecordScreenTransition = jest.fn();
-jest.mock('#services/performance/performanceStore', () => ({
+jest.mock('#store/performanceStore', () => ({
   usePerformanceStore: {
     getState: jest.fn(() => ({
       recordScreenTransition: mockRecordScreenTransition,
@@ -99,6 +99,10 @@ describe('useScreenTransition', () => {
       );
       expect(call).toBeDefined();
       expect(call![2]).toEqual({ screen: 'SlowScreen' });
+      expect(mockRecordScreenTransition).toHaveBeenCalledWith(
+        'SlowScreen',
+        600,
+      );
     } finally {
       jest.useRealTimers();
       (performance.measure as jest.Mock).mockReset();

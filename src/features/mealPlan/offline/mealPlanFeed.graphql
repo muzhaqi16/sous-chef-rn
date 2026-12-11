@@ -1,0 +1,134 @@
+# A plan's rows as the local replica holds them, the feed alone filling it:
+# its stored columns and its meals'. Nutrition, totals, the cost, the lists it
+# generated and the pantry a meal used are read online, as is a meal's recipe.
+query MealPlanFeedChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on MealPlan {
+        id
+        version
+        name
+        description
+        startDate
+        endDate
+        planType
+        planServings: servings
+        budgetAmount {
+          amount
+          currencyCode
+        }
+        homeId
+        user {
+          id
+        }
+        # A creator's card is not kept current here; a household plan's is
+        # the creator's membership row.
+        createdBy {
+          id
+        }
+        dietaryProfile {
+          id
+        }
+        createdAt
+        updatedAt
+      }
+      ... on MealPlanItem {
+        id
+        version
+        mealPlanId
+        date
+        mealType
+        customMealName
+        notes
+        servings
+        calories
+        isCompleted
+        completedAt
+        cookingLogId
+        recipe {
+          version
+          id
+        }
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query MealPlanFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
+    endCursor
+    hasMore
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on MealPlan {
+          id
+          version
+          name
+          description
+          startDate
+          endDate
+          planType
+          planServings: servings
+          budgetAmount {
+            amount
+            currencyCode
+          }
+          homeId
+          user {
+            id
+          }
+          # A creator's card is not kept current here; a household plan's is
+          # the creator's membership row.
+          createdBy {
+            id
+          }
+          dietaryProfile {
+            id
+          }
+          createdAt
+          updatedAt
+        }
+        ... on MealPlanItem {
+          id
+          version
+          mealPlanId
+          date
+          mealType
+          customMealName
+          notes
+          servings
+          calories
+          isCompleted
+          completedAt
+          cookingLogId
+          recipe {
+            version
+            id
+          }
+        }
+      }
+    }
+  }
+}

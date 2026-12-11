@@ -77,7 +77,12 @@ export function AuthFormTemplate<T extends FieldValues>({
     <View style={styles.formContainer}>
       <View style={styles.header}>
         <View style={styles.titleRow} testID={authTestIDs.formTitleRow}>
-          <Text role="title" tone="primary" align="center">
+          <Text
+            role="title"
+            accessibilityRole="header"
+            tone="primary"
+            align="center"
+          >
             {title}
           </Text>
         </View>

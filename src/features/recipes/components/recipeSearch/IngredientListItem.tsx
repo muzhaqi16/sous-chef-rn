@@ -34,18 +34,17 @@ const IngredientItem = IngredientItemComponent;
 /** Minimal shape the ingredient list cell reads from each pantry item. */
 interface IngredientListItemData {
   id: string;
-  itemName?: string | null;
+  name: string;
 }
 
 export const ingredientKeyExtractor = (item: IngredientListItemData) => item.id;
 
 const IngredientRenderItem = ({ item }: { item: IngredientListItemData }) => {
   const { selectedIngredients, toggleIngredient } = useIngredientSelection();
-  const itemName = item.itemName ?? '';
   return (
     <IngredientItem
-      name={itemName}
-      selected={selectedIngredients.has(itemName)}
+      name={item.name}
+      selected={selectedIngredients.has(item.name)}
       onToggle={toggleIngredient}
     />
   );

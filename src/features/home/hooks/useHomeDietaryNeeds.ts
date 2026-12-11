@@ -1,12 +1,9 @@
-import { useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import {
-  RestrictionSeverity,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
+import type { RestrictionSeverity } from '#entities/account/domain/dietaryRestriction';
 import { restrictionLabel } from '#domain/dietary';
-import { useDataState } from '#hooks/data/useDataState';
-import { HomeDietaryNeedsDocument } from './useHomeDietaryNeeds.generated';
+import { useDataState } from '#hooks/app/useDataState';
+import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';
 
 /**
  * What a need asks of the cook: a food avoided at its severity, a diet
@@ -53,58 +50,58 @@ function groupOf(restriction: {
   if (restriction.diet) return 'follows';
   if (restriction.healthGoal) return 'goals';
   switch (restriction.severity) {
-    case RestrictionSeverity.Allergy:
+    case 'ALLERGY':
       return 'allergicTo';
-    case RestrictionSeverity.Intolerance:
+    case 'INTOLERANCE':
       return 'intolerantTo';
-    case RestrictionSeverity.Preference:
-    case RestrictionSeverity.Goal:
+    case 'PREFERENCE':
+    case 'GOAL':
       return 'avoids';
   }
 }
 
 /**
- * What a home's members cannot or will not eat, read live from each sharing
- * member. Cache and network: it opens offline from the last visit and is fresh
- * on every visit, so a member who left or stopped sharing is gone.
+ * What a home's members cannot or will not eat, from the home's row: the feed
+ * restates it when a member leaves or stops sharing.
  */
 export function useHomeDietaryNeeds(homeId: string) {
   const { t } = useTranslation();
-  const { data, loading, error, refetch } = useQuery(HomeDietaryNeedsDocument, {
-    variables: { homeId },
-  });
+  const { needs: shared, loading, refetch } = useHomeDietaryNeedsRead(homeId);
 
-  const members: MemberDietaryNeeds[] = (data?.home?.dietaryNeeds ?? []).map(
-    ({ membership, restrictions }) => ({
-      membershipId: membership.id,
-      userId: membership.userId,
-      role: membership.role,
-      displayName: membership.displayName,
-      groups: GROUP_ORDER.map(group => ({
-        group,
-        needs: restrictions
-          .filter(restriction => groupOf(restriction) === group)
-          .map(restriction => ({
-            id: restriction.id,
-            label: restrictionLabel(restriction, t),
-            severity: restriction.severity,
-          })),
-      })).filter(({ needs }) => needs.length > 0),
-    }),
+  // A member shows once their row lands, with the name it holds now.
+  const members: MemberDietaryNeeds[] = (shared ?? []).flatMap(
+    ({ membership, restrictions }) =>
+      membership
+        ? [
+            {
+              membershipId: membership.id,
+              userId: membership.userId,
+              role: membership.role,
+              displayName: membership.displayName,
+              groups: GROUP_ORDER.map(group => ({
+                group,
+                needs: restrictions
+                  .filter(restriction => groupOf(restriction) === group)
+                  .map(restriction => ({
+                    id: restriction.id,
+                    label: restrictionLabel(restriction, t),
+                    severity: restriction.severity,
+                  })),
+              })).filter(({ needs }) => needs.length > 0),
+            },
+          ]
+        : [],
   );
 
   const state = useDataState({
     loading,
-    error,
-    hasResult: data !== undefined,
+    hasResult: shared !== undefined,
     isEmpty: members.length === 0,
   });
 
   return {
     members,
     state,
-    retry: () => {
-      void refetch();
-    },
+    retry: refetch,
   };
 }

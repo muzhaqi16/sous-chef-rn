@@ -11,16 +11,16 @@ import {
  * A local-first create that publishes a client-minted id must claim it, and the
  * detail screens keyed on that id must wait for the claim to clear.
  *
- * The create mints the row's permanent cuid and writes it into
- * `Pantry.itemsConnection` BEFORE firing — that is what makes the row appear
+ * The create mints the row's permanent cuid and writes its row BEFORE
+ * firing — that is what makes the row appear
  * instantly and survive offline. But it also makes the row tappable, and both
  * pantry detail screens query the server by that id. Until the create lands the
- * server has no such row, so the read can only return `RESOURCE_NOT_FOUND`, and
+ * server has no such row, so the read can only return `NOT_FOUND`, and
  * `errorPolicy: 'all'` leaves the query parked in an error state that never
  * retries on its own.
  *
- * That shipped: production logged `GetPantryItem` and `GetPantryItemBatches`
- * failing back-to-back on a freshly created item, and the screen stayed broken
+ * That shipped: production logged `GetPantryItem` failing on a freshly
+ * created item, and the screen stayed broken
  * until the user navigated away and re-entered. `unconfirmedCreates` is the
  * repo's answer to exactly this and was wired for meal plans only.
  *
@@ -125,38 +125,11 @@ const PENDING_WRITE_SENDS = [
   'useLocalWrite',
 ];
 
-/** Writers that publish the client-minted row into a cached connection. */
-const OPTIMISTIC_PUBLISHERS = [
-  'addToPantryItemsCache',
-  'addToPantryItemsConnection',
-  'addPantryItemLocally',
-  // The shared local writes a door delegates to; the test below proves each
-  // publishes through `addPantryItemLocally(`.
-  'writeLocalMove',
-  'writeLocalIntake',
-  // A pending write, whose registered local write the test below checks.
-  ...PENDING_WRITE_SENDS,
-];
-
-/** The shared writers, and the publisher and reconciler each must call. */
-const SHARED_LOCAL_WRITES = [
-  // An add, a move and a check-in: the answer's commit lists only the row it kept.
-  {
-    file: 'src/features/pantry/offline/localWrites.ts',
-    publishes: 'showLocalPantryItem',
-    reconciles: 'listAnsweredPantryItem',
-  },
-  {
-    file: 'src/entities/shoppingList/localWrites.ts',
-    publishes: 'showLocalPantryItem',
-    reconciles: 'listAnsweredPantryItem',
-  },
-  {
-    file: 'src/features/receipts/offline/localWrites.ts',
-    publishes: 'showLocalPantryItem',
-    reconciles: 'listAnsweredPantryItem',
-  },
-];
+/**
+ * A pending write publishes the client-minted row: its layer shows it, and
+ * lifting the layer takes it away when the answer names another row.
+ */
+const OPTIMISTIC_PUBLISHERS = PENDING_WRITE_SENDS;
 
 /**
  * The risk condition is not "creates a pantry item" — it is "publishes a
@@ -183,7 +156,7 @@ describe('unconfirmed-create wiring (pantry items)', () => {
   it('finds the create paths at all, so the checks below are not vacuous', () => {
     expect(creators).toEqual(
       expect.arrayContaining([
-        'src/features/pantry/hooks/usePantryIntake.ts',
+        'src/features/pantry/offline/pantryIntake.ts',
         'src/features/receipts/hooks/useReceiptCheckIn.ts',
         'src/features/shoppingList/hooks/useMoveToPantry.ts',
       ]),
@@ -203,27 +176,12 @@ describe('unconfirmed-create wiring (pantry items)', () => {
     // The connection updaters dedupe BY ID, so a payload whose returned id
     // differs from the minted one leaves the client cuid behind as a second,
     // permanently unresolvable edge — a row that 404s on every tap for the rest
-    // of the session.
-    //
-    // Two valid reconciliations: adopt the server's id, or withdraw the local
-    // row and let the answer add the server's. The move path must take the
-    // second — its divergence names a row that already exists. A pending write
-    // withdraws by lifting its layer.
+    // of the session. A pending write withdraws the local row by lifting its
+    // layer, and the answer adds the server's.
     file => {
       const calls = callsIn(file);
-      const adopts = calls.has('adoptServerEntityId');
-      const withdraws = PENDING_WRITE_SENDS.some(send => calls.has(send));
 
-      expect(adopts || withdraws).toBe(true);
-    },
-  );
-
-  it.each(SHARED_LOCAL_WRITES)(
-    '$file publishes and reconciles the row a delegating door writes',
-    ({ file, publishes, reconciles }) => {
-      const calls = callsIn(file);
-      expect(calls.has(publishes)).toBe(true);
-      expect(calls.has(reconciles)).toBe(true);
+      expect(PENDING_WRITE_SENDS.some(send => calls.has(send))).toBe(true);
     },
   );
 
@@ -242,10 +200,9 @@ describe('unconfirmed-create wiring (pantry items)', () => {
 });
 
 /**
- * Selecting a new home or pantry opens the event subscriptions keyed on its id.
- * The server refuses a subscription on a row it has not created and completes
- * it, and nothing reopens it: a subscription opened before the create lands
- * leaves that home's or pantry's events dark for the session.
+ * A subscription keyed on a home or pantry id is refused for a row the server
+ * has not created and completed, and nothing reopens it. The app subscribes
+ * only to pokes, so none can open before a create lands.
  */
 describe('unconfirmed-create wiring (homes and pantries)', () => {
   const homeAndPantryCreators = sources
@@ -279,16 +236,16 @@ describe('unconfirmed-create wiring (homes and pantries)', () => {
     ).toBe(false);
   });
 
-  it('finds the create paths and the subscriptions, so the checks below are not vacuous', () => {
+  it('finds the create paths, so the checks below are not vacuous', () => {
     expect(homeAndPantryCreators).toEqual([
       'src/features/home/hooks/useCreateHome.ts',
       'src/features/pantry/hooks/useCreatePantry.ts',
     ]);
-    expect(idKeyedSubscribers).toEqual([
-      'src/features/home/hooks/useHomeSubscriptions.ts',
-      'src/features/mealPlan/hooks/useMealPlanSubscriptions.ts',
-      'src/features/pantry/hooks/usePantrySubscriptions.ts',
-    ]);
+  });
+
+  // Pokes name no home or pantry, so no subscription can race a create's row.
+  it('subscribes to no stream keyed by a home or pantry id', () => {
+    expect(idKeyedSubscribers).toEqual([]);
   });
 
   it.each(homeAndPantryCreators)(
@@ -296,13 +253,6 @@ describe('unconfirmed-create wiring (homes and pantries)', () => {
     file => {
       const calls = callsIn(file);
       expect(PENDING_WRITE_SENDS.some(send => calls.has(send))).toBe(true);
-    },
-  );
-
-  it.each(idKeyedSubscribers)(
-    '%s takes its skip from useEntitySubscriptionSkip',
-    file => {
-      expect(callsIn(file).has('useEntitySubscriptionSkip')).toBe(true);
     },
   );
 });

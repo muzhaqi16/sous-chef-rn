@@ -1,0 +1,900 @@
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  queueDrained,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import type {
+  PantryItem,
+  PantryItemChanges,
+} from '#entities/pantryItem/domain/pantryItem';
+import {
+  usePantryItem,
+  usePantryItemBatch,
+} from '#entities/pantryItem/pantryItemData';
+import {
+  AdjustPantryItemQuantityDocument,
+  CorrectPantryItemPackageSizeDocument,
+  UpdatePantryDocument,
+  UpdatePantryItemDocument,
+  UpdatePantryItemQuantityDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
+import type { PackageSizeCorrectionInput } from '#features/pantry/types';
+import { t } from '#i18n';
+import { alertService } from '#services/alertService';
+import { useStore } from '#store';
+import {
+  useAdjustPantryItemQuantity,
+  useCorrectPackageSize,
+  useMovePantryItem,
+  useSavePantry,
+  useUpdatePantryItem,
+  useUpdatePantryItemQuantity,
+} from '../pantryData';
+
+/** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
+const jars = (over: Partial<PantryItemSeed> = {}) =>
+  aPantryItem({
+    id: 'jars',
+    version: 3,
+    quantity: 2,
+    unit: { symbol: 'jar' },
+    netWeightUnit: { symbol: 'oz', type: 'WEIGHT' },
+    remainingNetWeight: 16,
+    batches: [
+      aPantryItemBatch({ id: 'b1', netWeight: 32, remainingNetWeight: 16 }),
+    ],
+    ...over,
+  });
+
+const held = (over: Partial<PantryItemSeed> = {}) =>
+  aPantry({ id: 'p1', items: [jars(over)] });
+
+/** The writes, and the jars and their open batch as the device shows them. */
+function onDevice(
+  server = new EdgeServer(),
+  seed = [held()],
+  realLinks = false,
+) {
+  return renderHookOnDevice(
+    () => ({
+      ...useAdjustPantryItemQuantity(),
+      ...useCorrectPackageSize(),
+      ...useMovePantryItem(),
+      ...useSavePantry(),
+      ...useUpdatePantryItem(),
+      ...useUpdatePantryItemQuantity(),
+      stack: usePantryItem('jars'),
+      batch: usePantryItemBatch('b1'),
+    }),
+    { seed, link: server.link, realLinks },
+  ).result;
+}
+
+type Writes = ReturnType<typeof onDevice>['current'];
+
+const resize = (
+  over: Partial<PackageSizeCorrectionInput> = {},
+): PackageSizeCorrectionInput => ({
+  amount: 22,
+  unitId: 'unit-oz',
+  unitType: 'WEIGHT',
+  reason: 'Label misread',
+  ...over,
+});
+const correct = (writes: Writes, over?: Partial<PackageSizeCorrectionInput>) =>
+  writes.correctPackageSize('jars', 'b1', resize(over));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('a latest write', () => {
+  it.each([
+    {
+      write: 'a recount',
+      document: AdjustPantryItemQuantityDocument,
+      send: (writes: Writes) =>
+        writes.adjustQuantity('jars', { newQuantity: 1.5, reason: 'Recount' }),
+      sent: {
+        input: {
+          id: 'jars',
+          newQuantity: 1.5,
+          reason: 'Recount',
+          version: 4,
+        },
+      },
+    },
+    {
+      write: 'a package size correction',
+      document: CorrectPantryItemPackageSizeDocument,
+      send: (writes: Writes) => correct(writes),
+      sent: {
+        input: {
+          batchId: 'b1',
+          correction: {
+            packageSize: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+          },
+          reason: 'Label misread',
+          version: 4,
+          // Without the key a queued replay writes the history row twice.
+        },
+      },
+    },
+    {
+      write: 'a move onto another item',
+      document: ChangePantryItemItemDocument,
+      send: (writes: Writes) =>
+        writes.moveToItem(
+          'jars',
+          { id: 'produce-honey', name: 'Raw honey' },
+          () => undefined,
+        ),
+      sent: {
+        input: {
+          id: 'jars',
+          itemId: 'produce-honey',
+          version: 4,
+        },
+      },
+    },
+    {
+      write: 'an edit',
+      document: UpdatePantryItemDocument,
+      send: (writes: Writes) =>
+        writes.updatePantryItem('jars', { name: 'Clover honey' }),
+      sent: {
+        input: {
+          id: 'jars',
+          version: 4,
+          itemName: 'Clover honey',
+        },
+        batchesFirst: 100,
+      },
+    },
+    {
+      write: 'an amount',
+      document: UpdatePantryItemQuantityDocument,
+      send: (writes: Writes) =>
+        writes.updateQuantity('jars', { quantity: '3' }),
+      sent: { input: { id: 'jars', quantity: '3', version: 4 } },
+    },
+  ])(
+    'sends $write at the version the device holds as it sends',
+    async ({ document, send, sent }) => {
+      const server = new EdgeServer();
+      const writes = onDevice(server);
+      act(() => {
+        seedDevice(held({ version: 4 }));
+      });
+
+      act(() => {
+        void send(writes.current);
+      });
+      await server.receives(document);
+
+      expect(server.requestsFor(document)).toEqual([sent]);
+    },
+  );
+
+  it.each([
+    {
+      write: 'recount',
+      send: (writes: Writes) =>
+        writes.adjustQuantity('jars', { newQuantity: 1, reason: 'Recount' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.adjustQuantityFailed'),
+    },
+    {
+      write: 'move',
+      send: (writes: Writes) =>
+        writes.moveToItem(
+          'jars',
+          { id: 'produce-honey', name: 'Raw honey' },
+          () => undefined,
+        ),
+      failed: { status: 'failed' },
+      title: () => t('relinkItem.failedTitle'),
+      body: () => t('relinkItem.failedBody'),
+    },
+    {
+      write: 'pantry save',
+      send: (writes: Writes) =>
+        writes.savePantry('p1', { name: 'Larder', description: '' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.saveSettingsFailed'),
+    },
+    {
+      write: 'edit',
+      send: (writes: Writes) =>
+        writes.updatePantryItem('jars', { name: 'Clover honey' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.updateItemFailed'),
+    },
+    {
+      write: 'amount',
+      send: (writes: Writes) =>
+        writes.updateQuantity('jars', { quantity: '3' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.updateItemFailed'),
+    },
+  ])(
+    'sends no $write of a stack the device does not hold, and says it failed',
+    async ({ send, failed, title, body }) => {
+      const server = new EdgeServer();
+      const writes = onDevice(server, []);
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await send(writes.current);
+      });
+
+      expect(outcome).toEqual(failed);
+      expect(server.received).toEqual([]);
+      expect(alertService.alert).toHaveBeenCalledWith(title(), body());
+    },
+  );
+
+  it('sends no correction for a stack the device does not hold, and says why for its field', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, []);
+
+    let refused: string | null | undefined;
+    await act(async () => {
+      refused = await correct(writes.current);
+    });
+
+    expect(refused).toBe(t('errors.correctWeightFailed'));
+    expect(server.received).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('an amount set', () => {
+  it('shows and sends nothing for an amount no parser can read', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await writes.current.updateQuantity('jars', { quantity: 'abc' });
+    });
+
+    expect(stands).toBe(false);
+    expect(writes.current.stack?.quantity).toBe(2);
+    expect(server.received).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('stated in the dozen a stack is shown in, holds the pieces it stands for', async () => {
+    const eggs = aPantryItem({
+      id: 'eggs',
+      quantity: 12,
+      unit: { symbol: 'pc' },
+      displayUnit: { symbol: 'doz', of: 'pc', factor: 12 },
+      displayAmount: { value: 1, unit: 'doz' },
+    });
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({
+        ...useUpdatePantryItemQuantity(),
+        stack: usePantryItem('eggs'),
+      }),
+      { seed: [aPantry({ id: 'p1', items: [eggs] })], link: server.link },
+    );
+
+    act(() => {
+      void result.current.updateQuantity('eggs', {
+        quantity: '2',
+        inShownUnit: true,
+      });
+    });
+    await server.receives(UpdatePantryItemQuantityDocument);
+
+    expect(result.current.stack).toMatchObject({
+      heldQuantity: 24,
+      displayAmount: { quantity: 2, unitId: 'unit-doz' },
+    });
+    expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
+      { input: { id: 'eggs', quantity: '2', unitId: 'unit-doz', version: 1 } },
+    ]);
+  });
+});
+
+describe('a pantry save', () => {
+  const larder = (version: number) =>
+    aPantry({ id: 'p1', name: 'Kitchen', description: 'Main', version });
+
+  it('shows the new name at once, and sends it at the version the device holds as it sends', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({ ...useSavePantry(), pantry: usePantryRead('p1').data }),
+      { seed: [larder(5)], link: server.link },
+    );
+    act(() => {
+      seedDevice(larder(6));
+    });
+
+    act(() => {
+      void result.current.savePantry('p1', { name: 'Larder', description: '' });
+    });
+    await server.receives(UpdatePantryDocument);
+
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual([
+      { input: { id: 'p1', name: 'Larder', description: '', version: 6 } },
+    ]);
+    expect(result.current.pantry).toMatchObject({
+      name: 'Larder',
+      description: '',
+    });
+  });
+});
+
+describe('a recount', () => {
+  it('shows what was counted in the stack’s own units at once, and stands queued', async () => {
+    const server = new EdgeServer().answers(AdjustPantryItemQuantityDocument, {
+      adjustPantryItemQuantity: null,
+    });
+    const writes = onDevice(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await writes.current.adjustQuantity('jars', {
+        newQuantity: 1.5,
+        reason: 'Recount',
+        remainingNetWeight: 10,
+      });
+    });
+
+    expect(stands).toBe(true);
+    expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
+      { input: expect.objectContaining({ remainingNetWeight: 10 }) },
+    ]);
+    expect(writes.current.stack).toMatchObject({
+      quantity: 1.5,
+      remainingNetWeight: 10,
+    });
+  });
+
+  // Only the server converts a figure stated in another unit.
+  it.each([
+    {
+      stated: 'the count',
+      units: { newQuantityUnitId: 'unit-lb' },
+      shown: { quantity: 2, remainingNetWeight: 16 },
+    },
+    {
+      stated: 'the weight left',
+      units: { remainingNetWeightUnitId: 'unit-g' },
+      shown: { quantity: 1.5, remainingNetWeight: 16 },
+    },
+  ])(
+    'sends $stated in another unit, and shows it only once the server has',
+    async ({ units, shown }) => {
+      const server = new EdgeServer();
+      const writes = onDevice(server);
+
+      act(() => {
+        void writes.current.adjustQuantity('jars', {
+          newQuantity: 1.5,
+          reason: 'Recount',
+          remainingNetWeight: 300,
+          units,
+        });
+      });
+      await server.receives(AdjustPantryItemQuantityDocument);
+
+      expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
+        { input: expect.objectContaining(units) },
+      ]);
+      expect(writes.current.stack).toMatchObject(shown);
+    },
+  );
+});
+
+interface Refusal {
+  refused: string;
+  server: () => EdgeServer;
+  over: Partial<PackageSizeCorrectionInput>;
+  why: () => string;
+}
+
+describe('a package size correction', () => {
+  it('keeps the same fraction of the package: 16 of 32 oz becomes 11 of 22', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server);
+
+    act(() => {
+      void correct(writes.current);
+    });
+    await server.receives(CorrectPantryItemPackageSizeDocument);
+
+    expect(writes.current.batch).toMatchObject({
+      netWeight: 22,
+      remainingNetWeight: 11,
+    });
+  });
+
+  // The batch records its size in oz; only the server converts grams.
+  it('shows a size stated in another unit only once the server has', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server);
+
+    act(() => {
+      void correct(writes.current, { amount: 624, unitId: 'unit-g' });
+    });
+    await server.receives(CorrectPantryItemPackageSizeDocument);
+
+    expect(writes.current.batch).toMatchObject({
+      netWeight: 32,
+      remainingNetWeight: 16,
+    });
+  });
+
+  it('defines what the stack is used by with a count it has not, leaving the batch alone', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server);
+
+    act(() => {
+      void correct(writes.current, {
+        amount: 10,
+        unitId: 'unit-can',
+        unitType: 'COUNT',
+      });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      {
+        input: {
+          id: 'jars',
+          version: 3,
+          measurementProfile: {
+            portionUnitId: 'unit-can',
+            portionsPerTrackingUnit: 10,
+          },
+        },
+        batchesFirst: 100,
+      },
+    ]);
+    expect(server.requestsFor(CorrectPantryItemPackageSizeDocument)).toEqual(
+      [],
+    );
+    expect(writes.current.stack?.portionUnitId).toBe('unit-can');
+    expect(writes.current.batch).toMatchObject({
+      netWeight: 32,
+      remainingNetWeight: 16,
+    });
+  });
+
+  it('corrects the batch’s count when the stack is used by that unit', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [held({ portionUnit: 'can' })]);
+
+    act(() => {
+      void correct(writes.current, {
+        amount: 10,
+        unitId: 'unit-can',
+        unitType: 'COUNT',
+      });
+    });
+    await server.receives(CorrectPantryItemPackageSizeDocument);
+
+    expect(server.requestsFor(CorrectPantryItemPackageSizeDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          batchId: 'b1',
+          correction: { portionsPerTrackingUnit: 10 },
+        }),
+      },
+    ]);
+  });
+
+  it.each<Refusal>([
+    {
+      refused: 'a size',
+      server: () =>
+        new EdgeServer().answers(CorrectPantryItemPackageSizeDocument, {
+          correctPantryItemPackageSize: {
+            __typename: 'ValidationError',
+            code: 'VALIDATION_FAILED',
+            message: 'raw server words',
+            issues: [{ path: 'correction.packageSize' }],
+          },
+        }),
+      over: {},
+      why: () => t('errors.field.packageSize'),
+    },
+    {
+      refused: 'a count the stack would be used by',
+      server: () =>
+        new EdgeServer().answers(UpdatePantryItemDocument, {
+          updatePantryItem: {
+            __typename: 'ValidationError',
+            code: 'VALIDATION_FAILED',
+            message: 'raw server words',
+            issues: [{ path: 'measurementProfile' }],
+          },
+        }),
+      over: { amount: 10, unitId: 'unit-can', unitType: 'COUNT' },
+      why: () => t('errors.correctWeightFailed'),
+    },
+  ])(
+    'puts the batch back on refusing $refused, and says why for its field',
+    async ({ server, over, why }) => {
+      const writes = onDevice(server());
+
+      let refused: string | null | undefined;
+      await act(async () => {
+        refused = await correct(writes.current, over);
+      });
+
+      expect(refused).toBe(why());
+      expect(writes.current.batch).toMatchObject({
+        netWeight: 32,
+        remainingNetWeight: 16,
+      });
+      expect(alertService.alert).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('an edit of a stack', () => {
+  /** The jars as they are kept and labelled, in a home with a chest freezer. */
+  const labelled = aPantry({
+    id: 'p1',
+    locations: [{ id: 'loc-2', name: 'Chest freezer' }],
+    items: [
+      jars({
+        name: 'Honey',
+        brand: 'Acme',
+        storageState: 'AMBIENT',
+        condition: 'GOOD',
+        storageLocation: 'Pantry shelf',
+        storageNotes: 'Top shelf',
+        tags: ['sweet'],
+        minQuantity: 1,
+        restockQuantity: 4,
+        netWeight: 32,
+        expiresOn: '2026-11-20',
+        expiryKind: 'PERISHABLE_ESTIMATE',
+      }),
+    ],
+  });
+
+  const edit = (writes: Writes, changes: PantryItemChanges) =>
+    writes.updatePantryItem('jars', changes);
+
+  /** Edits and waits for the outcome, as the form does. */
+  async function edited(writes: Writes, changes: PantryItemChanges) {
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await edit(writes, changes);
+    });
+    return stands;
+  }
+
+  it.each<{
+    what: string;
+    changes: PantryItemChanges;
+    shows: Partial<PantryItem>;
+  }>([
+    {
+      what: 'a new name',
+      changes: { name: 'Clover honey' },
+      shows: { name: 'Clover honey' },
+    },
+    {
+      what: 'how it is kept',
+      changes: { storageState: 'FROZEN' },
+      shows: { storageState: 'FROZEN' },
+    },
+    {
+      what: 'a condition',
+      changes: { condition: 'FAIR' },
+      shows: { condition: 'FAIR' },
+    },
+    {
+      what: 'an expiry',
+      changes: { expiresOn: '2026-12-24' },
+      shows: { expiresOn: '2026-12-24' },
+    },
+    {
+      what: 'a cleared expiry',
+      changes: { expiresOn: null },
+      shows: { expiresOn: null },
+    },
+    {
+      what: 'tags',
+      changes: { tags: ['sweet', 'raw'] },
+      shows: { tags: ['sweet', 'raw'] },
+    },
+    {
+      what: 'a low-stock threshold',
+      changes: { minQuantity: 2.5 },
+      shows: { minQuantity: 2.5 },
+    },
+    {
+      what: 'a restock amount',
+      changes: { restockQuantity: 6 },
+      shows: { restockQuantity: 6 },
+    },
+    {
+      what: 'notes',
+      changes: { storageNotes: 'Door' },
+      shows: { storageNotes: 'Door' },
+    },
+    {
+      what: 'a typed location',
+      changes: { location: { id: null, name: 'Garage' } },
+      shows: { storageLocationName: 'Garage' },
+    },
+    {
+      what: 'no location',
+      changes: { location: null },
+      shows: { storageLocationName: null },
+    },
+    {
+      what: 'a picked location, as its home holds it',
+      changes: { location: { id: 'loc-2', name: 'chest freezer' } },
+      shows: { storageLocationName: 'Chest freezer' },
+    },
+    {
+      what: 'a typed brand',
+      changes: { brand: { id: null, name: 'Sunrise' } },
+      shows: { brandName: 'Sunrise' },
+    },
+    {
+      what: 'a picked brand',
+      changes: { brand: { id: 'brand-1', name: 'Sunrise' } },
+      shows: { brandName: 'Sunrise' },
+    },
+    { what: 'no brand', changes: { brand: null }, shows: { brandName: null } },
+    {
+      what: 'a size stated in the stack’s own unit',
+      changes: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+      shows: { netWeight: 22 },
+    },
+    // 1 against the stack's ounces would read "1 oz" until the server
+    // restates every batch in pounds.
+    {
+      what: 'nothing new for a size stated in another unit',
+      changes: { netWeight: 1, netWeightUnitId: 'unit-lb' },
+      shows: { netWeight: 32 },
+    },
+  ])('shows $what before the server answers', async ({ changes, shows }) => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, changes);
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(writes.current.stack).toMatchObject(shows);
+  });
+
+  it('sends a picked location by its id and a typed brand by its name', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, {
+        location: { id: 'loc-2', name: 'Chest freezer' },
+        brand: { id: null, name: 'Sunrise' },
+      });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          storage: { location: { id: 'loc-2' } },
+          brand: { name: 'Sunrise' },
+        }),
+      }),
+    ]);
+  });
+
+  it('sends nothing for a change that changes nothing, which stands', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    expect(await edited(writes.current, {})).toBe(true);
+    expect(server.received).toEqual([]);
+  });
+
+  it('stands once it is queued', async () => {
+    const server = new EdgeServer().answers(UpdatePantryItemDocument, {
+      updatePantryItem: null,
+    });
+    const writes = onDevice(server, [labelled]);
+
+    expect(await edited(writes.current, { name: 'Clover honey' })).toBe(true);
+  });
+
+  // Stop tracking the date: the date and its kind go at once, as the edit
+  // form's cleared date takes them, whatever the server says later.
+  it('clears a date and its kind before the server answers', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, { expiresOn: null });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      {
+        input: {
+          id: 'jars',
+          version: 3,
+          expiresOn: null,
+        },
+        batchesFirst: 100,
+      },
+    ]);
+    expect(writes.current.stack).toMatchObject({
+      expiresOn: null,
+      expiryKind: null,
+    });
+  });
+
+  const refusing = (
+    path: string | null,
+    code: 'VALIDATION_FAILED' | 'VERSION_CONFLICT' = 'VALIDATION_FAILED',
+  ) =>
+    new EdgeServer().answers(UpdatePantryItemDocument, {
+      updatePantryItem: {
+        __typename: 'ValidationError',
+        code,
+        message: 'The server’s own words',
+        issues: path ? [{ path }] : [],
+      },
+    });
+
+  // The server's `message` is English only, so the field it names picks the
+  // app's own sentence.
+  it.each([
+    {
+      naming: 'the name',
+      path: 'itemName',
+      says: () => t('errors.field.itemName'),
+    },
+    { naming: 'the unit', path: 'unit', says: () => t('errors.field.unit') },
+    {
+      naming: 'a field it has no words for',
+      path: 'shelfLife',
+      says: () => t('errors.updateItemFailed'),
+    },
+  ])(
+    'puts the stack back on a refusal naming $naming, and says why in the app’s words',
+    async ({ path, says }) => {
+      const writes = onDevice(refusing(path), [labelled]);
+
+      expect(await edited(writes.current, { name: 'Clover honey' })).toBe(
+        false,
+      );
+
+      expect(writes.current.stack?.name).toBe('Honey');
+      expect(alertService.alert).toHaveBeenCalledWith(
+        t('labels.error'),
+        says(),
+      );
+    },
+  );
+
+  it('offers to read a stack changed elsewhere in again', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    const writes = onDevice(refusing(null, 'VERSION_CONFLICT'), [labelled]);
+
+    await edited(writes.current, { name: 'Clover honey' });
+
+    const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
+    buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    catchUp.mockRestore();
+  });
+});
+
+describe('a move onto another item', () => {
+  const toRawHoney = (writes: Writes) =>
+    writes.moveToItem(
+      'jars',
+      { id: 'produce-honey', name: 'Raw honey' },
+      () => undefined,
+    );
+
+  it('shows offline at once, and is sent once the server is reachable', async () => {
+    const server = new EdgeServer().answers(ChangePantryItemItemDocument, {
+      changePantryItemItem: {
+        __typename: 'ChangePantryItemItemPayload',
+        receiptCorrectionRecorded: false,
+      },
+    });
+    const writes = onDevice(
+      server,
+      [anAccount({ id: 'user-1' }), held()],
+      true,
+    );
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
+    let outcome: Awaited<ReturnType<typeof toRawHoney>> | undefined;
+    act(() => {
+      void toRawHoney(writes.current).then(moved => {
+        outcome = moved;
+      });
+    });
+    await act(async () => undefined);
+
+    expect(writes.current.stack).toMatchObject({
+      itemId: 'produce-honey',
+      name: 'Raw honey',
+    });
+    expect(outcome).toEqual({
+      status: 'moved',
+      receiptCorrectionRecorded: false,
+    });
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([]);
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
+    });
+    await queueDrained();
+
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([
+      {
+        input: {
+          id: 'jars',
+          itemId: 'produce-honey',
+          version: 3,
+        },
+      },
+    ]);
+  });
+
+  it('names a stack of the new item in the same unit the pantry holds, sending nothing', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [
+      aPantry({
+        id: 'p1',
+        items: [
+          jars(),
+          aPantryItem({
+            id: 'honey-jars',
+            item: { id: 'produce-honey' },
+            unit: { symbol: 'jar' },
+          }),
+        ],
+      }),
+    ]);
+
+    let outcome: Awaited<ReturnType<typeof toRawHoney>> | undefined;
+    await act(async () => {
+      outcome = await toRawHoney(writes.current);
+    });
+
+    expect(outcome).toEqual({
+      status: 'duplicate',
+      existingPantryItemId: 'honey-jars',
+    });
+    expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([]);
+  });
+});

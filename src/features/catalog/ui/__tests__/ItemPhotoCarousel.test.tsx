@@ -2,32 +2,27 @@
 
 import React from 'react';
 import { act, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { ItemPhoto } from '#domain/image';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
 import { CachedImage } from '#components/atoms/CachedImage';
-import type { ItemPhotoCarousel_ItemPhotoFragment } from '#features/catalog/ui/ItemPhotoCarousel.generated';
-import { ImageKind, ItemImageStatus } from '#graphql/generated/schemaTypes';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));
 
-const photo = (
-  overrides: Partial<ItemPhotoCarousel_ItemPhotoFragment> = {},
-): ItemPhotoCarousel_ItemPhotoFragment => ({
-  __typename: 'ItemPhoto',
+const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id: 'photo-1',
   url: 'https://cdn.example.com/front.jpg',
   perspective: 'front',
   isPrimary: true,
-  status: ItemImageStatus.Approved,
+  status: 'APPROVED',
   credit: null,
   variants: [
     {
-      __typename: 'ItemImage',
       id: 'image-1',
       url: 'https://cdn.example.com/front-512.jpg',
-      kind: ImageKind.Size_512,
+      kind: 'SIZE_512',
     },
   ],
   ...overrides,
@@ -43,7 +38,7 @@ const heroUris = (): string[] =>
 
 describe('ItemPhotoCarousel', () => {
   it('renders the original of the first photo', () => {
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[photo()]}
         imageHeight={280}
@@ -58,7 +53,7 @@ describe('ItemPhotoCarousel', () => {
   // no viewer: the viewer's pages are the item's photos alone.
   it("leads with the household's photo, which opens no viewer", () => {
     const onPhotoPress = jest.fn();
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[photo()]}
         leadImageUrl="https://signed.example.com/own.jpg"
@@ -85,7 +80,7 @@ describe('ItemPhotoCarousel', () => {
       variants: [],
     });
 
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[front, back]}
         imageHeight={280}
@@ -99,7 +94,7 @@ describe('ItemPhotoCarousel', () => {
   // Renditions are generated asynchronously, so a just-uploaded photo has none.
 
   it('renders the fallback url when the item has no photos', () => {
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[]}
         fallbackImageUrl="https://cdn.example.com/legacy.jpg"
@@ -112,12 +107,11 @@ describe('ItemPhotoCarousel', () => {
   });
 
   it('credits a licensed photo on its page', () => {
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[
           photo({
             credit: {
-              __typename: 'ImageCredit',
               text: 'Open Food Facts',
               license: 'CC BY-SA 3.0',
               licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
@@ -135,7 +129,7 @@ describe('ItemPhotoCarousel', () => {
   });
 
   it('shows no credit on a photo that needs none', () => {
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[photo()]}
         imageHeight={280}
@@ -148,9 +142,9 @@ describe('ItemPhotoCarousel', () => {
 
   // The header's flag carries a pending photo's state, not the photo.
   it('puts no label on a photo awaiting review', () => {
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
-        photos={[photo({ status: ItemImageStatus.Pending })]}
+        photos={[photo({ status: 'PENDING' })]}
         imageHeight={280}
         resizeMode="cover"
       />,
@@ -162,7 +156,7 @@ describe('ItemPhotoCarousel', () => {
   // The header's photo action follows the photo on screen.
   it('reports the page a swipe settles on, once', () => {
     const onPageChange = jest.fn();
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[
           photo(),
@@ -196,7 +190,7 @@ describe('ItemPhotoCarousel', () => {
       }),
     );
 
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel photos={many} imageHeight={280} resizeMode="cover" />,
     );
 
@@ -211,7 +205,7 @@ describe('ItemPhotoCarousel', () => {
   // hero rather than reserve 280pt for a placeholder icon.
   it('reports an unrenderable gallery when its only photo fails', () => {
     const onUnrenderable = jest.fn();
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[photo()]}
         imageHeight={280}
@@ -229,7 +223,7 @@ describe('ItemPhotoCarousel', () => {
   // One bad photo among several is not a dead gallery — the rest still render.
   it('does not report unrenderable when other photos remain', () => {
     const onUnrenderable = jest.fn();
-    renderWithApollo(
+    renderOnDevice(
       <ItemPhotoCarousel
         photos={[photo({ id: 'a' }), photo({ id: 'b', variants: [] })]}
         imageHeight={280}

@@ -1,0 +1,213 @@
+/**
+ * The stock check on the device: the held stacks it asks about, each with
+ * what the person sees of it, and the write that records what was found
+ * against the version each was answered at.
+ */
+import { openSeen, see } from '#apollo/pendingWrites/seen';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import { refusalOfMember } from '#apollo/utils/refusal';
+import { settleMutation } from '#apollo/utils/settleMutation';
+import {
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import type {
+  StackAnswer,
+  StackToCheck,
+  StockCheckChoice,
+} from '#features/pantry/domain/stockCheck';
+import type { RefusalKind } from '#domain/refusal';
+import { useToday } from '#hooks/app/useToday';
+import { useTranslation } from '#i18n';
+import { useRows } from '#replica/useRow';
+import {
+  type UnitIndex,
+  unitOfRow,
+  useUnitIndex,
+} from '#entities/unit/unitData';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
+import {
+  recordPantryStockCheckWrite,
+  type StockCheckInputs,
+} from './localWrites';
+
+/** A stack to ask about; null until the device holds the unit it is in. */
+const toStackToCheck = (
+  stack: PantryItemRow,
+  units: UnitIndex,
+): StackToCheck | null => {
+  const unit = unitOfRow(units, stack.unit);
+  return unit ? checkOf(stack, unit.symbol, units) : null;
+};
+
+const checkOf = (
+  stack: PantryItemRow,
+  unitSymbol: string,
+  units: UnitIndex,
+): StackToCheck => ({
+  id: stack.id,
+  pantryId: stack.pantryId,
+  name: stack.itemName,
+  amountLeft: stack.amountLeft,
+  unitSymbol,
+  contents:
+    stack.packageSize && stack.netWeightUnit
+      ? {
+          unitId: stack.netWeightUnit.id,
+          unitSymbol: units.get(stack.netWeightUnit.id)?.symbol ?? '',
+        }
+      : null,
+  expiresOn: stack.expiresOn,
+  stillGoodStepDays: stack.stillGoodStepDays,
+  stillGoodKind: stack.stillGoodKind,
+  seen: see(stack),
+});
+
+/**
+ * The named stacks still to check, live, in that order: null where the device
+ * holds none whole, or holds it empty, as the server checks only stock it
+ * holds. A refused check puts its stacks' rows back, so they are listed again.
+ */
+export function useStacksLeftToCheck(
+  ids: readonly string[],
+): (StackToCheck | null)[] {
+  const units = useUnitIndex();
+  return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
+    stack && stack.quantity > 0 ? toStackToCheck(stack, units) : null,
+  );
+}
+
+/** The stacks of `ids`, live, in that order; null where the device holds none whole. */
+export function useStacksToCheck(
+  ids: readonly string[],
+): (StackToCheck | null)[] {
+  const units = useUnitIndex();
+  return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
+    stack ? toStackToCheck(stack, units) : null,
+  );
+}
+
+/**
+ * What the server records for an answer: an absolute count, never a delta, and
+ * the packages as stated, what is left in an open one going with them. Still
+ * have confirms and moves nothing.
+ */
+const heldAfter = (choice: StockCheckChoice): number | null => {
+  switch (choice.answer) {
+    case 'SOME_LEFT':
+      return choice.quantity;
+    case 'USED_UP':
+    case 'THREW_OUT':
+      return 0;
+    case 'STILL_HAVE':
+    case 'STILL_GOOD':
+    default:
+      return null;
+  }
+};
+
+/** What became of one pantry's check: `sent` is false when nothing of it went. */
+export interface RecordedCheck {
+  readonly sent: boolean;
+  /** The rows the server refused, with why, its code and the input it names. */
+  readonly refused: readonly {
+    readonly pantryItemId: string;
+    readonly kind: RefusalKind;
+    readonly code: string | null;
+    readonly field: string | null;
+  }[];
+}
+
+/**
+ * Records one pantry's answers, each against the version its stack was
+ * answered at. A check belongs to one pantry.
+ */
+export function useRecordStockCheck() {
+  const { t } = useTranslation();
+  const today = useToday();
+  const settle: WriteSettle = { fallback: t('pantryScreen.stockCheckFailed') };
+  const record = useLocalWrite(recordPantryStockCheckWrite, settle);
+
+  return async (
+    pantryId: string,
+    answers: readonly StackAnswer[],
+  ): Promise<RecordedCheck> => {
+    const locked = answers.flatMap(answer => {
+      const lock = openSeen(answer.seen, answer.id);
+      return lock ? [{ ...answer, version: lock.version }] : [];
+    });
+    if (locked.length < answers.length) {
+      await settleMutation(
+        () => Promise.reject(new UnreadVersionError('PantryItem')),
+        { ...settle, document: recordPantryStockCheckWrite.document },
+      );
+      return { sent: false, refused: [] };
+    }
+    const checkedAt = new Date().toISOString();
+    const inputs: StockCheckInputs = {
+      pantryId,
+      now: checkedAt,
+      rows: locked.map(({ id, name, stillGood, choice }) => ({
+        pantryItemId: id,
+        itemName: name,
+        held: heldAfter(choice),
+        ...(choice.answer === 'SOME_LEFT' &&
+          choice.contents && { remainingNetWeight: choice.contents.amount }),
+        ...(choice.answer === 'STILL_GOOD' &&
+          stillGood && { stillGood: { ...stillGood, today } }),
+      })),
+    };
+    const settled = await record.send(
+      {
+        today,
+        input: {
+          pantryId,
+          // Kept on replay: the count is what was seen then, not when it lands.
+          checkedAt,
+          // The household's day, which a Still good moves a passed date on from.
+          today,
+          entries: locked.map(({ id, version, choice }) => ({
+            pantryItemId: id,
+            answer: choice.answer,
+            expectedVersion: version,
+            ...(choice.answer === 'SOME_LEFT'
+              ? {
+                  quantity: choice.quantity,
+                  ...(choice.contents
+                    ? {
+                        remainingNetWeight: choice.contents.amount,
+                        remainingNetWeightUnitId: choice.contents.unitId,
+                      }
+                    : {}),
+                }
+              : {}),
+            ...(choice.answer === 'THREW_OUT'
+              ? { wasteReason: choice.reason }
+              : {}),
+          })),
+        },
+      },
+      inputs,
+    );
+    const refused = (appliedPayload(settled.data)?.results ?? []).flatMap(
+      result => {
+        if (result.success) return [];
+        const code = result.failure?.code ?? null;
+        const field = result.failure?.issues[0]?.path ?? null;
+        return [
+          {
+            pantryItemId: result.pantryItemId,
+            kind: refusalOfMember(code, field).kind,
+            code,
+            field,
+          },
+        ];
+      },
+    );
+    return { sent: settled.status !== 'failed', refused };
+  };
+}

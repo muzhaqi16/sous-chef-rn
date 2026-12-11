@@ -8,11 +8,11 @@ import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { SubScreen } from '#components/templates/SubScreen';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
+import type { Diet } from '#domain/diet';
 import type {
-  Diet,
-  RestrictionKindInput,
-} from '#graphql/generated/schemaTypes';
-import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
+  RestrictionKind,
+  RestrictionSeverity,
+} from '#entities/account/domain/dietaryRestriction';
 import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { dietGroup } from '#domain/dietary';
@@ -67,7 +67,7 @@ export const DietaryProfileScreen: React.FC = () => {
 
   // Batch add restrictions handler
   const handleAddRestrictions = async (
-    restrictions: RestrictionKindInput[],
+    restrictions: RestrictionKind[],
     severity: RestrictionSeverity,
   ) => {
     let allSucceeded = false;
@@ -93,9 +93,7 @@ export const DietaryProfileScreen: React.FC = () => {
   // failed, so a group never holds two and a failed add keeps its old diet.
   const handleChangeDiets = async (added: Diet[], removedIds: string[]) => {
     const outcomes = await Promise.all(
-      added.map(diet =>
-        addDietaryRestriction({ diet }, RestrictionSeverity.Preference),
-      ),
+      added.map(diet => addDietaryRestriction({ diet }, 'PREFERENCE')),
     );
     const failedGroups = new Set(
       added.flatMap((diet, index) =>

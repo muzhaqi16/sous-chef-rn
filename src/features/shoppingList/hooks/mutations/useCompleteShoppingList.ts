@@ -7,9 +7,10 @@
 import { useTranslation } from '#i18n';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import type { Money } from '#domain/money';
 import {
   completeShoppingListWrite,
-  markShoppingListActiveWrite,
+  markShoppingListAsActiveWrite,
 } from '#features/shoppingList/offline/localWrites';
 
 export function useCompleteShoppingList() {
@@ -17,13 +18,14 @@ export function useCompleteShoppingList() {
   const complete = useLocalWrite(completeShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToComplete'),
   });
-  const reactivate = useLocalWrite(markShoppingListActiveWrite, {
+  const reactivate = useLocalWrite(markShoppingListAsActiveWrite, {
     fallback: t('shoppingListScreens.failedToReactivate'),
   });
 
+  /** `totalCost` is in the list's currency. */
   const completeList = async (
     id: string,
-    totalCost?: number,
+    totalCost?: Money,
   ): Promise<boolean> => {
     const now = new Date().toISOString();
     const settled = await complete.send(
@@ -31,14 +33,18 @@ export function useCompleteShoppingList() {
         input: {
           id,
           completedShopDate: now,
-          ...(totalCost !== undefined && { totalCost }),
+          ...(totalCost !== undefined && {
+            totalCost: {
+              amount: totalCost.amount,
+              currencyCode: totalCost.currencyCode,
+            },
+          }),
         },
       },
       {
         entity: { __typename: 'ShoppingList', id },
         fields: {
           status: ListStatus.Completed,
-          isCompleted: true,
           completedShopDate: now,
         },
       },
@@ -53,7 +59,6 @@ export function useCompleteShoppingList() {
         entity: { __typename: 'ShoppingList', id },
         fields: {
           status: ListStatus.Active,
-          isCompleted: false,
           completedShopDate: null,
         },
       },

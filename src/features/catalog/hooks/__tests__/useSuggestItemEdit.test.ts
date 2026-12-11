@@ -1,56 +1,55 @@
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   CreateItemSuggestionDocument,
   UpdateItemDocument,
 } from '#features/catalog/hooks/useSuggestItemEdit.generated';
-import { useSuggestItemEdit } from '#features/catalog/hooks/useSuggestItemEdit';
 import {
-  ErrorCode,
-  ItemSuggestionStatus,
-  ItemType,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
+  ConfirmItemImageUploadDocument,
+  CreateImageUploadUrlDocument,
+} from '#operations/image/imageUpload.generated';
+import {
+  useSuggestItemEdit,
+  type ItemEditResult,
+} from '#features/catalog/hooks/useSuggestItemEdit';
+import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
+import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { EditableItemSnapshot } from '#domain/items/suggestItemChanges';
-import type { AddItemSubmitPayload } from '#features/catalog/types';
+import type {
+  AddItemSubmitPayload,
+  SelectedImage,
+} from '#features/catalog/types';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 
-const mockUploadItemImages = jest
-  .fn()
-  .mockResolvedValue([{ imageUrl: 'https://cdn.example.com/a.jpg' }]);
-// `uploading` is part of the hook's contract, not incidental: the photos-only
-// path runs no mutation, so it is the only thing that can gate the submit
-// button while bytes are in flight.
-let mockUploading = false;
-jest.mock('#hooks/data/useImageUpload', () => ({
-  useImageUpload: () => ({
-    uploadItemImages: mockUploadItemImages,
-    get uploading() {
-      return mockUploading;
-    },
-  }),
-}));
-
 const NOTE = 'The net weight on the label is 500g, not 5g.';
+
+const PHOTO: SelectedImage = {
+  uri: 'file:///front.jpg',
+  type: 'image/jpeg',
+  fileName: 'front.jpg',
+  fileSize: 120_000,
+  perspective: 'front',
+};
 
 const snapshot = (
   overrides: Partial<EditableItemSnapshot> = {},
 ): EditableItemSnapshot => ({
   id: 'item-1',
-  version: 1,
+  // No read saw it, so no direct edit is sent from it.
+  seen: { kind: 'Seen' },
   // The default target: a public catalog item this user may propose edits to
   // but not write through — the suggestion path.
   canEdit: false,
   canSuggest: true,
   name: 'Whole Milk',
-  type: ItemType.Food,
-  storageState: StorageState.Ambient,
+  type: 'FOOD',
+  storageState: 'AMBIENT',
   tags: [],
   ...overrides,
 });
@@ -59,42 +58,114 @@ const form = (
   overrides: Partial<AddItemSubmitPayload> = {},
 ): AddItemSubmitPayload => ({
   name: 'Skim Milk',
-  type: ItemType.Food,
-  storageState: StorageState.Ambient,
+  type: 'FOOD',
+  storageState: 'AMBIENT',
   tags: [],
   editReason: NOTE,
   selectedImages: [],
   ...overrides,
 });
 
-const suggestionPayload = (
-  note: string,
-): MockDataFor<typeof CreateItemSuggestionDocument> => ({
-  createItemSuggestion: {
-    __typename: 'CreateItemSuggestionPayload',
-    suggestion: {
-      id: 'sug-1',
-      status: ItemSuggestionStatus.Pending,
-      note,
+/** A server that takes suggestions, echoing `note` as the one it kept. */
+const suggesting = (note = NOTE) =>
+  new EdgeServer().answers(CreateItemSuggestionDocument, {
+    createItemSuggestion: {
+      __typename: 'CreateItemSuggestionPayload',
+      suggestion: { id: 'sug-1', status: 'PENDING', note },
     },
-  },
-});
+  });
 
-const renderHook = (operationMocks: MockedResponse[]) =>
-  renderHookWithApollo(() => useSuggestItemEdit(), { operationMocks });
+/** `server`, also storing an item photo: presigned, posted and confirmed. */
+const storingPhotos = (server: EdgeServer) =>
+  server
+    .answers(CreateImageUploadUrlDocument, {
+      createImageUploadUrl: {
+        __typename: 'CreateImageUploadUrlPayload',
+        url: 'https://store.example/upload',
+        key: 'items/item-1/front.jpg',
+        fields: [],
+      },
+    })
+    .answers(ConfirmItemImageUploadDocument, {
+      confirmItemImageUpload: {
+        __typename: 'ConfirmItemImageUploadPayload',
+        url: 'https://cdn.test/item-1.jpg',
+        item: { __typename: 'Item', id: 'item-1' },
+        pantryItems: [],
+        shoppingListItems: [],
+      },
+    });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** A server that takes suggestions, and writes the item as one with `rights`. */
+const writing = (
+  rights: Pick<EditableItemSnapshot, 'canEdit' | 'canSuggest'>,
+) =>
+  suggesting().answers(UpdateItemDocument, {
+    updateItem: {
+      __typename: 'UpdateItemPayload',
+      item: { id: 'item-1', name: 'Skim Milk', ...rights },
+    },
+  });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The person's own private item as its edit form reads it from `server`, at version 1. */
+async function ownItemRead(server: EdgeServer): Promise<EditableItemSnapshot> {
+  server.answers(GetItemForEditDocument, {
+    item: {
+      id: 'item-1',
+      version: 1,
+      name: 'Whole Milk',
+      description: null,
+      type: 'FOOD' as const,
+      storageState: 'AMBIENT' as const,
+      tags: [],
+      primaryUpc: null,
+      shelfLifeDays: null,
+      shelfLifeOpenedDays: null,
+      netWeight: null,
+      netWeightKind: null,
+      baseDimension: null,
+      imageUrl: null,
+      canEdit: true,
+      canSuggest: false,
+      displayUnit: null,
+      brands: [],
+    },
+  });
+  const { result } = renderHookOnDevice(() => useItemForEdit('item-1'), {
+    link: server.link,
+  });
+  await server.answered(GetItemForEditDocument);
+  await act(async () => undefined);
+  const read = result.current.snapshot;
+  if (!read) throw new Error('the item was not read');
+  return read;
+}
+
+const editorOver = (server: EdgeServer) =>
+  renderHookOnDevice(() => useSuggestItemEdit(), { link: server.link }).result;
+
+/** Submits `formData` against `original` over `server`; how it settled. */
+async function submit(
+  server: EdgeServer,
+  original: EditableItemSnapshot = snapshot(),
+  formData: AddItemSubmitPayload = form(),
+) {
+  const result = editorOver(server);
+  let outcome: ItemEditResult | undefined;
+  await act(async () => {
+    outcome = await result.current.submitEdit(original, formData);
+  });
+  return outcome;
+}
+
+let storage: ObjectStorage;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUploading = false;
+  storage = new ObjectStorage();
 });
+
+afterEach(() => storage.restore());
 
 describe('useSuggestItemEdit', () => {
   // The submit button's only concurrency guard is this flag. The photos-only
@@ -102,57 +173,52 @@ describe('useSuggestItemEdit', () => {
   // live for the whole upload and a second tap re-uploads the same files as
   // fresh image rows.
   it('reports loading while images are uploading', async () => {
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
+    const server = storingPhotos(suggesting()).holds(
+      CreateImageUploadUrlDocument,
+    );
+    const result = editorOver(server);
 
-    mockUploading = true;
-    const { result } = renderHook([mock]);
+    act(() => {
+      void result.current.submitEdit(
+        snapshot({ name: 'Skim Milk' }),
+        form({ selectedImages: [PHOTO] }),
+      );
+    });
+    await server.requested(CreateImageUploadUrlDocument);
 
     expect(result.current.loading).toBe(true);
+    await act(() => server.release(CreateImageUploadUrlDocument));
+    await server.answered(ConfirmItemImageUploadDocument);
+    await act(async () => undefined);
+    expect(result.current.loading).toBe(false);
   });
 
   it('sends a minimal structured diff for a public item', async () => {
-    const { mock, fired } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
-    const { result } = renderHook([mock]);
+    const server = suggesting();
 
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
-    );
+    const outcome = await submit(server);
 
     expect(outcome).toEqual({ status: 'suggested' });
-    await drainTimers();
-    expect(fired).toContainEqual({
-      input: { itemId: 'item-1', note: NOTE, changes: { name: 'Skim Milk' } },
-    });
+    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
+      {
+        input: { itemId: 'item-1', note: NOTE, changes: { name: 'Skim Milk' } },
+      },
+    ]);
   });
 
   // A scan returns the product holding the barcode, so a pack correction is an
   // edit to that item like any other, in one suggestion.
   it('sends a scanned pack size and the rest of the edit as one suggestion', async () => {
-    const { mock, fired } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
-    const { result } = renderHook([mock]);
+    const server = suggesting();
 
-    const outcome = await drained(() =>
-      result.current.submitEdit(
-        snapshot({
-          netWeight: 5,
-          displayUnitId: 'unit-g',
-          displayUnitName: 'g',
-        }),
-        form({
-          netWeights: [{ value: 500, unitName: 'g', unitId: 'unit-g' }],
-        }),
-      ),
+    const outcome = await submit(
+      server,
+      snapshot({ netWeight: 5, displayUnitId: 'unit-g', displayUnitName: 'g' }),
+      form({ netWeights: [{ value: 500, unitName: 'g', unitId: 'unit-g' }] }),
     );
 
     expect(outcome).toEqual({ status: 'suggested' });
-    await drainTimers();
-    expect(fired).toEqual([
+    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
       {
         input: {
           itemId: 'item-1',
@@ -166,53 +232,80 @@ describe('useSuggestItemEdit', () => {
     ]);
   });
 
+  it('sends each change under the group the API names it in', async () => {
+    const server = suggesting();
+
+    await submit(
+      server,
+      snapshot({ brandId: 'brand-1', brandName: 'Acme', tags: ['dairy'] }),
+      form({
+        storageState: 'FROZEN',
+        tags: ['organic'],
+        primaryUpc: '012345678905',
+        shelfLifeOpenedDays: 5,
+        baseDimension: 'MASS',
+        netWeights: [{ value: 750, unitName: 'ounce', unitId: 'unit-oz' }],
+        brandId: 'brand-2',
+        brandName: 'Globex',
+      }),
+    );
+
+    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([
+      {
+        input: {
+          itemId: 'item-1',
+          note: NOTE,
+          changes: {
+            name: 'Skim Milk',
+            classification: { storageState: 'FROZEN', tags: ['organic'] },
+            productDetails: {
+              primaryUpc: '012345678905',
+              shelfLifeOpenedDays: 5,
+            },
+            packageInfo: {
+              netWeight: 750,
+              netWeightKind: 'PACKAGE',
+              displayUnit: { id: 'unit-oz' },
+              baseDimension: 'MASS',
+            },
+            brand: { id: 'brand-2' },
+            brandOps: { removeBrandIds: ['brand-1'] },
+          },
+        },
+      },
+    ]);
+  });
+
   // The server collapses a byte-identical pending suggestion onto the existing
   // one and drops the new note — the echoed note is the only way to tell.
   it('detects the idempotent duplicate collapse via the echoed note', async () => {
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload('An older note the server kept'),
-    });
-    const { result } = renderHook([mock]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
-    );
+    const outcome = await submit(suggesting('An older note the server kept'));
 
     expect(outcome).toEqual({ status: 'duplicate' });
   });
 
   it('blocks a no-op before it reaches the network', async () => {
-    const { mock, fired } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
-    const { result } = renderHook([mock]);
+    const server = suggesting();
 
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot({ name: 'Skim Milk' }), form()),
-    );
+    const outcome = await submit(server, snapshot({ name: 'Skim Milk' }));
 
     expect(outcome).toEqual({ status: 'noChanges' });
-    expect(fired).toHaveLength(0);
+    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
   });
 
   it('uploads photos without a mutation when only images changed', async () => {
-    const { mock, fired } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
-    const { result } = renderHook([mock]);
+    const server = storingPhotos(suggesting());
 
-    const outcome = await drained(() =>
-      result.current.submitEdit(
-        snapshot({ name: 'Skim Milk' }),
-        form({
-          selectedImages: [{ uri: 'file://a.jpg', perspective: 'front' }],
-        }),
-      ),
+    const outcome = await submit(
+      server,
+      snapshot({ name: 'Skim Milk' }),
+      form({ selectedImages: [PHOTO] }),
     );
 
     expect(outcome).toEqual({ status: 'imagesOnly' });
-    expect(fired).toHaveLength(0);
-    expect(mockUploadItemImages).toHaveBeenCalled();
+    expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
+    expect(storage.posted).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(ConfirmItemImageUploadDocument)).toHaveLength(1);
     // A suggester's photo lands PENDING: saying it is on the item is untrue.
     expect(toastService.success).toHaveBeenCalledWith(
       expect.stringContaining('only you can see it'),
@@ -220,15 +313,10 @@ describe('useSuggestItemEdit', () => {
   });
 
   it("says the owner's photo is on their own item", async () => {
-    const { result } = renderHook([]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(
-        snapshot({ name: 'Skim Milk', canEdit: true, canSuggest: false }),
-        form({
-          selectedImages: [{ uri: 'file://a.jpg', perspective: 'front' }],
-        }),
-      ),
+    const outcome = await submit(
+      storingPhotos(new EdgeServer()),
+      snapshot({ name: 'Skim Milk', canEdit: true, canSuggest: false }),
+      form({ selectedImages: [PHOTO] }),
     );
 
     expect(outcome).toEqual({ status: 'imagesOnly' });
@@ -240,38 +328,29 @@ describe('useSuggestItemEdit', () => {
   // Photos are the whole submission here, so an aborted batch must not close
   // the form behind a "submitted for review" alert the user will believe.
   it('fails the photos-only path when no photo reached the server', async () => {
-    mockUploadItemImages.mockResolvedValueOnce([]);
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      data: suggestionPayload(NOTE),
-    });
-    const { result } = renderHook([mock]);
+    const server = storingPhotos(suggesting());
+    storage.answersNext(500);
 
-    const outcome = await drained(() =>
-      result.current.submitEdit(
-        snapshot({ name: 'Skim Milk' }),
-        form({
-          selectedImages: [{ uri: 'file://a.jpg', perspective: 'front' }],
-        }),
-      ),
+    const outcome = await submit(
+      server,
+      snapshot({ name: 'Skim Milk' }),
+      form({ selectedImages: [PHOTO] }),
     );
 
     expect(outcome).toEqual({ status: 'failed' });
+    expect(server.requestsFor(ConfirmItemImageUploadDocument)).toEqual([]);
+    expect(toastService.success).not.toHaveBeenCalled();
   });
 
   it('reports the 5-pending cap distinctly from other failures', async () => {
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      data: {
+    const outcome = await submit(
+      new EdgeServer().answers(CreateItemSuggestionDocument, {
         createItemSuggestion: {
           __typename: 'ConflictError',
           code: ErrorCode.Conflict,
           message: 'Too many pending',
         },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
+      }),
     );
 
     expect(outcome).toEqual({ status: 'failed' });
@@ -284,31 +363,22 @@ describe('useSuggestItemEdit', () => {
 
   // A non-PUBLIC target answers ValidationError, never ForbiddenError.
   it("routes a refusal to localized copy, never the server's text", async () => {
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      data: {
+    const outcome = await submit(
+      new EdgeServer().answers(CreateItemSuggestionDocument, {
         createItemSuggestion: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Item is not public',
-          field: 'itemId',
+          issues: [{ path: 'itemId' }],
         },
-      },
-    });
-    const { result } = renderHook([mock]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
+      }),
     );
 
     expect(outcome).toEqual({ status: 'failed' });
     expect(alertService.alert).toHaveBeenCalledWith(
       "Couldn't send that",
-      // Not 'Item is not public' — the server's text is English by
-      // construction (no `Accept-Language`, no locale on the token), so
-      // displaying it puts English in front of every es/it/sq reader. With no
-      // `errors.field.itemId` to resolve, this falls back to the caller's own
-      // copy: vaguer, but in the reader's language, and the precise sentence is
-      // still in the log.
+      // The server's text is English by construction; with no
+      // `errors.field.itemId` to resolve, the caller's own copy stands.
       'Something went wrong sending your suggestion. Please try again.',
     );
     expect(alertService.alert).not.toHaveBeenCalledWith(
@@ -321,32 +391,10 @@ describe('useSuggestItemEdit', () => {
   // it has to alert from the default branch — returning `failed` silently would
   // leave the sheet open with no explanation at all.
   it('still tells the user when the suggestion fails outright', async () => {
-    const { mock } = recordMock(CreateItemSuggestionDocument, {
-      error: new Error('network down'),
-    });
-    const { result } = renderHook([mock]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
-    );
-
-    expect(outcome).toEqual({ status: 'failed' });
-    expect(alertService.alert).toHaveBeenCalledWith(
-      "Couldn't send that",
-      'Something went wrong sending your suggestion. Please try again.',
-    );
-  });
-
-  it('still tells the user when a direct write fails outright', async () => {
-    const { mock } = recordMock(UpdateItemDocument, {
-      error: new Error('network down'),
-    });
-    const { result } = renderHook([mock]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(
-        snapshot({ canEdit: true, canSuggest: false }),
-        form(),
+    const outcome = await submit(
+      new EdgeServer().fails(
+        CreateItemSuggestionDocument,
+        new Error('network down'),
       ),
     );
 
@@ -357,24 +405,28 @@ describe('useSuggestItemEdit', () => {
     );
   });
 
+  it('still tells the user when a direct write fails outright', async () => {
+    const server = new EdgeServer().fails(
+      UpdateItemDocument,
+      new Error('network down'),
+    );
+
+    const outcome = await submit(server, await ownItemRead(server));
+
+    expect(outcome).toEqual({ status: 'failed' });
+    expect(alertService.alert).toHaveBeenCalledWith(
+      "Couldn't send that",
+      'Something went wrong sending your suggestion. Please try again.',
+    );
+  });
+
   // The 10/hour limit is a top-level GraphQL error, not a union member.
   it('recognises the rate limit even though it is not a union member', async () => {
-    const { result } = renderHook([
-      {
-        request: { query: CreateItemSuggestionDocument, variables: () => true },
-        error: Object.assign(new Error('rate limited'), {
-          errors: [
-            {
-              message: 'Too many requests',
-              extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-            },
-          ],
-        }),
-      },
-    ]);
-
-    const outcome = await drained(() =>
-      result.current.submitEdit(snapshot(), form()),
+    const outcome = await submit(
+      new EdgeServer().fails(CreateItemSuggestionDocument, {
+        message: 'Too many requests',
+        extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+      }),
     );
 
     expect(outcome).toEqual({ status: 'failed' });
@@ -388,66 +440,39 @@ describe('useSuggestItemEdit', () => {
 
   describe('routing', () => {
     it('writes the user’s own private item straight through', async () => {
-      const { mock, fired } = recordMock(UpdateItemDocument, {
-        data: {
-          updateItem: {
-            __typename: 'UpdateItemPayload',
-            item: {
-              id: 'item-1',
-              name: 'Skim Milk',
-              description: null,
-              type: ItemType.Food,
-              storageState: StorageState.Ambient,
-              tags: [],
-              primaryUpc: null,
-              shelfLifeDays: null,
-              shelfLifeOpenedDays: null,
-              netWeight: null,
-              baseDimension: null,
-              imageUrl: null,
-              canEdit: true,
-              canSuggest: false,
-              displayUnit: null,
-              brands: [],
-            },
-          },
-        },
-      });
-      const { result } = renderHook([mock]);
+      const server = writing({ canEdit: true, canSuggest: false });
 
-      const outcome = await drained(() =>
-        result.current.submitEdit(
-          snapshot({ canEdit: true, canSuggest: false }),
-          form(),
-        ),
-      );
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toEqual({ status: 'updated' });
       // With the version the form opened on, so an edit made since is refused.
-      await drainTimers();
-      expect(fired).toContainEqual({
-        input: { id: 'item-1', version: 1, name: 'Skim Milk' },
-      });
+      expect(server.requestsFor(UpdateItemDocument)).toEqual([
+        { input: { id: 'item-1', version: 1, name: 'Skim Milk' } },
+      ]);
+    });
+
+    it('sends no direct edit that no read of the item saw', async () => {
+      const server = writing({ canEdit: true, canSuggest: false });
+
+      const outcome = await submit(
+        server,
+        snapshot({ canEdit: true, canSuggest: false }),
+      );
+
+      expect(outcome).toEqual({ status: 'failed' });
+      expect(server.requestsFor(UpdateItemDocument)).toEqual([]);
     });
 
     it('hands a write refused as changed elsewhere back to the form, unalerted', async () => {
-      const { mock } = recordMock(UpdateItemDocument, {
-        data: {
-          updateItem: {
-            __typename: 'ConflictError',
-            code: ErrorCode.VersionConflict,
-            message: 'stale',
-          },
+      const server = new EdgeServer().answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'ConflictError',
+          code: ErrorCode.VersionConflict,
+          message: 'stale',
         },
       });
-      const { result } = renderHook([mock]);
 
-      const outcome = await drained(() =>
-        result.current.submitEdit(
-          snapshot({ canEdit: true, canSuggest: false }),
-          form(),
-        ),
-      );
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toMatchObject({
         status: 'conflict',
@@ -461,20 +486,15 @@ describe('useSuggestItemEdit', () => {
     // with both flags false. createItemSuggestion takes PUBLIC items only, so
     // sending one would spend one of just 10 per hour to earn a ValidationError.
     it('sends nothing for an item that accepts neither write path', async () => {
-      const suggest = recordMock(CreateItemSuggestionDocument, {
-        data: suggestionPayload(NOTE),
-      });
-      const { result } = renderHook([suggest.mock]);
+      const server = suggesting();
 
-      const outcome = await drained(() =>
-        result.current.submitEdit(
-          snapshot({ canEdit: false, canSuggest: false }),
-          form(),
-        ),
+      const outcome = await submit(
+        server,
+        snapshot({ canEdit: false, canSuggest: false }),
       );
 
       expect(outcome).toEqual({ status: 'readOnly' });
-      expect(suggest.fired).toHaveLength(0);
+      expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
       expect(alertService.alert).toHaveBeenCalledWith(
         "This item can't be edited",
         expect.stringContaining('public catalog'),
@@ -485,79 +505,34 @@ describe('useSuggestItemEdit', () => {
     // cached rights are wrong, which is no reason to assume the item can take a
     // suggestion — burning the same budget on the same guaranteed rejection.
     it('does not fall back to a suggestion the item cannot take', async () => {
-      const update = recordMock(UpdateItemDocument, {
-        data: {
-          updateItem: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'Not yours',
-          },
+      const server = suggesting().answers(UpdateItemDocument, {
+        updateItem: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'Not yours',
         },
       });
-      const suggest = recordMock(CreateItemSuggestionDocument, {
-        data: suggestionPayload(NOTE),
-      });
-      const { result } = renderHook([update.mock, suggest.mock]);
 
-      const outcome = await drained(() =>
-        result.current.submitEdit(
-          snapshot({ canEdit: true, canSuggest: false }),
-          form(),
-        ),
-      );
+      const outcome = await submit(server, await ownItemRead(server));
 
       expect(outcome).toEqual({ status: 'readOnly' });
-      await drainTimers();
-      expect(update.fired).toHaveLength(1);
-      expect(suggest.fired).toHaveLength(0);
+      expect(server.requestsFor(UpdateItemDocument)).toHaveLength(1);
+      expect(server.requestsFor(CreateItemSuggestionDocument)).toEqual([]);
     });
 
-    // The flags are not mutually exclusive — an admin on a public item has both.
-    // The direct write wins: there is nothing to review when you can just write.
     // An admin on a public item holds both rights. The app uses no admin
     // rights, so the edit goes for review like anyone else's.
     it('suggests on a public item even when the viewer may edit it', async () => {
-      const update = recordMock(UpdateItemDocument, {
-        data: {
-          updateItem: {
-            __typename: 'UpdateItemPayload',
-            item: {
-              id: 'item-1',
-              name: 'Skim Milk',
-              description: null,
-              type: ItemType.Food,
-              storageState: StorageState.Ambient,
-              tags: [],
-              primaryUpc: null,
-              shelfLifeDays: null,
-              shelfLifeOpenedDays: null,
-              netWeight: null,
-              baseDimension: null,
-              imageUrl: null,
-              canEdit: true,
-              canSuggest: true,
-              displayUnit: null,
-              brands: [],
-            },
-          },
-        },
-      });
-      const suggest = recordMock(CreateItemSuggestionDocument, {
-        data: suggestionPayload(NOTE),
-      });
-      const { result } = renderHook([update.mock, suggest.mock]);
+      const server = writing({ canEdit: true, canSuggest: true });
 
-      const outcome = await drained(() =>
-        result.current.submitEdit(
-          snapshot({ canEdit: true, canSuggest: true }),
-          form(),
-        ),
+      const outcome = await submit(
+        server,
+        snapshot({ canEdit: true, canSuggest: true }),
       );
 
       expect(outcome).toEqual({ status: 'suggested' });
-      await drainTimers();
-      expect(suggest.fired).toHaveLength(1);
-      expect(update.fired).toHaveLength(0);
+      expect(server.requestsFor(CreateItemSuggestionDocument)).toHaveLength(1);
+      expect(server.requestsFor(UpdateItemDocument)).toEqual([]);
     });
   });
 });

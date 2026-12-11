@@ -13,6 +13,7 @@ import type {
   IconTone,
 } from '#components/atoms/Icon';
 import { sizes } from '#theme/foundations/sizes';
+import type { MenuItem } from '#components/molecules/ActionMenu';
 
 export type ActionVariant =
   | 'default'
@@ -22,14 +23,20 @@ export type ActionVariant =
   | 'error'
   | 'warning';
 
+/** What a tap on a bar action does: run it, or open its menu. */
+type ActionPress =
+  | { onPress: () => void; menu?: undefined }
+  | { menu: readonly MenuItem[]; onPress?: undefined };
+
 /**
  * One action in a screen-level action bar, shared by every bar renderer
  * (`Header`, `CollapsingHeroDetail`) so color precedence and loading/disabled
  * treatment cannot drift between them.
  */
-export interface HeaderAction {
+export type HeaderAction = HeaderActionLook & ActionPress;
+
+interface HeaderActionLook {
   icon: IconName;
-  onPress: () => void;
   variant?: ActionVariant;
   /** Beats `tone` and `variant`. */
   color?: string;

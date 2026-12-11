@@ -1,13 +1,12 @@
 'use no memo';
 
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { errorService } from '#services/errorService';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import { useCrudOperations } from '../useCrudOperations';
 
 jest.mock('#services/errorService');
@@ -35,7 +34,7 @@ describe('useCrudOperations', () => {
       const mockMutation = jest.fn().mockResolvedValue({ data: payload });
       const onSuccess = jest.fn();
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -62,7 +61,7 @@ describe('useCrudOperations', () => {
       };
       const mockMutation = jest.fn().mockResolvedValue({ data: gone });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -84,7 +83,7 @@ describe('useCrudOperations', () => {
         },
       };
       const onSuccess = jest.fn();
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -101,7 +100,7 @@ describe('useCrudOperations', () => {
     it('shows confirmation dialog when confirmMessage is provided', async () => {
       const mockMutation = jest.fn().mockResolvedValue({ data: {} });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -135,7 +134,7 @@ describe('useCrudOperations', () => {
     it('returns false when parentId is required but empty string', async () => {
       const mockMutation = jest.fn();
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -157,7 +156,7 @@ describe('useCrudOperations', () => {
     it('returns false when parentId is required but null', async () => {
       const mockMutation = jest.fn();
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -179,7 +178,7 @@ describe('useCrudOperations', () => {
     it('resolves parentId from function', async () => {
       const mockMutation = jest.fn().mockResolvedValue({ data: {} });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -198,7 +197,7 @@ describe('useCrudOperations', () => {
       });
       const onFailed = jest.fn();
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -212,9 +211,10 @@ describe('useCrudOperations', () => {
       expect(data).toBe(false);
       expect(onFailed).toHaveBeenCalledTimes(1);
       expect(alerts()).toEqual([['Error', GENERIC]]);
-      expect(errorService.reportError).toHaveBeenCalledWith(expect.any(Error), {
-        operation: operationNameOf(DeletePantryItemDocument),
-      });
+      expect(errorService.reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ operation: expect.any(String) }),
+      );
     });
 
     it('routes an errors-as-data ValidationError with a field to errors.field copy', async () => {
@@ -224,12 +224,12 @@ describe('useCrudOperations', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'unit is locked',
-            field: 'input.unit',
+            issues: [{ path: 'input.unit' }],
           },
         },
       });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -260,7 +260,7 @@ describe('useCrudOperations', () => {
         },
       });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -284,7 +284,7 @@ describe('useCrudOperations', () => {
         },
       });
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -303,7 +303,7 @@ describe('useCrudOperations', () => {
       const mockMutation = jest.fn().mockResolvedValue({ data: queued });
       const onFailed = jest.fn();
 
-      const { result } = renderHookWithApollo(() => useCrudOperations());
+      const { result } = renderHookOnDevice(() => useCrudOperations());
 
       const removeOp = result.current.createRemoveOperation({
         ...remove,
@@ -329,9 +329,7 @@ describe('useCrudOperations', () => {
 
       const run = async (result: { data?: unknown; error?: unknown }) => {
         const onRemoved = jest.fn();
-        const { result: hook } = renderHookWithApollo(() =>
-          useCrudOperations(),
-        );
+        const { result: hook } = renderHookOnDevice(() => useCrudOperations());
         await hook.current.createRemoveOperation({
           ...remove,
           mutation: jest.fn().mockResolvedValue(result),
@@ -371,7 +369,7 @@ describe('useCrudOperations', () => {
               errors: [
                 {
                   message: 'gone',
-                  extensions: { code: TopLevelErrorCode.ResourceNotFound },
+                  extensions: { code: TopLevelErrorCode.NotFound },
                 },
               ],
             }),

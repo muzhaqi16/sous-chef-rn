@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@apollo/client/react';
-import {
-  ErrorCode,
-  type CollaboratorRole,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { isGoneCode, type SettledFailure } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -11,7 +9,7 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { extractNodes } from '#utils/connectionUtils';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { GetPendingListInvitesDocument } from './usePendingListInvites.generated';
 import { useAnswerListInvite } from './useAnswerListInvite';
@@ -95,7 +93,7 @@ export function usePendingListInvites({
     answer(
       { inviteId: invite.id, answer: 'accept' },
       async () => {
-        const outcome = await acceptListInvite({ inviteId: invite.id });
+        const outcome = await acceptListInvite({ id: invite.id });
         if (outcome.status === 'failed') {
           reportFailure(outcome.failure);
           return;
@@ -118,7 +116,7 @@ export function usePendingListInvites({
         answer(
           { inviteId: invite.id, answer: 'decline' },
           async () => {
-            const outcome = await declineListInvite({ inviteId: invite.id });
+            const outcome = await declineListInvite({ id: invite.id });
             if (outcome.status === 'failed') {
               reportFailure(outcome.failure);
               return;

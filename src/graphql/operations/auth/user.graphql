@@ -1,58 +1,6 @@
 # QUERIES
 # ============================================
 
-query GetUserSettings {
-  me {
-    id
-    settings {
-      id
-      theme
-      compactMode
-      showTutorials
-      shareUsageData
-      shareWithPartners
-      personalizedAds
-      preferredUnitSystem
-      # What SYSTEM means on this device, cached so amounts switch offline.
-      deviceUnitSystem
-      language
-      timezone
-      preferredCurrency
-      # Store mode and Budget & prices, mirrored for the first paint.
-      storeMode
-      budgetAndPrices
-      createdAt
-      updatedAt
-    }
-  }
-}
-
-# Every field here must be in the cache or the WHOLE read yields nothing
-# (`returnPartialData: false`), so the selection is kept to exactly what the
-# screens render: ProfileScreen (avatar, displayName, firstName, lastName),
-# PersonalInformationScreen (the rest), CoreDataProvider (the first four). Five
-# fields no screen read — userId, coverImage, website, createdAt, updatedAt —
-# used to sit here, and each one was another way for the read to come back
-# incomplete. Every writer of the current user's profile matches this shape;
-# `__tests__/apollo/userProfileCompleteness.test.ts` fails if one drifts.
-query GetUserProfile {
-  me {
-    id
-    profile {
-      id
-      firstName
-      lastName
-      displayName
-      bio
-      avatar
-      phone
-      dateOfBirth
-      gender
-      profileVisibility
-    }
-  }
-}
-
 query CanDeleteAccount {
   canDeleteAccount {
     canDelete
@@ -77,6 +25,7 @@ mutation UpdateUserProfile($input: UpdateProfileInput!) {
   updateProfile(input: $input) {
     __typename
     ... on UpdateProfilePayload {
+      converged
       userProfile {
         id
         userId
@@ -92,34 +41,10 @@ mutation UpdateUserProfile($input: UpdateProfileInput!) {
         gender
         profileVisibility
         createdAt
-      }
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on NotFoundError {
-      resource
-      resourceId
-    }
-    ... on ValidationError {
-      field
-    }
-  }
-}
-
-mutation UpdateUserPreferences($input: UpdateSettingsInput!) {
-  updateSettings(input: $input) {
-    __typename
-    ... on UpdateSettingsPayload {
-      userSettings {
-        id
-        ...UserSettingsReaders
+        # The account's row, which the profile write lands on.
         user {
           id
-          email
-          displayName
+          ...account_row
         }
       }
     }
@@ -133,7 +58,41 @@ mutation UpdateUserPreferences($input: UpdateSettingsInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
+    }
+  }
+}
+
+mutation UpdateUserPreferences($input: UpdateSettingsInput!) {
+  updateSettings(input: $input) {
+    __typename
+    ... on UpdateSettingsPayload {
+      converged
+      userSettings {
+        id
+        ...UserSettingsReaders
+        # The account's row, which the settings write lands on.
+        user {
+          id
+          ...account_row
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
     }
   }
 }
@@ -156,7 +115,9 @@ mutation DeleteAccount {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -165,6 +126,7 @@ mutation CompleteOnboarding {
   completeOnboarding {
     __typename
     ... on CompleteOnboardingPayload {
+      converged
       user {
         id
         ...UserReaders
@@ -184,68 +146,8 @@ mutation CompleteOnboarding {
       resourceId
     }
     ... on ValidationError {
-      field
-    }
-  }
-}
-
-# ============================================
-# SUBSCRIPTIONS
-# ============================================
-
-# Consolidated user-domain stream. One subscription carries account updates
-# (ACCOUNT_UPDATED → User node), profile changes (PROFILE_CHANGED → UserProfile
-# node), and lifecycle events (membership/moderation subtypes, context on the
-# envelope), discriminated by `subtype` — replacing the former userUpdated +
-# userProfileChanged + userLifecycleEvents subscriptions. Keeps the per-user
-# concurrent-subscription count low (the server caps it cluster-wide).
-subscription UserEvents($userId: ID!) {
-  userEvents(userId: $userId) {
-    subtype
-    mutation
-    actorUserId
-    # The device that caused the event: an accept on THIS device is announced
-    # back as ADDED_TO_*, and is not news to the person who just tapped it.
-    originatorClientId
-    updatedFields
-    timestamp
-    userId
-    # Why the action was taken, as an enum. `reason` is deliberately NOT
-    # selected: it is a moderator's own English words, and the copy is built
-    # from the code and the count instead.
-    reasonCode
-    failedLoginCount
-    warningCount
-    parents {
-      homeId
-      shoppingListId
-      receiptParseId
-      recipeCaptureId
-    }
-    node {
-      ... on User {
-        id
-        email
-        displayName
-        emailVerified
-        role
-        onBoarded
-      }
-      # PROFILE_CHANGED normalizes this node straight into the cache (see
-      # useUserSubscriptions), so it writes the SAME shape `GetUserProfile`
-      # reads. Short of that it can seed a partial UserProfile record, and the
-      # profile screens then read nothing at all.
-      ... on UserProfile {
-        id
-        firstName
-        lastName
-        displayName
-        bio
-        avatar
-        phone
-        dateOfBirth
-        gender
-        profileVisibility
+      issues {
+        path
       }
     }
   }

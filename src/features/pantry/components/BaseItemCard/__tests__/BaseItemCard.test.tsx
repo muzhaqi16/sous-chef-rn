@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render, userEvent } from '@testing-library/react-native';
+import { render, userEvent, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
 import { CardRightSlot } from '#features/pantry/components/BaseItemCard/CardRightSlot';
@@ -26,21 +26,21 @@ jest.mock('#components/organisms/SwipeableItem/SwipeableItem', () => ({
 
 describe('BaseItemCard', () => {
   it('renders without crashing', () => {
-    const { toJSON } = render(<BaseItemCard accessibilityLabel="Row" />);
-    expect(toJSON()).toBeTruthy();
+    render(<BaseItemCard accessibilityLabel="Row" />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders children content', () => {
-    const { getByText } = render(
+    render(
       <BaseItemCard accessibilityLabel="Row">
         <Text role="body">Item Content</Text>
       </BaseItemCard>,
     );
-    expect(getByText('Item Content')).toBeTruthy();
+    expect(screen.getByText('Item Content')).toBeTruthy();
   });
 
   it('renders left and right elements', () => {
-    const { getByText } = render(
+    render(
       <BaseItemCard
         accessibilityLabel="Row"
         leftElement={<Text role="body">Left</Text>}
@@ -49,20 +49,20 @@ describe('BaseItemCard', () => {
         <Text role="body">Content</Text>
       </BaseItemCard>,
     );
-    expect(getByText('Left')).toBeTruthy();
-    expect(getByText('Right')).toBeTruthy();
-    expect(getByText('Content')).toBeTruthy();
+    expect(screen.getByText('Left')).toBeTruthy();
+    expect(screen.getByText('Right')).toBeTruthy();
+    expect(screen.getByText('Content')).toBeTruthy();
   });
 
   it('wraps in Pressable when onPress provided without swipe actions', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
-    const { getByText } = render(
+    render(
       <BaseItemCard accessibilityLabel="Row" onPress={onPress}>
         <Text role="body">Pressable</Text>
       </BaseItemCard>,
     );
-    await user.press(getByText('Pressable'));
+    await user.press(screen.getByText('Pressable'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -77,7 +77,7 @@ describe('BaseItemCard', () => {
       while (node && typeof node.type !== 'string') node = node.parent;
       return node;
     };
-    const { getByText } = render(
+    render(
       <BaseItemCard
         accessibilityLabel="Row"
         rightElement={<CardRightSlot primary="1 g" />}
@@ -86,16 +86,16 @@ describe('BaseItemCard', () => {
       </BaseItemCard>,
     );
 
-    expect(columnOf(getByText('Feta Cheese'))).not.toHaveStyle({
+    expect(columnOf(screen.getByText('Feta Cheese'))).not.toHaveStyle({
       alignSelf: 'stretch',
     });
-    expect(columnOf(getByText('1 g'))).not.toHaveStyle({
+    expect(columnOf(screen.getByText('1 g'))).not.toHaveStyle({
       alignSelf: 'stretch',
     });
   });
 
   it('uses SwipeableItem when swipe actions provided', () => {
-    const { getByText } = render(
+    render(
       <BaseItemCard
         accessibilityLabel="Row"
         rightActions={[
@@ -116,6 +116,6 @@ describe('BaseItemCard', () => {
         <Text role="body">Swipeable</Text>
       </BaseItemCard>,
     );
-    expect(getByText('Swipeable')).toBeTruthy();
+    expect(screen.getByText('Swipeable')).toBeTruthy();
   });
 });

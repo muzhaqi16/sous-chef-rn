@@ -4,10 +4,9 @@ import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { RecipeCookFlow } from '#features/recipes/ui/RecipeCookFlow';
 import { useRecipeCookingActions } from '#features/recipes/hooks/useRecipeCookingActions';
 
-/** The planned meal a cook from the plan completes, at its current version. */
+/** The planned meal a cook from the plan completes. */
 export interface PlannedCook {
   id: string;
-  version: number;
   recipeId: string;
   recipeName: string;
   defaultServings: number;
@@ -68,7 +67,7 @@ const ReviewedMealCook: React.FC<
 > = ({ meal, visible, onClose, onMealChanged }) => {
   const cooking = useRecipeCookingActions({
     recipeId: meal?.recipeId,
-    plannedMeal: meal ? { id: meal.id, version: meal.version } : null,
+    plannedMeal: meal ? { id: meal.id } : null,
     onMealChanged,
   });
   return (

@@ -13,22 +13,21 @@ import {
   PlainScrollRefreshControl,
   ThemedKeyboardAwareScrollView,
 } from '#components/atoms/themedComponents';
-import { Header } from '#components/organisms/Header';
 import {
   TabScreenHeader,
   type TitleSwitch,
 } from '#components/molecules/TabScreenHeader';
-import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { BarAction } from '#components/molecules/BarActions';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import {
   KEYBOARD_DISMISS_MODE,
   KEYBOARD_PERSIST_TAPS,
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
+import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
   'never';
@@ -76,7 +75,12 @@ interface ScreenBaseProps {
    * Loading, error, offline and empty all come from here, so a screen cannot
    * implement three of the four and leave a failed fetch reading "nothing yet".
    */
-  state?: { value: DataState; onRetry: () => void; empty?: EmptyStateProps };
+  state?: {
+    value: DataState;
+    onRetry: () => void;
+    onReset?: () => void;
+    empty?: EmptyStateProps;
+  };
   /**
    * Fixed below the scroll host; it takes the bottom inset instead of the
    * content. Under a scrolling page it rides above the keyboard.
@@ -149,23 +153,8 @@ export const Screen: React.FC<ScreenProps> = props => {
   });
 
   const chrome =
-    variant === 'standard' ? (
-      <Header
-        title={header?.title ?? ''}
-        onBack={header?.back}
-        onClose={header?.close}
-        rightActions={header?.actions}
-        onTitlePress={header?.switchable?.onPress}
-        titleAccessory={
-          header?.switchable ? (
-            <ExpandChevron
-              expanded={header.switchable.open ?? false}
-              tone="textPrimary"
-            />
-          ) : undefined
-        }
-        centerTitle
-      />
+    variant === 'standard' && header ? (
+      <ScreenHeader header={header} />
     ) : variant === 'tab' ? (
       <TabScreenHeader
         title={header?.title ?? ''}
@@ -178,6 +167,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     <DataStateView
       state={state.value}
       onRetry={state.onRetry}
+      onReset={state.onReset}
       empty={state.empty}
     />
   ) : null;

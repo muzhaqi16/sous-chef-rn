@@ -11,8 +11,8 @@ import { isNetworkError } from '#utils/isNetworkError';
 import {
   isRefreshableAuthCode,
   isDeadRefreshTokenCode,
-} from '#utils/authErrorCodes';
-import { isRateLimitError, getRateLimitMessage } from '#utils/errors/rateLimit';
+} from '#apollo/utils/authErrorCodes';
+import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { clientVersion } from '../clientIdentity';
 import { LogoutCleanup } from '../logoutCleanup';
 import { isOfflineRejectedError } from '../offlineQueue/OfflineRejectedError';
@@ -21,9 +21,13 @@ import { RefreshTokenDocument } from '#operations/auth/auth.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { attemptTokenRefresh, getRefreshState } from './refreshToken';
 import { logger } from '#utils/environment';
-import { useStore } from '#store';
+import {
+  isClientUpgradeRequired,
+  markClientUpgradeRequired,
+} from '#store/networkAccessors';
+import { endSession } from '#store/sessionAccessors';
 
-// What a refresh can clear is #utils/authErrorCodes: this link, the refresh
+// What a refresh can clear is #apollo/utils/authErrorCodes: this link, the refresh
 // path and the offline queue classify from that one list, by code only.
 
 // FORBIDDEN is a missing permission, not an auth fault: no refresh can grant
@@ -109,8 +113,7 @@ export const errorLink = new ErrorLink(({ error, operation, forward }) => {
       if (code === CLIENT_UPGRADE_REQUIRED) {
         // Every operation is refused from here on: the first refusal logs, and
         // the latch raises the host's update dialog.
-        const store = useStore.getState();
-        if (!store.clientUpgradeRequired) {
+        if (!isClientUpgradeRequired()) {
           logger.error(
             `App version ${clientVersion()} is below the server minimum (${extensionText(
               err.extensions?.minimumVersion,
@@ -118,7 +121,7 @@ export const errorLink = new ErrorLink(({ error, operation, forward }) => {
             )}); ${operation.operationName} refused until the app is updated`,
           );
         }
-        store.markClientUpgradeRequired();
+        markClientUpgradeRequired();
         return;
       }
 
@@ -147,7 +150,7 @@ export const errorLink = new ErrorLink(({ error, operation, forward }) => {
         logger.error(
           `Account inactive (${operation.operationName}) — ending session`,
         );
-        void useStore.getState().endSession('account_inactive');
+        void endSession('account_inactive');
         return;
       }
 
@@ -158,7 +161,7 @@ export const errorLink = new ErrorLink(({ error, operation, forward }) => {
         logger.error(
           `Refresh token rejected (${operation.operationName}) — ending session`,
         );
-        void useStore.getState().endSession('refresh_token_dead');
+        void endSession('refresh_token_dead');
         return;
       }
 

@@ -14,7 +14,7 @@ import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { getFormAnimationPreset } from '#constants/animations';
 import { buildJoinListUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
-import { trackInviteShared } from '#domain/growthEvents';
+import { trackInviteShared } from '#services/telemetry/growthEvents';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { motion } from '#theme/motion';
 

@@ -5,7 +5,7 @@ import {
   type ScopeOnScreen,
 } from '#apollo/refetchEvents';
 import { startPersistedStores } from '#store/persistedStores';
-import { startCountingDaysOfUse } from '#domain/reviewPrompt';
+import { startCountingDaysOfUse } from '#services/telemetry/reviewPrompt';
 import { followDeviceLanguage } from './followDeviceLanguage';
 
 export interface CoreStartOptions {

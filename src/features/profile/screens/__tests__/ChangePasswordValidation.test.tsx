@@ -1,7 +1,7 @@
 'use no memo';
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import type { PasswordInputProps } from '#components/molecules/PasswordInput';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
@@ -65,7 +65,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
     // The sibling rules re-run on every keystroke; a "required" under a field
     // the user has not typed in yet is feedback on nothing they did.
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'O');
     await drainTimers();
@@ -77,7 +77,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
 
   it('clears the mismatch once the new password is edited to match', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'OldPass123');
     await user.type(screen.getByTestId(NEW), 'NewPass123');
@@ -97,7 +97,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
 
   it('raises the mismatch when the new password is edited away from it', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'OldPass123');
     await user.type(screen.getByTestId(NEW), 'NewPass123');

@@ -7,12 +7,21 @@
  * makes the query re-emit. The `renderTimeReadFragment` lint entry holds
  * feature hooks to `useFragment` for this.
  */
-import { ApolloClient, ApolloLink, gql } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  gql,
+  type TypedDocumentNode,
+} from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
-const ROW = gql`
+const ROW: TypedDocumentNode<{
+  __typename: 'MaskProbeItem';
+  id: string;
+  name: string;
+}> = gql`
   fragment MaskProbeRow on MaskProbeItem {
     id
     name
@@ -98,7 +107,7 @@ const editRowBehind = async (query: typeof BEHIND_THE_SPREAD) => {
   const renderTimeRead = (data: unknown) => {
     if (data !== memoKey) {
       memoKey = data;
-      memoValue = client.cache.readFragment<{ name: string }>({
+      memoValue = client.cache.readFragment({
         fragment: ROW,
         from: { __typename: 'MaskProbeItem', id: 'b' },
       })?.name;
@@ -110,7 +119,7 @@ const editRowBehind = async (query: typeof BEHIND_THE_SPREAD) => {
   const live: (string | undefined)[][] = [];
   subscriptions.push(
     client.cache
-      .watchFragment<{ name: string }>({
+      .watchFragment({
         fragment: ROW,
         from: [
           { __typename: 'MaskProbeItem', id: 'a' },

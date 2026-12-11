@@ -7,8 +7,6 @@ describe('appSlice', () => {
     const state = store.getState();
     expect(state.navigationState).toBe('loading');
     expect(state.postLoginCredentials).toBeNull();
-    expect(state.cachedUnits).toEqual([]);
-    expect(state.lastUnitsFetchedAt).toBeNull();
   });
 
   describe('setHydrated', () => {
@@ -54,25 +52,6 @@ describe('appSlice', () => {
       });
       store.getState().setPostLoginCredentials(null);
       expect(store.getState().postLoginCredentials).toBeNull();
-    });
-  });
-
-  describe('cached units', () => {
-    it('sets cached units', () => {
-      const store = createTestStore();
-      const units = [
-        { id: '1', name: 'Gram', symbol: 'g' },
-        { id: '2', name: 'Kilogram', symbol: 'kg' },
-      ];
-      store.getState().setCachedUnits(units);
-      expect(store.getState().cachedUnits).toEqual(units);
-    });
-
-    it('sets last units fetched timestamp', () => {
-      const store = createTestStore();
-      const now = Date.now();
-      store.getState().setLastUnitsFetchedAt(now);
-      expect(store.getState().lastUnitsFetchedAt).toBe(now);
     });
   });
 });

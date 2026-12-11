@@ -203,11 +203,7 @@ export function readByIdFromCache(typename: string): FieldPolicy {
   };
 }
 
-/**
- * Connection merge where fresh data wins on duplicate node ids, for a
- * connection with no paginated window; an append-only paginated list uses
- * {@link itemsConnectionFieldPolicy}.
- */
+/** Connection merge where fresh data wins on duplicate node ids. */
 export function mergeConnectionByNodeId(
   // `false` is one store field whatever arguments read it. An empty array is
   // not: Apollo keys a selection WITH arguments `field:{}` and a bare one
@@ -216,9 +212,8 @@ export function mergeConnectionByNodeId(
 ) {
   return {
     keyArgs,
-    // Same self-healing read as itemsConnectionFieldPolicy — drop dangling
-    // `edge.node` refs (post-eviction) and decrement totalCount accordingly.
-    // See the read() comment in itemsConnectionFieldPolicy for context.
+    // Apollo's broken-ref filter handles plain lists, never a nested
+    // `edge.node`: an evicted entity would render as a phantom row.
     read(
       existing: CachedConnection | undefined,
       { canRead }: FieldFunctionOptions,
@@ -272,105 +267,6 @@ export function mergeConnectionByNodeId(
       }
 
       return { ...incoming, ...paging, edges: Array.from(edgeMap.values()) };
-    },
-  };
-}
-
-/**
- * Paginated append-only merge: existing edges keep their positions and only new
- * node ids are appended. Every loaded row stays: these lists page forward only,
- * so a dropped row could not come back. Use {@link mergeConnectionByNodeId}
- * where fresh data should overwrite duplicates.
- */
-export function itemsConnectionFieldPolicy(keyArgs: string[] = ['filters']) {
-  return {
-    keyArgs,
-    // Apollo's broken-ref filter handles plain lists, never a nested
-    // `edge.node`: an evicted entity would render as a phantom row.
-    read(
-      existing: CachedConnection | undefined,
-      { canRead }: FieldFunctionOptions,
-    ) {
-      if (!existing?.edges?.length) return existing;
-      const validEdges = existing.edges.filter((edge: CachedEdge) =>
-        edge.node ? canRead(edge.node) : false,
-      );
-      if (validEdges.length === existing.edges.length) return existing;
-      const dropped = existing.edges.length - validEdges.length;
-      if (__DEV__) {
-        logger.debug(
-          `📊 [Cache] itemsConnection read: dropped ${dropped} dangling edge(s)`,
-        );
-      }
-      return {
-        ...existing,
-        edges: validEdges,
-        totalCount:
-          typeof existing.totalCount === 'number'
-            ? Math.max(0, existing.totalCount - dropped)
-            : existing.totalCount,
-      };
-    },
-    merge(
-      existing: CachedConnection | undefined,
-      incoming: CachedConnection | undefined,
-      { args }: FieldFunctionOptions<{ after?: string | null }>,
-    ) {
-      if (!incoming) return existing;
-      if (!existing) return incoming;
-      if (!args?.after) {
-        // No cursor means a refresh: gating on `!hasNextPage` too would hide
-        // every removal and reorder in a list long enough to paginate.
-        return mergeAuthoritativeFirstPage(existing, incoming);
-      }
-
-      // Append-only: keep existing edges in place, add only new incoming edges
-      const existingIds = new Set<string>();
-      for (const edge of existing.edges ?? []) {
-        const id = readEdgeNodeId(edge);
-        if (id) existingIds.add(id);
-      }
-
-      const newEdges = (incoming.edges ?? []).filter((edge: CachedEdge) => {
-        const id = readEdgeNodeId(edge);
-        return id && !existingIds.has(id);
-      });
-      const paging = pagingAfterPage(existing, incoming, args.after);
-
-      if (newEdges.length === 0) {
-        if (samePaging(existing, paging)) return existing;
-
-        if (__DEV__) {
-          const existingCount = existing.edges?.length ?? 0;
-          const incomingCount = incoming.edges?.length ?? 0;
-          logger.debug(
-            `📊 [Cache] itemsConnection merge (stable): existing=${existingCount} incoming=${incomingCount} merged=${existingCount}`,
-          );
-        }
-        return { ...incoming, ...paging, edges: existing.edges };
-      }
-
-      const mergedEdges = [...(existing.edges ?? []), ...newEdges];
-
-      // Connection size is a release signal — an unbounded connection is what
-      // makes the persisted cache expensive to restore.
-      import('#services/telemetry')
-        .then(({ Telemetry }) =>
-          Telemetry.gauge('apollo_cache_edge_count', mergedEdges.length, {
-            field: 'itemsConnection',
-          }),
-        )
-        .catch(() => {});
-
-      if (__DEV__) {
-        const existingCount = existing.edges?.length ?? 0;
-        const incomingCount = incoming.edges?.length ?? 0;
-        logger.debug(
-          `📊 [Cache] itemsConnection merge: existing=${existingCount} incoming=${incomingCount} merged=${mergedEdges.length}`,
-        );
-      }
-
-      return { ...incoming, ...paging, edges: mergedEdges };
     },
   };
 }

@@ -3,14 +3,11 @@ import { useState } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { backoffDelay, sleep } from '#utils/backoff';
 import { getDeviceLocale } from '#utils/deviceLocale';
-import {
-  RecipeCaptureReadersFragmentDoc,
-  type RecipeCaptureReadersFragment,
-} from '#graphql/readers/recipeCaptureReaders.generated';
+import { RecipeCaptureReadersFragmentDoc } from '#graphql/readers/recipeCaptureReaders.generated';
 import type { CreateRecipeCaptureInput } from '#graphql/generated/schemaTypes';
 import { CreateRecipeCaptureDocument } from './useRecipeCapture.generated';
 import { useCaptureOutcomeReporter } from './useCaptureOutcomeReporter';
@@ -96,10 +93,9 @@ export function useRecipeCapture() {
       },
     );
     // A replay, or a fast worker, may have answered with the outcome.
-    const capture = client.cache.readFragment<RecipeCaptureReadersFragment>({
+    const capture = client.cache.readFragment({
       id: client.cache.identify({ __typename: 'RecipeCapture', id: input.id }),
       fragment: RecipeCaptureReadersFragmentDoc,
-      optimistic: true,
     });
     const accepted = !!appliedPayload(settled.data);
     // An import taken on adds a recipe of the user's own.
@@ -108,6 +104,7 @@ export function useRecipeCapture() {
       accepted,
       capture,
       refusedField: settled.failure?.field ?? null,
+      refusal: settled.failure?.refusal ?? null,
       error: settled.error,
     });
   };

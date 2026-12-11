@@ -5,36 +5,16 @@
 // — so a default of all-allowed hands a viewer the add bar, swipe-to-delete and
 // reorder, and offline those writes are queued and refused later.
 
-import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
-import { drained } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
-import {
-  ShoppingListCollaboratorFragmentDoc,
-  type ShoppingListCollaboratorFragment,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 
 const renderPermissions = (
   listDetails: Parameters<typeof useShoppingListPermissions>[0],
   userId?: string,
-) =>
-  renderHookWithApollo(() => useShoppingListPermissions(listDetails, userId), {
-    operationMocks: [],
-  });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+) => renderHookOnDevice(() => useShoppingListPermissions(listDetails, userId));
 
 describe('useShoppingListPermissions', () => {
   it.each([
@@ -53,74 +33,33 @@ describe('useShoppingListPermissions', () => {
     });
   });
 
-  it('reports the answer as unresolved so a caller can wait rather than refuse', () => {
-    const { result } = renderPermissions(undefined);
-
-    expect(result.current.resolved).toBe(false);
-  });
-
   it('resolves once the list details are there', () => {
     const { result } = renderPermissions(
-      {
-        homeId: null,
-        collaboratorsConnection: { edges: [] },
-        ownerships: [],
-        home: null,
-      },
+      { id: 'list-1', homeId: null },
       'user-1',
     );
 
     expect(result.current.resolved).toBe(true);
   });
 
-  // A role change edits only the collaborator, so the list details the screen
-  // holds stay the same object.
   it("follows a change to the viewer's collaborator permissions", async () => {
-    const collaborator: ShoppingListCollaboratorFragment = {
-      __typename: 'ShoppingListCollaborator',
-      id: 'c1',
-      email: null,
-      role: CollaboratorRole.Viewer,
-      status: CollaboratorStatus.Active,
-      collaboratorId: 'user-1',
-      canEdit: false,
-      canAddItems: false,
-      canRemoveItems: false,
-      canEditItems: false,
-      canMarkPurchased: true,
-      canInviteOthers: false,
-      invitedAt: '2025-01-01T00:00:00Z',
-      collaborator: null,
-    };
-    const cache = seedCache([
-      {
-        data: collaborator,
-        fragment: ShoppingListCollaboratorFragmentDoc,
-        fragmentName: 'ShoppingListCollaboratorFragment',
-      },
-    ]);
-    const listDetails = {
-      homeId: null,
-      collaboratorsConnection: { edges: [{ node: { id: 'c1' } }] },
-      ownerships: [],
-      home: null,
-    };
-    const { result } = renderHookWithApollo(
-      () => useShoppingListPermissions(listDetails, 'user-1'),
-      { cache },
-    );
-    expect(result.current.canAddItems).toBe(false);
-
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({
-          __typename: 'ShoppingListCollaborator',
-          id: 'c1',
-        }),
-        fields: { canAddItems: () => true },
+    const sharedWithMe = (canEditItems: boolean) =>
+      aShoppingList({
+        id: 'list-1',
+        collaborators: [{ personId: 'user-1', canEditItems }],
       });
+    seedDevice(sharedWithMe(false));
+    const { result } = renderPermissions(
+      { id: 'list-1', homeId: null },
+      'user-1',
+    );
+    expect(result.current.canEditItems).toBe(false);
+
+    await act(async () => {
+      seedDevice(sharedWithMe(true));
       await Promise.resolve();
     });
-    expect(result.current.canAddItems).toBe(true);
+
+    expect(result.current.canEditItems).toBe(true);
   });
 });

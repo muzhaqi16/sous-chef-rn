@@ -8,12 +8,12 @@ import { Icon } from '#components/atoms/Icon';
 import type { NutritionHighlight } from '#types/nutrition';
 import {
   type NutritionSummaryFacts,
-  extractMacroSummary,
   generateHighlights,
   formatNutritionValue,
   formatCalories,
   hasNutritionData,
 } from '#domain/nutrition';
+import { extractMacroSummary } from '#utils/formatters/nutrition';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { Card } from '#components/atoms/Card';
 

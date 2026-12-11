@@ -5,8 +5,10 @@ import {
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
 import { kitTestIDs } from '#components/testIDs';
-import { NotificationCategory } from '#graphql/generated/schemaTypes';
-import { NOTIFICATION_CATEGORIES } from '#features/notifications/types';
+import {
+  NOTIFICATION_CATEGORIES,
+  type NotificationCategory,
+} from '#features/notifications/domain/notification';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 
 interface NotificationFiltersProps {
@@ -21,11 +23,11 @@ type FilterTabId = NotificationCategory | typeof ALL_TAB;
 // Static category → locale key map so the label lookup can't drift from the
 // enum (a new category is a compile error until it gets a key).
 const CATEGORY_LABEL_KEYS: Record<NotificationCategory, TranslationKey> = {
-  [NotificationCategory.Home]: 'labels.home',
-  [NotificationCategory.Pantry]: 'labels.pantry',
-  [NotificationCategory.Recipe]: 'notifications.categoryRecipe',
-  [NotificationCategory.Shopping]: 'labels.shopping',
-  [NotificationCategory.System]: 'labels.system',
+  HOME: 'labels.home',
+  PANTRY: 'labels.pantry',
+  RECIPE: 'notifications.categoryRecipe',
+  SHOPPING: 'labels.shopping',
+  SYSTEM: 'labels.system',
 };
 
 /** The notifications list's category filter, the kit's chip strip. */

@@ -29,6 +29,14 @@ export const useStockCheckEntryStore = create<StockCheckEntryState>()(
 
 hydrateWhenStarted(useStockCheckEntryStore);
 
+/** The household's day the stock check was last put away; null if never. */
+export const useStockCheckPutAwayOn = () =>
+  useStockCheckEntryStore(state => state.putAwayOn);
+
+/** Puts the stock check away for the rest of the given day. */
+export const usePutStockCheckAway = () =>
+  useStockCheckEntryStore(state => state.putAwayFor);
+
 // What one person put away is theirs: the next person sees the check.
 registerSessionScopedStore('stockCheckEntry', () =>
   useStockCheckEntryStore.setState({ putAwayOn: null }),

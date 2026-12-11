@@ -77,7 +77,7 @@ describe('StorageLocationForm', () => {
     expect(screen.getByText('Main Fridge')).toBeTruthy();
   });
 
-  it('sends the name typed, trimmed, then closes', async () => {
+  it('sends the name typed, trimmed, with no temperature picked, then closes', async () => {
     renderSheet();
     fireEvent.changeText(
       screen.getByPlaceholderText(NAME_PLACEHOLDER()),
@@ -89,6 +89,7 @@ describe('StorageLocationForm', () => {
       expect.objectContaining({
         name: 'Test Location',
         type: StorageType.PantryShelf,
+        temperature: null,
       }),
     );
     expect(onClose).toHaveBeenCalled();

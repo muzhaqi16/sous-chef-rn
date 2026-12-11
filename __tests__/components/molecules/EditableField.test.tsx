@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { EditableField } from '#features/home/components/EditableField';
 
 jest.mock('../../../src/components/atoms/FormInput', () => ({
@@ -28,9 +28,9 @@ describe('EditableField', () => {
   };
 
   it('renders label and value in display mode', () => {
-    const { getByText } = render(<EditableField {...defaultProps} />);
-    expect(getByText('Display Name')).toBeTruthy();
-    expect(getByText('John Doe')).toBeTruthy();
+    render(<EditableField {...defaultProps} />);
+    expect(screen.getByText('Display Name')).toBeTruthy();
+    expect(screen.getByText('John Doe')).toBeTruthy();
   });
 
   it('is defined as a component', () => {
@@ -38,20 +38,18 @@ describe('EditableField', () => {
   });
 
   it('renders without crashing with all props', () => {
-    const { toJSON } = render(
+    render(
       <EditableField
         {...defaultProps}
         placeholder="Enter name"
         validation={v => (v.length < 2 ? 'Too short' : null)}
       />,
     );
-    expect(toJSON()).toBeTruthy();
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders with custom placeholder', () => {
-    const { toJSON } = render(
-      <EditableField {...defaultProps} placeholder="Enter name" />,
-    );
-    expect(toJSON()).toBeTruthy();
+    render(<EditableField {...defaultProps} placeholder="Enter name" />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 });

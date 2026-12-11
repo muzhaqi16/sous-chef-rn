@@ -1,88 +1,40 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import {
-  MyRecipesDocument,
-  type MyRecipesQuery,
-} from './useRecipeManagement.generated';
-import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
-import { useConnectionData } from '#hooks/utils/useConnectionData';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useLoadRemainingPages } from '#hooks/utils/useLoadRemainingPages';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import type { Recipe } from '#entities/recipe/domain/recipe';
+import { useAuthoredRecipeList } from '#features/recipes/offline/recipeData';
+import { useDataState } from '#hooks/app/useDataState';
+import { useLocalSearch } from '#hooks/search/useLocalSearch';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
+
+const NO_RECIPES: readonly Recipe[] = [];
 
 /**
- * Connection node type emitted by the MyRecipes query. The cell renders via
- * `useFragment(MyRecipeCard_recipe)`; the parent reads only the id and the
- * scalars its local search matches on.
+ * The recipes the person wrote, from the device, narrowed by a search; until it
+ * holds every recipe they reach (`complete`) it lists the ones it holds.
  */
-export type MyRecipeNode = NonNullable<
-  MyRecipesQuery['recipes']
->['edges'][number]['node'];
-
-interface RecipeManagementOptions {
-  /**
-   * Page through the whole connection while true. The API cannot search the
-   * user's recipes, so a local search covers every one only once all pages load.
-   */
-  loadAllPages?: boolean;
-  /** The local filter; a new one restarts a load-all that stopped. */
-  filterKey?: string;
-}
-
-/**
- * Cursor-paginated recipe management. Returns connection nodes as REFS —
- * consumers render them through `<MyRecipeCard recipeRef={node} />`, which
- * takes its own per-entity `useFragment` subscription.
- */
-export function useRecipeManagement({
-  loadAllPages = false,
-  filterKey = '',
-}: RecipeManagementOptions = {}) {
-  const isLoggedOut = useIsLoggedOut();
-
-  const { data, loading, error, refetch, observable } = useQuery(
-    MyRecipesDocument,
-    isLoggedOut ? skipToken : { variables: { first: 25 } },
-  );
-
-  useApolloErrorLogger(MyRecipesDocument, error);
-
-  const connectionData = useConnectionData({
-    data,
-    selector: d => d.recipes,
-    key: 'MyRecipes',
-    loading,
-    observable,
-    cursorVariableName: 'cursor',
-    refetch,
-  });
-
-  const remainingPages = useLoadRemainingPages(
-    loadAllPages,
-    loading,
-    connectionData,
-    filterKey,
-  );
-
+export function useRecipeManagement(searchQuery: string) {
+  const viewerId = useUserId() ?? null;
+  const offline = useIsApiUnavailable();
+  const { authored, whole } = useAuthoredRecipeList(viewerId);
+  const held = authored ?? NO_RECIPES;
+  const recipes = useLocalSearch(held, searchQuery, ['name', 'description']);
+  // The person wrote none: a search matching nothing is not this.
+  const isEmpty = held.length === 0;
   return {
-    state: {
-      recipes: connectionData.items,
-      loading,
-      error,
-      // `data !== undefined` — a response arrived, empty or not. Screens need
-      // this to tell "the server says you have no recipes" from "we never got
-      // an answer", which must not render the same way.
-      hasResult: data !== undefined,
-      // Signed out, so the query above was never sent. Reported so the screen
-      // shows its empty state rather than accusing the network of a failure.
-      skipped: isLoggedOut,
-      hasMore: connectionData.hasMore,
-      isLoadingMore: connectionData.isLoadingMore,
-      isLoadingRemainingPages: remainingPages.isLoadingRemainingPages,
-      isSearchIncomplete: remainingPages.incomplete,
-    },
-    actions: {
-      loadMore: connectionData.loadMore,
-      refetch,
-      retryRemainingPages: remainingPages.retry,
+    recipes,
+    isEmpty,
+    complete: whole,
+    offline,
+    dataState: useDataState({
+      // Not every recipe the person reaches is held yet, and the server can be asked.
+      loading: !!viewerId && !whole && !offline,
+      // What the device holds is shown; none is an answer only once it holds them all.
+      hasResult: whole || held.length > 0,
+      // Signed out: nothing is asked, so nothing failed.
+      skipped: !viewerId,
+      isEmpty,
+    }),
+    refetch: async () => {
+      feedEngine.catchUp();
     },
   };
 }

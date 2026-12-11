@@ -1,4 +1,5 @@
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { pickedPurchase } from '#/test-utils/builders/receipt';
 import { useReceiptDraftStore } from '../receiptDraftStore';
 import {
   parsedReceipt,
@@ -159,9 +160,9 @@ describe('receiptDraftStore', () => {
   describe('the check-in ids', () => {
     it("mints a line's ids once and keeps them on every later confirm", () => {
       seedDraft();
-      actions().ensureCheckInIds([0, 1], 1);
+      actions().ensureCheckInIds([0, 1]);
       const first = draft()?.checkIn;
-      actions().ensureCheckInIds([0, 1, 2], 1);
+      actions().ensureCheckInIds([0, 1, 2]);
       const second = draft()?.checkIn;
 
       expect(first?.ids).toHaveLength(1);
@@ -176,21 +177,21 @@ describe('receiptDraftStore', () => {
 
     it('keeps the ids a rehydrated draft holds', async () => {
       seedDraft();
-      actions().ensureCheckInIds([0], 1);
+      actions().ensureCheckInIds([0]);
       const minted = draft()?.checkIn;
 
       await useReceiptDraftStore.persist.rehydrate();
-      actions().ensureCheckInIds([0], 1);
+      actions().ensureCheckInIds([0]);
 
       expect(draft()?.checkIn?.ids).toEqual(minted?.ids);
       expect(draft()?.checkIn?.lines[0]).toEqual(minted?.lines[0]);
     });
 
     // REL-01 / IN-04: the purchase a line was picked as the receipt for comes
-    // back with the draft after a cold start, at the version read.
+    // back with the draft after a cold start, as it was picked.
     it('keeps the earlier purchase a line is the receipt for through a restart', async () => {
       seedDraft();
-      const existingPurchase = { id: 'IN-04-existing-purchase', version: 3 };
+      const existingPurchase = pickedPurchase('IN-04-existing-purchase');
       actions().chooseLine(0, {
         itemId: 'item-eggs',
         itemName: 'Eggs',
@@ -204,22 +205,12 @@ describe('receiptDraftStore', () => {
 
       await useReceiptDraftStore.persist.rehydrate();
 
-      expect(draft()?.choices?.[0]).toMatchObject({ existingPurchase });
-    });
-
-    it('adds a check-in id per send a long receipt needs', () => {
-      seedDraft();
-      actions().ensureCheckInIds([0], 1);
-      const [firstId] = draft()?.checkIn?.ids ?? [];
-      actions().ensureCheckInIds([0], 2);
-
-      expect(draft()?.checkIn?.ids).toHaveLength(2);
-      expect(draft()?.checkIn?.ids[0]).toBe(firstId);
+      expect(draft()?.choices?.[0]?.existingPurchase).toEqual(existingPurchase);
     });
 
     it("replaces a check-in id another user holds, keeping its lines' ids", () => {
       seedDraft();
-      actions().ensureCheckInIds([0], 1);
+      actions().ensureCheckInIds([0]);
       const before = draft()?.checkIn;
       const [held = ''] = before?.ids ?? [];
       actions().remintCheckInId(held);
@@ -244,7 +235,7 @@ describe('receiptDraftStore', () => {
   describe('closing the review', () => {
     const sending = () => {
       seedDraft();
-      actions().ensureCheckInIds([0, 1], 1);
+      actions().ensureCheckInIds([0, 1]);
       actions().setCheckInState('sending');
       actions().markAdded([0, 1]);
       return draft()?.checkIn?.ids[0] ?? '';

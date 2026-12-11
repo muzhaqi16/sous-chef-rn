@@ -210,7 +210,9 @@ export const ReceiptScanScreen: React.FC = () => {
     return (
       <Screen header={header} testID={receiptsTestIDs.scanScreen}>
         <View style={styles.saved}>
-          <Text role="title">{t('receipts.saved.title')}</Text>
+          <Text role="title" accessibilityRole="header">
+            {t('receipts.saved.title')}
+          </Text>
           <Text role="body" tone="secondary">
             {t(savedBodyOf(draft, serverParsing))}
           </Text>

@@ -4,8 +4,6 @@ import { RowCard } from '#components/atoms/RowCard';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
-import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
@@ -13,7 +11,11 @@ import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem
 import { ListItem } from '#components/molecules/ListItem';
 import { AnimatedCheckbox } from '#features/shoppingList/components/AnimatedCheckbox';
 import { QuantityBadge } from '#features/shoppingList/components/QuantityBadge';
-import { formatQuantityWithUnit, unitLabel } from '#utils/formatQuantity';
+import {
+  formatQuantityWithUnit,
+  unitLabel,
+  readingNotation,
+} from '#utils/formatQuantity';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Icon } from '#components/atoms/Icon';
@@ -24,10 +26,8 @@ import { useSlideAnimation } from '#hooks/animations/useSlideAnimation';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { useFirstShopRowTargets } from '#features/shoppingList/context/FirstShopTourContext';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
-import { readingNotation } from '#domain/measure';
-import { SortableItem_ItemFragmentDoc } from './SortableItem.generated';
 import { useSortableListActions } from './SortableListActionsContext';
 import { useItemSwipeActions } from '#components/organisms/itemSwipeActionsContext';
 import { resolveRowActions } from '#components/organisms/SwipeableItem/commonActions';
@@ -38,12 +38,14 @@ import {
 import type { ShoppingListRowItem } from './types';
 import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { suggestedLineCost } from '#entities/shoppingList/purchasePrice';
+import { suggestedLineCost } from '#features/shoppingList/utils/suggestedLineCost';
+import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
 /**
- * The row subscribes to its own entity via `useFragment(SortableItem_item)` and
- * derives display data inline — there is no upstream transform pipeline.
+ * The row subscribes to its own line's row and derives display data inline —
+ * there is no upstream transform pipeline.
  */
 type SwipeableListItemProps = ListRenderItemInfo<ShoppingListRowItem>;
 
@@ -51,14 +53,9 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   item: rowItem,
   index,
 }) => {
-  // Per-entity subscription: this row re-renders only for its own cache record.
+  // Per-row subscription: this cell re-renders only for its own line's row.
   // A recycled cell's undefined item is dropped by the list's `renderItem`.
-  const { data, complete, missing } = useFragment({
-    fragment: SortableItem_ItemFragmentDoc,
-    fragmentName: 'SortableItem_item',
-    from: { __typename: 'ShoppingListItem', id: rowItem.id },
-  });
-  useIncompleteCellReport('SortableItem_item', missing);
+  const line = useListedLine(rowItem.id);
 
   // One list-level useUnistyles, rather than a theme subscription per row.
   const themeColors = useSortableListTheme();
@@ -105,19 +102,24 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   // Already in the pantry. The bulk move filters on the same stamp, so a
   // "move to pantry" here would do nothing — show it as stocked. Cleared
   // server-side when the line goes unpurchased again.
-  const isStocked = !!data.purchaseInfo?.movedToPantryAt;
+  const isStocked = !!line?.purchaseInfo.movedToPantryAt;
 
-  // A miss reads as `{}` (useFragment never hands back null for a record ref),
-  // so every field gets a safe default and the cell keeps its FlashList slot.
-  const itemName = data.itemName ?? '';
-  const category = data.category ?? null;
+  // Defaults until the row is held: the hooks below run before the empty cell
+  // returns.
+  const itemName = line?.itemName ?? '';
+  const category = line?.category ?? null;
   const categoryLabel = firstNonBlank(category?.split(',')[0])?.trim();
-  const quantity = data.quantity ?? 0;
-  const quantityInput = data.quantityInput ?? null;
+  const quantity = line?.quantity ?? 0;
+  const quantityInput = line?.quantityInput ?? null;
   const { showImages, readingSystem, showPrices } = useShoppingListRowOptions();
+  const decimalsOf = useCurrencyDecimals();
   // A substitute is similar products' price, never shown as the product's own.
-  const suggested = isPurchased || !showPrices ? null : data.suggestedPrice;
-  const suggestedCost = suggestedLineCost(suggested, quantity);
+  const suggested = isPurchased || !showPrices ? null : line?.suggestedPrice;
+  const suggestedCost = suggestedLineCost(
+    suggested?.price,
+    quantity,
+    decimalsOf,
+  );
   const estimate = suggestedCost
     ? t(
         suggested?.substitute
@@ -141,7 +143,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   ) : (
     detailText
   );
-  const shownReading = complete ? shownLineReading(data, readingSystem) : null;
+  const shownReading = line ? shownLineReading(line, readingSystem) : null;
   const shownQuantity = shownReading ? shownReading.value : quantity;
   // 0.5 kg, not "1/2 kg": a reading takes its unit's notation, as the pantry's do.
   const shownNotation = shownReading
@@ -150,11 +152,11 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const shownAs = { quantity: shownQuantity, notation: shownNotation };
   const unitDisplay = shownReading
     ? unitLabel(shownReading, shownAs)
-    : firstNonBlank(data.unitName, unitLabel(data.unit, shownAs));
+    : firstNonBlank(line?.unitName, unitLabel(line?.unit, shownAs));
   const shownQuantityInput = shownReading ? null : quantityInput;
   // `resolveImageUrl` takes a structural { item?: { images, imageUrl } }, so the
-  // fragment data feeds it directly.
-  const imageUrl = resolveImageUrl(data);
+  // line feeds it directly.
+  const imageUrl = resolveImageUrl(line);
 
   const firstToBuy = index === 0 && !isPurchased;
   const isTutorialItemCardTarget = !!tour?.wanted.itemCard && firstToBuy;
@@ -296,9 +298,9 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     return checkbox;
   })();
 
-  // An empty cell rather than nothing, so the FlashList slot stays stable while
-  // the fragment hydrates; `id` is absent only when none of the entity is cached.
-  if (!complete && !data.id) {
+  // An empty cell rather than nothing, so the FlashList slot stays stable
+  // until the device holds the whole row.
+  if (!line) {
     return <View />;
   }
 

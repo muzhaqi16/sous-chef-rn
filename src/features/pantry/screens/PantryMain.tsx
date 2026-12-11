@@ -28,12 +28,15 @@ import {
 } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { noteTipFact } from '#hooks/settings/useFeatureHint';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
-import { useStore } from '#store';
-import { useAppStore } from '#store/useAppStore';
+import { takePantryScrollToTop } from '#store/accessors';
+import {
+  useIsApiUnavailable,
+  useSetSelectedHomeId,
+  useTipFactNoted,
+} from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -54,6 +57,7 @@ import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 
@@ -98,11 +102,12 @@ const PantryMainInner: React.FC = () => {
   const route = useRoute();
   const deepLinkedHomeId = (route.params as { homeId?: string } | undefined)
     ?.homeId;
+  const setSelectedHomeId = useSetSelectedHomeId();
   useEffect(() => {
     if (deepLinkedHomeId) {
-      useStore.getState().setSelectedHomeId(deepLinkedHomeId);
+      setSelectedHomeId(deepLinkedHomeId);
     }
-  }, [deepLinkedHomeId]);
+  }, [deepLinkedHomeId, setSelectedHomeId]);
 
   const {
     scrollBeginDragHandler,
@@ -144,10 +149,8 @@ const PantryMainInner: React.FC = () => {
     isScrolledDown.set(false);
     isUserDragging.set(false);
     scrollTabBarHidden.set(false);
-    const store = useStore.getState();
-    if (store.pendingPantryScrollToTop) {
+    if (takePantryScrollToTop()) {
       pantryContentRef.current?.scrollToTop();
-      store.setPendingPantryScrollToTop(false);
     }
     return () => {
       setIsPantryFocused(false);
@@ -293,10 +296,7 @@ function PantryMainContent({
   );
   const offline = useIsApiUnavailable();
   // Dated food is the other half of a new account's activation, noted once.
-  const datedItemNoted = useAppStore(state => {
-    const userId = state.user?.id;
-    return !!userId && (state.tipFacts[userId] ?? []).includes('datedItem');
-  });
+  const datedItemNoted = useTipFactNoted('datedItem');
   // The first dated food here, onboarding's staples or a receipt's, brings the
   // one ask to turn notifications on.
   const datedItemName = useExpiryPushAsk({
@@ -436,10 +436,6 @@ function PantryMainContent({
   });
   const stockStep = stockGuide.currentStep;
 
-  // A server search answers with one page of results, so the list behind it is
-  // not paged while it shows: a further page would load rows the search hides.
-  const pagesTheList = !screen.searchActive;
-
   return (
     <Screen
       testID={pantryTestIDs.screen}
@@ -469,14 +465,12 @@ function PantryMainContent({
         initialSortOption={screen.pantrySortOption}
         initialSortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
-        useServerSort={screen.useServerSort}
         onItemPress={onItemPress}
         onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
         onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
-        totalCount={screen.totalCount}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
         noPantries={screen.noPantries}
@@ -485,18 +479,9 @@ function PantryMainContent({
         onCreatePantry={onCreatePantry}
         onAddItem={handleAddItem}
         onRefresh={screen.handleRefresh}
-        onEndReached={
-          pagesTheList && screen.hasMore && screen.pantryItems.length > 0
-            ? screen.loadMore
-            : undefined
-        }
-        isLoadingMore={pagesTheList ? screen.isLoadingMore : false}
-        hasMore={pagesTheList ? screen.hasMore : false}
-        mayHoldMore={screen.mayHoldMore}
         refreshing={screen.isRefreshing}
         loading={screen.isLoadingInitial}
         itemsFailure={screen.itemsFailure}
-        searching={screen.isSearching}
         scrollHandler={scrollHandler}
         onScrollBeginDrag={scrollBeginDragHandler}
         onScrollEndDrag={scrollEndDragHandler}
@@ -587,14 +572,22 @@ const PantryMainFallback: React.FC = () => {
 };
 
 // The screen-level boundary keeps a mutation failure from resetting the whole app.
-export const PantryMain: React.FC = () => (
-  <PantryErrorBoundary>
-    <DeferredScreen
-      fallback={<PantryMainFallback />}
-      component={PantryMainInner}
-    />
-  </PantryErrorBoundary>
-);
+export const PantryMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <PantryErrorBoundary>
+      <HeldDataGate
+        header={{ variant: 'tab', title: t('labels.pantry') }}
+        testID={pantryTestIDs.screen}
+      >
+        <DeferredScreen
+          fallback={<PantryMainFallback />}
+          component={PantryMainInner}
+        />
+      </HeldDataGate>
+    </PantryErrorBoundary>
+  );
+};
 // Under `gutter="none"` the skeleton rows take the gutter `PantryContent`'s
 // rows take.
 const styles = StyleSheet.create(theme => ({

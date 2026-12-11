@@ -1,123 +1,46 @@
-import { act } from '@testing-library/react-native';
-import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import {
-  Diet,
-  HealthGoal,
-  Intolerance,
-  ReligiousDiet,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '#features/home/hooks/useHomeDietaryNeeds.generated';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
-import type { RootState } from '#store/index';
-import { operationLog } from '#/test-utils/operationLog';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useHeldRestrictions } from '../useHeldRestrictions';
 
-jest.mock('#store/useAppStore', () => {
-  const getState = () => ({ user: { id: 'user-1' } } as Partial<RootState>);
-  return {
-    useAppStore: jest.fn(
-      <T>(selector: (state: RootState) => T): T =>
-        selector(getState() as RootState),
-    ),
-    useUser: () => getState().user,
-    useUserId: () => getState().user?.id,
-  };
-});
-
-const restriction = (
-  id: string,
-  fields: {
-    diet?: Diet;
-    intolerance?: Intolerance;
-    healthGoal?: HealthGoal;
-  },
-) => ({
-  id,
-  diet: fields.diet ?? null,
-  intolerance: fields.intolerance ?? null,
-  healthGoal: fields.healthGoal ?? null,
-  item: null,
-  severity: RestrictionSeverity.Preference,
-});
-/** The user's own row, which alone can carry a religious diet. */
-const ownRestriction = (
-  id: string,
-  fields: Parameters<typeof restriction>[1] & { religiousDiet?: ReligiousDiet },
-) => ({
-  ...restriction(id, fields),
-  religiousDiet: fields.religiousDiet ?? null,
-});
-
 describe('useHeldRestrictions', () => {
-  it('names each restriction once, own and shared, and no health goal', async () => {
-    const own = recordMock(GetDietaryProfileDocument, {
-      data: {
-        me: {
+  it('names each restriction once, own and shared, and no health goal', () => {
+    const { result } = renderHookOnDevice(() => useHeldRestrictions('home-1'), {
+      seed: [
+        anAccount({
           id: 'user-1',
-          dietaryProfile: {
-            id: 'profile-1',
-            userId: 'user-1',
-            restrictions: [
-              ownRestriction('r-veg', { diet: Diet.Vegetarian }),
-              ownRestriction('r-goal', { healthGoal: HealthGoal.LowCarb }),
-              ownRestriction('r-halal', { religiousDiet: ReligiousDiet.Halal }),
-            ],
-          },
-        },
-      },
-    });
-    const shared = recordMock(HomeDietaryNeedsDocument, {
-      data: {
-        home: {
+          restrictions: [
+            { id: 'r-veg', diet: 'VEGETARIAN' },
+            { id: 'r-goal', healthGoal: 'LOW_CARB' },
+            { id: 'r-halal', religiousDiet: 'HALAL' },
+          ],
+        }),
+        aHome({
           id: 'home-1',
-          dietaryNeeds: [
+          members: [
             {
-              membership: { id: 'm-2', userId: 'user-2' },
+              userId: 'user-2',
+              name: 'Sam',
               restrictions: [
-                restriction('r-veg-2', { diet: Diet.Vegetarian }),
-                restriction('r-peanut', { intolerance: Intolerance.Peanut }),
+                { id: 'r-veg-2', diet: 'VEGETARIAN' },
+                { id: 'r-peanut', intolerance: 'PEANUT' },
               ],
             },
           ],
-        },
-      },
-    });
-    const log = operationLog();
-    const { result } = renderHookWithApollo(
-      () => useHeldRestrictions('home-1'),
-      { operationMocks: [own.mock, shared.mock], links: [log.link] },
-    );
-
-    // Each read is awaited by its own answer, never a clock.
-    await act(async () => {
-      await log.answered(GetDietaryProfileDocument);
-      await log.answered(HomeDietaryNeedsDocument);
+        }),
+      ],
     });
 
     expect(result.current).toEqual({
       restrictions: [
         {
-          diet: Diet.Vegetarian,
+          diet: 'VEGETARIAN',
           religiousDiet: null,
           intolerance: null,
           item: null,
         },
-        {
-          diet: null,
-          religiousDiet: ReligiousDiet.Halal,
-          intolerance: null,
-          item: null,
-        },
-        {
-          diet: null,
-          religiousDiet: null,
-          intolerance: Intolerance.Peanut,
-          item: null,
-        },
+        { diet: null, religiousDiet: 'HALAL', intolerance: null, item: null },
+        { diet: null, religiousDiet: null, intolerance: 'PEANUT', item: null },
       ],
       complete: true,
     });

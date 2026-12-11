@@ -1,17 +1,25 @@
+import type { OnlineWriteNeed } from '#apollo/pendingWrites/defineOnlineWrite';
+
 /**
- * `queueLink` fast-failing an online-only mutation while offline. Real and
- * user-surfaced — the message stays network-shaped so the hook toasts honestly
- * — but it never touched the wire, so `networkStatusLink`'s breaker and
+ * `queueLink` refusing a write that needs the server while the API is
+ * unavailable, with what it needs the server for (null for a write declared
+ * nowhere). It never touched the wire, so `networkStatusLink`'s breaker and
  * `telemetryLink`'s counter must NOT count it as evidence the API is down.
  */
 export class OfflineRejectedError extends Error {
-  constructor(operationName?: string | null) {
+  readonly needs: OnlineWriteNeed | null;
+
+  constructor(
+    operationName?: string | null,
+    needs: OnlineWriteNeed | null = null,
+  ) {
     super(
-      `Network unavailable: device is offline and ${
+      `Needs a connection: the API is unavailable and ${
         operationName ?? 'this mutation'
       } cannot be queued for replay`,
     );
     this.name = 'OfflineRejectedError';
+    this.needs = needs;
   }
 }
 

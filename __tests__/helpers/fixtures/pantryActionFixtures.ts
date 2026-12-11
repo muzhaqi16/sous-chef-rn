@@ -2,90 +2,75 @@
  * The stack a pantry action sheet reads, and the units it may act in, as the
  * production selections hold them. Shared by the action sheets' tests.
  */
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
-import type { ApolloCache } from '@apollo/client';
-import { seedCache, seedFragment } from '#/test-utils/apolloMockProvider';
+import type { MockPart } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
+import { makeCache } from '#apollo/cache';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import type { UnitType } from '#graphql/generated/schemaTypes';
-import { PantryActionModal_PantryItemFragmentDoc } from '#features/pantry/components/modals/PantryActionModal.generated';
-import type { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import type { RankedUnitFixture } from '#/test-utils/fixtures/pantryFixtures';
 
 export const ACTION_ITEM_ID = 'pantry-1';
 
 /**
- * Five pounds of flour as the list holds it, with what is stated. The
- * production selection the sheet reads, so a thin fixture fails here instead
- * of defining its own idea of complete.
+ * Five pounds of flour as the pantry's row holds it, with what is stated; the
+ * rest completed as the feed lands it.
  */
 export function actionItemCache(overrides: Record<string, unknown> = {}) {
-  return seedCache([
-    {
-      fragment: PantryActionModal_PantryItemFragmentDoc,
-      data: {
-        __typename: 'PantryItem',
-        id: ACTION_ITEM_ID,
-        version: 1,
-        itemId: 'item-1',
-        itemName: 'Flour',
-        quantity: 5,
-        heldQuantity: 5,
-        stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 5 },
-        displayAmount: {
-          __typename: 'DisplayAmount',
-          quantity: 5,
-          localizedSymbol: 'lbs',
-          fraction: null,
-          unit: asAbbreviation({ __typename: 'Unit', id: 'u1', symbol: 'lbs' }),
-        },
-        activeBatchCount: 1,
-        netWeight: null,
-        remainingNetWeight: null,
-        portionUnitId: null,
-        portionUnit: null,
-        remainingPortions: null,
-        lastUsedAt: null,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          symbol: 'lbs',
-          name: 'Pounds',
-          type: 'WEIGHT',
-          displayAsFraction: false,
-        }),
-        displayUnit: null,
-        netWeightUnit: null,
-        consumeUnit: null,
-        packageBreakdown: null,
-        ...overrides,
-      },
+  landListSeed({
+    __typename: 'PantryItem',
+    id: ACTION_ITEM_ID,
+    version: 1,
+    itemId: 'item-1',
+    itemName: 'Flour',
+    quantity: 5,
+    heldQuantity: 5,
+    stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 5 },
+    displayAmount: {
+      __typename: 'DisplayAmount',
+      quantity: 5,
+      localizedSymbol: 'lbs',
+      fraction: null,
+      unit: asAbbreviation({ __typename: 'Unit', id: 'u1', symbol: 'lbs' }),
     },
-  ]);
+    activeBatchCount: 1,
+    netWeight: null,
+    remainingNetWeight: null,
+    portionUnitId: null,
+    portionUnit: null,
+    remainingPortions: null,
+    lastUsedAt: null,
+    unit: asAbbreviation({
+      __typename: 'Unit',
+      id: 'u1',
+      symbol: 'lbs',
+      name: 'Pounds',
+      type: 'WEIGHT',
+      displayAsFraction: false,
+    }),
+    displayUnit: null,
+    netWeightUnit: null,
+    consumeUnit: null,
+    packageBreakdown: null,
+    consumptionUnits: [],
+    restockUnits: [],
+    ...overrides,
+  });
+  return makeCache();
 }
 
 /** What a use of all it holds leaves on the stack the sheet reads. */
-export function emptyActionItem(cache: ApolloCache) {
-  const id = cache.identify({ __typename: 'PantryItem', id: ACTION_ITEM_ID });
-  const fragment = PantryActionModal_PantryItemFragmentDoc;
-  const held = cache.readFragment({ id, fragment });
-  if (!held) throw new Error('the stack is not in the cache');
-  seedFragment(cache, {
-    id,
-    fragment,
-    data: {
-      ...held,
-      quantity: 0,
-      heldQuantity: 0,
-      stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 0 },
-    },
+export function emptyActionItem() {
+  landListSeed({
+    __typename: 'PantryItem',
+    id: ACTION_ITEM_ID,
+    quantity: 0,
+    heldQuantity: 0,
+    stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 0 },
   });
 }
 
 /** A unit an action may be measured in, as the server ranks it. */
-export type RankedActionUnit = NonNullable<
-  MockDataFor<
-    typeof ConsumptionUnitsForPantryItemDocument
-  >['consumptionUnitsForPantryItem']
->[number];
+export type RankedActionUnit = MockPart<RankedUnitFixture>;
 
 export const rankedUnit = (
   unit: { id: string; symbol: string; name: string; type: UnitType } & Record<

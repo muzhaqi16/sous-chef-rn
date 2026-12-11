@@ -2,7 +2,9 @@ import {
   CommonActions,
   StackActions,
   useNavigation,
+  type RootNavigator,
 } from '@react-navigation/native';
+import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '#navigation/RootNavigator';
 import type { BarcodeStackParams } from '#navigation/stacks/BarcodeStack';
 import {
@@ -64,10 +66,16 @@ function leaveLoneDeepLink(navigation: Navigable) {
  */
 export function useAppNavigation() {
   const navigation = useNavigation();
+  // Typed by its navigator: the generic prop above leaves out `setOptions`.
+  const stack = useNavigation<RootNavigator>();
 
   return {
     /** Raw navigation prop for one-off needs (e.g., `addListener`). */
     navigation,
+
+    /** This screen's options for the platform's header, where its navigator shows one. */
+    setHeaderOptions: (options: Partial<NativeStackNavigationOptions>) =>
+      stack.setOptions(options),
 
     /** Pop the current screen; a lone deep-link screen leaves for the start screen. */
     goBack: () => {

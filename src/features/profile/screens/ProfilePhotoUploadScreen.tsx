@@ -8,15 +8,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
-import { useImageUpload } from '#hooks/data/useImageUpload';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import type { ImageFile } from '#types/media';
-import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
+import { useTakePendingCroppedImage } from '#store/useAppStore';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
+import { useProfilePhotoUpload } from '#features/profile/hooks/useProfilePhotoUpload';
 
 const { width: screenWidth } = Dimensions.get('window');
 const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
@@ -24,7 +23,8 @@ const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
 export const ProfilePhotoUploadScreen: React.FC = () => {
   const { t } = useTranslation();
   const { goBack, toImageCrop } = useAppNavigation();
-  const { uploadProfileImage, updateProfileAvatarUrl } = useImageUpload();
+  const { uploadProfilePhoto } = useProfilePhotoUpload();
+  const takePendingCroppedImage = useTakePendingCroppedImage();
 
   const [selectedImage, setSelectedImage] = useState<ImageFile | null>(null);
   const [croppedImage, setCroppedImage] = useState<ImageFile | null>(null);
@@ -32,7 +32,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
   // Collect whatever the crop screen left, once.
   useFocusEffect(() => {
-    const pending = useStore.getState().takePendingCroppedImage();
+    const pending = takePendingCroppedImage();
     if (pending) {
       setCroppedImage(pending);
     }
@@ -61,22 +61,8 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
     void executeWithLoadingState(
       async () => {
-        const imageUrl = await uploadProfileImage(
-          imageToUpload,
-          ImageUploadPurpose.ProfileAvatar,
-          // No `onError`: `uploadProfileImage` already alerts, with copy it
-          // resolved from the error's code. A second alert here showed the
-          // same failure twice, and showed it from an Error whose message the
-          // hook had already localized — so this could only repeat or regress
-          // it.
-          {},
-        );
-
-        if (imageUrl) {
-          // Update the profile avatar URL in the database
-          await updateProfileAvatarUrl(imageUrl);
-          goBack();
-        }
+        // A failed upload is alerted where it failed, with copy from its code.
+        if (await uploadProfilePhoto(imageToUpload)) goBack();
       },
       setIsUploading,
       () => {

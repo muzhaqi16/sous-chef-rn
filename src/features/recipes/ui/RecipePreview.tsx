@@ -5,7 +5,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { HERO_IMAGE_HEIGHT } from '#components/templates/CollapsingHeroDetail';
 import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
 import { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
-import type { RecipeTarget } from '#features/recipes/hooks/useOpenCatalogRecipe';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
 import { useRecipeTarget } from '#features/recipes/hooks/useRecipeTarget';
 import { DietaryCheckNote } from '#features/recipes/components/recipeDetail/DietaryCheckNote';
 import { RecipeAbout } from '#features/recipes/components/recipeDetail/RecipeAbout';
@@ -31,13 +31,12 @@ interface RecipePreviewProps {
  */
 export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
   const { recipeId, failure, reopen } = useRecipeTarget(target);
-  const { displayData, loading, error, backendRecipe, refetch } = useRecipeData(
-    {
+  const { displayData, loading, error, backendRecipe, savedDetails, refetch } =
+    useRecipeData({
       recipeId,
       hint: 'catalog' in target ? target.catalog : target.row,
       openFailure: recipeId ? null : failure,
-    },
-  );
+    });
   const household = useRecipeDietaryAlerts(recipeId);
   const retry = () => {
     void (recipeId ? refetch() : reopen());
@@ -79,7 +78,7 @@ export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
         />
         <RecipeDetailsNotice
           details={displayData.details}
-          saved={!!backendRecipe?.savedDetails}
+          saved={!!savedDetails}
         />
       </View>
       <RecipeEnrichment

@@ -1,7 +1,4 @@
-import {
-  UnitType,
-  type StockAmountInput,
-} from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import type { HeldUnit } from '#domain/stockAmount';
 import { resolveIntakeDraft, type IntakeFacts } from '#domain/intakeDraft';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
@@ -12,13 +9,18 @@ export interface ListLineAmount {
   unit: { id: string; type: UnitType } | null;
 }
 
+/** An amount as the intake rules state one. */
+type StatedAmount = NonNullable<
+  ReturnType<typeof resolveIntakeDraft>['amount']
+>;
+
 /**
  * What a receipt line bought: the amount to send, `fromList` when the receipt
  * printed only a count and the list line supplied the amount, or what the user
  * is still asked: `amount` is how much a count against the list line bought.
  */
 export type ReceiptLineAmount =
-  | { amount: StockAmountInput; fromList: boolean }
+  | { amount: StatedAmount; fromList: boolean }
   | { needs: 'unit' | 'amount' | 'quantity' | 'sizeUnit' };
 
 /**
@@ -68,7 +70,7 @@ export function receiptLineAmount(
   const unit = listLine?.unit;
   if (!unit) return stated({ quantity });
   const asked = listLine.quantity ?? 1;
-  const counted = unit.type === UnitType.Count;
+  const counted = unit.type === 'COUNT';
   if (quantity === 1 || (counted && quantity === asked)) {
     return stated(
       {

@@ -3,13 +3,20 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import { resolveImageUrl } from '#utils/imageUtils';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
+import type { AvoidableFood } from '#features/profile/domain/avoidableFood';
 import {
   CommonlyAvoidedFoodsDocument,
   SearchAvoidableFoodsDocument,
   type SearchAvoidableFoodsQuery,
 } from './useAvoidFoodSearch.generated';
+import {
+  type CategoryIndex,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** `searchItems` refuses a query shorter than this, after trimming. */
 const MIN_QUERY_LENGTH = 3;
@@ -17,9 +24,20 @@ const PAGE_SIZE = 10;
 /** The API caps the admins' list at 50; a sheet shows the first few. */
 const SUGGESTION_COUNT = 12;
 
-/** A food as the sheet holds it: its row reads its own fragment off this ref. */
-export type AvoidableFood =
+type FoodNode =
   SearchAvoidableFoodsQuery['searchItems']['edges'][number]['node'];
+
+/** A food as the avoid search lists it, filed under its primary category. */
+function foodOf(node: FoodNode, categories: CategoryIndex): AvoidableFood {
+  const [first] = node.categories;
+  const filing = node.categories.find(entry => entry.isPrimary) ?? first;
+  return {
+    id: node.id,
+    name: node.name,
+    category: heldEntry(categories, filing?.category)?.name ?? null,
+    photoUrl: resolveImageUrl(node),
+  };
+}
 
 /**
  * The catalog foods (never products) the avoid sheet offers: for a typed term,
@@ -36,6 +54,7 @@ export function useAvoidFoodSearch({
 }) {
   const { t } = useTranslation();
   const offline = useIsApiUnavailable();
+  const categories = useCategoryIndex();
   // The term last searched; only `useAutocompleteSearch` sets it, at 3+ characters.
   const [term, setTerm] = useState('');
 
@@ -50,7 +69,7 @@ export function useAvoidFoodSearch({
   // `skipToken` keeps the last run's answer: it stands only for the term it was asked with.
   const answersTerm = !offline && term !== '' && variables.query === term;
   const results = answersTerm
-    ? (data?.searchItems.edges ?? []).map(edge => edge.node)
+    ? (data?.searchItems.edges ?? []).map(edge => foodOf(edge.node, categories))
     : [];
 
   const autocomplete = useAutocompleteSearch<AvoidableFood>({
@@ -78,7 +97,7 @@ export function useAvoidFoodSearch({
   const suggestions =
     active && !offline && searchTerm === ''
       ? (suggested.data?.items.edges ?? []).flatMap(({ node }) =>
-          avoided.has(node.id) ? [] : [node],
+          avoided.has(node.id) ? [] : [foodOf(node, categories)],
         )
       : [];
 

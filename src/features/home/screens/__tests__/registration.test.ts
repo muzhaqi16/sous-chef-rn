@@ -1,14 +1,6 @@
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackScreen: <T>(config: T): T => config,
 }));
-jest.mock('../HomeManagement', () => ({ HomeManagement: () => null }));
-jest.mock('../HomeDetailScreen', () => ({ HomeDetailScreen: () => null }));
-jest.mock('../HomeDietaryNeedsScreen', () => ({
-  HomeDietaryNeedsScreen: () => null,
-}));
-jest.mock('#features/catalog/screens/StorageLocationsScreen', () => ({
-  StorageLocationsScreen: () => null,
-}));
 
 import { expectDeclaresLinkingIntent } from '#/test-utils/screenRegistration';
 import { homeManagementScreens } from '../registration';

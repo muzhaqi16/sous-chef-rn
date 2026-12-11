@@ -5,7 +5,7 @@ import React, {
   useRef,
   type ReactNode,
 } from 'react';
-import type { MatchUpdate } from '#features/recipes/hooks/useRecipeIngredientMatching';
+import type { MatchUpdate } from '#features/recipes/domain/cookReview';
 import { createValueContext } from '#hooks/utils/createValueContext';
 import type { ReadingSystem } from '#domain/measure';
 

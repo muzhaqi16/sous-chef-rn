@@ -1,0 +1,327 @@
+/** The signed-in person's account, in the app's terms. */
+import type { Diet, Intolerance } from '#domain/diet';
+import type { ReadingSystem } from '#domain/measure';
+import { mirroredFrom } from '#domain/serverSettings';
+import type {
+  AppTheme,
+  ExpirationFrequency,
+  HealthGoal,
+  ProfileVisibility,
+  ReligiousDiet,
+  RestrictionSeverity,
+  UnitSystem,
+} from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
+import { landListSeed } from '../scopeRowSeed';
+import {
+  writeUserSettings,
+  type DietaryProfileRowSeed,
+  type NotificationPreferencesRowSeed,
+  type ProfileRowSeed,
+} from '../fixtures/userSettingsFixtures';
+import type { Seed } from './seed';
+
+/** What the person says about themselves; each field unstated is blank. */
+export interface ProfileSeed {
+  firstName?: string | null;
+  lastName?: string | null;
+  displayName?: string | null;
+  bio?: string | null;
+  avatar?: string | null;
+  phone?: string | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  /** PRIVATE unless stated, as the server makes a profile. */
+  profileVisibility?: ProfileVisibility;
+}
+
+/** Settings beyond `readsIn` and `pricesOn`; unstated, the server's own. */
+export interface SettingsSeed {
+  theme?: AppTheme;
+  compactMode?: boolean;
+  showTutorials?: boolean;
+  storeMode?: boolean;
+  /** Overrides `readsIn` for the person's choice, SYSTEM included. */
+  preferredUnitSystem?: UnitSystem;
+  preferredCurrency?: string;
+  language?: string;
+}
+
+/** The person's goals and limits; each one unstated is unset. */
+export interface DietaryProfileSeed {
+  id: string;
+  cooksFor?: number | null;
+  calorieTarget?: number | null;
+  proteinTarget?: number | null;
+  carbsTarget?: number | null;
+  fatTarget?: number | null;
+  religiousDiet?: ReligiousDiet | null;
+  maxCookTimeMinutes?: number | null;
+}
+
+/** What the person is told of, and when; each one unstated is the server's. */
+export interface NotificationPreferencesSeed {
+  id?: string;
+  emailEnabled?: boolean;
+  pushEnabled?: boolean;
+  expirationNotifications?: boolean;
+  expirationNotificationFrequency?: ExpirationFrequency;
+  expirationDaysThreshold?: number;
+  lowStockAlerts?: boolean;
+  pantryChanges?: boolean;
+  shoppingListUpdates?: boolean;
+  collaborationInvites?: boolean;
+  homeInvites?: boolean;
+  sharedListUpdates?: boolean;
+  recipeRecommendations?: boolean;
+  mealPlanReminders?: boolean;
+  cookingReminders?: boolean;
+  weeklyDigest?: boolean;
+  monthlyReport?: boolean;
+  quietHoursEnabled?: boolean;
+  /** A wall-clock time, `HH:mm`. */
+  quietHoursStart?: string | null;
+  quietHoursEnd?: string | null;
+  quietHoursTimezone?: string | null;
+}
+
+/** One restriction of the person's own: one kind, a preference unless said. */
+export interface RestrictionSeed {
+  id: string;
+  diet?: Diet;
+  intolerance?: Intolerance;
+  healthGoal?: HealthGoal;
+  religiousDiet?: ReligiousDiet;
+  /** A food avoided, by its catalog item. */
+  item?: { id: string; name: string };
+  severity?: RestrictionSeverity;
+  notes?: string | null;
+}
+
+/** A brand on one of the person's lists, under the entry that holds it. */
+export interface ListedBrandSeed {
+  entryId: string;
+  brandId: string;
+  name: string;
+  reason?: string | null;
+}
+
+/** One of the person's brand lists; switched on unless said. */
+export interface BrandListSeed {
+  id: string;
+  name: string;
+  enabled?: boolean;
+  version?: number;
+  brands?: readonly ListedBrandSeed[];
+}
+
+export interface AccountSeed {
+  /** The id the person is signed in under; unstated, the session stays. */
+  id?: string;
+  /** The system the person reads amounts in; metric unless stated. */
+  readsIn?: ReadingSystem;
+  /** Whether the person turned prices and budgets on; null never answered. */
+  pricesOn?: boolean | null;
+  /** The person's other settings; null is an account with no settings row. */
+  settings?: SettingsSeed | null;
+  /** The person's profile; unstated, the server's own. */
+  profile?: ProfileSeed | null;
+  /** The profile the person cooks from; none unless stated. */
+  dietaryProfile?: DietaryProfileSeed | null;
+  /** The person's notification choices; null is an account with none. */
+  notifications?: NotificationPreferencesSeed | null;
+  /** The person's own restrictions, added in this order. */
+  restrictions?: readonly RestrictionSeed[];
+  brandLists?: readonly BrandListSeed[];
+  /** The home the person's account opens on; none unless stated. */
+  defaultHomeId?: string | null;
+  /** Whether the person may open the developer tools, on the row and the session's user. */
+  canAccessDevTools?: boolean;
+  /** Whether the person's email is verified, on the row and the session's user; verified unless said. */
+  emailVerified?: boolean;
+  /** False lands the row but leaves the account's feed unread. */
+  held?: boolean;
+}
+
+type StoreState = ReturnType<typeof useStore.getState>;
+
+let before:
+  | (Pick<StoreState, 'user'> & {
+      mirrored: ReturnType<typeof mirroredFrom>;
+    })
+  | null = null;
+
+const profileRow = (profile: ProfileSeed): ProfileRowSeed => ({
+  __typename: 'UserProfile',
+  firstName: null,
+  lastName: null,
+  displayName: null,
+  bio: null,
+  avatar: null,
+  phone: null,
+  dateOfBirth: null,
+  gender: null,
+  profileVisibility: 'PRIVATE',
+  ...profile,
+});
+
+const dietaryProfileRow = (
+  profile: DietaryProfileSeed,
+): DietaryProfileRowSeed => ({
+  __typename: 'DietaryProfile',
+  cooksFor: null,
+  calorieTarget: null,
+  proteinTarget: null,
+  carbsTarget: null,
+  fatTarget: null,
+  religiousDiet: null,
+  maxCookTimeMinutes: null,
+  ...profile,
+});
+
+// What the server writes beside a new account (notificationPreferencesDefaults).
+const notificationPreferencesRow = (
+  preferences: NotificationPreferencesSeed,
+): NotificationPreferencesRowSeed => ({
+  __typename: 'NotificationPreferences',
+  id: 'notification-preferences-1',
+  emailEnabled: false,
+  pushEnabled: false,
+  expirationNotifications: false,
+  expirationNotificationFrequency: 'DAILY_MORNING',
+  expirationDaysThreshold: 3,
+  lowStockAlerts: false,
+  pantryChanges: false,
+  shoppingListUpdates: false,
+  collaborationInvites: true,
+  homeInvites: true,
+  sharedListUpdates: false,
+  recipeRecommendations: false,
+  mealPlanReminders: false,
+  cookingReminders: false,
+  weeklyDigest: false,
+  monthlyReport: false,
+  quietHoursEnabled: false,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '08:00',
+  quietHoursTimezone: 'UTC',
+  ...preferences,
+});
+
+// The account's feed reads restrictions oldest first.
+const ADDED_FROM = Date.UTC(2026, 0, 1);
+
+const restrictionRow = (
+  { id, item, severity = 'PREFERENCE', notes = null, ...kind }: RestrictionSeed,
+  index: number,
+) => ({
+  __typename: 'DietaryRestriction',
+  id,
+  createdAt: new Date(ADDED_FROM + index * 1000).toISOString(),
+  diet: kind.diet ?? null,
+  intolerance: kind.intolerance ?? null,
+  healthGoal: kind.healthGoal ?? null,
+  religiousDiet: kind.religiousDiet ?? null,
+  item: item ? { __typename: 'Item', ...item } : null,
+  severity,
+  notes,
+});
+
+const brandListRow = ({
+  id,
+  name,
+  enabled = true,
+  version = 1,
+  brands = [],
+}: BrandListSeed) => ({
+  __typename: 'BrandList',
+  id,
+  name,
+  enabled,
+  version,
+  entries: brands.map(brand => ({
+    __typename: 'BrandListEntry',
+    id: brand.entryId,
+    reason: brand.reason ?? null,
+    version: 1,
+    brand: { __typename: 'Brand', id: brand.brandId, name: brand.name },
+  })),
+});
+
+/**
+ * The account's settings on its row, and in the mirror a session fills from
+ * the row as it starts (`useSettingsMirror`); both go after the test. Its
+ * restrictions and brand lists land as its feed lands them.
+ */
+export const anAccount = ({
+  id,
+  readsIn = 'METRIC',
+  pricesOn = false,
+  settings: more = {},
+  profile,
+  dietaryProfile,
+  notifications,
+  restrictions = [],
+  brandLists = [],
+  defaultHomeId = null,
+  canAccessDevTools,
+  emailVerified,
+  held = true,
+}: AccountSeed = {}): Seed => ({
+  land() {
+    const state = useStore.getState();
+    before ??= { user: state.user, mirrored: mirroredFrom(state) };
+    if (id) {
+      useStore.setState({
+        user: {
+          id,
+          email: null,
+          emailVerified: emailVerified ?? true,
+          onBoarded: true,
+        },
+      });
+    }
+    const { user } = useStore.getState();
+    if (user) {
+      useStore.setState({
+        user: {
+          ...user,
+          ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
+          ...(emailVerified === undefined ? {} : { emailVerified }),
+        },
+      });
+    }
+    const settings = more && {
+      preferredUnitSystem: readsIn,
+      deviceUnitSystem: readsIn,
+      budgetAndPrices: pricesOn,
+      ...more,
+    };
+    writeUserSettings(settings, {
+      dietaryProfile: dietaryProfile && dietaryProfileRow(dietaryProfile),
+      ...(profile === undefined
+        ? {}
+        : { profile: profile && profileRow(profile) }),
+      ...(notifications === undefined
+        ? {}
+        : {
+            notificationPreferences:
+              notifications && notificationPreferencesRow(notifications),
+          }),
+      canAccessDevTools,
+      emailVerified,
+      defaultHomeId,
+      held,
+    });
+    if (restrictions.length > 0) landListSeed(restrictions.map(restrictionRow));
+    if (brandLists.length > 0) landListSeed(brandLists.map(brandListRow));
+    useStore.getState().mirrorSettings(mirroredFrom(settings));
+  },
+});
+
+afterEach(() => {
+  if (!before) return;
+  useStore.setState({ user: before.user });
+  useStore.getState().mirrorSettings(before.mirrored);
+  before = null;
+});

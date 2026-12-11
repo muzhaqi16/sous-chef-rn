@@ -1,309 +1,400 @@
-import { toastService } from '#services/toastService';
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
+import { aHome } from '#/test-utils/builders/home';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
-  ErrorCode,
-  RecipeIngredientMatchKind,
-} from '#graphql/generated/schemaTypes';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { aRecipe, type RecipeLineSeed } from '#/test-utils/builders/recipe';
+import { theReference } from '#/test-utils/builders/reference';
 import {
-  inputOf,
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
+  RecipeCookUsesDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
-import type { RootState } from '#store';
-import { useSelectedPantryId } from '#store/useAppStore';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { toastService } from '#services/toastService';
+import { isRecord } from '#utils/isRecord';
 import { useRecipeCookingActions } from '../useRecipeCookingActions';
-import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
-import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
+import type { CookContext } from '../useRecipeIngredientMatching';
+import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 
-jest.mock('#domain/reviewPrompt');
+const MINTED = /^[a-z][0-9a-z]{23,31}$/;
 
-// useRecipeIngredientMatching (used internally) reads the selected pantry id.
-let mockIsOnline = true;
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: (selector: (s: RootState) => unknown) =>
-    selector({
-      selectedPantryId: 'pantry-1',
-      isOnline: mockIsOnline,
-      apiReachable: null,
-    } as RootState),
-  useSelectedPantryId: jest.fn(() => 'pantry-1'),
-  useSelectedHomeId: jest.fn(() => 'home-1'),
-}));
+const RECIPE = 'recipe-1';
 
-const mockToastSuccess = jest.mocked(toastService.success);
-const mockToastError = jest.mocked(toastService.error);
-const mockToastWarning = jest.mocked(toastService.warning);
-const mockToastInfo = jest.mocked(toastService.info);
+/** recipe-1, written for two, with these lines. */
+const theRecipe = (...lines: RecipeLineSeed[]) =>
+  aRecipe({ id: RECIPE, servings: 2, lines });
 
-// Deterministic client-minted cooking-log id so we can assert the mutation
-// sends it.
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => 'client-cooklog-1'),
-}));
-
-beforeEach(() => {
-  jest.useFakeTimers();
+/** A line of one cup, unless it says otherwise. */
+const aLine = (
+  id: string,
+  line: Partial<Omit<RecipeLineSeed, 'id'>> = {},
+): RecipeLineSeed => ({
+  id,
+  name: `Line ${id}`,
+  quantity: 1,
+  unit: 'cup',
+  ...line,
 });
 
-afterEach(() => {
-  jest.useRealTimers();
+/** The selected pantry, holding these stacks. */
+const thePantry = (...items: PantryItemSeed[]) =>
+  aPantry({ id: 'pantry-1', selected: true, items });
+
+/** A stack of five pieces, unless it says otherwise. */
+const aStack = (
+  id: string,
+  stack: Partial<Omit<PantryItemSeed, 'id'>> = {},
+): PantryItemSeed =>
+  aPantryItem({ id, name: `Stack ${id}`, quantity: 5, ...stack });
+
+const HOME = aHome({ id: 'home-1', pantries: ['pantry-1'] });
+
+/** The units the recipe, its stacks and the server's answers are stated in. */
+const UNITS = theReference({
+  units: [
+    { id: 'unit-pc', symbol: 'pc', type: 'COUNT' },
+    { id: 'unit-cup', symbol: 'cup', type: 'VOLUME' },
+    { id: 'unit-tbsp', symbol: 'tbsp', type: 'VOLUME' },
+    { id: 'unit-mL', symbol: 'mL', type: 'VOLUME' },
+    { id: 'unit-g', symbol: 'g', type: 'WEIGHT' },
+  ],
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.mocked(useSelectedPantryId).mockReturnValue('pantry-1');
-});
-
-interface SkippedIngredient {
-  itemName: string;
-  code: ErrorCode;
+interface MatchSeed {
+  line: string;
+  /** The server's pick; none unless stated. */
+  stack?: string | null;
+  alternatives?: string[];
+  /** Whether the pick covers the line; it does when there is one. */
+  available?: boolean;
+  amount?: number | null;
+  /** The unit of the amount, by symbol; the line's own unless stated. */
+  unit?: string;
 }
 
-const skip = (itemName: string, code: ErrorCode): SkippedIngredient => ({
-  itemName,
-  code,
+/** The server's match for a line: two of it, from the stack named. */
+const aMatch = ({
+  line,
+  stack = null,
+  alternatives = [],
+  available = stack !== null,
+  amount = 2,
+  unit,
+}: MatchSeed) => ({
+  ingredient: { id: line },
+  isAvailable: available,
+  suggestedQuantity: amount,
+  suggestedUnit: unit === undefined ? null : { id: `unit-${unit}` },
+  matchedPantryItem: stack === null ? null : { id: stack },
+  alternativeMatches: alternatives.map(id => ({ id })),
 });
 
-// Stated, not left to the schema filler: the success toast branches on it, so
-// a generated non-empty list would silently exercise the wrong arm.
-const cookedMock = (skippedIngredients: SkippedIngredient[] = []) =>
-  recordMock(MarkRecipeAsCookedDocument, {
-    data: {
-      markRecipeAsCooked: {
-        __typename: 'MarkRecipeAsCookedPayload',
-        skippedIngredients,
-        // The one stack these cooks draw on, which still holds some after.
-        cookingLog: {
-          pantryItemsUsedConnection: {
-            edges: [
-              {
-                node: {
-                  quantityUsed: 1,
-                  pantryItem: { id: 'pi-1', quantity: 4 },
-                },
-              },
-            ],
-            pageInfo: { hasNextPage: false },
-          },
-        },
-        mealPlanItem: null,
-      },
+/** A row a cook recorded: what its stack gave, and what the stack holds after. */
+interface UseSeed {
+  stack: string;
+  quantity: number;
+  unit: string;
+  left?: number;
+}
+
+/** A page of a cook's rows; a later page names each stack by its key alone. */
+const usesPage = (
+  uses: readonly UseSeed[],
+  hasNextPage = false,
+  later = false,
+) => ({
+  edges: uses.map((use, index) => ({
+    node: {
+      id: `use-${use.stack}-${index}`,
+      quantityUsed: use.quantity,
+      usageUnit: { id: `unit-${use.unit}` },
+      pantryItem: later
+        ? { id: use.stack }
+        : { id: use.stack, quantity: use.left ?? 3 },
     },
-  });
+  })),
+  pageInfo: { hasNextPage, endCursor: hasNextPage ? 'cursor-1' : null },
+});
 
-// No payload and no error: the offline queue took the write.
-const queuedCookMock = () =>
-  recordMock(MarkRecipeAsCookedDocument, {
-    data: { markRecipeAsCooked: null },
-  });
+const inputOf = (variables: Record<string, unknown> | undefined) =>
+  isRecord(variables?.input) ? variables.input : {};
 
-const refusedCookMock = () =>
-  recordMock(MarkRecipeAsCookedDocument, {
-    data: {
-      markRecipeAsCooked: {
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        field: 'servings',
-      },
-    },
-  });
+/** The id the device minted for its cook, as the server read it. */
+const cookIdOf = (variables: Record<string, unknown>): string => {
+  const { id } = inputOf(variables);
+  return typeof id === 'string' ? id : '';
+};
 
-const renderCooking = (
-  operationMocks: MockedResponse[],
-  cache?: InMemoryCache,
-) =>
-  renderHookWithApollo(
-    () => useRecipeCookingActions({ recipeId: 'recipe-1' }),
-    { operationMocks, cache },
+interface CookAnswer {
+  /** What the server could not draw, by its stack's name. */
+  skipped?: readonly (string | [string, ErrorCode])[];
+  /** What each stack recorded; every stack the cook named, as asked, unless stated. */
+  uses?: readonly UseSeed[];
+  hasNextPage?: boolean;
+}
+
+/** What the cook sent, as asked: every entry recorded what it asked of its stack. */
+const askedOf = (variables: Record<string, unknown>): UseSeed[] => {
+  const { ingredientsUsed } = inputOf(variables);
+  return (Array.isArray(ingredientsUsed) ? ingredientsUsed : []).flatMap(
+    (usage: unknown) =>
+      isRecord(usage) &&
+      typeof usage.pantryItemId === 'string' &&
+      typeof usage.actualQuantity === 'number' &&
+      typeof usage.actualUnitId === 'string'
+        ? [
+            {
+              stack: usage.pantryItemId,
+              quantity: usage.actualQuantity,
+              unit: usage.actualUnitId.replace(/^unit-/, ''),
+            },
+          ]
+        : [],
   );
+};
 
-type Cooking = ReturnType<typeof useRecipeCookingActions>;
-
-/** A quick cook of four servings that deducts, unless `args` says otherwise. */
-const cook = (
-  result: { current: Cooking },
-  args: Partial<Parameters<Cooking['handleMarkAsCooked']>[0]> = {},
+/** A server taking each cook it is sent, as `answer` says it went. */
+const taking = (
+  server: EdgeServer,
+  { skipped = [], uses, hasNextPage = false }: CookAnswer = {},
 ) =>
-  act(async () => {
-    void result.current.handleMarkAsCooked({
+  server.answersFrom(MarkRecipeAsCookedDocument, variables => ({
+    markRecipeAsCooked: {
+      __typename: 'MarkRecipeAsCookedPayload',
+      converged: false,
+      recipe: { id: RECIPE, savedDetails: null },
+      // Stated even when empty: left out, the SDL fills in entries.
+      skippedIngredients: skipped.map(skip => {
+        const [itemName, code] =
+          typeof skip === 'string' ? [skip, ErrorCode.UnitInvalid] : skip;
+        return { itemName, code };
+      }),
+      cookingLog: {
+        id: cookIdOf(variables),
+        pantryItemsUsedConnection: usesPage(
+          uses ?? askedOf(variables),
+          hasNextPage,
+        ),
+      },
+      mealPlanItem: null,
+    },
+  }));
+
+/** A server refusing each cook, naming the field at fault where `path` says. */
+const refusing = (server: EdgeServer, code: ErrorCode, path?: string) =>
+  server.answers(MarkRecipeAsCookedDocument, {
+    markRecipeAsCooked: {
+      __typename: 'ValidationError',
+      code,
+      issues: path === undefined ? [] : [{ path }],
+    },
+  });
+
+const conflicting = (server: EdgeServer, code: ErrorCode) =>
+  server.answers(MarkRecipeAsCookedDocument, {
+    markRecipeAsCooked: { __typename: 'ConflictError', code },
+  });
+
+/** A server matching recipe-1's lines as stated. */
+const matching = (...matches: MatchSeed[]) =>
+  new EdgeServer().answers(MatchRecipeIngredientsToPantryDocument, {
+    matchRecipeIngredientsToPantry: matches.map(aMatch),
+  });
+
+const cooksSent = (server: EdgeServer) =>
+  server.requestsFor(MarkRecipeAsCookedDocument).map(inputOf);
+
+/** Cooking recipe-1 on a device holding `seed`, in the selected home. */
+const cookingOn = (
+  server: EdgeServer,
+  seed: readonly Seed[],
+  context: CookContext = {},
+) =>
+  renderHookOnDevice(
+    () => useRecipeCookingActions({ recipeId: RECIPE, ...context }),
+    { seed: [UNITS, HOME, ...seed], link: server.link },
+  ).result;
+
+type Cooking = ReturnType<typeof cookingOn>;
+type CookInput = Parameters<Cooking['current']['handleMarkAsCooked']>[0];
+
+/** A cook of four servings that deducts, without the review unless asked. */
+const cook = (cooking: Cooking, entered: Partial<CookInput> = {}) =>
+  act(() =>
+    cooking.current.handleMarkAsCooked({
       servings: 4,
       deductFromPantry: true,
       useGranularDeduction: false,
-      ...args,
+      ...entered,
+    }),
+  );
+
+/** A cook of four servings that asks for the review. */
+const review = (cooking: Cooking, entered: Partial<CookInput> = {}) =>
+  cook(cooking, { useGranularDeduction: true, ...entered });
+
+const confirm = (cooking: Cooking) =>
+  act(() => cooking.current.handleConfirmReview());
+
+const reviewed = (cooking: Cooking) =>
+  cooking.current.ingredientMatching.editableMatches;
+
+/** The draws each cook sent. */
+const drawsSent = (server: EdgeServer) =>
+  cooksSent(server).map(({ ingredientsUsed }) => ingredientsUsed);
+
+const listen = () => {
+  const heard: TutorialEvent[] = [];
+  const stop = onTutorialEvent(event => heard.push(event));
+  return { heard, stop };
+};
+
+const success = jest.mocked(toastService.success);
+const warning = jest.mocked(toastService.warning);
+const info = jest.mocked(toastService.info);
+const error = jest.mocked(toastService.error);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('a quick cook', () => {
+  it('records the cook under a minted id, drawing on the selected pantry', async () => {
+    const server = taking(new EdgeServer(), {
+      uses: [{ stack: 'pi-eggs', quantity: 4, unit: 'pc' }],
     });
-  });
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+    const { heard, stop } = listen();
 
-describe('useRecipeCookingActions', () => {
-  beforeEach(() => jest.mocked(askForReviewAfterSuccess).mockClear());
+    const outcome = await cook(cooking);
+    stop();
 
-  it('cookExternalError when recipeId is undefined', async () => {
-    const { result } = renderHookWithApollo(() =>
-      useRecipeCookingActions({ recipeId: undefined }),
-    );
-
-    await cook(result);
-
-    expect(mockToastError).toHaveBeenCalledWith(
-      'Cannot mark external recipes as cooked. Please save the recipe first.',
-    );
-  });
-
-  it('a deducting quick cook sends a client-minted id and the selected pantry', async () => {
-    const cooked = cookedMock();
-    const { result } = renderCooking([cooked.mock]);
-
-    await cook(result);
-
-    await drainTimers();
-    expect(cooked.fired.length).toBeGreaterThan(0);
-    expect(cooked.fired).toEqual([
-      {
-        input: {
-          id: 'client-cooklog-1',
-          recipeId: 'recipe-1',
-          servings: 4,
-          deductFromPantry: true,
-          pantryId: 'pantry-1',
-        },
-        stacksFirst: 100,
-      },
-    ]);
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalledWith(
+    const [sent] = cooksSent(server);
+    expect(sent).toEqual({
+      id: expect.stringMatching(MINTED),
+      recipeId: RECIPE,
+      servings: 4,
+      deductFromPantry: true,
+      pantryId: 'pantry-1',
+    });
+    expect(outcome).toBe('done');
+    expect(success).toHaveBeenCalledWith(
       'Recipe marked as cooked. Deducted from 1 pantry item.',
     );
-    expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
+    expect(heard).toEqual(['recipe.cooked']);
   });
 
   // Omitted, the server deducts from the default pantry of the default home.
-  it('names no pantry for a deducting cook when none is selected', async () => {
-    jest.mocked(useSelectedPantryId).mockReturnValue(null);
-    const cooked = cookedMock();
-    const { result } = renderCooking([cooked.mock]);
+  it('names no pantry when none is selected, and offers no review', async () => {
+    const server = taking(new EdgeServer());
+    const cooking = cookingOn(server, [theRecipe()]);
 
-    await cook(result);
+    await cook(cooking);
 
-    await drainTimers();
-    expect(cooked.fired).toHaveLength(1);
-    expect(inputOf(cooked.fired[0]!)).toMatchObject({ deductFromPantry: true });
-    expect(inputOf(cooked.fired[0]!)).not.toHaveProperty('pantryId');
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalled();
+    expect(cooking.current.ingredientMatching.hasPantry).toBe(false);
+    expect(cooksSent(server)).toEqual([
+      expect.not.objectContaining({ pantryId: expect.anything() }),
+    ]);
+  });
+
+  it('says the pantry was left alone when the cook deducts nothing', async () => {
+    const server = taking(new EdgeServer());
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+
+    await cook(cooking, { deductFromPantry: false });
+
+    expect(cooksSent(server)).toEqual([
+      expect.objectContaining({ deductFromPantry: false }),
+    ]);
+    expect(cooksSent(server)[0]).not.toHaveProperty('pantryId');
+    expect(success).toHaveBeenCalledWith('Recipe marked as cooked!');
+  });
+
+  // COOK-03: a cook states what it recorded, never what it asked for.
+  it('says a deducting cook that drew on no stack left the pantry unchanged', async () => {
+    const server = taking(new EdgeServer(), { uses: [] });
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+
+    await cook(cooking);
+
+    expect(success).toHaveBeenCalledWith(
+      "Recipe marked as cooked. Your pantry wasn't changed.",
+    );
   });
 
   // The server names what it could not deduct; an unqualified success would
   // hide a pantry that is now wrong. The code says WHY, so a shared cause is
   // stated, and a mixed batch states none.
-  it.each([
-    {
-      name: 'does not report full success when the server skipped an ingredient',
-      skipped: [skip('Garlic', ErrorCode.InternalServerError)],
-      toast: 'Recipe marked as cooked. Garlic could not be deducted.',
-    },
-    {
-      name: 'names the other skips and leaves a line stating no amount out of them',
-      skipped: [
-        skip('Salt', ErrorCode.UnstatedAmount),
-        skip('Garlic', ErrorCode.UnitInvalid),
-      ],
-      toast:
-        'Recipe marked as cooked. Garlic could not be deducted: its unit does not convert to the pantry stack.',
-    },
-    {
-      name: 'names the cause when every skip is the same one',
-      skipped: [
-        skip('Garlic', ErrorCode.UnitInvalid),
-        skip('Basil', ErrorCode.UnitInvalid),
-      ],
-      toast:
-        'Recipe marked as cooked. Garlic, Basil could not be deducted: their units do not convert to the pantry stack.',
-    },
-    {
+  it.each<[string, (string | [string, ErrorCode])[], string]>([
+    [
+      'names a line the server could not draw',
+      [['Garlic', ErrorCode.InternalServerError]],
+      'Recipe marked as cooked. Garlic could not be deducted.',
+    ],
+    [
+      'leaves a line stating no amount out of the others',
+      [['Salt', ErrorCode.UnstatedAmount], 'Garlic'],
+      'Recipe marked as cooked. Garlic could not be deducted: its unit does not convert to the pantry stack.',
+    ],
+    [
+      'names the cause when every skip is the same one',
+      ['Garlic', 'Basil'],
+      'Recipe marked as cooked. Garlic, Basil could not be deducted: their units do not convert to the pantry stack.',
+    ],
+    [
       // Naming the unit cause here would be true of Garlic and false of Basil.
-      name: 'names the lines but claims no cause when the causes differ',
-      skipped: [
-        skip('Garlic', ErrorCode.UnitInvalid),
-        skip('Basil', ErrorCode.InternalServerError),
-      ],
-      toast: 'Recipe marked as cooked. Garlic, Basil could not be deducted.',
-    },
-    {
-      name: 'caps the names and counts the rest',
-      skipped: ['Garlic', 'Basil', 'Thyme', 'Sage', 'Dill'].map(itemName =>
-        skip(itemName, ErrorCode.UnitInvalid),
-      ),
-      toast:
-        'Recipe marked as cooked. Garlic, Basil, Thyme and 2 more could not be deducted: their units do not convert to the pantry stack.',
-    },
-    {
-      // itemName is non-null on the wire, but a blank one would read as a gap
-      // in the list, so it drops out and the count still accounts for it.
-      name: 'states the count alone when no name survives',
-      skipped: [skip('  ', ErrorCode.UnitInvalid)],
-      toast:
-        'Recipe marked as cooked. 1 ingredient could not be deducted: its unit does not convert to the pantry stack.',
-    },
-  ])('$name', async ({ skipped, toast }) => {
-    const { result } = renderCooking([cookedMock(skipped).mock]);
+      'claims no cause when the causes differ',
+      ['Garlic', ['Basil', ErrorCode.InternalServerError]],
+      'Recipe marked as cooked. Garlic, Basil could not be deducted.',
+    ],
+    [
+      'caps the names and counts the rest',
+      ['Garlic', 'Basil', 'Thyme', 'Sage', 'Dill'],
+      'Recipe marked as cooked. Garlic, Basil, Thyme and 2 more could not be deducted: their units do not convert to the pantry stack.',
+    ],
+    [
+      // A blank name would read as a gap in the list; the count still covers it.
+      'states the count alone when no name survives',
+      ['  '],
+      'Recipe marked as cooked. 1 ingredient could not be deducted: its unit does not convert to the pantry stack.',
+    ],
+  ])('%s', async (_label, skipped, said) => {
+    const server = taking(new EdgeServer(), {
+      skipped,
+      uses: [{ stack: 'pi-eggs', quantity: 4, unit: 'pc' }],
+    });
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-    await cook(result);
+    await cook(cooking);
 
-    await drainTimers();
-    expect(mockToastWarning).toHaveBeenCalledWith(toast);
-    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith(said);
+    expect(success).not.toHaveBeenCalled();
   });
 
-  it('leaves the cache holding what a cooked stack has left', async () => {
-    // A cook publishes no pantry event: the stacks it returns are the update.
-    const cache = seedCache([
-      { __typename: 'PantryItem', id: 'pi-rice', quantity: 500 },
-    ]);
-    const cooked = recordMock(MarkRecipeAsCookedDocument, {
-      data: {
-        markRecipeAsCooked: {
-          __typename: 'MarkRecipeAsCookedPayload',
-          skippedIngredients: [],
-          cookingLog: {
-            pantryItemsUsedConnection: {
-              edges: [
-                { node: { pantryItem: { id: 'pi-rice', quantity: 300 } } },
-              ],
-            },
-          },
-        },
-      },
-    });
-    const { result } = renderCooking([cooked.mock], cache);
-
-    await cook(result);
-
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalled();
-    expect(cache.extract()['PantryItem:pi-rice']).toMatchObject({
-      quantity: 300,
-    });
-  });
-
+  // "Salt, to taste" has nothing to deduct: there is nothing for the user to fix.
   it('reports a cook that skipped only lines stating no amount as a plain success', async () => {
-    // "Salt, to taste" has nothing to deduct: there is nothing for the user to fix.
-    const { result } = renderCooking([
-      cookedMock([skip('Salt', ErrorCode.UnstatedAmount)]).mock,
-    ]);
+    const server = taking(new EdgeServer(), {
+      skipped: [['Salt', ErrorCode.UnstatedAmount]],
+      uses: [{ stack: 'pi-eggs', quantity: 4, unit: 'pc' }],
+    });
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-    await cook(result);
+    await cook(cooking);
 
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalled();
-    expect(mockToastWarning).not.toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith(
+      'Recipe marked as cooked. Deducted from 1 pantry item.',
+    );
+    expect(warning).not.toHaveBeenCalled();
   });
 
   // Queued work is never described as taken by the server.
@@ -311,523 +402,921 @@ describe('useRecipeCookingActions', () => {
     [true, 'Cooked. Your pantry updates when it syncs.'],
     [false, "Cooked. It's saved when it syncs."],
   ])(
-    'says a quick cook queued offline (deducting: %s) is saved, never done',
+    'says a cook queued offline (deducting: %s) is saved, never done',
     async (deductFromPantry, said) => {
-      const queued = queuedCookMock();
-      const { result } = renderCooking([queued.mock]);
+      const server = new EdgeServer().answers(MarkRecipeAsCookedDocument, {
+        markRecipeAsCooked: null,
+      });
+      const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-      await cook(result, { deductFromPantry });
+      await cook(cooking, { deductFromPantry });
 
-      await drainTimers();
-      expect(queued.fired).toHaveLength(1);
-      expect(mockToastInfo).toHaveBeenCalledWith(said);
-      expect(mockToastSuccess).not.toHaveBeenCalled();
+      expect(info).toHaveBeenCalledWith(said);
+      expect(success).not.toHaveBeenCalled();
     },
   );
 
-  it('shows the no-deduction success toast when deductFromPantry is false', async () => {
-    const cooked = cookedMock();
-    const { result } = renderCooking([cooked.mock]);
-
-    await cook(result, { servings: 2, deductFromPantry: false });
-
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalledWith('Recipe marked as cooked!');
-    // A cook that deducts nothing draws on no pantry.
-    expect(cooked.fired).toHaveLength(1);
-    expect(inputOf(cooked.fired[0]!)).toMatchObject({
-      deductFromPantry: false,
-    });
-    expect(inputOf(cooked.fired[0]!)).not.toHaveProperty('pantryId');
-  });
-
-  // A review with nothing to draw still records the cook, and says so.
-  it('records a reviewed cook without deducting, and says the pantry was not changed', async () => {
-    const cooked = cookedMock();
-    const { result } = renderCooking([cooked.mock]);
-
-    await drained(() => result.current.handleRecordWithoutDeducting());
-
-    await drainTimers();
-    expect(cooked.fired).toHaveLength(1);
-    expect(inputOf(cooked.fired[0]!)).toMatchObject({
-      deductFromPantry: false,
-    });
-    expect(mockToastSuccess).toHaveBeenCalledWith(
-      "Recipe marked as cooked. Your pantry wasn't changed.",
+  it('keeps the sheet for a retry when the server refuses, naming the field', async () => {
+    const server = refusing(
+      new EdgeServer(),
+      ErrorCode.ValidationFailed,
+      'servings',
     );
-  });
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+    const { heard, stop } = listen();
 
-  it('toasts the failure message and keeps the sheet open when the server rejects', async () => {
-    const { result } = renderCooking([refusedCookMock().mock]);
-
-    const outcome = await drained(() =>
-      result.current.handleMarkAsCooked({
-        servings: 4,
-        deductFromPantry: true,
-        useGranularDeduction: false,
-      }),
-    );
+    const outcome = await cook(cooking);
+    stop();
 
     expect(outcome).toBe('retry');
-    // The refusal names `servings`, which has copy of its own.
-    await drainTimers();
-    expect(mockToastError).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       'Enter a number of servings greater than zero',
     );
-    expect(mockToastSuccess).not.toHaveBeenCalled();
-    expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
   });
 
-  // "Cook from your pantry" waits for this, however the cook was made.
-  describe('the event a waiting guide continues on', () => {
-    const listen = () => {
-      const heard: TutorialEvent[] = [];
-      const stop = onTutorialEvent(event => heard.push(event));
-      return { heard, stop };
-    };
+  it('turns down a recipe that is not in the app', async () => {
+    const server = taking(new EdgeServer());
+    const { result } = renderHookOnDevice(
+      () => useRecipeCookingActions({ recipeId: undefined }),
+      { link: server.link },
+    );
 
-    it('is sent for a cook the server took', async () => {
-      const { heard, stop } = listen();
-      const { result } = renderCooking([cookedMock().mock]);
+    await cook(result);
 
-      await cook(result);
-      await drainTimers();
-      stop();
-
-      expect(heard).toEqual(['recipe.cooked']);
-    });
-
-    it('is not sent for a refused cook', async () => {
-      const { heard, stop } = listen();
-      const { result } = renderCooking([refusedCookMock().mock]);
-
-      await cook(result);
-      await drainTimers();
-      stop();
-
-      expect(heard).toEqual([]);
-    });
+    expect(cooksSent(server)).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      'Cannot mark external recipes as cooked. Please save the recipe first.',
+    );
   });
+});
 
-  it('skip review sends a client-minted id and the selected pantry', async () => {
-    const cooked = cookedMock();
-    const { result } = renderCooking([cooked.mock]);
-
-    await act(async () => {
-      result.current.handleSkipReview();
-    });
-
-    await drainTimers();
-    expect(cooked.fired.length).toBeGreaterThan(0);
-    expect(cooked.fired).toEqual([
-      {
-        input: {
-          id: 'client-cooklog-1',
-          recipeId: 'recipe-1',
-          deductFromPantry: true,
-          pantryId: 'pantry-1',
-        },
-        stacksFirst: 100,
-      },
+describe('the review', () => {
+  // `$servings` is a Float: two and a half servings is asked for as it is.
+  it('asks for the draws of the servings entered, unrounded, and opens on them', async () => {
+    const server = matching({ line: 'ing-1', stack: 'pi-1', unit: 'cup' });
+    const cooking = cookingOn(server, [
+      theRecipe(aLine('ing-1', { name: 'Flour' })),
+      thePantry(aStack('pi-1', { name: 'Bread flour' })),
     ]);
-    // The toast is this test's subject, so it is asserted here rather than
-    // left to the teardown's flush of pending work.
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Recipe marked as cooked. Deducted from 1 pantry item.',
-    );
+
+    const outcome = await review(cooking, { servings: 2.5 });
+
+    expect(server.requestsFor(MatchRecipeIngredientsToPantryDocument)).toEqual([
+      { recipeId: RECIPE, pantryId: 'pantry-1', servings: 2.5 },
+    ]);
+    expect(outcome).toBe('done');
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
+    expect(
+      reviewed(cooking).map(line => [
+        line.ingredient.name,
+        line.selectedStack?.name,
+        line.adjustedQuantity,
+        line.adjustedUnitId,
+      ]),
+    ).toEqual([['Flour', 'Bread flour', 2, 'unit-cup']]);
   });
 
-  // A cook that asked for the review deducts nothing unreviewed.
-  describe('when the ingredient review cannot load', () => {
-    const noMatches = () =>
-      recordMock(MatchRecipeIngredientsToPantryDocument, {
-        error: new Error('Network request failed'),
-      });
-
-    it.each([true, false])(
-      'keeps the sheet open with the review off, and records nothing (online: %s)',
-      async online => {
-        mockIsOnline = online;
-        const cooked = cookedMock();
-        const { result } = renderCooking([noMatches().mock, cooked.mock]);
-
-        const outcome = await drained(() =>
-          result.current.handleMarkAsCooked({
-            servings: 2,
-            deductFromPantry: true,
-            useGranularDeduction: true,
-          }),
-        );
-        mockIsOnline = true;
-
-        expect(outcome).toBe('reviewUnavailable');
-        expect(cooked.fired).toHaveLength(0);
-        expect(mockToastSuccess).not.toHaveBeenCalled();
-        expect(mockToastInfo).not.toHaveBeenCalled();
-      },
+  // An empty stack would only fail its deduction; a line stating no amount, or
+  // an optional one, waits for the cook to include it.
+  it('says what the pantry covers, and includes only what it can draw', async () => {
+    const server = matching(
+      { line: 'ing-held', stack: 'pi-full' },
+      { line: 'ing-short', stack: 'pi-some', available: false },
+      { line: 'ing-empty', stack: 'pi-empty', available: false },
+      { line: 'ing-none' },
+      { line: 'ing-optional', stack: 'pi-full' },
+      { line: 'ing-to-taste', stack: 'pi-full', amount: null },
     );
+    const cooking = cookingOn(server, [
+      theRecipe(
+        aLine('ing-held'),
+        aLine('ing-short'),
+        aLine('ing-empty'),
+        aLine('ing-none'),
+        aLine('ing-optional', { isOptional: true }),
+        aLine('ing-to-taste', { quantity: null }),
+      ),
+      thePantry(
+        aStack('pi-full'),
+        aStack('pi-some', { quantity: 1 }),
+        aStack('pi-empty', { quantity: 0 }),
+      ),
+    ]);
+
+    await review(cooking);
+
+    expect(
+      reviewed(cooking).map(line => [line.ingredient.id, line.isIncluded]),
+    ).toEqual([
+      ['ing-held', true],
+      ['ing-short', true],
+      ['ing-empty', false],
+      ['ing-none', false],
+      ['ing-optional', false],
+      ['ing-to-taste', false],
+    ]);
+    expect(cooking.current.ingredientMatching.matchSummary).toEqual({
+      total: 6,
+      available: 3,
+      partial: 1,
+      missing: 2,
+      included: 2,
+    });
+  });
+
+  it('reads each line as the device holds it, and drops a match naming one it does not show', async () => {
+    const server = matching(
+      { line: 'ing-1', stack: 'pi-1' },
+      { line: 'ing-9', stack: 'pi-1' },
+    );
+    const cooking = cookingOn(server, [
+      theRecipe(aLine('ing-1', { name: 'Shallots' })),
+      thePantry(aStack('pi-1')),
+    ]);
+
+    await review(cooking);
+
+    expect(reviewed(cooking).map(line => line.ingredient.name)).toEqual([
+      'Shallots',
+    ]);
   });
 
   it('records a recipe with nothing to draw as cooked, its pantry unchanged', async () => {
-    const cooked = cookedMock();
-    const { result } = renderCooking([
-      recordMock(MatchRecipeIngredientsToPantryDocument, {
-        data: { matchRecipeIngredientsToPantry: [] },
-      }).mock,
-      cooked.mock,
-    ]);
+    const server = taking(matching());
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-    const outcome = await drained(() =>
-      result.current.handleMarkAsCooked({
-        servings: 2,
-        deductFromPantry: true,
-        useGranularDeduction: true,
-      }),
-    );
-    await drainTimers();
+    const outcome = await review(cooking);
 
     expect(outcome).toBe('done');
-    expect(inputOf(cooked.fired[0]!)).toMatchObject({
-      deductFromPantry: false,
-    });
-    expect(mockToastSuccess).toHaveBeenCalledWith(
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+    expect(cooksSent(server)).toEqual([
+      expect.objectContaining({ deductFromPantry: false }),
+    ]);
+    expect(success).toHaveBeenCalledWith(
       "Recipe marked as cooked. Your pantry wasn't changed.",
     );
   });
 
-  // COOK-03: a cook states what it recorded, never what it asked for.
-  it('says a deducting cook that drew on no stack left the pantry unchanged', async () => {
-    const cooked = recordMock(MarkRecipeAsCookedDocument, {
-      data: {
-        markRecipeAsCooked: {
-          __typename: 'MarkRecipeAsCookedPayload',
-          skippedIngredients: [],
-          cookingLog: {
-            pantryItemsUsedConnection: {
-              edges: [],
-              pageInfo: { hasNextPage: false },
-            },
-          },
-          mealPlanItem: null,
-        },
-      },
-    });
-    const { result } = renderCooking([cooked.mock]);
-
-    await cook(result);
-    await drainTimers();
-
-    expect(mockToastSuccess).toHaveBeenCalledWith(
-      "Recipe marked as cooked. Your pantry wasn't changed.",
+  // A cook that asked for the review deducts nothing unreviewed; offline the
+  // read fails, and the cook sheet says so, not the review.
+  it('stays open with the review off when the review cannot be read, recording nothing', async () => {
+    const server = taking(new EdgeServer()).fails(
+      MatchRecipeIngredientsToPantryDocument,
+      new Error('Network request failed'),
     );
+    const cooking = cookingOn(server, [theRecipe(), thePantry()]);
+
+    const outcome = await review(cooking);
+
+    expect(outcome).toBe('reviewUnavailable');
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+    expect(cooksSent(server)).toEqual([]);
+    expect(info).not.toHaveBeenCalled();
   });
 
-  // The review opens with the servings and notes the cook entered; skipping it
-  // must cook those, not the whole recipe without the notes.
-  it('skip review cooks the servings and notes entered before the review', async () => {
-    const matches = recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: {
-        matchRecipeIngredientsToPantry: [
-          {
-            matchKind: RecipeIngredientMatchKind.Item,
-            matchedPantryItem: { id: 'pi-1' },
-          },
-        ],
-      },
-    });
-    const cooked = cookedMock();
-    const { result } = renderCooking([matches.mock, cooked.mock]);
+  it('asks for a pantry when none is selected', async () => {
+    const server = matching({ line: 'ing-1', stack: 'pi-1' });
+    const cooking = cookingOn(server, [theRecipe(aLine('ing-1'))]);
 
-    await cook(result, {
+    const outcome = await review(cooking);
+
+    expect(outcome).toBe('reviewUnavailable');
+    expect(server.requestsFor(MatchRecipeIngredientsToPantryDocument)).toEqual(
+      [],
+    );
+    expect(error).toHaveBeenCalledWith('Recipe or pantry not available');
+  });
+});
+
+describe('confirming the review', () => {
+  const TWO_LINES = [
+    theRecipe(aLine('ing-1'), aLine('ing-2', { unit: 'g' })),
+    thePantry(aStack('pi-1'), aStack('pi-2', { unit: { symbol: 'g' } })),
+  ];
+  const FIRST: MatchSeed = { line: 'ing-1', stack: 'pi-1', unit: 'cup' };
+  // No unit suggested: the draw is in the line's own.
+  const SECOND: MatchSeed = { line: 'ing-2', stack: 'pi-2', amount: 3 };
+  const TWO_MATCHES = [FIRST, SECOND];
+
+  it('sends one write that draws exactly the stacks stated, with the servings and note entered', async () => {
+    const server = taking(matching(...TWO_MATCHES));
+    const cooking = cookingOn(server, TWO_LINES);
+    const { heard, stop } = listen();
+
+    await review(cooking, { servings: 2, notes: 'Halved it' });
+    await confirm(cooking);
+    stop();
+
+    const [sent] = cooksSent(server);
+    expect(sent).toEqual({
+      id: expect.stringMatching(MINTED),
+      recipeId: RECIPE,
+      pantryId: 'pantry-1',
+      deductFromPantry: true,
+      exactStacks: true,
       servings: 2,
-      useGranularDeduction: true,
       notes: 'Halved it',
+      ingredientsUsed: [
+        {
+          recipeIngredientId: 'ing-1',
+          pantryItemId: 'pi-1',
+          actualQuantity: 2,
+          actualUnitId: 'unit-cup',
+        },
+        {
+          recipeIngredientId: 'ing-2',
+          pantryItemId: 'pi-2',
+          actualQuantity: 3,
+          actualUnitId: 'unit-g',
+        },
+      ],
     });
-    await drainTimers();
-    expect(result.current.ingredientMatching.isSheetVisible).toBe(true);
+    expect(success).toHaveBeenCalledWith('Deducted 2 ingredients from pantry');
+    expect(heard).toEqual(['recipe.cooked']);
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+    expect(reviewed(cooking)).toEqual([]);
+  });
 
-    await act(async () => {
-      result.current.handleSkipReview();
-    });
-
-    await drainTimers();
-    expect(cooked.fired.length).toBeGreaterThan(0);
-    expect(cooked.fired).toContainEqual(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          servings: 2,
-          notes: 'Halved it',
-          deductFromPantry: true,
-        }),
+  // "Olive oil" is served by the plain bottle and by the extra virgin stack
+  // under its concept; the one the user picks is the one deducted.
+  it("draws on the stack the cook picked over the server's pick", async () => {
+    const server = taking(
+      matching({
+        line: 'ing-oil',
+        stack: 'pi-oil',
+        alternatives: ['pi-evoo'],
+        unit: 'mL',
       }),
     );
-    await drainTimers();
-    expect(mockToastSuccess).toHaveBeenCalled();
+    const cooking = cookingOn(server, [
+      theRecipe(aLine('ing-oil')),
+      thePantry(aStack('pi-oil'), aStack('pi-evoo')),
+    ]);
+    await review(cooking);
+
+    const [line] = reviewed(cooking);
+    expect(line?.stackOptions.map(stack => stack.id)).toEqual([
+      'pi-oil',
+      'pi-evoo',
+    ]);
+    act(() => {
+      cooking.current.ingredientMatching.updateMatch(0, {
+        selectedStack: line?.stackOptions[1] ?? null,
+      });
+    });
+    await confirm(cooking);
+
+    expect(drawsSent(server)).toEqual([
+      [
+        {
+          recipeIngredientId: 'ing-oil',
+          pantryItemId: 'pi-evoo',
+          actualQuantity: 2,
+          actualUnitId: 'unit-mL',
+        },
+      ],
+    ]);
   });
 
-  it('a confirmed review records the servings and notes entered before it', async () => {
-    const matches = recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: {
-        matchRecipeIngredientsToPantry: [
-          {
-            matchKind: RecipeIngredientMatchKind.Item,
-            availableQuantity: 5,
-            suggestedQuantity: 1,
-            matchedPantryItem: { id: 'pi-1' },
-            ingredient: { id: 'ing-1', isOptional: false },
-          },
-        ],
-      },
+  it('leaves out a line whose amount the cook cleared', async () => {
+    const server = taking(matching(...TWO_MATCHES));
+    const cooking = cookingOn(server, TWO_LINES);
+    await review(cooking);
+
+    act(() => {
+      cooking.current.ingredientMatching.updateMatch(0, {
+        adjustedQuantity: 0,
+      });
     });
-    // The reviewed cook is the quick cook's own write, stating its stacks.
-    const confirm = cookedMock();
-    const { result } = renderCooking([matches.mock, confirm.mock]);
+    await confirm(cooking);
 
-    await cook(result, {
-      servings: 2,
-      useGranularDeduction: true,
-      notes: 'Halved it',
+    expect(drawsSent(server)).toEqual([
+      [expect.objectContaining({ recipeIngredientId: 'ing-2' })],
+    ]);
+  });
+
+  it('sends nothing when no line is left to draw, and says so', async () => {
+    const server = taking(matching(FIRST));
+    const cooking = cookingOn(server, TWO_LINES);
+    await review(cooking);
+
+    act(() => {
+      cooking.current.ingredientMatching.updateMatch(0, {
+        adjustedQuantity: 0,
+      });
     });
-    await drainTimers();
-    expect(result.current.ingredientMatching.editableMatches).toHaveLength(1);
+    await confirm(cooking);
 
-    await drained(() => result.current.handleConfirmReview());
+    expect(cooksSent(server)).toEqual([]);
+    expect(info).toHaveBeenCalledWith('No ingredients selected for deduction');
+  });
 
-    expect(confirm.fired).toEqual([
-      {
-        input: {
-          id: 'client-cooklog-1',
-          recipeId: 'recipe-1',
-          pantryId: 'pantry-1',
-          deductFromPantry: true,
-          exactStacks: true,
-          servings: 2,
-          notes: 'Halved it',
-          ingredientsUsed: [
-            expect.objectContaining({
-              recipeIngredientId: 'ing-1',
-              pantryItemId: 'pi-1',
-              actualQuantity: 1,
-            }),
+  // "Salt, to taste": held, but the recipe states no amount to deduct.
+  it('holds back a line stating no amount until the cook states one', async () => {
+    const server = taking(
+      matching(
+        { line: 'ing-1', stack: 'pi-1', amount: null },
+        { line: 'ing-2', stack: 'pi-2', amount: 3 },
+      ),
+    );
+    const cooking = cookingOn(server, TWO_LINES);
+    await review(cooking);
+
+    act(() => {
+      cooking.current.ingredientMatching.updateMatch(0, { isIncluded: true });
+    });
+    await confirm(cooking);
+
+    expect(drawsSent(server)).toEqual([
+      [expect.objectContaining({ recipeIngredientId: 'ing-2' })],
+    ]);
+  });
+
+  /** Buttermilk is out; milk and lemon juice stand in for it, both held. */
+  const SWAP_SEED = [
+    theRecipe(aLine('ing-flour'), aLine('ing-buttermilk')),
+    thePantry(
+      aStack('pi-flour'),
+      aStack('stack-milk', { name: 'Whole Milk' }),
+      aStack('stack-lemon', { name: 'Lemon Juice' }),
+    ),
+  ];
+
+  const swapPart = (item: string, name: string, unit: string) => ({
+    quantity: 1,
+    unit: {
+      id: `unit-${unit}`,
+      symbol: unit,
+      localizedSymbolForms: { one: unit, other: unit },
+    },
+    inPantry: true,
+    item: { id: `item-${item}`, name },
+    pantryItem: { id: `stack-${item}` },
+  });
+
+  /** The server offering milk and lemon for the buttermilk, for the recipe as written. */
+  const offeringSwap = (server: EdgeServer) =>
+    server.answers(RecipeSubstitutesDocument, {
+      recipe: {
+        id: RECIPE,
+        ingredientsConnection: {
+          edges: [
+            { node: { id: 'ing-flour', substitutes: [] } },
+            {
+              node: {
+                id: 'ing-buttermilk',
+                substitutes: [
+                  {
+                    substitute: { id: 's-milk-lemon' },
+                    scaled: true,
+                    parts: [
+                      swapPart('milk', 'Whole Milk', 'cup'),
+                      swapPart('lemon', 'Lemon Juice', 'tbsp'),
+                    ],
+                    alerts: [],
+                  },
+                ],
+              },
+            },
           ],
         },
-        stacksFirst: 100,
       },
+    });
+
+  /** A cook of four servings missing buttermilk, its swap taken. */
+  async function cookWithSwap(answer: CookAnswer = {}) {
+    const server = taking(
+      offeringSwap(
+        matching(
+          { line: 'ing-flour', stack: 'pi-flour', unit: 'cup' },
+          { line: 'ing-buttermilk', amount: 473, unit: 'mL' },
+        ),
+      ),
+      answer,
+    );
+    const cooking = cookingOn(server, SWAP_SEED);
+    await review(cooking);
+    await server.answered(RecipeSubstitutesDocument);
+    const [flour, buttermilk] = reviewed(cooking);
+    // As the row takes a swap: in, keeping what the line was before it.
+    act(() => {
+      cooking.current.ingredientMatching.updateMatch(1, {
+        selectedSubstitute: buttermilk?.substitutes[0] ?? null,
+        isIncluded: true,
+        includedBeforeSubstitute: buttermilk?.isIncluded,
+      });
+    });
+    const taken = reviewed(cooking)[1];
+    await confirm(cooking);
+    return { server, flour, buttermilk, taken };
+  }
+
+  it('cooks with a swap: its parts at the amount cooked, never the ingredient', async () => {
+    const { server, flour, buttermilk, taken } = await cookWithSwap();
+
+    expect(server.requestsFor(RecipeSubstitutesDocument)).toEqual([
+      expect.objectContaining({
+        recipeId: RECIPE,
+        homeId: 'home-1',
+        pantryId: 'pantry-1',
+      }),
     ]);
-    expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Deducted 1 ingredient from pantry',
+    expect(flour?.substitutes).toEqual([]);
+    expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
+      '2 cup Whole Milk, 2 tbsp Lemon Juice',
+    ]);
+    // Taking the swap back puts the line out again, as it was.
+    expect(taken).toMatchObject({
+      selectedSubstitute: { id: 's-milk-lemon' },
+      isIncluded: true,
+      includedBeforeSubstitute: false,
+    });
+    expect(drawsSent(server)).toEqual([
+      [
+        {
+          recipeIngredientId: 'ing-flour',
+          pantryItemId: 'pi-flour',
+          actualQuantity: 2,
+          actualUnitId: 'unit-cup',
+        },
+        {
+          recipeIngredientId: 'ing-buttermilk',
+          pantryItemId: 'stack-milk',
+          actualQuantity: 2,
+          actualUnitId: 'unit-cup',
+          substituteId: 's-milk-lemon',
+        },
+        {
+          recipeIngredientId: 'ing-buttermilk',
+          pantryItemId: 'stack-lemon',
+          actualQuantity: 2,
+          actualUnitId: 'unit-tbsp',
+          substituteId: 's-milk-lemon',
+        },
+      ],
+    ]);
+  });
+
+  // The server matched a stack the device does not hold: the line reads as
+  // missing, so it is offered the swaps a missing line is.
+  it("offers the server's swaps on a line whose matched stack the device does not hold", async () => {
+    const server = offeringSwap(
+      matching(
+        { line: 'ing-flour', stack: 'pi-flour', unit: 'cup' },
+        { line: 'ing-buttermilk', stack: 'pi-gone', amount: 473, unit: 'mL' },
+      ),
+    );
+    const cooking = cookingOn(server, SWAP_SEED);
+    await review(cooking);
+    await server.answered(RecipeSubstitutesDocument);
+
+    const [, buttermilk] = reviewed(cooking);
+    expect(cooking.current.ingredientMatching.matchSummary.missing).toBe(1);
+    expect(buttermilk?.substitutes.map(swap => swap.label)).toEqual([
+      '2 cup Whole Milk, 2 tbsp Lemon Juice',
+    ]);
+  });
+
+  // A skip names the part's stack; the toast counts the ingredient it stands in for.
+  it.each([
+    [[], 'Deducted 2 ingredients from pantry'],
+    [['Lemon Juice'], 'Deducted 1 ingredient from pantry (1 not deducted)'],
+    [
+      ['Whole Milk', 'Lemon Juice'],
+      'Deducted 1 ingredient from pantry (1 not deducted)',
+    ],
+  ])(
+    'counts a swap as one ingredient when the server skips %j',
+    async (skipped, said) => {
+      await cookWithSwap({ skipped });
+
+      expect(success).toHaveBeenCalledWith(said);
+    },
+  );
+
+  // The cook commits whole; what it reports apart are the entries no
+  // conversion could take to their stack's unit, each by its stack's name.
+  it.each([
+    ['its stack', 'Flour'],
+    // Renamed since the review read it: still counted, never hidden.
+    ['no stack sent', 'Rye flour'],
+  ])(
+    'counts a skipped entry naming %s apart from the ones deducted',
+    async (_label, skippedName) => {
+      const server = taking(matching(...TWO_MATCHES), {
+        skipped: [skippedName],
+      });
+      const cooking = cookingOn(server, [
+        theRecipe(aLine('ing-1'), aLine('ing-2', { unit: 'g' })),
+        thePantry(
+          aStack('pi-1'),
+          aStack('pi-2', { name: 'Flour', unit: { symbol: 'g' } }),
+        ),
+      ]);
+      await review(cooking);
+
+      await confirm(cooking);
+
+      expect(success).toHaveBeenCalledTimes(1);
+      expect(success).toHaveBeenCalledWith(
+        'Deducted 1 ingredient from pantry (1 not deducted)',
+      );
+      expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+    },
+  );
+
+  // The API names a skip by its stack's name alone: butter for the dough and
+  // butter for the topping, drawn from two stacks named alike, are two skips.
+  it.each([
+    [
+      ['Butter', 'Butter'],
+      'Deducted 0 ingredients from pantry (2 not deducted)',
+    ],
+    [['Butter'], 'Deducted 1 ingredient from pantry (1 not deducted)'],
+  ])(
+    'counts each skip of a same-named stack against an entry of its own (%j)',
+    async (skipped, said) => {
+      const server = taking(matching(...TWO_MATCHES), { skipped });
+      const cooking = cookingOn(server, [
+        theRecipe(aLine('ing-1'), aLine('ing-2', { unit: 'g' })),
+        thePantry(
+          aStack('pi-1', { name: 'Butter' }),
+          aStack('pi-2', { name: 'Butter', unit: { symbol: 'g' } }),
+        ),
+      ]);
+      await review(cooking);
+
+      await confirm(cooking);
+
+      expect(success).toHaveBeenCalledWith(said);
+    },
+  );
+
+  // Queued work is never described as taken by the server.
+  it('says a cook queued offline is saved, never that it deducted', async () => {
+    const server = matching(...TWO_MATCHES).answers(
+      MarkRecipeAsCookedDocument,
+      { markRecipeAsCooked: null },
+    );
+    const cooking = cookingOn(server, TWO_LINES);
+    await review(cooking);
+
+    await confirm(cooking);
+
+    expect(info).toHaveBeenCalledWith(
+      'Cooked. Your pantry updates when it syncs.',
+    );
+    expect(success).not.toHaveBeenCalled();
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+  });
+
+  // The app's copy for the code a refusal carries, never its `message`.
+  it.each<[string, (server: EdgeServer) => EdgeServer, string]>([
+    [
+      'refuses it',
+      server => refusing(server, ErrorCode.ValidationFailed),
+      'Please check your input and try again',
+    ],
+    [
+      'cannot be reached',
+      server =>
+        server.fails(
+          MarkRecipeAsCookedDocument,
+          new Error('Network request failed'),
+        ),
+      'Failed to mark recipe as cooked',
+    ],
+  ])(
+    'keeps the review open when the server %s, saying so once',
+    async (_label, failing, said) => {
+      const cooking = cookingOn(failing(matching(...TWO_MATCHES)), TWO_LINES);
+      await review(cooking);
+
+      await confirm(cooking);
+
+      expect(error.mock.calls).toEqual([[said]]);
+      expect(success).not.toHaveBeenCalled();
+      expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
+      expect(reviewed(cooking)).toHaveLength(2);
+    },
+  );
+});
+
+describe('what a reviewed cook recorded', () => {
+  // COOK-03: eggs drawn by another member between the review and the cook.
+  const EGGS = [
+    theRecipe(aLine('ing-eggs', { unit: 'pc' })),
+    thePantry(aStack('pi-eggs', { name: 'Eggs' })),
+  ];
+  const FOUR_EGGS: MatchSeed = {
+    line: 'ing-eggs',
+    stack: 'pi-eggs',
+    amount: 4,
+    unit: 'pc',
+  };
+
+  async function cookEggs(server: EdgeServer) {
+    const cooking = cookingOn(server, EGGS);
+    await review(cooking);
+    await confirm(cooking);
+  }
+
+  it('COOK-03 states the 3 eggs the stack gave, never that 4 were deducted', async () => {
+    await cookEggs(
+      taking(matching(FOUR_EGGS), {
+        uses: [{ stack: 'pi-eggs', quantity: 3, unit: 'pc', left: 0 }],
+      }),
+    );
+
+    expect(success).not.toHaveBeenCalled();
+    expect(warning).toHaveBeenCalledWith(
+      'Deducted 1 ingredient from pantry. Only 3 pc Eggs was left.',
     );
   });
 
-  describe('the saved recipe after a cook', () => {
-    const COOKED_AT = '2026-10-13T18:30:00.000Z';
+  it('counts a stack another use emptied, which recorded no row, as not deducted', async () => {
+    await cookEggs(taking(matching(FOUR_EGGS), { uses: [] }));
 
-    /** What the detail screen reads of the saved recipe, as the cache holds it. */
-    const readSavedDetails = (cache: InMemoryCache) =>
-      cache.readFragment({
-        id: cache.identify({ __typename: 'Recipe', id: 'recipe-1' }),
-        fragment: UseRecipeData_RecipeFragmentDoc,
-        fragmentName: 'useRecipeData_recipe',
-        returnPartialData: true,
-      })?.savedDetails;
+    expect(success).toHaveBeenCalledWith(
+      'Deducted 0 ingredients from pantry (1 not deducted)',
+    );
+  });
 
-    it('shows the cooked count and the last-cooked date the cook returns', async () => {
-      const cache = seedCache([
-        {
-          __typename: 'Recipe',
-          id: 'recipe-1',
-          savedDetails: {
-            __typename: 'SavedRecipe',
-            id: 'saved-1',
-            cookedCount: 2,
-            lastCookedAt: null,
-          },
-        },
-      ]);
-      expect(readSavedDetails(cache)).toMatchObject({
-        cookedCount: 2,
-        lastCookedAt: null,
-      });
-      const cooked = recordMock(MarkRecipeAsCookedDocument, {
-        data: {
-          markRecipeAsCooked: {
-            __typename: 'MarkRecipeAsCookedPayload',
-            recipe: {
-              id: 'recipe-1',
-              savedDetails: {
-                id: 'saved-1',
-                cookedCount: 3,
-                lastCookedAt: COOKED_AT,
-              },
+  /** A server whose cook answers one empty page, then `uses` on the next. */
+  const pagingTo = (uses: UseSeed[]) => {
+    const server = taking(matching(FOUR_EGGS), {
+      uses: [],
+      hasNextPage: true,
+    });
+    return server.answersFrom(RecipeCookUsesDocument, () => ({
+      recipeCookingLogs: {
+        edges: [
+          {
+            node: {
+              id: cookIdOf(
+                server.requestsFor(MarkRecipeAsCookedDocument)[0] ?? {},
+              ),
+              pantryItemsUsedConnection: usesPage(uses, false, true),
             },
           },
-        },
-      });
-      const { result } = renderCooking([cooked.mock], cache);
+        ],
+      },
+    }));
+  };
 
-      await cook(result, { deductFromPantry: false });
+  it("reads the cook's rows past its answer's first page", async () => {
+    const server = pagingTo([{ stack: 'pi-eggs', quantity: 4, unit: 'pc' }]);
 
-      await drainTimers();
-      expect(readSavedDetails(cache)).toMatchObject({
-        cookedCount: 3,
-        lastCookedAt: COOKED_AT,
-      });
+    await cookEggs(server);
+
+    expect(server.requestsFor(RecipeCookUsesDocument)).toEqual([
+      { recipeId: RECIPE, after: 'cursor-1', usesFirst: 100 },
+    ]);
+    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+  });
+
+  // Recorded in a unit the ask has no figure in, a draw is short only where
+  // its stack ran out; a later page leaves that to the stack the review read.
+  it('takes a stack a later page names, which the review read holding 5, as having given its ask', async () => {
+    await cookEggs(
+      pagingTo([{ stack: 'pi-eggs', quantity: 0.333, unit: 'doz' }]),
+    );
+
+    expect(warning).not.toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith('Deducted 1 ingredient from pantry');
+  });
+
+  // Another cook of the recipe landed first, so its newest log is not this one.
+  it('claims no outcome for rows it could not read', async () => {
+    const server = taking(matching(FOUR_EGGS), {
+      uses: [],
+      hasNextPage: true,
+    }).answers(RecipeCookUsesDocument, {
+      recipeCookingLogs: { edges: [{ node: { id: 'another-cook' } }] },
     });
+
+    await cookEggs(server);
+
+    expect(success).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(
+      'Cooked. Check your pantry for what was deducted.',
+    );
+  });
+});
+
+describe('skipping the review', () => {
+  const ONE_LINE = [theRecipe(aLine('ing-1')), thePantry(aStack('pi-1'))];
+
+  // The review opens with the servings and notes the cook entered; skipping it
+  // cooks those, not the whole recipe without the notes.
+  it('lets the server pick the stacks, for the servings and note entered', async () => {
+    const server = taking(matching({ line: 'ing-1', stack: 'pi-1' }), {
+      uses: [{ stack: 'pi-1', quantity: 1, unit: 'cup' }],
+    });
+    const cooking = cookingOn(server, ONE_LINE);
+    await review(cooking, { servings: 2, notes: 'Halved it' });
+
+    act(() => cooking.current.handleSkipReview());
+    await server.answered(MarkRecipeAsCookedDocument);
+
+    expect(cooksSent(server)).toEqual([
+      {
+        id: expect.stringMatching(MINTED),
+        recipeId: RECIPE,
+        servings: 2,
+        notes: 'Halved it',
+        deductFromPantry: true,
+        pantryId: 'pantry-1',
+      },
+    ]);
+    expect(success).toHaveBeenCalledWith(
+      'Recipe marked as cooked. Deducted from 1 pantry item.',
+    );
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+  });
+
+  it('keeps the review open when the server refuses', async () => {
+    const server = refusing(
+      matching({ line: 'ing-1', stack: 'pi-1' }),
+      ErrorCode.ValidationFailed,
+    );
+    const cooking = cookingOn(server, ONE_LINE);
+    await review(cooking);
+
+    act(() => cooking.current.handleSkipReview());
+    await server.answered(MarkRecipeAsCookedDocument);
+
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
+  });
+
+  // A review with nothing to draw still records the cook, and says so.
+  it('records the cook alone, saying the pantry was not changed', async () => {
+    const server = taking(matching({ line: 'ing-1', stack: 'pi-1' }));
+    const cooking = cookingOn(server, ONE_LINE);
+    await review(cooking, { servings: 3 });
+
+    act(() => cooking.current.handleRecordWithoutDeducting());
+    await server.answered(MarkRecipeAsCookedDocument);
+
+    expect(cooksSent(server)).toEqual([
+      expect.objectContaining({ servings: 3, deductFromPantry: false }),
+    ]);
+    expect(success).toHaveBeenCalledWith(
+      "Recipe marked as cooked. Your pantry wasn't changed.",
+    );
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
   });
 });
 
 // 6.1: the recipe's page and a planned meal open one cook; COOK-01's 2-serving
 // recipe cooked for 4 proposes the same draws from either.
-describe('useRecipeCookingActions — from a recipe or from its planned meal', () => {
-  const matchesFor4 = () =>
-    recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: {
-        matchRecipeIngredientsToPantry: [
-          {
-            matchKind: RecipeIngredientMatchKind.Item,
-            isAvailable: true,
-            availableQuantity: 12,
-            suggestedQuantity: 4,
-            suggestedUnit: { id: 'pc' },
-            matchedPantryItem: { id: 'pi-1', unit: { id: 'pc' } },
-            ingredient: { id: 'ing-eggs', isOptional: false },
-          },
-        ],
-      },
-    });
+describe('a planned meal', () => {
+  const EGGS = [
+    theRecipe(aLine('ing-eggs', { unit: 'pc' })),
+    thePantry(aStack('pi-eggs', { name: 'Eggs', quantity: 12 })),
+  ];
+  /** The plan holding the meal; landed again, it is the server's newer copy. */
+  const PLAN = aMealPlan({
+    id: 'plan-1',
+    meals: [aPlannedMeal({ id: 'mpi-1' })],
+  });
+  // An edit made elsewhere left the meal at 2 as the device holds it.
+  const HELD = [...EGGS, PLAN, PLAN];
+  const MEAL = { id: 'mpi-1' };
+  const eggsFor4 = () =>
+    matching({ line: 'ing-eggs', stack: 'pi-eggs', amount: 4, unit: 'pc' });
 
-  async function reviewedCook(plannedMeal?: { id: string; version: number }) {
-    const matches = matchesFor4();
-    const confirm = cookedMock();
-    const { result } = renderHookWithApollo(
-      () => useRecipeCookingActions({ recipeId: 'recipe-1', plannedMeal }),
-      { operationMocks: [matches.mock, confirm.mock] },
-    );
-    await cook(result, { servings: 4, useGranularDeduction: true });
-    await drainTimers();
-    const proposed = result.current.ingredientMatching.editableMatches.map(
-      ({ adjustedQuantity, adjustedUnitId, selectedStack }) => ({
-        adjustedQuantity,
-        adjustedUnitId,
-        stack: selectedStack?.id,
-      }),
-    );
-    await drained(() => result.current.handleConfirmReview());
-    return { matches, confirm, proposed };
+  async function reviewedCook(seed: readonly Seed[], context?: CookContext) {
+    const server = taking(eggsFor4());
+    const cooking = cookingOn(server, seed, context);
+    await review(cooking);
+    const proposed = reviewed(cooking).map(line => [
+      line.adjustedQuantity,
+      line.adjustedUnitId,
+      line.selectedStack?.id,
+    ]);
+    await confirm(cooking);
+    const [sent] = cooksSent(server);
+    return {
+      asked: server.requestsFor(MatchRecipeIngredientsToPantryDocument),
+      proposed,
+      sent,
+    };
   }
 
-  it('proposes and sends the same draws, the planned one also naming its meal', async () => {
-    const fromRecipe = await reviewedCook();
-    const fromMeal = await reviewedCook({ id: 'mpi-1', version: 2 });
+  it('proposes and sends the draws the recipe does, naming its meal at the version the device holds', async () => {
+    const fromRecipe = await reviewedCook(EGGS);
+    const fromMeal = await reviewedCook(HELD, { plannedMeal: MEAL });
 
-    expect(fromMeal.matches.fired).toEqual(fromRecipe.matches.fired);
+    expect(fromMeal.asked).toEqual(fromRecipe.asked);
+    expect(fromRecipe.proposed).toEqual([[4, 'unit-pc', 'pi-eggs']]);
     expect(fromMeal.proposed).toEqual(fromRecipe.proposed);
-    expect(fromRecipe.proposed).toEqual([
-      { adjustedQuantity: 4, adjustedUnitId: 'pc', stack: 'pi-1' },
-    ]);
-    const { mealPlanItemId, mealPlanItemVersion, ...cooked } = inputOf(
-      fromMeal.confirm.fired[0]!,
-    );
-    expect({ mealPlanItemId, mealPlanItemVersion }).toEqual({
+    expect(fromMeal.sent).toEqual({
+      ...fromRecipe.sent,
+      id: expect.stringMatching(MINTED),
       mealPlanItemId: 'mpi-1',
       mealPlanItemVersion: 2,
     });
-    expect(cooked).toEqual(inputOf(fromRecipe.confirm.fired[0]!));
-    expect(inputOf(fromRecipe.confirm.fired[0]!)).not.toHaveProperty(
-      'mealPlanItemId',
-    );
+    expect(fromRecipe.sent).not.toHaveProperty('mealPlanItemId');
   });
 
-  it('a quick cook of a planned meal completes it in the same write', async () => {
-    const confirm = cookedMock();
-    const { result } = renderHookWithApollo(
-      () =>
-        useRecipeCookingActions({
-          recipeId: 'recipe-1',
-          plannedMeal: { id: 'mpi-1', version: 2 },
-        }),
-      { operationMocks: [confirm.mock] },
-    );
+  it('completes the meal in the same write as a quick cook', async () => {
+    const server = taking(new EdgeServer());
+    const cooking = cookingOn(server, HELD, { plannedMeal: MEAL });
 
-    await cook(result, { deductFromPantry: false });
-    await drainTimers();
+    await cook(cooking, { deductFromPantry: false });
 
-    expect(inputOf(confirm.fired[0]!)).toMatchObject({
-      recipeId: 'recipe-1',
-      deductFromPantry: false,
-      mealPlanItemId: 'mpi-1',
-      mealPlanItemVersion: 2,
-    });
-  });
-
-  // How a planned meal's cook ends when the server will not take it.
-  describe('a planned meal the server refuses', () => {
-    const refusedAs = (code: ErrorCode) =>
-      recordMock(MarkRecipeAsCookedDocument, {
-        data: { markRecipeAsCooked: { __typename: 'ConflictError', code } },
-        maxUsageCount: 1,
-      });
-    const quickCook = (result: { current: Cooking }) =>
-      drained(() =>
-        result.current.handleMarkAsCooked({
-          servings: 4,
-          deductFromPantry: false,
-          useGranularDeduction: false,
-        }),
-      );
-
-    it('ends the cook when another cook already completed the meal', async () => {
-      const { result } = renderHookWithApollo(
-        () =>
-          useRecipeCookingActions({
-            recipeId: 'recipe-1',
-            plannedMeal: { id: 'mpi-1', version: 2 },
-            onMealChanged: jest.fn(),
-          }),
-        { operationMocks: [refusedAs(ErrorCode.Conflict).mock] },
-      );
-
-      expect(await quickCook(result)).toBe('done');
-    });
-
-    it('sends the next confirm at the version the meal has now', async () => {
-      const stale = refusedAs(ErrorCode.VersionConflict);
-      const cooked = cookedMock();
-      let meal = { id: 'mpi-1', version: 2 };
-      const { result, rerender } = renderHookWithApollo(
-        () =>
-          useRecipeCookingActions({
-            recipeId: 'recipe-1',
-            plannedMeal: meal,
-            onMealChanged: jest.fn(),
-          }),
-        { operationMocks: [stale.mock, cooked.mock] },
-      );
-
-      expect(await quickCook(result)).toBe('retry');
-      // The plan, refetched on the conflict, now holds the meal at 3.
-      meal = { id: 'mpi-1', version: 3 };
-      rerender({});
-      expect(await quickCook(result)).toBe('done');
-
-      expect(inputOf(stale.fired[0]!)).toMatchObject({
+    expect(cooksSent(server)).toEqual([
+      expect.objectContaining({
+        recipeId: RECIPE,
+        deductFromPantry: false,
+        mealPlanItemId: 'mpi-1',
         mealPlanItemVersion: 2,
-      });
-      expect(inputOf(cooked.fired[0]!)).toMatchObject({
-        mealPlanItemVersion: 3,
-      });
-    });
+      }),
+    ]);
   });
 
-  it('keeps the review open when a skipped review is refused', async () => {
-    const { result } = renderCooking([refusedCookMock().mock]);
-    const close = jest.spyOn(result.current.ingredientMatching, 'closeSheet');
+  // With no version to state, the server could not judge the meal's change.
+  it('sends nothing for a meal the device does not hold, and keeps the sheet', async () => {
+    const server = taking(new EdgeServer());
+    const cooking = cookingOn(server, EGGS, { plannedMeal: MEAL });
 
-    act(() => result.current.handleSkipReview());
-    await drainTimers();
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
 
-    expect(close).not.toHaveBeenCalled();
+    expect(cooksSent(server)).toEqual([]);
+    expect(error).toHaveBeenCalledWith('Failed to mark recipe as cooked');
+    expect(success).not.toHaveBeenCalled();
+  });
+
+  it('ends the cook and shows the meal as it stands when another cook already completed it', async () => {
+    const onMealChanged = jest.fn();
+    const server = conflicting(eggsFor4(), ErrorCode.Conflict);
+    const cooking = cookingOn(server, HELD, {
+      plannedMeal: MEAL,
+      onMealChanged,
+    });
+
+    // From the cook sheet, and from the review.
+    expect(await cook(cooking)).toBe('done');
+    await review(cooking);
+    await confirm(cooking);
+
+    expect(error).toHaveBeenLastCalledWith(
+      'This meal was already cooked, so nothing more was deducted.',
+    );
+    expect(onMealChanged).toHaveBeenCalledTimes(2);
+    expect(success).not.toHaveBeenCalled();
+    // No retry can pass, so the review does not wait for one.
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
+  });
+
+  it('keeps the review open when the meal changed since it was read', async () => {
+    const server = conflicting(eggsFor4(), ErrorCode.VersionConflict);
+    const cooking = cookingOn(server, HELD, {
+      plannedMeal: MEAL,
+      onMealChanged: jest.fn(),
+    });
+    await review(cooking);
+
+    await confirm(cooking);
+
+    expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
+  });
+
+  it('sends the next cook at the version the meal has when it is sent', async () => {
+    // The meal is at 3 on the server, so a cook sent at 2 is refused.
+    const server = new EdgeServer().answersFrom(
+      MarkRecipeAsCookedDocument,
+      variables =>
+        inputOf(variables).mealPlanItemVersion === 3
+          ? {
+              markRecipeAsCooked: {
+                __typename: 'MarkRecipeAsCookedPayload',
+                skippedIngredients: [],
+                mealPlanItem: null,
+              },
+            }
+          : {
+              markRecipeAsCooked: {
+                __typename: 'ConflictError',
+                code: ErrorCode.VersionConflict,
+              },
+            },
+    );
+    const cooking = cookingOn(server, HELD, {
+      plannedMeal: MEAL,
+      onMealChanged: jest.fn(),
+    });
+
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
+    // The plan, read again on the conflict, brings the meal at 3.
+    act(() => PLAN.land());
+    expect(await cook(cooking, { deductFromPantry: false })).toBe('done');
+
+    expect(
+      cooksSent(server).map(({ mealPlanItemVersion }) => mealPlanItemVersion),
+    ).toEqual([2, 3]);
   });
 });

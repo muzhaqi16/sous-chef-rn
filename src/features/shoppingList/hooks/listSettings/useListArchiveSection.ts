@@ -1,17 +1,15 @@
 import { useTranslation } from '#i18n';
-import { ListStatus } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { toastService } from '#services/toastService';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
-import type { SettingsList } from './types';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 
 interface ListArchiveOptions {
   listId: string | undefined;
-  shoppingList: SettingsList;
+  shoppingList: ListDetail | null;
   /** Leaves the screen once the list is gone for this person. */
   leaveGoneList: () => void;
 }
@@ -23,51 +21,41 @@ export function useListArchiveSection({
   leaveGoneList,
 }: ListArchiveOptions) {
   const { t } = useTranslation();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { setArchived } = useEditList();
   const { completeList, reactivateList, completing, reactivating } =
     useCompleteShoppingList();
   const { deleteShoppingList } = useDeleteShoppingList();
 
   // Lifecycle status is read straight off the list (server-truth), not derived
   // from item counts.
-  const status = shoppingList?.status ?? ListStatus.Active;
-  const isCompleted =
-    shoppingList?.isCompleted ?? status === ListStatus.Completed;
-  const isArchived = status === ListStatus.Archived;
+  const status = shoppingList?.status ?? 'ACTIVE';
+  const isCompleted = status === 'COMPLETED';
+  const isArchived = status === 'ARCHIVED';
   const statusDisplay =
-    status === ListStatus.Completed
+    status === 'COMPLETED'
       ? t('shoppingListScreens.listStatusCompleted')
-      : status === ListStatus.Archived
+      : status === 'ARCHIVED'
       ? t('shoppingListScreens.listStatusArchived')
-      : status === ListStatus.Paused
+      : status === 'PAUSED'
       ? t('shoppingListScreens.listStatusPaused')
-      : status === ListStatus.Cancelled
+      : status === 'CANCELLED'
       ? t('shoppingListScreens.listStatusCancelled')
-      : status === ListStatus.Template
+      : status === 'TEMPLATE'
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 
-  const setStatus = async (next: ListStatus) => {
+  const archive = async (archived: boolean) => {
     if (!listId) return;
-    try {
-      await updateShoppingList(listId, { status: next });
-    } catch {
+    if (!(await setArchived(listId, archived))) {
       toastService.error(t('shoppingListScreens.failedToArchive'));
     }
   };
 
   const deleteList = async (id: string) => {
-    // Suppresses subscription races; the service auto-cleans after 10s.
-    subscriptionService.registerParentDeletion(id);
     // The hook reports a refusal by returning false and has already said so;
     // leaving the screen anyway strands the person on a list that still exists.
     const deleted = await deleteShoppingList(id);
-    if (!deleted) {
-      subscriptionService.unregisterParentDeletion(id);
-      return;
-    }
+    if (!deleted) return;
     // useShoppingListSelection then auto-selects the next list; leaving
     // unmounts this screen's query watcher, so a late subscription update
     // cannot trigger a refetch of the deleted list.
@@ -92,7 +80,7 @@ export function useListArchiveSection({
       if (!listId) return;
       // Restoring is non-destructive — flip straight back to active.
       if (isArchived) {
-        await setStatus(ListStatus.Active);
+        await archive(false);
         return;
       }
       // Archiving hides the list from the active view — confirm first.
@@ -104,7 +92,7 @@ export function useListArchiveSection({
           {
             text: t('labels.archiveList'),
             onPress: () => {
-              void setStatus(ListStatus.Archived);
+              void archive(true);
             },
           },
         ],

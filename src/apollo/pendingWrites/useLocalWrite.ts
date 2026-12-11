@@ -6,7 +6,9 @@ import {
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
 import { pendingWritesOf, type LocalWriteSend } from './pendingWrites';
-import type { LocalInputs, LocalWriteBinding } from './types';
+import type { SeenLock } from './seen';
+import type { LocalWriteBinding } from './types';
+import type { LocalInputs } from '#replica/pendingWrite';
 
 /** How a write's failure is told, less the document the hook already names. */
 export type WriteSettle = Omit<SettleOptions, 'document'>;
@@ -38,11 +40,16 @@ export interface LocalWriteOptions<
     write: LocalWriteSend<TVariables>,
     amend: (inputs: LocalInputs) => void,
   ) => Promise<LocalWriteSend<TVariables> | null>;
+  /**
+   * What the person looked at (`openSeen`), for a write judged from it: sent
+   * at its version, and a stale one compared with its baseline.
+   */
+  seen?: SeenLock;
 }
 
 type SendSteps<TData, TVariables extends OperationVariables> = Pick<
   LocalWriteOptions<TData, TVariables>,
-  'run' | 'ready'
+  'run' | 'ready' | 'seen'
 >;
 
 /**
@@ -67,7 +74,7 @@ function sendBound<
   mutate: Mutate<TData, TVariables>,
   settle: WriteSettle,
   inputs: TInputs | undefined,
-  { run, ready }: SendSteps<TData, TVariables>,
+  { run, ready, seen }: SendSteps<TData, TVariables>,
 ): Promise<Settled<TData>> {
   const writes = pendingWritesOf(cache);
   return writes.send(
@@ -86,12 +93,13 @@ function sendBound<
       });
     },
     inputs,
+    seen,
   );
 }
 
 /**
- * Sends one local-first write: held as a pending layer from before the send
- * until it settles applied, queued or failed. Its inputs are checked against
+ * Sends one local-first write: shown on its rows from before the send until
+ * it settles applied, queued or failed. Its inputs are checked against
  * the binding's write.
  */
 export function sendLocalWrite<
@@ -119,7 +127,7 @@ export function sendLocalWrite<
 
 /**
  * The one way a local-first write is sent: the mutation, its local-first
- * marker, its pending layer and its settle step, named once by the binding.
+ * marker, its rows and its settle step, named once by the binding.
  * `send` takes the write's variables and the inputs its local write reads.
  */
 export function useLocalWrite<

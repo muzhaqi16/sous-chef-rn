@@ -1,27 +1,35 @@
 import { InMemoryCache } from '@apollo/client';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
-import { forgetReceipt } from '../../utils/forgetReceipt';
+import { forgetReceipt } from '../forgetReceipt';
 import {
   reconcileReceiptCheckInReplay,
   refuseReceiptCheckIn,
   settleConvergedReceiptCheckIn,
 } from '../receiptCheckIn';
 
-jest.mock('../../utils/forgetReceipt');
+jest.mock('../forgetReceipt');
 
 const cache = new InMemoryCache();
 
-const INPUT = {
+/** The purchase id the saved receipt minted for its line `index`. */
+const purchaseOf = (index: number) =>
+  useReceiptDraftStore.getState().draft?.checkIn?.lines[index]?.purchaseId;
+
+const sentInput = () => ({
   id: 'checkin-1',
   pantryId: 'pantry-1',
   lines: [
-    { clientId: '0', pantryItemId: 'pi-0' },
-    { clientId: '1', pantryItemId: 'pi-1', shoppingListItemId: 'line-eggs' },
-    { clientId: '2', pantryItemId: 'pi-2' },
-    { clientId: '3' },
+    { purchaseId: purchaseOf(0), pantryItemId: 'pi-0' },
+    {
+      purchaseId: purchaseOf(1),
+      pantryItemId: 'pi-1',
+      shoppingListItemId: 'line-eggs',
+    },
+    { purchaseId: purchaseOf(2), pantryItemId: 'pi-2' },
+    { purchaseId: purchaseOf(3) },
   ],
-};
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -36,7 +44,10 @@ describe('a queued check-in', () => {
         {
           index: 2,
           success: false,
-          failure: { code: 'VALIDATION_FAILED' },
+          failure: {
+            code: 'VALIDATION_FAILED',
+            issues: [{ path: 'totalPaid', message: 'Must be positive' }],
+          },
           pantryItem: null,
         },
       ],
@@ -46,11 +57,11 @@ describe('a queued check-in', () => {
   beforeEach(() => {
     useReceiptDraftStore.setState({ draft: null });
     seedDraft();
-    useReceiptDraftStore.getState().ensureCheckInIds([0, 2], 1);
+    useReceiptDraftStore.getState().ensureCheckInIds([0, 1, 2, 3]);
   });
 
   const queuedInput = () => ({
-    ...INPUT,
+    ...sentInput(),
     id: useReceiptDraftStore.getState().draft?.checkIn?.ids[0],
   });
 
@@ -72,13 +83,14 @@ describe('a queued check-in', () => {
     const draft = useReceiptDraftStore.getState().draft;
     expect(draft?.added).toEqual([0]);
     expect(draft?.failed).toEqual({ 2: 'VALIDATION_FAILED' });
+    expect(draft?.failedOn).toEqual({ 2: 'totalPaid' });
     expect(draft?.checkIn?.state).toBe('idle');
   });
 
   it('settles the receipt lines it sent, not their places in the send', () => {
-    useReceiptDraftStore.getState().ensureCheckInIds([3, 7, 9], 1);
+    useReceiptDraftStore.getState().ensureCheckInIds([7, 9]);
     const lines = [3, 7, 9].map(index => ({
-      clientId: String(index),
+      purchaseId: purchaseOf(index),
       pantryItemId: `pi-${index}`,
     }));
 
@@ -110,13 +122,13 @@ describe('a queued check-in', () => {
     useReceiptDraftStore.setState({ draft: null });
     seedDraft({ parseId: 'parse-1' });
     const store = useReceiptDraftStore.getState();
-    store.ensureCheckInIds([0], 1);
+    store.ensureCheckInIds([0]);
     store.setCheckInState('queued');
     store.closeReceipt();
 
     reconcileReceiptCheckInReplay(
       cache,
-      { input: { ...queuedInput(), lines: [INPUT.lines[0]] } },
+      { input: { ...queuedInput(), lines: [queuedInput().lines[0]] } },
       {
         createReceiptCheckIn: {
           __typename: 'CreateReceiptCheckInPayload',
@@ -132,7 +144,7 @@ describe('a queued check-in', () => {
   it('leaves a newer receipt alone', () => {
     reconcileReceiptCheckInReplay(
       cache,
-      { input: { ...INPUT, id: 'an-older-check-in' } },
+      { input: { ...sentInput(), id: 'an-older-check-in' } },
       data,
     );
 
@@ -143,14 +155,15 @@ describe('a queued check-in', () => {
     useReceiptDraftStore.getState().markAdded([0, 1, 2, 3]);
     useReceiptDraftStore.getState().setCheckInState('queued');
 
-    refuseReceiptCheckIn(cache, { input: queuedInput() });
+    refuseReceiptCheckIn({ input: queuedInput() });
     const once = useReceiptDraftStore.getState().draft;
-    refuseReceiptCheckIn(cache, { input: queuedInput() });
+    refuseReceiptCheckIn({ input: queuedInput() });
 
     expect(once?.added).toEqual([]);
     expect(once?.failed).toEqual({ 0: null, 1: null, 2: null, 3: null });
     expect(once?.checkIn?.state).toBe('idle');
     expect(useReceiptDraftStore.getState().draft).toEqual(once);
+    expect(forgetReceipt).not.toHaveBeenCalled();
   });
 
   it('leaves a receipt holding another check-in alone when one is refused for good', () => {
@@ -158,8 +171,8 @@ describe('a queued check-in', () => {
     useReceiptDraftStore.getState().setCheckInState('sending');
     const before = useReceiptDraftStore.getState().draft;
 
-    refuseReceiptCheckIn(cache, {
-      input: { ...INPUT, id: 'an-older-check-in' },
+    refuseReceiptCheckIn({
+      input: { ...sentInput(), id: 'an-older-check-in' },
     });
 
     expect(useReceiptDraftStore.getState().draft).toEqual(before);
@@ -171,12 +184,12 @@ describe('a queued check-in an earlier send recorded', () => {
   beforeEach(() => {
     useReceiptDraftStore.setState({ draft: null });
     seedDraft();
-    useReceiptDraftStore.getState().ensureCheckInIds([0, 1, 2, 3], 1);
+    useReceiptDraftStore.getState().ensureCheckInIds([0, 1, 2, 3]);
     useReceiptDraftStore.getState().setCheckInState('queued');
   });
 
   const sent = () => ({
-    ...INPUT,
+    ...sentInput(),
     id: useReceiptDraftStore.getState().draft?.checkIn?.ids[0],
   });
 

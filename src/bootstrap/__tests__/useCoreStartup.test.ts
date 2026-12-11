@@ -6,16 +6,9 @@ import type { StartupHost } from '../startupHost';
 import { useCoreStartup } from '../useCoreStartup';
 
 jest.mock('#services/errorService');
-jest.mock('#store/useAppStore', () =>
-  mockAppStore({
-    isHydrated: true,
-    getTelemetryConfig: jest.fn(() => ({})),
-  }),
-);
+jest.mock('#store/useAppStore', () => mockAppStore({ isHydrated: true }));
+jest.mock('#store/telemetryAccessors', () => ({ telemetryConfig: () => ({}) }));
 jest.mock('#services/auth/deviceId', () => ({ ensureDeviceId: jest.fn() }));
-jest.mock('#apollo/offlineQueue/queueFailureHandler', () => ({
-  registerQueueFailureHandler: jest.fn(),
-}));
 
 const { Telemetry } = jest.requireMock<{
   Telemetry: Record<string, jest.Mock> & {
@@ -26,9 +19,6 @@ const { Telemetry } = jest.requireMock<{
 const { ensureDeviceId } = jest.requireMock<{ ensureDeviceId: jest.Mock }>(
   '#services/auth/deviceId',
 );
-const { registerQueueFailureHandler } = jest.requireMock<{
-  registerQueueFailureHandler: jest.Mock;
-}>('#apollo/offlineQueue/queueFailureHandler');
 
 const failing = (step: string) => () => {
   throw new Error(`${step} failed`);
@@ -51,7 +41,6 @@ describe('useCoreStartup with a failing host', () => {
     renderHook(() => useCoreStartup(brokenHost));
 
     expect(ensureDeviceId).toHaveBeenCalledTimes(1);
-    expect(registerQueueFailureHandler).toHaveBeenCalledTimes(1);
     expect(Telemetry.initialize).toHaveBeenCalledTimes(1);
     expect(Telemetry.trackActivity).toHaveBeenCalledWith(
       'app_launched',

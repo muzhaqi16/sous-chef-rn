@@ -55,7 +55,7 @@ export const StorageLocationAdvancedSection: React.FC<
     <View>
       <AppPressable
         style={styles.advancedHeader}
-        onPress={() => setAdvancedExpanded(!advancedExpanded)}
+        onPress={() => setAdvancedExpanded(shown => !shown)}
       >
         <Text role="label" tone="secondary">
           {t('storageLocationForm.advancedSettings')}

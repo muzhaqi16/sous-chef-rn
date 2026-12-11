@@ -14,7 +14,6 @@ describe('uiSlice', () => {
       expect(state.pendingPantryScrollToTop).toBe(false);
       expect(state.tutorialResetGeneration).toBe(0);
       expect(state.pendingCroppedImage).toBeNull();
-      expect(state.pendingItemImages).toBeNull();
       expect(state.pendingTabAdd).toBeNull();
     });
   });
@@ -59,20 +58,6 @@ describe('uiSlice', () => {
     it('takePendingCroppedImage returns null when nothing is pending', () => {
       const store = createTestStore();
       expect(store.getState().takePendingCroppedImage()).toBeNull();
-    });
-  });
-
-  describe('item image hand-off', () => {
-    it('setPendingItemImages stores and clears the list', () => {
-      const store = createTestStore();
-      store
-        .getState()
-        .setPendingItemImages([{ ...image, perspective: 'front' }]);
-      expect(store.getState().pendingItemImages).toEqual([
-        { ...image, perspective: 'front' },
-      ]);
-      store.getState().setPendingItemImages(null);
-      expect(store.getState().pendingItemImages).toBeNull();
     });
   });
 

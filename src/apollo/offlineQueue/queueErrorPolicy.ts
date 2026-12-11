@@ -8,16 +8,18 @@ import {
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { isAuthRefusalCode } from '#utils/authErrorCodes';
+import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
-import { rateLimitWaitMs } from '#utils/errors/rateLimit';
-import { asDisposition, refusalEnvelopeOf } from '#utils/errors/graphqlErrors';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
+import { serverWaitMs } from '#apollo/utils/rateLimit';
+import { asDisposition, refusalEnvelopeOf } from '#apollo/utils/graphqlErrors';
 import {
+  ALREADY_APPLIED,
+  elementResultsOf,
   isErrorTypename,
   type MutationErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import { backoffDelay } from '#utils/backoff';
 import type { QueueError } from './types';
@@ -55,6 +57,10 @@ export class ReplayRejectedError extends Error {
 }
 
 const INTERNAL_FAULT_CODE: string = TopLevelErrorCode.InternalServerError;
+const OPERATION_IN_PROGRESS_CODE: string =
+  TopLevelErrorCode.OperationInProgress;
+const OPERATION_ID_REUSED_CODE: string = TopLevelErrorCode.OperationIdReused;
+const ALREADY_EXISTS_CODE: string = ErrorCode.AlreadyExists;
 const UPGRADE_CODE: string = TopLevelErrorCode.ClientUpgradeRequired;
 
 /** The server cannot validate this build's document, which a deploy or an update cures. */
@@ -81,9 +87,9 @@ export class ReplayNotPreparedError extends Error {
 const BATCH_ROW_TRANSIENT_CODE = 'BATCH_ROW_TRANSIENT';
 
 /**
- * A batch applied but a row inside `results` can succeed later. The API
- * converges each row on its id, so re-sending the whole entry later is safe;
- * reverting that row would discard a write the server never refused.
+ * A batch applied but a row inside `results` can succeed later: the entry,
+ * narrowed to its failed rows under a key of its own, is sent again later.
+ * Reverting that row would discard a write the server never refused.
  */
 export class BatchRowDeferredError extends Error {
   constructor(operationName: string, rowCode: string) {
@@ -94,8 +100,7 @@ export class BatchRowDeferredError extends Error {
 
 /**
  * A batch applied but the server refused a row. Thrown once the rows that
- * landed are settled; the entry is kept whole, as a retry converges on them,
- * unless its operation narrows it to the refused rows.
+ * landed are settled and the entry is narrowed to the rows that failed.
  */
 export class BatchRowRefusedError extends Error {
   readonly rowCode: string;
@@ -113,9 +118,7 @@ interface FailedRow {
 }
 
 function failedRowsOf(payload: unknown): FailedRow[] {
-  const results: unknown = isRecord(payload) ? payload.results : undefined;
-  if (!Array.isArray(results)) return [];
-  return (results as unknown[]).flatMap(result => {
+  return elementResultsOf(payload).flatMap(result => {
     if (!isRecord(result) || result.success !== false) return [];
     const failure = isRecord(result.failure) ? result.failure : {};
     return [
@@ -138,9 +141,7 @@ export function transientBatchRowCode(payload: unknown): string | null {
 /** The code of the first row of a batch answer that neither landed nor can retry. */
 export function refusedBatchRowCode(payload: unknown): string | null {
   const row = failedRowsOf(payload).find(
-    ({ disposition }) =>
-      disposition !== ErrorDisposition.Retry &&
-      disposition !== ErrorDisposition.Applied,
+    ({ disposition }) => disposition !== ErrorDisposition.Retry,
   );
   return row?.code ?? null;
 }
@@ -150,30 +151,32 @@ export type ReplayOutcome =
   | { status: 'applied' | 'converged' }
   | { status: 'rejected'; typename: MutationErrorTypename };
 
-/** `error` is a top-level refusal, which states `APPLIED` as a payload does. */
-export function classifyReplayResult(
-  payload: unknown,
-  error?: unknown,
-): ReplayOutcome {
-  if (readVerdict(error).disposition === ErrorDisposition.Applied) {
-    return { status: 'converged' };
+export function classifyReplayResult(payload: unknown): ReplayOutcome {
+  if (!isRecord(payload)) return { status: 'applied' };
+  const typename = payload.__typename;
+  if (typename === ALREADY_APPLIED) return { status: 'converged' };
+  if (typeof typename !== 'string' || !isErrorTypename(typename)) {
+    return { status: 'applied' };
   }
-  if (!payload || typeof payload !== 'object') return { status: 'applied' };
+  return { status: 'rejected', typename };
+}
 
-  const { __typename: typename, disposition } = payload as {
-    __typename?: string;
-    disposition?: unknown;
-  };
-  if (!typename || !isErrorTypename(typename)) return { status: 'applied' };
-
-  return asDisposition(disposition) === ErrorDisposition.Applied
-    ? { status: 'converged' }
-    : { status: 'rejected', typename };
+/**
+ * A key this build spent on other input, or a minted id another row holds:
+ * refused, and a bug of the app's to report.
+ */
+export function isClientFault(error: unknown): boolean {
+  if (error instanceof ReplayRejectedError) {
+    return error.payloadCode === ALREADY_EXISTS_CODE;
+  }
+  return readVerdict(error).code === OPERATION_ID_REUSED_CODE;
 }
 
 interface Verdict {
   code?: string;
   disposition?: ErrorDisposition;
+  /** Seconds the server asks to wait before a resend. */
+  retryAfter?: number | null;
 }
 
 /**
@@ -186,9 +189,13 @@ function readVerdict(error: unknown): Verdict {
     // First code wins: the queue needs one classification, and the branches
     // below are ordered so the most consequential refusal is acted on anyway.
     for (const graphQLError of error.errors) {
-      const { code, disposition } = graphQLError.extensions ?? {};
+      const { code, disposition, retryAfter } = graphQLError.extensions ?? {};
       if (typeof code === 'string') {
-        return { code, disposition: asDisposition(disposition) };
+        return {
+          code,
+          disposition: asDisposition(disposition),
+          retryAfter: typeof retryAfter === 'number' ? retryAfter : null,
+        };
       }
     }
     return {};
@@ -337,7 +344,7 @@ export function classifyError(error: unknown): QueueError {
       ? error.message
       : undefined;
   const message = firstNonBlank(thrownMessage) ?? String(error);
-  const { code, disposition } = readVerdict(error);
+  const { code, disposition, retryAfter } = readVerdict(error);
 
   // The thrown spelling of the same condition as the union member above.
   if (isVersionConflictCode(code)) {
@@ -351,9 +358,10 @@ export function classifyError(error: unknown): QueueError {
   }
 
   if (disposition === ErrorDisposition.Retry) {
-    // `retryable: false` skips the in-run loop, as a re-send inside the window
-    // is refused again; QueueManager holds every drain until `retryAfterMs`.
-    const retryAfterMs = rateLimitWaitMs(error);
+    // A rate limit or a shed: `retryable: false` skips the in-run loop, as a
+    // re-send inside the window is refused again; QueueManager holds every
+    // drain until `retryAfterMs`.
+    const retryAfterMs = serverWaitMs(error);
     if (retryAfterMs !== null) {
       return {
         type: 'server',
@@ -362,6 +370,20 @@ export function classifyError(error: unknown): QueueError {
         timestamp: Date.now(),
         retryable: false,
         retryAfterMs,
+      };
+    }
+    // The same write's earlier send is still running: resent under its key
+    // once the server's wait is over, it answers that send.
+    if (code === OPERATION_IN_PROGRESS_CODE) {
+      return {
+        type: 'server',
+        message,
+        code,
+        timestamp: Date.now(),
+        retryable: true,
+        entryScoped: true,
+        ...(retryAfter &&
+          retryAfter > 0 && { retryAfterMs: retryAfter * 1000 }),
       };
     }
     // A resolver crash answers 200 with this code, and masking hides a crash on

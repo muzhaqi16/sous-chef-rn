@@ -6,8 +6,6 @@
 
 import type { RemoveItemInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { todayKey } from '#utils/dateUtils';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { useTranslation } from '#i18n';
 import { deletePantryItemWrite } from '#features/pantry/offline/localWrites';
 
@@ -31,21 +29,8 @@ export function usePantryItemMutations({
       return false;
     }
 
-    // Register pending delete to handle subscription race condition
-    subscriptionService.registerPendingDelete(
-      itemId,
-      pantryId,
-      'PantryItem',
-      'Pantry',
-      'itemsConnection',
-    );
-
     const inputs: RemoveItemInputs = { pantryId };
-    const settled = await deleteItem.send(
-      { input: { id: itemId }, today: todayKey() },
-      inputs,
-    );
-    subscriptionService.unregisterPendingDelete(itemId);
+    const settled = await deleteItem.send({ input: { id: itemId } }, inputs);
     return settled.status !== 'failed';
   };
 

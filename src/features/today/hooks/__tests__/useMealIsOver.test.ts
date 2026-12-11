@@ -1,23 +1,22 @@
 import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { memoryLifecycle } from '#/test-utils/memoryPlatform';
-import { operationLog } from '#/test-utils/operationLog';
-import { MealType } from '#graphql/generated/schemaTypes';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MealTimesDocument } from '../useMealIsOver.generated';
 import { useMealIsOver } from '../useMealIsOver';
 
 /** The times the API states today. */
-const API_TIMES = [
-  { mealType: MealType.Breakfast, time: '08:00' },
-  { mealType: MealType.Brunch, time: '10:30' },
-  { mealType: MealType.Lunch, time: '12:30' },
-  { mealType: MealType.Snack, time: null },
-  { mealType: MealType.Dinner, time: '18:30' },
-  { mealType: MealType.Dessert, time: null },
+const API_TIMES: { mealType: MealType; time: string | null }[] = [
+  { mealType: 'BREAKFAST', time: '08:00' },
+  { mealType: 'BRUNCH', time: '10:30' },
+  { mealType: 'LUNCH', time: '12:30' },
+  { mealType: 'SNACK', time: null },
+  { mealType: 'DINNER', time: '18:30' },
+  { mealType: 'DESSERT', time: null },
 ];
 
 const at = (hours: number, minutes = 0) =>
@@ -28,15 +27,15 @@ async function renderAt(
   { mealTimes = API_TIMES, held = false } = {},
 ) {
   jest.setSystemTime(time);
-  // Its own log: a second render in one case waits for its own answer.
-  const log = operationLog();
-  const view = renderHookWithApollo(() => useMealIsOver(), {
-    links: [log.link],
-    operationMocks: [
-      recordMock(MealTimesDocument, { data: { mealTimes }, held }).mock,
-    ],
+  // Its own server: a second render in one case waits for its own answer.
+  const server = new EdgeServer().answers(MealTimesDocument, {
+    me: { id: 'user-1', mealTimes },
   });
-  if (!held) await log.landed(MealTimesDocument);
+  if (held) server.holds(MealTimesDocument);
+  const view = renderHookOnDevice(() => useMealIsOver(), {
+    link: server.link,
+  });
+  if (!held) await server.answered(MealTimesDocument);
   return view;
 }
 
@@ -85,47 +84,41 @@ describe('useMealIsOver', () => {
 
   it('ends a meal once a meal later in the day is due', async () => {
     expect(await overAt(at(10, 29))).toEqual([]);
-    expect(await overAt(at(10, 30))).toEqual([MealType.Breakfast]);
-    expect(await overAt(at(12, 30))).toEqual([
-      MealType.Breakfast,
-      MealType.Brunch,
-    ]);
+    expect(await overAt(at(10, 30))).toEqual(['BREAKFAST']);
+    expect(await overAt(at(12, 30))).toEqual(['BREAKFAST', 'BRUNCH']);
     // A snack has no time of its own: dinner, later in the day, ends it.
     expect(await overAt(at(18, 30))).toEqual([
-      MealType.Breakfast,
-      MealType.Brunch,
-      MealType.Lunch,
-      MealType.Snack,
+      'BREAKFAST',
+      'BRUNCH',
+      'LUNCH',
+      'SNACK',
     ]);
   });
 
   it('keeps dinner and dessert to the end of the day', async () => {
     const over = await overAt(at(23, 59));
 
-    expect(over).not.toContain(MealType.Dinner);
-    expect(over).not.toContain(MealType.Dessert);
+    expect(over).not.toContain('DINNER');
+    expect(over).not.toContain('DESSERT');
   });
 
   it('follows the times the API states', async () => {
     const lateLunch = API_TIMES.map(entry =>
-      entry.mealType === MealType.Lunch ? { ...entry, time: '14:00' } : entry,
+      entry.mealType === 'LUNCH' ? { ...entry, time: '14:00' } : entry,
     );
 
-    expect(await overAt(at(13), lateLunch)).toEqual([MealType.Breakfast]);
-    expect(await overAt(at(14), lateLunch)).toEqual([
-      MealType.Breakfast,
-      MealType.Brunch,
-    ]);
+    expect(await overAt(at(13), lateLunch)).toEqual(['BREAKFAST']);
+    expect(await overAt(at(14), lateLunch)).toEqual(['BREAKFAST', 'BRUNCH']);
   });
 
   it('reads the clock again when the app returns to the foreground', async () => {
     const { result } = await renderAt(at(9));
-    expect(result.current(MealType.Breakfast)).toBe(false);
+    expect(result.current('BREAKFAST')).toBe(false);
 
     act(() => memoryLifecycle().moveTo('background'));
     jest.setSystemTime(at(13));
     act(() => memoryLifecycle().moveTo('active'));
 
-    expect(result.current(MealType.Breakfast)).toBe(true);
+    expect(result.current('BREAKFAST')).toBe(true);
   });
 });

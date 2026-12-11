@@ -1,0 +1,590 @@
+/**
+ * Pantries, their items and batches in the app's terms. A test states only
+ * what it turns on. A stack is one piece unless it says otherwise, reads its
+ * amount as it stores it, and is stocked, undated, unphotographed, kept in no
+ * named location and offered in no ranked unit; a batch starts active, sealed,
+ * unpriced, undated and bought nowhere in particular. Every other field is
+ * the server's, completed from the SDL.
+ */
+import type { UnitType } from '#domain/measure';
+import type { Money } from '#domain/money';
+import type { ExpiryKind } from '#domain/expiry';
+import type { ImageSet } from '#domain/image';
+import type {
+  BatchStatus,
+  ItemCondition,
+  StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
+import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
+import type { Unit } from '#entities/unit/domain/unit';
+import { useStore } from '#store';
+import { landListSeed } from '../scopeRowSeed';
+import { landPantry } from '../fixtures/pantryFixtures';
+import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
+import type { Seed } from './seed';
+
+/** A unit as a test names it (its id is `unit-<symbol>`); a count unless said. */
+export interface UnitSeed {
+  symbol: string;
+  type?: UnitType;
+  displayAsFraction?: boolean;
+}
+
+/** A count multiple of another unit: a dozen is twelve pieces. */
+export interface CountedUnitSeed extends UnitSeed {
+  of: string;
+  factor: number;
+  fractions?: readonly number[];
+}
+
+/** A unit the server ranks for an action on a stack. */
+export interface RankedUnitSeed extends UnitSeed {
+  /** Its place in the server's ranking; its place in the list unless said. */
+  rank?: number;
+  /** The step an amount in it moves by; 1 unless said. */
+  increment?: number;
+  /** A count multiple of another unit, by its symbol: a dozen of pieces. */
+  of?: string;
+  factor?: number;
+  fractions?: readonly number[];
+}
+
+/** A figure in one unit, by the unit's symbol. */
+export interface FigureSeed {
+  value: number;
+  unit: string;
+}
+
+/** A stored figure, and how each system reads it where that differs. */
+export interface MeasureSeed extends FigureSeed {
+  type?: UnitType;
+  metric?: FigureSeed;
+  imperial?: FigureSeed;
+}
+
+export interface PantryItemBatchSeed {
+  id: string;
+  batchNumber?: number;
+  quantity?: number;
+  status?: BatchStatus;
+  isOpened?: boolean;
+  expiresOn?: string | null;
+  expiryKind?: ExpiryKind | null;
+  expiresAtIsManual?: boolean;
+  netWeight?: number | null;
+  packageSize?: MeasureSeed | null;
+  remaining?: MeasureSeed | null;
+  remainingNetWeight?: number | null;
+  storeName?: string | null;
+  costPerUnit?: Money | null;
+  totalCost?: Money | null;
+  purchasedOn?: string | null;
+  createdAt?: string;
+  depletedAt?: string | null;
+  notes?: string | null;
+}
+
+export interface PantryItemSeed {
+  id: string;
+  /** The server's version, which a write sends as its lock; 1 unless said. */
+  version?: number;
+  /** The catalog item it is a stack of; `item-<its id>` unless said. */
+  item?: { id: string };
+  name?: string;
+  quantity?: number;
+  unit?: UnitSeed;
+  displayUnit?: CountedUnitSeed;
+  netWeightUnit?: UnitSeed;
+  /** The count unit one portion is, by its symbol. */
+  portionUnit?: string | null;
+  portionsPerTrackingUnit?: number | null;
+  remainingPortions?: number | null;
+  /** What one package holds, in its net weight unit. */
+  netWeight?: number | null;
+  /** What one package holds, as the server states it. */
+  packageSize?: MeasureSeed | null;
+  /** The unopened packages among what it holds; all of them unless said. */
+  fullPackages?: number;
+  /** The unit its last use was stated in, by its symbol. */
+  consumeUnit?: string | null;
+  /** The units a use of it is offered in, most likely first. */
+  useUnits?: readonly RankedUnitSeed[];
+  /** The units a restock of it is offered in, most likely first. */
+  restockUnits?: readonly RankedUnitSeed[];
+  /**
+   * Added on this device and not yet answered: its unit is the neutral one a
+   * local create holds until the server names it.
+   */
+  madeHere?: boolean;
+  /** The amount the stack shows; the stored amount unless said. */
+  displayAmount?: FigureSeed;
+  /** What is left as the server reads it; the stored amount unless said. */
+  amountLeft?: MeasureSeed;
+  remaining?: MeasureSeed | null;
+  remainingNetWeight?: number | null;
+  lastUsedAt?: string | null;
+  /** When it was added; the server's default unless said. */
+  createdAt?: string;
+  /** What it holds now; its quantity unless said. */
+  heldQuantity?: number;
+  isLowStock?: boolean;
+  expiresOn?: string | null;
+  expiryKind?: ExpiryKind | null;
+  /** How far Still good moves a passed date, and the kind of date it makes. */
+  stillGoodStepDays?: number | null;
+  stillGoodKind?: ExpiryKind | null;
+  image?: Partial<ImageSet>;
+  /** The catalog photo its own image is, by id; none (its own upload) unless said. */
+  entryPhotoId?: string | null;
+  /** The catalog item's approved photos, by id, each at `https://cdn.test/<id>.jpg`. */
+  photos?: readonly string[];
+  /** The catalog item's category, by name. */
+  category?: string | null;
+  /** Whether the person may suggest a change to the catalog item. */
+  canSuggest?: boolean;
+  /** The nutrition shown for it: its own, or a concept's typical values. */
+  nutrition?: NutritionSeed | null;
+  /** What its stock left is worth, by unit and in all, as the server values it. */
+  costPerUnit?: Money | null;
+  totalCost?: Money | null;
+  /** The soonest date among its active batches. */
+  earliestBatchExpiresOn?: string | null;
+  /** The name of the location it is kept in. */
+  storageLocation?: string | null;
+  /** The name of its brand. */
+  brand?: string | null;
+  storageState?: StorageState;
+  condition?: ItemCondition;
+  storageNotes?: string | null;
+  tags?: readonly string[];
+  minQuantity?: number | null;
+  restockQuantity?: number | null;
+  batches?: readonly PantryItemBatchSeed[];
+}
+
+/** Nutrition per serving: calories alone, the rest unknown. */
+export interface NutritionSeed {
+  calories: number;
+  /** The concept whose typical values these are, by name. */
+  typicalOf?: string;
+}
+
+export interface PantrySeed {
+  id: string;
+  /** The server's version, which a save sends as its lock; 1 unless said. */
+  version?: number;
+  name?: string;
+  description?: string | null;
+  homeId?: string;
+  /** Its home's default pantry, the one shown when none is chosen. */
+  isDefault?: boolean;
+  /** The places its home keeps food in, at no set temperature unless said. */
+  locations?: readonly {
+    id: string;
+    name: string;
+    temperature?: StorageState;
+  }[];
+  items?: readonly PantryItemSeed[];
+  /** The pantry the app has selected; the selection goes after the test. */
+  selected?: boolean;
+}
+
+export const aPantryItemBatch = (
+  batch: PantryItemBatchSeed,
+): PantryItemBatchSeed => batch;
+
+export const aPantryItem = (item: PantryItemSeed): PantryItemSeed => item;
+
+const PIECE: UnitSeed = { symbol: 'pc' };
+
+const unitId = (symbol: string) => `unit-${symbol}`;
+
+/** A unit as the device holds it, named by its symbol. */
+export const aUnit = ({
+  symbol,
+  type = 'COUNT',
+  displayAsFraction = false,
+}: UnitSeed): Unit => ({
+  id: unitId(symbol),
+  name: symbol,
+  symbol,
+  type,
+  displayAsFraction,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
+
+const unitRow = ({
+  symbol,
+  type = 'COUNT',
+  displayAsFraction = false,
+}: UnitSeed) =>
+  asAbbreviation({
+    __typename: 'Unit',
+    id: unitId(symbol),
+    name: symbol,
+    symbol,
+    type,
+    displayAsFraction,
+    commonFractions: null,
+  });
+
+const countedUnitRow = ({
+  of,
+  factor,
+  fractions,
+  ...unit
+}: CountedUnitSeed) => ({
+  ...unitRow(unit),
+  hasStandardCountFactor: true,
+  baseUnitId: unitId(of),
+  conversionFactor: factor,
+  commonFractions: fractions ?? null,
+});
+
+const readingRow = (
+  { value, unit }: FigureSeed,
+  type: UnitType,
+  displayAsFraction: boolean,
+) =>
+  readingAsAbbreviation({
+    __typename: 'MeasureReading',
+    value,
+    unitId: unitId(unit),
+    symbol: unit,
+    displayAsFraction,
+    type,
+  });
+
+const measureRow = (
+  { metric, imperial, type = 'COUNT', ...stored }: MeasureSeed,
+  displayAsFraction = false,
+) => ({
+  __typename: 'Measure',
+  value: stored.value,
+  unitId: unitId(stored.unit),
+  metric: readingRow(metric ?? stored, type, displayAsFraction),
+  imperial: readingRow(imperial ?? stored, type, displayAsFraction),
+});
+
+const moneyRow = (money: Money | null | undefined) =>
+  money ? { __typename: 'CurrencyAmount', ...money } : null;
+
+const rankedRow = (
+  { rank, increment = 1, of, factor, fractions, ...unit }: RankedUnitSeed,
+  index: number,
+) => ({
+  __typename: 'RankedUnit',
+  rank: rank ?? index,
+  defaultIncrement: increment,
+  commonFractions: fractions ?? null,
+  isWholeContainer: false,
+  unit: {
+    ...unitRow(unit),
+    hasStandardCountFactor: of !== undefined,
+    baseUnitId: of === undefined ? null : unitId(of),
+    conversionFactor: factor ?? 1,
+    commonFractions: fractions ?? null,
+  },
+});
+
+/** The catalog item it is a stack of, and the entry's own image. */
+const shownNutrition = (
+  itemId: string,
+  { calories, typicalOf }: NutritionSeed,
+) => ({
+  __typename: 'ShownNutrition',
+  facts: {
+    __typename: 'NutritionFacts',
+    id: `facts-${itemId}`,
+    calories,
+    totalFat: null,
+    saturatedFat: null,
+    transFat: null,
+    cholesterol: null,
+    sodium: null,
+    totalCarbs: null,
+    dietaryFiber: null,
+    totalSugars: null,
+    addedSugars: null,
+    protein: null,
+    vitaminD: null,
+    calcium: null,
+    iron: null,
+    potassium: null,
+    servingSize: null,
+    servingUnit: null,
+  },
+  typicalOf: typicalOf
+    ? {
+        __typename: 'Item',
+        id: `item-${typicalOf}`,
+        name: typicalOf,
+        version: 1,
+      }
+    : null,
+});
+
+/** The catalog item's own facts, where the test says. */
+const catalogFields = (
+  itemId: string,
+  { photos, category, canSuggest, nutrition }: PantryItemSeed,
+) => ({
+  ...(photos && {
+    photos: photos.map(photoId => ({
+      __typename: 'ItemPhoto',
+      id: photoId,
+      url: `https://cdn.test/${photoId}.jpg`,
+      perspective: null,
+      isPrimary: false,
+      status: 'APPROVED',
+      credit: null,
+      variants: [],
+    })),
+  }),
+  ...(category !== undefined && {
+    categories: category
+      ? [
+          {
+            __typename: 'ItemCategory',
+            id: `item-category-${itemId}`,
+            isPrimary: true,
+            category: {
+              __typename: 'Category',
+              id: `category-${category}`,
+              name: category,
+              version: 1,
+            },
+          },
+        ]
+      : [],
+  }),
+  ...(canSuggest !== undefined && { canSuggest }),
+  ...(nutrition !== undefined && {
+    shownNutrition: nutrition && shownNutrition(itemId, nutrition),
+  }),
+});
+
+const itemFields = (stack: PantryItemSeed) => {
+  const { id, item, image = {}, entryPhotoId = null } = stack;
+  const { entryImage, renditions = [], originalUrl = null } = image;
+  const itemId = item?.id ?? `item-${id}`;
+  return {
+    itemId,
+    image: entryImage
+      ? {
+          __typename: 'EntryImage',
+          catalogImageId: entryPhotoId,
+          ...entryImage,
+        }
+      : null,
+    item: {
+      __typename: 'Item',
+      id: itemId,
+      version: 1,
+      imageUrl: originalUrl,
+      images: renditions.map((rendition, index) => ({
+        __typename: 'ItemImage',
+        id: `image-${id}-${index}`,
+        ...rendition,
+      })),
+      ...catalogFields(itemId, stack),
+    },
+  };
+};
+
+/** How it is kept and labelled, where the test says. */
+const keptFields = ({
+  brand,
+  storageState,
+  condition,
+  storageNotes,
+  tags,
+  minQuantity,
+  restockQuantity,
+  costPerUnit,
+  totalCost,
+  earliestBatchExpiresOn,
+}: PantryItemSeed) => ({
+  ...(brand !== undefined && {
+    brand: brand && {
+      __typename: 'Brand',
+      id: `brand-${brand}`,
+      name: brand,
+    },
+  }),
+  ...(storageState && { storageState }),
+  ...(condition && { condition }),
+  ...(storageNotes !== undefined && { storageNotes }),
+  ...(tags && { tags: [...tags] }),
+  ...(minQuantity !== undefined && { minQuantity }),
+  ...(restockQuantity !== undefined && { restockQuantity }),
+  ...(costPerUnit !== undefined && { costPerUnit: moneyRow(costPerUnit) }),
+  ...(totalCost !== undefined && { totalCost: moneyRow(totalCost) }),
+  ...(earliestBatchExpiresOn !== undefined && { earliestBatchExpiresOn }),
+});
+
+/** The stack's own columns beyond what the pantry fixture states. */
+const stackFields = (item: PantryItemSeed) => {
+  const unit = item.unit ?? PIECE;
+  const quantity = item.quantity ?? 1;
+  const asFraction = unit.displayAsFraction ?? false;
+  const shown = item.displayAmount ?? { value: quantity, unit: unit.symbol };
+  return {
+    version: item.version ?? 1,
+    displayAmount: {
+      __typename: 'DisplayAmount',
+      quantity: shown.value,
+      localizedSymbol: shown.unit,
+      fraction: null,
+      unit: asAbbreviation({
+        __typename: 'Unit',
+        id: unitId(shown.unit),
+        symbol: shown.unit,
+      }),
+    },
+    amountLeft: measureRow(
+      item.amountLeft ?? {
+        value: quantity,
+        unit: unit.symbol,
+        type: unit.type,
+      },
+      asFraction,
+    ),
+    remaining: item.remaining ? measureRow(item.remaining) : null,
+    remainingNetWeight: item.remainingNetWeight ?? null,
+    lastUsedAt: item.lastUsedAt ?? null,
+    ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
+    portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
+    portionUnit: item.portionUnit
+      ? unitRow({ symbol: item.portionUnit })
+      : null,
+    portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
+    remainingPortions: item.remainingPortions ?? null,
+    netWeight: item.netWeight ?? null,
+    packageSize: item.packageSize ? measureRow(item.packageSize) : null,
+    stockBreakdown: {
+      __typename: 'StockBreakdown',
+      fullPackages: item.fullPackages ?? item.heldQuantity ?? quantity,
+    },
+    activeBatchCount: (item.batches ?? []).filter(
+      batch => (batch.status ?? 'ACTIVE') === 'ACTIVE',
+    ).length,
+    consumeUnit: item.consumeUnit
+      ? unitRow({ symbol: item.consumeUnit })
+      : null,
+    consumptionUnits: (item.useUnits ?? []).map(rankedRow),
+    restockUnits: (item.restockUnits ?? []).map(rankedRow),
+    isLowStock: item.isLowStock ?? false,
+    expiresOn: item.expiresOn ?? null,
+    expiryKind: item.expiryKind ?? null,
+    stillGoodStepDays: item.stillGoodStepDays ?? null,
+    stillGoodKind: item.stillGoodKind ?? null,
+    ...itemFields(item),
+    storageLocation: item.storageLocation
+      ? {
+          __typename: 'StorageLocation',
+          id: `location-${item.storageLocation}`,
+          name: item.storageLocation,
+        }
+      : null,
+    ...keptFields(item),
+  };
+};
+
+const batchRow = (
+  pantryItemId: string,
+  {
+    storeName,
+    purchasedOn,
+    packageSize,
+    remaining,
+    costPerUnit,
+    totalCost,
+    ...batch
+  }: PantryItemBatchSeed,
+) => ({
+  __typename: 'PantryItemBatch',
+  pantryItemId,
+  status: 'ACTIVE',
+  isOpened: false,
+  expiresOn: null,
+  expiryKind: null,
+  expiresAtIsManual: false,
+  netWeight: null,
+  remainingNetWeight: null,
+  depletedAt: null,
+  notes: null,
+  ...batch,
+  costPerUnit: moneyRow(costPerUnit),
+  totalCost: moneyRow(totalCost),
+  packageSize: packageSize ? measureRow(packageSize) : null,
+  remaining: remaining ? measureRow(remaining) : null,
+  store: storeName
+    ? { __typename: 'Store', id: `store-${storeName}`, name: storeName }
+    : null,
+  purchase: purchasedOn
+    ? {
+        __typename: 'Purchase',
+        id: `purchase-${batch.id}`,
+        purchaseDate: purchasedOn,
+      }
+    : null,
+});
+
+type StoreState = ReturnType<typeof useStore.getState>;
+
+let selectedBefore: Pick<StoreState, 'selectedPantryId'> | null = null;
+
+/** A pantry the device holds whole, with its items and their batches. */
+export const aPantry = ({
+  id,
+  version,
+  name,
+  description,
+  homeId,
+  isDefault,
+  locations = [],
+  items = [],
+  selected = false,
+}: PantrySeed): Seed => ({
+  land() {
+    if (selected) {
+      selectedBefore ??= {
+        selectedPantryId: useStore.getState().selectedPantryId,
+      };
+      useStore.setState({ selectedPantryId: id });
+    }
+    landPantry({
+      id,
+      version,
+      name,
+      description,
+      homeId,
+      isDefault,
+      storageLocations: [...locations],
+      items: items.map(item => ({
+        id: item.id,
+        itemName: item.name,
+        quantity: item.quantity,
+        heldQuantity: item.heldQuantity,
+        unit: item.madeHere
+          ? PANTRY_ITEM_DEFAULTS.fields.unit
+          : unitRow(item.unit ?? PIECE),
+        displayUnit: item.displayUnit && countedUnitRow(item.displayUnit),
+        netWeightUnit: item.netWeightUnit && unitRow(item.netWeightUnit),
+        fields: stackFields(item),
+      })),
+    });
+    landListSeed(
+      items.flatMap(item =>
+        (item.batches ?? []).map(batch => batchRow(item.id, batch)),
+      ),
+    );
+  },
+});
+
+afterEach(() => {
+  if (!selectedBefore) return;
+  useStore.setState(selectedBefore);
+  selectedBefore = null;
+});

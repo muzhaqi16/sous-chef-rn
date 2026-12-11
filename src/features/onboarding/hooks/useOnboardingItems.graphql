@@ -14,12 +14,10 @@ query GetOnboardingItems($filters: ItemFilters, $first: Int, $homeId: ID!) {
         # keeps one per item.
         dietaryAlerts(homeId: $homeId) {
           state
+          # The member is read from the home's rows.
           membership {
             version
             id
-            userId
-            role
-            displayName
           }
           restriction {
             id

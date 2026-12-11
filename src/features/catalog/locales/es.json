@@ -331,7 +331,6 @@
   "tagPicker": {
     "filterByTags": "Filtrar por etiquetas",
     "searchPlaceholder": "Buscar etiquetas...",
-    "loading": "Cargando etiquetas...",
     "noTags": "No hay etiquetas disponibles",
     "noMatches": "Ninguna etiqueta coincide con \"{{query}}\"",
     "noneSelected": "Ninguna etiqueta seleccionada",

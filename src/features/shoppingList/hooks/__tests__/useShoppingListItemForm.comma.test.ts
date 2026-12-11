@@ -4,34 +4,27 @@
  */
 import { renderHook, act } from '@testing-library/react-native';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
+import type { EditedLine } from '#entities/shoppingList/domain/listLine';
 import { useShoppingListItemForm } from '../useShoppingListItemForm';
-import type { UseShoppingListItemForm_ItemFragment } from '../useShoppingListItemForm.generated';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
   getDeviceDecimalSeparator: jest.fn(() => ','),
 }));
 
-function storedItem(
-  overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-): UseShoppingListItemForm_ItemFragment {
+function storedItem(overrides: Partial<EditedLine> = {}): EditedLine {
   return {
-    __typename: 'ShoppingListItem',
-    id: 'sli-1',
-    version: 1,
+    id: 'line-1',
     itemName: 'Flour',
     quantity: 1,
     quantityInput: '1',
     unitName: 'kg',
     notes: '',
     category: '',
-    unit: null,
-    priceEstimate: { __typename: 'PriceEstimate', estimated: null },
+    unitId: null,
+    estimatedPrice: null,
     priority: 0,
-    storeInfo: {
-      __typename: 'ShoppingListItemStoreInfo',
-      preferredStore: null,
-    },
+    preferredStore: null,
     brand: null,
     netWeight: null,
     netWeightUnit: null,
@@ -78,6 +71,6 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
       result.current.setFieldValue('quantityInput', '2,2');
     });
 
-    expect(result.current.buildDirtyInput().quantity).toBe('2.2');
+    expect(result.current.buildDirtyInput('USD').quantity).toBe('2.2');
   });
 });

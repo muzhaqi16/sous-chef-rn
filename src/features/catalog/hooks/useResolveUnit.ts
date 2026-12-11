@@ -1,9 +1,10 @@
 import { useLazyQuery } from '@apollo/client/react';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
-import { useCachedUnits } from '#store/useAppStore';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import type { CachedUnit as HeldUnit } from '#store/slices/appSlice';
+import type { Unit } from '#domain/reference';
+import { useUnitIndex, useUnits } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { unitLabel } from '#utils/formatQuantity';
 
 /** A unit a typed text names, as the field shows and checks it. */
@@ -23,15 +24,14 @@ const spellingOf = (text: string) =>
 
 // The app's language beside the canonical labels, so a unit typed in either
 // resolves; the result still carries the canonical `symbol`.
-const labelsOf = (unit: HeldUnit) =>
+const labelsOf = (unit: Unit) =>
   [
     unit.symbol,
-    unit.abbreviation,
     unit.name,
-    unit.localizedSymbolForms?.one,
-    unit.localizedSymbolForms?.other,
-    unit.localizedNameForms?.one,
-    unit.localizedNameForms?.other,
+    unit.localizedSymbolForms.one,
+    unit.localizedSymbolForms.other,
+    unit.localizedNameForms.one,
+    unit.localizedNameForms.other,
   ].flatMap(label => (label ? [spellingOf(label)] : []));
 
 // One letter added, dropped or changed.
@@ -64,7 +64,7 @@ const TYPO_TOLERANT_LENGTH = 4;
 
 // "lbs" and "cups" name what "lb" and "cup" do; a longer name may carry one
 // typo, when only one unit is that close.
-const heldUnitNamed = (units: readonly HeldUnit[], typed: string) => {
+const heldUnitNamed = (units: readonly Unit[], typed: string) => {
   const text = spellingOf(typed);
   const singular = text.endsWith('s') ? text.slice(0, -1) : null;
   const exact =
@@ -84,7 +84,7 @@ const heldUnitNamed = (units: readonly HeldUnit[], typed: string) => {
  * field answers as its text is typed.
  */
 export function useHeldUnitResolver() {
-  const heldUnits = useCachedUnits();
+  const heldUnits = useUnits() ?? [];
 
   /** The unit a typed text names among those the device holds, at once. */
   const heldUnitFor = (unitText: string): ResolvedUnit | null => {
@@ -95,7 +95,7 @@ export function useHeldUnitResolver() {
           id: held.id,
           symbol: held.symbol,
           label: unitLabel(held),
-          type: held.type ?? null,
+          type: held.type,
         }
       : null;
   };
@@ -125,6 +125,7 @@ export function useHeldUnitResolver() {
  */
 export function useResolveUnit() {
   const { heldUnitFor } = useHeldUnitResolver();
+  const units = useUnitIndex();
   const isOffline = useIsApiUnavailable();
   const [unitQuery] = useLazyQuery(GetUnitBySymbolDocument, {
     fetchPolicy: 'cache-first',
@@ -140,7 +141,7 @@ export function useResolveUnit() {
     if (held) return held;
     if (isOffline) return null;
     const result = await unitQuery({ variables: { symbol: typed } });
-    const unit = result.data?.unitBySymbol;
+    const unit = heldEntry(units, result.data?.unitBySymbol);
     return unit
       ? {
           id: unit.id,

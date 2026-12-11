@@ -1,7 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { ItemLevel, ItemType } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
+import { useSelectedHomeId } from '#store/useAppStore';
+import type { Staple } from '#features/onboarding/domain/staple';
 import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
 
 /**
@@ -15,7 +16,7 @@ import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
  */
 export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
   const homeId = useSelectedHomeId();
-  const userId = useUser()?.id;
+  const ownMembershipId = useViewerMembership(homeId)?.id;
   const { data, loading, error, refetch, variables } = useQuery(
     GetOnboardingItemsDocument,
     homeId
@@ -23,8 +24,8 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
           variables: {
             filters: {
               curation: { showInOnboarding: true },
-              level: ItemLevel.Concept,
-              types: [ItemType.Food, ItemType.Foundation],
+              level: 'CONCEPT',
+              types: ['FOOD', 'FOUNDATION'],
             },
             // No orderBy: the API answers in the staples' curated order.
             first,
@@ -37,12 +38,18 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
 
   // `skipToken` keeps the last run's data: it may be another home's.
   const read = homeId && variables.homeId === homeId ? data : undefined;
-  const items = (read?.items.edges ?? [])
-    .map(edge => edge.node)
-    .filter(
-      node =>
-        !node.dietaryAlerts.some(alert => alert.membership.userId === userId),
-    );
+  const items: Staple[] = (read?.items.edges ?? []).flatMap(({ node }) =>
+    node.dietaryAlerts.some(alert => alert.membership.id === ownMembershipId)
+      ? []
+      : [
+          {
+            id: node.id,
+            name: node.name,
+            imageUrl: node.imageUrl,
+            storageState: node.storageState,
+          },
+        ],
+  );
 
   return {
     items,

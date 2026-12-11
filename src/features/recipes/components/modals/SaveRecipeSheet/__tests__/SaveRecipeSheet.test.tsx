@@ -1,30 +1,11 @@
 'use no memo';
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { SaveRecipeSheet } from '../SaveRecipeSheet';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
-}));
-
-jest.mock('#features/recipes/components/TagInput', () => ({
-  TagInput: ({
-    tags,
-    placeholder,
-  }: {
-    tags: string[];
-    placeholder?: string;
-  }) => {
-    const { View, Text } = require('react-native');
-    return (
-      <View testID="tag-input">
-        <Text>{placeholder}</Text>
-        {tags.map((tag: string) => (
-          <Text key={tag}>{tag}</Text>
-        ))}
-      </View>
-    );
-  },
 }));
 
 const defaultProps = {
@@ -74,7 +55,7 @@ describe('SaveRecipeSheet', () => {
   it('renders Tags section', () => {
     render(<SaveRecipeSheet {...defaultProps} />);
     expect(screen.getByText('Tags (optional)')).toBeTruthy();
-    expect(screen.getByTestId('tag-input')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Add tags...')).toBeTruthy();
   });
 
   it('renders Notes section', () => {
@@ -85,12 +66,17 @@ describe('SaveRecipeSheet', () => {
     ).toBeTruthy();
   });
 
-  it('selects a different folder when pressed', async () => {
+  it('saves into the folder pressed', async () => {
     const user = userEvent.setup();
     render(<SaveRecipeSheet {...defaultProps} />);
     await user.press(screen.getByText('Dinner'));
-    // After pressing Dinner, Favorites is deselected (checkmark removed)
-    expect(screen.getByText('Dinner')).toBeTruthy();
+    await user.press(screen.getByRole('button', { name: t('labels.save') }));
+
+    expect(defaultProps.onSave).toHaveBeenCalledWith({
+      folder: 'Dinner',
+      tags: undefined,
+      notes: undefined,
+    });
   });
 
   it('shows the notes input placeholder', () => {

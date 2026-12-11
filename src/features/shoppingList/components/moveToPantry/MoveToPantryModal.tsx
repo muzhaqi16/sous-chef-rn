@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import { StyleSheet } from 'react-native-unistyles';
@@ -15,7 +15,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { Text } from '#components/atoms/Text';
-import type { MoveToPantryInput } from '#features/shoppingList/hooks/useMoveToPantry';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { useMoveToPantryItem } from '#features/shoppingList/components/moveToPantry/useMoveToPantryItem';
 import { PantrySelector } from './PantrySelector';
 import { StorageStateControl } from './StorageStateControl';

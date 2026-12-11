@@ -65,6 +65,8 @@ import { NativePerformanceService } from '#services/performance/NativePerformanc
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { motion } from '#theme/motion';
 import { rootLinking } from './linking';
+import { startTodayClock } from '#services/telemetry/todayReady';
+import { stackScreenOptions } from './stackScreenOptions';
 
 function RootLayout({ children }: { children: React.ReactNode }) {
   useDeepLinkRouter();
@@ -73,11 +75,11 @@ function RootLayout({ children }: { children: React.ReactNode }) {
 
 const RootStack = createNativeStackNavigator({
   layout: RootLayout,
-  screenOptions: {
-    headerShown: false,
+  screenOptions: ({ theme }) => ({
+    ...stackScreenOptions(theme),
     animation: 'slide_from_right',
     animationDuration: motion.timing.STANDARD,
-  },
+  }),
   groups: {
     Auth: {
       if: useIsAuth,
@@ -280,6 +282,7 @@ export function Navigation() {
       if (INTERACTIVE_GATES.has(target)) {
         NativePerformanceService.noteInteractiveGate();
       }
+      if (target === 'main_app') startTodayClock('launch');
 
       setNavigationState(target);
     }

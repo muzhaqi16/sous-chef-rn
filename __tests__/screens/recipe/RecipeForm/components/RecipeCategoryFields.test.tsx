@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RecipeCategoryFields } from '#features/recipes/components/recipeForm/RecipeCategoryFields';
 import type { RecipeFormState } from '#features/recipes/types';
 import {
@@ -47,54 +47,54 @@ describe('RecipeCategoryFields', () => {
     originalAuthor: '',
     capturedFrom: null,
     tags: '',
-    version: null,
+    seen: null,
     ingredientsUnread: false,
   };
 
   const updateField = jest.fn();
 
   it('renders without crashing', () => {
-    const { toJSON } = render(
+    render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,
     );
-    expect(toJSON()).toBeTruthy();
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders Difficulty segmented control', () => {
-    const { getByText } = render(
+    render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,
     );
-    expect(getByText('Difficulty')).toBeTruthy();
+    expect(screen.getByText('Difficulty')).toBeTruthy();
   });
 
   it('renders the cuisine chips', () => {
-    const { getByText } = render(
+    render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,
     );
-    expect(getByText('Cuisine')).toBeTruthy();
-    expect(getByText('Italian')).toBeTruthy();
+    expect(screen.getByText('Cuisine')).toBeTruthy();
+    expect(screen.getByText('Italian')).toBeTruthy();
   });
 
   // The API takes a list of enum members, so a chip adds or removes one.
   it('adds a tapped cuisine and removes a selected one', () => {
-    const { getByText } = render(
+    render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,
     );
 
-    fireEvent.press(getByText('Mexican'));
+    fireEvent.press(screen.getByText('Mexican'));
     expect(updateField).toHaveBeenLastCalledWith('cuisines', [
       Cuisine.Italian,
       Cuisine.Mexican,
     ]);
 
-    fireEvent.press(getByText('Italian'));
+    fireEvent.press(screen.getByText('Italian'));
     expect(updateField).toHaveBeenLastCalledWith('cuisines', []);
   });
 
   it('renders Status segmented control', () => {
-    const { getByText } = render(
+    render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,
     );
-    expect(getByText('Status')).toBeTruthy();
+    expect(screen.getByText('Status')).toBeTruthy();
   });
 });

@@ -1,222 +1,246 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
+  aPantry,
+  aPantryItem,
+  type PantryItemBatchSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
-import {
-  BatchStatus,
-  ErrorCode,
-  TopLevelErrorCode,
-} from '#graphql/generated/schemaTypes';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { usePantryItemDetailData } from '../usePantryItemDetailData';
 
-async function loadItem() {
-  const cache = makeCache();
-  const item = recordMock(GetPantryItemDocument, {
-    data: {
-      pantryItem: { __typename: 'PantryItem', id: 'pi-1', itemName: 'Milk' },
-    },
+/** The pantry holding the stack, by `name`, in its `batches`. */
+const pantryHolding = (
+  name = 'Milk',
+  batches: readonly PantryItemBatchSeed[] = [{ id: 'b1' }, { id: 'b2' }],
+) =>
+  aPantry({
+    id: 'pantry-1',
+    items: [aPantryItem({ id: 'pi-1', name, batches })],
   });
-  const batches = recordMock(GetPantryItemBatchesDocument, {
-    data: {
-      pantryItemBatchesConnection: {
-        totalCount: 2,
-        edges: [
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b1',
-              status: BatchStatus.Active,
-            },
-          },
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b2',
-              status: BatchStatus.Active,
-            },
-          },
-        ],
-      },
-    },
-  });
-  const rendered = renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-    operationMocks: [item.mock, batches.mock],
-    cache,
-  });
-  await drainTimers();
-  expect(rendered.result.current.item?.itemName).toBe('Milk');
-  expect(rendered.result.current.batches).toHaveLength(2);
-  return { cache, ...rendered };
-}
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** A server that still holds the stack, and answers its usage. */
+const holdingIt = () =>
+  new EdgeServer().answers(GetPantryItemDocument, {
+    pantryItem: { id: 'pi-1' },
+  });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** A server that holds nothing for the stack. */
+const holdingNothing = () =>
+  new EdgeServer().answers(GetPantryItemDocument, { pantryItem: null });
+
+/** A server that refuses the read top-level with `code`. */
+const refusing = (code: string) =>
+  new EdgeServer().fails(GetPantryItemDocument, {
+    message: 'refused',
+    extensions: { code },
+  });
+
+/** The id the device minted for the stack its first create sent. */
+const mintedBy = (server: EdgeServer): string => {
+  const [request] = server.requestsFor(CreatePantryItemDocument);
+  const input: unknown = request?.input;
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('id' in input) ||
+    typeof input.id !== 'string'
+  ) {
+    throw new Error('no create was sent');
+  }
+  return input.id;
+};
+
+/**
+ * The person adds Milk to the pantry, then opens the stack `opened()` names:
+ * the one held at first, the new one once the test points at it.
+ */
+const addingThenOpening = (
+  server: EdgeServer,
+  opened: () => string,
+  realLinks = false,
+) =>
+  renderHookOnDevice(
+    () => ({
+      intake: usePantryIntake('pantry-1'),
+      detail: usePantryItemDetailData(opened()),
+    }),
+    {
+      seed: [anAccount(), pantryHolding()],
+      link: server.link,
+      realLinks,
+    },
+  );
+
+const MILK_ADDED = {
+  item: { id: 'item-milk' },
+  amount: { measured: { quantity: 1 } },
+};
+
+const detailOver = (server: EdgeServer, held = true) =>
+  renderHookOnDevice(() => usePantryItemDetailData('pi-1'), {
+    seed: held ? [pantryHolding()] : [],
+    link: server.link,
+  });
 
 describe('usePantryItemDetailData', () => {
-  // Each edit below changes only the entity itself, so neither query's result
-  // is a new object.
-  it("follows a batch's own edit", async () => {
-    const { cache, result } = await loadItem();
+  it('reads the stack and its batches from the device', async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'PantryItemBatch', id: 'b1' }),
-        fields: { status: () => BatchStatus.Wasted },
-      });
-      await Promise.resolve();
+    expect(result.current.item?.name).toBe('Milk');
+    expect(result.current.batchTotalCount).toBe(2);
+    expect(result.current.deletedOnServer).toBe(false);
+  });
+
+  it("follows a batch's own change", async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
+
+    act(() => {
+      seedDevice(
+        pantryHolding('Milk', [{ id: 'b1', status: 'WASTED' }, { id: 'b2' }]),
+      );
     });
-    expect(result.current.batches.map(b => b.status)).toEqual([
-      BatchStatus.Wasted,
-      BatchStatus.Active,
+    expect(result.current.batches.map(batch => batch.status)).toEqual([
+      'WASTED',
+      'ACTIVE',
     ]);
   });
 
-  it("follows the item's own edit", async () => {
-    const { cache, result } = await loadItem();
+  it("follows the stack's own change", async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'PantryItem', id: 'pi-1' }),
-        fields: { itemName: () => 'Oat milk' },
-      });
-      await Promise.resolve();
+    act(() => {
+      seedDevice(pantryHolding('Oat milk'));
     });
-    expect(result.current.item?.itemName).toBe('Oat milk');
+    expect(result.current.item?.name).toBe('Oat milk');
   });
 });
 
-describe('usePantryItemDetailData: an item the server holds nothing for', () => {
-  const noSuchItem = (held = false) =>
-    recordMock(GetPantryItemDocument, { data: { pantryItem: null }, held });
-
-  /** The read refused top-level, with no data. */
-  const refusedWith = (
-    code: string,
-  ): MockFor<typeof GetPantryItemDocument> => ({
-    request: { query: GetPantryItemDocument, variables: { id: 'pi-1' } },
-    result: {
-      data: null,
-      errors: [{ message: 'refused', extensions: { code } }],
-    },
-  });
-
-  const renderDetail = (item: MockedResponse) =>
-    renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-      operationMocks: [
-        item,
-        recordMock(GetPantryItemBatchesDocument, {
-          data: { pantryItemBatchesConnection: { totalCount: 0, edges: [] } },
-        }).mock,
-      ],
-    });
-
-  afterEach(() => {
-    act(() => {
-      unconfirmedCreates.confirm('pi-1');
-    });
-  });
-
+describe('usePantryItemDetailData: a stack the server holds nothing for', () => {
   it('reads an answered null as removed', async () => {
-    const { result } = renderDetail(noSuchItem().mock);
+    const server = holdingNothing();
+    const { result } = detailOver(server, false);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);
     expect(result.current.item).toBeNull();
     expect(result.current.itemError).toBeUndefined();
   });
 
-  it('reads a RESOURCE_NOT_FOUND refusal as removed', async () => {
-    const { result } = renderDetail(
-      refusedWith(TopLevelErrorCode.ResourceNotFound),
-    );
+  it('reads a NOT_FOUND refusal as removed', async () => {
+    const server = refusing('NOT_FOUND');
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);
   });
 
-  // A pantry the caller may not view refuses its stacks: the item is there,
+  // A pantry the caller may not view refuses its stacks: the stack is there,
   // just not theirs to see, so it is neither removed nor worth retrying.
-  it('reads a FORBIDDEN refusal as hidden, not removed', async () => {
-    const { result } = renderDetail(refusedWith(ErrorCode.Forbidden));
+  it('reads a FORBIDDEN refusal as hidden, not removed, and keeps the stack', async () => {
+    const server = refusing('FORBIDDEN');
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.hiddenFromViewer).toBe(true);
     expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.item?.name).toBe('Milk');
   });
 
-  it('waits for the read to settle before calling the item removed', async () => {
-    const item = noSuchItem(true);
-    const { result } = renderDetail(item.mock);
+  it('keeps the stack when the network fails', async () => {
+    const server = holdingIt().fails(
+      GetPantryItemDocument,
+      new Error('network down'),
+    );
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
+
+    expect(result.current.itemError).toBeDefined();
+    expect(result.current.itemLoading).toBe(false);
+    expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.item?.name).toBe('Milk');
+  });
+
+  it('waits for the read to settle before calling the stack removed', async () => {
+    const server = holdingNothing().holds(GetPantryItemDocument);
+    const { result } = detailOver(server, false);
+    await server.receives(GetPantryItemDocument);
 
     expect(result.current.itemLoading).toBe(true);
     expect(result.current.deletedOnServer).toBe(false);
 
-    await drained(() => item.release());
+    await server.release(GetPantryItemDocument);
     expect(result.current.deletedOnServer).toBe(true);
   });
 
-  it.each<[string, MockedResponse]>([
-    [
-      'the network fails',
-      recordMock(GetPantryItemDocument, { error: new Error('network down') })
-        .mock,
-    ],
-    ['access is refused', refusedWith(ErrorCode.Forbidden)],
-  ])('keeps the item when %s', async (_label, item) => {
-    const { result } = renderDetail(item);
-
-    await drainTimers();
-    expect(result.current.itemError).toBeDefined();
-    expect(result.current.itemLoading).toBe(false);
-    expect(result.current.deletedOnServer).toBe(false);
-  });
-
-  it('asks nothing about a create the server has not acknowledged, and trusts the answer once it has', async () => {
-    unconfirmedCreates.mark('pi-1');
-    const item = noSuchItem();
-    const { result } = renderDetail(item.mock);
-
-    expect(result.current.isUnconfirmed).toBe(true);
-    expect(result.current.itemLoading).toBe(false);
-    expect(result.current.deletedOnServer).toBe(false);
-    expect(item.fired).toHaveLength(0);
+  it('asks nothing about a stack its create has not reached the server for, and trusts the answer once it has', async () => {
+    let shown = 'pi-1';
+    const server = holdingNothing().holds(CreatePantryItemDocument);
+    server.answersFrom(CreatePantryItemDocument, () => ({
+      createPantryItem: {
+        __typename: 'CreatePantryItemPayload',
+        pantryItem: { id: mintedBy(server) },
+      },
+    }));
+    const { result, rerender } = addingThenOpening(server, () => shown);
+    await server.answered(GetPantryItemDocument);
 
     act(() => {
-      unconfirmedCreates.confirm('pi-1');
+      void result.current.intake.addItem('Milk', MILK_ADDED);
     });
+    await server.receives(CreatePantryItemDocument);
+    shown = mintedBy(server);
+    rerender(undefined);
 
-    await drainTimers();
-    expect(item.fired).toEqual([{ id: 'pi-1' }]);
-    await drainTimers();
-    expect(result.current.deletedOnServer).toBe(true);
+    expect(result.current.detail).toMatchObject({
+      isUnconfirmed: true,
+      itemLoading: false,
+      deletedOnServer: false,
+    });
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([{ id: 'pi-1' }]);
+
+    await server.release(CreatePantryItemDocument);
+    await server.answered(GetPantryItemDocument, 2);
+
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([
+      { id: 'pi-1' },
+      { id: shown },
+    ]);
+    expect(result.current.detail.deletedOnServer).toBe(true);
   });
 
-  // A skipped query keeps serving its last answer, so the null is still held
-  // when the id is claimed.
-  it('does not read a held null as removed while the create is unconfirmed', async () => {
-    const { result } = renderDetail(noSuchItem().mock);
-    await drainTimers();
-    expect(result.current.deletedOnServer).toBe(true);
+  it('asks nothing about a stack whose create waits to be sent', async () => {
+    let shown = 'pi-1';
+    const server = holdingNothing().fails(
+      CreatePantryItemDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    const { result, rerender } = addingThenOpening(server, () => shown, true);
+    await server.answered(GetPantryItemDocument);
 
-    act(() => {
-      unconfirmedCreates.mark('pi-1');
+    await act(async () => {
+      await result.current.intake.addItem('Milk', MILK_ADDED);
     });
+    shown = mintedBy(server);
+    rerender(undefined);
 
-    await drainTimers();
-    expect(result.current.isUnconfirmed).toBe(true);
-    expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.detail).toMatchObject({
+      isUnconfirmed: true,
+      deletedOnServer: false,
+    });
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([{ id: 'pi-1' }]);
   });
 });

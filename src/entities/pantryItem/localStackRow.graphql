@@ -1,0 +1,78 @@
+# What a new stack reads from the online tier of the entities it names, each
+# as the pantry feed selects it, so the stack's row holds it whole.
+fragment localStackRow_item on Item {
+  version
+  id
+  # With canSuggest, gates the photo viewer's "set as main photo" action.
+  canEdit
+  canSuggest
+  categories {
+    id
+    isPrimary
+    category {
+      version
+      id
+    }
+  }
+  imageUrl
+  images {
+    id
+    url
+    kind
+  }
+  name
+  photos {
+    id
+    url
+    perspective
+    isPrimary
+    status
+    credit {
+      text
+      license
+      licenseUrl
+      sourceUrl
+    }
+    variants {
+      id
+      url
+      kind
+    }
+  }
+  shelfLifeDays
+  shelfLifeOpenedDays
+  # The item's own nutrition, else its concept's, marked as typical.
+  shownNutrition {
+    facts {
+      id
+      calories
+      totalFat
+      saturatedFat
+      transFat
+      cholesterol
+      sodium
+      totalCarbs
+      dietaryFiber
+      totalSugars
+      addedSugars
+      protein
+      vitaminD
+      calcium
+      iron
+      potassium
+      servingSize
+      servingUnit
+    }
+    typicalOf {
+      version
+      id
+      name
+    }
+  }
+}
+
+fragment localStackRow_brand on Brand {
+  version
+  id
+  name
+}

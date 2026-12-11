@@ -3,7 +3,7 @@ import { queueStore } from '../queueStore';
 import { useStore } from '#store';
 import { whileSessionEnds } from '#store/sessionEnding';
 import { proactiveTokenRefresh } from '../../links/refreshToken';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import {
@@ -48,7 +48,6 @@ jest.mock('../queueStore', () => ({
     getRefusedRows: jest.fn(() => new Map<string, string>()),
     revivePendingAuthErrors: jest.fn(() => 0),
     expireStalePending: jest.fn(() => []),
-    hasPendingOlderThan: jest.fn(() => false),
     getQueueStats: jest.fn(() => ({
       total: 0,
       pending: 0,

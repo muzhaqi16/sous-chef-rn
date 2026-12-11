@@ -1,0 +1,212 @@
+/**
+ * Products a barcode or a store SKU finds, in the app's terms, as the server
+ * answers the scan's lookup. A test states only what it turns on: a product is
+ * a public catalog item anyone may suggest an edit to and only its creator
+ * edits, counted in pieces, with no photo, size, pack, brand, nutrition or
+ * barcode record of its own. Every other field is the server's, completed from
+ * the SDL.
+ */
+import type { Unmasked } from '@apollo/client/masking';
+import type { NetWeightKind } from '#domain/items/createItemMapping';
+import type { UnitType } from '#domain/measure';
+import type { ItemByLookupQuery } from '#features/barcode/hooks/useSearchResults.generated';
+import type { PhotoCreditValue } from '#types/attribution';
+import type { MockPart } from '../apolloMockProvider';
+import { readingAsAbbreviation } from '../fixtures/unitLabels';
+import { namedUnit, theReference } from './reference';
+import type { Seed } from './seed';
+import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
+
+/** What a product costs on a store's shelf, in US dollars unless said. */
+export interface ShelfPriceSeed {
+  store: { id: string; name: string };
+  price: number;
+  currencyCode?: string;
+}
+
+/** A licensed photo, by its original's address. */
+export interface PhotoSeed {
+  url: string;
+  credit?: PhotoCreditValue;
+}
+
+export interface ProductSeed {
+  id: string;
+  name?: string;
+  /** The concepts above it, nearest first. */
+  conceptIds?: readonly string[];
+  /** The scanned barcode's own record, and where its facts came from. */
+  record?: { id: string; upc?: string; source?: string };
+  /** The scanned barcode's brand, and the company it is part of. */
+  brand?: { id: string; name: string; partOf?: string };
+  /** Its only image, which its photos' thumbnail replaces. */
+  imageUrl?: string;
+  imageCredit?: PhotoCreditValue;
+  /** Its photos in gallery order, the primary first. */
+  photos?: readonly PhotoSeed[];
+  canEdit?: boolean;
+  canSuggest?: boolean;
+  /** The figure its label states, in that unit, and what it measures. */
+  netWeight?: FigureSeed & { kind: NetWeightKind };
+  /** The package's size, as each unit system reads it. */
+  packageSize?: MeasureSeed;
+  /** The pieces its label states, each of a size, in a container by symbol. */
+  packs?: { count: number; each: MeasureSeed; container?: string };
+  /** The unit an add naming none counts it in; a piece unless said. */
+  countsIn?: UnitSeed;
+  /** Its current price at each store, which a store-mode lookup carries. */
+  shelfPrices?: readonly ShelfPriceSeed[];
+}
+
+type LookupAnswer = MockPart<Unmasked<ItemByLookupQuery>>;
+
+type LookupNode = NonNullable<
+  NonNullable<NonNullable<LookupAnswer['items']>['edges']>[number]
+>['node'];
+
+type MeasureRow = NonNullable<NonNullable<LookupNode>['packageSize']>;
+
+const unitId = (symbol: string) => `unit-${symbol}`;
+
+const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
+  readingAsAbbreviation({
+    __typename: 'MeasureReading',
+    value,
+    unitId: unitId(unit),
+    symbol: unit,
+    displayAsFraction: false,
+    type,
+  });
+
+const measureRow = ({
+  metric,
+  imperial,
+  type = 'WEIGHT',
+  ...stored
+}: MeasureSeed): MeasureRow => ({
+  __typename: 'Measure',
+  value: stored.value,
+  unitId: unitId(stored.unit),
+  metric: readingRow(metric ?? stored, type),
+  imperial: readingRow(imperial ?? stored, type),
+});
+
+const creditRow = (
+  credit: PhotoCreditValue | undefined,
+): NonNullable<LookupNode>['imageCredit'] =>
+  credit ? { __typename: 'ImageCredit', ...credit } : null;
+
+const nodeOf = ({
+  id,
+  name = 'Product',
+  conceptIds = [],
+  record,
+  brand,
+  imageUrl,
+  imageCredit,
+  photos = [],
+  canEdit = false,
+  canSuggest = true,
+  netWeight,
+  packageSize,
+  packs,
+  countsIn = { symbol: 'pc' },
+  shelfPrices,
+}: ProductSeed): LookupNode => ({
+  __typename: 'Item',
+  id,
+  name,
+  ancestors: conceptIds.map(concept => ({
+    __typename: 'Item',
+    id: concept,
+  })),
+  matchedVariation: record
+    ? {
+        __typename: 'ProductVariation',
+        id: record.id,
+        upc: record.upc ?? null,
+        source: record.source ?? 'CATALOG',
+      }
+    : null,
+  variationBrand: brand
+    ? {
+        __typename: 'Brand',
+        id: brand.id,
+        name: brand.name,
+        parent: brand.partOf
+          ? {
+              __typename: 'Brand',
+              id: `brand-${brand.partOf}`,
+              name: brand.partOf,
+            }
+          : null,
+      }
+    : null,
+  imageUrl: imageUrl ?? null,
+  imageCredit: creditRow(imageCredit),
+  photos: photos.map((photo, index) => ({
+    __typename: 'ItemPhoto',
+    id: `photo-${id}-${index}`,
+    url: photo.url,
+    credit: creditRow(photo.credit),
+  })),
+  canEdit,
+  canSuggest,
+  netWeight: netWeight?.value ?? null,
+  netWeightKind: netWeight?.kind ?? null,
+  displayUnit: netWeight ? namedUnit(netWeight.unit) : null,
+  packageSize: packageSize ? measureRow(packageSize) : null,
+  packs: packs
+    ? {
+        __typename: 'PackStatement',
+        count: packs.count,
+        each: measureRow(packs.each),
+        container: packs.container ? namedUnit(packs.container) : null,
+      }
+    : null,
+  trackingUnit: namedUnit(countsIn.symbol),
+  suggestedPackageUnit: null,
+  shownNutrition: null,
+  ...(shelfPrices && {
+    storePrices: shelfPrices.map(({ store, price, currencyCode = 'USD' }) => ({
+      store: { __typename: 'Store', ...store },
+      price: { __typename: 'CurrencyAmount', amount: price, currencyCode },
+      onPromotion: false,
+      isCurrent: true,
+      normalizedPrice: null,
+      normalizedBasis: null,
+      aisle: null,
+    })),
+    similarStorePrices: [],
+  }),
+});
+
+/** The units a lookup of `product` names, as the device's reference data holds them. */
+export const productUnits = (
+  { netWeight, packs, countsIn = { symbol: 'pc' } }: ProductSeed = {
+    id: 'none',
+  },
+): Seed =>
+  theReference({
+    units: [
+      {
+        id: unitId(countsIn.symbol),
+        name: countsIn.symbol,
+        symbol: countsIn.symbol,
+        type: countsIn.type ?? 'COUNT',
+        displayAsFraction: countsIn.displayAsFraction ?? false,
+      },
+      ...[netWeight?.unit, packs?.container].flatMap(symbol =>
+        symbol ? [{ id: unitId(symbol), name: symbol, symbol }] : [],
+      ),
+    ],
+  });
+
+/** The server's answer to a lookup: the product it found, or none. */
+export const aLookupAnswer = (product?: ProductSeed): LookupAnswer => ({
+  items: {
+    totalCount: product ? 1 : 0,
+    pageInfo: { hasNextPage: false, endCursor: null },
+    edges: product ? [{ cursor: product.id, node: nodeOf(product) }] : [],
+  },
+});

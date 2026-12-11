@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import type { MaterializedRecipe, DisplayIngredient } from './useRecipeData';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { useAddRecipeRows } from './useAddRecipeRows';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
-import { useAppStore } from '#store/useAppStore';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
@@ -16,7 +16,9 @@ import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 interface UseRecipeShoppingListOptions {
   recipeId: string | undefined;
-  backendRecipe: MaterializedRecipe | null | undefined;
+  lines: readonly RecipeIngredient[];
+  /** The device has part of the list: a recipe over the ingredient limit. */
+  linesUnread: boolean;
 }
 
 /** Every ingredient, or only those the selected home's pantries lack. */
@@ -24,7 +26,8 @@ type PendingAction = { type: 'all' } | { type: 'missing' };
 
 export function useRecipeShoppingList({
   recipeId,
-  backendRecipe,
+  lines: ingredientNodes,
+  linesUnread,
 }: UseRecipeShoppingListOptions) {
   const { t } = useTranslation();
   // A picker for the List tab's lists: the cache it keeps current answers.
@@ -33,12 +36,10 @@ export function useRecipeShoppingList({
     loading: shoppingListsLoading,
     state: shoppingListsState,
     refetch: refetchShoppingLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
 
   const targetListId = useActiveShoppingListId(shoppingLists);
-  const setSelectedShoppingListId = useAppStore(
-    state => state.setSelectedShoppingListId,
-  );
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   const getShoppingListById = (listId: string | undefined) =>
     shoppingLists.find(list => list.id === listId) ?? null;
@@ -74,7 +75,7 @@ export function useRecipeShoppingList({
   const addRows = useAddRecipeRows();
 
   // Add a single ingredient to the user's default/selected list (no picker).
-  const handleAddSingleIngredient = async (ingredient: DisplayIngredient) => {
+  const handleAddSingleIngredient = async (ingredient: RecipeIngredient) => {
     if (!recipeId) {
       toastService.error(t('recipes.noIngredientsToAdd'));
       return;
@@ -103,12 +104,9 @@ export function useRecipeShoppingList({
     );
   };
 
-  // `hasNextPage` marks a recipe over the ingredient limit: the device holds
-  // only its first page, which would add a short list.
+  // Part of a list over the ingredient limit would add a short list.
   const refusesRecipeOverLimit = (): boolean => {
-    if (!backendRecipe?.ingredientsConnection.pageInfo.hasNextPage) {
-      return false;
-    }
+    if (!linesUnread) return false;
     toastService.error(
       t('recipes.ingredientsOverLimit', { count: MAX_RECIPE_INGREDIENTS }),
     );
@@ -116,9 +114,6 @@ export function useRecipeShoppingList({
   };
 
   const lacked = useRecipeMissingIngredients(recipeId);
-  const ingredientNodes = (
-    backendRecipe?.ingredientsConnection.edges ?? []
-  ).map(({ node }) => node);
   // What the pantry lacks may be on the list already, from an earlier visit.
   const { lines: openLines } = useOpenListLinesFor(
     targetListId,
@@ -157,10 +152,8 @@ export function useRecipeShoppingList({
     if (refusesRecipeOverLimit()) return;
     void executeWithLoadingState(
       async () => {
-        const ingredients = (
-          backendRecipe?.ingredientsConnection.edges ?? []
-        ).flatMap(({ node }) =>
-          action.type === 'all' || missing?.has(node.id) ? [node] : [],
+        const ingredients = ingredientNodes.filter(
+          node => action.type === 'all' || missing?.has(node.id),
         );
         const rows = recipeId
           ? recipeShoppingRows(recipeId, ingredients, {

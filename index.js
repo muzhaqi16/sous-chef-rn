@@ -128,7 +128,13 @@ enableScreens(true);
 initializeSecureStorage();
 
 import App from './App';
+import { startApp } from './src/app/startApp';
 
 import { name as appName } from './app.json';
 
-AppRegistry.registerComponent(appName, () => App);
+// The app starts as its root is first asked for, not as the bundle loads, so a
+// headless entry (a push woken in the background) builds no client.
+AppRegistry.registerComponent(appName, () => {
+  startApp();
+  return App;
+});

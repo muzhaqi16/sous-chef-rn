@@ -331,7 +331,6 @@
   "tagPicker": {
     "filterByTags": "Filtra per tag",
     "searchPlaceholder": "Cerca tag...",
-    "loading": "Caricamento tag...",
     "noTags": "Nessun tag disponibile",
     "noMatches": "Nessun tag corrisponde a \"{{query}}\"",
     "noneSelected": "Nessun tag selezionato",

@@ -14,30 +14,26 @@ import {
   ConfirmProfileImageUploadDocument,
   ConfirmItemImageUploadDocument,
 } from '#operations/image/imageUpload.generated';
-import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { toImagePerspective } from '#utils/imageUtils';
-import { todayKey } from '#utils/dateUtils';
 import {
   MAX_IMAGE_SIZE,
   MAX_PROFILE_SIZE,
   type ImageValidationError,
 } from '#utils/imageValidation';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
-import { isRateLimitError, getRateLimitMessage } from '#utils/errors/rateLimit';
+import { isApiUnavailable } from '#store/networkAccessors';
+import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import {
   appliedPayload,
   validationFieldName,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import type { ImageFile } from '#types/media';
 import { requirePlatform } from '#platform/install';
-import { settleMutation } from '#apollo/utils/settleMutation';
 
 /**
  * An upload failure whose message is already localized and safe to show. Used
@@ -161,7 +157,6 @@ export const useImageUpload = () => {
   const [createUploadUrl] = useMutation(CreateImageUploadUrlDocument);
   const [confirmProfileUpload] = useMutation(ConfirmProfileImageUploadDocument);
   const [confirmItemUpload] = useMutation(ConfirmItemImageUploadDocument);
-  const [updateProfile] = useMutation(UpdateUserProfileDocument);
 
   /**
    * `uploadData.fields` MUST precede the file, whose part is named `file` and
@@ -245,8 +240,7 @@ export const useImageUpload = () => {
       options;
 
     // Check if online before attempting upload
-    const state = useStore.getState();
-    if (isApiUnavailable(state)) {
+    if (isApiUnavailable()) {
       // UserFacingUploadError, not a bare Error: being offline is fatal for a
       // whole batch, and the batch runner recognises this type as "stop now".
       // Every remaining photo would take this same branch and alert again.
@@ -416,7 +410,6 @@ export const useImageUpload = () => {
           const { data } = await confirmItemUpload({
             variables: {
               input: { itemId, key, perspective, makePrimary },
-              today: todayKey(),
             },
           });
           const payload = appliedPayload(data);
@@ -518,29 +511,10 @@ export const useImageUpload = () => {
       homeId,
     });
 
-  const updateProfileAvatarUrl = async (avatarUrl: string) => {
-    const settled = await settleMutation(
-      () => updateProfile({ variables: { input: { avatar: avatarUrl } } }),
-      {
-        document: UpdateUserProfileDocument,
-        title: t('imageUpload.updateFailedTitle'),
-        fallback: t('imageUpload.avatarUpdateFailedBody'),
-      },
-    );
-    const payload = appliedPayload(settled.data);
-    if (!payload) return null;
-
-    // Sync avatar to Zustand store so screens reading from the store
-    // (e.g. Pantry header) reflect the change immediately.
-    useStore.getState().updateUser({ profilePicture: avatarUrl });
-    return payload.userProfile;
-  };
-
   return {
     uploading,
     uploadProfileImage,
     uploadItemImages,
     uploadUnconfirmed,
-    updateProfileAvatarUrl,
   };
 };

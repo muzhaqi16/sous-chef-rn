@@ -134,7 +134,6 @@
     "myRecipesSubtitle": "Crea y gestiona tus propias recetas",
     "myRecipesTitle": "Mis recetas",
     "myRecipesSearchPlaceholder": "Buscar mis recetas...",
-    "myRecipesSearchingAll": "Buscando en todas tus recetas...",
     "myRecipesEmptyTitle": "Aún no hay recetas",
     "myRecipesEmptyDescription": "Crea tu primera receta",
     "createRecipe": "Crear receta",
@@ -173,7 +172,7 @@
     "pendingChangesBadge": "Cambios en revisión — todos ven la versión publicada hasta que se aprueben",
     "revisionRejectedNote": "Tus últimos cambios no se aprobaron. Nota de moderación: {{note}}",
     "forkFailed": "No se pudo bifurcar la receta",
-    "forkSourceNotLoaded": "Abre esta receta con conexión una vez, para que esté en tu dispositivo y se pueda copiar.",
+    "forkNeedsConnection": "Copiar esta receta necesita conexión. Vuelve a intentarlo cuando tengas conexión.",
     "forkCopyName": "{{name}} (mi versión)",
     "forkA11y": "Bifurcar esta receta",
     "publishA11y": "Enviar receta a revisión",
@@ -195,9 +194,6 @@
     "savedRecipesSearchPlaceholder": "Buscar recetas guardadas...",
     "savedRecipesEmptyTitle": "No hay recetas guardadas",
     "savedRecipesEmptyDescription": "Guarda recetas desde la búsqueda para verlas aquí",
-    "savedRecipesSearchingAll": "Buscando en todas tus recetas guardadas...",
-    "searchIncompleteTitle": "No se pudieron cargar todas tus recetas",
-    "searchIncompleteDescription": "Puede que falten algunas coincidencias.",
     "removeRecipeFailed": "No se pudo quitar la receta. Inténtalo de nuevo.",
     "folders": "Carpetas",
     "tagCount_one": "{{count}} Etiqueta",
@@ -471,8 +467,6 @@
     "summaryPartial_other": "{{count}} parciales",
     "summaryMissing_one": "{{count}} faltante",
     "summaryMissing_other": "{{count}} faltantes",
-    "summaryUnsure_one": "{{count}} por revisar",
-    "summaryUnsure_other": "{{count}} por revisar",
     "skipReview": "Omitir revisión"
   },
   "markCookedModal": {
@@ -557,7 +551,6 @@
     "optional": "Opcional",
     "matchedPantryItem": "Coincide: {{name}} ({{amount}} disponible)",
     "qtyLabel": "Cant.:",
-    "unsureHint": "Coincide solo por el nombre. Actívalo si es el artículo correcto.",
     "useInstead": "Usar en su lugar",
     "substitutePart": "{{part}}: de {{name}} ({{amount}} disponible)"
   }

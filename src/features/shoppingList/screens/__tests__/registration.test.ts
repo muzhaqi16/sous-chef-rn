@@ -1,14 +1,6 @@
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackScreen: <T>(config: T): T => config,
 }));
-jest.mock('../ListSettings', () => ({ ListSettings: () => null }));
-jest.mock('../ShareList', () => ({ ShareList: () => null }));
-jest.mock('../AddEditItem', () => ({ AddEditItem: () => null }));
-jest.mock('../ItemDetail', () => ({ ShoppingListItemDetail: () => null }));
-jest.mock('../PurchaseHistoryScreen', () => ({
-  PurchaseHistoryScreen: () => null,
-}));
-jest.mock('../StoreMode', () => ({ StoreMode: () => null }));
 
 import { expectDeclaresLinkingIntent } from '#/test-utils/screenRegistration';
 import { shoppingListDetailScreens } from '../registration';

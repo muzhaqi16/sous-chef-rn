@@ -29,29 +29,25 @@ describe('InlineAutocomplete', () => {
   };
 
   it('renders without crashing', () => {
-    const { toJSON } = render(<InlineAutocomplete {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
+    render(<InlineAutocomplete {...defaultProps} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 
   it('renders label when provided', () => {
-    const { getByText } = render(
-      <InlineAutocomplete {...defaultProps} label="Search items" />,
-    );
-    expect(getByText('Search items')).toBeTruthy();
+    render(<InlineAutocomplete {...defaultProps} label="Search items" />);
+    expect(screen.getByText('Search items')).toBeTruthy();
   });
 
   it('renders placeholder in input', () => {
-    const { getByPlaceholderText } = render(
+    render(
       <InlineAutocomplete {...defaultProps} placeholder="Type to search..." />,
     );
-    expect(getByPlaceholderText('Type to search...')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Type to search...')).toBeTruthy();
   });
 
   it('renders error message when provided', () => {
-    const { getByText } = render(
-      <InlineAutocomplete {...defaultProps} error="Field is required" />,
-    );
-    expect(getByText('Field is required')).toBeTruthy();
+    render(<InlineAutocomplete {...defaultProps} error="Field is required" />);
+    expect(screen.getByText('Field is required')).toBeTruthy();
   });
 
   it('is named by its visible label, with required and its error', () => {
@@ -76,9 +72,7 @@ describe('InlineAutocomplete', () => {
   });
 
   it('renders with testID', () => {
-    const { getByTestId } = render(
-      <InlineAutocomplete {...defaultProps} testID="autocomplete" />,
-    );
-    expect(getByTestId('autocomplete')).toBeTruthy();
+    render(<InlineAutocomplete {...defaultProps} testID="autocomplete" />);
+    expect(screen.getByTestId('autocomplete')).toBeTruthy();
   });
 });

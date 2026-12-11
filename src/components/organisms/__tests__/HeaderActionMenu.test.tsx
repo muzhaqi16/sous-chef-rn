@@ -1,12 +1,16 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { render, screen, userEvent } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
+import { t } from '#i18n';
 import type { BarAction } from '#components/molecules/BarActions';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { Header } from '../Header';
 import { splitBarActions } from '../HeaderActionMenu';
 
-const icon = (id: string, extra: Partial<HeaderAction> = {}): HeaderAction => ({
+const icon = (
+  id: string,
+  extra: Partial<Omit<HeaderAction, 'onPress' | 'menu'>> = {},
+): HeaderAction => ({
   icon: 'create-outline',
   onPress: jest.fn(),
   accessibilityLabel: id,
@@ -46,6 +50,24 @@ describe('splitBarActions', () => {
     expect(ids(shown)).toEqual(['save', 'spotlit']);
     expect(ids(overflow)).toEqual(['a', 'b']);
   });
+
+  it('never moves an action with its own menu into "more"', () => {
+    const own: HeaderAction = {
+      icon: 'ellipsis-vertical',
+      menu: [],
+      accessibilityLabel: 'own',
+      testID: 'own',
+    };
+    const { shown, overflow } = splitBarActions([
+      own,
+      icon('a'),
+      icon('b'),
+      icon('c'),
+    ]);
+
+    expect(ids(shown)).toEqual(['own', 'a']);
+    expect(ids(overflow)).toEqual(['b', 'c']);
+  });
 });
 
 describe('a bar with more actions than fit', () => {
@@ -62,38 +84,26 @@ describe('a bar with more actions than fit', () => {
       />,
     );
 
-  const finishDismissal = () => act(() => Promise.resolve());
-
   it('shows the leading actions and "more", not the rest', () => {
     renderBar();
 
-    expect(screen.getByTestId('first')).toBeTruthy();
-    expect(screen.getByTestId('second')).toBeTruthy();
-    expect(screen.getByTestId(kitTestIDs.headerMoreButton)).toBeTruthy();
-    expect(screen.queryByTestId('edit')).toBeNull();
+    expect(screen.getByTestId('first')).toBeOnTheScreen();
+    expect(screen.getByTestId('second')).toBeOnTheScreen();
+    expect(screen.getByTestId(kitTestIDs.headerMoreButton)).toBeOnTheScreen();
+    expect(screen.queryByTestId('edit')).not.toBeOnTheScreen();
   });
 
-  it('runs a menu action only once the menu has finished closing', async () => {
+  it('runs the action chosen from "more"', async () => {
+    const user = userEvent.setup();
     renderBar();
 
-    fireEvent.press(screen.getByTestId(kitTestIDs.headerMoreButton));
-    fireEvent.press(screen.getByTestId('delete'));
-    expect(remove.onPress).not.toHaveBeenCalled();
+    await user.press(
+      screen.getByRole('button', { name: t('labels.moreOptions') }),
+    );
+    await user.press(screen.getByRole('menuitem', { name: 'delete' }));
 
-    await finishDismissal();
     expect(remove.onPress).toHaveBeenCalledTimes(1);
     expect(edit.onPress).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('delete')).not.toBeOnTheScreen();
-  });
-
-  it('runs nothing when the menu is closed without a choice', async () => {
-    renderBar();
-
-    fireEvent.press(screen.getByTestId(kitTestIDs.headerMoreButton));
-    fireEvent(screen.UNSAFE_getByProps({ detached: true }), 'dismiss');
-    await finishDismissal();
-
-    expect(edit.onPress).not.toHaveBeenCalled();
-    expect(remove.onPress).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menuitem')).not.toBeOnTheScreen();
   });
 });

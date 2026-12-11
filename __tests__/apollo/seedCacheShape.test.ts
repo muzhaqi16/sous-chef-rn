@@ -10,10 +10,21 @@
  * incomplete and exempts the 35 files that seed from the completeness contract
  * every other fixture is held to.
  */
-import { gql } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import { seedCache, seedFragment } from '#/test-utils/apolloMockProvider';
 
-const BRANDS = gql`
+interface ProbeBrand {
+  __typename: 'Brand';
+  id: string;
+  name: string;
+}
+
+const BRANDS: TypedDocumentNode<{
+  __typename: 'Item';
+  id: string;
+  name: string;
+  brands: Array<{ __typename: 'ItemBrand'; brand: ProbeBrand }>;
+}> = gql`
   fragment SeedProbe_ItemBrands on Item {
     __typename
     id
@@ -26,6 +37,14 @@ const BRANDS = gql`
         name
       }
     }
+  }
+`;
+
+const BRAND: TypedDocumentNode<ProbeBrand> = gql`
+  fragment SeedProbe_Brand on Brand {
+    __typename
+    id
+    name
   }
 `;
 
@@ -56,15 +75,9 @@ describe('a seeded collection of entities is normalized', () => {
   });
 
   it('reads a child back directly', () => {
-    const read = seeded().readFragment<{ name: string }>({
+    const read = seeded().readFragment({
       id: 'Brand:brand-1',
-      fragment: gql`
-        fragment SeedProbe_Brand on Brand {
-          __typename
-          id
-          name
-        }
-      `,
+      fragment: BRAND,
     });
     expect(read?.name).toBe('Acme');
   });
@@ -86,9 +99,7 @@ describe('a seeded collection of entities is normalized', () => {
       data: { __typename: 'Brand', id: 'brand-1', name: 'Renamed' },
     });
 
-    const parent = cache.readFragment<{
-      brands: Array<{ brand: { name: string } }>;
-    }>({ id: 'Item:item-1', fragment: BRANDS });
+    const parent = cache.readFragment({ id: 'Item:item-1', fragment: BRANDS });
 
     expect(parent?.brands[0]!.brand.name).toBe('Renamed');
   });
@@ -148,7 +159,7 @@ describe('a seed can be held to a real selection', () => {
       },
     ]);
 
-    const read = cache.readFragment<{ name: string; brands: unknown[] }>({
+    const read = cache.readFragment({
       id: 'Item:item-2',
       fragment: BRANDS,
       fragmentName: 'SeedProbe_ItemBrands',

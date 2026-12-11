@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAppStore } from '#store/useAppStore';
+import { useBiometricHeldUntil } from '#store/useAppStore';
 
 export interface BiometricBackoff {
   /** Seconds left before another exchange may be sent; 0 when one may be. */
@@ -14,7 +14,7 @@ export interface BiometricBackoff {
  * relaunch cannot shorten it; this only renders what is left of it.
  */
 export function useBiometricBackoff(): BiometricBackoff {
-  const retryAt = useAppStore(state => state.biometricRetryAt);
+  const retryAt = useBiometricHeldUntil();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {

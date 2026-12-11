@@ -1,46 +1,51 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { addDaysToKey } from '#utils/dateUtils';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { addDaysToKey } from '#domain/dateKey';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
-  CreateMealPlanInput,
-  CreateMealPlanItemInput,
   MealPlanType,
-  MealType,
-} from '#graphql/generated/schemaTypes';
+  NewPlannedMeal,
+} from '#entities/mealPlan/domain/mealPlan';
+import type {
+  MealTemplate,
+  TemplateMeal,
+} from '#entities/mealPlan/domain/mealTemplate';
+import type { Money } from '#domain/money';
+import type { DerivedPlan } from './duplicatePlan';
+import { templateSpan } from './templateSpan';
 
-/** The template a plan is built from, as the cache holds it. */
+/** A meal as a plan laid from its template, or the template's copy, reads it. */
+export type SourceTemplateMeal = Pick<
+  TemplateMeal,
+  | 'id'
+  | 'dayOffset'
+  | 'mealType'
+  | 'servings'
+  | 'notes'
+  | 'customMealName'
+  | 'recipe'
+>;
+
+/** The template a plan is laid from, with every meal of it. */
 export interface TemplateToPlan {
-  id: string;
-  name: string;
-  description?: string | null;
-  durationDays?: number | null;
-  defaultServings?: number | null;
-  homeId?: string | null;
-  items: Array<{
-    id: string;
-    dayOffset: number;
-    mealType: MealType;
-    servings?: number | null;
-    notes?: string | null;
-    customMealName?: string | null;
-    recipe?: { id: string } | null;
-  }>;
+  readonly template: Pick<
+    MealTemplate,
+    'id' | 'name' | 'description' | 'durationDays' | 'servings' | 'homeId'
+  >;
+  readonly meals: readonly SourceTemplateMeal[];
 }
 
-export interface DerivedPlan {
-  plan: CreateMealPlanInput;
-  items: CreateMealPlanItemInput[];
-  skipped: Array<{ sourceId: string; reason: 'meal-has-no-reference' }>;
-}
-
-interface Options {
+/** What a plan laid from a template states beside it. */
+export interface PlanLaying {
   /** The plan's first day, as a `LocalDate` key. */
-  startDate: string;
-  name?: string | null;
-  servings?: number | null;
-  budgetAmount?: number | null;
-  dietaryProfileId?: string | null;
+  readonly startDate: string;
+  readonly name?: string | null;
+  readonly servings?: number | null;
+  readonly budget?: Money | null;
+  readonly dietaryProfileId?: string | null;
+}
+
+interface Options extends PlanLaying {
   planType: MealPlanType;
   mintId?: () => string;
 }
@@ -50,45 +55,43 @@ interface Options {
  * chosen start is the whole conversion; the plan ends on its last covered day.
  */
 export function planFromTemplate(
-  source: TemplateToPlan,
+  { template, meals }: TemplateToPlan,
   options: Options,
 ): DerivedPlan {
   const mint = options.mintId ?? generateEntityId;
   const planId = mint();
   // Inclusive, so a one-day template starts and ends on the same date.
-  const span = Math.max(source.durationDays ?? 1, 1) - 1;
+  const span = Math.max(templateSpan(template.durationDays, meals), 1) - 1;
 
-  const servings = options.servings ?? source.defaultServings;
-
-  const plan: CreateMealPlanInput = {
+  const plan = {
     id: planId,
-    name: firstNonBlank(options.name)?.trim() ?? source.name,
+    name: firstNonBlank(options.name)?.trim() ?? template.name,
     startDate: options.startDate,
     endDate: addDaysToKey(options.startDate, span),
     planType: options.planType,
     // The server counts the template's use with the plan it was made into.
-    templateId: source.id,
-    ...(source.description != null && { description: source.description }),
-    ...(options.budgetAmount != null && {
-      budgetAmount: options.budgetAmount,
+    templateId: template.id,
+    servings: options.servings ?? template.servings,
+    ...(template.description != null && {
+      description: template.description,
     }),
+    ...(options.budget != null && { budget: options.budget }),
     ...(options.dietaryProfileId != null && {
       dietaryProfileId: options.dietaryProfileId,
     }),
-    ...(servings != null && { servings }),
-    ...(source.homeId != null && { homeId: source.homeId }),
+    ...(template.homeId != null && { homeId: template.homeId }),
   };
 
-  const items: CreateMealPlanItemInput[] = [];
-  const skipped: DerivedPlan['skipped'] = [];
+  const laid: Array<NewPlannedMeal & { id: string }> = [];
+  const skipped: Array<DerivedPlan['skipped'][number]> = [];
 
-  for (const meal of source.items) {
+  for (const meal of meals) {
     const reference = mealReferenceOf(meal);
     if (!reference) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
-    items.push({
+    laid.push({
       id: mint(),
       mealPlanId: planId,
       date: addDaysToKey(options.startDate, meal.dayOffset),
@@ -99,5 +102,5 @@ export function planFromTemplate(
     });
   }
 
-  return { plan, items, skipped };
+  return { plan, meals: laid, skipped };
 }

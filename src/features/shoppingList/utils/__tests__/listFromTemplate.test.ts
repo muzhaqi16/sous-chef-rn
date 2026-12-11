@@ -31,7 +31,7 @@ const source = (over: Partial<CopyableList> = {}): CopyableList => ({
   id: 'template-1',
   name: 'Weekly Staples',
   description: 'Every week',
-  budgetAmount: 40,
+  budgetAmount: { amount: 40, currencyCode: 'USD' },
   tags: ['staples'],
   homeId: 'home-1',
   lines: [line()],
@@ -43,19 +43,34 @@ beforeEach(() => {
 });
 
 describe('listFromTemplate', () => {
-  it('carries the settings the create input can express', () => {
-    const { list } = listFromTemplate(source(), { name: 'Groceries', mintId });
+  it('carries the settings a new list holds', () => {
+    const { list } = listFromTemplate(source(), {
+      name: 'Groceries',
+      currency: 'USD',
+      mintId,
+    });
 
     expect(list).toEqual({
       name: 'Groceries',
       description: 'Every week',
-      budgetAmount: 40,
+      budget: { amount: 40, currencyCode: 'USD' },
       tags: ['staples'],
       homeId: 'home-1',
     });
   });
 
-  it('omits a setting the source does not carry rather than sending null', () => {
+  // The new list is in its creator's currency, which refuses another's amount.
+  it("leaves out a budget in another currency than the new list's", () => {
+    const { list } = listFromTemplate(source(), {
+      name: 'Groceries',
+      currency: 'EUR',
+      mintId,
+    });
+
+    expect(list).not.toHaveProperty('budget');
+  });
+
+  it('omits a setting the source does not carry rather than holding null', () => {
     const { list } = listFromTemplate(
       source({
         description: null,
@@ -63,124 +78,92 @@ describe('listFromTemplate', () => {
         tags: null,
         homeId: null,
       }),
-      { name: 'Groceries', mintId },
+      { name: 'Groceries', currency: 'USD', mintId },
     );
 
     expect(list).toEqual({ name: 'Groceries' });
   });
 
   it('mints one id per line', () => {
-    const { items } = listFromTemplate(
+    const { lines } = listFromTemplate(
       source({ lines: [line({ id: 'a' }), line({ id: 'b' })] }),
-      { name: 'Groceries', mintId },
+      { name: 'Groceries', currency: 'USD', mintId },
     );
 
-    expect(items.map(i => i.id)).toEqual(['line-1', 'line-2']);
+    expect(lines.map(l => l.id)).toEqual(['line-1', 'line-2']);
   });
 
-  it('names a catalog line by its item id', () => {
-    const { items } = listFromTemplate(source(), { name: 'G', mintId });
-
-    expect(items[0]).toMatchObject({
-      item: { itemId: 'item-1' },
-      unit: { id: 'unit-1' },
-      unitLabel: 'pc',
-      quantity: 2,
-      notes: 'ripe',
-      category: 'Produce',
-      sortOrder: 'a0',
+  it('carries each line as it shows: item, name, unit, amount, aisle, notes and place', () => {
+    const { lines } = listFromTemplate(source(), {
+      name: 'G',
+      currency: 'USD',
+      mintId,
     });
+
+    expect(lines).toEqual([
+      {
+        id: 'line-1',
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        unitId: 'unit-1',
+        unitName: 'pc',
+        quantity: 2,
+        quantityInput: '2',
+        category: 'Produce',
+        notes: 'ripe',
+        sortOrder: 'a0',
+      },
+    ]);
   });
 
-  it('sends the written name under a minted item id when the line has no catalog item', () => {
-    const { items, skipped, display } = listFromTemplate(
+  it('keeps a line with no catalog item by its written name', () => {
+    const { lines, skipped } = listFromTemplate(
       source({ lines: [line({ itemId: null, unitId: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(skipped).toEqual([]);
-    expect(items[0]).toMatchObject({
-      id: 'line-2',
-      item: { inline: { id: 'line-1', name: 'Tomatoes' } },
-      unit: { name: 'pc' },
-    });
-    // The copied row names the item the request mints.
-    expect(display.get('line-2')?.itemId).toBe('line-1');
+    expect(lines).toMatchObject([
+      { name: 'Tomatoes', itemId: null, unitId: null, unitName: 'pc' },
+    ]);
   });
 
   it('reports a line naming neither an item nor a name rather than sending it blank', () => {
-    const { items, skipped } = listFromTemplate(
+    const { lines, skipped } = listFromTemplate(
       source({ lines: [line({ id: 'ghost', itemId: null, itemName: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
-    expect(items).toEqual([]);
+    expect(lines).toEqual([]);
     expect(skipped).toEqual([
       { sourceId: 'ghost', reason: 'line-names-nothing' },
     ]);
   });
 
   it('completes for the lines it can copy when one cannot be expressed', () => {
-    const { items, skipped } = listFromTemplate(
+    const { lines, skipped } = listFromTemplate(
       source({
         lines: [
           line({ id: 'ok' }),
           line({ id: 'ghost', itemId: null, itemName: null }),
         ],
       }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
-    expect(items).toHaveLength(1);
+    expect(lines).toHaveLength(1);
     expect(skipped).toHaveLength(1);
   });
 
-  it('omits the unit entirely when the line names none', () => {
-    const { items } = listFromTemplate(
-      source({ lines: [line({ unitId: null, unitName: null })] }),
-      { name: 'G', mintId },
-    );
-
-    expect(items[0]).not.toHaveProperty('unit');
-  });
-
-  it('omits a quantity the line does not carry, rather than defaulting to one', () => {
-    const { items } = listFromTemplate(
-      source({ lines: [line({ quantity: null })] }),
-      { name: 'G', mintId },
-    );
-
-    expect(items[0]).not.toHaveProperty('quantity');
-  });
-
-  it('hands the caller what each copied row should render, and where', () => {
-    const { items, display } = listFromTemplate(source(), {
-      name: 'G',
-      mintId,
-    });
-
-    const id = items[0]?.id;
-    expect(id).toBeDefined();
-    expect(display.get(id!)).toEqual({
-      itemName: 'Tomatoes',
-      quantity: 2,
-      quantityInput: '2',
-      unitName: 'pc',
-      category: 'Produce',
-      itemId: 'item-1',
-      unitId: 'unit-1',
-      sortOrder: 'a0',
-    });
-  });
-
   it('copies an empty template as an empty list rather than refusing', () => {
-    const { list, items, skipped } = listFromTemplate(source({ lines: [] }), {
+    const { list, lines, skipped } = listFromTemplate(source({ lines: [] }), {
       name: 'Groceries',
+      currency: 'USD',
       mintId,
     });
 
     expect(list.name).toBe('Groceries');
-    expect(items).toEqual([]);
+    expect(lines).toEqual([]);
     expect(skipped).toEqual([]);
   });
 });

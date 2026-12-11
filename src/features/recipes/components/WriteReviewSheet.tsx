@@ -1,14 +1,12 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useFragment } from '@apollo/client/react';
 import { Controller, useController, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
 import { StarRatingInput } from './StarRatingInput';
 import { Text } from '#components/atoms/Text';
-import { WriteReviewSheet_ReviewFragmentDoc } from './WriteReviewSheet.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -16,10 +14,14 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { reportValidationErrors } from '#utils/validation/common';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { reviewSchema, type ReviewFormValues } from './reviewFormConfig';
+import type { RecipeReview } from '#entities/recipe/domain/recipe';
+
+/** The person's own review, which the form edits. */
+type ExistingReview = Pick<RecipeReview, 'rating' | 'comment'>;
 
 interface WriteReviewSheetProps {
   visible: boolean;
-  existingReviewId?: string | null;
+  existingReview: ExistingReview | null;
   onSubmit: (rating: number, comment?: string) => Promise<void>;
   onClose: () => void;
   submitting: boolean;
@@ -28,25 +30,16 @@ interface WriteReviewSheetProps {
 type ReviewFormProps = Omit<WriteReviewSheetProps, 'visible'>;
 
 /**
- * One opening, seeded from the review the cache holds then: a later cache
- * update to it does not overwrite what is being typed.
+ * One opening, seeded from the review as it stood then: a later change to it
+ * does not overwrite what is being typed.
  */
 const ReviewForm: React.FC<ReviewFormProps> = ({
-  existingReviewId,
+  existingReview,
   onSubmit,
   onClose,
   submitting,
 }) => {
   const { t } = useTranslation();
-
-  const { data, complete } = useFragment({
-    fragment: WriteReviewSheet_ReviewFragmentDoc,
-    fragmentName: 'WriteReviewSheet_review',
-    from: existingReviewId
-      ? { __typename: 'RecipeReview', id: existingReviewId }
-      : null,
-  });
-  const existingReview = existingReviewId && complete ? data : null;
 
   const {
     control,
@@ -70,7 +63,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
     onClose();
   }, reportValidationErrors);
 
-  const isEditing = !!existingReviewId;
+  const isEditing = !!existingReview;
 
   return (
     <>
@@ -135,12 +128,12 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   );
 };
 
-/** Writes or edits a recipe review, reading the existing one from the cache. */
+/** Writes the person's review of a recipe, or edits the one they wrote. */
 export const WriteReviewSheet: React.FC<WriteReviewSheetProps> = ({
   visible,
   ...form
 }) => {
-  const opening = useOpening(visible, form.existingReviewId);
+  const opening = useOpening(visible, form.existingReview);
 
   return (
     <Sheet
@@ -154,7 +147,7 @@ export const WriteReviewSheet: React.FC<WriteReviewSheetProps> = ({
         <ReviewForm
           key={opening.id}
           {...form}
-          existingReviewId={opening.payload}
+          existingReview={opening.payload ?? null}
         />
       ) : null}
     </Sheet>

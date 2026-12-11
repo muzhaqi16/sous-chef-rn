@@ -9,7 +9,7 @@ import { ListItem } from '#components/molecules/ListItem';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useTranslation } from '#i18n';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { QuickAddButton } from '#components/atoms/QuickAddButton';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 

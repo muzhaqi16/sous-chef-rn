@@ -9,7 +9,6 @@ export const mealPlanTestIDs = {
   addMealSearchInput: 'add-meal-search-input',
   recipePreviewAddButton: 'recipe-preview-add-button',
   itemCompleteToggle: (itemId: string) => `meal-plan-item-complete-${itemId}`,
-  mealsIncomplete: 'meal-plan-meals-incomplete',
 
   createScreen: 'create-meal-plan-screen',
   createNameInput: 'meal-plan-name-input',

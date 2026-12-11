@@ -1,10 +1,10 @@
 import { unknownMember } from '#utils/closedEnum';
-import {
-  CollaboratorRole,
-  NotificationType,
-} from '#graphql/generated/schemaTypes';
 import { isDateKey, safeParseDate } from '#utils/dateUtils';
-import type { NotificationCopyData } from '#features/notifications/types';
+import type {
+  CollaboratorRole,
+  NotificationCopyData,
+  NotificationType,
+} from '#features/notifications/domain/notification';
 import type { Translate } from '#i18n/types';
 import {
   daysUntilExpiry as daysUntilExpiryOn,
@@ -17,87 +17,22 @@ import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { formatMonthDay, formatTimeOfDay } from '#utils/formatters/date';
 import { cappedNames } from '#utils/cappedNames';
 
-export const getNotificationAction = (
-  type: NotificationType,
-  /**
-   * The stacks the notification names (`reminderStackIds`). None offers no
-   * stack action, since there is nothing for it to act on; absent predates them.
-   */
-  stackIds?: readonly string[],
-): { requiresAction: boolean; actionType?: string } => {
-  switch (type) {
-    case NotificationType.HomeInvitation:
-    case NotificationType.MembershipInvite:
-      return { requiresAction: true, actionType: 'ACCEPT_HOME_INVITE' };
-    case NotificationType.CollaborationInvite:
-      return {
-        requiresAction: true,
-        actionType: 'ACCEPT_SHOPPING_LIST_INVITE',
-      };
-    case NotificationType.ExpiryReminder:
-      return stackIds?.length === 0
-        ? { requiresAction: false }
-        : { requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' };
-    case NotificationType.CollaborationAccepted:
-    case NotificationType.CollaborationDeclined:
-    case NotificationType.CollaboratorPermissionsUpdated:
-    case NotificationType.CollaboratorRemoved:
-    case NotificationType.CollaboratorRoleChanged:
-    case NotificationType.HomeJoined:
-    case NotificationType.ItemDeleted:
-    case NotificationType.ItemUpdated:
-    case NotificationType.ListUpdated:
-    case NotificationType.LowStock:
-    case NotificationType.RunningLow:
-    case NotificationType.NewItemAdded:
-    case NotificationType.RecipeCooked:
-    case NotificationType.RecipeSaved:
-    case NotificationType.ListReminder:
-    case NotificationType.SharedListChanged:
-    case NotificationType.MealPlanReminder:
-    case NotificationType.CookingReminder:
-    case NotificationType.RecipeRecommendations:
-    case NotificationType.WeeklyDigest:
-    case NotificationType.MonthlyReport:
-    default:
-      return { requiresAction: false };
-  }
-};
-
-/**
- * The stacks an expiry reminder names: a digest's items as it named them (read
- * again as they are now), else the one stack the server names for it now.
- */
-export const reminderStackIds = ({
-  data,
-  pantryItemId,
-}: {
-  data?: NotificationCopyData | null;
-  pantryItemId?: string | null;
-}): string[] => {
-  if (data?.__typename === 'ExpiryDigestNotificationData') {
-    const ids = (data.items ?? []).flatMap(item => item.pantryItemId ?? []);
-    return [...new Set(ids)];
-  }
-  return pantryItemId ? [pantryItemId] : [];
-};
-
-type CopyTypename = NotificationCopyData['__typename'];
-type CopyMember<Typename extends CopyTypename> = Extract<
+type CopyKind = NotificationCopyData['kind'];
+type CopyMember<Kind extends CopyKind> = Extract<
   NotificationCopyData,
-  { __typename: Typename }
+  { kind: Kind }
 >;
 
-const isMember = <Typename extends CopyTypename>(
+const isMember = <Kind extends CopyKind>(
   data: NotificationCopyData | null,
-  typename: Typename,
-): data is CopyMember<Typename> => data?.__typename === typename;
+  kind: Kind,
+): data is CopyMember<Kind> => data?.kind === kind;
 
-/** The member of `data` that `typename` names; null for any other. */
-const memberOf = <Typename extends CopyTypename>(
+/** The member of `data` that `kind` names; null for any other. */
+const memberOf = <Kind extends CopyKind>(
   data: NotificationCopyData | null,
-  typename: Typename,
-): CopyMember<Typename> | null => (isMember(data, typename) ? data : null);
+  kind: Kind,
+): CopyMember<Kind> | null => (isMember(data, kind) ? data : null);
 
 /** Text to show; null for none or a blank one. */
 const shownText = (value: string | null | undefined): string | null =>
@@ -121,7 +56,7 @@ const readExpiryReminderFields = (
   data: NotificationCopyData | null,
   today: string,
 ): ExpiryReminderFields | null => {
-  const reminder = memberOf(data, 'ExpiryReminderNotificationData');
+  const reminder = memberOf(data, 'expiryReminder');
   const itemName = shownText(reminder?.itemName);
   if (!reminder || itemName === null) return null;
   const { expiresOn } = reminder;
@@ -210,7 +145,7 @@ const buildDigestMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string | null => {
-  const digest = memberOf(data, 'ExpiryDigestNotificationData');
+  const digest = memberOf(data, 'expiryDigest');
   const names = namesOf(digest?.items);
   const count = digest?.itemCount ?? names.length;
   if (count <= 0) return null;
@@ -242,7 +177,7 @@ const buildHomeInvitationMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const invitation = memberOf(data, 'HomeInvitationNotificationData');
+  const invitation = memberOf(data, 'homeInvitation');
   const inviterName = shownText(invitation?.inviterName);
   const homeName = shownText(invitation?.homeName);
   if (!homeName) return t('notifications.copy.message.homeInvitationGeneric');
@@ -255,7 +190,7 @@ const buildCollaborationInviteMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const invitation = memberOf(data, 'CollaborationInviteNotificationData');
+  const invitation = memberOf(data, 'collaborationInvite');
   const inviterName = shownText(invitation?.inviterName);
   const listName = shownText(invitation?.listName);
   if (!listName) {
@@ -277,12 +212,12 @@ const buildCollaborationInviteMessage = (
  * membership role too.
  */
 const ROLE_LABEL: Record<CollaboratorRole, TranslationKey> = {
-  [CollaboratorRole.Viewer]: 'collaboratorRoles.viewer',
-  [CollaboratorRole.Shopper]: 'collaboratorRoles.shopper',
-  [CollaboratorRole.Contributor]: 'collaboratorRoles.contributor',
-  [CollaboratorRole.Editor]: 'collaboratorRoles.editor',
-  [CollaboratorRole.Admin]: 'labels.admin',
-  [CollaboratorRole.Owner]: 'labels.owner',
+  VIEWER: 'collaboratorRoles.viewer',
+  SHOPPER: 'collaboratorRoles.shopper',
+  CONTRIBUTOR: 'collaboratorRoles.contributor',
+  EDITOR: 'collaboratorRoles.editor',
+  ADMIN: 'labels.admin',
+  OWNER: 'labels.owner',
 };
 
 /**
@@ -303,7 +238,7 @@ const buildRoleChangedMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const change = memberOf(data, 'CollaboratorRoleChangedNotificationData');
+  const change = memberOf(data, 'collaboratorRoleChanged');
   const name = shownText(change?.changerName);
   const listName = shownText(change?.listNameIfKnown);
   const role = roleName(change?.newRole, t);
@@ -333,7 +268,7 @@ const buildListUpdatedCopy = (
   data: NotificationCopyData | null,
   t: Translate,
 ): NotificationCopy => {
-  const update = memberOf(data, 'ListUpdatedNotificationData');
+  const update = memberOf(data, 'listUpdated');
   const listName = shownText(update?.listName);
   if (update?.eventType === 'complete') {
     return {
@@ -344,7 +279,7 @@ const buildListUpdatedCopy = (
     };
   }
   return {
-    title: t(`notifications.copy.title.${NotificationType.ListUpdated}`),
+    title: t('notifications.copy.title.LIST_UPDATED'),
     message: listName
       ? t('notifications.copy.message.listUpdated', { listName })
       : t('notifications.copy.message.listUpdatedGeneric'),
@@ -355,7 +290,7 @@ const buildLowStockMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const alert = memberOf(data, 'LowStockNotificationData');
+  const alert = memberOf(data, 'lowStock');
   const itemName = shownText(alert?.itemName);
   if (!itemName) return t('notifications.copy.message.lowStockGeneric');
   const currentQuantity = alert?.currentQuantity;
@@ -410,10 +345,7 @@ const joinNames = (
     : t('notifications.copy.names.and', { names: head.join(', '), last });
 };
 
-type PantryChangeType =
-  | NotificationType.NewItemAdded
-  | NotificationType.ItemUpdated
-  | NotificationType.ItemDeleted;
+type PantryChangeType = 'NEW_ITEM_ADDED' | 'ITEM_UPDATED' | 'ITEM_DELETED';
 
 /**
  * One item by name, or several by count. Pluralized on the number of people who
@@ -422,15 +354,15 @@ type PantryChangeType =
 const PANTRY_CHANGE_COPY: Readonly<
   Record<PantryChangeType, { one: TranslationKey; many: TranslationKey }>
 > = {
-  [NotificationType.NewItemAdded]: {
+  NEW_ITEM_ADDED: {
     one: 'notifications.copy.message.pantryAdded',
     many: 'notifications.copy.message.pantryAddedMany',
   },
-  [NotificationType.ItemUpdated]: {
+  ITEM_UPDATED: {
     one: 'notifications.copy.message.pantryUpdated',
     many: 'notifications.copy.message.pantryUpdatedMany',
   },
-  [NotificationType.ItemDeleted]: {
+  ITEM_DELETED: {
     one: 'notifications.copy.message.pantryRemoved',
     many: 'notifications.copy.message.pantryRemovedMany',
   },
@@ -441,7 +373,7 @@ const buildPantryChangeMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const change = memberOf(data, 'PantryChangeNotificationData');
+  const change = memberOf(data, 'pantryChange');
   const pantryName = shownText(change?.pantryName);
   const actorNames = shownNames(change?.actorNames);
   const names = joinNames(actorNames, actorNames.length, t);
@@ -468,7 +400,7 @@ const buildRunningLowMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const prediction = memberOf(data, 'RunningLowNotificationData');
+  const prediction = memberOf(data, 'runningLow');
   const itemNames = namesOf(prediction?.items);
   const itemCount = prediction?.itemCount ?? itemNames.length;
   const names = joinNames(itemNames, itemCount, t);
@@ -487,7 +419,7 @@ const buildListReminderMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const reminder = memberOf(data, 'ListReminderNotificationData');
+  const reminder = memberOf(data, 'listReminder');
   const listName = shownText(reminder?.listName);
   if (!listName) return t('notifications.copy.message.listReminderGeneric');
   const count = reminder?.itemCount ?? 0;
@@ -500,7 +432,7 @@ const buildSharedListChangedMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const change = memberOf(data, 'SharedListChangedNotificationData');
+  const change = memberOf(data, 'sharedListChanged');
   const listName = shownText(change?.listName);
   if (!listName) return t('notifications.copy.message.listUpdatedGeneric');
   const actorNames = shownNames(change?.actorNames);
@@ -518,7 +450,7 @@ const buildMealPlanReminderMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const reminder = memberOf(data, 'MealPlanReminderNotificationData');
+  const reminder = memberOf(data, 'mealPlanReminder');
   const mealNames = namesOf(reminder?.meals);
   const mealCount = reminder?.mealCount ?? mealNames.length;
   const names = joinNames(mealNames, mealCount, t);
@@ -543,7 +475,7 @@ const buildCookingReminderMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const reminder = memberOf(data, 'CookingReminderNotificationData');
+  const reminder = memberOf(data, 'cookingReminder');
   const recipeName = shownText(reminder?.recipeName);
   if (!recipeName)
     return t('notifications.copy.message.cookingReminderGeneric');
@@ -557,10 +489,7 @@ const buildRecipeRecommendationsMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const recommendation = memberOf(
-    data,
-    'RecipeRecommendationsNotificationData',
-  );
+  const recommendation = memberOf(data, 'recipeRecommendations');
   const recipeNames = namesOf(recommendation?.recipes);
   const recipeCount = recommendation?.recipeCount ?? recipeNames.length;
   const names = joinNames(recipeNames, recipeCount, t);
@@ -592,7 +521,7 @@ const buildWeeklyDigestMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const digest = memberOf(data, 'PantryWeeklyDigestNotificationData');
+  const digest = memberOf(data, 'pantryWeeklyDigest');
   return buildCountsMessage(
     [
       [digest?.itemsAdded, 'notifications.copy.message.weeklyDigestAdded'],
@@ -612,7 +541,7 @@ const buildMonthlyReportMessage = (
   data: NotificationCopyData | null,
   t: Translate,
 ): string => {
-  const report = memberOf(data, 'MonthlyReportNotificationData');
+  const report = memberOf(data, 'monthlyReport');
   return buildCountsMessage(
     [
       [
@@ -656,19 +585,17 @@ export const getNotificationCopy = (
   }
   const title = t(
     `notifications.copy.title.${
-      type === NotificationType.MembershipInvite
-        ? NotificationType.HomeInvitation
-        : type
+      type === 'MEMBERSHIP_INVITE' ? 'HOME_INVITATION' : type
     }`,
   );
   switch (type) {
-    case NotificationType.HomeInvitation:
-    case NotificationType.MembershipInvite:
+    case 'HOME_INVITATION':
+    case 'MEMBERSHIP_INVITE':
       return { title, message: buildHomeInvitationMessage(data, t) };
-    case NotificationType.CollaborationInvite:
+    case 'COLLABORATION_INVITE':
       return { title, message: buildCollaborationInviteMessage(data, t) };
-    case NotificationType.CollaborationAccepted: {
-      const accepted = memberOf(data, 'CollaborationAcceptedNotificationData');
+    case 'COLLABORATION_ACCEPTED': {
+      const accepted = memberOf(data, 'collaborationAccepted');
       return {
         title,
         message: buildActorListMessage(
@@ -680,8 +607,8 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaborationDeclined: {
-      const declined = memberOf(data, 'CollaborationDeclinedNotificationData');
+    case 'COLLABORATION_DECLINED': {
+      const declined = memberOf(data, 'collaborationDeclined');
       return {
         title,
         message: buildActorListMessage(
@@ -693,8 +620,8 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaboratorRemoved: {
-      const removal = memberOf(data, 'CollaboratorRemovedNotificationData');
+    case 'COLLABORATOR_REMOVED': {
+      const removal = memberOf(data, 'collaboratorRemoved');
       return {
         title,
         message: buildActorListMessage(
@@ -706,13 +633,10 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.CollaboratorRoleChanged:
+    case 'COLLABORATOR_ROLE_CHANGED':
       return { title, message: buildRoleChangedMessage(data, t) };
-    case NotificationType.CollaboratorPermissionsUpdated: {
-      const change = memberOf(
-        data,
-        'CollaboratorPermissionsUpdatedNotificationData',
-      );
+    case 'COLLABORATOR_PERMISSIONS_UPDATED': {
+      const change = memberOf(data, 'collaboratorPermissionsUpdated');
       return {
         title,
         message: buildActorListMessage(
@@ -724,13 +648,13 @@ export const getNotificationCopy = (
         ),
       };
     }
-    case NotificationType.ListUpdated:
+    case 'LIST_UPDATED':
       return buildListUpdatedCopy(data, t);
-    case NotificationType.LowStock:
+    case 'LOW_STOCK':
       return { title, message: buildLowStockMessage(data, t) };
-    case NotificationType.RunningLow:
+    case 'RUNNING_LOW':
       return { title, message: buildRunningLowMessage(data, t) };
-    case NotificationType.ExpiryReminder: {
+    case 'EXPIRY_REMINDER': {
       const single = buildExpiryReminderMessage(data, t, today);
       if (single) return { title, message: single };
       const digest = buildDigestMessage(data, t);
@@ -738,27 +662,28 @@ export const getNotificationCopy = (
         ? { title: t('notifications.copy.title.expiryDigest'), message: digest }
         : { title, message: t('notifications.copy.message.expiryGeneric') };
     }
-    case NotificationType.NewItemAdded:
-    case NotificationType.ItemUpdated:
-    case NotificationType.ItemDeleted:
+    case 'NEW_ITEM_ADDED':
+    case 'ITEM_UPDATED':
+    case 'ITEM_DELETED':
       return { title, message: buildPantryChangeMessage(type, data, t) };
-    case NotificationType.ListReminder:
+    case 'LIST_REMINDER':
       return { title, message: buildListReminderMessage(data, t) };
-    case NotificationType.SharedListChanged:
+    case 'SHARED_LIST_CHANGED':
       return { title, message: buildSharedListChangedMessage(data, t) };
-    case NotificationType.MealPlanReminder:
+    case 'MEAL_PLAN_REMINDER':
       return { title, message: buildMealPlanReminderMessage(data, t) };
-    case NotificationType.CookingReminder:
+    case 'COOKING_REMINDER':
       return { title, message: buildCookingReminderMessage(data, t) };
-    case NotificationType.RecipeRecommendations:
+    case 'RECIPE_RECOMMENDATIONS':
       return { title, message: buildRecipeRecommendationsMessage(data, t) };
-    case NotificationType.WeeklyDigest:
+    case 'WEEKLY_DIGEST':
       return { title, message: buildWeeklyDigestMessage(data, t) };
-    case NotificationType.MonthlyReport:
+    case 'MONTHLY_REPORT':
       return { title, message: buildMonthlyReportMessage(data, t) };
-    case NotificationType.HomeJoined:
-    case NotificationType.RecipeSaved:
-    case NotificationType.RecipeCooked:
+    case 'ACCOUNT_WARNING':
+    case 'HOME_JOINED':
+    case 'RECIPE_SAVED':
+    case 'RECIPE_COOKED':
       return { title, message: t(`notifications.copy.message.${type}`) };
     default: {
       unknownMember(type, 'notification type');
@@ -770,20 +695,4 @@ export const getNotificationCopy = (
       };
     }
   }
-};
-
-/** `payload` read where a row has no typed `data`: a test, an authored row. */
-const payloadValue = (payload: JsonValue, key: string): unknown =>
-  typeof payload === 'object' && payload !== null && !Array.isArray(payload)
-    ? payload[key]
-    : undefined;
-
-/** A test the user sent themselves. */
-export const isTestNotification = (payload: JsonValue): boolean =>
-  payloadValue(payload, 'test') === true;
-
-/** The details an authored row's author attached; null for none. */
-export const authoredDetails = (payload: JsonValue): string | null => {
-  const details = payloadValue(payload, 'details');
-  return typeof details === 'string' && details !== '' ? details : null;
 };

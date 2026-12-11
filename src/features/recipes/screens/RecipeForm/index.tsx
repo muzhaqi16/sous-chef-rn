@@ -11,7 +11,6 @@ import {
   useRecipeFormWrites,
   type RecipeWriteFailure,
 } from '#features/recipes/hooks/useRecipeFormWrites';
-import { useUser } from '#store/useAppStore';
 import { useRecipeForm } from './useRecipeForm';
 import { RecipeBasicFields } from '#features/recipes/components/recipeForm/RecipeBasicFields';
 import { RecipeCategoryFields } from '#features/recipes/components/recipeForm/RecipeCategoryFields';
@@ -31,7 +30,6 @@ import type {
   RecipeFormState,
   StepFormState,
 } from '../../types';
-import type { RecipeCreatedBy } from '#features/recipes/utils/recipeCacheWriters';
 import { localizedErrorMessage } from '#services/errorService';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -67,27 +65,26 @@ export const RecipeFormScreen: React.FC<
 
   const form = useRecipeForm();
 
-  const user = useUser();
   const {
-    recipeRef,
+    editable,
     recipeState,
     retryRecipe,
-    readRecipe,
     reloadRecipe,
     createRecipe,
     updateRecipe,
     saving,
   } = useRecipeFormWrites(recipeId);
 
-  // Populate the form once the recipe arrives.
+  // The form fills once the recipe is read, and again only when asked to: a
+  // row that changes while the person edits leaves what they typed.
   const { populateFromRecipe } = form;
+  const [fillRound, setFillRound] = useState(0);
+  const filledRound = useRef<number | null>(null);
   useEffect(() => {
-    if (!recipeRef) return;
-    const recipe = readRecipe();
-    if (recipe) {
-      populateFromRecipe(recipe);
-    }
-  }, [recipeRef, readRecipe, populateFromRecipe]);
+    if (!editable || filledRound.current === fillRound) return;
+    filledRound.current = fillRound;
+    populateFromRecipe(editable);
+  }, [editable, fillRound, populateFromRecipe]);
 
   // An incomplete capture fills a new recipe once, when its draft is read.
   const {
@@ -123,9 +120,9 @@ export const RecipeFormScreen: React.FC<
     }
     presentFailure(failure, {
       onConflictRefresh: () => {
-        void reloadRecipe().then(recipe => {
-          if (recipe) {
-            populateFromRecipe(recipe);
+        void reloadRecipe().then(read => {
+          if (read) {
+            setFillRound(round => round + 1);
             return;
           }
           // The form keeps what was typed: resetting it to the copy the save
@@ -145,7 +142,7 @@ export const RecipeFormScreen: React.FC<
     // Compiler.
     const runSave = async () => {
       if (isEditMode && recipeId) {
-        const outcome = await updateRecipe(recipeId, form.buildUpdateInput());
+        const outcome = await updateRecipe(recipeId, form.buildRecipeEdit());
         if (outcome.status === 'ok') {
           setSaved(true);
           return;
@@ -154,15 +151,7 @@ export const RecipeFormScreen: React.FC<
         return;
       }
 
-      const createdBy: RecipeCreatedBy = user
-        ? {
-            __typename: 'User',
-            id: user.id,
-            email: user.email,
-            displayName: user.displayName ?? null,
-          }
-        : null;
-      const outcome = await createRecipe(form.buildCreateInput(), createdBy);
+      const outcome = await createRecipe(form.buildNewRecipe());
       if (outcome.status === 'ok') {
         // The capture it finished leaves the Recipes tab.
         if (captureId) settleCapture(captureId);

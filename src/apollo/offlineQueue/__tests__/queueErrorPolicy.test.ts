@@ -6,6 +6,7 @@ import {
 import {
   classifyError,
   classifyReplayResult,
+  isClientFault,
   refusedBatchRowCode,
   ReplayRejectedError,
   transientBatchRowCode,
@@ -15,7 +16,7 @@ import {
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 
 describe('classifyReplayResult', () => {
   it('returns applied for a success payload', () => {
@@ -52,16 +53,12 @@ describe('classifyReplayResult', () => {
     expect(classifyReplayResult({})).toEqual({ status: 'applied' });
   });
 
-  it('converges a ConflictError whose code is IDEMPOTENT_REPLAY (any op)', () => {
-    // Both an idempotency-keyed cumulative delta and a client-PK create surface
-    // a replay as ConflictError(code: IDEMPOTENT_REPLAY) — the effect already
-    // committed once, so dequeue as success regardless of operation.
+  it('converges on AlreadyApplied, a resend whose write applied with nothing to answer', () => {
     expect(
       classifyReplayResult({
-        __typename: 'ConflictError',
-        code: 'IDEMPOTENT_REPLAY',
-        disposition: 'APPLIED',
-        message: 'already applied',
+        __typename: 'AlreadyApplied',
+        reason: 'RESULT_UNAVAILABLE',
+        converged: true,
       }),
     ).toEqual({ status: 'converged' });
   });
@@ -180,20 +177,20 @@ describe('classifyError — a version conflict on either channel', () => {
     expect(queueError).toMatchObject({ type: 'conflict', retryable: true });
   });
 
-  it('classifies a thrown RESOURCE_VERSION_CONFLICT as a conflict', () => {
+  it('classifies a thrown VERSION_CONFLICT as a conflict', () => {
     const queueError = classifyError(
       new CombinedGraphQLErrors({
         errors: [
           {
             message: 'stale version',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       }),
     );
     expect(queueError).toMatchObject({
       type: 'conflict',
-      code: TopLevelErrorCode.ResourceVersionConflict,
+      code: TopLevelErrorCode.VersionConflict,
     });
   });
 });
@@ -513,6 +510,39 @@ describe('classifyError — real Apollo error shapes', () => {
     expect(queueError.retryAfterMs).toBe(45_000);
   });
 
+  it.each([
+    [
+      'refused before execution',
+      refusedBeforeExecution(
+        503,
+        { code: 'SERVICE_UNAVAILABLE', disposition: 'RETRY' },
+        { 'retry-after': '5' },
+      ),
+    ],
+    [
+      'answered',
+      new CombinedGraphQLErrors({
+        errors: [
+          {
+            message: 'busy',
+            extensions: {
+              code: 'SERVICE_UNAVAILABLE',
+              disposition: 'RETRY',
+              retryAfter: 5,
+            },
+          },
+        ],
+      }),
+    ],
+  ])('holds a shed write (%s) for the wait it names', (_form, shed) => {
+    expect(classifyError(shed)).toMatchObject({
+      type: 'server',
+      code: 'SERVICE_UNAVAILABLE',
+      retryable: false,
+      retryAfterMs: 5_000,
+    });
+  });
+
   it('defers a write the server timed out on', () => {
     const queueError = classifyError(
       refusedBeforeExecution(503, {
@@ -658,10 +688,49 @@ describe('classifyError — a disposition decides what the code does not', () =>
     ).toMatchObject({ type: 'server', retryable: true });
   });
 
-  it('converges on a top-level refusal that says the write landed', () => {
+  it('waits as long as the server asks for a send still running, then resends it', () => {
+    const inProgress = new CombinedGraphQLErrors({
+      errors: [
+        {
+          message: 'In progress',
+          extensions: {
+            code: TopLevelErrorCode.OperationInProgress,
+            disposition: 'RETRY',
+            retryAfter: 2,
+          },
+        },
+      ],
+    });
+    expect(classifyError(inProgress)).toMatchObject({
+      type: 'server',
+      retryable: true,
+      entryScoped: true,
+      retryAfterMs: 2000,
+    });
+  });
+
+  it("refuses a key spent on other input and reports it as the app's fault", () => {
+    const reused = refused(TopLevelErrorCode.OperationIdReused, 'FAIL');
+    expect(classifyError(reused)).toMatchObject({
+      type: 'unknown',
+      retryable: false,
+    });
+    expect(isClientFault(reused)).toBe(true);
+    expect(isClientFault(refused(ErrorCode.Conflict, 'FAIL'))).toBe(false);
+  });
+
+  it("reports a minted id another row holds as the app's fault", () => {
     expect(
-      classifyReplayResult(undefined, refused('IDEMPOTENT_REPLAY', 'APPLIED')),
-    ).toEqual({ status: 'converged' });
+      isClientFault(
+        new ReplayRejectedError(
+          'ConflictError',
+          'taken',
+          ErrorCode.AlreadyExists,
+          null,
+          'FAIL',
+        ),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -679,11 +748,6 @@ describe('a batch answer, row by row', () => {
   it('finds nothing to settle when every row landed', () => {
     expect(transientBatchRowCode(answer())).toBeNull();
     expect(refusedBatchRowCode(answer())).toBeNull();
-  });
-
-  it('counts a row that already landed as landed', () => {
-    expect(transientBatchRowCode(answer('APPLIED'))).toBeNull();
-    expect(refusedBatchRowCode(answer('APPLIED'))).toBeNull();
   });
 
   it('tells a row to retry from one refused', () => {

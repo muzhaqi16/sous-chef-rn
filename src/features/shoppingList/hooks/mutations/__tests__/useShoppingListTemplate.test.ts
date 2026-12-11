@@ -1,640 +1,231 @@
-import { gql } from '@apollo/client';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
-import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
-import { ListFeed_ShardFragmentDoc } from '#features/shoppingList/offline/listFeed.generated';
-import { forgetShardMemory } from '#features/shoppingList/offline/listShards';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  MarkAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
-import { useShoppingListTemplate } from '../useShoppingListTemplate';
-import { useStore } from '#store';
-import { toastService } from '#services/toastService';
+import { ErrorCode, ListStatus } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { useSelectedShoppingListId } from '#store/useAppStore';
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../../usePaginatedShoppingItems';
+import { useShoppingListsLite } from '../../useShoppingListsLite';
+import { useShoppingListTemplate } from '../useShoppingListTemplate';
 
-const LIST_FRAGMENT = gql`
-  fragment useShoppingListTemplate_list on ShoppingList {
-    id
-    isTemplate
-    templateName
-    version
-    updatedAt
-  }
-`;
-
-const LIST = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  isTemplate: false,
-  templateName: null,
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00Z',
+/** A template in the Family home: two lines to buy and one bought. */
+const STAPLES: ShoppingListSeed = {
+  id: 'template-1',
+  name: 'Weekly Staples',
+  status: ListStatus.Template,
+  templateName: 'Weekly Staples',
+  home: { id: 'home-1', name: 'Family' },
+  lines: [
+    aListLine({ id: 'src-1', name: 'Tomatoes', itemId: 'item-1' }),
+    aListLine({ id: 'src-2', name: 'Milk', itemId: 'item-2', bought: true }),
+    aListLine({ id: 'src-3', name: 'Bread', itemId: 'item-3' }),
+  ],
 };
 
-const readTemplate = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ isTemplate: boolean; templateName: string | null }>({
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: LIST_FRAGMENT,
-    fragmentName: 'useShoppingListTemplate_list',
-    optimistic: true,
+/** The template with `count` lines, `Item 0` first. */
+const staplesOf = (count: number): ShoppingListSeed => ({
+  ...STAPLES,
+  lines: Array.from({ length: count }, (_, index) => {
+    const at = String(index).padStart(3, '0');
+    return aListLine({
+      id: `src-${at}`,
+      name: `Item ${index}`,
+      itemId: `item-${at}`,
+    });
+  }),
+});
+
+/** The template hook, beside the person's lists and the lines of the one open. */
+function useCopying() {
+  const template = useShoppingListTemplate();
+  const lists = useShoppingListsLite().lists.map(list => list.name);
+  const open = useSelectedShoppingListId();
+  const { unpurchased } = usePaginatedShoppingItems({ listId: open }).state;
+  return {
+    ...template,
+    lists,
+    lines: unpurchased.items.map(line => line.itemName),
+  };
+}
+
+/** A server that takes each create and add as the offline queue does. */
+const queuing = () =>
+  new EdgeServer()
+    .answers(CreateShoppingListDocument, { createShoppingList: null })
+    .answers(AddItemToShoppingListDocument, { addItemsToShoppingList: null });
+
+const holding = (device: readonly Seed[], server = queuing()) => {
+  const { result } = renderHookOnDevice(useCopying, {
+    seed: [anAccount({ id: 'u1' }), ...device],
+    link: server.link,
   });
+  return { result, server };
+};
+
+const copy = (
+  result: { current: ReturnType<typeof useCopying> },
+  name?: string,
+  homeId?: string,
+) => act(() => result.current.createFromTemplate('template-1', name, homeId));
+
+/** How many lines a request carried. */
+function linesIn(sent: Record<string, unknown> | undefined): number {
+  const input = sent?.input;
+  return isRecord(input) && Array.isArray(input.items) ? input.items.length : 0;
+}
+
+/** The person opens the list the device asked the server to create. */
+function openSent(server: EdgeServer) {
+  const [sent] = server.requestsFor(CreateShoppingListDocument);
+  const input = sent?.input;
+  const id = isRecord(input) && typeof input.id === 'string' ? input.id : null;
+  act(() => {
+    useStore.setState({ selectedShoppingListId: id });
+  });
+}
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.clearAllMocks();
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+describe('a list made from a template', () => {
+  it('carries its home and every line in one create, shown in its order', async () => {
+    const { result, server } = holding([aShoppingList(STAPLES)]);
 
-describe('useShoppingListTemplate', () => {
-  it('markAsTemplate writes the flags optimistically; a queued (null) result keeps them and returns true', async () => {
-    const cache = seedCache([LIST]);
-    const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-      cache,
-      operationMocks: [
-        {
-          request: { query: MarkAsTemplateDocument, variables: () => true },
-          result: { data: { markAsTemplate: null } },
-        },
-      ],
-    });
+    const made = await copy(result, 'Groceries');
+    openSent(server);
 
-    let resolved: boolean | undefined;
-    await drained(async () => {
-      const promise = result.current.markAsTemplate('list-1', 'Weekly Staples');
-      expect(readTemplate(cache)?.isTemplate).toBe(true);
-      expect(readTemplate(cache)?.templateName).toBe('Weekly Staples');
-      resolved = await promise;
-    });
-
-    expect(resolved).toBe(true);
-    expect(readTemplate(cache)?.isTemplate).toBe(true);
-  });
-
-  it('markAsTemplate reverts and returns false on a rejection', async () => {
-    const cache = seedCache([LIST]);
-    const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-      cache,
-      operationMocks: [
-        {
-          request: { query: MarkAsTemplateDocument, variables: () => true },
-          result: {
-            data: {
-              markAsTemplate: {
-                __typename: 'ValidationError',
-                code: 'VALIDATION_FAILED',
-                message: 'bad',
-                field: 'templateName',
-              },
-            },
-          },
-        },
-      ],
-    });
-
-    let resolved: boolean | undefined;
-    resolved = await drained(() => result.current.markAsTemplate('list-1', ''));
-
-    expect(resolved).toBe(false);
-    await drainTimers();
-    expect(readTemplate(cache)?.isTemplate).toBe(false);
-  });
-
-  describe('createFromTemplate copies the template on the device', () => {
-    const USER = {
-      id: 'user-1',
-      email: 'tani@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    };
-
-    const TEMPLATE = {
-      __typename: 'ShoppingList',
-      id: 'template-1',
-      version: 1,
-      name: 'Weekly Staples',
-      description: 'Every week',
-      budgetAmount: 40,
-      tags: ['staples'],
-      homeId: 'home-1',
-      unpurchasedLines: {
-        __typename: 'ShoppingListItemConnection',
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-        edges: [
-          {
-            __typename: 'ShoppingListItemEdge',
-            node: {
-              __typename: 'ShoppingListItem',
-              id: 'src-1',
-              version: 1,
-              itemName: 'Tomatoes',
-              quantity: 2,
-              quantityInput: '2',
-              category: 'Produce',
-              notes: null,
-              unitName: 'pc',
-              sortOrder: 'a0',
-              item: { __typename: 'Item', id: 'item-1', version: 1 },
-              unit: { __typename: 'Unit', id: 'unit-1' },
-            },
-          },
-        ],
-      },
-      purchasedLines: {
-        __typename: 'ShoppingListItemConnection',
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-        edges: [
-          {
-            __typename: 'ShoppingListItemEdge',
-            node: {
-              __typename: 'ShoppingListItem',
-              id: 'src-2',
-              version: 1,
-              itemName: 'Milk',
-              quantity: 1,
-              quantityInput: '1',
-              category: 'Dairy',
-              notes: null,
-              unitName: 'l',
-              sortOrder: 'a1',
-              item: { __typename: 'Item', id: 'item-2', version: 1 },
-              unit: { __typename: 'Unit', id: 'unit-2' },
-            },
-          },
-        ],
-      },
-    };
-
-    const seedTemplate = () =>
-      seedCache([
-        {
-          data: TEMPLATE,
-          fragment: CopySource_ShoppingListFragmentDoc,
-          fragmentName: 'copySource_shoppingList',
-        },
-      ]);
-
-    /** Queued: the offline queue answers a create with a null payload. */
-    const queuedCreate = () =>
-      recordMock(CreateShoppingListDocument, {
-        data: { createShoppingList: null },
-      });
-
-    const queuedAdd = () =>
-      recordMock(AddItemToShoppingListDocument, {
-        data: { addItemsToShoppingList: null },
-      });
-
-    beforeEach(() => {
-      useStore.setState({ user: USER, apiReachable: false, isOnline: false });
-    });
-
-    afterEach(() => {
-      useStore.setState({ user: null, apiReachable: true, isOnline: true });
-      jest.clearAllMocks();
-    });
-
-    it('creates the list and adds every line under client-minted ids, with the API unreachable', async () => {
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const cache = seedTemplate();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache,
-        operationMocks: [create.mock, add.mock],
-      });
-
-      let newId: string | null = null;
-      newId = await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
-
-      expect(newId).toBeTruthy();
-      expect(create.fired).toHaveLength(1);
-      expect(create.fired[0]).toMatchObject({
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      {
         input: {
-          id: newId,
+          id: made,
           name: 'Groceries',
-          description: 'Every week',
-          budgetAmount: 40,
           homeId: 'home-1',
+          items: [
+            { item: { itemId: 'item-1' } },
+            { item: { itemId: 'item-3' } },
+            { item: { itemId: 'item-2' } },
+          ],
         },
-      });
+      },
+    ]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(result.current.lists).toEqual(['Groceries']);
+    expect(result.current.lines).toEqual(['Tomatoes', 'Milk', 'Bread']);
+  });
 
-      // Both purchase states are copied, in the create, and the fresh rows
-      // carry the ids the device minted — that is what makes the replay converge.
-      expect(add.fired).toHaveLength(0);
-      const fired = create.fired[0] as {
-        input?: {
-          items?: Array<{ id?: string; item: { itemId?: string } }>;
-        };
-      };
-      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
-        'item-1',
-        'item-2',
-      ]);
+  it('is named after the template when given no name, in the home picked', async () => {
+    const { result, server } = holding([aShoppingList(STAPLES)]);
 
-      // The copy is in the cache, under the minted id, before any server answer.
-      const copied = cache.readFragment<{ name: string }>({
-        id: cache.identify({ __typename: 'ShoppingList', id: newId! }),
-        fragment: LIST_FRAGMENT,
-        fragmentName: 'useShoppingListTemplate_list',
-        optimistic: true,
-      });
-      expect(copied).not.toBeNull();
-      const lineIds = fired.input?.items?.map(i => i.id) ?? [];
-      expect(lineIds).toHaveLength(2);
-      for (const lineId of lineIds) {
-        expect(cache.extract(true)[`ShoppingListItem:${lineId}`]).toBeDefined();
-      }
-    });
+    await copy(result, undefined, 'home-2');
 
-    // In the order the API lists them, so the list screen's first page lands
-    // over rows in the same order rather than dropping some.
-    it("lays the copy's lines out in the template's order", async () => {
-      const cache = seedTemplate();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache,
-        operationMocks: [queuedCreate().mock, queuedAdd().mock],
-      });
-
-      const newId = await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
-
-      const store = cache.extract(true);
-      const open = store[`ShoppingList:${newId ?? ''}`]?.[
-        'itemsConnection:{"filters":{"isPurchased":false}}'
-      ] as { edges: Array<{ node: { __ref: string } }> } | undefined;
-      expect(open?.edges.map(edge => store[edge.node.__ref]?.itemName)).toEqual(
-        ['Tomatoes', 'Milk'],
-      );
-    });
-
-    it('overrides the template home with the one the caller picked', async () => {
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache: seedTemplate(),
-        operationMocks: [create.mock, add.mock],
-      });
-
-      await drained(() =>
-        result.current.createFromTemplate('template-1', 'G', 'home-2'),
-      );
-
-      expect(create.fired[0]).toMatchObject({ input: { homeId: 'home-2' } });
-    });
-
-    it('refuses when the template is not cached, without firing anything', async () => {
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        operationMocks: [create.mock, add.mock],
-      });
-
-      let newId: string | null = 'unset';
-      newId = await drained(() =>
-        result.current.createFromTemplate('template-1'),
-      );
-
-      expect(newId).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(add.fired).toHaveLength(0);
-    });
-
-    /** The template as held when only its first open line has arrived. */
-    const seedPartTemplate = () =>
-      seedCache([
-        {
-          data: {
-            ...TEMPLATE,
-            unpurchasedLines: {
-              ...TEMPLATE.unpurchasedLines,
-              pageInfo: {
-                __typename: 'PageInfo',
-                hasNextPage: true,
-                endCursor: 'c-src-1',
-              },
-            },
-          },
-          fragment: CopySource_ShoppingListFragmentDoc,
-          fragmentName: 'copySource_shoppingList',
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      {
+        input: {
+          name: t('labels.copyOfName', { name: 'Weekly Staples' }),
+          homeId: 'home-2',
         },
-      ]);
+      },
+    ]);
+  });
 
-    it('creates nothing offline from a template the device holds only part of', async () => {
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const cache = seedPartTemplate();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache,
-        operationMocks: [create.mock, add.mock],
-      });
+  it.each<[string, readonly Seed[], boolean]>([
+    ['does not hold', [], true],
+    [
+      'holds only in part, offline',
+      [aShoppingList({ ...STAPLES, readInFull: false })],
+      false,
+    ],
+    [
+      'holds only in part, online',
+      [aShoppingList({ ...STAPLES, readInFull: false })],
+      true,
+    ],
+  ])(
+    'is not made from a template the device %s',
+    async (_label, device, reachable) => {
+      useStore.setState({ apiReachable: reachable });
+      const { result, server } = holding(device);
 
-      const newId = await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
+      const made = await copy(result, 'Groceries');
 
-      expect(newId).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(
-        Object.keys(cache.extract(true)).filter(key =>
-          key.startsWith('ShoppingList:'),
-        ),
-      ).toEqual(['ShoppingList:template-1']);
+      expect(made).toBeNull();
+      expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
       expect(toastService.error).toHaveBeenCalledWith(
         t('shoppingListScreens.copySourceNotLoaded'),
       );
-    });
+    },
+  );
 
-    it('loads the rest of a template it holds part of while online, then copies every line', async () => {
-      useStore.setState({ apiReachable: true, isOnline: true });
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const linesPage = (
-        isPurchased: boolean,
-        after: string | null,
-        ids: string[],
-        hasNextPage: boolean,
-      ) => ({
-        request: {
-          query: GetShoppingListItemsFilteredDocument,
-          // A first page is asked for with no cursor at all.
-          variables: (variables: Record<string, unknown>) =>
-            variables.isPurchased === isPurchased &&
-            (variables.after ?? null) === after,
+  it('sends the lines past the first 50 in batches after the create', async () => {
+    const { result, server } = holding([aShoppingList(staplesOf(101))]);
+
+    const made = await copy(result, 'Groceries');
+
+    const [created] = server.requestsFor(CreateShoppingListDocument);
+    expect(created).toMatchObject({ input: { id: made } });
+    expect(
+      [created, ...server.requestsFor(AddItemToShoppingListDocument)].map(
+        linesIn,
+      ),
+    ).toEqual([50, 50, 1]);
+  });
+
+  it('goes with its lines when the create is refused, said once', async () => {
+    const { result, server } = holding(
+      [aShoppingList(STAPLES)],
+      new EdgeServer().answers(CreateShoppingListDocument, {
+        createShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
         },
-        result: {
-          data: {
-            shoppingList: {
-              __typename: 'ShoppingList',
-              id: 'template-1',
-              itemsConnection: {
-                edges: ids.map(id => ({
-                  cursor: `c-${id}`,
-                  node: {
-                    id,
-                    itemName: id,
-                    item: { id: `item-${id.slice(4)}` },
-                    shoppingList: { id: 'template-1' },
-                  },
-                })),
-                pageInfo: { hasNextPage, endCursor: `c-${ids.at(-1)}` },
-                totalCount: ids.length,
-              },
-            },
+      }),
+    );
+
+    const made = await copy(result, 'Groceries');
+    openSent(server);
+
+    expect(made).toBeNull();
+    expect(result.current.lists).toEqual([]);
+    expect(result.current.lines).toEqual([]);
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the lines the create carried when a later batch is refused, said once', async () => {
+    const { result, server } = holding(
+      [aShoppingList(staplesOf(53))],
+      new EdgeServer()
+        .answers(CreateShoppingListDocument, { createShoppingList: null })
+        .answers(AddItemToShoppingListDocument, {
+          addItemsToShoppingList: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
           },
-        },
-      });
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache: seedPartTemplate(),
-        operationMocks: [
-          create.mock,
-          add.mock,
-          linesPage(false, null, ['src-1', 'src-3'], true),
-          linesPage(false, 'c-src-3', ['src-4'], false),
-          linesPage(true, null, ['src-2'], false),
-        ],
-      });
+        }),
+    );
 
-      await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
+    const made = await copy(result, 'Groceries');
+    openSent(server);
 
-      const fired = create.fired[0] as {
-        input?: { items?: Array<{ item: { itemId?: string } }> };
-      };
-      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
-        'item-1',
-        'item-3',
-        'item-4',
-        'item-2',
-      ]);
-    });
-
-    // The picker lists a template by name only, so its own fields load too.
-    it('loads the fields of a template the device never read while online, then copies it', async () => {
-      useStore.setState({ apiReachable: true, isOnline: true });
-      const create = queuedCreate();
-      const details = recordMock(GetShoppingListDetailsDocument, {
-        data: {
-          shoppingList: {
-            id: 'template-1',
-            name: 'Weekly Staples',
-            description: 'Every week',
-            budgetAmount: 40,
-            tags: ['staples'],
-            homeId: 'home-1',
-          },
-        },
-      });
-      const lines = (isPurchased: boolean, id: string) =>
-        recordMock(GetShoppingListItemsFilteredDocument, {
-          match: variables => variables.isPurchased === isPurchased,
-          data: {
-            shoppingList: {
-              id: 'template-1',
-              itemsConnection: {
-                edges: [
-                  {
-                    cursor: `c-${id}`,
-                    node: {
-                      id,
-                      itemName: id,
-                      item: { id: `item-${id}` },
-                      shoppingList: { id: 'template-1' },
-                    },
-                  },
-                ],
-                pageInfo: { hasNextPage: false, endCursor: `c-${id}` },
-                totalCount: 1,
-              },
-            },
-          },
-        });
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        operationMocks: [
-          create.mock,
-          queuedAdd().mock,
-          details.mock,
-          lines(false, 'open').mock,
-          lines(true, 'bought').mock,
-        ],
-      });
-
-      await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
-
-      expect(details.fired).toHaveLength(1);
-      expect(create.fired[0]).toMatchObject({
-        input: {
-          name: 'Groceries',
-          description: 'Every week',
-          budgetAmount: 40,
-          homeId: 'home-1',
-          items: [
-            { item: { itemId: 'item-open' } },
-            { item: { itemId: 'item-bought' } },
-          ],
-        },
-      });
-    });
-
-    it('stops after ten pages of a list that never ends, and copies nothing', async () => {
-      useStore.setState({ apiReachable: true, isOnline: true });
-      const create = queuedCreate();
-      const pageNumber = (after: unknown) =>
-        typeof after === 'string' ? Number(after.slice(2)) + 1 : 0;
-      const endless = recordMock(GetShoppingListItemsFilteredDocument, {
-        match: variables => variables.isPurchased === false,
-        maxUsageCount: 20,
-        dataFor: variables => {
-          const n = pageNumber(variables.after);
-          return {
-            shoppingList: {
-              id: 'template-1',
-              itemsConnection: {
-                edges: [
-                  {
-                    cursor: `c-${n}`,
-                    node: {
-                      id: `line-${n}`,
-                      shoppingList: { id: 'template-1' },
-                    },
-                  },
-                ],
-                pageInfo: { hasNextPage: true, endCursor: `c-${n}` },
-                totalCount: 1000,
-              },
-            },
-          };
-        },
-      });
-      const bought = recordMock(GetShoppingListItemsFilteredDocument, {
-        match: variables => variables.isPurchased === true,
-        data: {
-          shoppingList: {
-            __typename: 'ShoppingList',
-            id: 'template-1',
-            itemsConnection: {
-              edges: [],
-              pageInfo: { hasNextPage: false, endCursor: null },
-              totalCount: 0,
-            },
-          },
-        },
-      });
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache: seedPartTemplate(),
-        operationMocks: [create.mock, endless.mock, bought.mock],
-      });
-
-      const newId = await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
-
-      expect(newId).toBeNull();
-      expect(endless.fired).toHaveLength(10);
-      expect(create.fired).toHaveLength(0);
-    });
-
-    // The picker carries no lines: offline, the list feed's stored copy is the source.
-    it('copies a template stored on the device, not opened since launch, offline', async () => {
-      const stored = makeCache();
-      const variant = (lines: Array<{ id: string; itemId: string }>) => ({
-        totalCount: lines.length,
-        edges: lines.map(({ id, itemId }) => ({
-          cursor: id,
-          node: { id, itemName: id, item: { id: itemId } },
-        })),
-        pageInfo: { hasNextPage: false, endCursor: lines.at(-1)?.id ?? null },
-      });
-      seedFragment(stored, {
-        fragment: ListFeed_ShardFragmentDoc,
-        fragmentName: 'listFeed_shard',
-        data: {
-          __typename: 'ShoppingList',
-          id: 'template-1',
-          open: variant([
-            { id: 'src-1', itemId: 'item-1' },
-            { id: 'src-3', itemId: 'item-3' },
-          ]),
-          purchased: variant([{ id: 'src-2', itemId: 'item-2' }]),
-          collaboratorsConnection: {
-            totalCount: 0,
-            edges: [],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
-        },
-      });
-      scopeStorage.write(
-        'template-1',
-        JSON.stringify(
-          stored.readFragment({
-            id: 'ShoppingList:template-1',
-            fragment: ListFeed_ShardFragmentDoc,
-            fragmentName: 'listFeed_shard',
-          }),
-        ),
-      );
-      forgetShardMemory();
-      // Launch restores the template's own row; its lines stay on disk.
-      const { unpurchasedLines, purchasedLines, ...row } = TEMPLATE;
-      const create = queuedCreate();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache: seedCache([row]),
-        operationMocks: [create.mock, queuedAdd().mock],
-      });
-
-      await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
-      scopeStorage.remove('template-1');
-
-      const fired = create.fired[0] as {
-        input?: { items?: Array<{ item: { itemId?: string } }> };
-      };
-      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
-        'item-1',
-        'item-3',
-        'item-2',
-      ]);
-    });
-
-    it('names the copy after the template when the caller gives no name', async () => {
-      const create = queuedCreate();
-      const add = queuedAdd();
-      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-        cache: seedTemplate(),
-        operationMocks: [create.mock, add.mock],
-      });
-
-      await drained(() => result.current.createFromTemplate('template-1'));
-
-      expect(create.fired[0]).toMatchObject({
-        input: { name: 'Weekly Staples (Copy)' },
-      });
-    });
+    expect(made).toEqual(expect.any(String));
+    expect(result.current.lines).toHaveLength(50);
+    expect(result.current.lines).not.toContain('Item 50');
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 });

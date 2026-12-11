@@ -3,7 +3,8 @@ import { TelemetryService } from './TelemetryService';
 import type { ActivityEvent, LogEntry, TelemetryConfig } from './types';
 import { requirePlatform } from '#platform/install';
 import { Environment } from '#utils/environment';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { markMetric } from '#utils/measureMarks';
 
 const createTelemetryConfig = (): TelemetryConfig => {
   const env = Environment.getConfig();
@@ -96,18 +97,25 @@ export const Telemetry = {
   isLevelEnabled: (level: LogEntry['level']) =>
     getService().isLevelEnabled(level),
 
-  increment: (name: string, value = 1, labels: Record<string, string> = {}) =>
-    getService().incrementCounter(name, value, labels),
+  increment: (name: string, value = 1, labels: Record<string, string> = {}) => {
+    markMetric(name, value, labels);
+    getService().incrementCounter(name, value, labels);
+  },
 
-  gauge: (name: string, value: number, labels: Record<string, string> = {}) =>
-    getService().recordGauge(name, value, labels),
+  gauge: (name: string, value: number, labels: Record<string, string> = {}) => {
+    markMetric(name, value, labels);
+    getService().recordGauge(name, value, labels);
+  },
 
   histogram: (
     name: string,
     value: number,
     labels: Record<string, string> = {},
     bounds?: number[],
-  ) => getService().recordHistogram(name, value, labels, bounds),
+  ) => {
+    markMetric(name, value, labels);
+    getService().recordHistogram(name, value, labels, bounds);
+  },
 
   trackEvent: (eventName: string, properties: Record<string, unknown> = {}) =>
     getService().trackEvent(eventName, properties),

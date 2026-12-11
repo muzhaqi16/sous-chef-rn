@@ -1,10 +1,13 @@
 import { ServerError } from '@apollo/client/errors';
-import { gql, type InMemoryCache, Observable } from '@apollo/client';
-import type {
+import {
   ApolloClient,
-  OperationVariables,
   ApolloLink,
+  gql,
+  Observable,
+  type InMemoryCache,
+  type OperationVariables,
 } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode } from 'graphql';
 import type { DocumentNode } from 'graphql';
 import { createQueueLink } from '../queueLink';
@@ -31,10 +34,11 @@ import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { CreateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 
 // Mock the store module
 jest.mock('#store', () => ({
@@ -45,6 +49,11 @@ jest.mock('#store', () => ({
     getInitialState: jest.fn(),
     destroy: jest.fn(),
   },
+}));
+
+// The probe a refusal asks for runs on its own clock, past this test.
+jest.mock('#apollo/links/apiReachabilityBreaker', () => ({
+  apiReachabilityBreaker: { checkNow: jest.fn() },
 }));
 
 // Mock queueStore so we can spy on addMutation
@@ -126,10 +135,11 @@ function makeOperation(options: {
     getContext: () => contextMap,
     setContext: jest.fn(),
     extensions: {},
-    // The link reads only the cache, where the queued write's row is.
-    client: {
+    client: new ApolloClient({
       cache: options.cache ?? makeCache(),
-    } as Partial<ApolloClient> as ApolloClient,
+      link: ApolloLink.empty(),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    }),
   };
 }
 
@@ -324,62 +334,64 @@ describe('createQueueLink', () => {
         });
       });
 
-      expect(queuedReason).toBe('rate-limited');
+      expect(queuedReason).toBe('asked-to-wait');
       expect(queueStore.handBack).toHaveBeenCalledTimes(1);
       expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
     });
 
-    // Apollo Server answers a per-operation limit in
-    // `application/graphql-response+json`, which the HTTP link passes on as an
-    // answer rather than an error.
-    it('queues a write whose answer is a rate-limit refusal', async () => {
-      mockedGetState.mockReturnValue({
-        isOnline: true,
-        user: { id: 'user-1' },
-      });
-      const operation = makeOperation({
-        query: MOCK_MUTATION,
-        operationName: 'DeleteItem',
-        variables: { input: { id: 'item-1' } },
-        context: { localFirst: true },
-      });
-      const refusedAnswer: ApolloLink.ForwardFunction = jest.fn(
-        () =>
-          new Observable<ApolloLink.Result>(observer => {
-            observer.next({
-              data: null,
-              errors: [
-                {
-                  message: 'Rate limit exceeded',
-                  extensions: {
-                    code: TopLevelErrorCode.OperationRateLimited,
-                    retryAfter: 17,
-                  },
-                },
-              ],
-            });
-            observer.complete();
-          }),
-      );
-
-      const queuedReason = await new Promise((resolve, reject) => {
-        let seen: unknown;
-        link.request(operation, refusedAnswer).subscribe({
-          next: result => {
-            seen = result.extensions?.queuedReason;
-          },
-          error: reject,
-          complete: () => resolve(seen),
+    // The API answers its refusals in `application/graphql-response+json`,
+    // which the HTTP link passes on as an answer rather than an error.
+    it.each([
+      ['a rate limit', TopLevelErrorCode.OperationRateLimited],
+      ['a shed', TopLevelErrorCode.ServiceUnavailable],
+    ])(
+      'queues a write whose answer is %s naming a wait',
+      async (_why, code) => {
+        mockedGetState.mockReturnValue({
+          isOnline: true,
+          user: { id: 'user-1' },
         });
-      });
+        const operation = makeOperation({
+          query: MOCK_MUTATION,
+          operationName: 'DeleteItem',
+          variables: { input: { id: 'item-1' } },
+          context: { localFirst: true },
+        });
+        const refusedAnswer: ApolloLink.ForwardFunction = jest.fn(
+          () =>
+            new Observable<ApolloLink.Result>(observer => {
+              observer.next({
+                data: null,
+                errors: [
+                  {
+                    message: 'Refused',
+                    extensions: { code, retryAfter: 17 },
+                  },
+                ],
+              });
+              observer.complete();
+            }),
+        );
 
-      expect(queuedReason).toBe('rate-limited');
-      expect(queueStore.handBack).toHaveBeenCalledTimes(1);
-      expect(queueStore.answered).not.toHaveBeenCalled();
-      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
-    });
+        const queuedReason = await new Promise((resolve, reject) => {
+          let seen: unknown;
+          link.request(operation, refusedAnswer).subscribe({
+            next: result => {
+              seen = result.extensions?.queuedReason;
+            },
+            error: reject,
+            complete: () => resolve(seen),
+          });
+        });
 
-    it('queues a write sent inside a rate limit wait without sending it', async () => {
+        expect(queuedReason).toBe('asked-to-wait');
+        expect(queueStore.handBack).toHaveBeenCalledTimes(1);
+        expect(queueStore.answered).not.toHaveBeenCalled();
+        expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+      },
+    );
+
+    it('queues a write sent inside a wait the API asked for without sending it', async () => {
       mockedGetState.mockReturnValue({
         isOnline: true,
         user: { id: 'user-1' },
@@ -404,7 +416,7 @@ describe('createQueueLink', () => {
         });
       });
 
-      expect(queuedReason).toBe('rate-limited');
+      expect(queuedReason).toBe('asked-to-wait');
       expect(forward).not.toHaveBeenCalled();
       expect(queueStore.addMutation).toHaveBeenCalledTimes(1);
     });
@@ -454,8 +466,8 @@ describe('createQueueLink', () => {
       // The live Apollo operation context carries client internals that must
       // not be persisted: functions vanish under JSON serialization and a
       // circular value would make the MMKV write throw, losing the enqueue.
-      // Idempotency now rides on input.idempotencyKey (in the variables), not on
-      // the context, so only localFirst survives here.
+      // Idempotency rides on the stored pending write's id, not on the context,
+      // so only localFirst survives here.
       const circular: Record<string, unknown> = {};
       circular.self = circular;
       const operation = makeOperation({
@@ -749,39 +761,6 @@ describe('createQueueLink', () => {
       );
     });
 
-    it('queues the write with the stored lists its layer reads', () => {
-      offline();
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: gql`
-          fragment QueuedList on ShoppingList {
-            id
-          }
-        `,
-        data: { __typename: 'ShoppingList', id: 'list-1' },
-      });
-      const write = pendingWritesOf(cache).begin(MOCK_MUTATION, {
-        input: { name: 'Apple' },
-      });
-
-      link
-        .request(
-          makeOperation({
-            query: MOCK_MUTATION,
-            operationName: 'AddItem',
-            variables: { input: { name: 'Apple', shoppingListId: 'list-1' } },
-            context: { localFirst: true, pendingWriteId: write.id },
-            cache,
-          }),
-          makeForward(),
-        )
-        .subscribe();
-
-      expect(queueStore.addMutation).toHaveBeenCalledWith(
-        expect.objectContaining({ scopeIds: ['list-1'] }),
-      );
-    });
-
     // A check-in learns its store only when it is sent, so the order is read
     // off the variables that leave, never those it began with.
     const sendOrdered = (cache: ReturnType<typeof makeCache>) => {
@@ -869,28 +848,15 @@ describe('createQueueLink', () => {
       });
     });
 
-    // The replay may run after the unit has left the cache, so the symbol its
-    // reference restates is read now, while the row keeps the unit cached.
-    it('records the cached values the replay reads when it queues', done => {
+    // The replay may run after the reference data has renamed or retired the
+    // unit, so the symbol its reference restates is read now.
+    it('records the unit symbols the replay reads when it queues', done => {
       mockedGetState.mockReturnValue({
         isOnline: false,
         user: { id: 'user-1' },
       });
+      seedDevice(theReference({ units: [{ id: 'unit-1', symbol: 'tbsp' }] }));
       const cache = makeCache();
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Unit', id: 'unit-1' }),
-        fragment: gql`
-          fragment QueuedUnit on Unit {
-            id
-            symbol
-          }
-        `,
-        data: asAbbreviation({
-          __typename: 'Unit',
-          id: 'unit-1',
-          symbol: 'tbsp',
-        }),
-      });
       const operation = makeOperation({
         query: UpdateShoppingListItemDocument,
         operationName: operationNameOf(UpdateShoppingListItemDocument),
@@ -1014,7 +980,7 @@ describe('createQueueLink', () => {
       });
     });
 
-    it('rejects a non-allowlisted mutation with a network-shaped error instead of ghost-queueing it', done => {
+    it('refuses a write that needs the server, and asks the probe to check now', done => {
       mockedGetState.mockReturnValue({
         isOnline: false,
         user: { id: 'user-1' },
@@ -1041,6 +1007,7 @@ describe('createQueueLink', () => {
           expect((err as Error).message).toContain('CreateRecipeReview');
           expect(forward).not.toHaveBeenCalled();
           expect(queueStore.addMutation).not.toHaveBeenCalled();
+          expect(apiReachabilityBreaker.checkNow).toHaveBeenCalledTimes(1);
           done();
         },
       });
@@ -1107,7 +1074,7 @@ describe('createQueueLink', () => {
       });
     });
 
-    it('does NOT queue a non-localFirst mutation — it fires (and may fail) as before', done => {
+    it('refuses a write that needs the server, without sending it, while the API is down on working Wi-Fi', done => {
       mockedGetState.mockReturnValue({
         isOnline: true,
         apiReachable: false,
@@ -1122,9 +1089,11 @@ describe('createQueueLink', () => {
       const forward = makeForward();
 
       link.request(operation, forward).subscribe({
-        complete() {
-          expect(forward).toHaveBeenCalledTimes(1);
+        error(err) {
+          expect(err).toBeInstanceOf(OfflineRejectedError);
+          expect(forward).not.toHaveBeenCalled();
           expect(queueStore.addMutation).not.toHaveBeenCalled();
+          expect(apiReachabilityBreaker.checkNow).toHaveBeenCalledTimes(1);
           done();
         },
       });
@@ -1161,19 +1130,35 @@ describe('createQueueLink', () => {
   });
 
   describe('never-queue operations', () => {
-    const neverQueueDocuments = [
-      RefreshTokenDocument,
-      LoginDocument,
-      RegisterDocument,
-      VerifyEmailDocument,
-    ];
+    it('forwards a token refresh even when offline', done => {
+      mockedGetState.mockReturnValue({
+        isOnline: false,
+        user: { id: 'user-1' },
+      });
+      const opName = operationNameOf(RefreshTokenDocument);
+      const operation = makeOperation({
+        query: RefreshTokenDocument,
+        operationName: opName,
+      });
+      const forward = makeForward({ [opName.toLowerCase()]: { ok: true } });
 
-    neverQueueDocuments.forEach(document => {
+      link.request(operation, forward).subscribe({
+        complete() {
+          expect(forward).toHaveBeenCalledTimes(1);
+          expect(queueStore.addMutation).not.toHaveBeenCalled();
+          done();
+        },
+      });
+    });
+
+    [LoginDocument, RegisterDocument, VerifyEmailDocument].forEach(document => {
       const opName = operationNameOf(document);
-      it(`forwards ${opName} even when offline`, done => {
+
+      it(`forwards ${opName} online, never queuing it`, done => {
         mockedGetState.mockReturnValue({
-          isOnline: false,
-          user: { id: 'user-1' },
+          isOnline: true,
+          apiReachable: true,
+          user: null,
         });
         const operation = makeOperation({
           query: document,
@@ -1181,11 +1166,28 @@ describe('createQueueLink', () => {
         });
         const forward = makeForward({ [opName.toLowerCase()]: { ok: true } });
 
-        const observable = link.request(operation, forward);
-        observable.subscribe({
+        link.request(operation, forward).subscribe({
           complete() {
             expect(forward).toHaveBeenCalledTimes(1);
             expect(queueStore.addMutation).not.toHaveBeenCalled();
+            done();
+          },
+        });
+      });
+
+      it(`refuses ${opName} offline as needing the server for identity`, done => {
+        mockedGetState.mockReturnValue({ isOnline: false, user: null });
+        const operation = makeOperation({
+          query: document,
+          operationName: opName,
+        });
+        const forward = makeForward();
+
+        link.request(operation, forward).subscribe({
+          error(err) {
+            expect(err).toBeInstanceOf(OfflineRejectedError);
+            expect(err).toHaveProperty('needs', 'identity');
+            expect(forward).not.toHaveBeenCalled();
             done();
           },
         });

@@ -33,7 +33,7 @@ export function socketCloseOf(
  * JSON after a go.apollo.dev URL; a development build carries the text.
  */
 const STORE_RESET_TEXT = 'Store reset while query was in flight';
-const STORE_RESET_CODE = 92;
+const STORE_RESET_CODE = 96;
 const APOLLO_ERROR_URL = 'https://go.apollo.dev/c/err#';
 
 export function isStoreResetCancellation(error: unknown): boolean {

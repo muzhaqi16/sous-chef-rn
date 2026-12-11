@@ -3,16 +3,22 @@ import { render, screen } from '@testing-library/react-native';
 import { formatCurrency } from '#utils/formatters/number';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import type { ListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
+import type { Money } from '#domain/money';
 import { CostSummary } from '../CostSummary';
 
 type Props = ComponentProps<typeof CostSummary>;
 
 const usd = (amount: number) => formatCurrency(amount, 'USD', undefined);
 
+/** An amount in `currencyCode`, US dollars unless said. */
+const money = (amount: number, currencyCode = 'USD'): Money => ({
+  amount,
+  currencyCode,
+});
+
 /** A cost to go of `amount` over `lines` unbought lines, `priced` of them priced. */
 const toGo = (amount: number, priced = 1, lines = 1): ListCostToGo => ({
-  amount,
-  currency: 'USD',
+  total: money(amount),
   pricedLines: priced,
   lines,
 });
@@ -20,7 +26,6 @@ const toGo = (amount: number, priced = 1, lines = 1): ListCostToGo => ({
 const renderSummary = (overrides: Partial<Props> = {}) =>
   render(
     <CostSummary
-      currency="USD"
       budgetAmount={null}
       totalCost={null}
       costToGo={toGo(42)}
@@ -45,19 +50,37 @@ describe('CostSummary', () => {
   });
 
   it('says what is left of the budget after spending and the cost to go', () => {
-    renderSummary({ budgetAmount: 125, totalCost: 18, costToGo: toGo(42) });
+    renderSummary({
+      budgetAmount: money(125),
+      totalCost: money(18),
+      costToGo: toGo(42),
+    });
 
     expect(remaining()).toBe(`${usd(65)} left of ${usd(125)}`);
   });
 
+  it('leaves an amount in another currency out of what is left', () => {
+    renderSummary({
+      budgetAmount: money(125),
+      totalCost: money(18, 'EUR'),
+      costToGo: toGo(42),
+    });
+
+    expect(remaining()).toBe(`${usd(83)} left of ${usd(125)}`);
+  });
+
   it('says by how much the list is over budget', () => {
-    renderSummary({ budgetAmount: 50, totalCost: 18, costToGo: toGo(42) });
+    renderSummary({
+      budgetAmount: money(50),
+      totalCost: money(18),
+      costToGo: toGo(42),
+    });
 
     expect(remaining()).toBe(`${usd(10)} over budget`);
   });
 
   it('shows the cost to go and the spend with no budget, and offers to set one', () => {
-    renderSummary({ budgetAmount: null, totalCost: 18 });
+    renderSummary({ budgetAmount: null, totalCost: money(18) });
 
     expect(screen.getByTestId(shoppingListTestIDs.costToGo)).toBeTruthy();
     expect(screen.getByText(usd(18))).toBeTruthy();
@@ -79,8 +102,8 @@ describe('CostSummary', () => {
 
   it('says the list has no prices yet, never a cost of zero', () => {
     renderSummary({
-      budgetAmount: 60,
-      costToGo: { amount: null, currency: 'USD', pricedLines: 0, lines: 5 },
+      budgetAmount: money(60),
+      costToGo: { total: null, pricedLines: 0, lines: 5 },
     });
 
     expect(screen.getByText('No prices yet')).toBeTruthy();
@@ -92,15 +115,15 @@ describe('CostSummary', () => {
 
   it('says nothing is left to buy once every line is bought', () => {
     renderSummary({
-      totalCost: 30,
-      costToGo: { amount: null, currency: 'USD', pricedLines: 0, lines: 0 },
+      totalCost: money(30),
+      costToGo: { total: null, pricedLines: 0, lines: 0 },
     });
 
     expect(screen.getByText('Nothing left to buy')).toBeTruthy();
   });
 
   it('shows no cost to go until the list is read', () => {
-    renderSummary({ costToGo: null, totalCost: 18 });
+    renderSummary({ costToGo: null, totalCost: money(18) });
 
     expect(screen.queryByTestId(shoppingListTestIDs.costToGo)).toBeNull();
     expect(screen.getByText(usd(18))).toBeTruthy();

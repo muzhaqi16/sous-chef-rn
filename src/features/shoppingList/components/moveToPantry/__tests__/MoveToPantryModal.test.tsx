@@ -1,23 +1,24 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { ViewProps } from 'react-native';
-import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
-import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
-  renderWithApollo,
-  seedCache,
-  type MockFor,
-  type QueryDataFor,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+} from '#/test-utils/builders/shoppingList';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  MoveToPantryModal_ShoppingListItemFragmentDoc,
-  MoveToPantryPurchaseInfoDocument,
-} from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
+import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { UnitType } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { useStore } from '#store';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
   const RN = require('react-native');
@@ -85,107 +86,6 @@ jest.mock('#components/molecules/FractionInput', () => {
   };
 });
 
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    // Reproduces the real field's order — the symbol first, then the id, and a
-    // keystroke drops a previous pick. The required-unit rule reports on the
-    // TEXT while reading the id, so only both writes together exercise it.
-    // A field with a `testID` prefixes its controls with it.
-    UnitAutocompleteField: ({
-      value,
-      onChangeText,
-      onUnitSelected,
-      error,
-      testID,
-    }: {
-      value?: string;
-      onChangeText: (text: string) => void;
-      onUnitSelected?: (
-        unitId: string | null,
-        name?: string,
-        type?: string,
-      ) => void;
-      error?: string;
-      testID?: string;
-    }) => {
-      const prefix = testID ? `${testID}-` : '';
-      return R.createElement(
-        RN.View,
-        { testID: `${prefix}unit-autocomplete` },
-        // Typing, as the real field does it: the text, then the pick dropped.
-        R.createElement(RN.TextInput, {
-          testID: `${prefix}unit-input`,
-          value,
-          onChangeText: (text: string) => {
-            onChangeText(text);
-            onUnitSelected?.(null);
-          },
-        }),
-        R.createElement(
-          RN.Pressable,
-          {
-            testID: `${prefix}pick-unit`,
-            onPress: () => {
-              onChangeText('kg');
-              onUnitSelected?.('unit-kg');
-            },
-          },
-          R.createElement(RN.Text, null, 'Pick kg'),
-        ),
-        R.createElement(
-          RN.Pressable,
-          {
-            testID: `${prefix}pick-gal`,
-            onPress: () => {
-              onChangeText('gal');
-              onUnitSelected?.('u1', 'gallon', 'VOLUME');
-            },
-          },
-          R.createElement(RN.Text, null, 'Pick gal'),
-        ),
-        R.createElement(
-          RN.Pressable,
-          {
-            testID: `${prefix}pick-can`,
-            onPress: () => {
-              onChangeText('can');
-              onUnitSelected?.('unit-can', 'can', 'COUNT');
-            },
-          },
-          R.createElement(RN.Text, null, 'Pick can'),
-        ),
-        R.createElement(
-          RN.Pressable,
-          {
-            testID: `${prefix}pick-box`,
-            onPress: () => {
-              onChangeText('box');
-              onUnitSelected?.('unit-box', 'box', 'COUNT');
-            },
-          },
-          R.createElement(RN.Text, null, 'Pick box'),
-        ),
-        R.createElement(
-          RN.Pressable,
-          {
-            testID: `${prefix}clear-unit`,
-            onPress: () => {
-              onChangeText('');
-              onUnitSelected?.(null);
-            },
-          },
-          R.createElement(RN.Text, null, 'Clear'),
-        ),
-        error
-          ? R.createElement(RN.Text, { testID: `${prefix}unit-error` }, error)
-          : null,
-      );
-    },
-  };
-});
-
 jest.mock('#components/atoms/FormInput', () => {
   const RN = require('react-native');
   const R = require('react');
@@ -222,38 +122,59 @@ jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));
 
-const ITEM_ID = 'sli-1';
+const LINE_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
 
-function makeCache(overrides: Record<string, unknown> = {}) {
-  return seedCache([
-    {
-      // The production selection the consumer reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: MoveToPantryModal_ShoppingListItemFragmentDoc,
-      data: {
-        __typename: 'ShoppingListItem',
-        version: 1,
-        id: ITEM_ID,
-        itemName: 'Milk',
-        quantity: 2,
-        unitName: 'gal',
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          symbol: 'gal',
-          name: 'Gallons',
-          type: UnitType.Volume,
-        }),
-        ...overrides,
-      },
-    },
-  ]);
-}
+/** The units the device holds, which the server finds by the start of their name or symbol. */
+const UNITS = [
+  { id: 'unit-kg', name: 'kilogram', symbol: 'kg', type: UnitType.Weight },
+  { id: 'unit-gal', name: 'gallon', symbol: 'gal', type: UnitType.Volume },
+  { id: 'unit-can', name: 'can', symbol: 'can', type: UnitType.Count },
+  { id: 'unit-box', name: 'box', symbol: 'box', type: UnitType.Count },
+].map(unit => ({
+  ...unit,
+  localizedSymbolForms: { one: unit.symbol, other: unit.symbol },
+  localizedNameForms: { one: unit.name, other: `${unit.name}s` },
+}));
+
+type Picked = 'kg' | 'gal' | 'can' | 'box';
+
+/** The row a unit shows as in a field's list. */
+const ROW_OF: Record<Picked, string> = {
+  kg: 'kilogram',
+  gal: 'gallon',
+  can: 'can',
+  box: 'box',
+};
+
+/** A server that finds the units, and holds no common units to preload. */
+const findingUnits = () =>
+  new EdgeServer().answersFrom(SearchUnitsDocument, variables => {
+    const query: unknown = variables.query;
+    return {
+      searchUnits: UNITS.filter(
+        unit =>
+          typeof query === 'string' &&
+          (unit.name.startsWith(query) || unit.symbol.startsWith(query)),
+      ).map(({ id }) => ({ id })),
+    };
+  });
+
+/** Milk, 2 gal, to buy: the line the sheet moves, unless a case says. */
+const milk = (line: Partial<ShoppingListLineSeed> = {}) =>
+  aListLine({
+    id: LINE_ID,
+    name: 'Milk',
+    quantity: 2,
+    unit: 'gal',
+    unitType: UnitType.Volume,
+    version: 1,
+    ...line,
+  });
 
 const defaultProps = {
   visible: true,
-  shoppingListItemId: ITEM_ID,
+  shoppingListItemId: LINE_ID,
   pantries: [
     { id: 'p1', name: 'Kitchen Pantry', isDefault: true },
     { id: 'p2', name: 'Garage', isDefault: false },
@@ -263,12 +184,17 @@ const defaultProps = {
   onConfirm: jest.fn().mockResolvedValue(true),
 };
 
+/** The sheet open on `line`, on a device holding it on list-1. */
 const renderSheet = (
   props: Partial<React.ComponentProps<typeof MoveToPantryModal>> = {},
-  line: Record<string, unknown> = {},
+  line: ShoppingListLineSeed = milk(),
 ) =>
-  renderWithApollo(<MoveToPantryModal {...defaultProps} {...props} />, {
-    cache: makeCache(line),
+  renderOnDevice(<MoveToPantryModal {...defaultProps} {...props} />, {
+    seed: [
+      aShoppingList({ id: 'list-1', lines: [line] }),
+      theReference({ units: UNITS }),
+    ],
+    link: findingUnits().link,
   });
 
 const confirm = () =>
@@ -281,29 +207,31 @@ const totalPaid = () =>
   screen.getByTestId('move-to-pantry-field-Total paid').props.value;
 const packageSize = () =>
   screen.getByTestId('move-to-pantry-field-Each holds').props.value;
+const lineUnitField = () =>
+  screen.getByPlaceholderText(t('moveToPantry.unitPlaceholder'));
 
-/** Types one package's size, then picks its unit (`kg`, `box`) or types one. */
-function typeSize(
-  size: string,
-  unit?: 'kg' | 'box' | 'can' | { typed: string },
+/** Types `unit` into a unit field and picks it from what the server finds. */
+async function pickUnit(
+  field: ReturnType<typeof screen.getByTestId>,
+  unit: Picked,
 ) {
+  fireEvent.changeText(field, unit);
+  await drainTimers();
+  fireEvent.press(screen.getByText(ROW_OF[unit]));
+}
+
+/** Types one package's size, then picks its unit or types one. */
+async function typeSize(size: string, unit?: Picked | { typed: string }) {
   fireEvent.changeText(
     screen.getByTestId('move-to-pantry-field-Each holds'),
     size,
   );
   if (unit === undefined) return;
   if (typeof unit === 'object') {
-    fireEvent.changeText(
-      screen.getByTestId(`${SIZE_UNIT}-unit-input`),
-      unit.typed,
-    );
+    fireEvent.changeText(screen.getByTestId(SIZE_UNIT), unit.typed);
     return;
   }
-  fireEvent.press(
-    screen.getByTestId(
-      `${SIZE_UNIT}-${unit === 'kg' ? 'pick-unit' : `pick-${unit}`}`,
-    ),
-  );
+  await pickUnit(screen.getByTestId(SIZE_UNIT), unit);
 }
 
 beforeEach(() => {
@@ -320,9 +248,6 @@ describe('MoveToPantryModal', () => {
   });
 
   describe('a confirm the schema refuses', () => {
-    // `reportValidationErrors` only writes to the log, and none of the three
-    // fixable fields rendered `fieldState.error` — so a refused confirm was a
-    // button that did nothing, with nothing on screen saying which field.
     it('names the field on the field rather than doing nothing', async () => {
       // Opened with no pantry picked, a bare confirm is refused on a field the
       // user can fix.
@@ -342,11 +267,11 @@ describe('MoveToPantryModal', () => {
     // leaves nothing to re-run it.
     renderSheet();
 
-    fireEvent.press(screen.getByTestId('pick-unit'));
-    fireEvent.press(screen.getByTestId('clear-unit'));
+    await pickUnit(lineUnitField(), 'kg');
+    fireEvent.changeText(lineUnitField(), '');
 
     await drainTimers();
-    expect(screen.getByTestId('unit-error')).toBeTruthy();
+    expect(screen.getByText(t('moveToPantry.selectUnitError'))).toBeTruthy();
   });
 
   it.each([
@@ -375,129 +300,114 @@ describe('MoveToPantryModal', () => {
   });
 
   it('uses unitName when unit.symbol is missing', () => {
-    renderSheet({}, { unit: null, unitName: 'gallons' });
-    expect(screen.getByText(/Shopping list quantity/)).toBeTruthy();
+    renderSheet({}, milk({ unit: undefined, unitName: 'gallons' }));
+    expect(screen.getByText(/Shopping list quantity: 2 gallons/)).toBeTruthy();
   });
 
   it('shows quantity as 1 when no quantity is set', () => {
-    renderSheet({}, { quantity: null });
+    renderSheet({}, milk({ quantity: null }));
     expect(screen.getByText(/Shopping list quantity: 1/)).toBeTruthy();
   });
 
   describe('seeding from the recorded purchase', () => {
-    interface Purchase {
-      quantity?: number | null;
-      price?: number | null;
-      /** The unit the purchase was recorded in. */
-      unit?: { symbol: string; type: UnitType };
-    }
+    const LB = { symbol: 'lb', type: UnitType.Weight };
 
-    // A line requested as 2 but BOUGHT as 5 for $2.95 the whole lot. Complete,
-    // because a warm cache writes it as is.
-    const purchaseData = ({
-      quantity: purchasedQuantity = 5,
-      price: purchasedPrice = 0.59,
-      unit = { symbol: 'lb', type: UnitType.Weight },
-    }: Purchase): QueryDataFor<typeof MoveToPantryPurchaseInfoDocument> => ({
-      __typename: 'Query',
+    /** The unit a purchase was recorded in, which only the server holds. */
+    const purchaseOf = (unit: { symbol: string; type: UnitType }) => ({
       shoppingListItem: {
-        __typename: 'ShoppingListItem',
+        id: LINE_ID,
         version: 1,
-        id: ITEM_ID,
         purchasesConnection: {
-          __typename: 'PurchaseConnection',
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
+          pageInfo: { hasNextPage: false, endCursor: null },
           edges: [
             {
-              __typename: 'PurchaseEdge',
               node: {
-                __typename: 'Purchase',
-                version: 1,
                 id: 'pu1',
+                version: 1,
                 unitSymbol: unit.symbol,
-                unit: { __typename: 'Unit', id: 'u-purchase', type: unit.type },
+                unit: { id: 'u-purchase', type: unit.type },
               },
             },
           ],
-        },
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity,
-          purchasedPrice,
-          purchaseDate: '2026-08-30T00:00:00Z',
-          purchasedBy: null,
         },
       },
     });
 
     const NEEDS_COUNT =
       'A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g.';
-    const JAR_LINE = {
-      unitName: 'jar',
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'u-jar',
-        symbol: 'jar',
-        name: 'Jars',
-        type: UnitType.Count,
-      }),
-    };
-    const NO_UNIT_LINE = { unit: null, unitName: null };
+    const JAR_LINE = { unit: 'jar', unitType: UnitType.Count, unitName: 'jar' };
+    const NO_UNIT_LINE = { unit: undefined };
 
-    interface OpenWithPurchase extends Purchase {
+    interface OpenWithPurchase {
       /** Overrides on the line being moved. */
-      line?: Record<string, unknown>;
-      /** The purchase is already cached when the sheet opens. */
+      line?: Partial<ShoppingListLineSeed>;
+      /** How many were bought; none recorded when null. */
+      quantity?: number | null;
+      /** The price of one; none recorded when null. */
+      price?: number | null;
+      /** The unit the purchase was recorded in. */
+      unit?: { symbol: string; type: UnitType };
+      /** The purchase is already read when the sheet opens. */
       warm?: boolean;
       onConfirm?: jest.Mock;
       onClose?: jest.Mock;
-      /** What the seeded sheet's header reads; awaited before returning. */
+      /** What the sheet's header reads once it is seeded. */
       header?: string;
       askPrice?: boolean;
+      /** The units the device holds. */
+      held?: { id: string; name: string; symbol: string; type: UnitType }[];
     }
 
-    // Mounted closed, then opened: the seed runs on the closed -> open
-    // transition, which is the lifecycle the sheet actually sees.
+    // A line requested as 2 but BOUGHT as 5 for $0.59 each. Mounted closed,
+    // then opened: the seed runs on the closed -> open transition, which is
+    // the lifecycle the sheet actually sees. Warm is an opening after one that
+    // read the purchase.
     async function openWithPurchase({
       line,
+      quantity: bought = 5,
+      price = 0.59,
+      unit = LB,
       warm = false,
       onConfirm = jest.fn().mockResolvedValue(true),
       onClose = jest.fn(),
       header = 'Purchased: 5 gal',
       askPrice,
-      ...purchase
+      held = [],
     }: OpenWithPurchase = {}) {
-      const cache = makeCache(line);
-      const variables = { id: ITEM_ID };
-      if (warm) {
-        seedQuery(cache, {
-          query: MoveToPantryPurchaseInfoDocument,
-          variables,
-          data: purchaseData(purchase),
-        });
-      }
-      const mock: MockFor<typeof MoveToPantryPurchaseInfoDocument> = {
-        request: { query: MoveToPantryPurchaseInfoDocument, variables },
-        result: { data: purchaseData(purchase) },
-      };
       const props = { ...defaultProps, onConfirm, onClose, askPrice };
-      const { rerender } = renderWithApollo(
+      const purchased = milk({
+        ...line,
+        purchase: {
+          ...(bought !== null && { quantity: bought }),
+          ...(price !== null && {
+            price: { amount: price, currencyCode: 'USD' },
+          }),
+        },
+      });
+      const view = renderOnDevice(
         <MoveToPantryModal {...props} visible={false} />,
-        { cache, operationMocks: [mock] },
+        {
+          seed: [
+            aShoppingList({ id: 'list-1', lines: [purchased] }),
+            theReference({ units: [...UNITS, ...held] }),
+          ],
+          link: findingUnits().answers(
+            MoveToPantryPurchaseInfoDocument,
+            purchaseOf(unit),
+          ).link,
+        },
       );
-      rerender(<MoveToPantryModal {...props} />);
-      await drainTimers();
-      expect(screen.getByText(header)).toBeTruthy();
       const reopen = () => {
-        rerender(<MoveToPantryModal {...props} visible={false} />);
-        rerender(<MoveToPantryModal {...props} />);
+        view.rerender(<MoveToPantryModal {...props} visible={false} />);
+        view.rerender(<MoveToPantryModal {...props} />);
       };
+      view.rerender(<MoveToPantryModal {...props} />);
+      await drainTimers();
+      if (warm) {
+        reopen();
+        await drainTimers();
+      }
+      expect(screen.getByText(header)).toBeTruthy();
       return { onConfirm, onClose, reopen };
     }
 
@@ -505,16 +415,7 @@ describe('MoveToPantryModal', () => {
     // sizes them from the item's own 250 mL record, so 1500 mL lands.
     it('IN-02: moves six cans bought as six cans, with nothing typed', async () => {
       const { onConfirm } = await openWithPurchase({
-        line: {
-          unitName: 'can',
-          unit: asAbbreviation({
-            __typename: 'Unit',
-            id: 'unit-can',
-            symbol: 'can',
-            name: 'Cans',
-            type: UnitType.Count,
-          }),
-        },
+        line: { unit: 'can', unitType: UnitType.Count, unitName: 'can' },
         quantity: 6,
         price: 0.5,
         unit: { symbol: 'can', type: UnitType.Count },
@@ -567,7 +468,9 @@ describe('MoveToPantryModal', () => {
       await drainTimers();
       expect(onConfirm).toHaveBeenCalled();
       const sent = onConfirm.mock.calls[0][0];
-      expect(sent.amount).toEqual({ measured: { quantity: 5, unitId: 'u1' } });
+      expect(sent.amount).toEqual({
+        measured: { quantity: 5, unitId: 'unit-gal' },
+      });
       // The total as shown; the server derives the unit price, never the client.
       expect(sent.totalCost).toBeCloseTo(2.95, 10);
       expect(sent).not.toHaveProperty('actualPrice');
@@ -642,7 +545,7 @@ describe('MoveToPantryModal', () => {
       await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: { measured: { quantity: 3, unitId: 'u1' } },
+          amount: { measured: { quantity: 3, unitId: 'unit-gal' } },
           totalCost: 1.77,
         }),
       );
@@ -676,7 +579,7 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 5 jar',
       });
 
-      typeSize('22', 'kg');
+      await typeSize('22', 'kg');
       confirm();
 
       await drainTimers();
@@ -686,7 +589,7 @@ describe('MoveToPantryModal', () => {
             packages: {
               count: 5,
               size: { netWeight: 22, netWeightUnitId: 'unit-kg' },
-              unitId: 'u-jar',
+              unitId: 'unit-jar',
             },
           },
         }),
@@ -699,13 +602,13 @@ describe('MoveToPantryModal', () => {
         header: 'Purchased: 5 jar',
       });
 
-      typeSize('10', 'can');
+      await typeSize('10', 'can');
       confirm();
 
       await drainTimers();
       expect(onConfirm).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: { packages: { count: 5, unitId: 'u-jar' } },
+          amount: { packages: { count: 5, unitId: 'unit-jar' } },
           measurementProfile: {
             portionUnitId: 'unit-can',
             portionsPerTrackingUnit: 10,
@@ -719,7 +622,7 @@ describe('MoveToPantryModal', () => {
     it('refuses a package size beside an amount, on the size', async () => {
       const { onConfirm } = await openWithPurchase();
 
-      typeSize('22', 'kg');
+      await typeSize('22', 'kg');
       confirm();
 
       await drainTimers();
@@ -732,7 +635,7 @@ describe('MoveToPantryModal', () => {
     it('reads an amount with a count of packages in its size as that many packages of it', async () => {
       const { onConfirm } = await openWithPurchase();
 
-      typeSize('1', 'box');
+      await typeSize('1', 'box');
       confirm();
 
       await drainTimers();
@@ -741,7 +644,7 @@ describe('MoveToPantryModal', () => {
           amount: {
             packages: {
               count: 1,
-              size: { netWeight: 5, netWeightUnitId: 'u1' },
+              size: { netWeight: 5, netWeightUnitId: 'unit-gal' },
               unitId: 'unit-box',
             },
           },
@@ -752,7 +655,7 @@ describe('MoveToPantryModal', () => {
 
     it('opens again with no package size from the last time', async () => {
       const { reopen } = await openWithPurchase();
-      typeSize('1');
+      await typeSize('1');
 
       reopen();
 
@@ -761,28 +664,22 @@ describe('MoveToPantryModal', () => {
     });
 
     describe('with the units the device holds', () => {
-      beforeEach(() => {
-        useStore.setState({
-          cachedUnits: [
-            {
-              id: 'unit-carton',
-              name: 'carton',
-              symbol: 'carton',
-              type: UnitType.Count,
-            },
-          ],
-        });
-      });
+      const CARTON = {
+        id: 'unit-carton',
+        name: 'carton',
+        symbol: 'carton',
+        type: UnitType.Count,
+      };
       afterEach(() => {
-        useStore.setState({ cachedUnits: [], isOnline: true });
+        useStore.setState({ isOnline: true });
       });
 
       // The shopper types the container rather than picking it, one letter
       // wrong: "1 cartoon" beside the 5 gal bought.
       it('reads a unit typed and not picked as the unit it names', async () => {
-        const { onConfirm } = await openWithPurchase();
+        const { onConfirm } = await openWithPurchase({ held: [CARTON] });
 
-        typeSize('1', { typed: 'cartoon' });
+        await typeSize('1', { typed: 'cartoon' });
         // Named as it is typed: nothing says it is unknown.
         expect(screen.queryByText(/isn't a unit we know/)).toBeNull();
         confirm();
@@ -793,23 +690,21 @@ describe('MoveToPantryModal', () => {
             amount: {
               packages: {
                 count: 1,
-                size: { netWeight: 5, netWeightUnitId: 'u1' },
+                size: { netWeight: 5, netWeightUnitId: 'unit-gal' },
                 unitId: 'unit-carton',
               },
             },
             totalCost: 2.95,
           }),
         );
-        expect(screen.getByTestId(`${SIZE_UNIT}-unit-input`).props.value).toBe(
-          'carton',
-        );
+        expect(screen.getByTestId(SIZE_UNIT).props.value).toBe('carton');
       });
 
       it('says a typed unit nobody can name is not one it knows', async () => {
         useStore.setState({ isOnline: false });
-        const { onConfirm } = await openWithPurchase();
+        const { onConfirm } = await openWithPurchase({ held: [CARTON] });
 
-        typeSize('1', { typed: 'flagon' });
+        await typeSize('1', { typed: 'flagon' });
         confirm();
 
         await drainTimers();
@@ -829,16 +724,16 @@ describe('MoveToPantryModal', () => {
 
       typeQuantity('1');
       expect(totalPaid()).toBe('0.59');
-      fireEvent.press(screen.getByTestId('pick-box'));
+      await pickUnit(lineUnitField(), 'box');
       expect(totalPaid()).toBe('2.95');
       // Back in the unit it was paid in, the price follows the quantity again.
-      fireEvent.press(screen.getByTestId('pick-gal'));
+      await pickUnit(lineUnitField(), 'gal');
       typeQuantity('2');
       expect(totalPaid()).toBe('1.18');
-      fireEvent.press(screen.getByTestId('pick-box'));
+      await pickUnit(lineUnitField(), 'box');
       expect(totalPaid()).toBe('2.95');
 
-      typeSize('5', 'kg');
+      await typeSize('5', 'kg');
       confirm();
 
       await drainTimers();
@@ -859,7 +754,7 @@ describe('MoveToPantryModal', () => {
     it('still refuses a part of a package in the size', async () => {
       const { onConfirm } = await openWithPurchase();
 
-      typeSize('1.5', 'box');
+      await typeSize('1.5', 'box');
       confirm();
 
       await drainTimers();
@@ -873,7 +768,7 @@ describe('MoveToPantryModal', () => {
       await openWithPurchase({ line: JAR_LINE, header: 'Purchased: 5 jar' });
 
       typeQuantity('2.5');
-      typeSize('22', 'kg');
+      await typeSize('22', 'kg');
       confirm();
       await drainTimers();
       expect(screen.getByText(NEEDS_COUNT)).toBeTruthy();
@@ -890,7 +785,7 @@ describe('MoveToPantryModal', () => {
         line: JAR_LINE,
         header: 'Purchased: 5 jar',
       });
-      typeSize('22', 'kg');
+      await typeSize('22', 'kg');
 
       typeQuantity('2.5');
       await drainTimers();
@@ -900,8 +795,8 @@ describe('MoveToPantryModal', () => {
     });
 
     // A line with no unit of its own counts in the purchase's, so the
-    // purchase's kind decides whether a size can go with it — on a cold cache
-    // (seeded a beat after opening) and a warm one (seeded on open) alike.
+    // purchase's kind decides whether a size can go with it, on its first
+    // read and on one already made alike.
     it.each(['cold', 'warm'])(
       'takes a size beside a count the purchase was recorded in (%s cache)',
       async warmth => {
@@ -912,7 +807,7 @@ describe('MoveToPantryModal', () => {
           header: 'Purchased: 5 jar',
         });
 
-        typeSize('22', 'kg');
+        await typeSize('22', 'kg');
         confirm();
 
         await drainTimers();
@@ -934,21 +829,17 @@ describe('MoveToPantryModal', () => {
     it('asks for the unit of a size given without one', async () => {
       const { onConfirm } = await openWithPurchase();
 
-      typeSize('22');
+      await typeSize('22');
       confirm();
 
       await drainTimers();
-      expect(screen.getByTestId(`${SIZE_UNIT}-unit-error`)).toBeTruthy();
+      expect(screen.getByText(t('errors.field.netWeight'))).toBeTruthy();
       expect(onConfirm).not.toHaveBeenCalled();
     });
 
     it('takes the unit from the purchase when the line carries none', async () => {
-      // `purchaseInfo` has the amounts but no unit, and a line's own unit is
-      // nullable — `Purchase.unit` is not. The header names the unit the
-      // fields resolved to. It read "Purchased: 5 " — the line's absent unit,
-      // with nothing after the number — while submitting the purchase's, so
-      // the label and the payload disagreed for exactly the case this
-      // fallback exists to serve.
+      // A line's own unit is nullable and `Purchase.unit` is not, so the
+      // header names the unit the fields resolved to, the one the move sends.
       const { onConfirm } = await openWithPurchase({
         line: NO_UNIT_LINE,
         header: 'Purchased: 5 lb',
@@ -964,12 +855,9 @@ describe('MoveToPantryModal', () => {
     });
 
     it("keeps the line's own unit when a purchase names a different one", async () => {
-      // Warm cache — the normal path after Mark Purchased: the reset block and
-      // the seed block run in the SAME render pass. `unitId` still holds its
-      // pre-update value throughout, so the seed block read `null`, concluded
-      // the line had no unit, and queued the purchase's AFTER the reset's —
-      // moving the item in the purchase's unit instead of the one the line
-      // and the header both show.
+      // Warm: the normal path after Mark Purchased, where the reset and the
+      // seed run in the same render pass and the purchase's unit must not
+      // win over the one the line and the header show.
       const { onConfirm } = await openWithPurchase({ warm: true });
 
       confirm();
@@ -977,7 +865,9 @@ describe('MoveToPantryModal', () => {
       expect(onConfirm).toHaveBeenCalled();
 
       // The line's unit, not `u-purchase`.
-      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe('u1');
+      expect(onConfirm.mock.calls[0][0].amount.measured.unitId).toBe(
+        'unit-gal',
+      );
     });
 
     it('falls back to the requested quantity when nothing was recorded', async () => {
@@ -993,11 +883,11 @@ describe('MoveToPantryModal', () => {
   });
 
   it('resets form when modal opens with new item', () => {
-    const { rerender } = renderSheet({
+    const view = renderSheet({
       visible: false,
       shoppingListItemId: null,
     });
-    rerender(<MoveToPantryModal {...defaultProps} />);
+    view.rerender(<MoveToPantryModal {...defaultProps} />);
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 

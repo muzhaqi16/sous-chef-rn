@@ -7,7 +7,6 @@ import { ErrorState } from '#components/molecules/ErrorState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useResolveShareLink } from '#features/home/screens/useResolveShareLink';
-import { ShareLinkTargetType } from '#graphql/generated/schemaTypes';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { SubScreen } from '#components/templates/SubScreen';
 
@@ -40,10 +39,10 @@ export const JoinByLinkScreen: React.FC<
     // `replace` (not navigate): this screen is a transparent resolver and must
     // not linger in the back stack once it routes to the per-type join screen.
     switch (result.targetType) {
-      case ShareLinkTargetType.HomeJoin:
+      case 'HOME_JOIN':
         replaceWithJoinHomeByCode(code);
         break;
-      case ShareLinkTargetType.ListJoin:
+      case 'LIST_JOIN':
         replaceWithJoinByShareCode(code);
         break;
     }

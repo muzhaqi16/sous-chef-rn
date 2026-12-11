@@ -3,8 +3,7 @@ import type { DocumentNode } from 'graphql';
 import { InvariantError } from '@apollo/client/utilities/invariant';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { Telemetry } from '#services/telemetry';
-import { storeApi } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 import { logger } from '#utils/environment';
 import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 
@@ -26,7 +25,7 @@ export function useApolloErrorLogger(
         `[${operationName}] Apollo invariant — a client-side cache or link fault:`,
         reportable.message,
       );
-    } else if (!isApiUnavailable(storeApi.getState())) {
+    } else if (!isApiUnavailable()) {
       // Suppress the per-component network-error wall once the API is
       // known-unavailable — the breaker's verdict + networkStatusLink's
       // per-operation warning are the signal then.

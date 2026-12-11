@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import { StoreDepartment } from '#graphql/generated/schemaTypes';
+import { AISLES, type Aisle } from '#entities/shoppingList/domain/aisle';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import type { SelectorConfig } from '#components/organisms/AnimatedItemSelector/types';
 import type { AisleLine } from '#features/shoppingList/hooks/useMoveToAisleModal';
 
-interface Aisle {
-  id: StoreDepartment;
+interface AisleOption {
+  id: Aisle;
   name: string;
 }
 
@@ -14,7 +14,7 @@ interface AislePickerSheetProps {
   visible: boolean;
   line: AisleLine | null;
   /** A department, or null to put the line back under its item's. */
-  onMove: (department: StoreDepartment | null) => void;
+  onMove: (department: Aisle | null) => void;
   onClose: () => void;
 }
 
@@ -26,18 +26,16 @@ export const AislePickerSheet: React.FC<AislePickerSheetProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const aisles: Aisle[] = Object.values(StoreDepartment)
-    .map(id => ({
-      id,
-      name: t(`shoppingListScreens.aisles.department.${id}`),
-    }))
-    .sort((a, b) => {
-      if (a.id === StoreDepartment.Other) return 1;
-      if (b.id === StoreDepartment.Other) return -1;
-      return a.name.localeCompare(b.name);
-    });
+  const aisles: AisleOption[] = AISLES.map(id => ({
+    id,
+    name: t(`shoppingListScreens.aisles.department.${id}`),
+  })).sort((a, b) => {
+    if (a.id === 'OTHER') return 1;
+    if (b.id === 'OTHER') return -1;
+    return a.name.localeCompare(b.name);
+  });
 
-  const config: SelectorConfig<Aisle> = {
+  const config: SelectorConfig<AisleOption> = {
     title: t('shoppingListScreens.aisles.move'),
     data: aisles,
     selectedId: line?.department,

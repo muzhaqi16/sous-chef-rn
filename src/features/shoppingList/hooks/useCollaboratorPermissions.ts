@@ -3,7 +3,7 @@ import {
   UpdateCollaboratorRoleDocument,
   UpdateCollaboratorPermissionsDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import type { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
 

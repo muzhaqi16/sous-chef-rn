@@ -41,6 +41,14 @@ export async function storedReceiptPhotoConsent(): Promise<ReceiptPhotoConsent> 
 
 hydrateWhenStarted(useReceiptPhotoConsentStore);
 
+/** This user's answer as it changes; null until asked. */
+export const useReceiptPhotoConsentAnswer = () =>
+  useReceiptPhotoConsentStore(state => state.consent);
+
+/** Keeps this user's answer for later scans. */
+export const useSetReceiptPhotoConsent = () =>
+  useReceiptPhotoConsentStore(state => state.setConsent);
+
 // The next person on the phone answers for themselves.
 registerSessionScopedStore('receiptPhotoConsent', () =>
   useReceiptPhotoConsentStore.setState({ consent: null }),

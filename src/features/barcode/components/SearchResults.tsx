@@ -6,17 +6,14 @@ import { ProductResultCard } from './ProductResultCard';
 import { ActionButtons } from './ActionButtons';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAddScannedItem } from '#features/barcode/hooks/useAddScannedItem';
-import { useAppStore } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import type {
-  BarcodeSource,
-  ScanAmount,
-  ScannedItem,
-} from '#features/barcode/types';
+import type { BarcodeSource, ScanAmount } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useCachedUnits } from '#store/useAppStore';
+import { useSetPendingPantryScrollToTop } from '#store/useAppStore';
+import { useUnits } from '#entities/unit/unitData';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
@@ -108,17 +105,15 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   const [isEditingAmount, setIsEditingAmount] = useState(false);
   const [isAskingPrice, setIsAskingPrice] = useState(false);
   const [isAddingToList, setIsAddingToList] = useState(false);
-  const setPendingPantryScrollToTop = useAppStore(
-    s => s.setPendingPantryScrollToTop,
-  );
+  const setPendingPantryScrollToTop = useSetPendingPantryScrollToTop();
   const { addToPantry, addToShoppingList } = useAddScannedItem({
     pantryId,
     shoppingListId,
   });
-  const cachedUnits = useCachedUnits();
+  const units = useUnits() ?? [];
   // Live: the pantry may finish loading, or a member add one, while open.
   const held = useHeldStacks(pantryId, item.id);
-  const packageUnit = packageUnitOf(item, held.seedUnit, cachedUnits);
+  const packageUnit = packageUnitOf(item, held.seedUnit, units);
   // Read once: the form starts from it, and a send compares against it.
   const readingSystem = useReadingSystem();
   const [prefilledAmount] = useState(() =>
@@ -150,7 +145,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   const household = useProductDietaryAlerts(item.id);
   const origin = useProductOrigin(item.id, item.brandParentName);
   // Mounted per scan: a second read of the same lists asks nothing.
-  const brandLists = useBrandLists({ fetchPolicy: 'cache-first' });
+  const brandLists = useBrandLists();
   // The scanned barcode's own brand: the one a list matches on a scan.
   const scannedBrand =
     item.brandId && item.brandName
@@ -391,7 +386,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
               joinedStack
                 ? {
                     amount: formatAmountLeft(joinedStack, readingSystem),
-                    unitId: joinedStack.unit.id,
+                    unitId: joinedStack.unitId,
                   }
                 : null
             }

@@ -1,12 +1,11 @@
 /**
  * One WASTE record for a stack's expired stock: a batchless stack shows wasted
  * whole (SPOILED, `quantity` 0) until the server answers, a batched one on the
- * server's recompute. `idempotencyKey` stops a replay double-counting.
+ * server's recompute.
  */
 
 import type { DiscardExpiredInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import { convertExpiredToWasteWrite } from '#features/pantry/offline/localWrites';
@@ -35,8 +34,7 @@ export function useConvertExpiredToWaste({
     };
     const settled = await convert.send(
       {
-        today,
-        input: { pantryItemId, idempotencyKey: generateEntityId(), today },
+        input: { id: pantryItemId, today },
       },
       inputs,
     );

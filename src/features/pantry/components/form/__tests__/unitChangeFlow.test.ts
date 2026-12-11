@@ -1,23 +1,18 @@
+import type { Seen } from '#domain/seen';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import {
-  ErrorCode,
-  PantryUnitChangeMethod,
-  PantryUnitChangeResolution,
-} from '#graphql/generated/schemaTypes';
 import type {
   ChangeOutcome,
   PreviewOutcome,
+  PreviewUnit,
   UnitChangePreview,
   UnitChangeRequest,
-} from '#features/pantry/hooks/usePantryUnitChange';
+} from '#features/pantry/domain/unitChange';
 import {
   runUnitChange,
-  unitChangeMode,
   type UnitChangeDeps,
   type UnitChangeTarget,
 } from '../unitChangeFlow';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 const mockAlert = jest.mocked(alertService.alert);
 
@@ -25,13 +20,12 @@ const unit = (
   id: string,
   symbol: string,
   displayAsFraction = true,
-): UnitChangePreview['toUnit'] =>
-  asAbbreviation({
-    __typename: 'Unit',
-    id,
-    symbol,
-    displayAsFraction,
-  });
+): PreviewUnit => ({
+  id,
+  symbol,
+  displayAsFraction,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
 
 const PC = unit('u-pc', 'pc');
 const DOZ = unit('u-doz', 'doz', false);
@@ -41,15 +35,12 @@ const LB = unit('u-lb', 'lb');
 const converted = (
   over: Partial<UnitChangePreview> = {},
 ): UnitChangePreview => ({
-  __typename: 'PantryUnitChangePreview',
-  version: 3,
-  method: PantryUnitChangeMethod.Conversion,
+  method: 'CONVERSION',
   exact: true,
   quantityIgnored: false,
   fromUnit: PC,
   toUnit: DOZ,
   quantityBefore: 1,
-  heldQuantityBefore: 1,
   quantityAfter: 1 / 12,
   heldQuantityAfter: 1 / 12,
   batches: [],
@@ -70,28 +61,37 @@ const setTo = (
   over: Partial<UnitChangePreview> = {},
 ): UnitChangePreview =>
   converted({
-    method: PantryUnitChangeMethod.Recount,
+    method: 'RECOUNT',
     exact: null,
     quantityAfter: quantity,
-    heldQuantityAfter: quantity,
     ...over,
   });
 
+/** The server's refusal of `field`; an approximate route needs a resolution. */
 const refusal = (
-  code: ErrorCode,
   field: string,
+  needsResolution = false,
 ): NonNullable<UnitChangePreview['refusal']> => ({
-  __typename: 'PantryUnitChangeRefusal',
-  code,
+  code: needsResolution ? 'UNIT_CHANGE_NEEDS_RESOLUTION' : 'VALIDATION_FAILED',
   field,
+  needsResolution,
 });
 
-const ready = (p: UnitChangePreview): PreviewOutcome => ({
+/** The stack as a preview read it at `version`, which its change locks on. */
+const seenAt = (version: number): Seen => {
+  const seen = { kind: 'Seen' as const, version };
+  return seen;
+};
+
+/** Makes a change, with what the preview it was confirmed from read. */
+const change = jest.fn<Promise<ChangeOutcome>, [UnitChangeRequest, Seen]>();
+
+/** A preview the server read at `version`, the lock its change goes with. */
+const ready = (preview: UnitChangePreview, version = 3): PreviewOutcome => ({
   status: 'ready',
-  preview: p,
+  preview,
+  seen: seenAt(version),
 });
-
-type Request = Omit<UnitChangeRequest, 'pantryItemId'>;
 
 /**
  * Answers a recount preview with `set`, and each other preview with the next
@@ -102,8 +102,8 @@ function deps(
   set: PreviewOutcome = ready(setTo(1)),
 ) {
   const queue = Array.isArray(convert) ? [...convert] : [convert];
-  const preview = jest.fn((request: Request) => {
-    if (request.resolution === PantryUnitChangeResolution.Recount) {
+  const preview = jest.fn((request: UnitChangeRequest) => {
+    if (request.resolution === 'RECOUNT') {
       return Promise.resolve(set);
     }
     const next = queue.length > 1 ? queue.shift() : queue[0];
@@ -112,9 +112,7 @@ function deps(
   });
   return {
     preview,
-    change: jest
-      .fn<Promise<ChangeOutcome>, [Request & { version: number }]>()
-      .mockResolvedValue({ status: 'changed' }),
+    change,
     reportFieldError: jest.fn(),
   } satisfies UnitChangeDeps;
 }
@@ -138,52 +136,7 @@ const alertLabels = (call = 0) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-});
-
-describe('unitChangeMode', () => {
-  it('summarises an exact route and a recount', () => {
-    expect(unitChangeMode(converted())).toBe('summary');
-    expect(unitChangeMode(setTo(1))).toBe('summary');
-  });
-
-  it('offers the estimate where the route is approximate', () => {
-    expect(
-      unitChangeMode(
-        converted({
-          exact: false,
-          refusal: refusal(ErrorCode.UnitChangeNeedsResolution, 'resolution'),
-        }),
-      ),
-    ).toBe('estimate');
-  });
-
-  it('needs an amount where no route exists', () => {
-    expect(
-      unitChangeMode(
-        converted({
-          method: null,
-          refusal: refusal(ErrorCode.ValidationFailed, 'quantity'),
-        }),
-      ),
-    ).toBe('recount');
-  });
-
-  it('needs one package size when a measure becomes a count', () => {
-    expect(
-      unitChangeMode(
-        converted({
-          method: null,
-          refusal: refusal(ErrorCode.ValidationFailed, 'packageSize'),
-        }),
-      ),
-    ).toBe('packageSize');
-  });
-
-  it('refuses when the item is already held in the new unit', () => {
-    expect(unitChangeMode(converted({ conflictingPantryItemId: 'pi-2' }))).toBe(
-      'refused',
-    );
-  });
+  change.mockReset().mockResolvedValue({ status: 'changed' });
 });
 
 describe('runUnitChange', () => {
@@ -208,12 +161,11 @@ describe('runUnitChange', () => {
 
       await expect(runUnitChange(d, EGGS)).resolves.toBe(true);
 
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-doz',
-        resolution: PantryUnitChangeResolution.Recount,
-        quantity: 1,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('converts the stock', async () => {
@@ -222,7 +174,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, EGGS);
 
-      expect(d.change).toHaveBeenCalledWith({ unitId: 'u-doz', version: 3 });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('sends nothing on Cancel', async () => {
@@ -231,7 +187,7 @@ describe('runUnitChange', () => {
 
       await expect(runUnitChange(d, EGGS)).resolves.toBe(false);
 
-      expect(d.change).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
       expect(d.reportFieldError).not.toHaveBeenCalled();
     });
 
@@ -294,12 +250,11 @@ describe('runUnitChange', () => {
 
       expect(alertLabels()).toEqual(['Cancel', 'Change unit']);
       expect(alertMessage()).toBe('1 doz → 12 pc\nExact conversion.');
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-pc',
-        resolution: PantryUnitChangeResolution.Recount,
-        quantity: 12,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-pc', resolution: 'RECOUNT', quantity: 12 },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('converts where setting would leave something else behind', async () => {
@@ -311,7 +266,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, TWELVE);
 
-      expect(d.change).toHaveBeenCalledWith({ unitId: 'u-pc', version: 3 });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-pc' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
   });
 
@@ -320,7 +279,6 @@ describe('runUnitChange', () => {
       quantity: number,
       localizedSymbol: string,
     ): UnitChangePreview['displayAmountAfter'] => ({
-      __typename: 'DisplayAmount',
       quantity,
       localizedSymbol,
       fraction: null,
@@ -358,12 +316,11 @@ describe('runUnitChange', () => {
       expect(alertMessage()).toBe('Is it 1 doz, or keep 11 pc?');
       expect(alertLabels()).toEqual(['Set to 1 doz', 'Keep 11 pc', 'Cancel']);
       // The server restates the dozen in pieces.
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-doz',
-        resolution: PantryUnitChangeResolution.Recount,
-        quantity: 1,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('keeps the count and only changes how it reads', async () => {
@@ -372,7 +329,11 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, ONE_DOZEN);
 
-      expect(d.change).toHaveBeenCalledWith({ unitId: 'u-doz', version: 3 });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-doz' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('confirms once where both read the same', async () => {
@@ -382,14 +343,15 @@ describe('runUnitChange', () => {
       await runUnitChange(d, { ...ONE_DOZEN, shownBefore: '12 pc' });
 
       expect(alertMessage()).toBe('12 pc → 1 doz\nExact conversion.');
-      expect(d.change).toHaveBeenCalledWith(
+      expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
+        seenAt(3),
+        expect.anything(),
       );
     });
 
     it('shows a fraction where the server does, written as every quantity is', async () => {
       const quarter: UnitChangePreview['displayAmountAfter'] = {
-        __typename: 'DisplayAmount',
         quantity: 0.25,
         localizedSymbol: 'dz',
         fraction: '¼',
@@ -422,7 +384,11 @@ describe('runUnitChange', () => {
     await runUnitChange(d, { unitId: 'u-doz', amount: 3 });
 
     expect(alertLabels()).toEqual(['Cancel', 'Change unit']);
-    expect(d.change).toHaveBeenCalledWith({ unitId: 'u-doz', version: 3 });
+    expect(change).toHaveBeenCalledWith(
+      { unitId: 'u-doz' },
+      seenAt(3),
+      expect.anything(),
+    );
   });
 
   describe('where no route exists: 2 ct of chicken as 1/2 lb', () => {
@@ -432,7 +398,7 @@ describe('runUnitChange', () => {
       method: null,
       exact: null,
       quantityAfter: null,
-      refusal: refusal(ErrorCode.ValidationFailed, 'quantity'),
+      refusal: refusal('quantity'),
     });
     const CHICKEN: UnitChangeTarget = { unitId: 'u-lb', amount: 0.5 };
 
@@ -448,12 +414,11 @@ describe('runUnitChange', () => {
       expect(alertMessage()).toBe(
         "2 pc → 1/2 lb\nThese units don't convert for this item, so the stock is set to this amount.",
       );
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-lb',
-        resolution: PantryUnitChangeResolution.Recount,
-        quantity: 0.5,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-lb', resolution: 'RECOUNT', quantity: 0.5 },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('asks for an amount on its field where the server takes none', async () => {
@@ -462,7 +427,7 @@ describe('runUnitChange', () => {
         ready(
           setTo(0.5, {
             method: null,
-            refusal: refusal(ErrorCode.ValidationFailed, 'quantity'),
+            refusal: refusal('quantity'),
           }),
         ),
       );
@@ -483,7 +448,7 @@ describe('runUnitChange', () => {
       quantityBefore: 2,
       exact: false,
       quantityAfter: 1.5,
-      refusal: refusal(ErrorCode.UnitChangeNeedsResolution, 'resolution'),
+      refusal: refusal('resolution', true),
     });
     const TARGET: UnitChangeTarget = { unitId: 'u-lb', amount: 2 };
 
@@ -498,11 +463,11 @@ describe('runUnitChange', () => {
         'Convert to about 1 1/2 lb',
         'Cancel',
       ]);
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-lb',
-        resolution: PantryUnitChangeResolution.Convert,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-lb', resolution: 'CONVERT' },
+        seenAt(3),
+        expect.anything(),
+      );
     });
 
     it('sets the amount in the form', async () => {
@@ -511,11 +476,10 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, TARGET);
 
-      expect(d.change).toHaveBeenCalledWith(
-        expect.objectContaining({
-          resolution: PantryUnitChangeResolution.Recount,
-          quantity: 2,
-        }),
+      expect(change).toHaveBeenCalledWith(
+        expect.objectContaining({ resolution: 'RECOUNT', quantity: 2 }),
+        seenAt(3),
+        expect.anything(),
       );
     });
   });
@@ -528,7 +492,7 @@ describe('runUnitChange', () => {
       method: null,
       exact: null,
       quantityAfter: null,
-      refusal: refusal(ErrorCode.ValidationFailed, 'packageSize'),
+      refusal: refusal('packageSize'),
     });
     const set = ready(setTo(1, { fromUnit: LB, toUnit: STICK }));
     const BUTTER: UnitChangeTarget = { unitId: 'u-stick', amount: 1 };
@@ -547,8 +511,10 @@ describe('runUnitChange', () => {
         'Enter package size',
         'Cancel',
       ]);
-      expect(d.change).toHaveBeenCalledWith(
+      expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
+        seenAt(3),
+        expect.anything(),
       );
     });
 
@@ -562,7 +528,7 @@ describe('runUnitChange', () => {
         'netWeight',
         'To count this in stick, enter how much one stick holds, then save again.',
       );
-      expect(d.change).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
     });
 
     it("converts by the form's net weight as one package", async () => {
@@ -570,7 +536,7 @@ describe('runUnitChange', () => {
       const sized = converted({
         fromUnit: LB,
         toUnit: STICK,
-        method: PantryUnitChangeMethod.Weight,
+        method: 'WEIGHT',
         quantityAfter: 4,
       });
       const d = deps([ready(needsSize), ready(sized)], set);
@@ -583,11 +549,11 @@ describe('runUnitChange', () => {
         packageSize,
       });
       expect(alertLabels()).toContain('Convert to 4 stick');
-      expect(d.change).toHaveBeenCalledWith({
-        unitId: 'u-stick',
-        packageSize,
-        version: 3,
-      });
+      expect(change).toHaveBeenCalledWith(
+        { unitId: 'u-stick', packageSize },
+        seenAt(3),
+        expect.anything(),
+      );
     });
   });
 
@@ -601,7 +567,7 @@ describe('runUnitChange', () => {
         'unit',
         'You already have this item tracked in doz. Change that one instead, or pick a different unit.',
       );
-      expect(d.change).not.toHaveBeenCalled();
+      expect(change).not.toHaveBeenCalled();
     });
 
     it('that a connection is needed, offline', async () => {
@@ -617,7 +583,7 @@ describe('runUnitChange', () => {
 
     it('a server refusal, on the field it names', async () => {
       const d = deps(ready(converted()));
-      d.change.mockResolvedValue({
+      change.mockResolvedValue({
         status: 'failed',
         field: 'quantity',
         message: 'Enter an amount above 0.',
@@ -634,8 +600,8 @@ describe('runUnitChange', () => {
   });
 
   it('shows the new figures when the stack moved on, and asks again', async () => {
-    const d = deps([ready(converted()), ready(converted({ version: 4 }))]);
-    d.change
+    const d = deps([ready(converted()), ready(converted(), 4)]);
+    change
       .mockResolvedValueOnce({ status: 'conflict' })
       .mockResolvedValueOnce({ status: 'changed' });
     pressNext('Convert to');
@@ -646,19 +612,21 @@ describe('runUnitChange', () => {
     expect(alertMessage(1)).toMatch(
       /^This item changed while you were looking/,
     );
-    expect(d.change).toHaveBeenLastCalledWith(
-      expect.objectContaining({ version: 4 }),
+    expect(change).toHaveBeenLastCalledWith(
+      { unitId: 'u-doz' },
+      seenAt(4),
+      expect.anything(),
     );
   });
 
   it('gives up after repeated conflicts', async () => {
     const d = deps(ready(converted()));
-    d.change.mockResolvedValue({ status: 'conflict' });
+    change.mockResolvedValue({ status: 'conflict' });
     for (let i = 0; i < 3; i += 1) pressNext('Convert to');
 
     await expect(runUnitChange(d, EGGS)).resolves.toBe(false);
 
-    expect(d.change).toHaveBeenCalledTimes(3);
+    expect(change).toHaveBeenCalledTimes(3);
     expect(d.reportFieldError).toHaveBeenCalledWith(
       'unit',
       "Couldn't change the unit. Try again.",

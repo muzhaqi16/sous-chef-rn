@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import {
-  DeleteHomeItemPhotoDocument,
-  UpdateHomeItemPhotoDocument,
-} from '#features/catalog/hooks/useEntryPhoto.generated';
+import { UpdateHomeItemPhotoDocument } from '#features/catalog/hooks/useEntryPhoto.generated';
+import { useClearHomeItemPhoto } from '#features/catalog/offline/entryPhotoData';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { todayKey } from '#utils/dateUtils';
 import { imageErrorMessage, useImageUpload } from '#hooks/data/useImageUpload';
 import { alertService } from '#services/alertService';
 import type { ImageFile } from '#types/media';
@@ -15,8 +12,9 @@ import type { ImageFile } from '#types/media';
 /**
  * The photo a household's entries for one catalog item show: its own upload,
  * one of the item's photos, or the catalog's again. Each answers whether the
- * change landed; a failure is already reported. Never queued: an upload needs
- * the network, and a pick or revert without one is told so.
+ * change landed; a failure is already reported. An upload or a pick needs the
+ * server's storage, so it is never queued; the catalog's photo shows again at
+ * once and is sent when the server is reachable.
  */
 export function useEntryPhoto(
   homeId: string | null | undefined,
@@ -25,13 +23,13 @@ export function useEntryPhoto(
   const { t } = useTranslation();
   const { uploadUnconfirmed } = useImageUpload();
   const [updatePhoto] = useMutation(UpdateHomeItemPhotoDocument);
-  const [clearPhoto] = useMutation(DeleteHomeItemPhotoDocument);
   const [busy, setBusy] = useState(false);
 
   const failure = {
     title: t('entryPhoto.failedTitle'),
     fallback: t('entryPhoto.failedBody'),
   };
+  const { clearPhoto } = useClearHomeItemPhoto(failure);
 
   const run = async (
     write: (home: string, item: string) => Promise<boolean>,
@@ -53,7 +51,6 @@ export function useEntryPhoto(
         updatePhoto({
           variables: {
             input: { homeId: home, itemId: item, ...choice },
-            today: todayKey(),
           },
         }),
       { document: UpdateHomeItemPhotoDocument, ...failure },
@@ -93,17 +90,8 @@ export function useEntryPhoto(
 
   const revertToCatalogPhoto = () =>
     run(async (home, item) => {
-      const settled = await settleMutation(
-        () =>
-          clearPhoto({
-            variables: {
-              input: { homeId: home, itemId: item },
-              today: todayKey(),
-            },
-          }),
-        { document: DeleteHomeItemPhotoDocument, ...failure },
-      );
-      return settled.status === 'applied';
+      const settled = await clearPhoto(home, item);
+      return settled.status !== 'failed';
     });
 
   return { setOwnPhoto, pickItemPhoto, revertToCatalogPhoto, busy };

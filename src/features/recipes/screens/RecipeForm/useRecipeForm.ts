@@ -1,29 +1,31 @@
 import { useForm, useWatch, type PathValue } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
+import type { Diet, Intolerance } from '#domain/diet';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
+import type { CaptureDraft } from '#features/recipes/domain/capture';
 import type {
-  CreateRecipeInput,
-  RecipeAttributionInput,
-  RecipeIngredientInput,
-  Diet,
-  HealthGoal,
-  Intolerance,
-} from '#graphql/generated/schemaTypes';
-import type { UseRecipeFormWrites_RecipeFragment } from '#features/recipes/hooks/useRecipeFormWrites.generated';
-import type { RecipeCaptureQuery } from '#features/recipes/hooks/useRecipeCapture.generated';
-import type { RecipeUpdateFields } from '#features/recipes/hooks/useRecipeFormWrites';
+  EditableRecipe,
+  NewRecipe,
+  RecipeContent,
+  RecipeEdit,
+  RecipeLineContent,
+} from '#features/recipes/domain/recipeContent';
 import type {
   IngredientFormState,
   StepFormState,
   RecipeFormState,
 } from '../../types';
-import { recipeFormSchema, recipeFormDefaults } from './recipeFormConfig';
+import {
+  DEFAULT_SERVINGS,
+  recipeFormSchema,
+  recipeFormDefaults,
+} from './recipeFormConfig';
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';
-import { extractNodes } from '#utils/connectionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { unitLabel } from '#utils/formatQuantity';
 
 let nextTempId = 1;
@@ -31,38 +33,44 @@ function generateTempId(): string {
   return `temp-${nextTempId++}`;
 }
 
-/**
- * A stored step is a string, `{ text }` or `{ step }` (untyped JSON). A `text`
- * that is present wins; a non-scalar one has no readable instruction.
- */
-function stepInstruction(step: unknown): string {
-  if (typeof step === 'string') return step;
-  if (!step || typeof step !== 'object') return '';
-  const text = 'text' in step ? step.text : null;
-  if (text == null) {
-    return 'step' in step && typeof step.step === 'string' ? step.step : '';
-  }
-  if (typeof text === 'string') return text;
-  return typeof text === 'number' || typeof text === 'boolean'
-    ? String(text)
-    : '';
-}
+// A loaded ingredient name may carry a legacy " $X.XX" token, and the API
+// stores names verbatim, so it is stripped here rather than re-persisted.
+const lineContentOf = (ing: IngredientFormState): RecipeLineContent => ({
+  name: stripPriceFromName(ing.name),
+  quantity: ing.quantity,
+  unitId: ing.unitId ?? null,
+  itemId: ing.itemId ?? null,
+  originalText: ing.originalText ?? null,
+  preparation: firstNonBlank(ing.preparation)?.trim() ?? null,
+  section: firstNonBlank(ing.section)?.trim() ?? null,
+  notes: firstNonBlank(ing.notes)?.trim() ?? null,
+  isOptional: ing.isOptional,
+});
 
-/** Who wrote the recipe and where a capture read it; undefined when neither is known. */
-function attributionOf(
-  state: RecipeFormState,
-): RecipeAttributionInput | undefined {
-  const originalAuthor = state.originalAuthor.trim() || undefined;
-  const source = state.capturedFrom?.source ?? undefined;
-  const sourceUrl = state.capturedFrom?.sourceUrl ?? undefined;
-  return originalAuthor || source || sourceUrl
-    ? { originalAuthor, source, sourceUrl }
-    : undefined;
-}
-
-type CaptureDraft = NonNullable<
-  NonNullable<RecipeCaptureQuery['recipeCapture']>['draft']
->;
+/** What the form holds, in the app's values: a blank field is null. */
+const contentOf = (state: RecipeFormState): RecipeContent => ({
+  name: state.name.trim(),
+  description: state.description.trim() || null,
+  status: state.status,
+  imageUrl: state.imageUrl.trim() || null,
+  videoUrl: state.videoUrl.trim() || null,
+  servings: parseInt(state.servings) || null,
+  prepTimeMinutes: parseInt(state.prepTimeMinutes) || null,
+  cookTimeMinutes: parseInt(state.cookTimeMinutes) || null,
+  caloriesPerServing: parseDecimalInput(state.caloriesPerServing) || null,
+  difficulty: state.difficulty,
+  category: state.category,
+  cuisines: state.cuisines,
+  diets: state.diets,
+  healthGoals: state.healthGoals,
+  intolerances: state.intolerances,
+  lines: state.ingredients.map(lineContentOf),
+  steps: state.steps.map(step => step.instruction.trim()),
+  notes: state.notes.trim() || null,
+  tips: state.tips.trim() || null,
+  tags: parseCommaTags(state.tags),
+  originalAuthor: state.originalAuthor.trim() || null,
+});
 
 const minutesText = (minutes: number | null) =>
   minutes ? String(minutes) : '';
@@ -189,175 +197,68 @@ export function useRecipeForm() {
     setValue('intolerances', intolerances, { shouldDirty: true });
   };
 
-  // A loaded ingredient name may carry a legacy " $X.XX" token, and the API
-  // stores names verbatim, so it is stripped here rather than re-persisted.
-  const buildIngredientsInput = (): RecipeIngredientInput[] => {
-    return state.ingredients.map((ing, index) => ({
-      name: stripPriceFromName(ing.name),
-      quantity: ing.quantity,
-      ...(ing.originalText && { originalText: ing.originalText }),
-      unitId: ing.unitId ?? undefined,
-      itemId: ing.itemId ?? undefined,
-      preparation: firstNonBlank(ing.preparation)?.trim(),
-      section: firstNonBlank(ing.section)?.trim(),
-      notes: firstNonBlank(ing.notes)?.trim(),
-      isOptional: ing.isOptional,
-      sortOrder: index,
-    }));
-  };
-
-  // Build CreateRecipeInput
-  const buildCreateInput = (): CreateRecipeInput => {
-    const ingredients = buildIngredientsInput();
-
-    const instructions = state.steps.map((step, index) => ({
-      step: index + 1,
-      text: step.instruction.trim(),
-    }));
-
+  /** A new recipe from the form, and where a capture read it. */
+  const buildNewRecipe = (): NewRecipe => {
+    const content = contentOf(state);
     return {
-      name: state.name.trim(),
-      description: state.description.trim() || undefined,
-      status: state.status,
-      notes: state.notes.trim() || undefined,
-      tips: state.tips.trim() || undefined,
-      tags: parseCommaTags(state.tags),
-      attribution: attributionOf(state),
-      ingredients,
-      instructions,
-      media: {
-        imageUrl: state.imageUrl.trim() || undefined,
-        videoUrl: state.videoUrl.trim() || undefined,
-      },
-      metadata: {
-        servings: parseInt(state.servings) || 4,
-        difficulty: state.difficulty ?? undefined,
-        category: state.category ?? undefined,
-        cuisines: state.cuisines.length > 0 ? state.cuisines : undefined,
-      },
-      timing: {
-        prepTimeMinutes: parseInt(state.prepTimeMinutes) || undefined,
-        cookTimeMinutes: parseInt(state.cookTimeMinutes) || undefined,
-      },
-      nutrition: {
-        caloriesPerServing:
-          parseDecimalInput(state.caloriesPerServing) || undefined,
-      },
-      dietary: {
-        diets: state.diets.length > 0 ? state.diets : undefined,
-        healthGoals:
-          state.healthGoals.length > 0 ? state.healthGoals : undefined,
-        intolerances:
-          state.intolerances.length > 0 ? state.intolerances : undefined,
-      },
+      ...content,
+      servings: content.servings ?? DEFAULT_SERVINGS,
+      source: state.capturedFrom?.source ?? null,
+      sourceUrl: state.capturedFrom?.sourceUrl ?? null,
     };
   };
 
-  // Without `id`, which the caller adds. An omitted field is left unchanged, so
-  // an emptied one is sent as null or []; the API refuses null for `name` and
-  // `servings` (NOT NULL), so those stay omitted when blank.
-  const buildUpdateInput = (): RecipeUpdateFields => {
-    return {
-      version: state.version,
-      ingredientsUnread: state.ingredientsUnread,
-      ingredients: buildIngredientsInput(),
-      name: state.name.trim() || undefined,
-      description: state.description.trim() || null,
-      status: state.status,
-      notes: state.notes.trim() || null,
-      tips: state.tips.trim() || null,
-      tags: parseCommaTags(state.tags),
-      attribution: { originalAuthor: state.originalAuthor.trim() || null },
-      instructions: state.steps.map((step, index) => ({
-        step: index + 1,
-        text: step.instruction.trim(),
-      })),
-      media: {
-        imageUrl: state.imageUrl.trim() || null,
-        videoUrl: state.videoUrl.trim() || null,
-      },
-      metadata: {
-        servings: parseInt(state.servings) || undefined,
-        difficulty: state.difficulty ?? undefined,
-        category: state.category ?? undefined,
-        cuisines: state.cuisines,
-      },
-      timing: {
-        prepTimeMinutes: parseInt(state.prepTimeMinutes) || null,
-        cookTimeMinutes: parseInt(state.cookTimeMinutes) || null,
-      },
-      nutrition: {
-        caloriesPerServing: parseDecimalInput(state.caloriesPerServing) || null,
-      },
-      dietary: {
-        diets: state.diets,
-        healthGoals: state.healthGoals,
-        intolerances: state.intolerances,
-      },
-    };
-  };
+  /** The form's whole content, as an edit of the recipe it loaded. */
+  const buildRecipeEdit = (): RecipeEdit => ({
+    content: contentOf(state),
+    seen: state.seen,
+    linesUnread: state.ingredientsUnread,
+  });
 
-  // Populate from existing recipe (edit mode). A pending edit reopens from
-  // what it proposes: a save sends the whole form, so live values would set
-  // every pending change back.
-  const populateFromRecipe = (recipe: UseRecipeFormWrites_RecipeFragment) => {
-    const proposed = recipe.pendingRevision?.proposed;
-    const content = proposed ?? recipe;
-    const ingredients = proposed
-      ? proposed.ingredients
-      : extractNodes(recipe.ingredientsConnection);
+  // Fills the form from the recipe an edit opens.
+  const populateFromRecipe = (recipe: EditableRecipe) => {
     const formState: RecipeFormState = {
-      name: content.name,
-      description: content.description ?? '',
-      imageUrl: content.imageUrl ?? '',
-      videoUrl: content.videoUrl ?? '',
-      servings: String(content.servings),
-      prepTimeMinutes: content.prepTimeMinutes
-        ? String(content.prepTimeMinutes)
-        : '',
-      cookTimeMinutes: content.cookTimeMinutes
-        ? String(content.cookTimeMinutes)
-        : '',
-      caloriesPerServing: formatNumberForInput(content.caloriesPerServing),
-      difficulty: content.difficulty,
-      category: content.category,
-      cuisines: [...content.cuisines],
+      name: recipe.name,
+      description: recipe.description ?? '',
+      imageUrl: recipe.imageUrl ?? '',
+      videoUrl: recipe.videoUrl ?? '',
+      servings: String(recipe.servings),
+      prepTimeMinutes: minutesText(recipe.prepTimeMinutes),
+      cookTimeMinutes: minutesText(recipe.cookTimeMinutes),
+      caloriesPerServing: formatNumberForInput(recipe.caloriesPerServing),
+      difficulty: recipe.difficulty,
+      category: recipe.category,
+      cuisines: [...recipe.cuisines],
       status: recipe.status,
-      diets: content.diets,
-      healthGoals: content.healthGoals,
-      intolerances: content.intolerances,
-      ingredients: ingredients.map(ing => ({
+      diets: [...recipe.diets],
+      healthGoals: [...recipe.healthGoals],
+      intolerances: [...recipe.intolerances],
+      ingredients: recipe.lines.map(line => ({
         id: generateTempId(),
-        name: ing.name,
-        quantity: ing.quantity,
-        unitId: ing.unit?.id ?? null,
-        unitLabel: unitLabel(ing.unit),
-        // A proposed revision's lines carry no line as written.
-        originalText: 'originalText' in ing ? ing.originalText : null,
-        itemId: ing.item?.id ?? null,
-        preparation: ing.preparation ?? '',
-        section: ing.section ?? '',
-        notes: ing.notes ?? '',
-        isOptional: ing.isOptional,
-        sortOrder: ing.sortOrder,
+        name: line.name,
+        quantity: line.quantity,
+        unitId: line.unit?.id ?? null,
+        unitLabel: unitLabel(line.unit),
+        originalText: line.originalText,
+        itemId: line.item?.id ?? null,
+        preparation: line.preparation ?? '',
+        section: line.section ?? '',
+        notes: line.notes ?? '',
+        isOptional: line.isOptional,
+        sortOrder: line.sortOrder,
       })),
-      steps: Array.isArray(content.instructions)
-        ? content.instructions.map((step: unknown, i: number) => ({
-            id: generateTempId(),
-            instruction: stepInstruction(step),
-            sortOrder: i,
-          }))
-        : [],
-      notes: content.notes ?? '',
-      tips: content.tips ?? '',
-      originalAuthor: content.originalAuthor ?? '',
+      steps: recipe.steps.map((instruction, i) => ({
+        id: generateTempId(),
+        instruction,
+        sortOrder: i,
+      })),
+      notes: recipe.notes ?? '',
+      tips: recipe.tips ?? '',
+      originalAuthor: recipe.originalAuthor ?? '',
       capturedFrom: null,
-      tags: content.tags.join(', '),
-      version: recipe.version,
-      // A proposed edit carries its whole list; the live one is one page, and
-      // `hasNextPage` marks a recipe over the ingredient limit.
-      ingredientsUnread:
-        !proposed && recipe.ingredientsConnection.pageInfo.hasNextPage,
+      tags: recipe.tags.join(', '),
+      seen: recipe.seen,
+      ingredientsUnread: recipe.linesUnread,
     };
     // `reset` re-baselines `isDirty`, so loading a recipe does not read as an
     // edit — which is what the hand-rolled initial-state snapshot was for.
@@ -423,8 +324,8 @@ export function useRecipeForm() {
     setDiets,
     setHealthGoals,
     setIntolerances,
-    buildCreateInput,
-    buildUpdateInput,
+    buildNewRecipe,
+    buildRecipeEdit,
     populateFromRecipe,
     populateFromCapture,
   };

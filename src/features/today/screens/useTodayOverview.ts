@@ -1,29 +1,24 @@
 import { useState } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import { fromDateKey } from '#utils/dateUtils';
+import { fromDateKey } from '#domain/dateKey';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useToday } from '#hooks/app/useToday';
-import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
-import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
-import {
-  useCurrentMealPlan,
-  useMealPlan,
-} from '#features/mealPlan/screens/useMealPlan';
+import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import { useServerRecipeSuggestions } from '#features/recipes/hooks/useServerRecipeSuggestions';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
+import { useSavedRecipeIds } from '#entities/recipe/recipeData';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
 import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
-import { TodayCountsDocument } from './useTodayOverview.generated';
+import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 /** How many of Recipes' pantry suggestions Today previews. */
 export const SUGGESTION_PREVIEW = 3;
@@ -32,16 +27,18 @@ export const SUGGESTION_PREVIEW = 3;
 const MEAL_PREVIEW = 3;
 
 /**
- * Today's overview of the household. Every read is another tab's, so each one
- * stands down while Today is hidden and answers from the cache on return.
+ * Today's overview of the household. Its one network read, the suggestions,
+ * stands down while Today is hidden and answers from the cache on return; the
+ * rest are the device's rows.
  */
+/** A section that answered, with what it holds or with nothing to hold. */
+const isHeld = (section: DataState): boolean =>
+  section !== 'loading' && section !== 'offline' && section !== 'error';
+
 export function useTodayOverview() {
   const { t } = useTranslation();
+  const savedIds = useSavedRecipeIds();
   const isFocused = useIsScreenFocused();
-  const standDown: StandDownOptions = {
-    skip: !isFocused,
-    fetchPolicy: 'cache-first',
-  };
   const today = useToday();
 
   const { pantry, pantries, currentHome, selectedHomeId, homeCount, isReady } =
@@ -56,102 +53,56 @@ export function useTodayOverview() {
     !!currentHome &&
     pantries.length === 0;
 
-  const countsRead = useDayConfirmedRead(
-    pantry ? `${pantry.id}:${today}` : null,
-    standDown.fetchPolicy,
-  );
-  const countsResult = useQuery(
-    TodayCountsDocument,
-    pantry && isFocused
-      ? { variables: { id: pantry.id, today }, ...countsRead.policy }
-      : skipToken,
-  );
-  // `skipToken` keeps the last run's data: a pantry since switched or deleted
-  // has no counts to show here.
-  const countsData =
-    pantry && countsResult.variables.id === pantry.id
-      ? countsResult.data
-      : undefined;
-  countsRead.markAnswered(
-    countsData && !countsResult.loading && !countsResult.error
-      ? `${countsResult.variables.id}:${countsResult.variables.today}`
-      : null,
-  );
-  // A failed read answers `undefined`; the pantry's last counts for the day stand.
-  const stats = usePreservedQueryData(
-    countsData ? countsData.pantry?.stats ?? null : undefined,
-    null,
-    `${pantry?.id ?? ''}:${today}`,
-  );
+  // The pantry's stacks are counted on the device, by the API's rules.
+  const held = useHeldPantryCounts(pantry?.id ?? null, today);
+  const stats = held.counts ?? null;
 
-  // The plan covering today and its meals come with the list, not after it.
-  const current = useCurrentMealPlan(standDown);
+  // The plan covering today, not the one last opened on the Meal Plan tab:
+  // the plans are the device's, so it is named with no request.
   const {
-    state: {
-      currentPlan,
-      mealPlans,
-      hasResult: plansHaveResult,
-      initialLoading: plansLoading,
-    },
-    actions: { refetch: refetchPlans },
-  } = useMealPlans({ ...standDown, current });
-  // The plan covering today, not the one last opened on the Meal Plan tab.
-  // While the server is naming it, its answer brings the plan: a list that
-  // answers first must not read it again.
-  const {
-    items,
-    itemDetails,
-    mealPlan: activePlan,
-    loading: activePlanLoading,
-    error: activePlanError,
-    refetch: refetchPlan,
-  } = useMealPlan(currentPlan?.id ?? null, {
-    ...standDown,
-    skip: !isFocused || current.waiting,
-  });
+    mealPlans,
+    todaysPlan: currentPlan,
+    hasResult: plansHaveResult,
+    loading: plansLoading,
+  } = useMealPlans();
+  const { meals: planMeals, mealPlan: activePlan } = useMealPlan(
+    currentPlan?.id ?? null,
+  );
   // Meals the device does not hold are not the same as nothing planned.
   const mealsState = useDataState({
-    // Before the first answer only: a refetch keeps the meals it shows.
-    loading:
-      plansLoading || current.waiting || (activePlanLoading && !activePlan),
-    error: activePlanError,
+    loading: plansLoading,
     hasResult: !!activePlan,
     isEmpty: false,
     skipped: plansHaveResult && !currentPlan,
   });
-  const { dailyMeals } = useDailyMeals(items, fromDateKey(today));
+  const { dailyMeals } = useDailyMeals(planMeals, fromDateKey(today));
   const mealIsOver = useMealIsOver();
   const dayMeals = dailyMeals.flatMap(group =>
-    group.items.map(item => ({
-      group,
-      item,
-      detail: itemDetails.find(({ id }) => id === item.id),
-    })),
+    group.items.map(item => ({ group, item })),
   );
   const meals = dayMeals
     .filter(
-      ({ group, detail }) =>
-        !detail?.isCompleted && !mealIsOver(group.mealType),
+      ({ group, item }) => !item.isCompleted && !mealIsOver(group.mealType),
     )
     .slice(0, MEAL_PREVIEW)
-    .map(({ group, item, detail }) => ({
+    .map(({ group, item }) => ({
       id: item.id,
       item,
       mealTypeLabel: group.label,
-      recipeId: detail?.recipe?.id ?? null,
+      recipeId: item.recipe?.id ?? null,
     }));
 
   const suggestionsEnabled = useFeatureFlag('pantrySuggestions');
   const suggestions = useServerRecipeSuggestions(
     suggestionsEnabled && isFocused,
-    { fetchPolicy: standDown.fetchPolicy },
+    { fetchPolicy: 'cache-first' },
   );
 
   const {
     lists,
     state: listsState,
     refetch: refetchLists,
-  } = useShoppingListsLite(standDown);
+  } = useShoppingListsLite();
   const [refreshing, setRefreshing] = useState(false);
   const activeListId = useActiveShoppingListId(lists);
   const activeList = lists.find(list => list.id === activeListId);
@@ -170,9 +121,8 @@ export function useTodayOverview() {
   // Until the pantry resolves there is nothing to ask, which is not an answer;
   // a home with no pantry has no counts to wait for.
   const countsState = useDataState({
-    loading: countsResult.loading || (!pantry && !noPantry && !homesUnanswered),
-    error: countsResult.error,
-    hasResult: noPantry || stats !== null || countsData !== undefined,
+    loading: held.loading || (!pantry && !noPantry && !homesUnanswered),
+    hasResult: noPantry || stats !== null,
     isEmpty: false,
   });
   const state: DataState = isFirstRun ? 'empty' : countsState;
@@ -194,23 +144,19 @@ export function useTodayOverview() {
       : null,
     /** `empty` is the first run: no household, or one with nothing in it yet. */
     state,
+    /** The pantry's counts, the lists and today's plan are all held. */
+    dataHeld: isHeld(state) && isHeld(listsState) && isHeld(mealsState),
     /** The first run starts by creating or joining a household. */
     needsHousehold: hasNoHousehold,
+    // The counts and the lists are the feed's: it reads them again.
     retry: () => {
-      if (pantry) void countsResult.refetch();
+      feedEngine.catchUp();
     },
     refreshing,
     /** Pull to refresh: every section asks again, and the spinner waits for all. */
     refresh: () => {
       void executeRefreshWithFinally(
-        () =>
-          Promise.allSettled([
-            pantry ? countsResult.refetch() : null,
-            refetchPlans(),
-            activePlan ? refetchPlan() : null,
-            refetchLists(),
-            suggestions.refresh(),
-          ]),
+        () => Promise.allSettled([refetchLists(), suggestions.refresh()]),
         setRefreshing,
       );
     },
@@ -219,13 +165,17 @@ export function useTodayOverview() {
     /** Today holds meals `meals` leaves out: done, passed, or past the preview. */
     moreMeals: dayMeals.length > meals.length,
     mealsState,
+    // The plans are the feed's: it reads them again.
     retryMeals: () => {
-      void refetchPlans();
-      if (currentPlan) void refetchPlan();
+      feedEngine.catchUp();
     },
     suggestions: {
       items: suggestionsEnabled
-        ? toDisplayItems(suggestions.rows.slice(0, SUGGESTION_PREVIEW), t)
+        ? toDisplayItems(
+            suggestions.rows.slice(0, SUGGESTION_PREVIEW),
+            t,
+            savedIds,
+          )
         : [],
       /** Asked and not yet answered: the section holds its rows' place. */
       loading: suggestions.loading,

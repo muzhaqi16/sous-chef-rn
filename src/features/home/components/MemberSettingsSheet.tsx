@@ -8,11 +8,13 @@ import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
 import { Sheet } from '#components/templates/Sheet';
 import { formatRole } from '#utils/formatters/roleFormatters';
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { MembershipPermissionKey } from '#features/home/types';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 
 const PERMISSION_ROWS: {
-  key: MembershipPermissionKey;
+  key: MemberPermission;
   labelKey: TranslationKey;
 }[] = [
   { key: 'canViewPantry', labelKey: 'homeDetail.permViewPantry' },
@@ -32,13 +34,10 @@ interface MemberSettingsSheetProps {
   /** The roles the viewer may give; fewer than two hides the control. */
   roles: readonly MembershipRole[];
   onChangeRole: (role: MembershipRole) => void;
-  permissions: Readonly<Record<MembershipPermissionKey, boolean>>;
+  permissions: Readonly<Record<MemberPermission, boolean>>;
   /** Whether the viewer may switch this flag on; off is always allowed. */
-  canGrant: (permission: MembershipPermissionKey) => boolean;
-  onUpdatePermission?: (
-    permission: MembershipPermissionKey,
-    value: boolean,
-  ) => void;
+  canGrant: (permission: MemberPermission) => boolean;
+  onUpdatePermission?: (permission: MemberPermission, value: boolean) => void;
   /** Absent hides "Make owner". */
   onTransferOwnership?: () => void;
   transferDisabled?: boolean;

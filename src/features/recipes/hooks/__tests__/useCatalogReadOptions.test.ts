@@ -1,152 +1,224 @@
-import { makeCache } from '#apollo/cache';
+import { act } from '@testing-library/react-native';
+import type { OperationVariables } from '@apollo/client';
 import {
-  renderHookWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { ExternalSource } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+  settled,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import { useCatalogIdeas } from '#features/recipes/offline/discoveryData';
 import {
   catalogFetchKey,
   recordCatalogFetch,
   useCatalogFetchTimesStore,
 } from '#features/recipes/store/catalogFetchTimes';
-import { useCatalogReadOptions } from '../useCatalogReadOptions';
-import {
-  RandomCatalogRecipesDocument,
-  type RandomCatalogRecipesQuery,
-  type RandomCatalogRecipesQueryVariables,
-} from '../useCatalogDiscovery.generated';
+import { CatalogRecipesByIngredientsDocument } from '../useCatalogDiscovery.generated';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const STEW = ['beef', 'carrot'];
+const SOUP = ['leek'];
+const OMELETTE = ['egg'];
 
-const VARIABLES: RandomCatalogRecipesQueryVariables = {
-  diets: [],
-  intolerances: [],
-  first: 25,
-};
-const KEY = catalogFetchKey('randomCatalogRecipes', VARIABLES);
+type IdeasAnswer = AnswerOf<typeof CatalogRecipesByIngredientsDocument>;
 
-const page = (catalogAvailable: boolean): RandomCatalogRecipesQuery => ({
-  __typename: 'Query',
-  randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
-    catalogAvailable,
-    edges: catalogAvailable
-      ? [
-          {
-            __typename: 'CatalogRecipeEdge',
-            cursor: '1',
-            node: {
-              __typename: 'CatalogRecipeHit',
-              provider: ExternalSource.Spoonacular,
-              providerRecipeId: '1',
-              name: 'Stew',
-              imageUrl: null,
-              servings: 2,
-              totalTimeMinutes: null,
-              likes: null,
-            },
-          },
-        ]
-      : [],
+const ideas = (name: string): IdeasAnswer => ({
+  catalogRecipesByIngredients: {
+    matches: [
+      {
+        usedIngredientCount: 1,
+        missedIngredientCount: 0,
+        recipe: {
+          provider: 'SPOONACULAR',
+          providerRecipeId: name,
+          name,
+          imageUrl: null,
+          servings: 2,
+          totalTimeMinutes: null,
+          likes: null,
+        },
+      },
+    ],
+    catalogAvailable: true,
   },
 });
 
-/** A cache holding a page; a complete one records its arrival as it is written. */
-const holding = (catalogAvailable: boolean) => {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: RandomCatalogRecipesDocument,
-    variables: VARIABLES,
-    data: page(catalogAvailable),
-  });
-  return cache;
+/** The catalog could not be asked: the API answers with nothing from it. */
+const CATALOG_DOWN: IdeasAnswer = {
+  catalogRecipesByIngredients: { matches: [], catalogAvailable: false },
 };
 
-const render = (
-  cache: ReturnType<typeof makeCache>,
-  initialProps: { variables: RandomCatalogRecipesQueryVariables | null },
-) =>
-  renderHookWithApollo(
-    ({ variables }: { variables: RandomCatalogRecipesQueryVariables | null }) =>
-      useCatalogReadOptions(RandomCatalogRecipesDocument, variables, {
-        field: 'randomCatalogRecipes',
-        maxAgeMs: DAY_MS,
-        pageOf: data => data.randomCatalogRecipes,
-      }).fetchPolicy,
-    { cache, initialProps },
+const forStew = (sent: OperationVariables) =>
+  JSON.stringify(sent.ingredients) === JSON.stringify(STEW);
+
+/** A server with a stew for `STEW` (unless `stew` says otherwise) and a soup for the rest. */
+const serving = (stew: () => IdeasAnswer = () => ideas('Stew')) =>
+  new EdgeServer().answersFrom(CatalogRecipesByIngredientsDocument, sent =>
+    forStew(sent) ? stew() : ideas('Leek soup'),
   );
+
+/**
+ * The pantry's ideas for `STEW`, read again after the pantry changes to
+ * `SOUP` (`change`) and back (`changeBack`), or after no ideas are wanted
+ * (`pause`), over one device. Another read, of `OMELETTE`, asks once
+ * `thenOmelette` says, behind any request the ideas have sent.
+ */
+async function readIdeas(server: EdgeServer) {
+  let ingredients: string[] | null = STEW;
+  let omelette = false;
+  const view = renderHookOnDevice(
+    () => {
+      const shownIdeas = useCatalogIdeas(
+        ingredients ? 'pantry' : 'none',
+        ingredients ?? [],
+        null,
+      );
+      useCatalogIdeas(omelette ? 'pantry' : 'none', OMELETTE, null);
+      return shownIdeas;
+    },
+    { link: server.link, realLinks: true },
+  );
+  await server.answered(CatalogRecipesByIngredientsDocument);
+  await settled();
+  const show = async (next: string[] | null) => {
+    ingredients = next;
+    view.rerender({});
+    await settled();
+  };
+  return {
+    result: view.result,
+    change: async () => {
+      await show(SOUP);
+      await server.answered(CatalogRecipesByIngredientsDocument, 2);
+    },
+    changeBack: () => show(STEW),
+    pause: () => show(null),
+    thenOmelette: async (nth: number) => {
+      omelette = true;
+      view.rerender({});
+      await server.receives(CatalogRecipesByIngredientsDocument, nth);
+    },
+  };
+}
+
+/** How often the ideas for `STEW` were asked for. */
+const askedForStew = (server: EdgeServer) =>
+  server.requestsFor(CatalogRecipesByIngredientsDocument).filter(forStew)
+    .length;
+
+/** The pantries asked about, in order. */
+const askedAbout = (server: EdgeServer) =>
+  server
+    .requestsFor(CatalogRecipesByIngredientsDocument)
+    .map(sent => sent.ingredients);
+
+/** The page's first recipe, by name. */
+const shown = (page: ReturnType<typeof useCatalogIdeas>['page']) => {
+  const [first] = page?.results ?? [];
+  return first?.source === 'pantry' ? first.match.recipe.name : undefined;
+};
+
+/** The answer for `STEW` arrived this long ago. */
+const stewArrivedAgo = (server: EdgeServer, ms: number) => {
+  const [sent] = server.requestsFor(CatalogRecipesByIngredientsDocument);
+  if (!sent) throw new Error('The ideas were never asked for');
+  act(() => {
+    recordCatalogFetch(
+      catalogFetchKey('catalogRecipesByIngredients', sent),
+      Date.now() - ms,
+    );
+  });
+};
 
 beforeEach(() => {
   useCatalogFetchTimesStore.setState({ fetchedAt: {} });
 });
 
-describe('useCatalogReadOptions', () => {
-  it('answers from the cache for a complete page inside its window', () => {
-    const cache = holding(true);
-    recordCatalogFetch(KEY, Date.now() - 2 * 60 * 60 * 1000);
-
-    expect(render(cache, { variables: VARIABLES }).result.current).toBe(
-      'cache-first',
+describe('the catalog read options, as the pantry ideas read them', () => {
+  it('shows a page held for under a day without asking again', async () => {
+    const server = serving();
+    const { result, change, changeBack, thenOmelette } = await readIdeas(
+      server,
     );
+    stewArrivedAgo(server, 2 * HOUR_MS);
+
+    await change();
+    await changeBack();
+
+    expect(shown(result.current.page)).toBe('Stew');
+    await thenOmelette(3);
+    expect(askedAbout(server)).toEqual([STEW, SOUP, OMELETTE]);
   });
 
-  it('shows a page past its window while asking for it again', () => {
-    const cache = holding(true);
-    recordCatalogFetch(KEY, Date.now() - 25 * 60 * 60 * 1000);
+  it('shows a page held for over a day while asking for it again', async () => {
+    const server = serving();
+    const { result, change, changeBack } = await readIdeas(server);
+    stewArrivedAgo(server, 25 * HOUR_MS);
 
-    expect(render(cache, { variables: VARIABLES }).result.current).toBe(
-      'cache-and-network',
-    );
+    await change();
+    server.holds(CatalogRecipesByIngredientsDocument);
+    await changeBack();
+    await server.receives(CatalogRecipesByIngredientsDocument, 3);
+
+    expect(shown(result.current.page)).toBe('Stew');
+    expect(askedForStew(server)).toBe(2);
+    await server.release(CatalogRecipesByIngredientsDocument);
   });
 
-  it('shows a page with no recorded arrival while asking for it again', () => {
-    const cache = holding(true);
-    useCatalogFetchTimesStore.setState({ fetchedAt: {} });
-
-    expect(render(cache, { variables: VARIABLES }).result.current).toBe(
-      'cache-and-network',
-    );
-  });
-
-  it('asks again, unseen, for a page held from when the catalog was down', () => {
-    expect(
-      render(holding(false), { variables: VARIABLES }).result.current,
-    ).toBe('network-only');
-  });
-
-  it('lets `cache-first` ask when nothing is held', () => {
-    expect(render(makeCache(), { variables: VARIABLES }).result.current).toBe(
-      'cache-first',
-    );
-  });
-
-  it('decides once per variables, so a degraded answer is not asked for again', () => {
-    const cache = holding(false);
-    const { result, rerender } = render(cache, { variables: VARIABLES });
-
-    seedQuery(cache, {
-      query: RandomCatalogRecipesDocument,
-      variables: VARIABLES,
-      data: page(true),
-    });
-    rerender({ variables: { ...VARIABLES } });
-
-    expect(result.current).toBe('network-only');
-  });
-
-  it('decides again for new variables', () => {
-    const { result, rerender } = render(holding(false), {
-      variables: VARIABLES,
+  it('shows a page with no recorded arrival while asking for it again', async () => {
+    const server = serving();
+    const { result, change, changeBack } = await readIdeas(server);
+    act(() => {
+      useCatalogFetchTimesStore.setState({ fetchedAt: {} });
     });
 
-    rerender({ variables: { ...VARIABLES, first: 10 } });
+    await change();
+    server.holds(CatalogRecipesByIngredientsDocument);
+    await changeBack();
+    await server.receives(CatalogRecipesByIngredientsDocument, 3);
 
-    expect(result.current).toBe('cache-first');
+    expect(shown(result.current.page)).toBe('Stew');
+    expect(askedForStew(server)).toBe(2);
+    await server.release(CatalogRecipesByIngredientsDocument);
   });
 
-  it('asks nothing for null variables', () => {
-    expect(render(holding(false), { variables: null }).result.current).toBe(
-      'cache-first',
-    );
+  it('asks again, unseen, for a page held from when the catalog was down', async () => {
+    let catalogUp = false;
+    const server = serving(() => (catalogUp ? ideas('Stew') : CATALOG_DOWN));
+    const { result, change, changeBack } = await readIdeas(server);
+
+    await change();
+    catalogUp = true;
+    server.holds(CatalogRecipesByIngredientsDocument);
+    await changeBack();
+    await server.receives(CatalogRecipesByIngredientsDocument, 3);
+
+    expect(result.current.page).toBeUndefined();
+    expect(result.current.waiting).toBe(true);
+    await server.release(CatalogRecipesByIngredientsDocument);
+    await server.answered(CatalogRecipesByIngredientsDocument, 3);
+    await settled();
+    expect(shown(result.current.page)).toBe('Stew');
+    expect(askedForStew(server)).toBe(2);
+  });
+
+  it('asks once for a page that comes back without the catalog', async () => {
+    const server = serving(() => CATALOG_DOWN);
+
+    const { result, thenOmelette } = await readIdeas(server);
+
+    expect(result.current.page?.catalogAvailable).toBe(false);
+    await thenOmelette(2);
+    expect(askedAbout(server)).toEqual([STEW, OMELETTE]);
+  });
+
+  it('asks nothing while no ideas are wanted', async () => {
+    const server = serving();
+    const { result, pause, thenOmelette } = await readIdeas(server);
+
+    await pause();
+
+    expect(result.current.page).toBeUndefined();
+    await thenOmelette(2);
+    expect(askedAbout(server)).toEqual([STEW, OMELETTE]);
   });
 });

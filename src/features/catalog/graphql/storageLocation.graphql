@@ -1,42 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetStorageLocations($homeId: ID!) {
-  # The API's largest page: a home's locations nest, and the screen reads no next page.
-  storageLocations(homeId: $homeId, first: 100) {
-    edges {
-      node {
-        version
-        id
-        name
-        type
-        color
-        temperature
-        description
-        isClimateControlled
-        capacity
-        capacityUnit
-        sortOrder
-        isDefault
-        currentItemCount
-        parentLocation {
-          version
-          id
-          name
-        }
-      }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -44,6 +6,7 @@ mutation CreateStorageLocation($input: CreateStorageLocationInput!) {
   createStorageLocation(input: $input) {
     __typename
     ... on CreateStorageLocationPayload {
+      converged
       storageLocation {
         version
         id
@@ -61,7 +24,9 @@ mutation CreateStorageLocation($input: CreateStorageLocationInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -70,6 +35,7 @@ mutation UpdateStorageLocation($input: UpdateStorageLocationInput!) {
   updateStorageLocation(input: $input) {
     __typename
     ... on UpdateStorageLocationPayload {
+      converged
       storageLocation {
         version
         id
@@ -87,7 +53,9 @@ mutation UpdateStorageLocation($input: UpdateStorageLocationInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -96,6 +64,7 @@ mutation DeleteStorageLocation($input: DeleteStorageLocationInput!) {
   deleteStorageLocation(input: $input) {
     __typename
     ... on DeleteStorageLocationPayload {
+      converged
       storageLocation {
         id
       }
@@ -110,7 +79,9 @@ mutation DeleteStorageLocation($input: DeleteStorageLocationInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -121,6 +92,7 @@ mutation MarkStorageLocationAsDefault(
   markStorageLocationAsDefault(input: $input) {
     __typename
     ... on MarkStorageLocationAsDefaultPayload {
+      converged
       storageLocation {
         version
         id
@@ -137,7 +109,9 @@ mutation MarkStorageLocationAsDefault(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

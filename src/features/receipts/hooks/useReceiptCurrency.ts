@@ -1,4 +1,4 @@
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useReceiptDraft } from '../store/receiptDraftStore';
 
 /**
@@ -15,5 +15,5 @@ export function useReceiptMoney(): (
 ) => string {
   const money = useMoney();
   const currency = useReceiptCurrency();
-  return amount => money(amount, currency ? { code: currency } : null);
+  return amount => money(amount, currency);
 }

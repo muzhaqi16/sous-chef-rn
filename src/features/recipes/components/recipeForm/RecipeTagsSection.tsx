@@ -5,7 +5,13 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { MultiSelectChipSheet } from '#components/organisms/MultiSelectChipSheet/MultiSelectChipSheet';
 import { Text } from '#components/atoms/Text';
-import { Diet, HealthGoal, Intolerance } from '#graphql/generated/schemaTypes';
+import type { Diet, Intolerance } from '#domain/diet';
+import {
+  DIET_OPTIONS,
+  HEALTH_GOAL_OPTIONS,
+  INTOLERANCE_OPTIONS,
+} from '#domain/dietary';
+import type { HealthGoal } from '#entities/account/domain/dietaryRestriction';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface RecipeTagsSectionProps {
@@ -17,9 +23,9 @@ interface RecipeTagsSectionProps {
   onIntolerancesChange: (intolerances: Intolerance[]) => void;
 }
 
-const ALL_DIETS = Object.values(Diet);
-const ALL_HEALTH_GOALS = Object.values(HealthGoal);
-const ALL_INTOLERANCES = Object.values(Intolerance);
+const ALL_DIETS = DIET_OPTIONS.map(option => option.value);
+const ALL_HEALTH_GOALS = HEALTH_GOAL_OPTIONS.map(option => option.value);
+const ALL_INTOLERANCES = INTOLERANCE_OPTIONS.map(option => option.value);
 
 export const RecipeTagsSection: React.FC<RecipeTagsSectionProps> = ({
   diets,

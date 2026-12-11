@@ -6,7 +6,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { Chip } from '#components/molecules/Chip';
 import { Text } from '#components/atoms/Text';
 import { Icon } from '#components/atoms/Icon';
-import type { Cuisine } from '#graphql/generated/schemaTypes';
+import type { Cuisine } from '#entities/recipe/domain/recipeCategories';
 import {
   POPULAR_CUISINES,
   getAllCuisineOptions,

@@ -1,23 +1,20 @@
+import { holdsPantryItem } from '#entities/pantryItem/pantryItemData';
 import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
 import { errorService } from '#services/errorService';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
-import { dropRankedUnits } from '#features/pantry/cache/rankedUnits';
-import {
-  TopLevelErrorCode,
-  UsagePurpose,
-} from '#graphql/generated/schemaTypes';
+import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import type { StatedUse, StatedWaste } from '#features/pantry/types';
-import { UsePantryItemActions_IdFragmentDoc } from './usePantryItemActions.generated';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { stockAmountOf, type RestockContents } from '#domain/stockAmount';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
 import {
   useRecordPantryUsage,
   type PantryUsage,
 } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 interface UsePantryItemActionsOptions {
   pantryId: string | undefined;
@@ -27,8 +24,8 @@ interface UsePantryItemActionsOptions {
   };
 }
 
-// One modal at a time, holding only the id: the modal reads the item through
-// `useFragment`, so a write to it shows in the open modal.
+// One modal at a time, holding only the id: the modal reads the item's row,
+// so a write to it shows in the open modal.
 type ModalType = 'consume' | 'waste' | 'restock';
 type ActiveModal =
   | { type: null }
@@ -42,7 +39,6 @@ export function usePantryItemActions({
   navigateTo,
 }: UsePantryItemActionsOptions) {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const { restock } = usePantryRestock(pantryId);
   // Single state for all modals — only one can be open at a time
   const [activeModal, setActiveModal] = useState<ActiveModal>(CLOSED_MODAL);
@@ -53,9 +49,11 @@ export function usePantryItemActions({
 
   const closeModal = () => setActiveModal(CLOSED_MODAL);
 
-  const refetchRankedUnits = () => dropRankedUnits(client.cache);
-
   const { recordUsage: sendUsage } = useRecordPantryUsage();
+  // A typed cost is in the account's currency, as the form shows it.
+  const currency = usePreferredCurrency();
+  const inCurrency = (amount: number | undefined) =>
+    amount === undefined ? undefined : { amount, currencyCode: currency };
 
   /**
    * Consume and waste are one usage write; `purpose` tells them apart. The
@@ -100,7 +98,7 @@ export function usePantryItemActions({
       quantity,
       usageUnitId,
       usage: {
-        purpose: UsagePurpose.Waste,
+        purpose: 'WASTE',
         notes: notes || undefined,
         wasteReason,
         isComposted,
@@ -131,11 +129,14 @@ export function usePantryItemActions({
       }),
       ...stated,
       notes: notes || undefined,
-      costPerUnit,
-      totalCost,
+      costPerUnit: inCurrency(costPerUnit),
+      totalCost: inCurrency(totalCost),
       expiresOn: expiresAt ? toDateKey(expiresAt) : null,
       present: contents ? 'none' : 'alert',
-      on: { [TopLevelErrorCode.UnitInvalid]: refetchRankedUnits },
+      on: {
+        [TopLevelErrorCode.UnitInvalid]: () =>
+          rereadRankedUnits(activeModal.itemId),
+      },
     });
     if (settled.status === 'rejected') {
       if (!contents) return null;
@@ -149,29 +150,14 @@ export function usePantryItemActions({
     return null;
   };
 
-  // Opens the modal only when the cache holds the item.
-  const hasItemInCache = (itemId: string): boolean => {
-    const cacheId = client.cache.identify({
-      __typename: 'PantryItem',
-      id: itemId,
-    });
-    if (!cacheId) return false;
-    const data = client.cache.readFragment<{ id: string }>({
-      id: cacheId,
-      fragment: UsePantryItemActions_IdFragmentDoc,
-      optimistic: true,
-    });
-    return !!data?.id;
-  };
-
-  // Swipe actions: each opens its modal only when the cache holds the item.
+  // Swipe actions: each opens its modal only when the device holds the item.
   const opensModal = (type: ModalType) => (itemId: string) => {
-    if (hasItemInCache(itemId)) setActiveModal({ type, itemId });
+    if (holdsPantryItem(itemId)) setActiveModal({ type, itemId });
   };
 
   /** The restock form, asking for the amount for `reason`; false when it cannot open. */
   const openRestockAsking = (itemId: string, reason: string): boolean => {
-    if (!hasItemInCache(itemId)) return false;
+    if (!holdsPantryItem(itemId)) return false;
     setActiveModal({ type: 'restock', itemId, reason });
     return true;
   };

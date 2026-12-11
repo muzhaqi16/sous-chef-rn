@@ -1,38 +1,6 @@
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import type {
-  MembershipRole,
-  MembershipStatus,
-} from '#graphql/generated/schemaTypes';
+import type { ListCollaborator } from '#entities/shoppingList/domain/collaborator';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
-
-/**
- * Loose `Membership` shape: different queries select different subsets, so every
- * field beyond `id`/`role`/`status` is optional and the shapes interchange.
- */
-export type Member = {
-  id: string;
-  role: MembershipRole;
-  status?: MembershipStatus;
-  homeId?: string;
-  userId?: string;
-  displayName?: string | null;
-  canManageHome?: boolean;
-  canViewPantry?: boolean;
-  canEditPantry?: boolean;
-  canAddItems?: boolean;
-  canRemoveItems?: boolean;
-  canInviteOthers?: boolean;
-  user?: {
-    id: string;
-    email?: string | null;
-    /** Readable by anyone sharing a home or list, whatever the profile says. */
-    displayName?: string | null;
-    profile?: {
-      displayName?: string | null;
-    } | null;
-  } | null;
-};
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** What a row names a person by; the queries that name one select these. */
 export type NamedPerson = {
@@ -56,30 +24,8 @@ export function personName(
   );
 }
 
-/** Resolves to "You" for `currentUserId`, else the first non-empty name source. */
-export function getMemberDisplayName(
-  member: Member,
-  translate: Translate,
-  currentUserId?: string,
-): string {
-  if (currentUserId && member.user?.id === currentUserId) {
-    return translate('homeDetail.youLabel');
-  }
-
-  return (
-    firstNonBlank(
-      member.displayName,
-      member.user?.displayName,
-      member.user?.profile?.displayName,
-      member.user?.email?.split('@')[0],
-      member.user?.email,
-    ) ?? translate('labels.unknown')
-  );
-}
-
-/** Picked from the generated fragment, so it tracks the schema. */
 export type CollaboratorDisplayShape = Pick<
-  ShoppingListCollaboratorFragment,
+  ListCollaborator,
   'email' | 'collaboratorId' | 'collaborator'
 >;
 

@@ -1,14 +1,14 @@
-# A household's usual-store writes, local-first. Each is absolute and safe to
-# repeat, and answers the whole list, which writeUsualStores writes over the
-# UsualStores query; a removal reads only the keys, as removals do, and the
-# next read of the list restates the rest.
+# A household's usual-store writes, local-first, each a row write. Each is
+# absolute and safe to repeat, and answers the owner's list, which settles the
+# owner's held rows; a removal reads only the keys, as removals do.
 mutation AddUsualStore($input: AddUsualStoreInput!) {
   addUsualStore(input: $input) {
     __typename
     ... on AddUsualStorePayload {
+      converged
       usualStores {
         id
-        ...UsualStoreReaders
+        ...usualStore_row
       }
     }
     ... on Error {
@@ -17,7 +17,9 @@ mutation AddUsualStore($input: AddUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -26,9 +28,10 @@ mutation UpdateUsualStore($input: UpdateUsualStoreInput!) {
   updateUsualStore(input: $input) {
     __typename
     ... on UpdateUsualStorePayload {
+      converged
       usualStores {
         id
-        ...UsualStoreReaders
+        ...usualStore_row
       }
     }
     ... on Error {
@@ -37,7 +40,9 @@ mutation UpdateUsualStore($input: UpdateUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -46,6 +51,7 @@ mutation RemoveUsualStore($input: RemoveUsualStoreInput!) {
   removeUsualStore(input: $input) {
     __typename
     ... on RemoveUsualStorePayload {
+      converged
       usualStores {
         id
       }
@@ -56,7 +62,9 @@ mutation RemoveUsualStore($input: RemoveUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

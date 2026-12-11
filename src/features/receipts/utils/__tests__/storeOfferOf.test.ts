@@ -1,4 +1,4 @@
-import type { ReceiptMatchState } from '../../hooks/useReceiptMatches';
+import type { ReceiptMatchState } from '../../domain/receiptMatch';
 import { storeOfferOf } from '../storeOfferOf';
 
 const API = { id: 'store-own', name: 'Kroger' };

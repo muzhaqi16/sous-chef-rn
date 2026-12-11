@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { SelectorContent } from '../../../../src/components/organisms/AnimatedItemSelector/SelectorContent';
 import type { SelectorConfig } from '../../../../src/components/organisms/AnimatedItemSelector/types';
 
@@ -29,24 +29,22 @@ describe('SelectorContent', () => {
   };
 
   it('renders loading state', () => {
-    const { getByText } = render(
-      <SelectorContent config={{ ...baseConfig, loading: true }} />,
-    );
-    expect(getByText('Loading...')).toBeTruthy();
+    render(<SelectorContent config={{ ...baseConfig, loading: true }} />);
+    expect(screen.getByText('Loading...')).toBeTruthy();
   });
 
   it('renders empty state with default message', () => {
-    const { getByText } = render(<SelectorContent config={baseConfig} />);
-    expect(getByText('No items yet')).toBeTruthy();
+    render(<SelectorContent config={baseConfig} />);
+    expect(screen.getByText('No items yet')).toBeTruthy();
   });
 
   it('renders empty state with custom message', () => {
-    const { getByText } = render(
+    render(
       <SelectorContent
         config={{ ...baseConfig, emptyMessage: 'Nothing here' }}
       />,
     );
-    expect(getByText('Nothing here')).toBeTruthy();
+    expect(screen.getByText('Nothing here')).toBeTruthy();
   });
 
   it('renders items when data is provided', () => {
@@ -54,9 +52,7 @@ describe('SelectorContent', () => {
       { id: '1', name: 'Item 1' },
       { id: '2', name: 'Item 2' },
     ];
-    const { toJSON } = render(
-      <SelectorContent config={{ ...baseConfig, data }} />,
-    );
-    expect(toJSON()).toBeTruthy();
+    render(<SelectorContent config={{ ...baseConfig, data }} />);
+    expect(screen.toJSON()).toBeTruthy();
   });
 });

@@ -1,125 +1,13 @@
-# Structural shape passed between shopping-list modal hooks
-# (`useMoveToPantry`, `useQuantityEditModal`, `useClearShoppingListItems`,
-# `ShoppingListModalsContext`, etc.). Not spread by any operation — only
-# used as a TypeScript type at the boundary where masked fragment refs are
-# materialized and handed between hooks. Per-hook splits would each
-# duplicate this identical shape; this is the one acknowledged exception
-# to strict per-consumer ownership.
-fragment ShoppingListItemDisplayFragment on ShoppingListItem {
-  id
-  # The row's parent list. Not shown anywhere: `moveToPantry.ts` reads it to
-  # find the list a moved row leaves.
-  shoppingList {
-    id
-  }
-  itemName
-  quantity
-  quantityInput
-  purchaseInfo {
-    isPurchased
-    # The row renders a stocked line differently, and a field the write omits
-    # is a field the cache does not hold — so the writers carry it too.
-    movedToPantryAt
-  }
-  version
-  updatedAt
-  category
-  notes
-  unitName
-  unit {
-    id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    # A counted line takes a move's package count as its own (useMoveToPantry).
-    type
-  }
-  sortOrder
-  item {
-    id
-    imageUrl
-    images {
-      id
-      url
-      kind
-    }
-  }
-}
-
-# Canonical shape for a ShoppingListOwnership in the cache.
-# Spread by: shoppingList.graphql (GetShoppingListDetails, CreateShoppingList,
-#   UpdateShoppingList), useRecipeDetail.graphql (GetShoppingListsLite)
-# Read via useFragment by: useShoppingListDetails.ts,
-#   useShoppingListPermissions.ts
-# Kept shared — all 6 consumers need the identical write-back shape.
-fragment ShoppingListOwnershipFragment on ShoppingListOwnership {
-  id
-  userId
-  user {
-    id
-    email
-    displayName
-    profile {
-      id
-      displayName
-      avatar
-    }
-  }
-}
-
-# Canonical shape for a ShoppingListCollaborator in the cache.
-# Spread by: shoppingList.graphql (GetShoppingListDetails, AddCollaborator),
-#   collaboration.graphql (CollaborationChanges subscription)
-# Read via useFragment by: useShoppingListDetails.ts,
-#   useShoppingListPermissions.ts
-# Kept shared — all 6 consumers need the identical write-back shape.
-fragment ShoppingListCollaboratorFragment on ShoppingListCollaborator {
-  id
-  email
-  role
-  status
-  collaboratorId
-  canEdit
-  canAddItems
-  canRemoveItems
-  canEditItems
-  canMarkPurchased
-  # A collaborator invites only holding it, and only roles whose flags they hold.
-  canInviteOthers
-  invitedAt
-  collaborator {
-    id
-    email
-    # Gated by the SHARING relationship, not by profileVisibility, so a
-    # collaborator on this list reads it even with a private profile — which
-    # `profile` below does not survive.
-    displayName
-    profile {
-      id
-      displayName
-      avatar
-    }
-  }
-}
-
 # The whole purchase record on a shopping-list item.
-# Spread by: shoppingList.graphql (UpdateShoppingListItem),
-#   useShoppingListSubscriptions.graphql (useShoppingListSubscriptions_item)
-# Read via the cache by: ItemDetail.tsx (which selects these fields inline
+# Spread by: listFeed.graphql (listFeed_line), so each line row holds it whole
+# Read from the row by: ItemDetail.tsx (which selects these fields inline
 #   rather than spreading this, because a named spread would mask them from
 #   its direct field reads under `dataMasking`)
 #
-# Shared because the five fields are ONE FACT, not five. The
-# `ShoppingListItemPurchaseInfo` merge in `apollo/cache.ts` clears whatever a
-# write omits whenever `isPurchased` changes — so a writer that selects the
-# flag alone does not merely fail to update the amounts, it erases them. Every
-# request that can change the purchased state therefore has to carry the whole
-# record, and one definition is what makes that impossible to get wrong.
-# `__tests__/graphql/purchaseInfoCompleteness.test.ts` enforces it for any
-# selection that does not spread this.
+# The five fields are ONE FACT, not five: a selection carrying the flag alone
+# says nothing of the amounts beside it. One definition keeps every record
+# whole; `__tests__/graphql/purchaseInfoCompleteness.test.ts` enforces it for
+# any selection that does not spread this.
 fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   isPurchased
   # When this line's purchase reached the pantry. Part of the purchase record
@@ -127,7 +15,10 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   # cache merge clears the rest on — the line re-entering an unpurchased state.
   movedToPantryAt
   purchasedQuantity
-  purchasedPrice
+  purchasedPrice {
+    amount
+    currencyCode
+  }
   purchaseDate
   purchasedBy {
     id
@@ -167,13 +58,6 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   unitName
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
   }
   # The row reads it in the user's unit system; null on a local line.
   amount {
@@ -199,17 +83,18 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   sortOrder
   # The row reads it; a write that leaves it out blanks the row.
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   # Store mode groups by it; a write that leaves it out blanks the row.
   storeDepartment
@@ -243,12 +128,6 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   netWeight
   netWeightUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   storeInfo {
     preferredStore {

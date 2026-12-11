@@ -9,12 +9,12 @@ import { isAbortError } from '#utils/isAbortError';
 import { isStoreResetCancellation } from '#utils/errors/libraryErrorMessages';
 import { isNetworkError } from '#utils/isNetworkError';
 import { serializeError } from '#utils/errorSerialization';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { isOwnKey } from '#utils/isOwnKey';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { isOwnKey } from '#domain/isOwnKey';
 import {
   GraphQLNetworkError,
   refusalEnvelopeOf,
-} from '#utils/errors/graphqlErrors';
+} from '#apollo/utils/graphqlErrors';
 import {
   CombinedGraphQLErrors,
   CombinedProtocolErrors,
@@ -25,7 +25,8 @@ import {
   isQueryComplexityError,
   describeQueryComplexity,
 } from '#utils/errors/queryComplexity';
-import { isVersionConflictError } from '#utils/errors/versionConflict';
+import { isVersionConflictError } from '#apollo/utils/versionConflict';
+import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
 import { Telemetry } from '#services/telemetry';
 import { t, type KeyUnder } from '#i18n';
 import type { Translate } from '#i18n/types';
@@ -69,7 +70,11 @@ function toValidationErrors(
 /** Every code the server can send: the two generated enums. */
 type ServerErrorCode = `${ErrorCode}` | `${TopLevelErrorCode}`;
 /** Codes this client raises itself, which have no SDL. */
-type ClientErrorCode = 'NETWORK_ERROR' | 'CIRCUIT_OPEN' | 'CIRCUIT_HALF_OPEN';
+type ClientErrorCode =
+  | 'NETWORK_ERROR'
+  | 'CIRCUIT_OPEN'
+  | 'CIRCUIT_HALF_OPEN'
+  | 'NEEDS_CONNECTION';
 
 export class ErrorService {
   /**
@@ -115,10 +120,6 @@ export class ErrorService {
     VALIDATION_FAILED: 'validationFailed',
     VALIDATION_UNIQUE_CONSTRAINT: 'uniqueConstraint',
 
-    // Resource Errors
-    RESOURCE_NOT_FOUND: 'resourceNotFound',
-    RESOURCE_CONFLICT: 'resourceConflict',
-
     // Rate Limiting Errors
     RATE_LIMIT_EXCEEDED: 'rateLimitExceeded',
 
@@ -129,6 +130,8 @@ export class ErrorService {
     NETWORK_ERROR: 'offline',
     CIRCUIT_OPEN: 'offline',
     CIRCUIT_HALF_OPEN: 'reconnecting',
+    // A write that needs the server, refused before it was sent.
+    NEEDS_CONNECTION: 'needsConnection',
 
     // Query Complexity Errors
     PAGINATION_LIMIT_EXCEEDED: 'genericRetry',
@@ -136,6 +139,7 @@ export class ErrorService {
     // Version Control Errors
     VERSION_CONFLICT: 'versionConflict',
 
+    // Resource Errors, one spelling on both channels
     NOT_FOUND: 'resourceNotFound',
     CONFLICT: 'resourceConflict',
     UNIT_INVALID: 'unitInvalid',
@@ -150,7 +154,6 @@ export class ErrorService {
     HOME_MEMBERSHIP_REMOVED: 'homeMembershipRemoved',
     HOME_MEMBERSHIP_SUSPENDED: 'homeMembershipSuspended',
     OPERATION_RATE_LIMITED: 'rateLimitExceeded',
-    RESOURCE_VERSION_CONFLICT: 'versionConflict',
     WS_OPERATION_NOT_ALLOWED: 'operationNotAllowed',
     // Refused before execution: the request is larger than the server reads.
     PAYLOAD_TOO_LARGE: 'payloadTooLarge',
@@ -162,9 +165,11 @@ export class ErrorService {
     SUBSCRIPTION_ERROR: 'genericRetry',
     SUBSCRIPTION_FILTER_ERROR: 'genericRetry',
     SUBSCRIPTION_LIMIT_EXCEEDED: 'genericRetry',
-    // Should never be DISPLAYED: both classifiers treat it as converged. Mapped
-    // only to keep the table total.
-    IDEMPOTENT_REPLAY: 'genericRetry',
+    // The same write's earlier send is still running: a resend answers it.
+    OPERATION_IN_PROGRESS: 'genericRetry',
+    // This build sent a write's key or id twice: nothing the person can fix.
+    OPERATION_ID_REUSED: 'genericLater',
+    ALREADY_EXISTS: 'genericLater',
 
     // Pantry Errors
     PANTRY_ITEM_ALREADY_EXISTS: 'pantryItemAlreadyExists',
@@ -195,6 +200,12 @@ export class ErrorService {
     TopLevelErrorCode.ServiceUnavailable,
     TopLevelErrorCode.SubscriptionError,
     TopLevelErrorCode.SubscriptionFilterError,
+  ]);
+
+  // A key or a minted id this build sent twice: a bug of the app's, never the person's.
+  private static readonly CLIENT_FAULTS = new Set<string>([
+    TopLevelErrorCode.OperationIdReused,
+    ErrorCode.AlreadyExists,
   ]);
 
   // BAD_USER_INPUT is Apollo's, passed through for a malformed typed value.
@@ -247,7 +258,8 @@ export class ErrorService {
   isExpectedUserError(errorCode: string): boolean {
     return (
       ErrorService.SERVER_CODES.has(errorCode) &&
-      !ErrorService.SERVICE_FAULTS.has(errorCode)
+      !ErrorService.SERVICE_FAULTS.has(errorCode) &&
+      !ErrorService.CLIENT_FAULTS.has(errorCode)
     );
   }
 
@@ -350,8 +362,7 @@ export class ErrorService {
       // conditions share 403. Deliberately NOT an AUTH_* code: isAuthError()
       // must stay false, or a key-provisioning fault reads as a dead session.
       else if (statusCode === 403) errorCode = TopLevelErrorCode.Forbidden;
-      else if (statusCode === 404)
-        errorCode = TopLevelErrorCode.ResourceNotFound;
+      else if (statusCode === 404) errorCode = TopLevelErrorCode.NotFound;
       else if (statusCode === 429)
         errorCode = TopLevelErrorCode.RateLimitExceeded;
       else if (statusCode >= 500)
@@ -368,6 +379,9 @@ export class ErrorService {
     } else if (error instanceof GraphQLNetworkError) {
       errorCode = 'NETWORK_ERROR';
       diagnostic = error.message;
+    } else if (isOfflineRejectedError(error)) {
+      errorCode = 'NEEDS_CONNECTION';
+      diagnostic = error instanceof Error ? error.message : null;
     } else if (error instanceof Error && isNetworkError(error)) {
       // Before the plain `instanceof Error` arm, which a fetch failure also
       // satisfies: read there it is UNKNOWN_ERROR, "an unexpected error".
@@ -453,7 +467,12 @@ const TRANSPORT_CODES = new Set(['NETWORK_ERROR', 'CIRCUIT_OPEN']);
  */
 export const isTransportFailure = (error: unknown): boolean => {
   const code = errorService.codeOf(error);
-  return !code || code === 'UNKNOWN_ERROR' || TRANSPORT_CODES.has(code);
+  return (
+    !code ||
+    code === 'UNKNOWN_ERROR' ||
+    code === 'NEEDS_CONNECTION' ||
+    TRANSPORT_CODES.has(code)
+  );
 };
 
 export const localizedErrorMessage = (

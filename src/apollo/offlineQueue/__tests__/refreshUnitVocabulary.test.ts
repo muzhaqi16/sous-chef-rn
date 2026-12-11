@@ -1,5 +1,6 @@
-import { gql } from '@apollo/client';
+import { ApolloClient, ApolloLink, gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import {
   registerApolloClient,
   clearApolloClient,
@@ -7,15 +8,6 @@ import {
 import { refreshUnitVocabulary } from '#apollo/offlineQueue/refreshUnitVocabulary';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
-
-jest.mock('#store', () => ({
-  useStore: {
-    getState: () => ({
-      setCachedUnits: jest.fn(),
-      setLastUnitsFetchedAt: jest.fn(),
-    }),
-  },
-}));
 
 const UNIT_FRAGMENT = gql`
   fragment RetiredUnit on Unit {
@@ -27,7 +19,7 @@ const UNIT_FRAGMENT = gql`
 
 const UNITS_QUERY = gql`
   query CachedUnits {
-    units {
+    searchUnits(query: "tbsp") {
       id
       symbol
       name
@@ -47,7 +39,7 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
     seedQuery(cache, {
       query: UNITS_QUERY,
       data: {
-        units: [
+        searchUnits: [
           asAbbreviation({
             __typename: 'Unit',
             id: 'unit-retired',
@@ -57,7 +49,13 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
         ],
       },
     });
-    registerApolloClient({ cache } as never);
+    registerApolloClient(
+      new ApolloClient({
+        cache,
+        link: ApolloLink.empty(),
+        defaultOptions: APOLLO_DEFAULT_OPTIONS,
+      }),
+    );
     return cache;
   };
 

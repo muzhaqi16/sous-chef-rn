@@ -15,6 +15,14 @@ import { RecommendedRecipeList } from '#features/recipes/ui/RecommendedRecipeLis
 
 import type { StaticScreenProps } from '@react-navigation/native';
 import { formatDateTimeLong } from '#utils/formatters/date';
+import type { NotificationAction } from '#features/notifications/domain/notification';
+import type { TranslationKey } from '#i18n';
+
+const ACTION_LABEL: Record<NotificationAction, TranslationKey> = {
+  ACCEPT_HOME_INVITE: 'notifications.acceptHomeInvitation',
+  ACCEPT_SHOPPING_LIST_INVITE: 'notifications.acceptInvitation',
+  VIEW_EXPIRING_ITEMS: 'notifications.takeAction',
+};
 
 export const NotificationDetailScreen: React.FC<
   // A push, the list and `notifications/:id` all open it with the id alone.
@@ -41,21 +49,18 @@ export const NotificationDetailScreen: React.FC<
 
   const { data, details } = notification;
   const copy = getNotificationCopy(notification, t, today);
-  const recommended =
-    data?.__typename === 'RecipeRecommendationsNotificationData'
-      ? data.recipes
-      : [];
+  const recommended = data.kind === 'recipeRecommendations' ? data.recipes : [];
   const message = <Text role="body">{copy.message}</Text>;
 
   return (
     <NotificationActionHandler>
-      {({ handleNotificationAction, openReminder }) => (
+      {({ handleNotificationAction }) => (
         <SubScreen title={t('labels.notifications')}>
           <View style={styles.header}>
             <View style={styles.iconContainer}>
               <Icon name="notifications" size="lg" tone="primary" />
             </View>
-            <Text role="title" style={styles.title}>
+            <Text role="title" accessibilityRole="header" style={styles.title}>
               {copy.title}
             </Text>
             <Text role="caption" tone="secondary">
@@ -80,21 +85,13 @@ export const NotificationDetailScreen: React.FC<
             </View>
           )}
 
-          {!!notification.requiresAction && !!notification.actionType && (
+          {!!notification.action && (
             <AppPressable
               style={styles.actionButton}
-              onPress={() =>
-                notification.actionType === 'VIEW_EXPIRING_ITEMS'
-                  ? openReminder(notification)
-                  : handleNotificationAction(notification)
-              }
+              onPress={() => handleNotificationAction(notification)}
             >
               <Text role="bodyStrong" style={styles.actionButtonText}>
-                {notification.actionType === 'ACCEPT_HOME_INVITE'
-                  ? t('notifications.acceptHomeInvitation')
-                  : notification.actionType === 'VIEW_EXPIRING_ITEMS'
-                  ? t('notifications.takeAction')
-                  : t('notifications.acceptInvitation')}
+                {t(ACTION_LABEL[notification.action])}
               </Text>
             </AppPressable>
           )}

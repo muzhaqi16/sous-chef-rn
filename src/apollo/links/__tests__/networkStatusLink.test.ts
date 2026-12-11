@@ -1,6 +1,12 @@
-import { Observable, gql } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  InMemoryCache,
+  Observable,
+  gql,
+} from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { ServerError } from '@apollo/client/errors';
-import type { ApolloClient, ApolloLink } from '@apollo/client';
 import { OperationTypeNode, type DocumentNode } from 'graphql';
 import { createNetworkStatusLink } from '../networkStatusLink';
 import { apiReachabilityBreaker } from '../apiReachabilityBreaker';
@@ -47,6 +53,13 @@ const SUBSCRIPTION = gql`
   }
 `;
 
+// An operation carries its client; this link never reaches it.
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+
 function operation(
   query: DocumentNode = QUERY,
   operationType: OperationTypeNode = OperationTypeNode.QUERY,
@@ -59,7 +72,7 @@ function operation(
     getContext: () => ({}),
     setContext: jest.fn(),
     extensions: {},
-    client: {} as ApolloClient,
+    client,
   };
 }
 
@@ -220,6 +233,29 @@ describe('createNetworkStatusLink', () => {
 
     it('leaves the breaker alone for a 500: one request broke', () => {
       run(forwardEmitting(o => o.error(fault(500))));
+
+      expect(recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('leaves the breaker alone for a shed: the API answered that it is busy', () => {
+      const shed = new ServerError('HTTP', {
+        response: new Response('', {
+          status: 503,
+          headers: { 'retry-after': '5' },
+        }),
+        bodyText: JSON.stringify({
+          errors: [
+            {
+              message: 'busy',
+              extensions: { code: 'SERVICE_UNAVAILABLE', disposition: 'RETRY' },
+            },
+          ],
+        }),
+      });
+
+      run(forwardEmitting(o => o.error(shed)));
+      run(forwardEmitting(o => o.error(shed)));
+      run(forwardEmitting(o => o.error(shed)));
 
       expect(recordFailure).not.toHaveBeenCalled();
     });

@@ -1,40 +1,22 @@
 import React, { useEffect } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  homeShoppingList,
-  listDetailsRead,
-  listLinesRead,
-  listOwner,
-  listsRead,
-  ownShoppingList,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aHome } from '#/test-utils/builders/home';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import {
-  CollaboratorRole,
-  ErrorCode,
-  MembershipRole,
-} from '#graphql/generated/schemaTypes';
+import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
-import {
-  DeleteShoppingListDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -52,53 +34,47 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => ({ params: {} }),
   };
 });
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
-
-// A skeleton's minimum time on screen is a clock, held by its own test.
-jest.mock('#features/shoppingList/hooks/useMinimumVisible', () => ({
-  useMinimumVisible: (active: boolean) => active,
-}));
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const ME = 'u1';
-const ALEX = 'u2';
+const ME = 'user-1';
+const ALEX = 'user-2';
+const ALEX_OWNS = { id: ALEX, name: 'Alex' };
 
 /** My own list, five lines of which two are done. */
-const GROCERIES: ShoppingListNode = {
-  ...ownShoppingList('list-1', 'Groceries'),
-  ownerships: [listOwner(ME, 'Sam')],
-  totalItems: 5,
-  completedItems: 2,
-};
+const GROCERIES = aShoppingList({
+  id: 'list-1',
+  name: 'Groceries',
+  owner: { id: ME, name: 'Sam' },
+  lines: [
+    aListLine({ id: 'line-1', name: 'Milk' }),
+    aListLine({ id: 'line-2', name: 'Eggs' }),
+    aListLine({ id: 'line-3', name: 'Bread' }),
+    aListLine({ id: 'line-4', name: 'Oats', bought: true }),
+    aListLine({ id: 'line-5', name: 'Rice', bought: true }),
+  ],
+});
 /** Alex's list in our home, which as a member I may not delete. */
-const PARTY: ShoppingListNode = {
-  ...homeShoppingList('list-2', 'Party', {
-    role: MembershipRole.Member,
-    homeName: 'Family Home',
-  }),
-  ownerships: [listOwner(ALEX, 'Alex')],
-  totalItems: 0,
-  completedItems: 0,
-};
+const PARTY = aShoppingList({
+  id: 'list-2',
+  name: 'Party',
+  home: { id: 'h1', name: 'Family Home' },
+  owner: ALEX_OWNS,
+});
 /** Alex's list in a home I run, which I may delete. */
-const CAMPING: ShoppingListNode = {
-  ...homeShoppingList('list-3', 'Camping', {
-    role: MembershipRole.Admin,
-    homeId: 'h2',
-    homeName: 'Cabin',
-  }),
-  ownerships: [listOwner(ALEX, 'Alex')],
-  totalItems: 0,
-  completedItems: 0,
-};
+const CAMPING = aShoppingList({
+  id: 'list-3',
+  name: 'Camping',
+  home: { id: 'h2', name: 'Cabin' },
+  owner: ALEX_OWNS,
+});
+/** A home I am a member of, and one I run. */
+const HOMES = [
+  aHome({ id: 'h1', name: 'Family Home', role: 'MEMBER' }),
+  aHome({ id: 'h2', name: 'Cabin', role: 'ADMIN' }),
+];
 
 /** Whether the shell's overlay is up, as the tab bar reads it. */
 const shell: { overlayOpen?: boolean } = {};
@@ -110,73 +86,44 @@ function OverlayProbe() {
   return null;
 }
 
-let log = operationLog();
-
-/** The list tab, on Groceries, its switcher opened. */
-type InviteEdge = NonNullable<
-  NonNullable<
-    NonNullable<
-      NonNullable<
-        MockDataFor<typeof GetPendingListInvitesDocument>['me']
-      >['pendingCollaborationInvitesConnection']
-    >['edges']
-  >[number]
->;
-type Invite = InviteEdge['node'];
-
 /** Kim's invitation to her Holiday list. */
-const HOLIDAY_INVITE: Invite = {
-  __typename: 'ShoppingListCollaborator',
+const HOLIDAY_INVITE = {
   id: 'inv-1',
   role: CollaboratorRole.Editor,
   inviterName: 'Kim',
-  shoppingList: { __typename: 'ShoppingList', id: 'list-9', name: 'Holiday' },
+  shoppingList: { id: 'list-9', name: 'Holiday' },
 };
 
+/** How the server answers the switcher's writes. */
+type Answer = (server: EdgeServer) => EdgeServer;
+
+/** The list tab, on Groceries, its switcher opened. */
 async function openSwitcher(
-  answers: ReturnType<typeof recordMock>[] = [],
-  lists: ShoppingListNode[] = [GROCERIES, PARTY, CAMPING],
-  invites: Invite[] = [],
+  answer: Answer = server => server,
+  invites: readonly (typeof HOLIDAY_INVITE)[] = [],
 ) {
-  renderWithApollo(
+  const server = answer(
+    new EdgeServer().answers(GetPendingListInvitesDocument, {
+      me: {
+        __typename: 'User',
+        id: ME,
+        pendingCollaborationInvitesConnection: {
+          edges: invites.map(node => ({ node })),
+        },
+      },
+    }),
+  );
+  renderOnDevice(
     <TabBarActionsProvider>
       <OverlayProbe />
       <ShoppingListMain />
     </TabBarActionsProvider>,
-    {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        listsRead(lists).mock,
-        listDetailsRead(GROCERIES).mock,
-        listLinesRead('list-1', []).mock,
-        recordMock(GetPendingListInvitesDocument, {
-          data: {
-            me: {
-              __typename: 'User',
-              id: ME,
-              pendingCollaborationInvitesConnection: {
-                __typename: 'ShoppingListCollaboratorConnection',
-                edges: invites.map(
-                  (node): InviteEdge => ({
-                    __typename: 'ShoppingListCollaboratorEdge',
-                    node,
-                  }),
-                ),
-              },
-            },
-          },
-        }).mock,
-      ],
-    },
+    { seed: [...HOMES, GROCERIES, PARTY, CAMPING], link: server.link },
   );
-  await log.landed(GetShoppingListsLiteDocument);
-  await log.landed(GetShoppingListDetailsDocument);
-  await log.landed(GetShoppingListItemsFilteredDocument, 2);
   fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
   // Asked for as the switcher opens.
-  await log.landed(GetPendingListInvitesDocument);
+  await server.answered(GetPendingListInvitesDocument);
+  return server;
 }
 
 /** Presses `label` on the last alert raised, as the person answers it. */
@@ -199,7 +146,6 @@ const deleted = (count: number) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   shell.overlayOpen = undefined;
   useStore.setState({
     user: {
@@ -289,23 +235,19 @@ describe('the switcher', () => {
 
 describe('an invitation in the switcher', () => {
   it('opens the list once accepted', async () => {
-    await openSwitcher(
-      [
-        recordMock(AcceptShoppingListInviteDocument, {
-          data: {
-            acceptShoppingListInvite: {
-              __typename: 'AcceptShoppingListInvitePayload',
-              shoppingList: { __typename: 'ShoppingList', id: 'list-9' },
-            },
+    const server = await openSwitcher(
+      answering =>
+        answering.answers(AcceptShoppingListInviteDocument, {
+          acceptShoppingListInvite: {
+            __typename: 'AcceptShoppingListInvitePayload',
+            shoppingList: { id: 'list-9' },
           },
         }),
-      ],
-      undefined,
       [HOLIDAY_INVITE],
     );
 
     fireEvent.press(screen.getByText(t('labels.accept')));
-    await log.landed(AcceptShoppingListInviteDocument);
+    await server.answered(AcceptShoppingListInviteDocument);
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-9');
   });
@@ -370,13 +312,47 @@ describe('deleting from the switcher', () => {
     expect(deleteButton()).toBeDisabled();
   });
 
-  it('deletes one list once confirmed, naming it, and moves off it', async () => {
-    const removal = recordMock(DeleteShoppingListDocument, {
-      data: {
-        deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
+  /** Resolves once the delete has toasted what it deleted: its last step. */
+  const deletionToasted = () =>
+    withDeadline(
+      done => {
+        jest.mocked(toastService.success).mockImplementationOnce(() => {
+          done();
+        });
+        return () => undefined;
       },
-    });
-    await openSwitcher([removal]);
+      () => 'the delete never toasted what it deleted',
+    );
+
+  /**
+   * Resolves once the delete has toasted (`success` what went, `error` a
+   * refusal) and the List is on `id`. It moves off a deleted list a render
+   * after the removal shows, which may come after the toast.
+   */
+  const toastedOn = (kind: 'success' | 'error', id: string) =>
+    withDeadline(
+      done => {
+        let toasted = false;
+        const check = () => {
+          if (toasted && useStore.getState().selectedShoppingListId === id) {
+            done();
+          }
+        };
+        jest.mocked(toastService[kind]).mockImplementationOnce(() => {
+          toasted = true;
+          check();
+        });
+        return useStore.subscribe(check);
+      },
+      () => `the delete never toasted ${kind} with the List on ${id}`,
+    );
+
+  it('deletes one list once confirmed, naming it, and moves off it', async () => {
+    const server = await openSwitcher(answering =>
+      answering.answers(DeleteShoppingListDocument, {
+        deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
+      }),
+    );
 
     longPress('Groceries');
     fireEvent.press(deleteButton());
@@ -385,38 +361,40 @@ describe('deleting from the switcher', () => {
       expect.any(String),
       expect.any(Array),
     );
+    const toasted = toastedOn('success', 'list-2');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => toasted);
 
-    expect(removal.fired[0]).toMatchObject({ input: { id: 'list-1' } });
+    expect(server.requestsFor(DeleteShoppingListDocument)[0]).toMatchObject({
+      input: { id: 'list-1' },
+    });
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
 
   it('counts only what the server deleted', async () => {
-    await openSwitcher([
-      recordMock(DeleteShoppingListDocument, {
-        match: variables => JSON.stringify(variables).includes('list-3'),
-        data: {
-          deleteShoppingList: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'No',
-          },
-        },
-      }),
-      recordMock(DeleteShoppingListDocument, {
-        data: {
-          deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
-        },
-      }),
-    ]);
+    await openSwitcher(server =>
+      server.answersFrom(DeleteShoppingListDocument, variables =>
+        JSON.stringify(variables).includes('list-3')
+          ? {
+              deleteShoppingList: {
+                __typename: 'ForbiddenError',
+                code: ErrorCode.Forbidden,
+                message: 'No',
+              },
+            }
+          : {
+              deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
+            },
+      ),
+    );
 
     longPress('Groceries');
     fireEvent.press(row('Camping'));
     fireEvent.press(deleteButton());
+    const toasted = deletionToasted();
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument, 2);
+    await act(() => toasted);
 
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
@@ -424,29 +402,28 @@ describe('deleting from the switcher', () => {
   // The removal shows at once and the List moves off it; the refusal brings
   // both back.
   it('says nothing was deleted when the server refused all of it, and stays on the list', async () => {
-    await openSwitcher([
-      recordMock(DeleteShoppingListDocument, {
-        data: {
-          deleteShoppingList: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'No',
-          },
+    await openSwitcher(server =>
+      server.answers(DeleteShoppingListDocument, {
+        deleteShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'No',
         },
       }),
-    ]);
+    );
 
     longPress('Groceries');
     fireEvent.press(deleteButton());
+    const refused = toastedOn('error', 'list-1');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => refused);
 
     expect(toastService.success).not.toHaveBeenCalled();
     expect(useStore.getState().selectedShoppingListId).toBe('list-1');
   });
 
   it('hides invitations while picking', async () => {
-    await openSwitcher([], undefined, [HOLIDAY_INVITE]);
+    await openSwitcher(undefined, [HOLIDAY_INVITE]);
     expect(screen.getByText(t('labels.accept'))).toBeTruthy();
 
     longPress('Groceries');

@@ -1,20 +1,30 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import type { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { useState } from 'react';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { chainOption, storeOption, type StoreOption } from '#domain/stores';
-import type { UsualStoreEntry } from '#entities/store/usualStores';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+import {
+  byUse,
+  comparedSince,
+  isCompared,
+  type UsualStore,
+  type UsualStoreSource,
+} from '#entities/store/domain/store';
+import {
+  useHeldUsualStores,
+  useListedStoreIds,
+  useStoreOwner,
+} from '#entities/store/storeData';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 /** A usual store as a row shows it. */
 export interface UsualStoreRow extends StoreOption {
   pinned: boolean;
-  /** The server's: pinned, or used within 90 days. */
+  /** Pinned, used within 90 days, or the target of one of its owner's lists. */
   compared: boolean;
   addedVia: UsualStoreSource;
   lastUsedAt: string | null;
 }
 
-const toRow = (entry: UsualStoreEntry): UsualStoreRow | null => {
+const toRow = (entry: UsualStore, compared: boolean): UsualStoreRow | null => {
   const option = entry.store
     ? storeOption(entry.store, { added: true })
     : entry.chain
@@ -24,50 +34,42 @@ const toRow = (entry: UsualStoreEntry): UsualStoreRow | null => {
   return {
     ...option,
     pinned: entry.pinned,
-    compared: entry.compared,
+    compared,
     addedVia: entry.addedVia,
     lastUsedAt: entry.lastUsedAt,
   };
 };
 
-const lastUsed = (row: UsualStoreRow) =>
-  row.lastUsedAt ? Date.parse(row.lastUsedAt) : 0;
-
-// The API's order, kept after a local pin: pinned, compared, then most recent.
-const byUse = (a: UsualStoreRow, b: UsualStoreRow) =>
-  Number(b.pinned) - Number(a.pinned) ||
-  Number(b.compared) - Number(a.compared) ||
-  lastUsed(b) - lastUsed(a);
-
 /**
- * A household's usual stores (`homeId` null: the caller's own), pinned first,
- * then by most recent use; null until read, and while `skip`. The usual-stores
- * screen reads `cache-and-network`, so another member's change shows on each
- * open.
+ * A household's usual stores (`homeId` null: the caller's only household,
+ * else their own), from the device's rows: pinned first, then compared, then
+ * by most recent use; null until the owner's scope is held, and while `skip`.
  */
 export function useUsualStores(
   homeId: string | null,
-  {
-    fetchPolicy,
-    skip = false,
-  }: { fetchPolicy: 'cache-first' | 'cache-and-network'; skip?: boolean },
+  { skip = false }: { skip?: boolean } = {},
 ) {
-  const { data, loading, error, refetch } = useQuery(
-    UsualStoresDocument,
-    skip ? skipToken : { variables: { homeId }, fetchPolicy },
-  );
+  const offline = useIsApiUnavailable();
+  const owner = useStoreOwner(homeId);
+  const held = useHeldUsualStores(skip ? null : owner);
+  const listed = useListedStoreIds(owner);
+  // Read once per mount: a window of 90 days does not move while it shows.
+  const [since] = useState(() => comparedSince(Date.now()));
 
-  // A skipped query keeps its last answer, which may be another household's.
-  const answered = skip ? undefined : data?.usualStores;
-  const preserved = usePreservedQueryData(answered, undefined, homeId ?? '');
-  const entries = skip ? undefined : preserved;
   return {
-    stores: entries
-      ? entries.flatMap(entry => toRow(entry) ?? []).sort(byUse)
+    stores: held
+      ? held
+          .flatMap(
+            entry => toRow(entry, isCompared(entry, since, listed)) ?? [],
+          )
+          .sort(byUse)
       : null,
-    loading: loading && !entries,
-    /** Only while nothing is cached: a failed refresh keeps the list. */
-    error: entries ? undefined : error,
-    refetch,
+    /** The owner's scope is not held yet, and the server can be asked. */
+    loading: !skip && !!owner && held === null && !offline,
+    /** Settles once the feed has read what changed. */
+    refetch: (): Promise<void> => {
+      feedEngine.catchUp();
+      return feedEngine.whenSettled();
+    },
   };
 }

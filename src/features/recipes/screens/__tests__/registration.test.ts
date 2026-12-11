@@ -1,11 +1,6 @@
 jest.mock('@react-navigation/native-stack', () => ({
   createNativeStackScreen: <T>(config: T): T => config,
 }));
-jest.mock('../RecipeDetail', () => ({ RecipeDetail: () => null }));
-jest.mock('../RecipeForm', () => ({ RecipeFormScreen: () => null }));
-jest.mock('../SavedRecipes', () => ({ SavedRecipes: () => null }));
-jest.mock('../MyRecipes', () => ({ MyRecipes: () => null }));
-jest.mock('../RecipeLinkScreen', () => ({ RecipeLinkScreen: () => null }));
 
 import { expectDeclaresLinkingIntent } from '#/test-utils/screenRegistration';
 import { recipeDetailScreens } from '../registration';

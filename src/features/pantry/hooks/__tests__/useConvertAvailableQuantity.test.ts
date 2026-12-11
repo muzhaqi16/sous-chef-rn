@@ -1,9 +1,7 @@
-import { act } from '@testing-library/react-native';
 import {
-  renderHookWithApollo,
-  recordMock,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
 import { useConvertAvailableQuantity } from '../useConvertAvailableQuantity';
 
@@ -16,45 +14,40 @@ const options = {
 };
 
 it('converts on the initial render and re-evaluates when stock changes', async () => {
-  const log = operationLog();
-  const answer = recordMock(ConvertQuantityDocument, {
-    dataFor: variables => ({
+  const server = new EdgeServer().answersFrom(
+    ConvertQuantityDocument,
+    variables => ({
       convertQuantity: { value: Number(variables.quantity) * 16 },
     }),
-  });
-  const { result, rerender } = renderHookWithApollo(
-    props => useConvertAvailableQuantity(props),
-    { initialProps: options, links: [log.link], operationMocks: [answer.mock] },
   );
-  await act(async () => {
-    await log.answered(ConvertQuantityDocument);
-  });
+  let held = options;
+  const { result, rerender } = renderHookOnDevice(
+    () => useConvertAvailableQuantity(held),
+    { link: server.link },
+  );
+  await server.answered(ConvertQuantityDocument);
   expect(result.current.availableInSelectedUnit).toBe(32);
-  rerender({ ...options, availableInTrackingUnit: 1 });
-  await act(async () => {
-    await log.answered(ConvertQuantityDocument, 2);
-  });
+  held = { ...options, availableInTrackingUnit: 1 };
+  rerender(undefined);
+  await server.answered(ConvertQuantityDocument, 2);
   expect(result.current.availableInSelectedUnit).toBe(16);
 });
 it('distinguishes a refused conversion from a missing network answer', async () => {
-  const log = operationLog();
-  const answer = recordMock(ConvertQuantityDocument, {
-    data: { convertQuantity: null },
+  const server = new EdgeServer().answers(ConvertQuantityDocument, {
+    convertQuantity: null,
   });
-  const { result } = renderHookWithApollo(
+  const { result } = renderHookOnDevice(
     () => useConvertAvailableQuantity(options),
-    { links: [log.link], operationMocks: [answer.mock] },
+    { link: server.link },
   );
-  await act(async () => {
-    await log.answered(ConvertQuantityDocument);
-  });
+  await server.answered(ConvertQuantityDocument);
   expect(result.current).toMatchObject({
     availableInSelectedUnit: null,
     conversionUnavailable: true,
   });
 });
 it('uses actual contents for the matching unit without converting package counts', () => {
-  const { result } = renderHookWithApollo(() =>
+  const { result } = renderHookOnDevice(() =>
     useConvertAvailableQuantity({
       ...options,
       selectedUnitId: 'fl-oz',

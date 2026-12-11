@@ -1,11 +1,7 @@
 # The photo a household's entries for one catalog item show. Each write answers
-# with every live entry of the household for the item, so the rows and the
-# detail settle from the response with no refetch.
+# with every live entry of the household for the item.
 
-mutation UpdateHomeItemPhoto(
-  $input: UpdateHomeItemPhotoInput!
-  $today: LocalDate!
-) {
+mutation UpdateHomeItemPhoto($input: UpdateHomeItemPhotoInput!) {
   updateHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {
@@ -14,26 +10,15 @@ mutation UpdateHomeItemPhoto(
         id
         ...ItemReaders
       }
+      # The stacks and lines the photo shows on reach their rows through the
+      # feed; the answer names them only.
       pantryItems {
+        version
         id
-        ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
+        version
         id
-        ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {
@@ -42,43 +27,31 @@ mutation UpdateHomeItemPhoto(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation DeleteHomeItemPhoto(
-  $input: DeleteHomeItemPhotoInput!
-  $today: LocalDate!
-) {
+mutation DeleteHomeItemPhoto($input: DeleteHomeItemPhotoInput!) {
   deleteHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {
+      converged
       homeId
       item {
         id
         ...ItemReaders
       }
+      # The clear lands on the stacks and lines it changed, so they are whole.
       pantryItems {
         id
         ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
         id
         ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {
@@ -87,7 +60,9 @@ mutation DeleteHomeItemPhoto(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

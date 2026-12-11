@@ -51,6 +51,7 @@ property, so the helper strips it before ESLint sees the entry.
 | `asKeyof`                      | `as keyof …`, and a key list asserted as `(keyof …)[]` or `Array<keyof …>`. |
 | `asTranslationKey`             | `as TranslationKey` / `as ParseKeys`.                                       |
 | `refetchNetworkStatus`         | `NetworkStatus.refetch`; use `executeRefreshWithFinally`.                   |
+| `sqlString`                    | A string starting a SQL statement; query rows through `rowDb` (Drizzle).    |
 
 `as any` and `as any[]` are not here: `@typescript-eslint/no-explicit-any`
 reports the `any` itself, everywhere. `optimisticResponseCast` overlaps
@@ -112,5 +113,6 @@ A file-scoped override in `eslint/project.js`, never a disable comment:
 | Files                                             | Allows            |
 | ------------------------------------------------- | ----------------- |
 | `src/utils/parseDecimalInput.ts`                  | `parseFloat`      |
+| The replica kernel, the SQLite port               | `sqlString`       |
 | The bottom-sheet hooks and owners                 | `imperativeSheet` |
 | The seed helper, cache probes, `core-portability` | `rawCacheSeed`    |

@@ -24,14 +24,10 @@ import {
   ensureDeviceId,
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
-import {
-  dropUnitSystemAnswers,
-  refreshDeviceUnitSystem,
-} from '#apollo/utils/unitSystemAnswers';
-import { useStore } from '#store';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import { rereadAccountRow } from '#entities/account/accountRow';
+import { holdsSessionTokens } from '#store/sessionAccessors';
 import { backoffDelay, sleep } from '#utils/backoff';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 
 // Fire-and-forget: a failure never blocks a sign-in. A session end leaves the
 // push token: the server pushes only to a live session bound to the device, so
@@ -291,11 +287,9 @@ async function registerDeviceOnce(): Promise<RegistrationOutcome> {
 
     logger.info('Device registered successfully:', { deviceId });
     // Until a session's first registration lands, or after the device's locale
-    // changes, the pickers answered a "Device default" user in the wrong system.
+    // changes, the account's row holds the old meaning of SYSTEM.
     if (recordRegisteredLocale(deviceInfo.language)) {
-      const client = requireApolloClient();
-      dropUnitSystemAnswers(client.cache);
-      void refreshDeviceUnitSystem(client);
+      void rereadAccountRow(requireApolloClient());
     }
     return 'ok';
   } catch (error) {
@@ -310,8 +304,7 @@ async function registerDeviceWithRetry(
   const generation = sessionGeneration;
   // Scheduled on idle, so a session can end before the first attempt runs too.
   const sessionEnded = () =>
-    generation !== sessionGeneration ||
-    !holdsSessionTokens(useStore.getState());
+    generation !== sessionGeneration || !holdsSessionTokens();
   let attempts = 0;
   while (attempts < maxRetries) {
     if (sessionEnded()) return 'sessionEnded';

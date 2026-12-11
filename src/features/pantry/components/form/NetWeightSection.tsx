@@ -7,12 +7,12 @@ import { Text } from '#components/atoms/Text';
 import { FormInput } from '#components/atoms/FormInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
-import type { PantryItemFormData } from './PantryItemForm';
+import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 interface NetWeightSectionProps {
-  control: Control<PantryItemFormData>;
+  control: Control<PantryItemFormValues>;
   /** Re-runs the all-or-nothing rule, which reports on the unit field. */
   onNetWeightChanged: () => void;
   onNetWeightUnitSelected: (unitId: string | null) => void;

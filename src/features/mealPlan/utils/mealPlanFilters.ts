@@ -1,7 +1,4 @@
-import type {
-  MealPlanFilters,
-  MealPlanType,
-} from '#graphql/generated/schemaTypes';
+import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import { matchesTerm } from '#hooks/search/useLocalSearch';
 
 export interface MealPlanFilterState {
@@ -45,29 +42,7 @@ export function hasMealPlanFilter(filters: MealPlanFilterState): boolean {
   );
 }
 
-/**
- * The server's `MealPlanFilters` for the selector state, `undefined` when none
- * is set. Unset keys are omitted, not `undefined`: `filters` is the cache key,
- * so one state names one variant. `isActive` reads `today`.
- */
-export function toMealPlanServerFilters(
-  filters: MealPlanFilterState,
-  today: string,
-): MealPlanFilters | undefined {
-  if (!hasMealPlanFilter(filters)) return undefined;
-  const search = filters.search.trim();
-  return {
-    ...(search ? { search } : {}),
-    ...(filters.activeOnly ? { isActive: true, today } : {}),
-    ...(filters.planType ? { planType: filters.planType } : {}),
-  };
-}
-
-/**
- * The selector filters with the server's semantics (name or description
- * substring; `isActive` = today in range), re-checking server results too: a
- * local create lands in every variant, and an `isActive` page goes stale.
- */
+/** The selector filters: name or description substring, type, and active today. */
 export function filterMealPlans<T extends FilterablePlan>(
   plans: readonly T[],
   filters: MealPlanFilterState,

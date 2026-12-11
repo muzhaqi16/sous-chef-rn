@@ -1,8 +1,13 @@
 import { getApolloClient, requireApolloClient } from '#apollo/clientRegistry';
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
-import { isSignedIn } from '#store/slices/authSlice';
+import { signedInUserId } from '#store/accessors';
+import {
+  isApiUnavailable,
+  isDeviceOnline,
+  isTokenRefreshDeferred,
+  settleDeferredTokenRefresh,
+} from '#store/networkAccessors';
+import { liveSessionUserId, sessionAccessToken } from '#store/sessionAccessors';
 import { queueStore } from './queueStore';
 import type {
   QueuedMutation,
@@ -20,7 +25,6 @@ import {
 } from './types';
 import { prepareReplay } from './prepareReplay';
 import type { FeedApplied } from '#apollo/feed/types';
-import { PROMISED_WINDOW_MS, readReplayWindow } from './replayWindow';
 import { lastCleanAnswerAt } from './serverAnswers';
 import {
   narrowToRefusedRows,
@@ -44,10 +48,12 @@ import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { proactiveTokenRefresh } from '../links/refreshToken';
 import { LogoutCleanup } from '../logoutCleanup';
 import { refreshUnitVocabulary } from './refreshUnitVocabulary';
+import { errorService } from '#services/errorService';
 import {
   classifyError,
   calculateRetryDelay,
   classifyReplayResult,
+  isClientFault,
   ReplayRejectedError,
   ReplayNotPreparedError,
   BatchRowDeferredError,
@@ -58,7 +64,7 @@ import {
 import {
   extractMutationPayload,
   isErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
@@ -68,7 +74,10 @@ import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
+import { withJitter } from '#apollo/utils/rateLimit';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
   readServerRow,
@@ -180,9 +189,9 @@ export class QueueManager {
       return this.processingPromise ?? Promise.resolve();
     }
 
-    const state = useStore.getState();
+    const userId = liveSessionUserId();
 
-    if (!isSignedIn(state)) {
+    if (!userId) {
       logger.info('⚠️ Queue: No authenticated user, skipping processing');
       // Counted, not just logged: `logger` is console-only and console is
       // stripped from release builds, so this skip is invisible on a device
@@ -198,13 +207,13 @@ export class QueueManager {
 
     // Don't replay when the server is unreachable (device offline OR the API
     // reachability breaker is open) — replays would just fail and re-trip it.
-    if (isApiUnavailable(state)) {
+    if (isApiUnavailable()) {
       logger.debug('📴 Queue: Server unreachable, skipping processing');
       Telemetry.increment('offline_queue_drain_skipped_total', 1, {
         reason: 'api_unavailable',
       });
       Telemetry.warn('Queue drain skipped: API unavailable', {
-        is_online: state.isOnline,
+        is_online: isDeviceOnline(),
       });
       return;
     }
@@ -220,7 +229,6 @@ export class QueueManager {
       return;
     }
 
-    const userId = state.user.id;
     logger.info(`🔄 Queue: Starting processing for user ${userId}`);
 
     Telemetry.increment('offline_queue_drain_started_total', 1);
@@ -271,9 +279,6 @@ export class QueueManager {
     // Never replay past the server's idempotency-dedup horizon: the dedup
     // record is pruned by then, so a replay would double-apply instead of
     // converging. An expired entry is withdrawn.
-    if (queueStore.hasPendingOlderThan(userId, PROMISED_WINDOW_MS)) {
-      await readReplayWindow();
-    }
     for (const expired of queueStore.expireStalePending(userId)) {
       this.invokeFailureHandler(expired, expired.lastError);
     }
@@ -322,12 +327,12 @@ export class QueueManager {
 
       // Stop replaying the moment the server becomes unreachable — the rest
       // of the queue stays PENDING for the next drain.
-      if (isApiUnavailable(useStore.getState())) {
+      if (isApiUnavailable()) {
         logger.info('📴 Queue: Server became unreachable, pausing');
         break;
       }
 
-      if (useStore.getState().user?.id !== userId) {
+      if (signedInUserId() !== userId) {
         logger.info('🙅 Queue: Signed-in user changed mid-drain, stopping');
         break;
       }
@@ -451,7 +456,6 @@ export class QueueManager {
     let variables: OperationVariables;
     try {
       variables = await prepareReplay(mutation, {
-        cache: client.cache,
         unitsRefreshed: this.staleReferenceRetried.has(mutation.id),
         unitIdForSymbol: async symbol => {
           const { data } = await client.query({
@@ -480,9 +484,12 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
+    const writeId = mutation.pendingWrite?.id;
+    const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
       variables,
+      ...(writeId && pendingWritesOf(client.cache).sendPolicyOf(writeId)),
       context: {
         ...mutation.context,
         skipQueueLink: true,
@@ -504,26 +511,20 @@ export class QueueManager {
     const committed =
       payload?.__typename !== undefined && !isErrorTypename(payload.__typename);
     const refusal = committed ? undefined : result.error;
+    if (refusal) throw refusal;
 
     // Under errorPolicy 'all' a server refusal RESOLVES as an error union
     // member instead of throwing; without this a rejected replay is marked
-    // SUCCESS and dequeued while the optimistic cache write lingers.
-    const outcome = classifyReplayResult(payload, refusal);
-    if (refusal && outcome.status !== 'converged') {
-      throw refusal;
-    }
-    const transientRowCode = transientBatchRowCode(payload);
-    if (outcome.status === 'applied' && transientRowCode !== null) {
-      throw new BatchRowDeferredError(mutation.operationName, transientRowCode);
-    }
+    // SUCCESS and dequeued while its rows still show the change.
+    const outcome = classifyReplayResult(payload);
     if (outcome.status !== 'rejected') {
       this.rebasePending(mutation, rebaseKey, capturedVersion, payload);
     }
     const pendingWriteId = mutation.pendingWrite?.id;
     const pendingWrites = pendingWritesOf(client.cache);
     if (outcome.status === 'converged') {
-      // `APPLIED`: an earlier attempt committed this op and its row is gone or
-      // out of reach, so the root takes nothing. The resync after the drain
+      // `AlreadyApplied`: an earlier send committed this op and its row is gone
+      // or out of reach, so the root takes nothing. The resync after the drain
       // shows what the server holds. Dequeue as success.
       logger.info(
         `✅ Queue: ${mutation.operationName} already committed by an earlier attempt — dropping replay`,
@@ -560,16 +561,31 @@ export class QueueManager {
     reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
       this.adoptSurvivingRow(mutation, adoption),
     );
-    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data);
+    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
 
+    // A resend under this key answers a failed element as it failed, so the
+    // failed ones go on as a write of their own, under a key of its own.
     const refusedRowCode = refusedBatchRowCode(payload);
+    const failedRowCode = refusedRowCode ?? transientBatchRowCode(payload);
+    if (failedRowCode === null) return result.data;
+    const narrowed = narrowToRefusedRows(mutation, payload);
+    if (narrowed) queueStore.narrow(mutation.id, narrowed);
     if (refusedRowCode !== null) {
-      const narrowed = narrowToRefusedRows(mutation, payload);
-      if (narrowed) queueStore.updateMutation(mutation.id, narrowed);
       throw new BatchRowRefusedError(mutation.operationName, refusedRowCode);
     }
-
-    return result.data;
+    // Still to send, so its rows show until it lands.
+    if (narrowed?.pendingWrite) {
+      const document = narrowed.mutation ?? mutation.mutation;
+      pendingWrites.reopen([
+        {
+          ...narrowed.pendingWrite,
+          operationName: operationNameOf(document),
+          document,
+          variables: narrowed.variables,
+        },
+      ]);
+    }
+    throw new BatchRowDeferredError(mutation.operationName, failedRowCode);
   }
 
   private async handleMutationError(
@@ -577,6 +593,11 @@ export class QueueManager {
     error: unknown,
   ): Promise<ProcessingResult> {
     const queueError = classifyError(error);
+    if (isClientFault(error)) {
+      errorService.reportError(error, {
+        operation: `Queue replay of ${mutation.operationName}`,
+      });
+    }
 
     // Auth errors force ONE token refresh, then retry through the same bounded
     // counter as every other retryable error — re-validating the existing token
@@ -606,7 +627,7 @@ export class QueueManager {
         });
         return { success: false, mutationId: mutation.id, error: queueError };
       }
-      useStore.getState().setNeedsTokenRefresh(false);
+      settleDeferredTokenRefresh();
       logger.info(`🔐 Queue: Token refreshed for ${mutation.id}, retrying`);
     }
 
@@ -653,16 +674,17 @@ export class QueueManager {
 
       queueStore.incrementRetry(mutation.id);
 
-      const delay = calculateRetryDelay(
-        mutation.retryCount,
-        this.config.retryDelayMs,
+      // Never sooner than the server asked: a send still running answers its
+      // resend only once it ends.
+      const delay = Math.max(
+        calculateRetryDelay(mutation.retryCount, this.config.retryDelayMs),
+        queueError.retryAfterMs ?? 0,
       );
       await sleep(delay);
 
       // Gate on `isApiUnavailable`, not bare `isOnline`: an open reachability
       // breaker (device online, API down) must defer rather than re-trip it.
-      const state = useStore.getState();
-      if (!isApiUnavailable(state)) {
+      if (!isApiUnavailable()) {
         return await this.processMutation({
           ...mutation,
           retryCount: mutation.retryCount + 1,
@@ -775,6 +797,8 @@ export class QueueManager {
         error: queueError,
       };
     }
+    // The screen shows the server's row from here, whatever the outcome.
+    pendingWrites.landRead({ ...row, __typename: conflict.typename });
 
     const outcome = mutation.overwrites
       ? 'merge'
@@ -1031,20 +1055,18 @@ export class QueueManager {
   }
 
   private async validateTokenBeforeReplay(): Promise<boolean> {
-    const state = useStore.getState();
-
-    if (!state.accessToken) {
+    if (!sessionAccessToken()) {
       logger.info('⚠️ Queue: No access token available');
       return false;
     }
 
-    if (state.needsTokenRefresh) {
+    if (isTokenRefreshDeferred()) {
       logger.info(
         '🔄 Queue: Deferred token refresh pending, attempting refresh before replay',
       );
       const newToken = await proactiveTokenRefresh();
       if (newToken) {
-        useStore.getState().setNeedsTokenRefresh(false);
+        settleDeferredTokenRefresh();
         return true;
       }
       logger.error(
@@ -1127,7 +1149,7 @@ export class QueueManager {
   }
 
   /**
-   * A local-first write the queue had no room for: its layer goes and the
+   * A local-first write the queue had no room for: its rows go back and the
    * change is kept for the person, who can send it once the queue empties.
    */
   withdrawUnqueueableWrite(mutation: QueuedMutation, error: QueueError): void {
@@ -1208,7 +1230,7 @@ export class QueueManager {
   onSessionToken(userId: string): void {
     // A session that began without a sign-in through `authService` (restored
     // storage, an injected session) still owns its queue: without this its
-    // pending layers are never restored, as `getPendingWrites` reads this user.
+    // pending writes are never restored, as `getPendingWrites` reads this user.
     const queueUser = queueStore.getCurrentUserId();
     if (queueUser !== userId) {
       this.onUserChange(userId, queueUser);
@@ -1257,11 +1279,11 @@ export class QueueManager {
     this.drainTimer = null;
   }
 
-  /** Replays nothing for `ms`: the API refused a write for a rate limit. */
+  /** Replays nothing for about `ms`: the API asked for a wait before a resend. */
   holdDrain(ms: number): void {
     // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
     const now = Date.now();
-    this.drainNotBefore = Math.max(this.drainNotBefore, now + ms);
+    this.drainNotBefore = Math.max(this.drainNotBefore, now + withJitter(ms));
     this.requestDrain(this.drainNotBefore - now);
   }
 
@@ -1294,14 +1316,13 @@ export class QueueManager {
       // a fresh login and a same-user re-login funnel through here.
       queueStore.revivePendingAuthErrors(newUserId);
 
-      // A session end cleared the layers; a same-user sign-in keeps its queue.
+      // A session end cleared the pending writes; a same-user sign-in keeps its queue.
       const client = getApolloClient();
       if (client) {
         pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
       }
 
-      const state = useStore.getState();
-      if (state.isOnline) {
+      if (isDeviceOnline()) {
         this.processQueue().catch(error => {
           logger.error('Failed to process queue on user change:', error);
         });

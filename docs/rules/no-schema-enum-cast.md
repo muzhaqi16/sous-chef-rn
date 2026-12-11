@@ -4,9 +4,9 @@ No casts to a generated schema enum.
 
 ## Reports
 
-A cast to a generated schema enum (an `export enum` in `src/graphql/generated/schemaTypes.ts`): `as ProfileVisibility`, `as RecurringPattern | null`, `as UnitType | undefined`, `as Cuisine[]`, `as Array<Diet>`, `as ReadonlyArray<…>`, `as readonly (Diet | null)[]`, `as Types.UnitType` — any type built only from enums plus `null`/`undefined`.
+A cast to a generated schema enum (a const object and union of the same name in `src/graphql/generated/schemaTypes.ts`): `as ProfileVisibility`, `as RecurringPattern | null`, `as UnitType | undefined`, `as Cuisine[]`, `as Array<Diet>`, `as ReadonlyArray<…>`, `as readonly (Diet | null)[]`, `as Types.UnitType` — any type built only from enums plus `null`/`undefined`.
 
-The match is by name, so a local type that shadows a generated enum's name is reported too — rename the local type.
+The match is by name, so the app's own union under an enum's name (`UnitType` in `src/domain/measure.ts`) is reported too: a cast to it lets the same bad string through.
 
 ## Use instead
 

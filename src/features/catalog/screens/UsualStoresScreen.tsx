@@ -2,17 +2,18 @@ import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useTranslation, type TranslateFn, type TranslationKey } from '#i18n';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { SubScreen } from '#components/templates/SubScreen';
 import { deleteAction } from '#components/organisms/SwipeableItem/commonActions';
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { toastService } from '#services/toastService';
 import { formatMonthDay } from '#utils/formatters/date';
 import { storeChoiceName } from '#domain/stores';
+import type { UsualStoreSource } from '#entities/store/domain/store';
 import {
   useUsualStores,
   type UsualStoreRow,
@@ -23,10 +24,10 @@ import { StoreRow } from '#features/catalog/ui/StoreRow';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
 const ADDED_VIA: Record<UsualStoreSource, TranslationKey> = {
-  [UsualStoreSource.Receipt]: 'usualStores.addedViaReceipt',
-  [UsualStoreSource.Purchase]: 'usualStores.addedViaPurchase',
-  [UsualStoreSource.ListStore]: 'usualStores.addedViaListStore',
-  [UsualStoreSource.Picked]: 'usualStores.addedViaPicked',
+  RECEIPT: 'usualStores.addedViaReceipt',
+  PURCHASE: 'usualStores.addedViaPurchase',
+  LIST_STORE: 'usualStores.addedViaListStore',
+  PICKED: 'usualStores.addedViaPicked',
 };
 
 /** Pinned; else not compared; else how it came and when it was last used. */
@@ -48,21 +49,18 @@ const statusOf = (row: UsualStoreRow, t: TranslateFn): string => {
  * The stores a household shops at, which its price comparisons use. Every
  * member sees the same list and can pin or remove a store, or add one.
  */
-export const UsualStoresScreen: React.FC<
-  StaticScreenProps<{ homeId: string | null }>
-> = ({ route }) => {
+type UsualStoresScreenProps = StaticScreenProps<{ homeId: string | null }>;
+
+const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
   useScreenTransition('UsualStoresScreen');
   const { t } = useTranslation();
   const { homeId } = route.params;
   const { toStorePicker } = useAppNavigation();
-  const { stores, loading, error, refetch } = useUsualStores(homeId, {
-    fetchPolicy: 'cache-and-network',
-  });
+  const { stores, loading, refetch } = useUsualStores(homeId);
   const writes = useUsualStoreWrites(homeId);
   const readingSystem = useReadingSystem();
   const state = useDataState({
     loading,
-    error,
     hasResult: !!stores,
     isEmpty: stores?.length === 0,
   });
@@ -165,5 +163,18 @@ export const UsualStoresScreen: React.FC<
         }}
       />
     </SubScreen>
+  );
+};
+
+export const UsualStoresScreen: React.FC<UsualStoresScreenProps> = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('usualStores.title'), back: goBack }}
+      testID={catalogTestIDs.usualStoresScreen}
+    >
+      <UsualStoresContent {...props} />
+    </HeldDataGate>
   );
 };

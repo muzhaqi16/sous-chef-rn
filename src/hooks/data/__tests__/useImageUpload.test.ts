@@ -1,32 +1,21 @@
 'use no memo';
 
 import { act } from '@testing-library/react-native';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
 import {
   renderHookWithApollo,
   recordMock,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import {
   ConfirmItemImageUploadDocument,
   CreateImageUploadUrlDocument,
 } from '#operations/image/imageUpload.generated';
 import { alertService } from '#services/alertService';
-import { Telemetry } from '#services/telemetry';
-import {
-  EntryImageSource,
-  ErrorCode,
-  ImageUploadPurpose,
-} from '#graphql/generated/schemaTypes';
-import { makeCache } from '#apollo/cache';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { useImageUpload } from '../useImageUpload';
 
 type ImageUploadApi = ReturnType<typeof useImageUpload>;
-type ProfileResult = Awaited<
-  ReturnType<ImageUploadApi['updateProfileAvatarUrl']>
->;
 type ProfileUploadResult = Awaited<
   ReturnType<ImageUploadApi['uploadProfileImage']>
 >;
@@ -48,73 +37,20 @@ jest.mock('#store', () => ({
   },
 }));
 
-// Mock XMLHttpRequest
-type XhrEventHandler = ((event: ProgressEvent) => void) | null;
-const mockXhr = {
-  open: jest.fn(),
-  send: jest.fn(),
-  setRequestHeader: jest.fn(),
-  abort: jest.fn(),
-  upload: { onprogress: null as XhrEventHandler },
-  onload: null as XhrEventHandler,
-  onerror: null as XhrEventHandler,
-  ontimeout: null as XhrEventHandler,
-  onabort: null as XhrEventHandler,
-  status: 200,
-  statusText: 'OK',
-  responseText: '',
-  timeout: 0,
-};
-(global as { XMLHttpRequest: unknown }).XMLHttpRequest = jest.fn(() => mockXhr);
-
-// Helper builders for MockedResponse — these avoid spelling out the full
-// generated payload shape inline at every test.
-function buildUpdateProfileMock(
-  input: { avatar: string },
-  payload: {
-    success?: boolean;
-    userProfile: {
-      id: string;
-      avatar?: string | null;
-    };
-  },
-  error?: Error,
-): MockFor<typeof UpdateUserProfileDocument> {
-  if (error) {
-    return {
-      request: { query: UpdateUserProfileDocument, variables: { input } },
-      error,
-    };
-  }
-  const { id, avatar } = payload.userProfile;
-  return {
-    request: { query: UpdateUserProfileDocument, variables: { input } },
-    result: {
-      data: {
-        updateProfile: {
-          __typename: 'UpdateProfilePayload',
-          userProfile: { id, avatar: avatar ?? null },
-        },
-      },
-    },
-  };
-}
+let storage: ObjectStorage;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  storage = new ObjectStorage();
 });
 
 afterEach(() => {
+  storage.restore();
   jest.useRealTimers();
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockXhr.status = 200;
-  mockXhr.onload = null;
-  mockXhr.onerror = null;
-  mockXhr.ontimeout = null;
-  mockXhr.onabort = null;
 
   const { useStore } = require('#store');
   useStore.getState = () => ({ isOnline: true, updateUser: jest.fn() });
@@ -165,18 +101,11 @@ describe('useImageUpload', () => {
     let appendSpy: jest.SpyInstance;
 
     beforeEach(() => {
-      // Storage answers asynchronously. Driving onload from send() rather than
-      // from the test body means the reply can't land before the hook is
-      // listening for it.
-      mockXhr.send.mockImplementation(() => {
-        setImmediate(() => mockXhr.onload?.({} as ProgressEvent));
-      });
       appendSpy = jest.spyOn(FormData.prototype, 'append');
     });
 
     afterEach(() => {
       appendSpy.mockRestore();
-      mockXhr.send.mockReset();
     });
 
     async function runUpload(): Promise<ItemImagesResult> {
@@ -197,19 +126,20 @@ describe('useImageUpload', () => {
     it('POSTs to the presigned url rather than PUTting', async () => {
       await runUpload();
 
-      expect(mockXhr.open).toHaveBeenCalledWith(
-        'POST',
-        'https://storage.test/bucket',
-      );
+      expect(storage.received).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          url: 'https://storage.test/bucket',
+        }),
+      ]);
     });
 
     it('never sets Content-Type — the runtime owns the multipart boundary', async () => {
       await runUpload();
 
-      expect(mockXhr.setRequestHeader).not.toHaveBeenCalledWith(
-        'Content-Type',
-        expect.anything(),
-      );
+      expect(storage.received).toEqual([
+        expect.objectContaining({ headers: {} }),
+      ]);
     });
 
     it('sends every policy field, with the file part last', async () => {
@@ -242,8 +172,7 @@ describe('useImageUpload', () => {
           }),
         },
       ]);
-      expect(mockXhr.open).toHaveBeenCalledWith(
-        'POST',
+      expect(storage.posted).toHaveBeenCalledWith(
         'https://storage.test/bucket',
       );
     });
@@ -270,14 +199,11 @@ describe('useImageUpload', () => {
         );
 
         expect(presign.fired).toEqual([]);
-        expect(mockXhr.open).not.toHaveBeenCalled();
+        expect(storage.posted).not.toHaveBeenCalled();
       });
 
       it('aborts its transfer', async () => {
-        mockXhr.send.mockImplementation(() => {});
-        mockXhr.abort.mockImplementation(() =>
-          mockXhr.onabort?.({} as ProgressEvent),
-        );
+        storage.answersNext('held');
         const { result } = renderHookWithApollo(() => useImageUpload(), {
           operationMocks: [recordPresign().mock],
         });
@@ -292,12 +218,10 @@ describe('useImageUpload', () => {
           );
         });
         await drainTimers();
-        expect(mockXhr.send).toHaveBeenCalled();
+        expect(storage.posted).toHaveBeenCalledTimes(1);
         sending.abort();
 
         await expect(uploading).rejects.toThrow('Upload was cancelled');
-        expect(mockXhr.abort).toHaveBeenCalled();
-        mockXhr.abort.mockReset();
       });
     });
 
@@ -320,7 +244,7 @@ describe('useImageUpload', () => {
       presign.release();
 
       await expect(uploading).rejects.toThrow('Upload was cancelled');
-      expect(mockXhr.open).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
     });
 
     it('returns the confirmed url', async () => {
@@ -364,55 +288,11 @@ describe('useImageUpload', () => {
       );
 
       expect(uploaded).toEqual([]);
-      expect(mockXhr.open).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(alertService.alert).toHaveBeenCalledWith(
         expect.anything(),
         expect.stringContaining('30'),
       );
-    });
-
-    // A pending photo shows only on the uploader's rows, and no event reaches
-    // them, so the confirm's answer is what puts it there.
-    it("puts the photo on the viewer's pantry and list rows", async () => {
-      const pending = {
-        url: 'https://cdn.test/a.jpg',
-        source: EntryImageSource.Pending,
-      };
-      const cache = makeCache();
-      const { result } = renderHookWithApollo(() => useImageUpload(), {
-        cache,
-        operationMocks: [
-          recordPresign().mock,
-          recordMock(ConfirmItemImageUploadDocument, {
-            data: {
-              confirmItemImageUpload: {
-                __typename: 'ConfirmItemImageUploadPayload',
-                url: 'https://cdn.test/a.jpg',
-                pantryItems: [
-                  {
-                    __typename: 'PantryItem',
-                    id: 'p1',
-                    image: { __typename: 'EntryImage', ...pending },
-                  },
-                ],
-                shoppingListItems: [
-                  {
-                    __typename: 'ShoppingListItem',
-                    id: 's1',
-                    image: { __typename: 'EntryImage', ...pending },
-                  },
-                ],
-              },
-            },
-          }).mock,
-        ],
-      });
-
-      await drained(() => result.current.uploadItemImages([file], 'item-1'));
-
-      const rows = cache.extract();
-      expect(rows['PantryItem:p1']?.image).toMatchObject(pending);
-      expect(rows['ShoppingListItem:s1']?.image).toMatchObject(pending);
     });
 
     it("normalizes a picker-reported 'image/jpg' to 'image/jpeg' in the presign mime", async () => {
@@ -442,19 +322,6 @@ describe('useImageUpload', () => {
   // confirmed there is no ItemImage row to promote.
   describe('makePrimary', () => {
     const file = { uri: 'file://a.jpg', fileName: 'a.jpg', fileSize: 1024 };
-
-    // Same driver the presigned-POST block installs: without it `send()` never
-    // fires `onload`, the upload never reaches its confirm, and the test hangs
-    // to the 30s timeout instead of failing on an assertion.
-    beforeEach(() => {
-      mockXhr.send.mockImplementation(() => {
-        setImmediate(() => mockXhr.onload?.({} as ProgressEvent));
-      });
-    });
-
-    afterEach(() => {
-      mockXhr.send.mockReset();
-    });
 
     // The batch carries the flag per file, so the starred photo is promoted no
     // matter where it sits in the run.
@@ -486,87 +353,6 @@ describe('useImageUpload', () => {
     const { result } = renderHookWithApollo(() => useImageUpload());
     expect(typeof result.current.uploadProfileImage).toBe('function');
     expect(typeof result.current.uploadItemImages).toBe('function');
-    expect(typeof result.current.updateProfileAvatarUrl).toBe('function');
-  });
-
-  it('updateProfileAvatarUrl calls updateProfile mutation', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        buildUpdateProfileMock(
-          { avatar: 'http://img.jpg' },
-          { userProfile: { id: 'u1', avatar: 'http://img.jpg' } },
-        ),
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile?.id).toBe('u1');
-    expect(profile?.avatar).toBe('http://img.jpg');
-  });
-
-  // `errorPolicy: 'all'` means a failed mutation RESOLVES with `error` set
-  // rather than rejecting, so this drives the path the app actually takes
-  // instead of stubbing a wrapper to catch a throw.
-  it('updateProfileAvatarUrl reports and returns null when the mutation fails', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        buildUpdateProfileMock(
-          { avatar: 'http://img.jpg' },
-          { userProfile: { id: 'u1' } },
-          new Error('network down'),
-        ),
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile).toBeNull();
-    expect(alertService.alert).toHaveBeenCalledWith(
-      'Update Failed',
-      'Failed to update profile avatar',
-    );
-  });
-
-  it('updateProfileAvatarUrl counts a refusal by its code and says so once', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        recordMock(UpdateUserProfileDocument, {
-          data: {
-            updateProfile: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-            },
-          },
-        }).mock,
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile).toBeNull();
-    expect(Telemetry.increment).toHaveBeenCalledWith(
-      'mutation_refused_total',
-      1,
-      {
-        operation: operationNameOf(UpdateUserProfileDocument),
-        code: ErrorCode.Forbidden,
-      },
-    );
-    expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(alertService.alert).toHaveBeenCalledWith(
-      'Update Failed',
-      expect.any(String),
-    );
   });
 
   it.each([

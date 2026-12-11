@@ -131,8 +131,8 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   const insets = useSafeAreaInsets();
 
   // In passthrough mode the overlay is a View inside the screen container,
-  // not a full-screen Modal: page coordinates from measure() are converted to
-  // the overlay's by its own page frame.
+  // not a full-screen Modal: a target's window rect is converted to the
+  // overlay's by the overlay's own window rect.
   const overlayRef = useRef<ViewInstance>(null);
   const windowFrame = {
     x: 0,
@@ -156,9 +156,10 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   const handleOverlayLayout = () => {
     if (!allowGesturePassthrough) return;
     requestAnimationFrame(() => {
-      overlayRef.current?.measure((_x, _y, width, height, pageX, pageY) => {
-        setOverlayFrame({ x: pageX, y: pageY, width, height });
-      });
+      const rect = overlayRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const { x, y, width, height } = rect;
+      setOverlayFrame({ x, y, width, height });
     });
   };
 

@@ -16,7 +16,8 @@ import { SuggestEditForm } from '../components/SuggestEditForm';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import { useSearchResults } from '../hooks/useSearchResults';
-import type { BarcodeSource, ScannedItem } from '#features/barcode/types';
+import type { BarcodeSource } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import type { ScannedPack } from '#domain/items/suggestItemChanges';
 import { Screen } from '#components/templates/Screen';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
@@ -36,7 +37,7 @@ function buildInitialDataFromItem(item: ScannedItem): AddItemFormInitialData {
     storageState: item.storageState,
     shelfLifeDays: item.shelfLifeDays,
     shelfLifeOpenedDays: item.shelfLifeOpenedDays,
-    tags: item.tags,
+    tags: item.tags?.slice(),
     categoryIds: item.categories?.map(c => c.id),
   };
 }
@@ -192,7 +193,7 @@ export const SearchResultsScreen: React.FC<
     <Screen
       header={{
         title: t('searchResults.title'),
-        back: handleBackPress,
+        close: handleBackPress,
         actions: [
           {
             icon: 'qr-code-outline',

@@ -1,44 +1,11 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { t } from '#i18n';
-import {
-  renderWithApollo,
-  toFragmentRef,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
+import { aHome } from '#/test-utils/builders/home';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { HomeMemberCard } from '../HomeMemberCard';
-import {
-  HomeMemberCard_MemberFragmentDoc,
-  type HomeMemberCard_MemberFragment,
-} from '../HomeMemberCard.generated';
-import {
-  MembershipRole,
-  MembershipStatus,
-} from '#graphql/generated/schemaTypes';
 import type { HomeViewer } from '#features/home/utils/homePermissions';
-
-const member: HomeMemberCard_MemberFragment = {
-  __typename: 'Membership',
-  id: 'm-2',
-  version: 1,
-  homeId: 'home-1',
-  userId: 'user-2',
-  role: MembershipRole.Member,
-  status: MembershipStatus.Active,
-  canManageHome: false,
-  canViewPantry: true,
-  canEditPantry: false,
-  canAddItems: true,
-  canRemoveItems: false,
-  canInviteOthers: false,
-  user: {
-    __typename: 'User',
-    id: 'user-2',
-    email: 'jane@test.com',
-    displayName: 'Jane',
-  },
-};
 
 const viewerAs = (
   role: MembershipRole,
@@ -57,21 +24,14 @@ const viewerAs = (
 function renderCard(
   transferDisabled: boolean,
   onTransfer: () => void,
-  viewer: HomeViewer = viewerAs(MembershipRole.Owner),
-  memberRole: MembershipRole = member.role,
+  viewer: HomeViewer = viewerAs('OWNER'),
+  memberRole: MembershipRole = 'MEMBER',
 ) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'Membership', id: member.id }),
-    fragment: HomeMemberCard_MemberFragmentDoc,
-    fragmentName: 'HomeMemberCard_member',
-    data: { ...member, role: memberRole },
-  });
   const onChangeRole = jest.fn();
   const onRemove = jest.fn();
-  renderWithApollo(
+  renderOnDevice(
     <HomeMemberCard
-      memberRef={toFragmentRef<typeof HomeMemberCard_MemberFragmentDoc>(member)}
+      memberId="member-home-1-user-2"
       displayName="Jane"
       isCurrentUser={false}
       viewer={viewer}
@@ -81,9 +41,17 @@ function renderCard(
       onTransferOwnership={onTransfer}
       transferDisabled={transferDisabled}
     />,
-    { cache },
+    {
+      seed: [
+        aHome({
+          id: 'home-1',
+          members: [{ userId: 'user-2', name: 'Jane', role: memberRole }],
+        }),
+      ],
+    },
   );
-  if (memberRow()) fireEvent.press(memberRow()!);
+  const row = memberRow();
+  if (row) fireEvent.press(row);
   return { onChangeRole, onRemove };
 }
 
@@ -114,7 +82,7 @@ describe('HomeMemberCard', () => {
     const { onChangeRole } = renderCard(false, jest.fn());
 
     fireEvent.press(screen.getByText(t('labels.guest')));
-    expect(onChangeRole).toHaveBeenCalledWith(MembershipRole.Guest);
+    expect(onChangeRole).toHaveBeenCalledWith('GUEST');
 
     onChangeRole.mockClear();
     fireEvent.press(screen.getAllByText(t('labels.member')).at(-1)!);
@@ -131,7 +99,7 @@ describe('HomeMemberCard', () => {
   // The API's roster ceiling: below OWNER a manager reaches only roles under
   // their own, and switches on only flags they hold.
   it('lets an admin manage a member', () => {
-    renderCard(false, jest.fn(), viewerAs(MembershipRole.Admin));
+    renderCard(false, jest.fn(), viewerAs('ADMIN'));
 
     expect(memberRow()).toBeOnTheScreen();
     expect(screen.getByText(t('labels.role'))).toBeOnTheScreen();
@@ -139,32 +107,23 @@ describe('HomeMemberCard', () => {
   });
 
   it('does not let an admin manage another admin', () => {
-    renderCard(
-      false,
-      jest.fn(),
-      viewerAs(MembershipRole.Admin),
-      MembershipRole.Admin,
-    );
+    renderCard(false, jest.fn(), viewerAs('ADMIN'), 'ADMIN');
 
     expect(memberRow()).toBeNull();
     expect(screen.queryByText(t('labels.role'))).toBeNull();
   });
 
   it('does not let a member holding canManageHome manage a peer', () => {
-    renderCard(
-      false,
-      jest.fn(),
-      viewerAs(MembershipRole.Member, { canManageHome: true }),
-    );
+    renderCard(false, jest.fn(), viewerAs('MEMBER', { canManageHome: true }));
 
     expect(memberRow()).toBeNull();
   });
 
   it("disables switching on a flag the admin doesn't hold", () => {
-    renderCard(false, jest.fn(), viewerAs(MembershipRole.Admin));
+    renderCard(false, jest.fn(), viewerAs('ADMIN'));
 
     expect(
-      screen.getByRole('switch', { name: t('homeDetail.permEditPantry') }),
+      screen.getByRole('switch', { name: t('homeDetail.permInviteOthers') }),
     ).toBeDisabled();
     expect(
       screen.getByRole('switch', { name: t('labels.canAddItems') }),

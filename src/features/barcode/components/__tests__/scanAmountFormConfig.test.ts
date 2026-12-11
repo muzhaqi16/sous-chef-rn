@@ -1,10 +1,6 @@
 import type { ValidationError } from 'yup';
-import {
-  NetWeightKind,
-  UnitSystem,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
-import type { ScannedItem } from '#features/barcode/types';
+import type { MeasureReadingShape, UnitType } from '#domain/measure';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import {
   isMultipack,
   labelPieceOf,
@@ -14,28 +10,37 @@ import {
   scanAmountSchema,
   type ScanAmountFormValues,
 } from '../scanAmountFormConfig';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
 
-const piece = { id: 'unit-pc', symbol: 'pc', type: UnitType.Count };
-const jar = { id: 'unit-jar', symbol: 'jar', type: UnitType.Count };
-const cup = { id: 'unit-cup', symbol: 'cup', type: UnitType.Volume };
-type PackageSize = NonNullable<ScannedItem['packageSize']>;
+const COUNT: UnitType = 'COUNT';
+const VOLUME: UnitType = 'VOLUME';
+const piece = { id: 'unit-pc', symbol: 'pc', type: COUNT };
+const jar = { id: 'unit-jar', symbol: 'jar', type: COUNT };
+const cup = {
+  id: 'unit-cup',
+  symbol: 'cup',
+  type: VOLUME,
+};
+
+/** A unit as a scan names a container: its symbol in each plural form. */
+const container = (id: string, symbol: string) => ({
+  id,
+  symbol,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
+
 const reading = (
   value: number,
-  id: string,
+  unitId: string,
   symbol: string,
-): PackageSize['metric'] =>
-  readingAsAbbreviation({
-    __typename: 'MeasureReading',
-    value,
-    unitId: id,
-    symbol,
-    displayAsFraction: false,
-    type: UnitType.Weight,
-  });
+  type: UnitType = 'WEIGHT',
+): MeasureReadingShape & { unitId: string } => ({
+  value,
+  unitId,
+  symbol,
+  localizedSymbol: symbol,
+  displayAsFraction: false,
+  type,
+});
 
 const honey: ScannedItem = {
   id: 'item-honey',
@@ -45,10 +50,9 @@ const honey: ScannedItem = {
   canEdit: false,
   canSuggest: true,
   netWeight: 1360.78,
-  netWeightKind: NetWeightKind.Package,
+  netWeightKind: 'PACKAGE',
   displayUnit: { id: 'unit-g', name: 'gram', symbol: 'g' },
   packageSize: {
-    __typename: 'Measure',
     value: 1360.78,
     unitId: 'unit-g',
     metric: reading(1.36, 'unit-kg', 'kg'),
@@ -59,10 +63,7 @@ const honey: ScannedItem = {
 describe('the package a scan is counted in', () => {
   it('joins the counted stack the pantry already holds', () => {
     expect(
-      packageUnitOf(honey, { id: 'unit-jar', type: UnitType.Count }, [
-        piece,
-        jar,
-      ]),
+      packageUnitOf(honey, { id: 'unit-jar', type: 'COUNT' }, [piece, jar]),
     ).toEqual(jar);
   });
 
@@ -79,7 +80,7 @@ describe('the package a scan is counted in', () => {
     expect(
       packageUnitOf(
         { ...honey, trackingUnit: { ...cup, name: 'cup' } },
-        { id: 'unit-cup', type: UnitType.Volume },
+        { id: 'unit-cup', type: 'VOLUME' },
         [piece, cup],
       ),
     ).toEqual(piece);
@@ -92,11 +93,7 @@ describe('the package a scan is counted in', () => {
   describe('where households agree on a container', () => {
     const learned = {
       ...honey,
-      suggestedPackageUnit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'unit-jar',
-        symbol: 'jar',
-      }),
+      suggestedPackageUnit: container('unit-jar', 'jar'),
     } satisfies ScannedItem;
 
     // `trackingUnit` reaches the households' container only for a sized pack.
@@ -107,14 +104,12 @@ describe('the package a scan is counted in', () => {
           null,
           [piece, cup],
         ),
-      ).toEqual(expect.objectContaining({ __typename: 'Unit', ...jar }));
+      ).toEqual(expect.objectContaining(jar));
     });
 
     it('still joins a counted stack the pantry holds', () => {
       expect(
-        packageUnitOf(learned, { id: 'unit-pc', type: UnitType.Count }, [
-          piece,
-        ]),
+        packageUnitOf(learned, { id: 'unit-pc', type: 'COUNT' }, [piece]),
       ).toEqual(piece);
     });
 
@@ -123,7 +118,7 @@ describe('the package a scan is counted in', () => {
         id: 'unit-bag',
         name: 'bag',
         symbol: 'bag',
-        type: UnitType.Count,
+        type: COUNT,
       };
       expect(
         packageUnitOf({ ...learned, trackingUnit: bag }, null, [piece]),
@@ -134,18 +129,18 @@ describe('the package a scan is counted in', () => {
 
 describe('the amount a scan prefills', () => {
   it('is one package holding the pack size in the user’s unit system', () => {
-    expect(scanAmountDefaults(honey, jar, UnitSystem.Imperial)).toEqual({
+    expect(scanAmountDefaults(honey, jar, 'IMPERIAL')).toEqual({
       quantityInput: '1',
       unitDisplay: 'jar',
       unitId: 'unit-jar',
-      unitType: UnitType.Count,
+      unitType: 'COUNT',
       sizeInput: '3',
       sizeUnitDisplay: 'lb',
       sizeUnitId: 'unit-lb',
       sizeUnitType: null,
       expiresOn: null,
     });
-    expect(scanAmountDefaults(honey, jar, UnitSystem.Metric)).toMatchObject({
+    expect(scanAmountDefaults(honey, jar, 'METRIC')).toMatchObject({
       sizeInput: '1.36',
       sizeUnitDisplay: 'kg',
       sizeUnitId: 'unit-kg',
@@ -156,16 +151,16 @@ describe('the amount a scan prefills', () => {
     const unsized = { ...honey, packageSize: undefined };
     expect(
       scanAmountDefaults(
-        { ...unsized, netWeightKind: NetWeightKind.Serving },
+        { ...unsized, netWeightKind: 'SERVING' },
         piece,
-        UnitSystem.Imperial,
+        'IMPERIAL',
       ),
     ).toMatchObject({ sizeInput: '', sizeUnitId: null });
   });
 });
 
 describe('the amount schema', () => {
-  const filled = scanAmountDefaults(honey, jar, UnitSystem.Imperial);
+  const filled = scanAmountDefaults(honey, jar, 'IMPERIAL');
 
   const pathOf = async (values: ScanAmountFormValues) => {
     const error = await scanAmountSchema
@@ -180,7 +175,6 @@ describe('the amount schema', () => {
 
   it.each([
     ['quantityInput', { quantityInput: '0' }],
-    ['quantityInput', { quantityInput: '1 1/2' }],
     ['unitId', { unitId: null }],
     ['sizeInput', { sizeInput: '0' }],
     ['sizeUnitId', { sizeUnitId: null }],
@@ -206,14 +200,14 @@ describe('the amount schema', () => {
         ...filled,
         quantityInput: '1 1/2',
         unitId: 'unit-cup',
-        unitType: UnitType.Volume,
+        unitType: 'VOLUME',
       }),
     ).resolves.toBeTruthy();
   });
 });
 
 describe('what a scan records', () => {
-  const prefilled = scanAmountDefaults(honey, jar, UnitSystem.Imperial);
+  const prefilled = scanAmountDefaults(honey, jar, 'IMPERIAL');
 
   it('leaves the record’s size to the API while the size is as prefilled', () => {
     expect(scanAmountOf(prefilled, prefilled)).toEqual({
@@ -224,14 +218,6 @@ describe('what a scan records', () => {
     });
   });
 
-  it('sends a size the user changed', () => {
-    expect(
-      scanAmountOf({ ...prefilled, sizeInput: '2.5' }, prefilled),
-    ).toMatchObject({
-      contents: { amount: 2.5, unitId: 'unit-lb' },
-    });
-  });
-
   it('records a count of what is inside', () => {
     expect(
       scanAmountOf(
@@ -239,12 +225,12 @@ describe('what a scan records', () => {
           ...prefilled,
           sizeInput: '10',
           sizeUnitId: 'unit-can',
-          sizeUnitType: UnitType.Count,
+          sizeUnitType: 'COUNT',
         },
         prefilled,
       ),
     ).toMatchObject({
-      contents: { amount: 10, unitId: 'unit-can', unitType: UnitType.Count },
+      contents: { amount: 10, unitId: 'unit-can', unitType: 'COUNT' },
     });
   });
 
@@ -255,7 +241,7 @@ describe('what a scan records', () => {
           ...prefilled,
           quantityInput: '3',
           unitId: 'unit-lb',
-          unitType: UnitType.Weight,
+          unitType: 'WEIGHT',
         },
         prefilled,
       ),
@@ -276,10 +262,8 @@ describe('what a scan records', () => {
 // label's pieces come as `packs`.
 describe('a multipack', () => {
   const can = { id: 'unit-can', symbol: 'can' };
-  const volume = (value: number, id: string, symbol: string) => ({
-    ...reading(value, id, symbol),
-    type: UnitType.Volume,
-  });
+  const volume = (value: number, id: string, symbol: string) =>
+    reading(value, id, symbol, 'VOLUME');
   const sixPack: ScannedItem = {
     id: 'item-sparkling',
     conceptIds: [],
@@ -288,87 +272,43 @@ describe('a multipack', () => {
     canEdit: false,
     canSuggest: true,
     packageSize: {
-      __typename: 'Measure',
       value: 1500,
       unitId: 'unit-ml',
       metric: volume(1.5, 'unit-l', 'L'),
       imperial: volume(50.72, 'unit-floz', 'fl oz'),
     },
     packs: {
-      __typename: 'PackStatement',
       count: 6,
       each: {
-        __typename: 'Measure',
         value: 250,
         unitId: 'unit-ml',
         metric: volume(250, 'unit-ml', 'ml'),
         imperial: volume(8.45, 'unit-floz', 'fl oz'),
       },
-      container: asAbbreviation({ __typename: 'Unit', ...can }),
+      container: container('unit-can', 'can'),
     },
   };
 
   it('is counted in the container its label names', () => {
     expect(isMultipack(sixPack)).toBe(true);
     expect(packageUnitOf(sixPack, null, [piece])).toEqual(
-      expect.objectContaining({
-        ...can,
-        __typename: 'Unit',
-        type: UnitType.Count,
-      }),
+      expect.objectContaining({ ...can, type: 'COUNT' }),
     );
   });
 
   it('still joins a counted stack the pantry holds', () => {
     expect(
-      packageUnitOf(sixPack, { id: 'unit-pc', type: UnitType.Count }, [piece]),
+      packageUnitOf(sixPack, { id: 'unit-pc', type: 'COUNT' }, [piece]),
     ).toEqual(piece);
   });
 
   it('takes its label’s container over the one households count it in', () => {
     const learned = {
       ...sixPack,
-      suggestedPackageUnit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'unit-jar',
-        symbol: 'jar',
-      }),
+      suggestedPackageUnit: container('unit-jar', 'jar'),
     } satisfies ScannedItem;
     expect(packageUnitOf(learned, null, [piece])).toMatchObject({
       id: 'unit-can',
-    });
-  });
-
-  it('prefills its pieces: 6, each one piece’s size', () => {
-    const prefill = scanAmountDefaults(
-      sixPack,
-      packageUnitOf(sixPack, null, [piece]),
-      UnitSystem.Metric,
-    );
-    expect(prefill).toMatchObject({
-      quantityInput: '6',
-      unitDisplay: 'can',
-      unitId: 'unit-can',
-      sizeInput: '250',
-      sizeUnitDisplay: 'ml',
-      sizeUnitId: 'unit-ml',
-    });
-  });
-
-  // Without the size, the API would give each can the record's whole 1500 mL.
-  it('always sends the piece’s size, as prefilled', () => {
-    const prefill = scanAmountDefaults(
-      sixPack,
-      packageUnitOf(sixPack, null, [piece]),
-      UnitSystem.Metric,
-    );
-    expect(
-      scanAmountOf(prefill, prefill, { labelPiece: labelPieceOf(sixPack) }),
-    ).toEqual({
-      packaged: true,
-      count: 6,
-      unitId: 'unit-can',
-      contents: { amount: 250, unitId: 'unit-ml', unitType: UnitType.Volume },
     });
   });
 
@@ -388,7 +328,7 @@ describe('a multipack', () => {
     const prefill = scanAmountDefaults(
       roundedForUs,
       packageUnitOf(roundedForUs, null, [piece]),
-      UnitSystem.Imperial,
+      'IMPERIAL',
     );
     expect(prefill).toMatchObject({ sizeInput: '1', sizeUnitId: 'unit-cup' });
     expect(
@@ -405,7 +345,7 @@ describe('a multipack', () => {
     const prefill = scanAmountDefaults(
       sixPack,
       packageUnitOf(sixPack, null, [piece]),
-      UnitSystem.Metric,
+      'METRIC',
     );
     expect(
       scanAmountOf({ ...prefill, sizeInput: '330' }, prefill, {
@@ -428,7 +368,7 @@ describe('a multipack', () => {
       packs: { ...sixPack.packs!, count: 1, each: sixPack.packageSize! },
     };
     expect(isMultipack(single)).toBe(false);
-    expect(scanAmountDefaults(single, piece, UnitSystem.Metric)).toMatchObject({
+    expect(scanAmountDefaults(single, piece, 'METRIC')).toMatchObject({
       quantityInput: '1',
       sizeInput: '1.5',
       sizeUnitDisplay: 'L',

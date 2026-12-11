@@ -15,7 +15,6 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
       storeNumber
       chain {
         id
-        name
       }
     }
     # No store is placed: the household's unlocated store of the proposed
@@ -35,7 +34,6 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
       storeNumber
       chain {
         id
-        name
       }
     }
     lines {
@@ -59,12 +57,6 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
           netWeightKind
           displayUnit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
-            name
           }
         }
       }
@@ -88,12 +80,6 @@ query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
           netWeightKind
           displayUnit {
             id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
-            name
           }
         }
       }

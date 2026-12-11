@@ -22,6 +22,7 @@
       "insufficientQuantity": "That is more than this pantry item holds",
       "rateLimitExceeded": "Too many requests. Please try again later",
       "reconnecting": "Reconnecting... You may see cached data.",
+      "needsConnection": "This needs a connection. Try again when you're back online.",
       "resourceConflict": "There's a conflict with this operation",
       "resourceNotFound": "The requested item was not found",
       "serviceUnavailable": "We're experiencing issues. Please try again shortly.",
@@ -301,7 +302,6 @@
     "changePassword": "Change Password",
     "clear": "Clear",
     "clearAll": "Clear all",
-    "check": "Check",
     "clearInput": "Clear input",
     "clearRead": "Clear read",
     "close": "Close",
@@ -451,6 +451,7 @@
     "remainingWeight": "Remaining Weight",
     "remove": "Remove",
     "rename": "Rename",
+    "resetDeviceData": "Reset device data",
     "restockTo": "Restock To",
     "retake": "Retake",
     "retry": "Retry",
@@ -699,8 +700,6 @@
     "profileTooLargeBody": "The image is too large. Profile images must be under {{size}}MB.",
     "itemTooLargeBody": "The image is too large. Item photos must be under {{size}}MB.",
     "unreadableBody": "We couldn't read that image file. Please try a different one.",
-    "updateFailedTitle": "Update Failed",
-    "avatarUpdateFailedBody": "Failed to update profile avatar",
     "itemImageUpdateFailedBody": "Failed to update item image",
     "batchThrottledBody": "{{reason}} {{count}} photo(s) were not uploaded — try again shortly.",
     "batchPartialBody": "{{count}} photo(s) could not be uploaded.",
@@ -737,7 +736,9 @@
     "errorBody": "Something went wrong while loading. Check your connection and try again.",
     "offlineBody": "You're offline and this hasn't been downloaded yet. Reconnect to load it.",
     "partialTitle": "The rest needs a connection",
-    "partialBody": "This is what your device holds for now."
+    "partialBody": "This is what your device holds for now.",
+    "unavailableTitle": "Device storage is unavailable",
+    "unavailableBody": "Lists, pantries and homes can't open on this device. Resetting clears only this device's copy."
   },
   "tabBar": {
     "actionButtonHint": "Opens the action for the current tab",

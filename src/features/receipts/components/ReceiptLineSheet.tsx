@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -25,7 +25,8 @@ import { reportValidationErrors } from '#utils/validation/common';
 import type { ReceiptLineChoice } from '../store/receiptDraftStore';
 import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
 import type { ListMatchKey } from '../utils/linkReceiptLines';
-import type { ReceiptCandidate } from '../hooks/useReceiptMatches';
+import type { ReceiptCandidate } from '../domain/receiptMatch';
+import type { PickedPurchase } from '../domain/earlierPurchase';
 import {
   receiptLineDefaults,
   receiptLineSchema,
@@ -35,7 +36,7 @@ import {
   type ReceiptLineFormValues,
 } from './receiptLineFormConfig';
 import { receiptsTestIDs } from '../testIDs';
-import { useEarlierPurchases } from './useEarlierPurchases';
+import { useEarlierPurchases } from '../hooks/useEarlierPurchases';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 // The picker's choice for a line that is a purchase of its own.
@@ -137,16 +138,29 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
     }
   };
   const existingPurchaseId = useWatch({ control, name: 'existingPurchaseId' });
+  // The purchase picked as the person saw it: it follows the read while the
+  // form is untouched, and stays as it read at the first edit.
+  const [seenPick, setSeenPick] = useState<PickedPurchase | null>(null);
   // A purchase picked is one of the product the line named: another product
   // leaves the line a new purchase until one of its own is picked.
   const dropEarlierPick = () => {
     setValue('existingPurchaseId', null);
-    setValue('existingPurchaseVersion', null);
+    setSeenPick(null);
   };
   const listItemName = listItemNameFor({ itemId, unitId, unitText });
   // Offered, never picked for the user: a similar purchase may be another one.
   const { purchases: earlier, state: earlierState } =
     useEarlierPurchases(itemId);
+  const shown = earlier.find(purchase => purchase.id === existingPurchaseId);
+  const saved = choice?.existingPurchase;
+  const shownPick = shown
+    ? { id: shown.id, seen: shown.seen }
+    : saved?.id === existingPurchaseId
+    ? saved
+    : null;
+  if (isDirty && seenPick === null && shownPick) setSeenPick(shownPick);
+  const purchasePick =
+    seenPick?.id === existingPurchaseId ? seenPick : shownPick;
   // Said, never left blank: no earlier purchase offered reads as none made.
   const earlierNote =
     earlierState === 'loading'
@@ -211,19 +225,11 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
       });
       return;
     }
-    // A purchase that changed since it was picked is sent as it reads now,
-    // which is what the picker shows.
-    const current = earlier.find(
-      purchase => purchase.id === values.existingPurchaseId,
-    );
     onSave(
-      toLineChoice({
-        ...values,
-        unitId: resolvedUnitId,
-        sizeUnitId,
-        existingPurchaseVersion:
-          current?.version ?? values.existingPurchaseVersion,
-      }),
+      toLineChoice(
+        { ...values, unitId: resolvedUnitId, sizeUnitId },
+        purchasePick,
+      ),
     );
     onClose();
   }, reportValidationErrors);
@@ -332,12 +338,14 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                 options={earlierOptions}
                 selected={existingPurchaseId ?? NEW_PURCHASE}
                 onSelect={key => {
-                  const picked = earlier.find(purchase => purchase.id === key);
-                  if (key !== NEW_PURCHASE && !picked) return;
-                  setValue('existingPurchaseId', picked?.id ?? null, {
+                  const chosen = earlier.find(purchase => purchase.id === key);
+                  if (key !== NEW_PURCHASE && !chosen) return;
+                  setSeenPick(
+                    chosen ? { id: chosen.id, seen: chosen.seen } : null,
+                  );
+                  setValue('existingPurchaseId', chosen?.id ?? null, {
                     shouldDirty: true,
                   });
-                  setValue('existingPurchaseVersion', picked?.version ?? null);
                 }}
                 edgeFadeColor="surface"
               />

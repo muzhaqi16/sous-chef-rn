@@ -22,7 +22,9 @@ mutation CreateImageUploadUrl($input: CreateImageUploadUrlInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -43,15 +45,14 @@ mutation ConfirmProfileImageUpload($input: ConfirmProfileImageUploadInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation ConfirmItemImageUpload(
-  $input: ConfirmItemImageUploadInput!
-  $today: LocalDate!
-) {
+mutation ConfirmItemImageUpload($input: ConfirmItemImageUploadInput!) {
   confirmItemImageUpload(input: $input) {
     __typename
     ... on ConfirmItemImageUploadPayload {
@@ -62,28 +63,15 @@ mutation ConfirmItemImageUpload(
         id
         ...ItemReaders
       }
-      # The viewer's own rows for the item, so a pending photo shows on them
-      # without a pull to refresh.
+      # The stacks and lines the photo shows on reach their rows through the
+      # feed; the answer names them only.
       pantryItems {
+        version
         id
-        ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
+        version
         id
-        ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {
@@ -96,7 +84,9 @@ mutation ConfirmItemImageUpload(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

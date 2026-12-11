@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import { RecipeStatus } from '#graphql/generated/schemaTypes';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 
 type MacroField = Exclude<keyof RecipeNutritionFacts, 'calories'>;
@@ -61,7 +61,7 @@ interface RecipeEnrichmentProps {
   tips?: string;
   videoUrl?: string;
   forkedFromName?: string;
-  tags?: string[];
+  tags?: readonly string[];
   status?: RecipeStatus;
   reviewNote?: string;
   hasPendingRevision?: boolean;
@@ -168,7 +168,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
       )}
 
       {/* Only the author sees a recipe that is not published. */}
-      {status === RecipeStatus.Draft && (
+      {status === 'DRAFT' && (
         <View style={styles.status}>
           <View style={styles.metaLine}>
             <Icon name="eye-off-outline" size="2xsPlus" tone="textSecondary" />
@@ -184,7 +184,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
           )}
         </View>
       )}
-      {status === RecipeStatus.PendingReview && (
+      {status === 'PENDING_REVIEW' && (
         <View style={styles.status}>
           <View style={styles.metaLine}>
             <Icon
@@ -199,7 +199,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
         </View>
       )}
       {/* An edit to a published recipe waits for review while the recipe stays live. */}
-      {status === RecipeStatus.Published &&
+      {status === 'PUBLISHED' &&
         (!!hasPendingRevision || !!revisionRejectionNote) && (
           <View style={styles.status}>
             {!!hasPendingRevision && (

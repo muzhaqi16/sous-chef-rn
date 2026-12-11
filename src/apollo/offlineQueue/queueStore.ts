@@ -1,6 +1,12 @@
 import type { DocumentNode } from 'graphql';
 import { storage } from '#store/deviceStorage';
-import type { QueuedMutation, QueueError, QueueStats } from './types';
+import type {
+  NarrowedEntry,
+  QueuedMutation,
+  QueueError,
+  QueueStats,
+} from './types';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import { QueueCapacityError, QueueStatus } from './types';
 import { logger } from '#utils/environment';
 import {
@@ -11,8 +17,9 @@ import {
   withoutSubjects,
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
-import { isOwnKey } from '#utils/isOwnKey';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import { isOwnKey } from '#domain/isOwnKey';
+import { isRecord } from '#utils/isRecord';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
 const QUEUE_STORAGE_KEY = 'apollo-mutation-queue';
@@ -71,15 +78,24 @@ const pendingWriteOf = ({
 /** The memoized id sets the queue derives; any queue change drops them all. */
 type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
 
+/**
+ * The stored format, bumped with each breaking API contract: a queue an
+ * earlier build wrote holds that contract's writes, so it is cleared unsent.
+ */
+const QUEUE_FORMAT = 5;
+
 /** Entries without their documents: each is sent as this build's document. */
 interface QueueBlob {
-  v: 3;
+  v: typeof QUEUE_FORMAT;
   entries: StoredEntry[];
 }
 
+const isCurrentQueue = (value: unknown): value is QueueBlob =>
+  isRecord(value) && value.v === QUEUE_FORMAT && Array.isArray(value.entries);
+
 function serializeQueue(mutations: readonly QueuedMutation[]): string {
   const blob: QueueBlob = {
-    v: 3,
+    v: QUEUE_FORMAT,
     entries: mutations.map(({ mutation: _document, ...entry }) => entry),
   };
   return JSON.stringify(blob);
@@ -141,8 +157,13 @@ export class QueueStore {
         return [];
       }
 
-      const { entries } = JSON.parse(queueJson) as QueueBlob;
-      const queue = entries.flatMap(entry => {
+      const blob: unknown = JSON.parse(queueJson);
+      if (!isCurrentQueue(blob)) {
+        storage.remove(QUEUE_STORAGE_KEY);
+        this.cache = [];
+        return [];
+      }
+      const queue = blob.entries.flatMap(entry => {
         const mutation = currentDocumentOf(entry.operationName);
         if (mutation) return [{ ...entry, mutation }];
         logger.warn(`Queue: dropped ${entry.operationName}, not in this build`);
@@ -319,6 +340,24 @@ export class QueueStore {
     mutationId: string,
     updates: Partial<Omit<QueuedMutation, 'id' | 'userId' | 'mutation'>>,
   ): boolean {
+    return this.patch(mutationId, updates);
+  }
+
+  /** A batch narrowed to its failed elements, under the document it names. */
+  narrow(
+    mutationId: string,
+    { mutation, ...narrowed }: NarrowedEntry,
+  ): boolean {
+    return this.patch(mutationId, {
+      ...narrowed,
+      ...(mutation && { mutation, operationName: operationNameOf(mutation) }),
+    });
+  }
+
+  private patch(
+    mutationId: string,
+    updates: Partial<Omit<QueuedMutation, 'id' | 'userId'>>,
+  ): boolean {
     const queue = this.loadQueue();
     const index = queue.findIndex(m => m.id === mutationId);
 
@@ -392,13 +431,6 @@ export class QueueStore {
         (mintedIds.includes(id) || dependencyIdsOf(m).includes(id))
       );
     });
-  }
-
-  /** Whether a PENDING entry has waited this long, counted as the window counts. */
-  hasPendingOlderThan(userId: string, ageMs: number): boolean {
-    return this.getMutationsForUser(userId).some(
-      m => m.status === QueueStatus.PENDING && isOlderThan(m, ageMs),
-    );
   }
 
   /**
@@ -479,24 +511,6 @@ export class QueueStore {
       .filter(({ status }) => UNDELIVERED.includes(status))
       .sort((a, b) => a.createdAt - b.createdAt)
       .flatMap(pendingWriteOf);
-  }
-
-  /**
-   * The stored scopes those pending writes' layers read, or null when one of
-   * them recorded none, so a launch restores every stored scope.
-   */
-  getPendingWriteScopes(): Set<string> | null {
-    const userId = this.getCurrentUserId();
-    const scopes = new Set<string>();
-    if (!userId) return scopes;
-    for (const { status, pendingWrite, scopeIds } of this.getMutationsForUser(
-      userId,
-    )) {
-      if (!pendingWrite || !UNDELIVERED.includes(status)) continue;
-      if (!scopeIds) return null;
-      for (const id of scopeIds) scopes.add(id);
-    }
-    return scopes;
   }
 
   /** The ids of the pending writes the queue carries, whatever their status. */
@@ -708,7 +722,7 @@ export class QueueStore {
   /**
    * Back to the queue with its followers, newest, as the person's latest word
    * on the row, and as old as it was: a retry does not renew the server's dedup
-   * record. Returns the layers to show again.
+   * record. Returns the writes to show again.
    */
   reopen(id: string): PendingWrite[] {
     const reopened = this.refusedWith(id);

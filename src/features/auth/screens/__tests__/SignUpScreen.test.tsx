@@ -1,8 +1,3 @@
-// The persisted cache lives on the device's disk.
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
@@ -12,13 +7,6 @@ jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
 jest.mock('#hooks/navigation/useAppNavigation');
-const mockAuthNav = {
-  navigateToLogin: jest.fn(),
-  navigateToForgotPassword: jest.fn(),
-};
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => mockAuthNav,
-}));
 // Whether a mail app opens is the device's to say.
 jest.mock('#native/mailApp', () => ({
   canOpenMailApp: () => Promise.resolve(false),
@@ -26,26 +14,30 @@ jest.mock('#native/mailApp', () => ({
 }));
 
 import React from 'react';
-import { ApolloProvider } from '@apollo/client/react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { settledInAct } from '#/test-utils/settledInAct';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,
   RegisterDocument,
   ResendVerificationEmailDocument,
 } from '#operations/auth/auth.generated';
-import { recordMock, type RecordedMock } from '#/test-utils/apolloMockProvider';
-import { registerTestClient } from '#/test-utils/registeredClient';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
-import { operationLog } from '#/test-utils/operationLog';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { authTestIDs } from '#features/auth/testIDs';
 import { SignUpScreen } from '../SignUpScreen';
 
 registerMobileSessionHost();
+
+const navigation = jest.mocked(useAppNavigation)();
 
 const NEW_COOK = {
   name: 'Ada Cook',
@@ -53,24 +45,22 @@ const NEW_COOK = {
   password: 'Kitchen42x',
 };
 
-const registered = (held = false) =>
-  recordMock(RegisterDocument, {
-    held,
-    data: {
+/** An access token that never expires, so nothing refreshes it. */
+const SESSION_TOKEN = 'e30.eyJleHAiOjQxMDI0NDQ4MDB9.signed-up';
+
+/** Creates the account, mails the code, and admits the new account unverified. */
+const answering = () =>
+  new EdgeServer()
+    .answers(RegisterDocument, {
       register: {
         __typename: 'RegisterPayload',
         message: 'A verification link was sent.',
       },
-    },
-  });
-
-const signedIn = () =>
-  recordMock(LoginDocument, {
-    data: {
+    })
+    .answers(LoginDocument, {
       login: {
         __typename: 'AuthPayload',
-        accessToken: 'at',
-        refreshToken: 'rt',
+        session: { accessToken: SESSION_TOKEN, refreshToken: 'rt' },
         user: {
           __typename: 'User',
           id: 'u1',
@@ -79,41 +69,28 @@ const signedIn = () =>
           onBoarded: false,
         },
       },
-    },
-  });
-
-/** The address is another account's, or a deleted one's: it refuses this password. */
-const refusedSignIn = () =>
-  recordMock(LoginDocument, {
-    data: {
-      login: {
-        __typename: 'AuthenticationError',
-        code: ErrorCode.AuthCredentialsInvalid,
-        disposition: ErrorDisposition.Fail,
-        message: 'Refused',
-      },
-    },
-  });
-
-const resend = () =>
-  recordMock(ResendVerificationEmailDocument, {
-    data: {
+    })
+    .answers(ResendVerificationEmailDocument, {
       resendVerificationEmail: {
         __typename: 'ResendVerificationEmailPayload',
         user: { __typename: 'User', id: 'u1' },
       },
+    });
+
+/** The address is another account's, or a deleted one's: it refuses this password. */
+const refusingTheNewPassword = () =>
+  answering().answers(LoginDocument, {
+    login: {
+      __typename: 'AuthenticationError',
+      code: ErrorCode.AuthCredentialsInvalid,
+      disposition: ErrorDisposition.Fail,
+      message: 'Refused',
     },
   });
 
-let log = operationLog();
-
-function openSignUp(answers: RecordedMock[] = []) {
-  const client = registerTestClient(answers, [log.link]);
-  return render(
-    <ApolloProvider client={client}>
-      <SignUpScreen />
-    </ApolloProvider>,
-  );
+function openSignUp(server = answering()) {
+  renderOnDevice(<SignUpScreen />, { link: server.link, realLinks: true });
+  return server;
 }
 
 function fillIn(values: Partial<typeof NEW_COOK> = NEW_COOK) {
@@ -130,15 +107,20 @@ function fillIn(values: Partial<typeof NEW_COOK> = NEW_COOK) {
 const submit = () =>
   fireEvent.press(screen.getByTestId(authTestIDs.signUpSubmitButton));
 
+/** The text of the next error toast, once it shows. */
+const nextErrorToast = () =>
+  new Promise<string>(resolve => {
+    jest.mocked(toastService.error).mockImplementationOnce(message => {
+      resolve(message);
+    });
+  });
+
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   memoryKeychain.reset();
-  useStore.getState().clearAuth();
   useStore.setState({
     isOnline: true,
     apiReachable: true,
-    authIsLoading: false,
     navigationState: 'auth',
   });
 });
@@ -153,12 +135,11 @@ it('asks for a name, an email and a new password, and links to sign in', () => {
   expect(screen.getByTestId(authTestIDs.signUpPasswordInput)).toBeTruthy();
   fireEvent.press(screen.getByTestId(authTestIDs.signUpLoginLink));
 
-  expect(mockAuthNav.navigateToLogin).toHaveBeenCalledTimes(1);
+  expect(navigation.toLogin).toHaveBeenCalledTimes(1);
 });
 
 it('reports what is missing on the fields, and sends nothing', async () => {
-  const register = registered();
-  openSignUp([register]);
+  const server = openSignUp();
 
   fillIn({ email: 'not-an-address', password: 'short' });
   await act(async () => {
@@ -167,20 +148,18 @@ it('reports what is missing on the fields, and sends nothing', async () => {
 
   expect(screen.getByText(t('auth.fullNameRequired'))).toBeTruthy();
   expect(screen.getByText(t('commonValidation.passwordMin'))).toBeTruthy();
-  expect(register.fired).toHaveLength(0);
+  expect(server.requestsFor(RegisterDocument)).toEqual([]);
 });
 
 it('creates the account with what was typed, leaving the signed-in account to the verification gate', async () => {
-  const register = registered();
-  const login = signedIn();
-  openSignUp([register, login]);
+  const server = openSignUp();
 
   fillIn();
   submit();
-  await log.landed(LoginDocument);
+  await server.answered(LoginDocument);
 
-  expect(register.fired).toEqual([{ input: NEW_COOK }]);
-  expect(login.fired).toEqual([
+  expect(server.requestsFor(RegisterDocument)).toEqual([{ input: NEW_COOK }]);
+  expect(server.requestsFor(LoginDocument)).toEqual([
     { input: { email: NEW_COOK.email, password: NEW_COOK.password } },
   ]);
   expect(useStore.getState().navigationState).toBe('verification');
@@ -190,31 +169,29 @@ it('creates the account with what was typed, leaving the signed-in account to th
 });
 
 it('says the account is being created until the server answers', async () => {
-  const register = registered(true);
-  openSignUp([register, signedIn()]);
+  const server = openSignUp(answering().holds(RegisterDocument));
 
   fillIn();
   submit();
-  await log.requested(RegisterDocument);
-  await act(async () => undefined);
+  await server.receives(RegisterDocument);
 
   const button = screen.getByTestId(authTestIDs.signUpSubmitButton);
   expect(button).toHaveAccessibleName(t('auth.creatingAccount'));
   expect(button).toBeBusy();
 
-  register.release();
-  await log.landed(LoginDocument);
+  await server.release(RegisterDocument);
+  await server.answered(LoginDocument);
 });
 
 describe('an address that refuses the new password', () => {
   // Taken, or a deleted account's: the mail carries a code AND a link, so the
   // code can be entered here rather than leaving for the inbox.
   it('offers code entry for that address', async () => {
-    openSignUp([registered(), refusedSignIn()]);
+    const server = openSignUp(refusingTheNewPassword());
 
     fillIn();
     submit();
-    await log.landed(LoginDocument);
+    await server.answered(LoginDocument);
 
     expect(screen.getByTestId(authTestIDs.codeVerificationScreen)).toBeTruthy();
     expect(screen.getByText(t('auth.enterCode'))).toBeTruthy();
@@ -223,32 +200,54 @@ describe('an address that refuses the new password', () => {
   });
 
   it('opens inside the first cooldown, the mail having just gone out', async () => {
-    const resent = resend();
-    openSignUp([registered(), refusedSignIn(), resent]);
+    const server = openSignUp(refusingTheNewPassword());
 
     fillIn();
     submit();
-    await log.landed(LoginDocument);
+    await server.answered(LoginDocument);
     const resendLink = screen.getByTestId(
       authTestIDs.codeVerificationResendLink,
     );
     fireEvent.press(resendLink);
 
     expect(resendLink).toBeDisabled();
-    expect(resent.fired).toHaveLength(0);
+    expect(server.requestsFor(ResendVerificationEmailDocument)).toEqual([]);
   });
 });
 
+it('says it needs a connection offline, sends nothing, and keeps what was typed', async () => {
+  const server = openSignUp();
+  act(() => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+  });
+
+  fillIn();
+  const toast = nextErrorToast();
+  submit();
+
+  expect(await settledInAct(() => toast)).toBe(
+    t('errors.codes.needsConnection'),
+  );
+  expect(server.received).toEqual([]);
+  expect(screen.getByTestId(authTestIDs.signUpNameInput)).toHaveDisplayValue(
+    NEW_COOK.name,
+  );
+  expect(screen.getByTestId(authTestIDs.signUpEmailInput)).toHaveDisplayValue(
+    NEW_COOK.email,
+  );
+  expect(
+    screen.getByTestId(authTestIDs.signUpPasswordInput),
+  ).toHaveDisplayValue(NEW_COOK.password);
+});
+
 it('stays on the form when the account cannot be created', async () => {
-  openSignUp([
-    recordMock(RegisterDocument, {
-      error: new Error('Network request failed'),
-    }),
-  ]);
+  const server = openSignUp(
+    answering().fails(RegisterDocument, new Error('Network request failed')),
+  );
 
   fillIn();
   submit();
-  await log.landed(RegisterDocument);
+  await server.answered(RegisterDocument);
 
   expect(toastService.error).toHaveBeenCalledWith(
     t('errors.codes.genericRetry'),

@@ -1,15 +1,76 @@
 # `first` is a variable: a literal page size multiplies the server's cost limit.
 query MyReviewSubmissions($first: Int!, $after: String) {
-  myReviewSubmissions(first: $first, after: $after) {
-    edges {
-      node {
-        id
-        ...MyReportRow_submission
+  me {
+    id
+    reviewSubmissionsConnection(first: $first, after: $after) {
+      edges {
+        node {
+          __typename
+          id
+          sentAt
+          status
+          senderNote
+          reviewNote
+          ... on UserReportSubmission {
+            report {
+              id
+              type
+              contentType
+            }
+            reportedUser {
+              id
+              displayName
+            }
+            recipe {
+              id
+              ...useRecipeSummaries_recipe
+            }
+          }
+          ... on ItemReportSubmission {
+            item {
+              version
+              id
+              name
+            }
+            photo {
+              id
+              url
+              variants {
+                id
+                kind
+                url
+              }
+            }
+          }
+          ... on ItemSuggestionSubmission {
+            item {
+              version
+              id
+              name
+            }
+          }
+          ... on ItemPhotoSubmission {
+            item {
+              version
+              id
+              name
+            }
+            photo {
+              id
+              url
+              variants {
+                id
+                kind
+                url
+              }
+            }
+          }
+        }
       }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
     }
   }
 }

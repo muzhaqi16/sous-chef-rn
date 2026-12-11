@@ -6,6 +6,7 @@ import type { AppLifecycleState } from '#platform/ports';
 import { generatedEnv } from '#native/generatedEnv';
 import { mmkvKeyValueStore } from '#native/storage/keyValueStore';
 import { keychainSecureStore } from '#native/storage/secureStore';
+import { sqliteRowDatabase } from '#native/storage/rowDatabase';
 import {
   applyAppearanceToRuntime,
   applyThemeToRuntime,
@@ -85,6 +86,7 @@ installPlatform({
   approximateLocation: ApproximateLocation,
   fileParts: streamedFileParts,
   screen: reactNavigationScreenHooks,
+  rowDatabase: sqliteRowDatabase,
 });
 
 // Until AlertProvider mounts and takes over, an alert is the OS's own.

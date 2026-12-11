@@ -1,12 +1,16 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import {
+  extractMutationPayload,
+  firstIssuePath,
+} from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
-  useReceiptDraftStore,
+  receiptLineOfPurchase,
+  settleSavedCheckIn,
   type CheckInLineOutcome,
 } from '../store/receiptDraftStore';
-import { forgetReceipt } from '../utils/forgetReceipt';
+import { forgetReceipt } from './forgetReceipt';
 
 /**
  * What a check-in's settle reads from what was sent: true of the input this
@@ -16,8 +20,8 @@ interface CheckInSent {
   id: string;
   pantryId: string;
   lines: readonly {
-    /** The receipt line it is, as a string. */
-    clientId?: string | null;
+    /** Minted per receipt line, so it names the line it is. */
+    purchaseId?: string | null;
     pantryItemId?: string | null;
     shoppingListItemId?: string | null;
     item?: { inline?: { id?: string | null } | null } | null;
@@ -38,16 +42,16 @@ export interface CheckInLineResult extends CheckInLineOutcome {
 
 /**
  * Results as the receipt lines they answer: a result's `index` is its place in
- * the send, and the line sent there names its receipt line by `clientId`.
+ * the send, and the line sent there names its receipt line by its purchase id.
  */
-export function receiptLineOutcomes<Result extends CheckInLineOutcome>(
+function receiptLineOutcomes<Result extends CheckInLineOutcome>(
   input: CheckInSent,
   results: readonly Result[],
 ): Result[] {
   return results.flatMap(result => {
-    const clientId = input.lines[result.index]?.clientId;
-    const index = clientId ? Number(clientId) : Number.NaN;
-    return Number.isInteger(index) ? [{ ...result, index }] : [];
+    const purchaseId = input.lines[result.index]?.purchaseId;
+    const index = purchaseId ? receiptLineOfPurchase(purchaseId) : null;
+    return index === null ? [] : [{ ...result, index }];
   });
 }
 
@@ -60,12 +64,8 @@ export function settleReceiptCheckIn(
   checkInId: string,
   outcomes: readonly CheckInLineOutcome[],
 ): void {
-  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
-  if (!draft?.checkIn?.ids.includes(checkInId)) return;
-  settleCheckIn(checkInId, outcomes);
-  if (!useReceiptDraftStore.getState().draft) {
-    forgetReceipt(cache, draft.parseId ?? draft.serverParse?.id);
-  }
+  const ended = settleSavedCheckIn(checkInId, outcomes);
+  if (ended) forgetReceipt(cache, ended.parseId ?? ended.serverParse?.id);
 }
 
 const idOrNull = (value: unknown) => (typeof value === 'string' ? value : null);
@@ -93,7 +93,7 @@ const checkInSentOf = (variables: { input?: unknown }): CheckInSent | null => {
     lines: input.lines.map((line: unknown) =>
       isRecord(line)
         ? {
-            clientId: idOrNull(line.clientId),
+            purchaseId: idOrNull(line.purchaseId),
             pantryItemId: idOrNull(line.pantryItemId),
             shoppingListItemId: idOrNull(line.shoppingListItemId),
             item: inlineOf(line.item),
@@ -119,10 +119,7 @@ export const resultsOf = (data: unknown): CheckInLineResult[] => {
               typeof result.failure.code === 'string'
                 ? {
                     code: result.failure.code,
-                    field:
-                      typeof result.failure.field === 'string'
-                        ? result.failure.field
-                        : null,
+                    field: firstIssuePath(result.failure.issues),
                   }
                 : null,
             item: refOf(result.item),
@@ -156,8 +153,8 @@ export const reconcileReceiptCheckInReplay: ReplayReconcilerTable[string] = (
 };
 
 /**
- * A queued check-in an earlier send already recorded (`converged`): its lines
- * landed, though the answer naming each was lost, so they settle as added.
+ * A queued check-in an earlier send already recorded (`AlreadyApplied`): its
+ * lines landed, though the answer naming each was lost, so they settle as added.
  */
 export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
   cache,
@@ -169,16 +166,16 @@ export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
   settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, landed));
 };
 
-/** A queued check-in refused for good: its lines are back to send on the receipt. */
-export function refuseReceiptCheckIn(
-  cache: ApolloCache,
-  variables: OperationVariables,
-): void {
+/**
+ * A queued check-in refused for good: the receipt reads its lines back to
+ * send. Nothing landed, so the receipt stays open and its lookups stay.
+ */
+export function refuseReceiptCheckIn(variables: OperationVariables): void {
   const input = checkInSentOf(variables);
   if (!input) return;
   const refused = input.lines.map((_line, index) => ({
     index,
     success: false,
   }));
-  settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, refused));
+  settleSavedCheckIn(input.id, receiptLineOutcomes(input, refused));
 }

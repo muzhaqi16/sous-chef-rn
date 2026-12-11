@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { FormInput } from '#components/atoms/FormInput';
 import type { FocusableInputRef } from '#components/atoms/inputRef';

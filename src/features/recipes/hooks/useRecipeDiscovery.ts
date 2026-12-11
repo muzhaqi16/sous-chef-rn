@@ -1,9 +1,9 @@
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useServerRecipeSuggestions } from './useServerRecipeSuggestions';
+import type { DiscoveryDiet } from '#features/recipes/domain/discovery';
 import {
   useCatalogDiscovery,
   type CatalogDiscoveryResult,
-  type DiscoveryDiet,
 } from './useCatalogDiscovery';
 
 const noLaterPage = () => undefined;

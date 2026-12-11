@@ -1,6 +1,6 @@
 import { useTranslation } from '#i18n';
 import {
-  useAppStore,
+  useNavigationUtils,
   useUserId,
   useHasUnverifiedEmail,
 } from '#store/useAppStore';
@@ -15,9 +15,7 @@ import { useNavigationIntents } from '#platform/screen';
  */
 export function useEmailVerificationActions() {
   const userId = useUserId();
-  const setUserNavigationState = useAppStore(
-    state => state.setUserNavigationState,
-  );
+  const { setUserNavigationState } = useNavigationUtils();
 
   const skipVerification = () => {
     if (!userId) return;

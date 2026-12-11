@@ -19,14 +19,14 @@ import {
   shownUnitPrice,
   totalFromUnitPrice,
   unitPriceFromTotal,
-} from '#entities/shoppingList/purchasePrice';
+} from '#entities/shoppingList/domain/purchasePrice';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { parseMoneyInput, quantityCapMessage } from '#utils/validation/common';
-import { MAX_MONEY, MAX_QUANTITY } from '#utils/validation/entryLimits';
+import { MAX_MONEY, MAX_QUANTITY } from '#domain/entryLimits';
 import { formatDecimal } from '#utils/formatters/number';
-import { useFormatCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PurchaseAmountSheetItem {

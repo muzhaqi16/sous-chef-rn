@@ -5,29 +5,19 @@ import {
   useEmailVerificationActions,
   useVerifiedEmailGate,
 } from '../useEmailVerification';
-import type { RootState } from '#store/index';
+import { useStore } from '#store';
 
-const mockSetUserNavigationState = jest.fn();
-const mockSetNavigationState = jest.fn();
-let mockUserId: string | undefined = 'u1';
-let mockHasUnverifiedEmail = false;
-
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: <T>(selector: (state: RootState) => T): T =>
-    selector({
-      setUserNavigationState: mockSetUserNavigationState,
-      setNavigationState: mockSetNavigationState,
-    } as Partial<RootState> as RootState),
-  useUserId: () => mockUserId,
-  useHasUnverifiedEmail: () => mockHasUnverifiedEmail,
-}));
+const signIn = ({ emailVerified }: { emailVerified: boolean }) =>
+  useStore.setState({
+    user: { id: 'u1', email: 'a@example.com', emailVerified, onBoarded: true },
+    userNavigationStates: {},
+  });
 
 const toVerifyEmail = jest.spyOn(memoryIntents(), 'toVerifyEmail');
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUserId = 'u1';
-  mockHasUnverifiedEmail = false;
+  signIn({ emailVerified: true });
 });
 
 describe('useEmailVerificationActions', () => {
@@ -36,18 +26,18 @@ describe('useEmailVerificationActions', () => {
 
     act(() => result.current.skipVerification());
 
-    expect(mockSetUserNavigationState).toHaveBeenCalledWith('u1', {
+    expect(useStore.getState().getUserNavigationState('u1')).toEqual({
       verificationSkipped: true,
     });
   });
 
   it('does nothing without a signed-in user', () => {
-    mockUserId = undefined;
+    useStore.setState({ user: null });
     const { result } = renderHook(() => useEmailVerificationActions());
 
     act(() => result.current.skipVerification());
 
-    expect(mockSetUserNavigationState).not.toHaveBeenCalled();
+    expect(useStore.getState().userNavigationStates).toEqual({});
   });
 });
 
@@ -60,7 +50,7 @@ describe('useVerifiedEmailGate', () => {
   });
 
   it('blocks the action and explains why when unverified', () => {
-    mockHasUnverifiedEmail = true;
+    signIn({ emailVerified: false });
     const { result } = renderHook(() => useVerifiedEmailGate());
 
     expect(result.current.requireVerifiedEmail()).toBe(false);
@@ -72,7 +62,8 @@ describe('useVerifiedEmailGate', () => {
   });
 
   it('offers a route into verification from the block message', () => {
-    mockHasUnverifiedEmail = true;
+    signIn({ emailVerified: false });
+    const navigationBefore = useStore.getState().navigationState;
     const { result } = renderHook(() => useVerifiedEmailGate());
 
     act(() => {
@@ -89,6 +80,6 @@ describe('useVerifiedEmailGate', () => {
     // swapping groups here would strand the user on Home after verifying and
     // leave sign-out as the only way back.
     expect(toVerifyEmail).toHaveBeenCalledTimes(1);
-    expect(mockSetNavigationState).not.toHaveBeenCalled();
+    expect(useStore.getState().navigationState).toBe(navigationBefore);
   });
 });

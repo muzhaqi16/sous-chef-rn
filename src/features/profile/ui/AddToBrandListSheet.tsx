@@ -18,7 +18,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
 interface AddToBrandListSheetProps {
   visible: boolean;
   brand: { id: string; name: string };
-  lists: BrandListView[];
+  lists: readonly BrandListView[];
   /** Set when the lists were never read, so none held is not "none". */
   unavailable?: { state: 'offline' | 'error'; onRetry: () => void };
   onDismiss: () => void;

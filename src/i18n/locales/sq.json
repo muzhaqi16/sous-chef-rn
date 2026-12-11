@@ -22,6 +22,7 @@
       "insufficientQuantity": "Kjo është më shumë se sa ka mbetur nga ky artikull në qilar",
       "rateLimitExceeded": "Shumë kërkesa. Provoni sërish më vonë",
       "reconnecting": "Po rilidhet... Mund të shihni të dhëna të ruajtura.",
+      "needsConnection": "Për këtë duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
       "resourceConflict": "Ka një konflikt me këtë veprim",
       "resourceNotFound": "Artikulli i kërkuar nuk u gjet",
       "serviceUnavailable": "Po hasim probleme. Provoni sërish së shpejti.",
@@ -301,7 +302,6 @@
     "changePassword": "Ndrysho fjalëkalimin",
     "clear": "Pastro",
     "clearAll": "Pastro të gjitha",
-    "check": "Kontrollo",
     "clearInput": "Pastro fushën",
     "clearRead": "Pastro të lexuarat",
     "close": "Mbyll",
@@ -451,6 +451,7 @@
     "remainingWeight": "Pesha e mbetur",
     "remove": "Hiq",
     "rename": "Riemërto",
+    "resetDeviceData": "Rivendos të dhënat e pajisjes",
     "restockTo": "Riplotëso deri në",
     "retake": "Rifoto",
     "retry": "Provo sërish",
@@ -697,8 +698,6 @@
     "failedBody": "Diçka shkoi keq gjatë ngarkimit të imazhit. Provo përsëri.",
     "invalidTypeBody": "Zgjidh një skedar imazhi JPEG, PNG ose WebP.",
     "profileTooLargeBody": "Imazhi është shumë i madh. Imazhet e profilit duhet të jenë nën {{size}}MB.",
-    "updateFailedTitle": "Përditësimi dështoi",
-    "avatarUpdateFailedBody": "Nuk u përditësua dot avatari i profilit",
     "itemImageUpdateFailedBody": "Nuk u përditësua dot imazhi i artikullit",
     "itemTooLargeBody": "Imazhi është shumë i madh. Fotot e artikujve duhet të jenë nën {{size}} MB.",
     "unreadableBody": "Nuk arritëm ta lexojmë atë skedar imazhi. Provo një tjetër.",
@@ -737,7 +736,9 @@
     "errorBody": "Diçka shkoi keq gjatë ngarkimit. Kontrollo lidhjen dhe provo sërish.",
     "offlineBody": "Je pa internet dhe kjo nuk është shkarkuar ende. Rilidhu për ta ngarkuar.",
     "partialTitle": "Pjesa tjetër kërkon lidhje",
-    "partialBody": "Kaq ka pajisja jote për momentin."
+    "partialBody": "Kaq ka pajisja jote për momentin.",
+    "unavailableTitle": "Hapësira ruajtëse e pajisjes nuk është e disponueshme",
+    "unavailableBody": "Listat, qilarët dhe shtëpitë nuk hapen dot në këtë pajisje. Rivendosja fshin vetëm kopjen e kësaj pajisjeje."
   },
   "tabBar": {
     "actionButtonHint": "Hap veprimin për skedën aktuale",

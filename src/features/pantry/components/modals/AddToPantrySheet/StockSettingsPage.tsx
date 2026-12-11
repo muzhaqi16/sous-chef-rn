@@ -97,7 +97,9 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
 
       {/* Purchase Info */}
       <View style={styles.section}>
-        <Text role="heading">{t('addToPantry.purchaseInfo')}</Text>
+        <Text role="heading" accessibilityRole="header">
+          {t('addToPantry.purchaseInfo')}
+        </Text>
 
         <DropdownStack>
           <StoreAutocompleteField

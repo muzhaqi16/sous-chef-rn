@@ -2,10 +2,11 @@ import type { Env } from '#platform/ports';
 import { RAW_ENV } from '#config/env.generated';
 
 /**
- * The build's configuration as `scripts/generate-env.js` wrote it. A `KEY=`
- * line generates `''`, which means unset, so it is dropped here and a consumer
- * falls back to its default.
+ * @internal `raw` without the values a `KEY=` line generates as `''`, which
+ * mean unset, so a consumer falls back to its default.
  */
-export const generatedEnv: Env = Object.fromEntries(
-  Object.entries(RAW_ENV).filter(([, value]) => value !== ''),
-);
+export const presentValues = (raw: Env): Env =>
+  Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== ''));
+
+/** The build's configuration as `scripts/generate-env.js` wrote it. */
+export const generatedEnv: Env = presentValues(RAW_ENV);

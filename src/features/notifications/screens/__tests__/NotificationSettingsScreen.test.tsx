@@ -10,20 +10,15 @@ import { registerDeviceInBackground } from '#services/device/deviceRegistration'
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  anAccount,
+  type NotificationPreferencesSeed,
+} from '#/test-utils/builders/account';
 import {
-  ErrorCode,
-  ErrorDisposition,
-  ExpirationFrequency,
-} from '#graphql/generated/schemaTypes';
-import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { NotificationSettingsScreen } from '../NotificationSettingsScreen';
 
@@ -33,21 +28,13 @@ jest.mock('#services/device/deviceRegistration');
 
 const ME = 'user-1';
 
-let log = operationLog();
-
-type Preferences = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetNotificationPreferencesDocument>['me']
-  >['notificationPreferences']
->;
-
-const preferencesOf = (overrides: Partial<Preferences> = {}): Preferences => ({
-  __typename: 'NotificationPreferences',
+const preferencesOf = (
+  overrides: NotificationPreferencesSeed = {},
+): NotificationPreferencesSeed => ({
   id: 'prefs-1',
-  userId: ME,
   pushEnabled: false,
   expirationNotifications: true,
-  expirationNotificationFrequency: ExpirationFrequency.DailyMorning,
+  expirationNotificationFrequency: 'DAILY_MORNING',
   expirationDaysThreshold: 3,
   quietHoursEnabled: false,
   quietHoursStart: '22:00',
@@ -56,58 +43,61 @@ const preferencesOf = (overrides: Partial<Preferences> = {}): Preferences => ({
   ...overrides,
 });
 
-const saved = () =>
-  recordMock(UpdateNotificationPreferencesDocument, {
-    data: {
-      updateNotificationPreferences: {
-        __typename: 'UpdateNotificationPreferencesPayload',
-        notificationPreferences: preferencesOf(),
+/** How the server answers a change: taking it, or refusing it. */
+const ANSWERS = {
+  saved: {
+    updateNotificationPreferences: {
+      __typename: 'UpdateNotificationPreferencesPayload',
+      notificationPreferences: {
+        __typename: 'NotificationPreferences',
+        ...preferencesOf(),
       },
     },
-  });
-
-const refused = () =>
-  recordMock(UpdateNotificationPreferencesDocument, {
-    data: {
-      updateNotificationPreferences: {
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        disposition: ErrorDisposition.Fail,
-        message: 'Refused.',
-        field: null,
-      },
+  },
+  refused: {
+    updateNotificationPreferences: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      disposition: 'FAIL',
+      message: 'Refused.',
     },
-  });
+  },
+} as const;
 
 interface Visit {
-  preferences?: Partial<Preferences>;
+  preferences?: NotificationPreferencesSeed;
+  /** The account's row lands only when released. */
   readHeld?: boolean;
-  answers?: ReturnType<typeof recordMock>[];
+  answer?: keyof typeof ANSWERS;
 }
 
 /** The screen over the user's stored preferences. */
 async function openSettings({
   preferences = {},
   readHeld = false,
-  answers = [],
+  answer = 'saved',
 }: Visit = {}) {
-  const read = recordMock(GetNotificationPreferencesDocument, {
-    held: readHeld,
-    data: {
-      me: {
-        __typename: 'User',
-        id: ME,
-        notificationPreferences: preferencesOf(preferences),
-      },
-    },
+  const account = anAccount({
+    id: ME,
+    notifications: preferencesOf(preferences),
   });
-  renderWithApollo(<NotificationSettingsScreen />, {
-    links: [log.link],
-    operationMocks: [read.mock, ...answers.map(answer => answer.mock)],
+  const server = new EdgeServer();
+  if (answer === 'saved') {
+    server.answers(UpdateNotificationPreferencesDocument, ANSWERS.saved);
+  } else {
+    server.answers(UpdateNotificationPreferencesDocument, ANSWERS.refused);
+  }
+  renderOnDevice(<NotificationSettingsScreen />, {
+    seed: readHeld ? [] : [account],
+    link: server.link,
   });
-  if (!readHeld)
-    await act(() => log.landed(GetNotificationPreferencesDocument));
-  return read;
+  await act(async () => undefined);
+  return {
+    server,
+    release: () => act(() => seedDevice(account)),
+    sent: () => server.requestsFor(UpdateNotificationPreferencesDocument),
+    answered: () => server.answered(UpdateNotificationPreferencesDocument),
+  };
 }
 
 /** The screen comes into focus, which re-reads the OS permission. */
@@ -154,7 +144,6 @@ function pick(label: string, option: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
     user: {
       id: ME,
@@ -183,7 +172,6 @@ describe('reading the preferences', () => {
     ).toBeNull();
 
     read.release();
-    await act(() => log.landed(GetNotificationPreferencesDocument));
     expect(switchFor('pushEnabled')).toBeTruthy();
   });
 
@@ -199,14 +187,13 @@ describe('reading the preferences', () => {
 
 describe('push', () => {
   it('asks the OS before saving push on, then registers the device', async () => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+    const visit = await openSettings();
 
     toggle('pushEnabled', true);
-    await act(() => log.landed(UpdateNotificationPreferencesDocument));
+    await visit.answered();
 
     expect(PermissionService.request).toHaveBeenCalledWith('notifications');
-    expect(update.fired).toEqual([
+    expect(visit.sent()).toEqual([
       { input: { channels: { pushEnabled: true } } },
     ]);
     expect(registerDeviceInBackground).toHaveBeenCalled();
@@ -235,10 +222,10 @@ describe('push', () => {
 
 describe('a setting', () => {
   it('says so when the server refuses it', async () => {
-    await openSettings({ answers: [refused()] });
+    const visit = await openSettings({ answer: 'refused' });
 
     toggle('lowStockAlerts', false);
-    await act(() => log.landed(UpdateNotificationPreferencesDocument));
+    await visit.answered();
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('labels.error'),
@@ -257,18 +244,15 @@ describe('expiry alerts', () => {
   });
 
   it('save a picked frequency, and close the picker', async () => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+    const visit = await openSettings();
 
     pick(t('notifications.notificationFrequency'), t('labels.weeklyDigest'));
-    await act(() => log.landed(UpdateNotificationPreferencesDocument));
+    await visit.answered();
 
-    expect(update.fired).toEqual([
+    expect(visit.sent()).toEqual([
       {
         input: {
-          expiration: {
-            expirationNotificationFrequency: ExpirationFrequency.WeeklyDigest,
-          },
+          expiration: { expirationNotificationFrequency: 'WEEKLY_DIGEST' },
         },
       },
     ]);
@@ -280,7 +264,7 @@ describe('expiry alerts', () => {
   it('offer no threshold for a weekly digest', async () => {
     await openSettings({
       preferences: {
-        expirationNotificationFrequency: ExpirationFrequency.WeeklyDigest,
+        expirationNotificationFrequency: 'WEEKLY_DIGEST',
       },
     });
 
@@ -288,16 +272,15 @@ describe('expiry alerts', () => {
   });
 
   it('save a picked threshold as a number of days', async () => {
-    const update = saved();
-    await openSettings({ answers: [update] });
+    const visit = await openSettings();
 
     pick(
       t('notifications.alertThreshold'),
       t('notifications.thresholdNDaysBeforePlural', { n: 7 }),
     );
-    await act(() => log.landed(UpdateNotificationPreferencesDocument));
+    await visit.answered();
 
-    expect(update.fired).toEqual([
+    expect(visit.sent()).toEqual([
       { input: { expiration: { expirationDaysThreshold: 7 } } },
     ]);
   });
@@ -334,20 +317,18 @@ describe('quiet hours', () => {
 });
 
 describe('resetting to the defaults', () => {
-  const reset = async () => {
+  const reset = async (visit: Awaited<ReturnType<typeof openSettings>>) => {
     fireEvent(
       screen.getByRole('switch', { name: t('settings.resetToDefaults') }),
       'valueChange',
       true,
     );
     await answerAlert(t('settings.resetSection'));
-    await act(() => log.landed(UpdateNotificationPreferencesDocument));
+    await visit.answered();
   };
 
   it('says it is done once the server takes it', async () => {
-    await openSettings({ answers: [saved()] });
-
-    await reset();
+    await reset(await openSettings());
 
     expect(toastService.success).toHaveBeenCalledWith(
       t('notifications.resetSuccess'),
@@ -355,9 +336,7 @@ describe('resetting to the defaults', () => {
   });
 
   it('says so when the server refuses it', async () => {
-    await openSettings({ answers: [refused()] });
-
-    await reset();
+    await reset(await openSettings({ answer: 'refused' }));
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),

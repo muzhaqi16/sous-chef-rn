@@ -1,25 +1,26 @@
-import type { StorageState } from '#graphql/generated/schemaTypes';
-import {
-  type AcquisitionMethod,
+import type {
+  AcquisitionMethod,
   ItemCondition,
-} from '#graphql/generated/schemaTypes';
+  StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   acquisitionMethodLabelKey,
   conditionLabelKey,
 } from '#features/pantry/utils/itemEnumLabels';
 import { isTranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import type { FormatCurrency } from '#domain/money';
+import type { Money } from '#domain/money';
+import type { FormatMoney } from '#hooks/settings/useMoney';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import {
   formatQuantityForDisplay,
   unitLabel,
   type UnitLabelSource,
+  formatReading,
+  readingNotation,
 } from '#utils/formatQuantity';
 import {
   currentReading,
-  formatReading,
-  readingNotation,
   readingOf,
   type MeasureShape,
   type ReadingSystem,
@@ -178,7 +179,7 @@ export const formatCondition = (
   condition: ItemCondition | null | undefined,
   t: Translate,
 ): string | null => {
-  if (!condition || condition === ItemCondition.Good) return null;
+  if (!condition || condition === 'GOOD') return null;
   return t(conditionLabelKey(condition));
 };
 
@@ -190,10 +191,6 @@ export const formatAcquisitionMethod = (
 // A cost, or null when none was recorded, so callers omit the row instead of an
 // em dash. A cost recorded AS zero is a fact (a gift) and is shown.
 export const formatCostOrNull = (
-  amount: number | null | undefined,
-  currency: string,
-  format: FormatCurrency,
-): string | null => {
-  if (amount == null) return null;
-  return format(amount, currency);
-};
+  cost: Money | null | undefined,
+  format: FormatMoney,
+): string | null => (cost == null ? null : format(cost));

@@ -33,6 +33,21 @@ registerSessionScopedStore('useDefaultHomeSyncStore', () =>
   useDefaultHomeSyncStore.getState().clearPending(),
 );
 
+/** This device made `homeId` the default; the server has not confirmed it yet. */
+export const markDefaultHomePending = (homeId: string): void => {
+  useDefaultHomeSyncStore.getState().markPending(homeId);
+};
+
+/** The server confirmed `homeId` as the default; a later switch stays pending. */
+export const confirmDefaultHome = (homeId: string): void => {
+  useDefaultHomeSyncStore.getState().markConfirmed(homeId);
+};
+
+/** The switch was refused or rolled back: no default waits on the server. */
+export const clearDefaultHomePending = (): void => {
+  useDefaultHomeSyncStore.getState().clearPending();
+};
+
 /** True when `homeId` is default locally but unconfirmed by the server. */
 export const isDefaultHomeSyncPending = (homeId: string | null) =>
   !!homeId &&

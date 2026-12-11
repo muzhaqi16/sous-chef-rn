@@ -1,0 +1,57 @@
+import { useEffect } from 'react';
+import { useSubscription } from '@apollo/client/react';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { FEED_KINDS } from '#apollo/feed/feedRegistry';
+import {
+  SettledWorkType,
+  type SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import {
+  announceWorkSettled,
+  type SettledWork,
+} from '#services/subscriptions/settledWork';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { reportSubscriptionError } from '#apollo/utils/subscriptionErrorHandler';
+import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
+
+const WORK_KINDS: Record<SettledWorkType, SettledWork['kind']> = {
+  [SettledWorkType.ReceiptParse]: 'receiptParse',
+  [SettledWorkType.RecipeCapture]: 'recipeCapture',
+};
+
+const settledWorkOf = (work: {
+  type: SettledWorkType;
+  id: string;
+}): SettledWork => ({ kind: WORK_KINDS[work.type], id: work.id });
+
+const KINDS: SyncScopeKind[] = [...FEED_KINDS];
+
+/**
+ * Runs the change feed for the signed-in person. A poke holds no row and a lost
+ * one only delays a pull, so it stays uncached and the connection is what
+ * guarantees a catch-up.
+ */
+export function useChangeFeed(userId: string): void {
+  useEffect(() => {
+    feedEngine.start(KINDS);
+    return () => feedEngine.stop();
+  }, [userId]);
+
+  const pokes = useSubscription(FeedPokesDocument, {
+    variables: { kinds: KINDS },
+    fetchPolicy: 'no-cache',
+    onData: ({ data }) => {
+      if (!data.data) return;
+      const poke = data.data.mySyncPokes;
+      if (poke.work) announceWorkSettled(settledWorkOf(poke.work));
+      else feedEngine.receivePoke(poke);
+    },
+    // Transport churn is recovered below; any other failure leaves the device
+    // without live updates, so it is reported.
+    onError: error => {
+      reportSubscriptionError(operationNameOf(FeedPokesDocument), error);
+    },
+  });
+  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, false);
+}

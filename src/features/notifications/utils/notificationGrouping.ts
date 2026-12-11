@@ -1,17 +1,16 @@
-import type { DisplayNotification } from '#features/notifications/utils/toDisplayNotification';
-import { Priority } from '#graphql/generated/schemaTypes';
+import type { Notification } from '#features/notifications/domain/notification';
 import { safeParseDate } from '#utils/dateUtils';
 import type { Translate } from '#i18n/types';
 
 export interface NotificationGroups {
-  urgent: DisplayNotification[];
-  today: DisplayNotification[];
-  yesterday: DisplayNotification[];
-  older: DisplayNotification[];
+  urgent: Notification[];
+  today: Notification[];
+  yesterday: Notification[];
+  older: Notification[];
 }
 
 export const groupNotificationsByDate = (
-  notifications: DisplayNotification[],
+  notifications: readonly Notification[],
 ): NotificationGroups => {
   const today = new Date();
   const yesterday = new Date(today);
@@ -26,7 +25,7 @@ export const groupNotificationsByDate = (
 
   notifications.forEach(notification => {
     // Urgent notifications go to urgent group (both read and unread)
-    if (notification.priority === Priority.Urgent) {
+    if (notification.priority === 'URGENT') {
       groups.urgent.push(notification);
       return;
     }
@@ -54,7 +53,7 @@ export const groupNotificationsByDate = (
 /** A group header, or one notification under it. */
 export type NotificationFeedRow =
   | { kind: 'header'; title: string }
-  | { kind: 'item'; notification: DisplayNotification };
+  | { kind: 'item'; notification: Notification };
 
 /**
  * The feed as ONE array, headers inlined. FlashList takes a flat list and tells

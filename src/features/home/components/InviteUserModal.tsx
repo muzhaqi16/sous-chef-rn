@@ -9,9 +9,9 @@ import {
   OnPrimaryActivityIndicator as ThemedActivityIndicator,
 } from '#components/atoms/themedComponents';
 import { Dialog, DialogBody, DialogFooter } from '#components/templates/Dialog';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { Icon } from '#components/atoms/Icon';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { localizedErrorMessage } from '#services/errorService';
 import type { Translate } from '#i18n/types';
@@ -37,28 +37,36 @@ interface InviteUserModalProps {
   allowedRoles?: MembershipRole[];
 }
 
-function buildRoleOptions(t: Translate) {
+interface RoleChoice {
+  value: MembershipRole;
+  label: string;
+  description: string;
+  icon: string;
+  warning?: boolean;
+}
+
+function buildRoleOptions(t: Translate): RoleChoice[] {
   return [
     {
-      value: MembershipRole.Member,
+      value: 'MEMBER',
       label: t('labels.member'),
       description: t('inviteUser.roleMemberDescription'),
       icon: 'person',
     },
     {
-      value: MembershipRole.Admin,
+      value: 'ADMIN',
       label: t('labels.admin'),
       description: t('inviteUser.roleAdminDescription'),
       icon: 'settings-outline',
     },
     {
-      value: MembershipRole.Guest,
+      value: 'GUEST',
       label: t('labels.guest'),
       description: t('inviteUser.roleGuestDescription'),
       icon: 'eye-outline',
     },
     {
-      value: MembershipRole.Owner,
+      value: 'OWNER',
       label: t('labels.owner'),
       description: t('inviteUser.roleOwnerDescription'),
       icon: 'key',
@@ -67,10 +75,8 @@ function buildRoleOptions(t: Translate) {
   ];
 }
 
-type RoleOption = ReturnType<typeof buildRoleOptions>[number];
-
 interface RoleOptionProps {
-  role: RoleOption;
+  role: RoleChoice;
   selected: boolean;
   onPress: () => void;
   disabled: boolean;
@@ -152,11 +158,11 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
       return allowedRoles.includes(roleOption.value);
     }
     // By default, exclude Owner role
-    return roleOption.value !== MembershipRole.Owner;
+    return roleOption.value !== 'OWNER';
   });
 
   // Use first available role as default
-  const defaultRole = availableRoleOptions[0]?.value ?? MembershipRole.Member;
+  const defaultRole = availableRoleOptions[0]?.value ?? 'MEMBER';
 
   // `error` is the SUBMISSION failure (a server refusal, an offline attempt) —
   // the field's own message lives on the field, where it can be corrected.

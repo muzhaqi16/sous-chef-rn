@@ -2,271 +2,6 @@
 # QUERIES
 # ============================================
 
-# Lightweight query for shopping list details WITHOUT items
-# Use this for ShoppingListMain, ListSettings, ShareList
-# Items are fetched separately via GetShoppingListItemsFiltered
-query GetShoppingListDetails($id: ID!) {
-  shoppingList(id: $id) {
-    id
-    name
-    # The ListSettings mutation hooks (complete/recurring/budget/reminder/
-    # template) snapshot the list via readFragment before their optimistic
-    # writes, and every snapshot fragment includes version + updatedAt — they
-    # must be cached by this query or readFragment returns null and the
-    # optimistic write silently skips.
-    version
-    updatedAt
-    isDefault
-    status
-    isCompleted
-    completedShopDate
-    isRecurring
-    recurringPattern
-    recurringInterval
-    nextRecurringDate
-    isTemplate
-    templateName
-    # Read by `listFromTemplate` / `nextRecurringList` when this list is copied.
-    description
-    tags
-    basedOnTemplate {
-      version
-      id
-      name
-    }
-    reminderEnabled
-    reminderDate
-    budgetAmount
-    totalCost
-    currency
-    priceTracking
-    ...useListAsksPrice_list
-    ...useListCurrency_list
-    # The store this trip is shopped at: a ticked line's price is recorded there.
-    targetStore {
-      id
-      name
-    }
-    totalItems
-    completedItems
-    homeId
-    canMoveToPantry
-    shareCode
-    isPublic
-    # Server-built anyone-with-link share URL. Non-null only when isPublic and a
-    # shareCode is set — the share UI gates on the same condition.
-    shareLink {
-      universal
-    }
-    home {
-      version
-      id
-      name
-      myMembership {
-        version
-        id
-        role
-      }
-    }
-    ownerships {
-      id
-      ...ShoppingListOwnershipFragment
-    }
-    collaboratorsConnection(first: 20) {
-      edges {
-        cursor
-        node {
-          id
-          ...ShoppingListCollaboratorFragment
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
-# Lightweight query for list selector - metadata only, no items/collaborators
-# Use this for dashboard/list views.
-query GetShoppingListsLite($homeId: ID, $first: Int, $after: String) {
-  shoppingLists(homeId: $homeId, first: $first, after: $after) {
-    edges {
-      cursor
-      node {
-        version
-        id
-        name
-        isDefault
-        totalItems
-        completedItems
-        homeId
-        home {
-          version
-          id
-          name
-          # The selector's delete mode: a home's OWNER and ADMINs delete its lists.
-          myMembership {
-            version
-            id
-            role
-          }
-        }
-        ownerships {
-          id
-          userId
-          user {
-            id
-            email
-            displayName
-            profile {
-              id
-              displayName
-              avatar
-            }
-          }
-        }
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# Lists the user saved as templates, for the "start from template" picker on
-# the create screen. `shoppingLists` is cached per `filters`, so this variant is
-# separate from the overview connection the list selector reads.
-#
-# No lines: they would land in the `itemsConnection` entry the list screen reads,
-# without the fields it reads, leaving a template list unreadable there. A copy
-# reads the list the feed stores, and loads the rest itself (`copySource.ts`).
-query GetShoppingListTemplates($first: Int, $after: String) {
-  shoppingLists(filters: { isTemplate: true }, first: $first, after: $after) {
-    edges {
-      cursor
-      node {
-        version
-        id
-        name
-        templateName
-        totalItems
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# Paginated items query for a single tab (unpurchased OR purchased)
-# Called twice in the hook — once per tab — so each has its own independent
-# cursor and cache entry (Apollo keyArgs: ['filters'] handles separation)
-#
-# The `node` selects scalar meta fields inline (id, itemName, category,
-# sortOrder, version, purchaseInfo, item, etc.) so the hook layer can read
-# them directly without a `cache.readFragment` materialize round-trip.
-# `shoppingListItem_listed` carries what the row component reads, by id, for
-# its per-entity cache subscription.
-# `itemIds` narrows to the lines naming those catalog items (a receipt's); left
-# out, the field keys exactly as the list tab's own.
-query GetShoppingListItemsFiltered(
-  $id: ID!
-  $first: Int!
-  $after: String
-  $isPurchased: Boolean!
-  $itemIds: [ID!]
-) {
-  shoppingList(id: $id) {
-    version
-    id
-    itemsConnection(
-      first: $first
-      after: $after
-      filters: { isPurchased: $isPurchased, itemIds: $itemIds }
-      orderBy: { sortOrder: ASC }
-    ) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          # Parent list — see ShoppingListItemDisplayFragment for why every
-          # writer of this entity has to carry it.
-          shoppingList {
-            version
-            id
-          }
-          itemName
-          quantity
-          quantityInput
-          purchaseInfo {
-            isPurchased
-            # Read by the row to show a line already stocked in the pantry.
-            movedToPantryAt
-          }
-          version
-          updatedAt
-          category
-          notes
-          unitName
-          unit {
-            id
-            name
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
-            # A package size goes with a counted unit (the move sheet's rule).
-            type
-          }
-          sortOrder
-          # Store mode groups the line under its aisle.
-          storeDepartment
-          storeDepartmentOverride
-          # Store mode adds up what is left to buy: a typed estimate, else the
-          # suggestion, as the API's suggestedTotal does.
-          priceEstimate {
-            estimated
-          }
-          suggestedPrice {
-            amount
-            currency {
-              id
-              code
-              decimalPlaces
-            }
-          }
-          item {
-            version
-            id
-            imageUrl
-            images {
-              id
-              url
-              kind
-            }
-            # Where a new line of this item, or a reset one, is shelved.
-            storeDepartment
-          }
-          ...shoppingListItem_listed
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-}
-
 # Paginated purchase history for a single item. The PurchaseHistory screen
 # fetches this on demand so ItemDetail only needs the lightweight
 # purchaseHistory summary (count / last date), not the full purchase list.
@@ -281,13 +16,13 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
           id
           purchaseDate
           quantity
-          unitPrice
-          totalPrice
-          # The ISO code, not just the symbol: Intl needs the code to place the
-          # symbol where the locale places it (`4,50 €`, not `€4.50`).
-          currency {
-            id
-            code
+          unitPrice {
+            amount
+            currencyCode
+          }
+          totalPrice {
+            amount
+            currencyCode
           }
           unitSymbol
           # Who recorded the purchase; null once their account is gone. `email`
@@ -365,6 +100,7 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
   createShoppingList(input: $input) {
     __typename
     ... on CreateShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -373,6 +109,14 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
       itemResults {
         index
         success
+        outcome
+        failure {
+          code
+          disposition
+          message
+          errorId
+        }
+        packageSizeCleared
         item {
           id
           ...ShoppingListItemReaders
@@ -386,7 +130,9 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -395,6 +141,7 @@ mutation UpdateShoppingList($input: UpdateShoppingListInput!) {
   updateShoppingList(input: $input) {
     __typename
     ... on UpdateShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -410,7 +157,9 @@ mutation UpdateShoppingList($input: UpdateShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -419,6 +168,7 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
   completeShoppingList(input: $input) {
     __typename
     ... on CompleteShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -434,15 +184,18 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation MarkShoppingListActive($input: MarkShoppingListActiveInput!) {
-  markShoppingListActive(input: $input) {
+mutation MarkShoppingListAsActive($input: MarkShoppingListAsActiveInput!) {
+  markShoppingListAsActive(input: $input) {
     __typename
-    ... on MarkShoppingListActivePayload {
+    ... on MarkShoppingListAsActivePayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -458,7 +211,9 @@ mutation MarkShoppingListActive($input: MarkShoppingListActiveInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -469,6 +224,7 @@ mutation CreateRecurringShoppingList(
   createRecurringShoppingList(input: $input) {
     __typename
     ... on CreateRecurringShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -484,7 +240,9 @@ mutation CreateRecurringShoppingList(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -493,6 +251,7 @@ mutation CancelRecurring($input: CancelRecurringInput!) {
   cancelRecurring(input: $input) {
     __typename
     ... on CancelRecurringPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -508,15 +267,18 @@ mutation CancelRecurring($input: CancelRecurringInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation MarkAsTemplate($input: MarkAsTemplateInput!) {
-  markAsTemplate(input: $input) {
+mutation MarkShoppingListAsTemplate($input: MarkShoppingListAsTemplateInput!) {
+  markShoppingListAsTemplate(input: $input) {
     __typename
-    ... on MarkAsTemplatePayload {
+    ... on MarkShoppingListAsTemplatePayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -532,7 +294,9 @@ mutation MarkAsTemplate($input: MarkAsTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -541,6 +305,7 @@ mutation UpdateShoppingListReminder($input: UpdateShoppingListReminderInput!) {
   updateShoppingListReminder(input: $input) {
     __typename
     ... on UpdateShoppingListReminderPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -556,7 +321,9 @@ mutation UpdateShoppingListReminder($input: UpdateShoppingListReminderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -565,6 +332,7 @@ mutation DeleteShoppingListReminder($input: DeleteShoppingListReminderInput!) {
   deleteShoppingListReminder(input: $input) {
     __typename
     ... on DeleteShoppingListReminderPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -580,7 +348,9 @@ mutation DeleteShoppingListReminder($input: DeleteShoppingListReminderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -589,6 +359,7 @@ mutation MarkShoppingListAsDefault($input: MarkShoppingListAsDefaultInput!) {
   markShoppingListAsDefault(input: $input) {
     __typename
     ... on MarkShoppingListAsDefaultPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
@@ -604,7 +375,9 @@ mutation MarkShoppingListAsDefault($input: MarkShoppingListAsDefaultInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -629,7 +402,9 @@ mutation DeleteShoppingList($input: DeleteShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -638,15 +413,13 @@ mutation AddCollaborator($input: InviteToShoppingListInput!) {
   inviteToShoppingList(input: $input) {
     __typename
     ... on InviteToShoppingListPayload {
+      # The invited collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
-        ...ShoppingListCollaboratorFragment
-        canEdit
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -659,7 +432,9 @@ mutation AddCollaborator($input: InviteToShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -674,8 +449,8 @@ mutation RemoveCollaborator($input: RemoveShoppingListCollaboratorInput!) {
         id
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -688,7 +463,9 @@ mutation RemoveCollaborator($input: RemoveShoppingListCollaboratorInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -699,19 +476,19 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
   addItemsToShoppingList(input: $input) {
     __typename
     ... on AddItemsToShoppingListPayload {
+      converged
       shoppingList {
         id
         ...ShoppingListReaders
       }
       results {
         index
-        clientId
         success
         outcome
         failure {
           code
           disposition
-          reason
+          message
           errorId
         }
         packageSizeCleared
@@ -732,7 +509,9 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -748,7 +527,6 @@ mutation UpdateShoppingListItem($input: UpdateShoppingListItemInput!) {
         ...UpdateShoppingListItem_item
         ...useToggleShoppingItem_item
         ...useQuantityEditModal_updateQuantityResult
-        ...useMoveToAisleModal_item
       }
       shoppingList {
         id
@@ -765,7 +543,9 @@ mutation UpdateShoppingListItem($input: UpdateShoppingListItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -774,6 +554,7 @@ mutation RemoveItemFromShoppingList($input: RemoveItemFromShoppingListInput!) {
   removeItemFromShoppingList(input: $input) {
     __typename
     ... on RemoveItemFromShoppingListPayload {
+      converged
       shoppingListItem {
         id
       }
@@ -792,7 +573,9 @@ mutation RemoveItemFromShoppingList($input: RemoveItemFromShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -801,13 +584,13 @@ mutation UpdateCollaboratorRole($input: UpdateCollaboratorRoleInput!) {
   updateCollaboratorRole(input: $input) {
     __typename
     ... on UpdateCollaboratorRolePayload {
+      # The collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -820,7 +603,9 @@ mutation UpdateCollaboratorRole($input: UpdateCollaboratorRoleInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -831,13 +616,13 @@ mutation UpdateCollaboratorPermissions(
   updateCollaboratorPermissions(input: $input) {
     __typename
     ... on UpdateCollaboratorPermissionsPayload {
+      # The collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -850,18 +635,18 @@ mutation UpdateCollaboratorPermissions(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation MoveShoppingItemToPantry(
-  $input: MoveShoppingItemToPantryInput!
-  $today: LocalDate!
-) {
+mutation MoveShoppingItemToPantry($input: MoveShoppingItemToPantryInput!) {
   moveShoppingItemToPantry(input: $input) {
     __typename
     ... on MoveShoppingItemToPantryPayload {
+      converged
       storageLocation {
         version
         id
@@ -895,7 +680,9 @@ mutation MoveShoppingItemToPantry(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -909,18 +696,18 @@ mutation MoveShoppingItemToPantry(
 # replayed offline clear deletes only those and never touches items other members
 # added/purchased after the request was built (unlike the `deleteShoppingListItems`
 # filter mutation, whose purchased filter is re-evaluated at drain time).
-mutation RemoveItemsFromShoppingList(
-  $input: RemoveItemsFromShoppingListInput!
+mutation BulkRemoveItemsFromShoppingList(
+  $input: BulkRemoveItemsFromShoppingListInput!
 ) {
-  removeItemsFromShoppingList(input: $input) {
+  bulkRemoveItemsFromShoppingList(input: $input) {
     __typename
-    ... on RemoveItemsFromShoppingListPayload {
+    ... on BulkRemoveItemsFromShoppingListPayload {
+      converged
       summary {
         total
         succeeded
         failed
         skipped
-        executionTime
       }
       shoppingListItems {
         id
@@ -936,7 +723,9 @@ mutation RemoveItemsFromShoppingList(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -945,9 +734,10 @@ mutation ShareShoppingList($input: ShareShoppingListInput!) {
   shareShoppingList(input: $input) {
     __typename
     ... on ShareShoppingListPayload {
+      # The list's new sharing reaches its row through the feed.
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -960,7 +750,9 @@ mutation ShareShoppingList($input: ShareShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -971,10 +763,10 @@ mutation JoinShoppingListByShareCode(
   joinShoppingListByShareCode(input: $input) {
     __typename
     ... on JoinShoppingListByShareCodePayload {
+      # The joined list reaches its row through the feed.
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
-        name
       }
     }
     ... on Error {
@@ -987,65 +779,8 @@ mutation JoinShoppingListByShareCode(
       resourceId
     }
     ... on ValidationError {
-      field
-    }
-  }
-}
-
-# ============================================
-# OFFLINE SYNC MUTATIONS
-# ============================================
-
-# ============================================
-# SUBSCRIPTIONS
-# ============================================
-
-# NOTE: The server caps concurrent subscriptions per client (per-user,
-# cluster-wide). All shopping-list domain events arrive on this single
-# user-scoped stream, discriminated by `subtype` (mirrors pantryEvents):
-# ITEMS_CHANGED, LIST_UPDATED, STATUS_CHANGED, ITEMS_BATCH_CLEARED, and
-# COLLABORATION_CHANGED (folded in from the former per-list collaborationChanged
-# subscription). The per-list shoppingListEvents(listId) variant is
-# intentionally NOT used — one stream covers every list the user can access,
-# and useShoppingListSubscriptions filters by the active list where needed.
-#
-# Thin event: the envelope plus the identity of what changed. Subscription
-# documents are validated against depth 5 / cost 500 rather than the HTTP
-# limits, because the server re-executes the document on every published event
-# for the life of the connection. An inline fragment counts as a depth level
-# (graphql-armor counts unflattened), so `node { ... on X { id } }` is already
-# depth 4 and a fragment spread inside a branch cannot fit.
-#
-# `updatedFields` drives the skip (an event that changed nothing on screen costs
-# nothing) and `clearedItemIds` still carries a batch clear on its own. When the
-# handler does need values it reads them back through `ShoppingListItemsForEvents`
-# / `ShoppingListSummaryForEvent`, which get the generous HTTP limits.
-# See `__tests__/graphql/documentLimits.test.ts` for the enforced bound.
-subscription MyShoppingListsEvents {
-  myShoppingListsEvents {
-    subtype
-    mutation
-    listId
-    # The device that made the change — the server echoes back the
-    # `x-device-id` the mutation carried. Suppressing on this rather than on
-    # `actorUserId` is what lets the same user's second device keep updating.
-    originatorClientId
-    actorUserId
-    timestamp
-    updatedFields
-    clearedItemIds
-    node {
-      __typename
-      ... on ShoppingListItem {
-        version
-        id
-      }
-      ... on ShoppingList {
-        version
-        id
-      }
-      ... on ShoppingListCollaborator {
-        id
+      issues {
+        path
       }
     }
   }

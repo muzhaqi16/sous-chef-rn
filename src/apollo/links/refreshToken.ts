@@ -7,14 +7,20 @@ import { backoffDelay, sleep } from '#utils/backoff';
 import {
   isSessionEndingAuthCode,
   isSupersededRefreshCode,
-} from '#utils/authErrorCodes';
-import { SessionError } from '#utils/errors/sessionError';
+} from '#apollo/utils/authErrorCodes';
+import { SessionError } from '#apollo/utils/sessionError';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   ErrorCode,
   ErrorDisposition,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { deferTokenRefresh } from '#store/networkAccessors';
+import {
+  sessionRefreshToken,
+  storeSessionTokens,
+  tokenRefreshFailed,
+} from '#store/sessionAccessors';
 import { isSessionEnding } from '#store/sessionEnding';
 import {
   RefreshTokenDocument,
@@ -185,10 +191,9 @@ const deferredRefreshError = () =>
  */
 const retryWithSuccessorToken = async (
   presentedToken: string,
-  state: ReturnType<typeof useStore.getState>,
 ): Promise<string | null> => {
   const hasSuccessor = () => {
-    const stored = useStore.getState().refreshToken;
+    const stored = sessionRefreshToken();
     return !!stored && stored !== presentedToken;
   };
 
@@ -200,7 +205,7 @@ const retryWithSuccessorToken = async (
     logger.error(
       'Refresh token was superseded but no successor was stored, deferring token refresh',
     );
-    void state.tokenRefreshFailed('unknown');
+    void tokenRefreshFailed('unknown');
     throw new SessionError(
       ErrorCode.AuthRefreshTokenSuperseded,
       'Refresh token superseded with no successor available',
@@ -211,7 +216,7 @@ const retryWithSuccessorToken = async (
     logger.error(
       'Refresh token superseded repeatedly, deferring token refresh',
     );
-    void state.tokenRefreshFailed('unknown');
+    void tokenRefreshFailed('unknown');
     throw new SessionError(
       ErrorCode.AuthRefreshTokenSuperseded,
       'Refresh token superseded after max retries',
@@ -225,12 +230,11 @@ const retryWithSuccessorToken = async (
 };
 
 const performTokenRefresh = async (): Promise<string | null> => {
-  const state = useStore.getState();
-  const refreshToken = state.refreshToken;
+  const refreshToken = sessionRefreshToken();
 
   if (!refreshToken) {
     logger.error('Token refresh failed: No refresh token available');
-    state.setNeedsTokenRefresh(true);
+    deferTokenRefresh();
     // INVALID, not MISSING: `isAuthRefusalCode` unions session-ending,
     // refreshable and superseded — `AUTH_REFRESH_TOKEN_MISSING` is in none of
     // them, so it would classify `unknown` and withdraw the queued write.
@@ -275,7 +279,8 @@ const performTokenRefresh = async (): Promise<string | null> => {
       // an unusable access token.
       throw new RefreshRejectedError(payload.code, payload.message);
     }
-    if (!payload?.accessToken || !payload.refreshToken) {
+    const session = appliedPayload(response.data)?.session;
+    if (!session?.accessToken || !session.refreshToken) {
       // A refresh that returned no tokens cannot continue the session. Coded
       // so a queued write parks rather than being destroyed by a malformed
       // response the server never judged it on.
@@ -285,9 +290,9 @@ const performTokenRefresh = async (): Promise<string | null> => {
       );
     }
 
-    const { accessToken: newToken, refreshToken: newRefreshToken } = payload;
+    const { accessToken: newToken, refreshToken: newRefreshToken } = session;
 
-    const write = state.setTokens({
+    const write = storeSessionTokens({
       accessToken: newToken,
       refreshToken: newRefreshToken,
       replaces: refreshToken,
@@ -321,14 +326,14 @@ const performTokenRefresh = async (): Promise<string | null> => {
     // so this is by construction not a network failure.
     if (error instanceof RefreshRejectedError) {
       if (isSupersededRefreshCode(error.code)) {
-        return retryWithSuccessorToken(refreshToken, state);
+        return retryWithSuccessorToken(refreshToken);
       }
 
       if (isAuthRejectionError(error)) {
         logger.info(
           `Refresh rejected by the server (${error.code}), triggering logout with cache clear`,
         );
-        void state.tokenRefreshFailed('auth_rejected');
+        void tokenRefreshFailed('auth_rejected');
         // OUR message, the server's CODE: without the code the offline queue
         // reads a rejected refresh as a permanent failure and WITHDRAWS the
         // queued write instead of parking it for the next sign-in.
@@ -338,7 +343,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
       logger.error(
         `Refresh rejected by the server (${error.code}), deferring token refresh`,
       );
-      void state.tokenRefreshFailed('unknown');
+      void tokenRefreshFailed('unknown');
       throw deferredRefreshError();
     }
 
@@ -376,7 +381,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
       logger.info(
         'Refresh token expired (genuine auth error), triggering logout with cache clear',
       );
-      void state.tokenRefreshFailed('auth_rejected');
+      void tokenRefreshFailed('auth_rejected');
       // Coded for the same reason as the branch above: the queue parks an
       // `auth` failure and withdraws an uncoded one. This path has no code of
       // its own, so it names the refusal it just classified.
@@ -390,7 +395,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
     logger.error(
       'Max token refresh retries exceeded for unknown error, deferring token refresh',
     );
-    void state.tokenRefreshFailed('unknown');
+    void tokenRefreshFailed('unknown');
     // A SessionError was coded above, inside the try; keep its verdict.
     throw error instanceof SessionError ? error : deferredRefreshError();
   }

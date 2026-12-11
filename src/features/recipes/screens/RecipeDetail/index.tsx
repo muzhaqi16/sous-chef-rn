@@ -17,7 +17,7 @@ import { useRecipeHeaderActions } from './useRecipeHeaderActions';
 import type {
   CatalogRecipeHint,
   RecipeRowHint,
-} from '#features/recipes/hooks/useOpenCatalogRecipe';
+} from '#features/recipes/domain/recipeTarget';
 import { DataAttributionNotices } from '#features/recipes/components/DataAttributionNotices';
 import { RecipeDetailSkeleton } from '#features/recipes/components/skeletons/RecipeDetailSkeleton';
 import { RecipeEnrichment } from '#features/recipes/components/recipeDetail/RecipeEnrichment';
@@ -42,6 +42,7 @@ import { SavedRecipeMetadataPanel } from '#features/recipes/components/recipeDet
 import { RecipeInstructions } from '#features/recipes/components/recipeDetail/RecipeInstructions';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 const RecipeDetailScreen: React.FC = () => {
@@ -73,7 +74,7 @@ const RecipeDetailScreen: React.FC = () => {
 
   const { state: reviewState, actions: reviewActions } = useRecipeReviews({
     recipeId: recipeId ?? '',
-    backendRecipe: backendRecipe ?? null,
+    recipe: backendRecipe ?? null,
   });
 
   // The source URL comes from the recipe provider or another member, so it is
@@ -266,11 +267,20 @@ export const RecipeDetail: React.FC<
     /** A catalog recipe the screen opens itself, shown as the row was. */
     catalog?: CatalogRecipeHint;
   }>
-> = () => (
-  <RecipeDetailErrorBoundary>
-    <RecipeDetailScreen />
-  </RecipeDetailErrorBoundary>
-);
+> = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      hero={{ title: t('labels.details'), onBack: goBack }}
+      testID={recipesTestIDs.recipeDetail}
+    >
+      <RecipeDetailErrorBoundary>
+        <RecipeDetailScreen />
+      </RecipeDetailErrorBoundary>
+    </HeldDataGate>
+  );
+};
 
 const styles = StyleSheet.create(theme => ({
   // The page's sections; the title and what describes it are one of them.
