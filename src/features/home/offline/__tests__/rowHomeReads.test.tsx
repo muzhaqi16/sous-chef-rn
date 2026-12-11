@@ -201,7 +201,7 @@ beforeEach(() => {
   });
   heldReplica()?.transaction(tx => {
     writeReach(tx, 'HOME', [HOME]);
-    writePosition(tx, 'HOME', HOME, 'c1', 0);
+    writePosition(tx, 'HOME', HOME, 'c1', { at: 0, language: 'en' });
   });
 });
 

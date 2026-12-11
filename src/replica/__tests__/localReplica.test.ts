@@ -263,6 +263,7 @@ it('keeps only the positions it kept with their rows', () => {
     kind,
     cursor: 'c0',
     snapshotAt: 0,
+    language: 'en',
   });
   holdPosition('list-kept', held(SyncScopeKind.ShoppingList));
   holdPosition('list-lost', held(SyncScopeKind.ShoppingList));

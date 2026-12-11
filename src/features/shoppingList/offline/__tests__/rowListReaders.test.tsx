@@ -92,10 +92,15 @@ beforeEach(() => {
     ],
   });
   heldReplica()?.transaction(tx =>
-    writePosition(tx, 'SHOPPING_LIST', LIST, 'c1', 0),
+    writePosition(tx, 'SHOPPING_LIST', LIST, 'c1', { at: 0, language: 'en' }),
   );
   // As the feed does when its page lands: the position held in memory too.
-  holdPosition(LIST, { kind: 'SHOPPING_LIST', cursor: 'c1', snapshotAt: 0 });
+  holdPosition(LIST, {
+    kind: 'SHOPPING_LIST',
+    cursor: 'c1',
+    snapshotAt: 0,
+    language: 'en',
+  });
 });
 
 afterEach(() => {

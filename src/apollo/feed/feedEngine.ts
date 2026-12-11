@@ -25,7 +25,9 @@ import {
   heldScopes,
   holdPosition,
   positionOf,
+  type FeedPosition,
 } from '#replica/feedPositions';
+import { getResolvedLanguage } from '#i18n';
 import { keptAcrossSessions } from '#replica/localReplica';
 import {
   adapterOfKind,
@@ -109,6 +111,9 @@ export class FeedEngine {
   start(kinds: readonly SyncScopeKind[] = FEED_KINDS): void {
     this.kinds = [...kinds];
     this.enabled = true;
+    // A scope kept from another session or launch may be in a language since left.
+    const language = getResolvedLanguage();
+    this.oweFullReads(position => position.language !== language);
     this.catchUp();
   }
 
@@ -198,12 +203,18 @@ export class FeedEngine {
    * no first screen waits on is read again in the background.
    */
   refreshHeld(): void {
-    for (const [scopeId, { kind }] of heldScopes()) {
+    this.oweFullReads(() => true);
+    this.drain();
+  }
+
+  private oweFullReads(which: (position: FeedPosition) => boolean): void {
+    for (const [scopeId, position] of heldScopes()) {
+      if (!which(position)) continue;
+      const { kind } = position;
       const adapter = adapterOfKind(kind);
       if (adapter?.fillsLater?.(scopeId)) this.fillsOwed.set(scopeId, kind);
       else if (adapter) this.fullReadsOwed.set(scopeId, kind);
     }
-    this.drain();
   }
 
   /** Owed full reads not waiting on the scope's own create. */
@@ -599,10 +610,12 @@ export class FeedEngine {
     }
     page.apply();
     // Last, so a position never claims rows the device does not have.
+    const held = positionOf(scopeId);
     holdPosition(scopeId, {
       kind: adapter.kind,
       cursor,
-      snapshotAt: positionOf(scopeId)?.snapshotAt ?? 0,
+      snapshotAt: held?.snapshotAt ?? 0,
+      language: held?.language ?? null,
     });
     if (hasMore) this.owed.set(scopeId, adapter.kind);
   }
@@ -682,13 +695,18 @@ export class FeedEngine {
     const answer = await adapter.snapshots(client, ids, () => this.mayAsk());
     if (!this.isCurrent(session)) return 'stopped';
     const { kind } = adapter;
-    for (const { scopeId, status, cursor, replace } of answer.data) {
+    for (const { scopeId, status, cursor, language, replace } of answer.data) {
       this.fullReadsOwed.delete(scopeId);
       if (status === SyncPageStatus.Unavailable) {
         this.evict(adapter, scopeId);
       } else if (status === SyncPageStatus.Current && cursor) {
         replace();
-        holdPosition(scopeId, { kind, cursor, snapshotAt: Date.now() });
+        holdPosition(scopeId, {
+          kind,
+          cursor,
+          snapshotAt: Date.now(),
+          language,
+        });
         // What landed during the read comes from its position.
         this.owed.set(scopeId, kind);
       }

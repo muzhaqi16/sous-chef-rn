@@ -72,7 +72,7 @@ jest.mock('#apollo/clientRegistry', () => ({
 }));
 
 const hold = (id: string, cursor: string) =>
-  holdPosition(id, { kind: KIND, cursor, snapshotAt: 0 });
+  holdPosition(id, { kind: KIND, cursor, snapshotAt: 0, language: 'en' });
 
 let engine: FeedEngine;
 
@@ -552,6 +552,7 @@ describe('a full read for what the feed omits', () => {
       kind: SyncScopeKind.Reference,
       cursor: 'same',
       snapshotAt: 0,
+      language: 'en',
     });
     mockClient = clientOver({
       scopes: () =>
@@ -571,6 +572,34 @@ describe('a full read for what the feed omits', () => {
     expect(
       heldReplica()?.read('SELECT name FROM unit WHERE id = ?', ['unit-lb']),
     ).toEqual([{ name: 'libbra' }]);
+  });
+
+  it('reads kept reference data again at its start when it was read in another language', async () => {
+    const REFERENCE = 'reference000000000000000000';
+    holdPosition(REFERENCE, {
+      kind: SyncScopeKind.Reference,
+      cursor: 'same',
+      snapshotAt: 0,
+      language: 'es',
+    });
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: REFERENCE, cursor: 'same', kind: SyncScopeKind.Reference },
+        ]),
+      referenceSnapshot: () =>
+        wholeList(
+          [{ __typename: 'Unit', id: 'unit-lb', name: 'pound', symbol: 'lb' }],
+          { cursor: 'same' },
+        ),
+    });
+
+    await run();
+
+    expect(
+      heldReplica()?.read('SELECT name FROM unit WHERE id = ?', ['unit-lb']),
+    ).toEqual([{ name: 'pound' }]);
+    expect(positionOf(REFERENCE)?.language).toBe('en');
   });
 
   it('is asked again by the next pass after a read that failed', async () => {
@@ -670,7 +699,7 @@ describe('a full read for what the feed omits', () => {
 
 describe('kinds read together', () => {
   const at = (id: string, kind: SyncScopeKind, cursor = 'old') =>
-    holdPosition(id, { kind, cursor, snapshotAt: 0 });
+    holdPosition(id, { kind, cursor, snapshotAt: 0, language: 'en' });
   const HOME = { id: 'home-1', kind: SyncScopeKind.Home };
   const PANTRY = { id: 'pantry-1', kind: SyncScopeKind.Pantry };
   const PLAN = { id: 'plan-1', kind: SyncScopeKind.MealPlan };
@@ -925,6 +954,7 @@ describe('a recipe no plan the device holds names', () => {
       kind: SyncScopeKind.Recipe,
       cursor: `${RECIPE}-1`,
       snapshotAt: 0,
+      language: 'en',
     });
     const { promise: asked, resolve } = Promise.withResolvers<void>();
     mockClient = clientOver({

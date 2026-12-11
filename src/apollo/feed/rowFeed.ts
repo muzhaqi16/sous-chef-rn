@@ -15,6 +15,7 @@ import { serverStateOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
+import { getResolvedLanguage } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import { readWholeScopes, type SnapshotsPage } from './readWholeScopes';
 import { replicaNow } from '#replica/replicaClock';
@@ -172,6 +173,8 @@ function rowFeedAdapter(
 
     async snapshots(client, ids, mayAsk) {
       const readAt = replicaNow();
+      // Names come back in the language asked, which the position records.
+      const language = getResolvedLanguage();
       const scopes = ids.map(id => ({ kind: spec.kind, id }));
       const answer = await readWholeScopes<unknown>(async after => {
         const { data, error } = await rawQuery(client, spec.snapshot, {
@@ -194,6 +197,7 @@ function rowFeedAdapter(
             scopeId: id,
             status,
             cursor,
+            language,
             // The scope's server rows become exactly these; writes run again over them.
             replace: () => {
               rows.applyServer({
@@ -205,8 +209,12 @@ function rowFeedAdapter(
                   ),
                 readAt,
                 also: tx => {
-                  if (cursor)
-                    writePosition(tx, spec.kind, id, cursor, Date.now());
+                  if (cursor) {
+                    writePosition(tx, spec.kind, id, cursor, {
+                      at: Date.now(),
+                      language,
+                    });
+                  }
                 },
               });
             },

@@ -159,7 +159,7 @@ export function holdKeptPositions(
 ): void {
   const kinds = new Set(scopes.map(scope => scope.kind));
   const kept = store.read(
-    'SELECT scope_id, kind, cursor, snapshot_at FROM sync_cursor',
+    'SELECT scope_id, kind, cursor, snapshot_at, language FROM sync_cursor',
   );
   const keptIds = new Set(kept.map(({ scope_id: scopeId }) => String(scopeId)));
   const unkept = [...heldScopes()].filter(
@@ -168,32 +168,54 @@ export function holdKeptPositions(
   unkept.forEach(([scopeId]) => {
     forgetPosition(scopeId);
   });
-  for (const { scope_id: scopeId, kind, cursor, snapshot_at: at } of kept) {
+  for (const {
+    scope_id: scopeId,
+    kind,
+    cursor,
+    snapshot_at: at,
+    language,
+  } of kept) {
     if (typeof cursor !== 'string' || typeof kind !== 'string') continue;
     holdPosition(String(scopeId), {
       kind,
       cursor,
       snapshotAt: typeof at === 'number' ? at : 0,
+      language: typeof language === 'string' ? language : null,
     });
   }
 }
 
+/** A read in full: when it was made, and the language it was asked in. */
+interface FullRead {
+  at: number;
+  language: string;
+}
+
 /**
  * Where a scope's read reached, written in the transaction that lands its
- * rows; a read in full also dates it.
+ * rows; a read in full also dates it and names its language.
  */
 export function writePosition(
   tx: RowWriter,
   kind: string,
   scopeId: string,
   cursor: string,
-  snapshotAt?: number,
+  full?: FullRead,
 ): void {
   tx.read(
-    'INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES (?, ?, ?, ?) ' +
+    'INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at, language) VALUES (?, ?, ?, ?, ?) ' +
       'ON CONFLICT(scope_id) DO UPDATE SET cursor = excluded.cursor, ' +
-      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at)',
-    [scopeId, kind, cursor, snapshotAt ?? 0, snapshotAt ?? null],
+      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at), ' +
+      'language = COALESCE(?, sync_cursor.language)',
+    [
+      scopeId,
+      kind,
+      cursor,
+      full?.at ?? 0,
+      full?.language ?? null,
+      full?.at ?? null,
+      full?.language ?? null,
+    ],
   );
 }
 

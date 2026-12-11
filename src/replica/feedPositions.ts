@@ -4,6 +4,11 @@ export interface FeedPosition {
   cursor: string;
   /** When the scope was last read in full, which dates what the feed omits. */
   snapshotAt: number;
+  /**
+   * The language that read was asked in, which names its rows carry; null
+   * when unknown. A pull leaves the rest in it.
+   */
+  language: string | null;
 }
 
 const positions = new Map<string, FeedPosition>();

@@ -214,7 +214,8 @@ export function holdScopes(kind: string, ids: readonly string[]): void {
     .heldReplica()
     ?.transaction(tx => {
       writeReach(tx, kind, ids);
-      for (const id of ids) writePosition(tx, kind, id, HELD_CURSOR, 0);
+      for (const id of ids)
+        writePosition(tx, kind, id, HELD_CURSOR, { at: 0, language: 'en' });
     });
 }
 

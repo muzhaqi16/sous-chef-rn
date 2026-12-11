@@ -178,7 +178,8 @@ it('waits for a list the device does not hold while the server is reachable', ()
 const reachRead = (listIds: readonly string[]) => {
   heldReplica()?.transaction(tx => {
     writeReach(tx, 'SHOPPING_LIST', listIds);
-    for (const id of listIds) writePosition(tx, 'SHOPPING_LIST', id, 'c1', 0);
+    for (const id of listIds)
+      writePosition(tx, 'SHOPPING_LIST', id, 'c1', { at: 0, language: 'en' });
   });
 };
 
