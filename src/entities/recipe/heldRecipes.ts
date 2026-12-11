@@ -21,6 +21,7 @@ import {
   type SavedRecipeRow,
 } from './savedRecipeRows.generated';
 import { savedCardOf } from './savedRecipeCard';
+import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
 import { mealPlanItemRows } from '#entities/mealPlan/mealPlanRows.generated';
 import { mealTemplateItemRows } from '#entities/mealPlan/mealTemplateRows.generated';
 
@@ -183,7 +184,14 @@ export const useRecipeStanding = (id: string | null): Standing<RecipeRow> =>
 /** A recipe as the device holds it, with its lines in order. */
 export function useHeldRecipe(id: string | null) {
   const store = heldReplica();
-  const recipe = useRowRead(store, RECIPE_TABLE.name, id, readRecipe, null);
+  const recipe = useRowRead(
+    store,
+    RECIPE_TABLE.name,
+    id,
+    'recipe',
+    readRecipe,
+    null,
+  );
   const lines = useTableRead(
     store,
     RECIPE_INGREDIENT_TABLE.name,
@@ -272,11 +280,15 @@ export const useHoldsRecipes = (): boolean =>
     false,
   );
 
-/** Whether the device holds the account, and with it every save. */
+/**
+ * Whether the device holds the account, and with it every save. The account's
+ * read lands its root row, so it is watched too: with no saves, nothing else
+ * it watches moves.
+ */
 export const useHoldsSaves = (): boolean =>
   useTableRead(
     heldReplica(),
-    [SAVED_RECIPE_TABLE.name, REACH_TABLE],
+    [SAVED_RECIPE_TABLE.name, ACCOUNT_TABLE.name, REACH_TABLE],
     'saves-held',
     open => holdsKind(open, ACCOUNT_KIND),
     false,

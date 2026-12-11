@@ -99,15 +99,19 @@ export function useTableRead<T>(
   );
 }
 
-/** A read of one row that renders again only when that row changed. */
+/**
+ * A read of one row that renders again only when that row changed. `key`
+ * names the read: two reads of one row can give different values.
+ */
 export function useRowRead<T>(
   store: RowStore | null,
   table: string,
   id: string | null,
+  key: string,
   read: (store: RowStore, id: string) => T,
   none: T,
 ): T {
-  const name = `${table}#${id ?? ''}`;
+  const name = `${table}#${id ?? ''}:${key}`;
   return useSyncExternalStore(
     store && id
       ? listener =>

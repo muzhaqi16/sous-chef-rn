@@ -25,7 +25,14 @@ const readAccount = (store: RowStore, id: string): AccountRow | null =>
 
 /** The signed-in account's row, or null before the device holds it. */
 export const useAccountRow = (userId: string | null): AccountRow | null =>
-  useRowRead(heldReplica(), ACCOUNT_TABLE.name, userId, readAccount, null);
+  useRowRead(
+    heldReplica(),
+    ACCOUNT_TABLE.name,
+    userId,
+    'account',
+    readAccount,
+    null,
+  );
 
 const ACCOUNT_KIND: string = SyncScopeKind.User;
 

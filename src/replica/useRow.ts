@@ -21,6 +21,7 @@ export function useRow<TRow extends object>(
     heldReplica(),
     table.name,
     id,
+    'whole',
     (store: RowStore, rowId: string) => whole(readRow(store, table, rowId)),
     null,
   );

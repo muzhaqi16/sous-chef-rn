@@ -62,7 +62,14 @@ export function useRowHomeMembers(homeId: string | null): HomeMembershipRow[] {
  */
 export function useRowHome(homeId: string | null) {
   const store = heldReplica();
-  const home = useRowRead(store, HOME_TABLE.name, homeId, readHome, null);
+  const home = useRowRead(
+    store,
+    HOME_TABLE.name,
+    homeId,
+    'home',
+    readHome,
+    null,
+  );
   const members = useRowHomeMembers(homeId);
   const pantries = useTableRead(
     store,
