@@ -14508,13 +14508,6 @@ type Query {
     kinds: [SyncScopeKind!] = [SHOPPING_LIST]
   ): SyncScopeConnection!
   """
-  One page of a scope's complete rows, for a first sync or after RESYNC_REQUIRED.
-  """
-  syncSnapshot(
-    """The scope, and the page of it to read"""
-    input: SyncSnapshotInput!
-  ): SyncSnapshotPage! @deprecated(reason: "Use syncSnapshots, which reads up to 25 scopes a call")
-  """
   A page of up to 25 scopes' complete rows, for a first sync or after RESYNC_REQUIRED.
   """
   syncSnapshots(
@@ -19134,7 +19127,7 @@ enum SyncPageStatus {
   CURRENT
   """
   The cursor is missing or older than the scope retains. Nothing here is a
-  delta: take a syncSnapshot, then pull from its cursor.
+  delta: take a snapshot with syncSnapshots, then pull from its cursor.
   """
   RESYNC_REQUIRED
   """
@@ -19324,39 +19317,6 @@ type SyncScopeSnapshot {
   rows: [SyncEntity!]!
   """
   CURRENT, or UNAVAILABLE when the caller cannot reach the scope: drop what earlier pages gave of it
-  """
-  status: SyncPageStatus!
-}
-
-"""The scope to read a snapshot page of, and where to resume"""
-input SyncSnapshotInput {
-  """The endCursor of the previous page; null for the first page"""
-  after: String
-  """Rows per page, at most 100"""
-  first: Int
-  """The id of the row the scope covers, as syncScopes lists it"""
-  id: ID!
-  """What the scope covers"""
-  kind: SyncScopeKind!
-}
-
-"""One page of a scope's complete rows."""
-type SyncSnapshotPage {
-  """
-  On the first page, the position taken before any row was read: pull from it
-  after the last page. Null on later pages.
-  """
-  cursor: String
-  """Pass as after for the next page"""
-  endCursor: String
-  """
-  True when rows remain past this page: read again with endCursor as after
-  """
-  hasMore: Boolean!
-  """The scope's rows as they stand. All pages together are the whole scope"""
-  rows: [SyncEntity!]!
-  """
-  CURRENT, or UNAVAILABLE when the caller cannot reach the scope; an UNAVAILABLE page holds no rows
   """
   status: SyncPageStatus!
 }
