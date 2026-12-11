@@ -351,6 +351,7 @@ export const REPLICA_SCOPES = [
         lifted: [],
         indexes: [['recipeId', 'sortOrder']],
         reach: { roots: ['Recipe.ingredientsConnection'] },
+        records: ['item'],
       },
       {
         table: 'recipe_review',

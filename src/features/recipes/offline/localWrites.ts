@@ -26,8 +26,10 @@ import {
   drawInsideFields,
   stackUnitsIn,
 } from '#entities/pantryItem/stockRows';
+import { RecipeIngredient_ItemFragmentDoc } from '#entities/recipe/recipe.generated';
 import {
   RECIPE_DEFAULTS,
+  RECIPE_INGREDIENT_DEFAULTS,
   RECIPE_INGREDIENT_TABLE,
   RECIPE_REVIEW_TABLE,
   RECIPE_TABLE,
@@ -48,6 +50,9 @@ import {
   type SavedRecipeFields,
 } from '#entities/recipe/savedRecipeRows.generated';
 import { ACCOUNT_TABLE } from '#entities/account/accountRows.generated';
+import { unitRef } from '#entities/unit/unitData';
+import { cachedRecord } from '#replica/cachedRecord';
+import type { CaptureContext } from '#replica/pendingWrite';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import { withCurrentMealVersion } from './cookReplay';
 import {
@@ -83,7 +88,6 @@ import {
 } from '#features/recipes/graphql/recipeReview.generated';
 
 type Line = RecipeIngredientFields;
-type Unit = NonNullable<Line['unit']>;
 type Item = NonNullable<Line['item']>;
 type Revision = NonNullable<RecipeFields['pendingRevision']>;
 type Content = NonNullable<Revision['proposed']>;
@@ -113,27 +117,49 @@ const linesOf = (read: RowRead, recipeId: string): Line[] =>
         a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     );
 
-/** The unit and item records lines carry, by id: an edited line keeps them until the answer states its own. */
-interface LineLinks {
-  units: ReadonlyMap<string, Unit>;
-  items: ReadonlyMap<string, Item>;
+/** The catalog items lines link, by id: an edited line keeps them until the answer states its own. */
+type LineLinks = ReadonlyMap<string, Item>;
+
+/**
+ * The items `held` lines link, over those the write captured: a held line's
+ * is the server's latest copy.
+ */
+function linksOf(
+  held: readonly Pick<Line, 'item'>[],
+  captured: readonly Item[] = [],
+): LineLinks {
+  const items = new Map<string, Item>();
+  for (const item of captured) items.set(item.id, item);
+  for (const { item } of held) if (item) items.set(item.id, item);
+  return items;
 }
 
-function linksOf(lines: readonly Pick<Line, 'unit' | 'item'>[]): LineLinks {
-  const units = new Map<string, Unit>();
-  const items = new Map<string, Item>();
-  for (const { unit, item } of lines) {
-    if (unit) units.set(unit.id, unit);
-    if (item) items.set(item.id, item);
-  }
-  return { units, items };
+/**
+ * The item each line names, as a new line holds it: a held line's, else what
+ * Apollo's cache holds whole of it, else the table's default under its id.
+ */
+function linkedItems(
+  cache: CaptureContext['cache'],
+  held: LineLinks,
+  inputs: readonly RecipeIngredientInput[],
+): Item[] {
+  const ids = new Set<string>();
+  for (const { itemId } of inputs) if (itemId) ids.add(itemId);
+  return [...ids].map(
+    id =>
+      held.get(id) ??
+      cachedRecord(cache, RecipeIngredient_ItemFragmentDoc, {
+        ...RECIPE_INGREDIENT_DEFAULTS.records.item,
+        id,
+      }),
+  );
 }
 
 /** What a line states, shared by its row and a revision's copy of it. */
 function lineContent(
   input: RecipeIngredientInput,
   index: number,
-  { units, items }: LineLinks,
+  items: LineLinks,
 ): Omit<ProposedLine, '__typename'> {
   const { quantity, unitId, itemId } = input;
   return {
@@ -142,7 +168,7 @@ function lineContent(
       typeof quantity === 'string'
         ? parseFractionalInput(quantity)
         : quantity ?? null,
-    unit: unitId ? units.get(unitId) ?? null : null,
+    unit: unitId ? unitRef(unitId) : null,
     item: itemId ? items.get(itemId) ?? null : null,
     isOptional: input.isOptional ?? false,
     notes: input.notes ?? null,
@@ -366,6 +392,8 @@ export type CreateRecipeInputs = {
   creatorId?: string;
   /** Ids for the lines, in their order: the server's own land with its answer. */
   lineIds: readonly string[];
+  /** The catalog items the lines link, as the device knew them when sent. */
+  items?: readonly Item[];
 };
 
 /** The recipe a create makes, whole, by the account that made it. */
@@ -415,16 +443,24 @@ function createdRow(
 }
 
 const createRecipeRows: RowMutator<CreateRecipeInputs> = {
-  apply: (edit, { variables, inputs: { recipe, creatorId, lineIds } }) => {
+  captures: ['items'],
+  capture: (_read, _variables, { given: { recipe }, cache }) => ({
+    items: recipe ? linkedItems(cache, linksOf([]), recipe.ingredients) : [],
+  }),
+  apply: (
+    edit,
+    { variables, inputs: { recipe, creatorId, lineIds, items } },
+  ) => {
     const id = inputIdOf(variables);
     if (!id || !creatorId || edit.read(RECIPE_TABLE, id)) return;
     edit.put(RECIPE_TABLE, createdRow(id, recipe, writerOf(edit, creatorId)));
+    const links = linksOf([], items);
     recipe.ingredients.forEach((line, index) => {
       const lineId = lineIds[index];
       if (lineId) {
         edit.put(
           RECIPE_INGREDIENT_TABLE,
-          lineRow(id, lineId, line, index, linksOf([])),
+          lineRow(id, lineId, line, index, links),
         );
       }
     });
@@ -520,7 +556,17 @@ export type UpdateRecipeInputs = {
   patch?: Partial<RecipeFields>;
   /** The row as the person saw it. */
   baseline?: Readonly<Record<string, unknown>>;
+  /** The catalog items the sent lines link, as the device knew them when sent. */
+  items?: readonly Item[];
 };
+
+/** The items a recipe's held lines and its pending revision link. */
+function heldLinks(read: RowRead, held: RecipeFields): LineLinks {
+  return linksOf([
+    ...linesOf(read, held.id),
+    ...(held.pendingRevision?.proposed?.ingredients ?? []),
+  ]);
+}
 
 /** A published recipe's edit, held as its one pending revision over the one before. */
 function revisionOf(
@@ -567,24 +613,29 @@ function editPatch(
  * on the row, and a sent list replaces its lines.
  */
 const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
-  captures: ['patch'],
+  captures: ['patch', 'items'],
   // What the person saw and changed: a stale edit is compared with them (`conflictOutcome`).
   // A row past the version the form read is not what they saw, so it is no baseline,
   // and every field the server changed then clashes.
-  capture: (read, _variables, { given: { recipe } }) => {
+  capture: (read, _variables, { given: { recipe }, cache }) => {
     const held = recipe ? read.read(RECIPE_TABLE, recipe.id) : null;
     if (!held || !recipe) return {};
     const patch = editPatch(held, recipe);
+    const items = linkedItems(
+      cache,
+      heldLinks(read, held),
+      recipe.ingredients ?? [],
+    );
     return held.version === recipe.version
-      ? { patch, baseline: { ...held } }
-      : { patch };
+      ? { patch, items, baseline: { ...held } }
+      : { patch, items };
   },
-  apply: (edit, { id: writeId, inputs: { recipe: input } }) => {
+  apply: (edit, { id: writeId, inputs: { recipe: input, items } }) => {
     const held = input ? edit.read(RECIPE_TABLE, input.id) : null;
     if (!input || !held) return;
     const lines = linesOf(edit, held.id);
     const pending = held.pendingRevision?.proposed ?? null;
-    const links = linksOf([...lines, ...(pending?.ingredients ?? [])]);
+    const links = linksOf([...lines, ...(pending?.ingredients ?? [])], items);
     const published = held.status === RecipeStatus.Published;
     const takenDown = published && input.status === RecipeStatus.Draft;
     if (published && !takenDown) {

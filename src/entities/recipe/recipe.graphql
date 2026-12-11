@@ -145,15 +145,25 @@ fragment recipeIngredient_row on RecipeIngredient {
   notes
   isOptional
   image
+  # Selected here as well: the online read is masked, the spread is for a new line.
   item {
     id
     version
     name
     imageUrl
+    ...recipeIngredient_item
   }
   unit {
     id
   }
+}
+
+# A line's catalog item, which a new line reads from the online tier.
+fragment recipeIngredient_item on Item {
+  id
+  version
+  name
+  imageUrl
 }
 
 # A review as its recipe's scope lands it. Whether the person voted it helpful
