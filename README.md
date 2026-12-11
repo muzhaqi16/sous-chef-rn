@@ -240,7 +240,7 @@ assistants and contributors are expected to follow.
 
 ## Built with
 
-React Native 0.85 · React 19 + React Compiler · TypeScript · Apollo Client 4 ·
+React Native 0.88 · React 19 + React Compiler · TypeScript · Apollo Client 4 ·
 Zustand · React Navigation 8 · Unistyles 3 · Reanimated 4 · FlashList v2 ·
 Skia + Victory Native · MMKV · Vision Camera · i18next · React Hook Form + Yup ·
 Jest + React Native Testing Library · Detox

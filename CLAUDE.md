@@ -1,6 +1,6 @@
 # Sous Chef RN — project instructions
 
-React Native 0.87 (New Architecture) · React 19.2 + React Compiler · Apollo
+React Native 0.88 (New Architecture) · React 19.3 + React Compiler · Apollo
 Client 4.3 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
 React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land on
 the device's rows immediately and replay through an offline queue.

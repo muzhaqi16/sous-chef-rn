@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import type { Theme } from '@react-navigation/native';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 
@@ -8,10 +9,15 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
  * takes the page's background, the theme's text for title and back, and no
  * separator, which iOS draws only while a scroll view is off its top edge. The
  * title keeps the platform's type, which the app's system font already matches.
+ * On iOS the top screen owns the status bar (react-native-screens forwards it
+ * there, past `StatusBar`), so each screen states the theme's style.
  */
 export const stackScreenOptions = (
   theme: Theme,
 ): NativeStackNavigationOptions => ({
+  ...(Platform.OS === 'ios' && {
+    statusBarStyle: theme.dark ? 'light' : 'dark',
+  }),
   headerShown: false,
   contentStyle: { backgroundColor: theme.colors.background },
   headerStyle: { backgroundColor: theme.colors.background },
