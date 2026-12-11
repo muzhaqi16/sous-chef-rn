@@ -694,11 +694,61 @@ suggestions +338–571 (+180–201), and the account re-read device registration
 starts +305–1,001 (+130–151). They now share the API with the feed's first
 four kinds, which start at +23–31 ms; before, they had it alone for 3 s. Each
 that Today shows still lands before Today is ready, and the account re-read is
-not on its path. The first launch after a sign-in opened the replica in 146 ms
-(69 and 86 ms when repeated; 5–6 ms on the launches after it, and 6.5 ms in the
-baseline's). No journal was left and nothing had been written for 30 s before
-the restart; the cause is not yet found, and Today's launch time does not show
-it.
+not on its path.
+
+**The replica's open varies with the host, not the launch.** It took 146, 69 and
+86 ms on the first launch after each sign-in above, against 5–6 ms after them
+and 6.5 ms in the baseline. Timing each step of the open (a Release build,
+2026-12-10) put all of it in op-sqlite's native `open`, which runs
+`sqlite3_open_v2` and SQLCipher's `sqlite3_key_v2`. Five plain relaunches
+with no sign-in took 2.8, 3.4, 72, 12 and 89 ms there, while the Mac's load
+average stood at 16–24. The app's own steps stayed under 5 ms: the key,
+the first page, the schema check, the tombstone sweep and the positions. No
+collection ran. A simulator on a busy host shows this, and a device is
+needed to size it. `today_ready_ms{trigger=launch}` does not include it: its
+clock starts when navigation picks the main app, after the open.
+
+### Time to Today, with the API's larger pages (2026-12-10)
+
+The same instrument, simulator, account and runs as above, on a Release build of
+`ee87c4dbd` plus a reach read that sends no `first`, against the local API at
+`d30b6f3ff`. There a snapshot page with no `first` fills the server's weight
+budget (at most 1,000 rows), and a `syncScopes` page holds 500.
+
+| Run                                          | `today_ready_ms` | Requests before ready | Feed's first request |
+| -------------------------------------------- | ---------------- | --------------------- | -------------------- |
+| Sign-in without reference data 1             | 1,349            | 17                    | +37 ms               |
+| Sign-in without reference data 2             | 721              | 17                    | +29 ms               |
+| Sign-in without reference data 3             | 740              | 16                    | +32 ms               |
+| **Median** (before 721; baseline 4,697)      | **740**          |                       |                      |
+| Sign-in with reference data 1                | 521              | 17                    | +25 ms               |
+| Sign-in with reference data 2                | 588              | 18                    | +27 ms               |
+| Sign-in with reference data 3                | 509              | 17                    | +24 ms               |
+| **Median** (before 671)                      | **521**          |                       |                      |
+| Launch 1                                     | 569              | 4                     | +487 ms              |
+| Launch 2                                     | 504              | 4                     | +421 ms              |
+| Launch 3                                     | 494              | 4                     | +411 ms              |
+| **Launch median** (before 490; baseline 513) | **504**          |                       |                      |
+
+Each kind on the first screen now reads in at most 2 pages: the account,
+REFERENCE, the pantry and the lists in 2, and homes, plans and templates in 1
+(before: 5, 20, 6, 3, 2, 1 and 1). The recipes read after them take 5 pages (8
+before). A sign-in pass sends 26 feed requests without reference data and 23
+with it (56 and 35 before), and its last answer arrives at +1.57–1.64 s and
++1.24–1.27 s (+2.02–2.16 s and +1.54–1.58 s before). Each `syncScopes` read was
+already one page for this account: a session's first read names the first
+screen's kinds and a second names the recipes', and neither reaches 100.
+
+Today waits for the lists' last page. With reference data held, it lands at
++484 ms behind 2 list pages, against +637 ms behind 3 before. A sign-in without
+reference data follows a relaunch: the new process's first requests take about
+1.6 times as long as a warm app's (`FeedScopes` 147 ms against 92). The lists'
+first page carries that delay, at 360–380 ms, so the median stays within the
+earlier runs' spread. In the first sign-in, every request took about three times
+as long as in the two after it, including those this change does not touch
+(`MealTimes` 418 ms against 148–153). That slowness was the API's or the host's
+first requests, not the page size. The launches opened the replica in 7–11 ms,
+with a load average under 4.
 
 ## References
 

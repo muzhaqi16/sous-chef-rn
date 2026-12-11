@@ -47,8 +47,6 @@ const MAX_SCOPES_PER_CALL = 25;
  */
 const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
-// `syncScopes` answers 20 a page unless asked; 100 is its most (R2 decides more).
-const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
 
@@ -62,7 +60,8 @@ const readScopesPage = (
 ) =>
   client.query({
     query: FeedScopesDocument,
-    variables: { first: SCOPES_PAGE_SIZE, after, kinds },
+    // No `first`: the server's page holds a typical reach whole.
+    variables: { after, kinds },
     fetchPolicy: 'no-cache',
   });
 
