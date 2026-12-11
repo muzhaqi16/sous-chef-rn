@@ -10,6 +10,7 @@ import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtit
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
 import { localizeNumericHint } from '#utils/formatters/number';
 import {
   formatNetWeightDisplay,
@@ -53,8 +54,8 @@ export const AdjustQuantityModal: React.FC<AdjustQuantityModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const held = usePantryItem(pantryItemId);
-  // Shown once the stack is read, so each opening's form seeds from it once:
+  const held = withItsUnit(usePantryItem(pantryItemId));
+  // Shown once the stack and its unit are read, so each opening's form seeds from it once:
   // a cache update to the stack while it is open keeps what was typed.
   const presented = visible && !!pantryItemId && !!held;
   const opening = useOpening(presented, pantryItemId);
@@ -86,7 +87,7 @@ const AdjustQuantityForm: React.FC<
   }
 > = ({ pantryItemId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const pantryItem = usePantryItem(pantryItemId);
+  const pantryItem = withItsUnit(usePantryItem(pantryItemId));
   const readingSystem = useReadingSystem();
   // The count as the row reads it ("3 lb" for 1360.78 g) while the row reads
   // the count: an opened stack reads what is inside, so this keeps its own unit.

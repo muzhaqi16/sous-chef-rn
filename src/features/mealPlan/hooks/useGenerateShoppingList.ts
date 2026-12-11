@@ -143,7 +143,7 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       coverage: coverageOfPantry(pantry.state),
       rows: pantry.state.pantryItems.map(row => ({
         itemId: row.itemId,
-        unitId: row.unit.id,
+        unitId: row.unitId,
         quantity: row.quantity,
       })),
     };

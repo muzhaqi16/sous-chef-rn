@@ -6,7 +6,7 @@ import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { emitHistogram } from '#utils/emitHistogram';
 import { launchStage } from '#utils/launchStage';
 import { markDuration } from '#utils/measureMarks';
-import { RowStore, type RowWriter } from './rowStore';
+import { RowStore, type KeptAcrossSessions, type RowWriter } from './rowStore';
 import { schemaOf, type RowTable } from './rowTables';
 import { RowWrites, type RowMutatorTable } from './rowWrites';
 import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
@@ -20,7 +20,20 @@ import { setReplicaStatus } from './replicaStatus';
 export interface ReplicaScope {
   readonly kind: string;
   readonly tables: readonly RowTable<unknown, unknown>[];
+  /** No account's data: a session end keeps its rows and positions. */
+  readonly keptAcrossSessions?: boolean;
 }
+
+/** The kinds of `scopes` a session end keeps, and their tables. */
+export const keptAcrossSessions = (
+  scopes: readonly ReplicaScope[],
+): KeptAcrossSessions => {
+  const kept = scopes.filter(scope => scope.keptAcrossSessions);
+  return {
+    kinds: kept.map(scope => scope.kind),
+    tables: kept.flatMap(scope => scope.tables.map(table => table.name)),
+  };
+};
 
 /** The one database every scope's rows are held in. */
 export const REPLICA_DATABASE = 'local-replica';
@@ -29,6 +42,7 @@ export const REPLICA_DATABASE = 'local-replica';
 const RETIRED_DATABASES = ['shopping-lists'];
 
 let heldTables: readonly string[] = [];
+let keptScopes: KeptAcrossSessions = { kinds: [], tables: [] };
 /** Where the open replica's writes are shown; told null when it closes. */
 let shownThrough: ((writes: RowWrites | null) => void) | null = null;
 /** Launch's restore step, kept so a failed open can be tried again. */
@@ -62,6 +76,7 @@ export function openReplica(
   }
   holdReplica({ store, writes: engine });
   heldTables = tables.map(table => table.name);
+  keptScopes = keptAcrossSessions(scopes);
   reportOpen(
     store.migrated ? 'migrated' : store.opening,
     performance.now() - started,
@@ -261,14 +276,14 @@ export function holdsKind(store: RowStore, kind: string): boolean {
   return unread?.n === 0;
 }
 
-// A session end empties the replica in place: the connection stays for the
-// process, and the pending writes clear and come back through the client's
-// own. A file this process did not open, or held in memory instead, may hold
-// an earlier session's rows, so it is deleted, rows and all, with the ones
-// earlier builds held rows in.
+// A session end empties the replica in place, but for the scopes no account
+// owns: the connection stays for the process, and the pending writes clear and
+// come back through the client's own. A file this process did not open, or held
+// in memory instead, may hold an earlier session's rows, so it is deleted, rows
+// and all, with the ones earlier builds held rows in.
 registerSessionScopedStore('localReplica', () => {
   const opened = heldReplica();
-  opened?.empty(heldTables);
+  opened?.empty(heldTables, keptScopes);
   if (!opened || opened.opening === 'memory') {
     requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
     removeRetired();
@@ -286,6 +301,7 @@ export function endReplicaProcess(): void {
   heldReplica()?.close();
   holdReplica(null);
   heldTables = [];
+  keptScopes = { kinds: [], tables: [] };
   restoring = null;
   setReplicaStatus('unopened');
 }

@@ -277,7 +277,10 @@ const pendingWritesModule = () =>
 /** The clients a suite attached the replica to, let go before it closes. */
 const attached = new Set<ApolloCache>();
 
-/** The replica goes after each test, as the process does. */
+/**
+ * The replica goes after each test with its file, so the next test starts on
+ * a new device: a session end keeps the reference data.
+ */
 export function dropReplicaForSeeds(): void {
   // A describe's hooks run before the file's, so a write left pending is let
   // go here, while the replica it is held in is still open.
@@ -292,6 +295,10 @@ export function dropReplicaForSeeds(): void {
     )
     .resetSessionScopedStores();
   replica().endReplicaProcess();
+  jest
+    .requireActual<typeof import('#platform/install')>('#platform/install')
+    .requirePlatform('rowDatabase')
+    .remove(replica().REPLICA_DATABASE);
 }
 
 /**
@@ -360,13 +367,29 @@ export const statedReference = (
   return stated;
 };
 
+/** Set while seeds land ahead of the reference data (`withoutNamedReference`). */
+let referenceArrivesLater = false;
+
+/**
+ * Lands what `land` lands without the units, categories and chains its rows
+ * name, as when the feed lands a kind before the reference data answers.
+ */
+export function withoutNamedReference(land: () => void): void {
+  referenceArrivesLater = true;
+  try {
+    land();
+  } finally {
+    referenceArrivesLater = false;
+  }
+}
+
 /**
  * Each unit, category and chain `data` names lands as the reference feed
- * lands it, unless the device holds that id: a device holds every one a row
- * or an answer can name, read before them, so a test states one only where it
- * reads it.
+ * lands it, unless the device holds that id, so a test states one only where
+ * it reads it; a seed landing ahead of the reference data lands none.
  */
 export function landNamedReference(data: unknown): void {
+  if (referenceArrivesLater) return;
   const store = handle().heldReplica();
   if (!store) return;
   const tables = new Map(

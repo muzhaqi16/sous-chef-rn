@@ -20,6 +20,7 @@ import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { errorService } from '#services/errorService';
 import {
   endReplicaProcess,
+  keptAcrossSessions,
   openReplica,
   reopenReplica,
   REPLICA_DATABASE,
@@ -184,7 +185,23 @@ describe('an open that failed', () => {
   });
 });
 
+/**
+ * Replica scopes a session end keeps, each with the reason. The bar is
+ * `sessionEndLeavesNoData.test.ts`'s: nothing that identifies the previous
+ * person or shows their content to the next one.
+ */
+const SCOPES_KEPT_ON_PURPOSE: Record<string, string> = {
+  REFERENCE:
+    'units, categories, currencies and store chains, the same for every account',
+};
+
 describe('a session end', () => {
+  it('keeps only the scopes no account owns', () => {
+    expect(keptAcrossSessions(REPLICA_SCOPES).kinds).toEqual(
+      Object.keys(SCOPES_KEPT_ON_PURPOSE),
+    );
+  });
+
   it('empties the open store in place, its watchers told', () => {
     const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS);
     store?.transaction(tx =>
@@ -199,6 +216,25 @@ describe('a session end', () => {
     expect(store?.read('SELECT * FROM shopping_list')).toEqual([]);
     expect(heard).toHaveBeenCalledWith([
       { table: 'shopping_list', ids: new Set(['list-1']) },
+    ]);
+  });
+
+  it('keeps the reference data no account owns, with its position, and empties the rest', () => {
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+    store?.transaction(tx => {
+      tx.put('unit', { id: 'unit-lb', name: 'pound' });
+      tx.put('shopping_list', { id: 'list-1', name: 'Groceries' });
+      tx.read(
+        "INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES ('reference', 'REFERENCE', 'r-1', 0), ('list-1', 'SHOPPING_LIST', 'c-1', 0)",
+      );
+    });
+
+    resetSessionScopedStores();
+
+    expect(store?.read('SELECT id FROM unit')).toEqual([{ id: 'unit-lb' }]);
+    expect(store?.read('SELECT * FROM shopping_list')).toEqual([]);
+    expect(store?.read('SELECT scope_id FROM sync_cursor')).toEqual([
+      { scope_id: 'reference' },
     ]);
   });
 

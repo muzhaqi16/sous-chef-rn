@@ -62,7 +62,8 @@ import { hasFeatureHintBeenShown } from '#hooks/settings/useFeatureHint';
  *
  * The bar is "cannot identify the previous person or show their content to the
  * next one". A key belongs here only if that holds — not merely because
- * clearing it would be inconvenient.
+ * clearing it would be inconvenient. The replica's REFERENCE scope meets it
+ * too, and is kept (`localReplica.test.ts`).
  */
 const KEPT_ON_PURPOSE: Record<string, string> = {
   // Device-level appearance and input choices. They describe the device, not

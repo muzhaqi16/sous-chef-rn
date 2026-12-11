@@ -1,11 +1,17 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import type { LaidOut } from '#/test-utils/builders/layout';
+import {
+  beforeTheReference,
+  theReference,
+  unitIdOf,
+} from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
   aListLine,
   aShoppingList,
@@ -166,6 +172,28 @@ describe('a line to buy', () => {
 
     expect(screen.getByText('Milk')).toBeTruthy();
     expect(screen.getByText('Dairy')).toBeTruthy();
+  });
+
+  it('shows no unit until the device holds it, then the unit', async () => {
+    renderOnDevice(<RowUnderTest />, {
+      seed: [
+        beforeTheReference(
+          aShoppingList({
+            id: 'list-1',
+            lines: [milk({ quantity: 2, unit: 'lb' })],
+          }),
+        ),
+      ],
+    });
+    expect(screen.getByLabelText('Milk, Dairy, 2')).toBeTruthy();
+
+    act(() => {
+      seedDevice(
+        theReference({ units: [{ id: unitIdOf('lb'), symbol: 'lb' }] }),
+      );
+    });
+
+    expect(screen.getByLabelText('Milk, Dairy, 2 lb')).toBeTruthy();
   });
 
   it('shows the unit it was typed with', () => {

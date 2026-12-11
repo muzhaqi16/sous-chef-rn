@@ -5,7 +5,7 @@ import { editedAmount } from '#entities/pantryItem/domain/editedAmount';
 import {
   STORAGE_STATES,
   type ItemCondition,
-  type PantryItem,
+  type StackWithUnit,
   type PantryItemChanges,
   type PickedName,
   type StorageState,
@@ -155,7 +155,7 @@ export const editItemSchema = object({
 
 /** What the form opens on: the stack as the device holds it. */
 type FilledFrom = Pick<
-  PantryItem,
+  StackWithUnit,
   | 'name'
   | 'quantity'
   | 'unit'

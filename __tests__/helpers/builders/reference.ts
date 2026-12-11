@@ -12,6 +12,7 @@ import {
   referenceRowTables,
   REFERENCE_SCOPE,
   statedReference,
+  withoutNamedReference,
 } from '../listRowSeed';
 import { completeRow } from '../scopeRowSeed';
 import type { Seed } from './seed';
@@ -71,6 +72,18 @@ export const theReference = (seed: ReferenceSeed = {}): Seed => ({
     // Held first, as the feed writes the position with the rows it lands.
     holdScopes(SyncScopeKind.Reference, [REFERENCE_SCOPE]);
     landListRows(referenceRows(seed));
+  },
+});
+
+/**
+ * `seeds` land ahead of the reference data: a unit, category or chain their
+ * rows name is not held until `theReference` lands it.
+ */
+export const beforeTheReference = (...seeds: readonly Seed[]): Seed => ({
+  land() {
+    withoutNamedReference(() => {
+      for (const seed of seeds) seed.land();
+    });
   },
 });
 

@@ -28,8 +28,6 @@ import {
 } from './rowFeedParts';
 import type { FeedAdapter, FeedPage, FeedScopeCursor } from './types';
 
-const SNAPSHOT_PAGE_SIZE = 100;
-
 /** A `syncSnapshots` page as the scope's document answers it, untyped. */
 function snapshotsPageOf(page: unknown): SnapshotsPage<unknown> | null {
   if (!isRecord(page) || !Array.isArray(page.scopes)) return null;
@@ -73,6 +71,8 @@ export interface RowFeedSpec {
    * arrived while the app was connected. A full read reports nothing.
    */
   arrived?(store: RowStore, rows: readonly RowKey[]): void;
+  /** No account's data: a sign-out keeps its rows and position (`ReplicaScope`). */
+  readonly keptAcrossSessions?: boolean;
 }
 
 /**
@@ -175,7 +175,8 @@ function rowFeedAdapter(
       const scopes = ids.map(id => ({ kind: spec.kind, id }));
       const answer = await readWholeScopes<unknown>(async after => {
         const { data, error } = await rawQuery(client, spec.snapshot, {
-          input: { scopes, first: SNAPSHOT_PAGE_SIZE, after },
+          // No `first`: the server fills its page budget.
+          input: { scopes, after },
         });
         const page = snapshotsPageOf(data?.syncSnapshots);
         return error || !page
@@ -266,6 +267,10 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
       fillsLater: id => current()?.fillsLater?.(id) ?? false,
     }),
     reached: ids => current()?.reached?.(ids),
-    replica: { kind: spec.kind, tables: spec.tables },
+    replica: {
+      kind: spec.kind,
+      tables: spec.tables,
+      keptAcrossSessions: spec.keptAcrossSessions ?? false,
+    },
   };
 }

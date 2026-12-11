@@ -523,7 +523,7 @@ export function useRecipeIngredientMatching(
     // Its ask in the stack's own unit is what the device can draw at once.
     const entry = (stack: PantryItem, usage: CookUsage): CookDraw => ({
       stackName: stack.name,
-      stackUnitId: stack.unit.id,
+      stackUnitId: stack.unitId,
       usage,
       inStackUnit: toStackUnit(
         stack.id,
@@ -559,7 +559,7 @@ export function useRecipeIngredientMatching(
           actualUnitId:
             em.adjustedUnitId ??
             em.match.suggestedUnit?.id ??
-            pantryItem.unit.id,
+            pantryItem.unitId,
         }),
       ];
     });

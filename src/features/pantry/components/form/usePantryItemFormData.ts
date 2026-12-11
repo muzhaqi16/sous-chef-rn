@@ -1,5 +1,6 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { withItsUnit } from '#entities/pantryItem/domain/pantryItem';
 import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
@@ -20,10 +21,12 @@ export function usePantryItemFormData({
   const defaultPantryId = useHomeDefaultPantryId(selectedHomeId ?? null);
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
 
-  const existingPantryItem = usePantryItem(itemId ?? null);
+  const held = usePantryItem(itemId ?? null);
+  // The form edits in the stack's unit, which can land after the stack.
+  const existingPantryItem = withItsUnit(held);
   // A stack the device does not hold is a miss, never "not found".
   const itemState = useDataState({
-    loading: false,
+    loading: !!held && !existingPantryItem,
     hasResult: !!existingPantryItem,
     isEmpty: false,
   });

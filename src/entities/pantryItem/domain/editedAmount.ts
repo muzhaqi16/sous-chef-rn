@@ -1,8 +1,8 @@
-import type { PantryItem } from './pantryItem';
+import type { StackWithUnit } from './pantryItem';
 
 /** What the edit form reads a stack's amount from. */
 export type EditedStack = Pick<
-  PantryItem,
+  StackWithUnit,
   'quantity' | 'unit' | 'displayAmount' | 'displayUnit'
 >;
 

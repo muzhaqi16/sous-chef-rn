@@ -26,7 +26,13 @@ import {
   holdPosition,
   positionOf,
 } from '#replica/feedPositions';
-import { adapterOfKind, FEED_ADAPTERS, FEED_KINDS } from './feedRegistry';
+import { keptAcrossSessions } from '#replica/localReplica';
+import {
+  adapterOfKind,
+  FEED_ADAPTERS,
+  FEED_KINDS,
+  REPLICA_SCOPES,
+} from './feedRegistry';
 import { STOPPED_TO_WAIT } from './readWholeScopes';
 import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
@@ -41,6 +47,7 @@ const MAX_SCOPES_PER_CALL = 25;
  */
 const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
+// `syncScopes` answers 20 a page unless asked; 100 is its most (R2 decides more).
 const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
@@ -494,10 +501,15 @@ export class FeedEngine {
         return !waits;
       })
       .filter(id => {
-        // With no position, a pull could only ask for the full read.
-        if (!this.fillsFirstTime(adapter, id)) return true;
+        if (positionOf(id) !== undefined) return true;
+        // From no position a pull answers no `applied` and can only ask for
+        // the full read, so the scope is read in full, or filled later.
         this.owed.delete(id);
-        this.fillsOwed.set(id, adapter.kind);
+        if (!adapter.holds(id) && adapter.fillsLater?.(id)) {
+          this.fillsOwed.set(id, adapter.kind);
+        } else {
+          this.fullReadsOwed.set(id, adapter.kind);
+        }
         return false;
       });
     for (let at = 0; at < ready.length; at += MAX_SCOPES_PER_CALL) {
@@ -594,15 +606,6 @@ export class FeedEngine {
       snapshotAt: positionOf(scopeId)?.snapshotAt ?? 0,
     });
     if (hasMore) this.owed.set(scopeId, adapter.kind);
-  }
-
-  /** A scope the device has never read that no first screen waits on. */
-  private fillsFirstTime(adapter: FeedAdapter, id: string): boolean {
-    return (
-      positionOf(id) === undefined &&
-      !adapter.holds(id) &&
-      !!adapter.fillsLater?.(id)
-    );
   }
 
   /** Owes the next fill `delayMs` from now, once the host is idle. */
@@ -708,5 +711,6 @@ export const feedEngine = new FeedEngine();
 
 registerSessionTeardown('change-feed', () => {
   feedEngine.stop();
-  clearPositions();
+  // What no account owns stays, with its rows (`localReplica`).
+  clearPositions(keptAcrossSessions(REPLICA_SCOPES).kinds);
 });

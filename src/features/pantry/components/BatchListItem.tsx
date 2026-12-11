@@ -65,11 +65,12 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   // A batch reads as its stack does: "1 doz" when that is whole or a common
   // fraction of the dozen the stack is shown in, else its own unit.
   const stack = usePantryItem(batch.pantryItemId);
-  const shown = stack
+  const shown = stack?.unit
     ? shownStock(batch.quantity, stack.unit, stack.displayUnit)
     : null;
   const netWeightUnit = stack?.netWeightUnit ?? null;
-  const holdsContents = batch.netWeight != null || stack?.unit.type === 'COUNT';
+  const holdsContents =
+    batch.netWeight != null || stack?.unit?.type === 'COUNT';
 
   // In the user's unit system while the reading still describes the stored
   // size; after a local correction, as stored until the server answers.

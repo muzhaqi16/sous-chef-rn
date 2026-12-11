@@ -175,7 +175,7 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
         onPress={() =>
           handleAddToList(item.itemId, {
             itemName: item.name,
-            unitId: item.unit.id,
+            unitId: item.unitId,
           })
         }
         accessibilityLabel={t('labels.addToShoppingList')}
@@ -320,7 +320,7 @@ const FilteredPantryItemsContent: React.FC<
     rows: () =>
       filteredItems.map(item => ({
         itemId: item.itemId,
-        display: { itemName: item.name, unitId: item.unit.id },
+        display: { itemName: item.name, unitId: item.unitId },
       })),
     homeId: selectedHomeId ?? undefined,
   });

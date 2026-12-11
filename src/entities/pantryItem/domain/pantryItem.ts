@@ -58,7 +58,10 @@ export interface PantryItem {
   readonly itemId: string;
   readonly name: string;
   readonly quantity: number;
-  readonly unit: StackUnit;
+  /** The unit it is held in, by id: named before the device holds the unit. */
+  readonly unitId: string;
+  /** That unit; null until the device holds the reference data naming it. */
+  readonly unit: StackUnit | null;
   /** A count multiple the stack reads in where it comes out whole (1 doz). */
   readonly displayUnit: CountedUnit | null;
   readonly netWeightUnit: Unit | null;
@@ -100,6 +103,20 @@ export interface PantryItem {
   /** When it was added. */
   readonly createdAt: string;
 }
+
+/** A stack whose unit the device holds: what an amount on it is worked in. */
+export type StackWithUnit<S extends PantryItem = PantryItem> = S & {
+  readonly unit: StackUnit;
+};
+
+const holdsItsUnit = <S extends PantryItem>(
+  stack: S,
+): stack is StackWithUnit<S> => stack.unit !== null;
+
+/** `stack` once the device holds its unit; null before then. */
+export const withItsUnit = <S extends PantryItem>(
+  stack: S | null,
+): StackWithUnit<S> | null => (stack && holdsItsUnit(stack) ? stack : null);
 
 /**
  * A brand or location picked by its id, else typed: the server finds or

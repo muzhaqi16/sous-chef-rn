@@ -32,6 +32,8 @@ const REFERENCE_ROWS: RowFeedSpec = {
   rowsOf: store => heldIn(store, REFERENCE_TABLES),
   // Every held row's units, categories and chains resolve from it.
   isOnScreen: () => true,
+  // The same for every account, so only a device's first sign-in reads it.
+  keptAcrossSessions: true,
 };
 
 /** The reference feed, which only the replica holds. */

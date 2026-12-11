@@ -8,8 +8,10 @@ import {
 import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import {
+  answerHeld,
   clientOver,
   fault,
+  holdAnswers,
   KIND,
   line,
   LIST,
@@ -17,9 +19,14 @@ import {
   page,
   pulled,
   pulls,
+  releaseAnswer,
+  resetSent,
   scopeReads,
+  sendingSettles,
+  sent,
   snapshotCalls,
   snapshots,
+  whenSent,
   wholeList,
   type Server,
 } from '#/test-utils/feedServer';
@@ -30,6 +37,8 @@ import {
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
+import { runSessionTeardown } from '#store/sessionTeardown';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
 import { landListSeed } from '#/test-utils/scopeRowSeed';
 import {
@@ -38,7 +47,9 @@ import {
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { RECIPE_TABLE } from '#entities/recipe/recipeRows.generated';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
@@ -78,6 +89,8 @@ beforeEach(() => {
   pulls.length = 0;
   snapshots.length = 0;
   snapshotCalls.length = 0;
+  scopeReads.length = 0;
+  resetSent();
   clearPositions();
   useStore.setState({ isOnline: true, apiReachable: true });
   jest.mocked(getDeviceId).mockReturnValue('this-device');
@@ -210,7 +223,7 @@ describe('catching up', () => {
 });
 
 describe('a list with no position', () => {
-  it('reads the whole list, keeps the first page cursor, then pulls from it', async () => {
+  it('reads the whole list without a pull, keeps the first page cursor, then pulls from it', async () => {
     mockClient = clientOver({
       scopes: () => listed([{ id: LIST, cursor: 'c-1' }]),
       pull: ({ scopes }) =>
@@ -237,13 +250,53 @@ describe('a list with no position', () => {
     await run();
 
     expect(snapshots).toHaveLength(2);
-    expect(pulls.map(({ scopes }) => scopes[0]?.cursor)).toEqual([
-      null,
-      'kept',
-    ]);
+    expect(pulls.map(({ scopes }) => scopes[0]?.cursor)).toEqual(['kept']);
     expect(positionOf(LIST)?.cursor).toBe('c-1');
     expect(heldLineIds(LIST, false)).toEqual(['row-1']);
     expect(heldLineIds(LIST, true)).toEqual(['row-2']);
+  });
+
+  it('sends no pull from no position at a fresh sign-in, for any kind', async () => {
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'home-1', cursor: 'h-1', kind: SyncScopeKind.Home },
+          { id: 'pantry-1', cursor: 'p-1', kind: SyncScopeKind.Pantry },
+          { id: LIST, cursor: 'c-1' },
+        ]),
+    });
+
+    await run();
+
+    const firstOf = (kind: string) => sent.find(name => name.startsWith(kind));
+    expect(['HomeReplica', 'PantryReplica', 'ListFeed'].map(firstOf)).toEqual([
+      'HomeReplicaSnapshot',
+      'PantryReplicaSnapshot',
+      'ListFeedSnapshot',
+    ]);
+  });
+
+  it('reads a list a queued write names in full too, leaving the write to its replay', async () => {
+    queueStore.setCurrentUserId('user-1');
+    queueStore.addMutation(
+      makeQueuedMutation({
+        id: 'queued-edit',
+        userId: 'user-1',
+        ...queuedMutationFor(UpdateShoppingListItemDocument),
+        variables: { input: { id: 'row-1', version: 3, notes: 'Two' } },
+      }),
+    );
+    mockClient = clientOver({
+      scopes: () => listed([{ id: LIST, cursor: 'c-1' }]),
+      snapshot: () => wholeList([line('row-1')], { cursor: 'c-1' }),
+    });
+
+    await run();
+
+    expect(snapshots).toHaveLength(1);
+    expect(pulls.map(({ scopes }) => scopes[0]?.cursor)).toEqual(['c-1']);
+    expect(queueStore.getMutation('queued-edit')).toBeTruthy();
+    queueStore.removeMutation('queued-edit');
   });
 
   it('leaves no feed answer in the cache', async () => {
@@ -559,6 +612,230 @@ describe('a full read for what the feed omits', () => {
 
     expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
   });
+
+  it('names no page size, and holds every row of the pages the server makes', async () => {
+    const lines = (from: number) =>
+      Array.from({ length: 500 }, (_, index) => line(`row-${from + index}`));
+    mockClient = clientOver({
+      scopes: () => listed([{ id: LIST, cursor: 'c-1' }]),
+      snapshot: ({ after }) =>
+        after
+          ? wholeList(lines(500), { cursor: null })
+          : wholeList(lines(0), {
+              cursor: 'c-1',
+              endCursor: 'page-2',
+              hasMore: true,
+            }),
+    });
+
+    await run();
+
+    expect(snapshots.map(({ first }) => first)).toEqual([undefined, undefined]);
+    expect(heldLineIds(LIST, false)).toHaveLength(1000);
+  });
+
+  it('holds the lists a stopped read finished, and reads only the rest again', async () => {
+    hold('list-a', 'same');
+    hold('list-b', 'same');
+    let listBAnswers = 0;
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'list-a', cursor: 'same' },
+          { id: 'list-b', cursor: 'same' },
+        ]),
+      snapshot: ({ id, after }) => {
+        if (id === 'list-a') {
+          return wholeList([line('a-row', false, id)], { cursor: 'same' });
+        }
+        listBAnswers += 1;
+        if (listBAnswers === 2) return fault();
+        return after || listBAnswers > 2
+          ? wholeList([line('b-row', false, id)], { cursor: 'same' })
+          : wholeList([], { hasMore: true, endCursor: 'b-2' });
+      },
+    });
+    await run();
+
+    await run(() => engine.refreshHeld());
+    expect(positionOf('list-a')?.snapshotAt).toBeGreaterThan(0);
+    expect(positionOf('list-b')?.snapshotAt).toBe(0);
+
+    await run(() => engine.catchUp());
+
+    expect(snapshots.filter(({ id }) => id === 'list-a')).toHaveLength(1);
+    expect(positionOf('list-b')?.snapshotAt).toBeGreaterThan(0);
+  });
+});
+
+describe('kinds read together', () => {
+  const at = (id: string, kind: SyncScopeKind, cursor = 'old') =>
+    holdPosition(id, { kind, cursor, snapshotAt: 0 });
+  const HOME = { id: 'home-1', kind: SyncScopeKind.Home };
+  const PANTRY = { id: 'pantry-1', kind: SyncScopeKind.Pantry };
+  const PLAN = { id: 'plan-1', kind: SyncScopeKind.MealPlan };
+  const ACCOUNT = { id: 'user-1', kind: SyncScopeKind.User };
+  const THE_LIST = { id: LIST, kind: KIND };
+  const movedTo = (
+    cursor: string,
+    ...scopes: Array<{ id: string; kind: SyncScopeKind }>
+  ) => listed(scopes.map(scope => ({ ...scope, cursor })));
+
+  /** Starts the engine with answers held, and answers the read of the reach. */
+  const startHeld = async () => {
+    holdAnswers();
+    engine.start();
+    await whenSent(1);
+    await releaseAnswer('FeedScopes');
+  };
+
+  it('lands the lists as they answer, while the reference data is on its way', async () => {
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: LIST, cursor: 'c-1' },
+          { id: 'reference', cursor: 'r-1', kind: SyncScopeKind.Reference },
+        ]),
+      snapshot: () => wholeList([line('row-1')], { cursor: 'c-1' }),
+    });
+    const linesLand = new Promise<void>(resolve => {
+      const stop = heldReplica()?.watch([SHOPPING_LIST_ITEM_TABLE.name], () => {
+        stop?.();
+        resolve();
+      });
+    });
+
+    await startHeld();
+    await whenSent(3);
+    await sendingSettles();
+    expect(sent.slice(1)).toEqual([
+      'ListFeedSnapshot',
+      'ReferenceFeedSnapshot',
+    ]);
+    await releaseAnswer('ListFeedSnapshot');
+    await linesLand;
+
+    expect(heldLineIds(LIST, false)).toEqual(['row-1']);
+    await answerHeld();
+  });
+
+  it('pulls three kinds that moved at once', async () => {
+    const moved = [HOME, PANTRY, THE_LIST];
+    moved.forEach(({ id, kind }) => at(id, kind));
+    mockClient = clientOver({ scopes: () => movedTo('new', ...moved) });
+
+    await startHeld();
+    await whenSent(4);
+    await sendingSettles();
+
+    expect(sent.slice(1)).toEqual([
+      'HomeReplicaChanges',
+      'PantryReplicaChanges',
+      'ListFeedChanges',
+    ]);
+    await answerHeld();
+  });
+
+  it('asks for four kinds before any answer, in Today’s order, and a fifth once one ends', async () => {
+    const moved = [HOME, PANTRY, THE_LIST, PLAN, ACCOUNT];
+    moved.forEach(({ id, kind }) => at(id, kind));
+    mockClient = clientOver({ scopes: () => movedTo('new', ...moved) });
+
+    await startHeld();
+    await whenSent(5);
+    await sendingSettles();
+    expect(sent.slice(1)).toEqual([
+      'HomeReplicaChanges',
+      'PantryReplicaChanges',
+      'ListFeedChanges',
+      'MealPlanFeedChanges',
+    ]);
+
+    await releaseAnswer('PantryReplicaChanges');
+    await whenSent(6);
+
+    expect(sent[5]).toBe('UserFeedChanges');
+    await answerHeld();
+  });
+
+  it('lands the lists when the pantry’s read fails, and owes the pantry to the next pass', async () => {
+    at(PANTRY.id, PANTRY.kind);
+    hold(LIST, 'old');
+    let pantryAsked = 0;
+    mockClient = clientOver({
+      scopes: () => movedTo('new', PANTRY, THE_LIST),
+      pull: ({ scopes }) => pulled(scopes.map(({ id }) => page(id))),
+      pantryPull: () => {
+        pantryAsked += 1;
+        return fault();
+      },
+    });
+
+    await run();
+    expect(positionOf(LIST)?.cursor).toBe(`${LIST}-next`);
+    expect(positionOf(PANTRY.id)?.cursor).toBe('old');
+
+    await run(() => engine.catchUp());
+
+    expect(pantryAsked).toBe(2);
+  });
+
+  it('stops another kind’s next page on a wait the server tells one', async () => {
+    at(HOME.id, HOME.kind);
+    const lists = Array.from({ length: 30 }, (_, index) => `list-${index}`);
+    lists.forEach(id => hold(id, 'old'));
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { ...HOME, cursor: 'new' },
+          ...lists.map(id => ({ id, cursor: 'new' })),
+        ]),
+      homePull: () => fault('RATE_LIMIT_EXCEEDED', { retryAfter: 30 }),
+      pull: ({ scopes }) => pulled(scopes.map(({ id }) => page(id))),
+    });
+
+    await startHeld();
+    await whenSent(3);
+    await releaseAnswer('HomeReplicaChanges');
+    await answerHeld();
+    await engine.whenSettled();
+
+    expect(pulls.map(({ scopes }) => scopes.length)).toEqual([25]);
+  });
+
+  it('keeps the earlier of two wakes', async () => {
+    at(HOME.id, HOME.kind);
+    hold(LIST, 'old');
+    let homeAnswers = 0;
+    mockClient = clientOver({
+      scopes: () => movedTo('new', HOME, THE_LIST),
+      homePull: () => {
+        homeAnswers += 1;
+        // The fourth pass is told to wait a second.
+        return homeAnswers < 4
+          ? pulled([])
+          : fault('RATE_LIMIT_EXCEEDED', { retryAfter: 1 });
+      },
+      pull: () => fault(),
+    });
+    // Three failed passes: the next transient fault backs off 8 s.
+    await run();
+    await run(() => engine.catchUp());
+    await run(() => engine.catchUp());
+
+    const asked = sent.length;
+    holdAnswers();
+    engine.catchUp();
+    await whenSent(asked + 1);
+    await releaseAnswer('FeedScopes');
+    await whenSent(asked + 3);
+    await releaseAnswer('HomeReplicaChanges');
+    await answerHeld();
+    await engine.whenSettled();
+
+    await whenSent(sent.length + 1);
+    // The list's backoff is 8 s: a wake put off to it outlasts this test's 6 s.
+  }, 6000);
 });
 
 describe('a recipe no plan the device holds names', () => {
@@ -605,10 +882,12 @@ describe('a recipe no plan the device holds names', () => {
   });
 
   it('is read with the pass while a plan the device holds names it', async () => {
-    aMealPlan({
-      id: 'plan-1',
-      meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: RECIPE } })],
-    }).land();
+    seedDevice(
+      aMealPlan({
+        id: 'plan-1',
+        meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: RECIPE } })],
+      }),
+    );
     mockClient = clientOver({
       scopes: () =>
         listed([
@@ -678,6 +957,70 @@ describe('a recipe no plan the device holds names', () => {
       snapshotCalls.map(({ scopes }) => scopes.map(({ id }) => id)),
     ).toEqual([[RECIPE, 'recipe-2']]);
     expect(positionOf('recipe-2')?.cursor).toBe('recipe-2-1');
+  });
+
+  it('is left out of the first read of the reach, and its reach read after the other kinds', async () => {
+    const recipes = Array.from({ length: 95 }, (_, index) =>
+      reachedRecipe(`recipe-${index}`),
+    );
+    hold(LIST, 'old');
+    mockClient = clientOver({
+      scopes: () => listed([{ id: LIST, cursor: 'new' }, ...recipes]),
+      pull: ({ scopes }) => pulled(scopes.map(({ id }) => page(id))),
+    });
+
+    await run();
+
+    expect(scopeReads[0]?.kinds).not.toContain(SyncScopeKind.Recipe);
+    expect(scopeReads[1]?.kinds).toEqual([SyncScopeKind.Recipe]);
+    expect(sent.indexOf('ListFeedChanges')).toBeLessThan(
+      sent.lastIndexOf('FeedScopes'),
+    );
+  });
+
+  it('reads the recipe a plan names after the plans, and the rest only when the host is idle', async () => {
+    seedDevice(
+      aMealPlan({
+        id: 'plan-1',
+        meals: [aPlannedMeal({ id: 'meal-1', recipe: { id: RECIPE } })],
+      }),
+    );
+    const { promise: idleAsked, resolve } = Promise.withResolvers<() => void>();
+    jest
+      .spyOn(globalThis, 'requestIdleCallback')
+      .mockImplementation(callback => {
+        resolve(() => callback({ didTimeout: false, timeRemaining: () => 50 }));
+        return 0;
+      });
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'plan-1', cursor: 'plan-moved', kind: SyncScopeKind.MealPlan },
+          reachedRecipe(),
+          reachedRecipe('recipe-2'),
+        ]),
+      recipePull: ({ scopes }) =>
+        pulled(
+          scopes.map(({ id }) =>
+            page(id, { status: SyncPageStatus.ResyncRequired, cursor: null }),
+          ),
+        ),
+      recipeSnapshot: wholeRecipe,
+    });
+
+    await run();
+    expect(recipeReads()).toEqual([RECIPE]);
+    expect(sent.indexOf('MealPlanFeedChanges')).toBeLessThan(
+      sent.indexOf('RecipeFeedSnapshot'),
+    );
+
+    const runIdle = await idleAsked;
+    expect(recipeReads()).toEqual([RECIPE]);
+    const landed = recipeLands();
+    runIdle();
+    await landed;
+
+    expect(recipeReads()).toEqual([RECIPE, 'recipe-2']);
   });
 });
 
@@ -1141,6 +1484,31 @@ describe('a page that cannot be applied', () => {
     await run();
 
     expect(positionOf(LIST)?.cursor).toBe('old');
+  });
+});
+
+describe('a sign-out', () => {
+  it('keeps the reference data, so signing in again reads none of it in full', async () => {
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'reference', cursor: 'r-1', kind: SyncScopeKind.Reference },
+          { id: LIST, cursor: 'c-1' },
+        ]),
+      snapshot: () => wholeList([line('row-1')], { cursor: 'c-1' }),
+      referenceSnapshot: () => wholeList([], { cursor: 'r-1' }),
+    });
+    await run();
+    expect(sent).toContain('ReferenceFeedSnapshot');
+
+    await runSessionTeardown();
+    resetSessionScopedStores();
+    resetSent();
+    engine = new FeedEngine();
+    await run();
+
+    expect(sent).toContain('ListFeedSnapshot');
+    expect(sent).not.toContain('ReferenceFeedSnapshot');
   });
 });
 

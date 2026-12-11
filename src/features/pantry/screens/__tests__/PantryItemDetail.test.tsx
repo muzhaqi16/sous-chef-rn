@@ -13,6 +13,11 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import {
+  beforeTheReference,
+  theReference,
+  unitIdOf,
+} from '#/test-utils/builders/reference';
 import { kitTestIDs } from '#components/testIDs';
 import type { ReadingSystem } from '#domain/measure';
 import type { Money } from '#domain/money';
@@ -92,6 +97,8 @@ interface Open {
   readsIn?: ReadingSystem;
   server?: EdgeServer;
   stockChecks?: boolean;
+  /** The pantry lands before the reference data, so its units are not held. */
+  aheadOfReference?: boolean;
 }
 
 /**
@@ -123,17 +130,19 @@ function renderDetail({
   readsIn = 'METRIC',
   server = holdingIt(),
   stockChecks = true,
+  aheadOfReference = false,
 }: Open = {}) {
+  const pantry = aPantry({
+    id: 'p1',
+    homeId: 'home-1',
+    selected: true,
+    items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
+  });
   renderOnDevice(<PantryItemDetail route={{ params: { itemId } }} />, {
     seed: [
       anAccount({ readsIn, pricesOn: true }),
       aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
-      aPantry({
-        id: 'p1',
-        homeId: 'home-1',
-        selected: true,
-        items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
-      }),
+      aheadOfReference ? beforeTheReference(pantry) : pantry,
     ],
     link: server.link,
     buildFlags: { pantryTrackingFoundation: stockChecks },
@@ -228,6 +237,31 @@ describe('what the stack is', () => {
     });
 
     expect(shown('1 1/4 cup')).toBe(true);
+  });
+
+  // Its amount is the server's reading, which names its own unit.
+  it('shows the stack and its amount before the device holds its unit', async () => {
+    await openDetail({ aheadOfReference: true });
+
+    expect(shown('Milk')).toBe(true);
+    expect(shown('2 L')).toBe(true);
+  });
+
+  // A recount is worked in the stack's unit, so it opens once that lands.
+  it('opens its recount once the device holds its unit', async () => {
+    await openDetail({ aheadOfReference: true });
+    pressHeaderAction(pantryTestIDs.itemAdjustButton);
+    expect(shown(t('adjustQuantity.title'))).toBe(false);
+
+    act(() => {
+      seedDevice(
+        theReference({
+          units: [{ id: unitIdOf('L'), symbol: 'L', type: 'VOLUME' }],
+        }),
+      );
+    });
+
+    expect(shown(t('adjustQuantity.title'))).toBe(true);
   });
 
   it('keeps decimals, to three places, for a unit that opts out of fractions', async () => {

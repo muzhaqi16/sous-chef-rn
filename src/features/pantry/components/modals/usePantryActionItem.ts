@@ -1,17 +1,22 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import {
+  withItsUnit,
+  type StackWithUnit,
+} from '#entities/pantryItem/domain/pantryItem';
 import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 
 /** The stack an open action modal acts on, read live from the device. */
 export function usePantryActionItem(pantryItemId: string | null | undefined): {
-  pantryItem: PantryItem | null;
+  pantryItem: StackWithUnit | null;
   state: DataState;
   retry: () => void;
 } {
-  const pantryItem = usePantryItem(pantryItemId ?? null);
+  const held = usePantryItem(pantryItemId ?? null);
+  // An action works in the stack's unit, which can land after the stack.
+  const pantryItem = withItsUnit(held);
   const state = useDataState({
-    loading: false,
+    loading: !!held && !pantryItem,
     hasResult: !!pantryItem,
     isEmpty: false,
     skipped: !pantryItemId,

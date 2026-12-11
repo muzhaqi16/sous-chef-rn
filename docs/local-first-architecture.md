@@ -68,9 +68,19 @@ server lists and pokes only a kind it is asked for.
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
   position held, or naming only this device's own write, pulls nothing.
-- **A pass.** `syncScopes` read to its last page, then a pull of what moved, at most 25 scopes a request
-  until `offlineLimits` reaches production. `RESYNC_REQUIRED` reads the scope in full and pulls from the
+- **A pass.** `syncScopes` read to its last page, then each kind's pulls of what moved (at most 25
+  scopes a request until `offlineLimits` reaches production) and its full reads. Kinds run four at a
+  time in `FEED_ADAPTERS` order: home, pantry, lists, plans, account, templates, reference data,
+  recipes, so Today's gate goes first. Four, as Android's OkHttp sends at most five requests a host and
+  the start-up queries need one, and the API takes four a device. Each kind sends its own documents:
+  one naming several kinds fails the API's validation and its query-size caps, and the API refuses
+  HTTP batching; production serves HTTP/2, so the four share a connection. A kind that fails leaves
+  its scopes owed while the others go on. `RESYNC_REQUIRED` reads the scope in full and pulls from the
   first page's cursor, once a pass: a server stuck answering it must not become a snapshot loop.
+- **One wait holds every request** (`mayAsk`, asked before each, a full read's next page included):
+  the API unavailable, or a wait the server named (a rate limit, a shed), which only ever moves later.
+  Another transient fault wakes the engine after a backoff that grows with each failed pass; the
+  earliest wake owed stands.
 - **A page lands as rows** (`src/apollo/feed/rowFeed.ts`, `feedOnReplicaOnly`). Each kind sends
   documents of its own through the client's link chain, unmasked and never cached (`rawQuery`), so the
   links hold it like any request and nothing reaches Apollo's cache. The documents select only stored
@@ -80,17 +90,21 @@ server lists and pokes only a kind it is asked for.
 - **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
   holds, and dates the position.
 - **What no first screen waits on fills after the pass** (`fillsLater`): a recipe no held plan or
-  template names. Until it is held its screens read it online (`rowFirst`), the Saved list shows its
+  template names. A session's first `syncScopes` read leaves out the kinds that have it, so a person
+  with many recipes still gets the first screen's scopes in one page; their reach is read once the
+  other kinds' work is done, and a recipe a held plan names is read with the pass. Until it is held its screens read it online (`rowFirst`), the Saved list shows its
   save's card, and My recipes lists the ones held, its footer saying more are coming (`holdsKind`).
   With no position it is never pulled; it is read in full once the pass ends and the host is idle
   (`scheduleIdle`), a batch at a time, and its position is pulled by the next pass a signal starts, so
   a stuck `RESYNC_REQUIRED` costs a read a signal, never a loop. A read asked for by name (`refresh`)
   goes at once, and `whenSettled` waits for the pass alone.
 - **A full read is never a call per scope**: `syncSnapshots` reads up to 25 scopes of a kind a call,
-  paged by rows across them, and a scope's rows replace the held ones only on the page that completes
-  it, with the cursor taken before them.
-- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope missing from a `syncScopes`
-  read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
+  paged by rows across them at the server's size (no `first` is sent, so a larger page needs no
+  release), and a scope's rows replace the held ones only on the page that completes
+  it, with the cursor taken before them. A read that stops on a fault or a wait lands the scopes it
+  finished (`readWholeScopes`); the rest stay owed.
+- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope of a kind a `syncScopes` read
+  named, missing from that read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
   scope with a position counts as held. The scope's rows and its position leave in one transaction.
   Queued writes stay, and reach the changes not saved when their replay is refused.
 - **A scope with an unacknowledged create is not pulled** (`queueStore.holdsCreateFor`): its rows would
@@ -102,7 +116,8 @@ server lists and pokes only a kind it is asked for.
   pull's `applied` settles a waiting write only when its write sets `settlesFromFeed` and it names
   that one row, dropping the pending write, as the page has placed the row; writes behind it move to
   the version it reached. Any other write replays and converges, so a miss costs a send. `applied`
-  speaks for a row, not a write.
+  speaks for a row, not a write. A pull from no position (a null cursor) answers no `applied`, so a
+  scope with no position is read in full, never pulled first, queued writes or not.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
   hold yet (recipes, stores) is read again on a resync. A poke naming finished work
   (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
@@ -667,8 +682,8 @@ the keys it still persists, so a key it drops leaves state at the next launch.
 
 **Local replica.** Shopping lists, pantries and homes, with storage locations, meal plans and
 templates, the account with its notifications, and the reference data every account shares
-(`REFERENCE`: the `offline_limits` root, `unit`, `currency`, `category` and `store_chain`, read
-before every other scope) are held as rows in one
+(`REFERENCE`: the `offline_limits` root, `unit`, `currency`, `category` and `store_chain`) are held
+as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
 feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-decision.md) moves every
 offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with
@@ -693,7 +708,10 @@ read, and handed to
 SQLCipher raw, since a random key needs none of the PBKDF2 stretching a passphrase gets on every open. A
 file another key wrote is made anew, as MMKV discards one. The store holds for the process; a session end
 empties it in place (`secure_delete` overwrites what goes), and the pending writes clear and come back
-through the client's own.
+through the client's own. A scope no account owns (`keptAcrossSessions`, only `REFERENCE`) keeps its rows
+and position, so only a device's first sign-in reads it. Until it lands there, a row naming a unit reads
+the unit as null and shows none: a stack still shows its amount, the server's reading, and an action
+worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
 
 ## 7. Reconciliation & idempotency
 

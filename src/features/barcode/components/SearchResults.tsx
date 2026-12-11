@@ -386,7 +386,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
               joinedStack
                 ? {
                     amount: formatAmountLeft(joinedStack, readingSystem),
-                    unitId: joinedStack.unit.id,
+                    unitId: joinedStack.unitId,
                   }
                 : null
             }

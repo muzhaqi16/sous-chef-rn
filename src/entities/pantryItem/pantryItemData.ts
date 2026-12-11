@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UnitType } from '#domain/measure';
-import type { Unit as ReferenceUnit } from '#domain/reference';
 import { toShownNutrition } from '#domain/nutrition';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
@@ -52,26 +51,18 @@ import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { inTrackingUnit } from './stock';
 import { todayKey } from '#utils/dateUtils';
 
-/** A stack as the app reads it; null until the device holds the unit it is in. */
-const toPantryItem = (
-  row: PantryItemRow,
-  units: UnitIndex,
-): PantryItem | null => {
-  const unit = unitOfRow(units, row.unit);
-  return unit ? stackOf(row, unit, units) : null;
-};
-
-const stackOf = (
-  row: PantryItemRow,
-  unit: ReferenceUnit,
-  units: UnitIndex,
-): PantryItem => ({
+/**
+ * A stack as the app reads it. Its amount is the server's reading, so it shows
+ * before the device holds its unit, which is null until then.
+ */
+const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   id: row.id,
   pantryId: row.pantryId,
   itemId: row.itemId,
   name: row.itemName,
   quantity: row.quantity,
-  unit,
+  unitId: row.unit.id,
+  unit: unitOfRow(units, row.unit),
   displayUnit: heldEntry(units, row.displayUnit),
   netWeightUnit: heldEntry(units, row.netWeightUnit),
   portionUnitId: row.portionUnitId,
@@ -159,18 +150,8 @@ const toPantryItemDetail = (
   row: PantryItemRow,
   units: UnitIndex,
   categories: CategoryIndex,
-): PantryItemDetail | null => {
-  const stack = toPantryItem(row, units);
-  return stack && detailOf(row, stack, units, categories);
-};
-
-const detailOf = (
-  row: PantryItemRow,
-  stack: PantryItem,
-  units: UnitIndex,
-  categories: CategoryIndex,
 ): PantryItemDetail => ({
-  ...stack,
+  ...toPantryItem(row, units),
   acquisitionMethod: row.acquisitionMethod,
   costPerUnit: row.costPerUnit,
   totalCost: row.totalCost,
@@ -203,7 +184,7 @@ const detailOf = (
   },
 });
 
-/** A stack as its detail screen shows it, live; null until it holds all of it. */
+/** A stack as its detail screen shows it, live; null until it holds the row. */
 export function usePantryItemDetail(
   id: string | null,
 ): PantryItemDetail | null {
@@ -213,7 +194,7 @@ export function usePantryItemDetail(
   return row ? toPantryItemDetail(row, units, categories) : null;
 }
 
-/** A pantry item the device holds, live; null until it holds all of it. */
+/** A pantry item the device holds, live; null until it holds the row. */
 export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   const units = useUnitIndex();
@@ -391,7 +372,7 @@ export const readPantryItemsIn = (
     .where(eq(pantryItemRows.pantryId, pantryId))
     .all()
     .filter(heldWhole)
-    .flatMap(row => toPantryItem(row, units) ?? []);
+    .map(row => toPantryItem(row, units));
 };
 
 /** A pantry's stacks of one catalog item the device holds whole, live, oldest first. */

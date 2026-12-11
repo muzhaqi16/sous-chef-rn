@@ -32,13 +32,27 @@ export interface RowSchema {
  * removals kept against older reads, and the scopes the server last said the
  * person reaches, with when it said so for each kind.
  */
-const KERNEL_TABLES = [
-  'row_shadow',
-  'sync_cursor',
-  'row_tombstone',
-  'scope_reach',
-  'reach_read',
+interface KernelTable {
+  table: string;
+  /** The column naming what a row belongs to: a table, or a kind. */
+  of: 'table_name' | 'kind' | 'id';
+}
+
+const KERNEL_TABLES: readonly KernelTable[] = [
+  { table: 'row_shadow', of: 'table_name' },
+  { table: 'sync_cursor', of: 'kind' },
+  { table: 'row_tombstone', of: 'table_name' },
+  { table: 'scope_reach', of: 'kind' },
+  { table: 'reach_read', of: 'id' },
 ];
+
+/** What a session end keeps: the scopes of kinds no account owns, and their tables. */
+export interface KeptAcrossSessions {
+  kinds: readonly string[];
+  tables: readonly string[];
+}
+
+const NOTHING_KEPT: KeptAcrossSessions = { kinds: [], tables: [] };
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER)',
@@ -306,16 +320,24 @@ export class RowStore {
 
   /**
    * Empties `tables`, and the shadows and positions kept beside their rows, in
-   * one transaction: watchers hear of each row that went.
+   * one transaction: watchers hear of each row that went. What `keep` names
+   * stays, its positions with it.
    */
-  empty(tables: readonly string[]): void {
+  empty(tables: readonly string[], keep = NOTHING_KEPT): void {
     this.transaction(tx => {
       for (const table of tables) {
+        if (keep.tables.includes(table)) continue;
         for (const { id } of tx.read(`SELECT id FROM ${table}`)) {
           tx.remove(table, String(id));
         }
       }
-      for (const table of KERNEL_TABLES) tx.read(`DELETE FROM ${table}`);
+      for (const { table, of } of KERNEL_TABLES) {
+        const kept = of === 'table_name' ? keep.tables : keep.kinds;
+        tx.read(
+          `DELETE FROM ${table} WHERE ${of} NOT IN (SELECT value FROM json_each(?))`,
+          [JSON.stringify(kept)],
+        );
+      }
     });
   }
 

@@ -19,7 +19,7 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import { DataStateView } from '#components/organisms/DataStateView';
-import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
 import {
   amountLeftOf,
@@ -56,7 +56,7 @@ interface PantryActionModalProps {
    */
   renderForm: (
     shared: PantryActionSharedState,
-    pantryItem: PantryItem | null,
+    pantryItem: StackWithUnit | null,
   ) => React.ReactNode;
 }
 

@@ -652,6 +652,54 @@ Today from the rows it holds in ~0.5 s and asks the server nothing for it. The
 first sign-in on a fresh install stopped at the remember-me prompt, so it was
 not timed. Its pass read the same 20 REFERENCE pages.
 
+### Time to Today, after the first-screen sync (2026-12-10)
+
+The same instrument, simulator, API and account as the run above, on a Release
+build of `43be4abcc` plus the uncommitted rest of the change (groups 6–9): the
+feed starts with the session and reads four kinds at once, the reference data
+outlives a sign-out, and the server sizes the snapshot page. A sign-in "without
+reference data" follows a sign-out and a removal of the replica's file, as the
+baseline's sign-outs left it; one "with reference data" follows a plain sign-out,
+which now keeps it.
+
+| Run                              | `today_ready_ms` | Requests before ready | Feed's first request |
+| -------------------------------- | ---------------- | --------------------- | -------------------- |
+| Sign-in without reference data 1 | 833              | 25                    | +31 ms               |
+| Sign-in without reference data 2 | 721              | 25                    | +30 ms               |
+| Sign-in without reference data 3 | 719              | 25                    | +30 ms               |
+| **Median** (baseline 4,697)      | **721**          |                       |                      |
+| Sign-in with reference data 1    | 625              | 23                    | +24 ms               |
+| Sign-in with reference data 2    | 671              | 26                    | +24 ms               |
+| Sign-in with reference data 3    | 672              | 24                    | +23 ms               |
+| **Median**                       | **671**          |                       |                      |
+| Launch 1                         | 390              | 4                     | +310 ms              |
+| Launch 2                         | 490              | 4                     | +407 ms              |
+| Launch 3                         | 502              | 4                     | +422 ms              |
+| **Launch median** (baseline 513) | **490**          |                       |                      |
+
+A sign-in without reference data sends, before Today is ready: the account's
+5 snapshot pages, 4 of REFERENCE's 20, the pantry's 3, the lists' 3, the
+homes' 2, a page each of plans and templates, one `FeedScopes`, `FeedPokes`,
+and the `Login`, flags, meal times and suggestions it always sent. With
+reference data held it sends no REFERENCE request at all. A launch now also
+asks `FeedScopes` and `FeedPokes` before Today is ready, as the feed no longer
+waits 3 s; Today still draws from the rows it holds.
+
+**Start-up, against the baseline's spread.** A launch's figures are no later:
+`fully_drawn` 602–664 ms (baseline 609–680), `startup_duration` 514–581
+(526–597), content appeared 1,886–2,144 (2,141–2,249), and its meal-times and
+suggestions queries finish at +564–645 ms (+665–693). A sign-in's start-up
+queries finish later: flags +91–173 ms (+63–73), meal times +86–170 (+60–68),
+suggestions +338–571 (+180–201), and the account re-read device registration
+starts +305–1,001 (+130–151). They now share the API with the feed's first
+four kinds, which start at +23–31 ms; before, they had it alone for 3 s. Each
+that Today shows still lands before Today is ready, and the account re-read is
+not on its path. The first launch after a sign-in opened the replica in 146 ms
+(69 and 86 ms when repeated; 5–6 ms on the launches after it, and 6.5 ms in the
+baseline's). No journal was left and nothing had been written for 30 s before
+the restart; the cause is not yet found, and Today's launch time does not show
+it.
+
 ## References
 
 - [React Performance Profiling](https://react.dev/reference/react/Profiler)

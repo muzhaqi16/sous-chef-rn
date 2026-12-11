@@ -29,9 +29,13 @@ export function forgetPosition(scopeId: string): void {
   if (positions.delete(scopeId)) announce();
 }
 
-export function clearPositions(): void {
-  if (positions.size === 0) return;
-  positions.clear();
+/** Forgets every position but those of `keptKinds`. */
+export function clearPositions(keptKinds: readonly string[] = []): void {
+  const gone = [...positions].filter(
+    ([, { kind }]) => !keptKinds.includes(kind),
+  );
+  if (gone.length === 0) return;
+  for (const [scopeId] of gone) positions.delete(scopeId);
   announce();
 }
 
