@@ -14500,7 +14500,7 @@ type Query {
   syncScopes(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
-    """Page size: default 20, at most 100"""
+    """Page size: default 500, at most 500"""
     first: Int
     """
     The kinds to list. A client that sends none stays on shopping lists, whichever kinds the server adds
@@ -19317,7 +19317,9 @@ type SyncScopeSnapshot {
   """What the scope covers"""
   kind: SyncScopeKind!
   """
-  The scope's rows on this page as they stand, its own row first on the page it starts on
+  The scope's rows on this page as they stand, its own row first on the page
+  it starts on. A page holds up to first rows across its scopes, or with no
+  first what the server's weight budget allows, at most 1000.
   """
   rows: [SyncEntity!]!
   """
@@ -19366,7 +19368,9 @@ input SyncSnapshotsInput {
   """
   after: String
   """
-  Rows per page across every scope, each scope's own row counted; at most 100
+  Rows per page across every scope, each scope's own row counted; at most 100.
+  Omitted, the page fills the server's weight budget instead, each row weighing
+  what its type costs to read, up to 1000 of them.
   """
   first: Int
   """
