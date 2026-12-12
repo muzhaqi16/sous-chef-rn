@@ -1,0 +1,29 @@
+# UX-RESP-01: with the app's largest text, every main screen settles, the tab
+# bar matches its reference, every day of the week strip can be picked, and a
+# settings row still toggles. Screenshots: `large-text-NN-screen`.
+#
+# Maestro cannot set the system font size. For the worst case, also run with
+# `adb shell settings put system font_scale 2.0` and `-e OS_FONT_SCALE=200`,
+# which names its screenshots and reference (README § Layout flows).
+appId: dev.souschef.app
+name: Layout - large text
+tags:
+  - layout
+  - large-text
+env:
+  CONDITION: "${OS_FONT_SCALE ? 'large-text-os' + OS_FONT_SCALE : 'large-text'}"
+onFlowComplete:
+  - runFlow:
+      file: ../../subflows/set-appearance.yaml
+      env:
+        TEXT_SIZE: md
+---
+- launchApp:
+    stopApp: true
+- runFlow: ../../subflows/sign-in.yaml
+- runFlow:
+    file: ../../subflows/set-appearance.yaml
+    env:
+      THEME: SYSTEM
+      TEXT_SIZE: xl
+- runFlow: ../../subflows/walk-main-screens.yaml

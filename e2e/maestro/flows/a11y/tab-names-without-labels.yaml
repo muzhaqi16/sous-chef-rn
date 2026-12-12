@@ -1,0 +1,26 @@
+# UX-A11Y-03: with Navigation Labels off, each tab keeps its accessible name.
+appId: dev.souschef.app
+name: A11y - tabs keep their names with labels off
+tags:
+  - a11y
+  - regression
+onFlowComplete:
+  - runFlow:
+      file: ../../subflows/set-navigation-labels.yaml
+      env:
+        SHOWN: "true"
+---
+- launchApp:
+    stopApp: true
+- runFlow: ../../subflows/sign-in.yaml
+- runFlow:
+    file: ../../subflows/set-navigation-labels.yaml
+    env:
+      SHOWN: "false"
+# `text` matches a node's content-desc as well as its visible text.
+- assertVisible:
+    id: tab-pantry
+    text: "Pantry"
+- assertVisible:
+    id: tab-recipe
+    text: "Recipes"

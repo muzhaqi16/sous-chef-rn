@@ -1,0 +1,40 @@
+# Signs in and visits every tab and Profile, asserting each screen by testID.
+appId: dev.souschef.app
+name: Smoke - tab navigation
+tags:
+  - smoke
+  - navigation
+---
+- launchApp:
+    stopApp: true
+- runFlow: ../../subflows/sign-in.yaml
+- tapOn:
+    id: tab-today
+- assertVisible:
+    id: today-screen
+- tapOn:
+    id: tab-pantry
+- assertVisible:
+    id: pantry-screen
+- tapOn:
+    id: tab-shoppinglist
+- assertVisible:
+    id: shopping-list-screen
+- tapOn:
+    id: tab-recipe
+- assertVisible:
+    id: recipes-screen
+- tapOn:
+    id: tab-mealplan
+- assertVisible:
+    id: meal-plan-screen
+# Profile opens from Today's header and Android back returns to Today.
+- tapOn:
+    id: tab-today
+- tapOn:
+    id: tab-profile
+- assertVisible:
+    id: profile-screen
+- back
+- assertVisible:
+    id: today-screen

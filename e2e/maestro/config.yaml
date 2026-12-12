@@ -1,0 +1,4 @@
+# Maestro workspace: `maestro test e2e/maestro` runs every flow under flows/.
+# Subflows are only run through `runFlow`.
+flows:
+  - "flows/**"
