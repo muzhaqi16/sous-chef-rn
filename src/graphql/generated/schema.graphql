@@ -5,6 +5,147 @@ schema {
 }
 
 """
+Require user authentication for this field.
+
+Returns UNAUTHENTICATED error if user is not logged in.
+
+Example:
+  type Query {
+    myProfile: User @auth
+  }
+"""
+directive @auth on FIELD_DEFINITION
+
+"""
+Mark a field as supporting OPTIONAL authentication.
+
+- If the caller provides a valid JWT, the resolver sees a populated
+  context.user (just like with @auth).
+- If the caller provides NO token, the resolver runs anyway with
+  context.user undefined — the field is treated as public.
+- If the caller provides an INVALID/expired token, the auth pipeline
+  swallows the error instead of throwing UNAUTHENTICATED. The resolver
+  sees context.user undefined and serves public data.
+
+Use this on read-only queries that personalize their result for
+logged-in callers but should still be reachable anonymously, e.g.
+recipe browsing where authenticated users also see their private
+recipes.
+
+Do NOT use this on mutations — there is no public-side analogue.
+
+Example:
+  type Query {
+    recipe(id: ID!): Recipe @optionalAuth
+  }
+"""
+directive @optionalAuth on FIELD_DEFINITION
+
+"""
+Mark a Query/Mutation field as INTENTIONALLY PUBLIC — reachable without
+authentication. Use this only for the auth-bootstrap surface (login,
+register, password reset, etc.) where there is no token yet.
+
+Why this exists: schema startup performs a default-deny audit and refuses
+to boot if any root-level field is missing one of @auth, @optionalAuth,
+@requireSystemRole, or @public.
+Marking a field @public is the explicit way to say "yes, this is meant to
+be unauthenticated" — so a forgotten directive on a new mutation is a
+loud failure instead of a silent security hole.
+
+Example:
+  type Mutation {
+    login(input: LoginInput!): LoginResult! @public
+    register(input: RegisterInput!): RegisterResult! @public
+  }
+"""
+directive @public on FIELD_DEFINITION
+
+"""
+Require that a server-owned feature is ON for the caller.
+
+Checked before the resolver runs, so a refused operation writes nothing and
+queues nothing. A caller whose feature is OFF is refused with a top-level
+`FEATURE_DISABLED`; one whose feature needs a plan they do not hold, with
+`PREMIUM_REQUIRED`. Both are HTTP 403 and name the feature in `feature`.
+The state is resolved on the server for every request; a value the client
+cached does not open the gate.
+
+REPEATABLE, WITH AN INPUT CONDITION. `whenInput` names a field of the
+operation's `input` argument; that occurrence applies only when the field
+is sent and is not null. One operation can so gate each of its input
+variants on its own feature. The name is checked when the schema is built.
+
+NOT AN AUTH POSTURE. A state resolves per user, so a field carrying it MUST
+also carry `@auth` or `@requireSystemRole`. Schema build fails otherwise.
+
+Example:
+  type Mutation {
+    createRecipeCapture(input: CreateRecipeCaptureInput!): CreateRecipeCaptureResult!
+      @auth
+      @requireFeature(flag: RECIPE_CAPTURE_URL, whenInput: "url")
+      @requireFeature(flag: RECIPE_CAPTURE_PHOTO, whenInput: "photos")
+  }
+"""
+directive @requireFeature(
+  """The feature that must be ON for the caller"""
+  flag: FeatureFlagName!
+  """
+  A field of the operation's input: this occurrence applies only when it is sent and not null
+  """
+  whenInput: String
+) repeatable on FIELD_DEFINITION
+
+"""
+Require that the caller's email address is verified.
+
+Applies to the outward-facing writes — the ones that expose the caller's data
+to another party, or admit another party into the caller's scope. An
+unverified caller is refused with a top-level error carrying
+`AUTH_EMAIL_NOT_VERIFIED` (HTTP 403), which a client shows as a
+"verify your email" prompt rather than a generic permission error.
+
+NOT AN AUTH POSTURE. It restricts a caller who is already authenticated and
+says nothing about whether the field requires authentication at all, so it
+never satisfies the default-deny audit on its own — a field carrying it MUST
+also carry `@auth` or `@requireSystemRole`. Schema build fails otherwise.
+
+ARGUMENT-CONDITIONAL FORM. Several mutations here serve BOTH directions of a
+share: `shareShoppingList(input: {isPublic: false})` is how a list is
+un-published, and `updateHome(input: {allowJoinCode: false})` is how a join
+link is turned off. Gating those outright would strand an unverified account
+with a share it cannot revoke. `whenInputTrue` names a Boolean field on the
+operation's `input` argument; the gate engages ONLY when that field is
+literally true. An omitted field, an explicit false, and an explicit null all
+pass through.
+
+The named field is checked when the schema is built — it must exist on the
+input type and be a Boolean — because a typo would otherwise disable the gate
+silently while every test of the ungated direction still passed.
+
+Example (unconditional):
+  type Mutation {
+    inviteToHome(input: InviteToHomeInput!): InviteToHomeResult!
+      @auth
+      @requireVerifiedEmail
+  }
+
+Example (conditional — publishing is gated, un-publishing is not):
+  type Mutation {
+    shareShoppingList(input: ShareShoppingListInput!): ShareShoppingListResult!
+      @auth
+      @requireVerifiedEmail(whenInputTrue: "isPublic")
+  }
+"""
+directive @requireVerifiedEmail(
+  """
+  Name of a Boolean field on the operation's `input` argument. When given,
+  the gate applies only if that field is literally true.
+  """
+  whenInputTrue: String
+) on FIELD_DEFINITION
+
+"""
 An invite, by exactly one of its emailed token or its id. Either way the
 caller must be the invite's addressee with a verified email.
 """
