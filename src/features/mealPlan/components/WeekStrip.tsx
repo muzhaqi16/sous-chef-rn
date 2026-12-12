@@ -1,6 +1,9 @@
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
-import { View } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
+// RNGH's, so the strip scrolls inside the add-to-plan sheet too.
+import { ScrollView } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { isSameDay, isToday, isBefore, isAfter, startOfDay } from 'date-fns';
@@ -8,6 +11,12 @@ import { Text } from '#components/atoms/Text';
 import { formatDayOfMonth, formatWeekdayShort } from '#utils/formatters/date';
 import { toDateKey } from '#domain/dateKey';
 import { useTranslation } from '#i18n';
+import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
+import { useScrollEdgeFades } from '#hooks/ui/useScrollEdgeFades';
+import { useCenterActiveItem } from '#hooks/ui/useCenterActiveItem';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+
+const AnimatedDaysScrollView = Animated.createAnimatedComponent(ScrollView);
 
 interface WeekStripProps {
   weekDays: Date[];
@@ -35,6 +44,7 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
   maxDate,
 }) => {
   const { t } = useTranslation();
+  const textEnlarged = useTextEnlarged();
   const isDayDisabled = (day: Date) => {
     const dayStart = startOfDay(day);
     if (minDate && isBefore(dayStart, startOfDay(minDate))) return true;
@@ -42,8 +52,75 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
     return false;
   };
 
+  const renderDay = (
+    day: Date,
+    onLayout?: (event: LayoutChangeEvent) => void,
+  ) => {
+    const isSelected = isSameDay(day, selectedDate);
+    const isCurrentDay = isToday(day);
+    const dateKey = toDateKey(day);
+    const hasMeals = daysWithMeals?.has(dateKey);
+    const disabled = isDayDisabled(day);
+    const weekday = formatWeekdayShort(day);
+    const dayOfMonth = formatDayOfMonth(day);
+
+    return (
+      <AppPressable
+        key={dateKey}
+        onPress={() => onSelectDate(day)}
+        disabled={disabled}
+        // The meals dot is drawn only, so its day says it in words.
+        accessibilityLabel={
+          hasMeals
+            ? t('weekStrip.dayWithMeals', { weekday, day: dayOfMonth })
+            : undefined
+        }
+        accessibilityState={{ selected: isSelected }}
+        style={styles.daySlot}
+        testID={mealPlanTestIDs.weekStripDay(dateKey)}
+        onLayout={onLayout}
+      >
+        <View
+          style={[
+            styles.dayItem,
+            isSelected && styles.dayItemSelected,
+            disabled && styles.dayItemDisabled,
+          ]}
+        >
+          <Text
+            role="label"
+            style={[
+              styles.dayLabel,
+              isSelected && styles.dayLabelSelected,
+              isCurrentDay && !isSelected && styles.dayLabelToday,
+              disabled && styles.dayLabelDisabled,
+            ]}
+          >
+            {weekday}
+          </Text>
+          <Text
+            role="bodyStrong"
+            style={[
+              styles.dayNumber,
+              isSelected && styles.dayNumberSelected,
+              isCurrentDay && !isSelected && styles.dayNumberToday,
+              disabled && styles.dayNumberDisabled,
+            ]}
+          >
+            {dayOfMonth}
+          </Text>
+          {!!hasMeals && (
+            <View
+              style={[styles.mealDot, isSelected && styles.mealDotSelected]}
+            />
+          )}
+        </View>
+      </AppPressable>
+    );
+  };
+
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID={mealPlanTestIDs.weekStrip}>
       <IconButton
         name="chevron-back"
         size="sm"
@@ -54,55 +131,17 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
         style={styles.arrowButton}
       />
 
-      <View style={styles.daysRow}>
-        {weekDays.map(day => {
-          const isSelected = isSameDay(day, selectedDate);
-          const isCurrentDay = isToday(day);
-          const dateKey = toDateKey(day);
-          const hasMeals = daysWithMeals?.has(dateKey);
-          const disabled = isDayDisabled(day);
-
-          return (
-            <AppPressable
-              key={dateKey}
-              onPress={disabled ? undefined : () => onSelectDate(day)}
-              style={[
-                styles.dayItem,
-                isSelected && styles.dayItemSelected,
-                disabled && styles.dayItemDisabled,
-              ]}
-            >
-              <Text
-                role="label"
-                style={[
-                  styles.dayLabel,
-                  isSelected && styles.dayLabelSelected,
-                  isCurrentDay && !isSelected && styles.dayLabelToday,
-                  disabled && styles.dayLabelDisabled,
-                ]}
-              >
-                {formatWeekdayShort(day)}
-              </Text>
-              <Text
-                role="bodyStrong"
-                style={[
-                  styles.dayNumber,
-                  isSelected && styles.dayNumberSelected,
-                  isCurrentDay && !isSelected && styles.dayNumberToday,
-                  disabled && styles.dayNumberDisabled,
-                ]}
-              >
-                {formatDayOfMonth(day)}
-              </Text>
-              {!!hasMeals && (
-                <View
-                  style={[styles.mealDot, isSelected && styles.mealDotSelected]}
-                />
-              )}
-            </AppPressable>
-          );
-        })}
-      </View>
+      {textEnlarged ? (
+        <ScrollingDays
+          days={weekDays}
+          selectedKey={toDateKey(selectedDate)}
+          renderDay={renderDay}
+        />
+      ) : (
+        <View style={styles.daysRow}>
+          {weekDays.map(day => renderDay(day))}
+        </View>
+      )}
 
       <IconButton
         name="chevron-forward"
@@ -119,6 +158,47 @@ export const WeekStrip: React.FC<WeekStripProps> = ({
 
 WeekStrip.displayName = 'WeekStrip';
 
+interface ScrollingDaysProps {
+  days: Date[];
+  selectedKey: string;
+  renderDay: (
+    day: Date,
+    onLayout: (event: LayoutChangeEvent) => void,
+  ) => React.ReactNode;
+}
+
+/**
+ * Enlarged text makes seven days wider than the row: they scroll, filling the
+ * row while they fit, and the selected day is kept in view.
+ */
+const ScrollingDays: React.FC<ScrollingDaysProps> = ({
+  days,
+  selectedKey,
+  renderDay,
+}) => {
+  const { metrics, onContentSizeChange, onLayout } = useScrollEdgeFades(false);
+  const { onItemLayout, animatedRef } = useCenterActiveItem({
+    activeKey: selectedKey,
+    metrics,
+  });
+
+  return (
+    <AnimatedDaysScrollView
+      ref={animatedRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.daysRow}
+      contentContainerStyle={styles.daysScrolling}
+      onLayout={onLayout}
+      onContentSizeChange={onContentSizeChange}
+    >
+      {days.map(day =>
+        renderDay(day, event => onItemLayout(toDateKey(day), event)),
+      )}
+    </AnimatedDaysScrollView>
+  );
+};
+
 const styles = StyleSheet.create(theme => ({
   container: {
     flexDirection: 'row',
@@ -132,7 +212,17 @@ const styles = StyleSheet.create(theme => ({
   daysRow: {
     flex: 1,
     flexDirection: 'row',
-    justifyContent: 'space-around',
+  },
+  // Each day takes the touch across its share of the row, the drawn day
+  // centred in it: as wide as it draws plus an equal part of what is left,
+  // never narrower than its name.
+  daySlot: {
+    flexGrow: 1,
+    alignItems: 'center',
+  },
+  // Scrolling, the days still fill the row while they fit.
+  daysScrolling: {
+    flexGrow: 1,
   },
   dayItem: {
     alignItems: 'center',

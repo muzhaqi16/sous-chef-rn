@@ -6,12 +6,6 @@ import { SelectorContent } from '../../../../src/components/organisms/AnimatedIt
 import type { SelectorConfig } from '../../../../src/components/organisms/AnimatedItemSelector/types';
 
 jest.mock(
-  '../../../../src/components/organisms/AnimatedItemSelector/SelectorItemContainer',
-  () => ({
-    SelectorItemContainer: () => null,
-  }),
-);
-jest.mock(
   '../../../../src/components/organisms/AnimatedItemSelector/ActionButtons',
   () => ({
     ActionButtons: () => null,
@@ -47,12 +41,20 @@ describe('SelectorContent', () => {
     expect(screen.getByText('Nothing here')).toBeTruthy();
   });
 
-  it('renders items when data is provided', () => {
+  it('lists each item by its display property, the chosen one selected', () => {
     const data = [
       { id: '1', name: 'Item 1' },
       { id: '2', name: 'Item 2' },
     ];
-    render(<SelectorContent config={{ ...baseConfig, data }} />);
-    expect(screen.toJSON()).toBeTruthy();
+    render(
+      <SelectorContent config={{ ...baseConfig, data, selectedId: '2' }} />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Item 1', selected: false }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Item 2', selected: true }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('No items yet')).toBeNull();
   });
 });

@@ -39,7 +39,7 @@ describe('LandingAuthScreen', () => {
     await user.press(screen.getByText('Create account'));
     expect(useAppNavigation().toSignUp).toHaveBeenCalledTimes(1);
 
-    await user.press(screen.getByText('I have an account'));
+    await user.press(screen.getByText('Sign in'));
     expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
   });
 

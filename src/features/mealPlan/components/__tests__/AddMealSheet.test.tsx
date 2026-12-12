@@ -1,6 +1,6 @@
 'use no memo';
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
 import {
   EdgeServer,
@@ -17,6 +17,7 @@ import {
   type SearchRecipesQuery,
 } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
@@ -143,6 +144,86 @@ afterEach(() => {
 describe('AddMealSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('your saved recipes', () => {
+    it('says there are none when the device holds none', () => {
+      openSheet(undefined, undefined, []);
+
+      expect(screen.getByText(t('addMealSheet.noSavedRecipes'))).toBeTruthy();
+    });
+
+    afterEach(() => {
+      useStore.setState({ user: null, isOnline: true, apiReachable: null });
+    });
+
+    it('are unavailable offline before the device holds them, never "none"', () => {
+      useStore.setState({
+        user: {
+          id: 'user-1',
+          email: null,
+          emailVerified: true,
+          onBoarded: true,
+        },
+        isOnline: false,
+        apiReachable: null,
+      });
+      renderOnDevice(<AddMealSheet {...defaultProps} />, {
+        link: searching().link,
+      });
+
+      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+      expect(
+        screen.queryByText(t('addMealSheet.noSavedRecipes')),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('the meal it plans', () => {
+    const MEAL_TIMES = [
+      { mealType: 'BREAKFAST' as const, time: '08:00' },
+      { mealType: 'BRUNCH' as const, time: null },
+      { mealType: 'LUNCH' as const, time: '12:30' },
+      { mealType: 'SNACK' as const, time: null },
+      { mealType: 'DINNER' as const, time: '18:30' },
+      { mealType: 'DESSERT' as const, time: null },
+    ];
+
+    it.each([
+      [9, 'BREAKFAST'],
+      [14, 'LUNCH'],
+      [21, 'DINNER'],
+    ] as const)(
+      'at %i:00 is the meal of that part of the day',
+      async (hour, meal) => {
+        jest.setSystemTime(new Date(2026, 11, 1, hour));
+        const server = searching().answers(MealTimesDocument, {
+          me: { id: 'user-1', mealTimes: MEAL_TIMES },
+        });
+        openSheet(undefined, server);
+        await act(() => server.answered(MealTimesDocument));
+
+        fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+
+        expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', meal);
+      },
+    );
+
+    it('is the one asked for, whatever the hour', async () => {
+      jest.setSystemTime(new Date(2026, 11, 1, 9));
+      const server = searching().answers(MealTimesDocument, {
+        me: { id: 'user-1', mealTimes: MEAL_TIMES },
+      });
+      openSheet(
+        <AddMealSheet {...defaultProps} initialMealType="DESSERT" />,
+        server,
+      );
+      await act(() => server.answered(MealTimesDocument));
+
+      fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+
+      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', 'DESSERT');
+    });
   });
 
   it('stops the search at the longest query the API takes', () => {

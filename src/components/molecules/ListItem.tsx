@@ -16,6 +16,7 @@ import { Text } from '#components/atoms/Text';
 import { commonStyles } from '#styles/commonStyles';
 import { rowType } from '#theme/foundations/type';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
+import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 
 export interface ListItemProps {
   children?: React.ReactNode;
@@ -179,11 +180,13 @@ const ListItemTitle: React.FC<{
   children: React.ReactNode;
 }> = ({ purchased, numberOfLines, children }) => {
   const variantStyles = styles.useVariants({ purchased });
+  // Enlarged text grows the row by a line rather than cutting the title.
+  const enlarged = useTextEnlarged();
   return (
     <Text
       role={rowType.title}
       style={variantStyles.title}
-      numberOfLines={numberOfLines}
+      numberOfLines={enlarged ? numberOfLines + 1 : numberOfLines}
       ellipsizeMode="tail"
     >
       {children}
@@ -196,11 +199,12 @@ const ListItemSubtitle: React.FC<{
   children: React.ReactNode;
 }> = ({ purchased, children }) => {
   const variantStyles2 = styles.useVariants({ purchased });
+  const enlarged = useTextEnlarged();
   return (
     <Text
       role={rowType.subtitle}
       style={variantStyles2.subtitle}
-      numberOfLines={1}
+      numberOfLines={enlarged ? 2 : 1}
       ellipsizeMode="tail"
     >
       {children}

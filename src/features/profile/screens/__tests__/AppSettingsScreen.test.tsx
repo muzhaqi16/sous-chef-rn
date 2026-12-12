@@ -4,6 +4,7 @@ import {
   fireEvent,
   screen,
   userEvent,
+  within,
 } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -46,9 +47,15 @@ const saving = () => new EdgeServer().holds(UpdateUserPreferencesDocument);
 const sent = (server: EdgeServer) =>
   server.requestsFor(UpdateUserPreferencesDocument)[0]?.input;
 
+/** Presses a switch row to the value given; a press toggles it. */
 const flip = (testID: string, value: boolean) => {
-  fireEvent(screen.getByTestId(testID), 'valueChange', value);
+  const row = screen.getByTestId(testID);
+  if (row.props.accessibilityState?.checked !== value) fireEvent.press(row);
 };
+
+/** Whether a switch row reads as on. */
+const shown = (testID: string) =>
+  screen.getByTestId(testID).props.accessibilityState?.checked;
 
 /** Presses a button of the last alert raised. */
 async function answerAlert(text: string) {
@@ -90,6 +97,39 @@ describe('app settings', () => {
     });
   });
 
+  // A row that opens a choice ends in a chevron; one that acts in place, in
+  // the glyph of what it does.
+  it('shows its pressable rows as pressable', async () => {
+    await openSettings();
+    const glyphIn = (
+      row: ReturnType<typeof screen.getByTestId>,
+      name: string,
+    ) => within(row).UNSAFE_queryAllByProps({ name }).length > 0;
+
+    const unitRow = screen.getByTestId(profileTestIDs.settingsUnitSystemPicker);
+    expect(unitRow).toHaveProp('accessibilityRole', 'button');
+    expect(glyphIn(unitRow, 'chevron-forward')).toBe(true);
+
+    const replayRow = screen.getByTestId(profileTestIDs.settingsReplayTips);
+    expect(replayRow).toHaveProp('accessibilityRole', 'button');
+    expect(glyphIn(replayRow, 'refresh')).toBe(true);
+  });
+
+  // The row is the switch: a press on its title flips it, and the row reads
+  // the state the e2e flows check.
+  it('flips a switch pressed on its title', async () => {
+    await openSettings();
+    const row = screen.getByTestId(
+      profileTestIDs.settingsNavigationLabelsSwitch,
+    );
+    expect(row).toBeChecked();
+
+    fireEvent.press(screen.getByText(t('settings.navigationLabels')));
+
+    expect(useStore.getState().showNavigationLabels).toBe(false);
+    expect(row).not.toBeChecked();
+  });
+
   it.each([
     [
       profileTestIDs.settingsShowTutorialsSwitch,
@@ -110,7 +150,6 @@ describe('app settings', () => {
     useStore.setState({ hapticFeedbackEnabled: false });
     await openSettings();
 
-    const shown = (testID: string) => screen.getByTestId(testID).props.value;
     expect(shown(profileTestIDs.settingsReceiptPhotosSwitch)).toBe(true);
     expect(shown(profileTestIDs.settingsHapticFeedbackSwitch)).toBe(false);
   });
@@ -122,7 +161,7 @@ describe('app settings', () => {
     flip(profileTestIDs.settingsNavigationLabelsSwitch, false);
     flip(profileTestIDs.settingsShowShoppingListImagesSwitch, false);
     flip(profileTestIDs.settingsShareUsageDataSwitch, false);
-    flip(profileTestIDs.settingsReceiptPhotosSwitch, false);
+    flip(profileTestIDs.settingsReceiptPhotosSwitch, true);
 
     const state = useStore.getState();
     expect(state.hapticFeedbackEnabled).toBe(false);
@@ -131,20 +170,16 @@ describe('app settings', () => {
     expect(Telemetry.updateConfig).toHaveBeenLastCalledWith(
       expect.objectContaining({ enabled: false }),
     );
-    expect(useReceiptPhotoConsentStore.getState().consent).toBe('declined');
-    expect(
-      screen.getByTestId(profileTestIDs.settingsShowShoppingListImagesSwitch)
-        .props.value,
-    ).toBe(false);
+    expect(useReceiptPhotoConsentStore.getState().consent).toBe('granted');
+    expect(shown(profileTestIDs.settingsShowShoppingListImagesSwitch)).toBe(
+      false,
+    );
   });
 
   it('reads usage sharing as on before it is chosen', async () => {
     await openSettings();
 
-    expect(
-      screen.getByTestId(profileTestIDs.settingsShareUsageDataSwitch).props
-        .value,
-    ).toBe(true);
+    expect(shown(profileTestIDs.settingsShareUsageDataSwitch)).toBe(true);
   });
 
   it('replays the tips, turning them on, and says so', async () => {
@@ -176,7 +211,7 @@ describe('app settings', () => {
     // The reset is the last switch, and has no id of its own.
     const reset = screen.getAllByRole('switch').at(-1);
     if (!reset) throw new Error('no reset switch');
-    fireEvent(reset, 'valueChange', true);
+    fireEvent.press(reset);
     await answerAlert(t('settings.resetSection'));
     await server.answered(UpdateUserPreferencesDocument);
 

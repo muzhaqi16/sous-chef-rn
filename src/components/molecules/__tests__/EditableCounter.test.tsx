@@ -48,9 +48,24 @@ describe('EditableCounter', () => {
     expect(screen.getByText('Quantity')).toBeTruthy();
   });
 
-  it('has adjustable accessibility role', () => {
+  // One accessible element over the counter hides the field from VoiceOver.
+  it('leaves the field and each step reachable on their own', () => {
     render(<EditableCounter {...defaultProps} />);
-    expect(screen.getByRole('adjustable')).toBeTruthy();
+    const field = screen.getByDisplayValue('5');
+    const accessibleHosts: unknown[] = [];
+    for (let node = field.parent; node; node = node.parent) {
+      if (typeof node.type === 'string' && node.props.accessible) {
+        accessibleHosts.push(node);
+      }
+    }
+
+    expect(accessibleHosts).toEqual([]);
+    expect(
+      screen.getByRole('button', { name: 'Decrease quantity' }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Increase quantity' }),
+    ).toBeOnTheScreen();
   });
 
   it('calls onChangeText when increment is pressed', async () => {

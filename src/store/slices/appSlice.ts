@@ -17,16 +17,23 @@ export interface AppState {
   // Navigation state machine
   navigationState: NavigationState;
 
-  // Who the post-login biometric offer is for. The password is deliberately
-  // absent: enrolment authorises off the live session, so nothing downstream
-  // needs it and holding it would be the only copy in app memory.
-  postLoginCredentials: { email: string } | null;
+  // Who the post-login set-up step is for, and what it offers: biometrics, or,
+  // on a device without them, remembering the sign-in. The password is
+  // deliberately absent: enrolment authorises off the live session, so nothing
+  // downstream needs it and holding it would be the only copy in app memory.
+  postLoginCredentials: PostLoginCredentials | null;
 
   setHydrated: (flag: boolean) => void;
 
   // Navigation state actions
   setNavigationState: (state: NavigationState) => void;
-  setPostLoginCredentials: (credentials: { email: string } | null) => void;
+  setPostLoginCredentials: (credentials: PostLoginCredentials | null) => void;
+}
+
+/** What the post-login set-up step offers the account it names. */
+export interface PostLoginCredentials {
+  email: string;
+  offer: 'biometrics' | 'rememberSignIn';
 }
 
 export const initialAppState = {

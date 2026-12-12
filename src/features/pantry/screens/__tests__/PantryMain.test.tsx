@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
@@ -12,6 +12,12 @@ import {
 } from '#/test-utils/builders/pantry';
 import type { LaidOut } from '#/test-utils/builders/layout';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
+import {
+  answerReachAgain,
+  reachRead,
+  refuseReach,
+} from '#/test-utils/builders/feed';
 import { useStore } from '#store';
 import { hasTipFact } from '#store/tipAccessors';
 import { addDaysToKey } from '#domain/dateKey';
@@ -30,6 +36,7 @@ import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import { Telemetry } from '#services/telemetry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 import { PantryMain } from '../PantryMain';
 
@@ -98,15 +105,21 @@ const stepViewed = (featureId: string) =>
  */
 function renderPantryTab({
   noHome = false,
+  homesUnread = false,
   pantries = [kitchen],
   role = 'OWNER',
   layout,
+  server,
 }: {
   noHome?: boolean;
+  /** The feed has not read the homes yet: none of them is held. */
+  homesUnread?: boolean;
   pantries?: readonly PantrySeed[];
   role?: 'OWNER' | 'GUEST';
   /** Where the device lays out each view as it mounts. */
   layout?: LaidOut;
+  /** The person's change feed runs against this server. */
+  server?: EdgeServer;
 } = {}) {
   const home = aHome({
     id: 'h1',
@@ -120,12 +133,15 @@ function renderPantryTab({
       <PantryMain />
     </TabBarActionsProvider>,
     {
-      seed: [
-        anAccount(),
-        noHome ? noHomes : home,
-        ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
-      ],
+      seed: homesUnread
+        ? [anAccount()]
+        : [
+            anAccount(),
+            noHome ? noHomes : home,
+            ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
+          ],
       layout,
+      ...(server && { link: server.link, feed: true }),
     },
   );
 }
@@ -275,6 +291,55 @@ describe('the list', () => {
     expect(
       screen.queryByTestId(pantryTestIDs.emptyState),
     ).not.toBeOnTheScreen();
+  });
+
+  // A home kept on the device from an earlier session, its rows never read.
+  it('offline, with no home downloaded yet, is unavailable, not empty', () => {
+    useStore.setState({ apiReachable: false, selectedPantryId: null });
+    renderPantryTab({ homesUnread: true });
+
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+    expect(
+      screen.queryByTestId(pantryTestIDs.emptyState),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('online, with no home downloaded yet, waits rather than calling it empty', () => {
+    useStore.setState({ selectedPantryId: null });
+    renderPantryTab({ homesUnread: true });
+
+    expect(screen.getByText(t('labels.pantry'))).toBeTruthy();
+    expect(
+      screen.queryByTestId(pantryTestIDs.emptyState),
+    ).not.toBeOnTheScreen();
+    expect(screen.queryByTestId(kitTestIDs.stateError)).not.toBeOnTheScreen();
+    // Nothing is held yet, so no location has a count, not a count of 0.
+    expect(
+      within(
+        screen.getByTestId(
+          kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, 'all'),
+        ),
+      ).queryByText('0'),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('online, when the homes cannot be read, says so and reads them again on a retry', async () => {
+    const server = new EdgeServer();
+    refuseReach(server);
+    useStore.setState({ selectedPantryId: null });
+    renderPantryTab({ homesUnread: true, server });
+    await act(() => reachRead(server));
+
+    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
+    expect(
+      screen.queryByTestId(pantryTestIDs.emptyState),
+    ).not.toBeOnTheScreen();
+
+    answerReachAgain(server);
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    expect(screen.queryByTestId(kitTestIDs.stateError)).not.toBeOnTheScreen();
+    await act(() => reachRead(server, 2));
   });
 
   it('offers the swipe actions only a member who may take them', async () => {

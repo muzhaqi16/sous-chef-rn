@@ -1,6 +1,7 @@
 import type { ApolloClient } from '@apollo/client';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import {
+  ErrorDisposition,
   SyncPageStatus,
   SyncPokeKind,
   SyncScopeKind,
@@ -1471,6 +1472,61 @@ describe('what a change of reach announces', () => {
     expect(announced).toEqual([
       { gained: [{ id: LIST, kind: KIND }], dropped: [] },
     ]);
+  });
+});
+
+// What the feed cannot read is failed, not loading, until a retry.
+describe('a feed that cannot read', () => {
+  /** A query over the server's cost limit: asked again, it is refused again. */
+  const refused = () =>
+    fault('GRAPHQL_VALIDATION_FAILED', { disposition: ErrorDisposition.Fail });
+
+  it('stalls on a read refused for a reason asking again does not change', async () => {
+    mockClient = clientOver({ scopes: refused });
+
+    await run();
+
+    expect(engine.isStalled()).toBe(true);
+  });
+
+  it('waits through a transient fault, and stalls once passes keep failing', async () => {
+    mockClient = clientOver({ scopes: () => fault() });
+
+    await run();
+    expect(engine.isStalled()).toBe(false);
+
+    await run(() => engine.catchUp());
+    await run(() => engine.catchUp());
+    expect(engine.isStalled()).toBe(true);
+  });
+
+  it('loads again on a retry, and stays current once the read is answered', async () => {
+    let answers = 0;
+    mockClient = clientOver({
+      scopes: () => {
+        answers += 1;
+        return answers === 1 ? refused() : listed([]);
+      },
+    });
+    await run();
+    const watcher = jest.fn();
+    engine.watchStalled(watcher);
+
+    engine.retry();
+    expect(engine.isStalled()).toBe(false);
+    await engine.whenSettled();
+
+    expect(engine.isStalled()).toBe(false);
+    expect(watcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('is current again at a session end', async () => {
+    mockClient = clientOver({ scopes: refused });
+    await run();
+
+    engine.stop();
+
+    expect(engine.isStalled()).toBe(false);
   });
 });
 

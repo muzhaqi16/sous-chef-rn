@@ -133,7 +133,14 @@ export const TodayMain: React.FC = () => {
     {
       icon: 'notifications-outline',
       onPress: toNotifications,
-      accessibilityLabel: t('labels.notifications'),
+      // The badge is drawn only, so the label carries its count.
+      accessibilityLabel:
+        overview.unreadCount > 0
+          ? t('a11y.counterValue', {
+              label: t('labels.notifications'),
+              value: t('today.unreadCount', { count: overview.unreadCount }),
+            })
+          : t('labels.notifications'),
       badge: overview.unreadCount,
       testID: todayTestIDs.notificationsButton,
     },

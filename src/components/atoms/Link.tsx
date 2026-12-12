@@ -7,6 +7,7 @@ import type {
 import { StyleSheet } from 'react-native-unistyles';
 import { openWebUrl } from '#native/externalUrl';
 import { hitSlop } from '#theme/foundations/sizes';
+import { AppPressable } from './AppPressable';
 import { Text, type TextRole, type TextTone } from './Text';
 
 /** `caption` is a small underlined credit, such as a data source's notice. */
@@ -28,6 +29,12 @@ interface LinkProps
   testID?: string;
   variant?: LinkVariant;
   style?: StyleProp<TextStyle>;
+  /**
+   * Set for a link inside a sentence (nested in `Text`): it stays pressable
+   * text on the line. On its own line a link is a pressable, which Android
+   * exposes as a focusable, clickable node.
+   */
+  inline?: boolean;
 }
 
 export const Link: React.FC<LinkProps> = ({
@@ -38,6 +45,7 @@ export const Link: React.FC<LinkProps> = ({
   testID,
   variant = 'primary',
   style,
+  inline = false,
   ...rest
 }) => {
   const [pressed, setPressed] = useState(false);
@@ -48,10 +56,35 @@ export const Link: React.FC<LinkProps> = ({
           void openWebUrl(href);
         };
   const pressable = !disabled && !!handlePress;
+  const look = LOOK[variant];
+
+  if (!inline) {
+    return (
+      <AppPressable
+        onPress={handlePress}
+        disabled={disabled}
+        accessibilityRole="link"
+        testID={testID}
+        style={[
+          variant === 'caption' ? styles.caption : styles.target,
+          disabled && styles.disabled,
+        ]}
+      >
+        <Text
+          role={look.role}
+          tone={look.tone}
+          {...rest}
+          style={[variant === 'caption' && styles.underline, style]}
+        >
+          {children}
+        </Text>
+      </AppPressable>
+    );
+  }
 
   return (
     <Text
-      role={LOOK[variant].role}
+      role={look.role}
       {...rest}
       testID={testID}
       onPress={pressable ? handlePress : undefined}
@@ -61,9 +94,9 @@ export const Link: React.FC<LinkProps> = ({
       onPressOut={pressable ? () => setPressed(false) : undefined}
       accessibilityRole="link"
       accessibilityState={{ disabled }}
-      tone={LOOK[variant].tone}
+      tone={look.tone}
       style={[
-        variant === 'caption' ? styles.caption : styles.target,
+        variant === 'caption' && styles.underline,
         disabled && styles.disabled,
         pressable && pressed && styles.pressed,
         style,
@@ -75,10 +108,9 @@ export const Link: React.FC<LinkProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Text takes no `hitSlop`: the padding widens the touch area, and the
-  // matching negative margin gives the layout back.
-  // A link on its own line is a whole target at the platform floor; inside a
-  // sentence it is nested text, whose padding React Native ignores.
+  // A link on its own line is a whole target at the platform floor: the
+  // padding widens the touch area, and the caption's matching negative margin
+  // gives the layout back.
   target: {
     paddingVertical: Math.max(
       0,
@@ -86,9 +118,11 @@ const styles = StyleSheet.create(theme => ({
     ),
   },
   caption: {
-    textDecorationLine: 'underline',
     padding: hitSlop.sm,
     margin: -hitSlop.sm,
+  },
+  underline: {
+    textDecorationLine: 'underline',
   },
   disabled: {
     opacity: theme.opacity.disabled,

@@ -24,26 +24,44 @@ const minutesOf = (time: string | null) => {
   return Number(hours) * 60 + Number(minutes);
 };
 
+/** The meals with a time, and those whose time has come on the phone's clock. */
+function useMealClock() {
+  const minute = useSyncExternalStore(subscribe, minuteOfDay);
+  const { data, error } = useQuery(MealTimesDocument);
+  useApolloErrorLogger(MealTimesDocument, error);
+
+  const timed = (data?.me?.mealTimes ?? []).flatMap(({ mealType, time }) => {
+    const at = minutesOf(time);
+    return at === null ? [] : [{ mealType, at }];
+  });
+  const due = new Set(
+    timed.filter(({ at }) => minute >= at).map(({ mealType }) => mealType),
+  );
+  const isOver = (mealType: MealType) =>
+    MEAL_TYPE_ORDER.slice(MEAL_TYPE_ORDER.indexOf(mealType) + 1).some(later =>
+      due.has(later),
+    );
+  return { timed: new Set(timed.map(({ mealType }) => mealType)), isOver };
+}
+
 /**
  * Whether a meal's part of the day has passed: a meal later in the day is due
  * on the phone's clock. Until the times are read, none has. The clock is read
  * on each render and on return to the app, never on a timer.
  */
 export function useMealIsOver() {
-  const minute = useSyncExternalStore(subscribe, minuteOfDay);
-  const { data, error } = useQuery(MealTimesDocument);
-  useApolloErrorLogger(MealTimesDocument, error);
+  return useMealClock().isOver;
+}
 
-  const due = new Set(
-    (data?.me?.mealTimes ?? [])
-      .filter(({ time }) => {
-        const at = minutesOf(time);
-        return at !== null && minute >= at;
-      })
-      .map(({ mealType }) => mealType),
+/**
+ * The meal whose part of the day it is: the first with a time that no later
+ * meal has ended. Null until the times are read.
+ */
+export function useMealTypeNow(): MealType | null {
+  const { timed, isOver } = useMealClock();
+  return (
+    MEAL_TYPE_ORDER.find(
+      mealType => timed.has(mealType) && !isOver(mealType),
+    ) ?? null
   );
-  return (mealType: MealType) =>
-    MEAL_TYPE_ORDER.slice(MEAL_TYPE_ORDER.indexOf(mealType) + 1).some(later =>
-      due.has(later),
-    );
 }

@@ -12,14 +12,4 @@ describe('Title', () => {
     render(<Title>Settings</Title>);
     expect(screen.getByText('Settings')).toBeTruthy();
   });
-
-  it('renders without crashing', () => {
-    const { toJSON } = render(<Title>Test</Title>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom style', () => {
-    const { toJSON } = render(<Title style={{ color: 'red' }}>Styled</Title>);
-    expect(toJSON()).toBeTruthy();
-  });
 });

@@ -17,11 +17,6 @@ jest.mock('../../../src/services/haptic/HapticService', () => ({
 }));
 
 describe('AnimatedCheckbox', () => {
-  it('renders without crashing', () => {
-    render(<AnimatedCheckbox checked={false} testID="checkbox" />);
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
   it('calls onPress when pressed', async () => {
     const user = userEvent.setup();
     const onPress = jest.fn();
@@ -47,8 +42,13 @@ describe('AnimatedCheckbox', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('renders checked state', () => {
-    render(<AnimatedCheckbox checked={true} testID="checkbox" />);
-    expect(screen.toJSON()).toBeTruthy();
+  it('tells a screen reader whether it is ticked', () => {
+    const { rerender } = render(
+      <AnimatedCheckbox checked={true} accessibilityLabel="Milk" />,
+    );
+    expect(screen.getByRole('checkbox', { name: 'Milk' })).toBeChecked();
+
+    rerender(<AnimatedCheckbox checked={false} accessibilityLabel="Milk" />);
+    expect(screen.getByRole('checkbox', { name: 'Milk' })).not.toBeChecked();
   });
 });

@@ -8,6 +8,7 @@ import {
 import { useDataState } from '#hooks/app/useDataState';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /**
  * A home's detail from its rows, the join code and invites read online.
@@ -17,6 +18,7 @@ import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
 export function useHomeDetailRead(homeId: string) {
   const viewerId = useUserId() ?? null;
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const held = useHeldHome(homeId);
   const members = useMembersOf(homeId);
   const notFound = useHomeGone(homeId);
@@ -35,7 +37,7 @@ export function useHomeDetailRead(homeId: string) {
       }
     : null;
   const homeState = useDataState({
-    loading: !held && !notFound && !offline,
+    loading: !held && !notFound && !offline && !stalled,
     hasResult: !!held || notFound,
     isEmpty: !held,
   });
@@ -44,7 +46,7 @@ export function useHomeDetailRead(homeId: string) {
     homeState,
     inviteSurfaceHeld: surface !== null,
     refetch: async () => {
-      feedEngine.catchUp();
+      feedEngine.retry();
     },
   };
 }

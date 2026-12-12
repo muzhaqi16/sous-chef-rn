@@ -175,6 +175,7 @@ export function applyAppearanceToRuntime(prefs: AppearanceSettings): void {
           // as a hint rather than entered text.
           inputPlaceholder: '#4D4D4D',
           border: '#666666',
+          controlBorder: '#666666',
           borderLight: '#999999',
           // A divider is a border by another name; without this it stays at the
           // default contrast while every other edge lifts.
@@ -186,8 +187,9 @@ export function applyAppearanceToRuntime(prefs: AppearanceSettings): void {
           textPrimary: '#FFFFFF',
           textSecondary: '#E0E0E0',
           textTertiary: '#CCCCCC',
-          inputPlaceholder: '#B3B3B3',
+          inputPlaceholder: '#C0C0C0',
           border: '#999999',
+          controlBorder: '#999999',
           borderLight: '#666666',
           divider: '#666666',
         };

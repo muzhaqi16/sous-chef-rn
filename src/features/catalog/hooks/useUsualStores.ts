@@ -14,6 +14,7 @@ import {
   useStoreOwner,
 } from '#entities/store/storeData';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /** A usual store as a row shows it. */
 export interface UsualStoreRow extends StoreOption {
@@ -50,6 +51,7 @@ export function useUsualStores(
   { skip = false }: { skip?: boolean } = {},
 ) {
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const owner = useStoreOwner(homeId);
   const held = useHeldUsualStores(skip ? null : owner);
   const listed = useListedStoreIds(owner);
@@ -65,10 +67,10 @@ export function useUsualStores(
           .sort(byUse)
       : null,
     /** The owner's scope is not held yet, and the server can be asked. */
-    loading: !skip && !!owner && held === null && !offline,
+    loading: !skip && !!owner && held === null && !offline && !stalled,
     /** Settles once the feed has read what changed. */
     refetch: (): Promise<void> => {
-      feedEngine.catchUp();
+      feedEngine.retry();
       return feedEngine.whenSettled();
     },
   };

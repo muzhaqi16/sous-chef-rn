@@ -9,6 +9,9 @@ export const mealPlanTestIDs = {
   addMealSearchInput: 'add-meal-search-input',
   recipePreviewAddButton: 'recipe-preview-add-button',
   itemCompleteToggle: (itemId: string) => `meal-plan-item-complete-${itemId}`,
+  /** The week strip, and one of its days by its `YYYY-MM-DD` key. */
+  weekStrip: 'week-strip',
+  weekStripDay: (dateKey: string) => `week-strip-day-${dateKey}`,
 
   createScreen: 'create-meal-plan-screen',
   createNameInput: 'meal-plan-name-input',

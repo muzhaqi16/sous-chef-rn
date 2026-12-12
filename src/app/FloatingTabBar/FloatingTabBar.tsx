@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -11,6 +11,7 @@ import Animated, {
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import {
+  useTabBarHeight,
   useTabBarState,
   useTabBarSetters,
 } from '#context/TabBarActionsContext';
@@ -23,11 +24,7 @@ import type { FloatingTabBarProps } from './types';
 import { AddButton } from './AddButton';
 import { AddMenu } from './AddMenu';
 import { TabItem } from './TabItem';
-import {
-  useShowNavigationLabels,
-  useThemePreferences,
-} from '#store/useAppStore';
-import { FONT_SCALE_META } from '#theme/foundations/appearanceConfig';
+import { useShowNavigationLabels } from '#store/useAppStore';
 import { HapticService } from '#services/haptic/HapticService';
 import { SHEET, TAB_BAR } from '#constants/animations';
 import { GlassSurface, supportsGlass } from '#components/atoms/GlassSurface';
@@ -49,19 +46,19 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 }) => {
   const { showAddButton, addButtonConfig, addMenu, isAddMenuOpen } =
     useTabBarState();
-  const {
-    width: windowWidth,
-    height: windowHeight,
-    fontScale,
-  } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isNarrow = windowWidth < NARROW_WIDTH;
-  // A label can outgrow its tab on a narrow screen or with text enlarged by the
-  // OS or the app's own font size.
-  const { fontScalePreference } = useThemePreferences();
-  const fitLabels =
-    isNarrow ||
-    fontScale > 1 ||
-    FONT_SCALE_META[fontScalePreference].multiplier > 1;
+  // Every label is drawn at one size: the largest at which each fits its tab.
+  const [labelMeasures, setLabelMeasures] = useState<
+    readonly (LabelMeasure | undefined)[]
+  >([]);
+  const measureLabel = (index: number, measure: LabelMeasure) => {
+    setLabelMeasures(previous => {
+      const next = [...previous];
+      next[index] = { ...previous[index], ...measure };
+      return next;
+    });
+  };
   // Landscape keeps the chrome to one row: a capped, centred bar with the `+`
   // beside it, inside the side insets a cutout or rounded corner takes.
   const isLandscape = windowWidth > windowHeight;
@@ -69,8 +66,14 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
   // True for every backdrop claim, sheets and selectors alike, from the global
   // backdrop's slot count — broader than the selector-only `isOverlayOpen`.
   const overlayPresent = useOverlayBackdropPresence();
-  const { setActiveTab, setAddButtonRect, setAddMenuOpen, scrollTabBarHidden } =
-    useTabBarSetters();
+  const {
+    setActiveTab,
+    setAddButtonRect,
+    setAddMenuOpen,
+    setTabBarHeight,
+    scrollTabBarHidden,
+  } = useTabBarSetters();
+  const tabBarHeight = useTabBarHeight();
 
   const { ref: addButtonRef, measure: measureAddButton } = useMeasuredRect(
     setAddButtonRect,
@@ -200,8 +203,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 
   const floatingButtonStyle = {
     bottom: isLandscape
-      ? barBottom + (TAB_BAR_HEIGHT - sizes.fab.md) / 2
-      : barBottom + TAB_BAR_HEIGHT + FLOATING_BUTTON_GAP,
+      ? barBottom + (tabBarHeight - sizes.fab.md) / 2
+      : barBottom + tabBarHeight + FLOATING_BUTTON_GAP,
   };
 
   const handleTabPress = (
@@ -251,6 +254,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         animatedStyle,
       ]}
       testID={kitTestIDs.tabBar}
+      onLayout={event => {
+        setTabBarHeight(Math.round(event.nativeEvent.layout.height));
+      }}
     >
       <GlassSurface style={styles.glassFill} />
       <View style={styles.edge} />
@@ -268,7 +274,9 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               icon={tabs[route.name]?.icon}
               titleKey={tabs[route.name]?.titleKey}
               showLabel={showNavigationLabels}
-              fitLabel={fitLabels}
+              labelScale={sharedLabelScale(labelMeasures, state.routes.length)}
+              onLabelRoom={room => measureLabel(index, { room })}
+              onLabelWidth={width => measureLabel(index, { width })}
               activeTabIndex={activeTabIndex}
               tabIndex={index}
             />
@@ -324,6 +332,28 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
 
 /** Below this width (dp) the bar trims its side padding. */
 const NARROW_WIDTH = 400;
+
+interface LabelMeasure {
+  /** The width its tab gives the label. */
+  room?: number;
+  /** The label's width at its full size. */
+  width?: number;
+}
+
+/** The share of its size every label is drawn at: what the label that fits
+ *  least allows, never more than full size. `null` until all are measured. */
+function sharedLabelScale(
+  measures: readonly (LabelMeasure | undefined)[],
+  tabCount: number,
+): number | null {
+  let scale = 1;
+  for (let index = 0; index < tabCount; index++) {
+    const { room, width } = measures[index] ?? {};
+    if (!room || !width) return null;
+    scale = Math.min(scale, room / width);
+  }
+  return scale;
+}
 /** The widest the bar grows in landscape (dp): five tabs need no more. */
 const LANDSCAPE_BAR_MAX_WIDTH = 520;
 
@@ -356,12 +386,13 @@ function landscapeRow(
 const styles = StyleSheet.create(theme => ({
   // Themed values are in `barSurfaceStyle` and `overlayLayerStyle`.
   container: {
-    height: TAB_BAR_HEIGHT,
+    // Grows past this with enlarged text.
+    minHeight: TAB_BAR_HEIGHT,
     borderCurve: 'continuous',
     position: 'absolute',
     paddingHorizontal: '5%',
   },
-  // A 360 dp phone gives each tab too little for "Meal Plan" at 5%.
+  // A 360 dp phone gives each tab too little for a long label at 5%.
   containerNarrow: {
     paddingHorizontal: '2%',
   },
@@ -390,8 +421,8 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.primary,
     pointerEvents: 'none',
   },
+  // Every tab as tall as the tallest, so a wrapped label grows the bar.
   tabsRow: {
-    flex: 1,
     flexDirection: 'row',
   },
   floatingAddButton: {

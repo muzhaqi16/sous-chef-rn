@@ -48,6 +48,9 @@
     "collapseToWeek": "Collapse to week view",
     "expandToMonth": "Expand to month view"
   },
+  "weekStrip": {
+    "dayWithMeals": "{{weekday}} {{day}}, meals planned"
+  },
   "mealPlanItem": {
     "recipeUnavailable": "Recipe unavailable",
     "recipeNotHeld": "Recipe shows once online",

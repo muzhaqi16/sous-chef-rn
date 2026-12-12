@@ -261,6 +261,29 @@ describe('expiry alerts', () => {
     ).toBe(false);
   });
 
+  // Each opens a choice: a button naming its value, ending in a chevron.
+  it('show their pickers as buttons that open a choice', async () => {
+    await openSettings();
+
+    const rows: [label: string, value: string][] = [
+      [
+        t('notifications.notificationFrequency'),
+        t('notifications.frequencyDailyMorning'),
+      ],
+      [
+        t('notifications.alertThreshold'),
+        t('notifications.thresholdNDaysBeforePlural', { n: 3 }),
+      ],
+    ];
+    for (const [label, value] of rows) {
+      const row = screen.getByRole('button', { name: label });
+      expect(row).toHaveAccessibilityValue({ text: value });
+      expect(
+        within(row).UNSAFE_queryAllByProps({ name: 'chevron-forward' }),
+      ).not.toHaveLength(0);
+    }
+  });
+
   it('offer no threshold for a weekly digest', async () => {
     await openSettings({
       preferences: {

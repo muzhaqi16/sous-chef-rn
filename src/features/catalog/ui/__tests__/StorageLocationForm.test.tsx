@@ -9,6 +9,7 @@ import { t } from '#i18n';
 import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationInitialData } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import { StorageType } from '#graphql/generated/schemaTypes';
+import { lightTheme } from '#theme/themes';
 
 const onSubmit = jest.fn(() => Promise.resolve(true));
 const onClose = jest.fn();
@@ -65,6 +66,35 @@ describe('StorageLocationForm', () => {
     expect(screen.getByText(t('storageLocationSheet.editTitle'))).toBeTruthy();
     expect(screen.getByDisplayValue('Kitchen Fridge')).toBeTruthy();
     expect(screen.getByLabelText(t('labels.update'))).toBeTruthy();
+  });
+
+  it('tells a screen reader which type and colour are picked', () => {
+    renderSheet();
+    const type = (name: string) => screen.getByRole('button', { name });
+    const blue = () =>
+      screen.getByRole('button', { name: t('storageLocationForm.colorBlue') });
+    expect(type('Pantry Shelf')).toBeSelected();
+    expect(type('Refrigerator')).not.toBeSelected();
+    expect(blue()).not.toBeSelected();
+
+    fireEvent.press(type('Refrigerator'));
+    fireEvent.press(blue());
+
+    expect(type('Refrigerator')).toBeSelected();
+    expect(type('Pantry Shelf')).not.toBeSelected();
+    expect(blue()).toBeSelected();
+  });
+
+  // A swatch is drawn smaller than the floor; what takes the touch is not.
+  it('takes a colour pick at the platform floor', () => {
+    renderSheet();
+
+    expect(
+      screen.getByRole('button', { name: t('storageLocationForm.colorBlue') }),
+    ).toHaveStyle({
+      width: lightTheme.sizes.touchTarget.min,
+      height: lightTheme.sizes.touchTarget.min,
+    });
   });
 
   it('offers a parent only when there are other locations', () => {

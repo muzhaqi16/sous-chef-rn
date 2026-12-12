@@ -120,11 +120,15 @@ interface Pair {
   bg: string;
 }
 
-/** The input paints its own ground; a borderless field reads on `surface`. */
-const PLACEHOLDER_GROUNDS: ('inputBackground' | 'surface')[] = [
-  'inputBackground',
-  'surface',
-];
+/**
+ * The input paints its own ground; a borderless field reads on `surface`, and
+ * a filled one (a fraction, a sheet's text edit) on `surfaceVariant`.
+ */
+const PLACEHOLDER_GROUNDS: (
+  | 'inputBackground'
+  | 'surface'
+  | 'surfaceVariant'
+)[] = ['inputBackground', 'surface', 'surfaceVariant'];
 
 describe('copy outside the text tones', () => {
   it('sets the placeholder and every alert banner at AA body contrast', () => {
@@ -142,6 +146,32 @@ describe('copy outside the text tones', () => {
     ]);
     const failing = pairs
       .filter(p => chroma.contrast(p.fg, p.bg) < AA_BODY)
+      .map(p => `${p.what}: ${chroma.contrast(p.fg, p.bg).toFixed(2)}`);
+
+    expect(failing).toEqual([]);
+  });
+});
+
+const NON_TEXT = 3;
+
+describe('the edges that show a control is there', () => {
+  it('sets a control edge and the switch thumb at 3:1 (WCAG 1.4.11)', () => {
+    const pairs = THEMES.flatMap(({ themeName, colors }): Pair[] => [
+      ...(['inputBackground', 'surface', 'background'] as const).map(
+        ground => ({
+          what: `${themeName} controlBorder on ${ground}`,
+          fg: colors.controlBorder,
+          bg: colors[ground],
+        }),
+      ),
+      {
+        what: `${themeName} switchThumb on the off track`,
+        fg: colors.switchThumb,
+        bg: colors.controlBorder,
+      },
+    ]);
+    const failing = pairs
+      .filter(p => chroma.contrast(p.fg, p.bg) < NON_TEXT)
       .map(p => `${p.what}: ${chroma.contrast(p.fg, p.bg).toFixed(2)}`);
 
     expect(failing).toEqual([]);

@@ -4,83 +4,87 @@ import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { Icon } from '#components/atoms/Icon';
 
 /** Mirrors MealPlanMain's fixed calendar and scrolling meal sections. */
-export const MealPlanSkeleton: React.FC = () => (
-  <View style={styles.container}>
-    <View style={styles.weekStrip}>
-      <View style={styles.arrowButton}>
-        <Icon name="chevron-back" size="sm" tone="border" />
+export const MealPlanSkeleton: React.FC = () => {
+  const tabBarHeight = useTabBarHeight();
+  return (
+    <View style={styles.container}>
+      <View style={styles.weekStrip}>
+        <View style={styles.arrowButton}>
+          <Icon name="chevron-back" size="sm" tone="border" />
+        </View>
+
+        <View style={styles.daysRow}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <View
+              key={index}
+              style={[styles.dayItem, index === 2 && styles.dayItemSelected]}
+            >
+              <View style={styles.dayLabelLine}>
+                <SkeletonBase
+                  width={20}
+                  height={12}
+                  borderRadius={3}
+                  style={index === 2 ? styles.selectedBone : undefined}
+                />
+              </View>
+              <View style={styles.dayNumberLine}>
+                <SkeletonBase
+                  width={16}
+                  height={16}
+                  borderRadius={3}
+                  style={index === 2 ? styles.selectedBone : undefined}
+                />
+              </View>
+              {index === 2 && <View style={styles.mealDot} />}
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.arrowButton}>
+          <Icon name="chevron-forward" size="sm" tone="border" />
+        </View>
       </View>
 
-      <View style={styles.daysRow}>
-        {Array.from({ length: 7 }, (_, index) => (
-          <View
-            key={index}
-            style={[styles.dayItem, index === 2 && styles.dayItemSelected]}
-          >
-            <View style={styles.dayLabelLine}>
-              <SkeletonBase
-                width={20}
-                height={12}
-                borderRadius={3}
-                style={index === 2 ? styles.selectedBone : undefined}
-              />
+      <View style={styles.toggleBar}>
+        <View style={styles.toggleLine} />
+        <Icon name="chevron-down" size="xs" tone="border" />
+        <View style={styles.toggleLine} />
+      </View>
+
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listContent(tabBarHeight)}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.nutritionHeader}>
+          <View style={styles.headingLine}>
+            <SkeletonBase width={140} height={16} borderRadius={4} />
+          </View>
+          <View style={styles.nutritionHeaderRight}>
+            <SkeletonBase width={80} height={14} borderRadius={4} />
+            <Icon name="chevron-down" size="sm" tone="border" />
+          </View>
+        </View>
+
+        {Array.from({ length: 4 }, (_, sectionIndex) => (
+          <View key={sectionIndex}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.headingLine}>
+                <SkeletonBase width={60} height={16} borderRadius={4} />
+              </View>
+              <SkeletonBase width={20} height={20} borderRadius={10} />
             </View>
-            <View style={styles.dayNumberLine}>
-              <SkeletonBase
-                width={16}
-                height={16}
-                borderRadius={3}
-                style={index === 2 ? styles.selectedBone : undefined}
-              />
-            </View>
-            {index === 2 && <View style={styles.mealDot} />}
+            <MealPlanItemCardSkeleton />
           </View>
         ))}
-      </View>
-
-      <View style={styles.arrowButton}>
-        <Icon name="chevron-forward" size="sm" tone="border" />
-      </View>
+      </ScrollView>
     </View>
-
-    <View style={styles.toggleBar}>
-      <View style={styles.toggleLine} />
-      <Icon name="chevron-down" size="xs" tone="border" />
-      <View style={styles.toggleLine} />
-    </View>
-
-    <ScrollView
-      style={styles.list}
-      contentContainerStyle={styles.listContent}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.nutritionHeader}>
-        <View style={styles.headingLine}>
-          <SkeletonBase width={140} height={16} borderRadius={4} />
-        </View>
-        <View style={styles.nutritionHeaderRight}>
-          <SkeletonBase width={80} height={14} borderRadius={4} />
-          <Icon name="chevron-down" size="sm" tone="border" />
-        </View>
-      </View>
-
-      {Array.from({ length: 4 }, (_, sectionIndex) => (
-        <View key={sectionIndex}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.headingLine}>
-              <SkeletonBase width={60} height={16} borderRadius={4} />
-            </View>
-            <SkeletonBase width={20} height={20} borderRadius={10} />
-          </View>
-          <MealPlanItemCardSkeleton />
-        </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create((theme, rt) => ({
   container: {
@@ -89,13 +93,13 @@ const styles = StyleSheet.create((theme, rt) => ({
   list: {
     flex: 1,
   },
-  listContent: {
+  listContent: (tabBarHeight: number) => ({
     // Match DayMealList's gutter and stack; the fixed calendar above spans
     // the screen.
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
     gap: theme.layout.stackGap,
-  },
+  }),
   weekStrip: {
     flexDirection: 'row',
     alignItems: 'center',

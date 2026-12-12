@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import type { LocationFilter } from '#features/pantry/utils/pantryFilters';
 import { PREFERENCE_DEFAULTS } from '#store/slices/preferenceTypes';
 import { SearchBar } from '#components/molecules/SearchBar';
@@ -92,6 +93,7 @@ export const PantryContent = React.forwardRef<
     useCommitTracking('PantryContent');
     const { t } = useTranslation();
     const { bottom: safeBottom } = useSafeAreaInsets();
+    const tabBarHeight = useTabBarHeight();
     const flashListRef = useRef<FlashListRef<PantryListNode>>(null);
     const reflow = useRowReflow(flashListRef, onScrollBeginDrag);
 
@@ -214,10 +216,12 @@ export const PantryContent = React.forwardRef<
     usePantryImagePreload(sortedItems);
 
     const resolvedTabs = tabs ?? getDefaultPantryTabs(t);
-    // A failed read holds no items: its zeros are unknown, not counts.
+    // A read still pending or failed holds no items: its zeros are unknown,
+    // not counts.
+    const countsKnown = !itemsFailure && !loading;
     const locationOptions = resolvedTabs.map(option => ({
       ...option,
-      ...(itemsFailure ? undefined : { count: locationCounts[option.key] }),
+      ...(countsKnown ? { count: locationCounts[option.key] } : undefined),
       testID: kitTestIDs.filterTab(pantryTestIDs.locationTabPrefix, option.key),
     }));
 
@@ -230,7 +234,9 @@ export const PantryContent = React.forwardRef<
       ? styles.listContentEmpty
       : [
           styles.listContent,
-          { paddingBottom: getScrollClearancePadding(safeBottom) },
+          {
+            paddingBottom: getScrollClearancePadding(safeBottom, tabBarHeight),
+          },
         ];
 
     return (

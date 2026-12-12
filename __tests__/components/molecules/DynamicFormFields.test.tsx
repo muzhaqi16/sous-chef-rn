@@ -28,17 +28,19 @@ function Wrapper({ fields }: { fields: FieldDef<TestForm>[] }) {
 }
 
 describe('DynamicFormFields', () => {
-  it('renders without crashing with empty fields', () => {
-    render(<Wrapper fields={[]} />);
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
-  it('renders a field with no component (empty fragment)', () => {
+  it('draws nothing for a field that names no component', () => {
+    const CustomInput = (props: { label: string }) => {
+      const { Text } = require('react-native');
+      return <Text>{props.label}</Text>;
+    };
     const fields: FieldDef<TestForm>[] = [
       { name: 'name', label: 'Name', placeholder: 'Enter name' },
+      { name: 'name', label: 'Custom Field', component: CustomInput },
     ];
     render(<Wrapper fields={fields} />);
-    expect(screen.toJSON()).toBeTruthy();
+    expect(screen.queryByText('Name')).toBeNull();
+    expect(screen.queryByPlaceholderText('Enter name')).toBeNull();
+    expect(screen.getByText('Custom Field')).toBeOnTheScreen();
   });
 
   it('renders field with custom component', () => {

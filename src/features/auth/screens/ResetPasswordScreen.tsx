@@ -266,7 +266,7 @@ export const ResetPasswordScreen: React.FC = () => {
             onPress={isLoggedOut ? replaceWithLogin : goBack}
             style={styles.buttonSpacing}
           >
-            {isLoggedOut ? t('auth.returnToLogin') : t('labels.goBack')}
+            {isLoggedOut ? t('auth.backToSignIn') : t('labels.goBack')}
           </Button>
         </View>
       </Screen>

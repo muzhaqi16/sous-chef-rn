@@ -20,6 +20,7 @@ import {
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useOpening } from '#hooks/ui/useOpening';
+import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
 
 interface AddToMealPlanSheetProps {
   visible: boolean;
@@ -38,9 +39,13 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
 }) => {
   const { t } = useTranslation();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedMealType, setSelectedMealType] = useState<MealType>(
-    initialMealType ?? 'DINNER',
+  // The meal asked for, else the one whose part of the day it is, until one
+  // is picked.
+  const mealTypeNow = useMealTypeNow();
+  const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
+    initialMealType ?? null,
   );
+  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
 
   const {
     addRecipeToMealPlan,

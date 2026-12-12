@@ -63,7 +63,7 @@ export function pantryItemHeaderActions({
             onPress: () => {
               void actions.handleAddToShoppingList();
             },
-            variant: added ? 'success' : 'primary',
+            variant: added ? 'success' : undefined,
             loading: actions.addToListStatus === 'loading',
             testID: pantryTestIDs.itemAddToListButton,
           } satisfies HeaderAction,

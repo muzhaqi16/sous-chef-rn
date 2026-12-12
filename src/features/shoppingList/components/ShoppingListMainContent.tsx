@@ -277,7 +277,6 @@ export const ShoppingListMainContent: React.FC<
     storeModeEnabled && currentListId
       ? {
           icon: 'storefront-outline',
-          tone: 'textSecondary',
           onPress: () => toStoreMode({ listId: currentListId }),
           testID: shoppingListTestIDs.storeModeButton,
           accessibilityLabel: t('shoppingListScreens.storeMode.open'),
@@ -306,7 +305,6 @@ export const ShoppingListMainContent: React.FC<
     budgetAndPricesEnabled && currentListId
       ? {
           icon: 'wallet-outline',
-          tone: 'textSecondary',
           onPress: () => toListBudget({ listId: currentListId }),
           testID: shoppingListTestIDs.budgetAndPricesButton,
           accessibilityLabel: t('labels.budgetAndPrices'),

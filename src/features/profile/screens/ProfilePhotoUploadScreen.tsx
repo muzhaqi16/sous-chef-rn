@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import { View, Dimensions } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { alertService } from '#services/alertService';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -12,6 +11,7 @@ import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import type { ImageFile } from '#types/media';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
+import { Button } from '#components/molecules/Button';
 import { useTakePendingCroppedImage } from '#store/useAppStore';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
@@ -127,53 +127,34 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
         {selectedImage ? (
           <View style={styles.buttonContainer}>
-            <AppPressable
+            <Button
               onPress={handleUpload}
-              style={styles.btn}
+              loading={isUploading}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnText}>
-                {isUploading
-                  ? t('loading.uploading')
-                  : t('profile.uploadPhoto')}
-              </Text>
-            </AppPressable>
-
-            <AppPressable
+              title={
+                isUploading ? t('loading.uploading') : t('profile.uploadPhoto')
+              }
+            />
+            <Button
+              variant="outline"
               onPress={handleRetake}
-              style={styles.btnSecondary}
               disabled={isUploading}
-            >
-              <Text
-                role="heading"
-                tone="accent"
-                style={styles.btnSecondaryText}
-              >
-                {t('profile.chooseDifferentPhoto')}
-              </Text>
-            </AppPressable>
+              title={t('profile.chooseDifferentPhoto')}
+            />
           </View>
         ) : (
           <View style={styles.buttonContainer}>
-            <AppPressable
+            <Button
               onPress={handleTakePhoto}
-              style={styles.btn}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnText}>
-                {t('labels.takePhoto')}
-              </Text>
-            </AppPressable>
-
-            <AppPressable
+              title={t('labels.takePhoto')}
+            />
+            <Button
+              variant="outline"
               onPress={handleSelectPhoto}
-              style={styles.btnSecondary}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnSecondaryText}>
-                {t('profile.selectPhoto')}
-              </Text>
-            </AppPressable>
+              title={t('profile.selectPhoto')}
+            />
           </View>
         )}
       </View>
@@ -227,35 +208,6 @@ const styles = StyleSheet.create(theme => ({
   },
   buttonContainer: {
     gap: theme.spacing.base,
-  },
-  btn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radii.pill,
-    borderCurve: 'continuous',
-    paddingVertical: theme.spacing.smPlus,
-    paddingHorizontal: theme.spacing.lg,
-    borderWidth: theme.borderWidth.hairline,
-    backgroundColor: theme.colors.primary,
-  },
-  btnText: {
-    color: theme.colors.background,
-  },
-  btnSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radii.pill,
-    borderCurve: 'continuous',
-    paddingVertical: theme.spacing.smPlus,
-    paddingHorizontal: theme.spacing.lg,
-    borderWidth: theme.borderWidth.medium,
-    backgroundColor: 'transparent',
-    borderColor: theme.colors.primary,
-  },
-  btnSecondaryText: {
-    color: theme.colors.secondary,
   },
 }));
 

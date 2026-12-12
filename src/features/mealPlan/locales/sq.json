@@ -48,6 +48,9 @@
     "collapseToWeek": "Mbyll te pamja javore",
     "expandToMonth": "Zgjero te pamja mujore"
   },
+  "weekStrip": {
+    "dayWithMeals": "{{weekday}} {{day}}, vakte të planifikuara"
+  },
   "mealPlanItem": {
     "recipeUnavailable": "Receta nuk është e disponueshme",
     "recipeNotHeld": "Receta shfaqet kur të jesh online",

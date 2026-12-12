@@ -79,6 +79,30 @@ describe('NotificationItem', () => {
     expect(screen.queryByText(SERVER_MESSAGE)).toBeNull();
   });
 
+  // Unread is drawn only as an icon colour and a tint, so the row says it.
+  it('tells a screen reader an unread notification is unread', () => {
+    render(<NotificationItem {...defaultProps} />);
+    expect(
+      screen.getByRole('button', {
+        name: 'Unread, Home invitation, Alice invited you to join The Smiths, 1 day ago',
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('reads a read notification without the unread mark', () => {
+    render(
+      <NotificationItem
+        {...defaultProps}
+        notification={makeNotification({ isRead: true })}
+      />,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Home invitation, Alice invited you to join The Smiths, 1 day ago',
+      }),
+    ).toBeOnTheScreen();
+  });
+
   it('renders formatted timestamp', () => {
     render(<NotificationItem {...defaultProps} />);
     expect(screen.getByText('1 day ago')).toBeTruthy();
@@ -113,21 +137,5 @@ describe('NotificationItem', () => {
     render(<NotificationItem {...defaultProps} />);
     await user.press(screen.getByTestId('icon-close'));
     expect(defaultProps.onDismiss).toHaveBeenCalledWith('notif-1');
-  });
-
-  it('renders with read styling when notification is read', () => {
-    const readNotif = makeNotification({ isRead: true });
-    const { toJSON } = render(
-      <NotificationItem {...defaultProps} notification={readNotif} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with unread styling when notification is not read', () => {
-    const unreadNotif = makeNotification({ isRead: false });
-    const { toJSON } = render(
-      <NotificationItem {...defaultProps} notification={unreadNotif} />,
-    );
-    expect(toJSON()).toBeTruthy();
   });
 });

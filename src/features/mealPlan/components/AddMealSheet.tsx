@@ -40,6 +40,8 @@ import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
+import { DataStateView } from '#components/organisms/DataStateView';
+import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 interface AddMealSheetProps {
@@ -77,9 +79,13 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [selectedMealType, setSelectedMealType] = useState<MealType>(
-    initialMealType ?? 'DINNER',
+  // The meal asked for, else the one whose part of the day it is, until one
+  // is picked.
+  const mealTypeNow = useMealTypeNow();
+  const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
+    initialMealType ?? null,
   );
+  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
   const [searchQuery, setSearchQuery] = useState('');
   const hasQuery = searchQuery.trim().length > 0;
   // A catalog search can be a metered Spoonacular call under a hard cap, so it
@@ -88,7 +94,11 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const catalogSearched =
     searchedQuery !== '' && searchedQuery === searchQuery.trim();
   const canSearchCatalog = searchQuery.trim().length >= MIN_QUERY_LENGTH;
-  const { saves } = useSavedRecipes();
+  const {
+    saves,
+    dataState: savesState,
+    refetch: readSavesAgain,
+  } = useSavedRecipes();
 
   const {
     results: searchResults,
@@ -340,11 +350,17 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               </RowGroup>
             ) : null}
 
-            {/* Empty state */}
-            {!hasQuery && saves.length === 0 ? (
-              <EmptyState
-                size="compact"
-                title={t('addMealSheet.noSavedRecipes')}
+            {/* Saves not held yet, unreadable, or none */}
+            {!hasQuery ? (
+              <DataStateView
+                state={savesState}
+                onRetry={() => {
+                  void readSavesAgain();
+                }}
+                empty={{
+                  size: 'compact',
+                  title: t('addMealSheet.noSavedRecipes'),
+                }}
               />
             ) : null}
 

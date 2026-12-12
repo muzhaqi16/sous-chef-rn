@@ -12,6 +12,7 @@ import { Card } from '#components/atoms/Card';
 import { RowCard } from '#components/atoms/RowCard';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import { ListItem } from '#components/molecules/ListItem';
 import type { DietaryAlternative } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
@@ -25,6 +26,8 @@ interface HouseholdAlertsSectionProps {
   alternatives: DietaryAlternative[];
   /** Opens an alternative's own result; absent, the alternatives only list. */
   onOpenAlternative?: (alternative: DietaryAlternative) => void;
+  /** Asks again after a failed check. */
+  onRetry: () => void;
 }
 
 /**
@@ -37,6 +40,7 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
   caveat,
   alternatives,
   onOpenAlternative,
+  onRetry,
 }) => {
   const { t } = useTranslation();
 
@@ -50,6 +54,11 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
               : 'dietaryAlerts.needsConnection',
           )}
         </Text>
+        {check === 'failed' ? (
+          <View style={styles.retry}>
+            <TextLink label={t('labels.tryAgain')} onPress={onRetry} />
+          </View>
+        ) : null}
       </Card>
     );
   }
@@ -127,6 +136,9 @@ const styles = StyleSheet.create(theme => ({
   },
   alternatives: {
     marginTop: theme.spacing.sm,
+  },
+  retry: {
+    alignItems: 'flex-start',
   },
   alternativesTitle: {
     marginBottom: theme.spacing.xs,

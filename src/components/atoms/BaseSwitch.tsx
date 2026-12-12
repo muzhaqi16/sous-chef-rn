@@ -4,11 +4,11 @@ import { withUnistyles } from 'react-native-unistyles';
 
 const ThemedSwitch = withUnistyles(Switch, theme => ({
   trackColor: {
-    false: theme.colors.border,
+    false: theme.colors.controlBorder,
     true: theme.colors.primary,
   },
-  thumbColor: theme.colors.surface,
-  ios_backgroundColor: theme.colors.border,
+  thumbColor: theme.colors.switchThumb,
+  ios_backgroundColor: theme.colors.controlBorder,
 }));
 
 interface BaseSwitchProps {

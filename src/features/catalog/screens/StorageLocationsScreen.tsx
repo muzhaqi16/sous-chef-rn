@@ -259,7 +259,6 @@ const StorageLocationsScreenContent: React.FC<
               setEditingLocation(null);
               setSheetVisible(true);
             },
-            variant: 'primary',
           },
         ]}
         sections={sections}

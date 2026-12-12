@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { SettingRowProps } from './SettingRow';
 import { SettingRow } from './SettingRow';
 import { Text } from '#components/atoms/Text';
+import { SettingsCard } from '#components/molecules/settingsCard';
 
 export interface SettingsSectionProps {
   /** Omitted for a lone row that needs no heading. */
@@ -14,96 +15,69 @@ export interface SettingsSectionProps {
   items?: SettingRowProps['item'][];
   /** Arbitrary section content, for rows that are not `SettingRow`s. */
   children?: ReactNode;
-  /**
-   * `card` is an inset rounded surface (profile screens); `inset` is full-bleed
-   * with hairline rules (app and notification settings). Two treatments because
-   * the screens genuinely look different — collapsing them is a visual change.
-   */
-  variant?: 'card' | 'inset';
 }
 
-/** A titled group of settings rows. */
+/** A titled group of settings rows, on one rounded card in the page gutter. */
 export const SettingsSection: React.FC<SettingsSectionProps> = ({
   title,
   description,
   items,
   children,
-  variant = 'card',
-}) => {
-  const variantStyles = styles.useVariants({ variant });
-
-  return (
-    <View>
-      {!!title && (
-        <View>
-          <Text role="label" tone="secondary" style={variantStyles.title}>
-            {title}
+}) => (
+  <View>
+    {!!title && (
+      <View>
+        <Text
+          role="label"
+          tone="secondary"
+          accessibilityRole="header"
+          style={styles.title}
+        >
+          {title}
+        </Text>
+        {description ? (
+          <Text role="caption" tone="tertiary" style={styles.description}>
+            {description}
           </Text>
-          {description ? (
-            <Text
-              role="caption"
-              tone="tertiary"
-              style={variantStyles.description}
-            >
-              {description}
-            </Text>
-          ) : null}
-        </View>
-      )}
-      <View style={variantStyles.body}>
-        {children ??
-          items?.map((item, idx) => (
-            <SettingRow
-              key={item.key}
-              item={item}
-              isFirst={idx === 0}
-              isLast={idx === items.length - 1}
-            />
-          ))}
+        ) : null}
+      </View>
+    )}
+    <View style={styles.body}>
+      <View style={styles.rows}>
+        <SettingsCard.Provider value>
+          {children ??
+            items?.map((item, idx) => (
+              <SettingRow
+                key={item.key}
+                item={item}
+                isFirst={idx === 0}
+                isLast={idx === items.length - 1}
+              />
+            ))}
+        </SettingsCard.Provider>
       </View>
     </View>
-  );
-};
+  </View>
+);
 
 const styles = StyleSheet.create(theme => ({
+  // A heading sits 8 above its content, as `SectionHeaderRow`'s does.
   title: {
     textTransform: 'uppercase',
-    variants: {
-      variant: {
-        // A heading sits 8 above its content, as `SectionHeaderRow`'s does.
-        card: { marginBottom: theme.spacing.sm },
-        // The `label` role is the CARD variant's scale; the inset header is
-        // one step up and bold, so it overrides here — a kit escape hatch.
-        inset: {
-          letterSpacing: 0.5,
-          fontSize: theme.fonts.size.xsPlus,
-          fontWeight: theme.fonts.weight.bold,
-        },
-      },
-    },
+    marginBottom: theme.spacing.sm,
   },
   description: {
     marginTop: theme.spacing.xs,
   },
   body: {
-    backgroundColor: theme.colors.surface,
-    variants: {
-      variant: {
-        card: {
-          borderRadius: theme.radii.lg,
-          borderCurve: 'continuous',
-          overflow: 'hidden',
-        },
-        // Its rules run edge to edge through the screen's gutter; its rows
-        // pad themselves back onto it.
-        inset: {
-          marginHorizontal: -theme.layout.pageGutter,
-          marginTop: theme.spacing.sm,
-          borderTopWidth: theme.borderWidth.hairline,
-          borderBottomWidth: theme.borderWidth.hairline,
-          borderColor: theme.colors.border,
-        },
-      },
-    },
+    backgroundColor: theme.colors.surfaceVariant,
+    borderRadius: theme.radii.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  // Each row rules its own bottom; the card clips the last one, so no rule
+  // runs along its edge whichever row comes last.
+  rows: {
+    marginBottom: -theme.borderWidth.hairline,
   },
 }));

@@ -667,8 +667,6 @@
     "placeholder": "Buscar…"
   },
   "settingRow": {
-    "enabled": "activado",
-    "disabled": "desactivado",
     "notSet": "sin definir",
     "tapToDisable": "Toca para desactivar {{label}}",
     "tapToEnable": "Toca para activar {{label}}",
@@ -834,7 +832,7 @@
     "checkLabel": "Revisa siempre la etiqueta: los datos del producto pueden estar incompletos.",
     "stale": "Comprobado antes; puede no estar al día.",
     "needsConnection": "Conéctate a internet para comprobarlo para tu hogar.",
-    "checkFailed": "No se pudo comprobar para tu hogar en este momento. Inténtalo más tarde."
+    "checkFailed": "No se pudo comprobar para tu hogar en este momento."
   },
   "countries": {
     "AD": "Andorra",

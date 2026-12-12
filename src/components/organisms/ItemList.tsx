@@ -15,6 +15,7 @@ import { ItemCard } from './ItemCard';
 import type { BadgeContent } from '#components/atoms/Badge';
 import type { IconName } from '#components/atoms/Icon';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
@@ -178,6 +179,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   const flashListRef = useRef<FlashListRef<Item>>(null);
   const reflow = useRowReflow(flashListRef, onScrollBeginDrag);
   const { bottom: safeBottom } = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
   // `items` reaches FlashList as-is, never via `useDeferredValue`: an interrupted
   // deferred render throws "not enough layouts", fatal in release
   // (docs/flashlist-layout-index-race.md).
@@ -219,7 +221,7 @@ export const ItemList: React.FC<ItemListProps> = ({
 
   // Dynamic content style with proper bottom padding for tab bar
   const contentStyle = {
-    paddingBottom: getScrollClearancePadding(safeBottom),
+    paddingBottom: getScrollClearancePadding(safeBottom, tabBarHeight),
   };
 
   // `flexGrow` lets the empty state fill the viewport rather than sit at the top.

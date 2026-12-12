@@ -59,6 +59,7 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
                 isSelected && styles.folderOptionSelected,
               ]}
               onPress={() => handleSelect(folder)}
+              accessibilityState={{ selected: isSelected }}
             >
               <Icon
                 name={isNoFolder ? 'folder-outline' : 'folder'}

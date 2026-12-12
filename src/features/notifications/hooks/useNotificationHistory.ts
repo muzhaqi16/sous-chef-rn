@@ -6,6 +6,7 @@
 
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
+import { useFeedStalled } from '#hooks/data/feedState';
 import type {
   Notification,
   NotificationCategory,
@@ -28,8 +29,9 @@ export function useNotificationHistory(
 ): NotificationHistory {
   const { notifications, held } = useNotificationFeed(category);
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const state = useDataState({
-    loading: !held && !offline,
+    loading: !held && !offline && !stalled,
     hasResult: held,
     isEmpty: notifications.length === 0,
   });

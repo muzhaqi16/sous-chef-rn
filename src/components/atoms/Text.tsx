@@ -111,7 +111,13 @@ export const Text: React.FC<TextProps> = ({
     lineHeight,
   });
   return (
-    <ScaledText {...rest} style={[variantStyles.text, style]}>
+    <ScaledText
+      // An error is read as it appears, on Android; iOS hears a form's first
+      // error from its submit (`reportValidationErrors`).
+      accessibilityLiveRegion={role === 'error' ? 'polite' : undefined}
+      {...rest}
+      style={[variantStyles.text, style]}
+    >
       {children}
     </ScaledText>
   );

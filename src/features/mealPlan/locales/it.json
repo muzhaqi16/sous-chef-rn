@@ -48,6 +48,9 @@
     "collapseToWeek": "Riduci a vista settimanale",
     "expandToMonth": "Espandi a vista mensile"
   },
+  "weekStrip": {
+    "dayWithMeals": "{{weekday}} {{day}}, pasti pianificati"
+  },
   "mealPlanItem": {
     "recipeUnavailable": "Ricetta non disponibile",
     "recipeNotHeld": "La ricetta apparirà quando sei online",

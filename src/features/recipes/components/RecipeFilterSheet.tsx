@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { Chip } from '#components/molecules/Chip';
+import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Sheet } from '#components/templates/Sheet';
@@ -205,9 +205,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
                     intolerance.value,
                   );
                   return (
-                    <AppPressable
+                    <FormCheckbox
                       key={intolerance.value}
-                      style={styles.checkboxItem}
+                      label={t(intolerance.labelKey)}
+                      checked={isSelected}
+                      containerStyle={styles.checkboxItem}
                       onPress={() =>
                         setDraftFilters(prev => ({
                           ...prev,
@@ -218,16 +220,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
                             : [...prev.intolerances, intolerance.value],
                         }))
                       }
-                    >
-                      <Icon
-                        name={isSelected ? 'checkbox' : 'square-outline'}
-                        size="md"
-                        tone={isSelected ? 'primary' : 'textSecondary'}
-                      />
-                      <Text role="caption" style={styles.checkboxText}>
-                        {t(intolerance.labelKey)}
-                      </Text>
-                    </AppPressable>
+                    />
                   );
                 })}
               </View>
@@ -337,13 +330,8 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
   },
   checkboxItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
     width: '48%',
     paddingVertical: theme.spacing.sm,
-  },
-  checkboxText: {
-    marginLeft: theme.spacing.sm,
   },
   infoBanner: {
     flexDirection: 'row',

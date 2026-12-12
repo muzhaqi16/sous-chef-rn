@@ -42,13 +42,6 @@ describe('InfoRow', () => {
     expect(screen.getByText('$15.50')).toBeTruthy();
   });
 
-  it('renders without bottom border when showBorder is false', () => {
-    const { toJSON } = render(
-      <InfoRow label="Test" value="val" showBorder={false} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('renders label without colon when showColon is false', () => {
     render(<InfoRow label="Quantity" value="2" showColon={false} />);
     expect(screen.getByText('Quantity')).toBeTruthy();

@@ -1,5 +1,6 @@
 import { useStore, type RootState } from './index';
 import type { NavigationState as AppStage } from './slices/appSlice';
+import type { PostLoginCredentials } from './slices/appSlice';
 
 // Where the app stands and what it remembers of an account's way in, OUTSIDE
 // React, by name. Each reads when called.
@@ -24,9 +25,9 @@ export const enterAppStage = (stage: AppStage): void => {
   useStore.getState().setNavigationState(stage);
 };
 
-/** The sign-in the post-sign-in prompts offer to remember; null when none waits. */
+/** The sign-in the post-sign-in step offers to remember; null when none waits. */
 export const holdPostSignInCredentials = (
-  credentials: { email: string } | null,
+  credentials: PostLoginCredentials | null,
 ): void => {
   useStore.getState().setPostLoginCredentials(credentials);
 };

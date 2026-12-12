@@ -195,11 +195,13 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     gap: theme.spacing.lg,
   },
+  // The platform floor, not `md`: the tabs scroll, and a scroller takes no
+  // touch past its edge, so the tab itself is the whole target.
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
-    minHeight: theme.sizes.touchTarget.md,
+    minHeight: theme.sizes.touchTarget.min,
   },
   underline: {
     position: 'absolute',

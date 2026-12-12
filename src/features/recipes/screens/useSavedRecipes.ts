@@ -3,6 +3,7 @@ import type { SavedRecipeListing } from '#entities/recipe/domain/recipe';
 import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 const NO_SAVES: readonly SavedRecipeListing[] = [];
 
@@ -10,6 +11,7 @@ const NO_SAVES: readonly SavedRecipeListing[] = [];
 export function useSavedRecipes() {
   const viewerId = useUserId() ?? null;
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const held = useSavedRecipeList();
   const saves = held ?? NO_SAVES;
   return {
@@ -18,7 +20,7 @@ export function useSavedRecipes() {
     // is not an empty library, and neither is a device not holding them yet.
     dataState: useDataState({
       // The account is not held yet, and the server can be asked.
-      loading: !!viewerId && held === undefined && !offline,
+      loading: !!viewerId && held === undefined && !offline && !stalled,
       // The account is held: every save is on the device, so none is an answer.
       hasResult: held !== undefined,
       // Signed out: nothing is asked, so nothing failed.
@@ -27,7 +29,7 @@ export function useSavedRecipes() {
     }),
     /** Settles once the feed has read what changed. */
     refetch: (): Promise<void> => {
-      feedEngine.catchUp();
+      feedEngine.retry();
       return feedEngine.whenSettled();
     },
   };

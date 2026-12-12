@@ -480,6 +480,13 @@ describe('the tabs', () => {
     expect(within(tab('purchased')).getByText('2')).toBeTruthy();
   });
 
+  it('count nothing while the lines are still coming, not 0', async () => {
+    await openListTab({ lines: [MILK], held: ['list-2'] });
+
+    expect(within(tab('shopping')).queryByText('0')).not.toBeOnTheScreen();
+    expect(within(tab('purchased')).queryByText('0')).not.toBeOnTheScreen();
+  });
+
   it.each([
     [
       'shopping',

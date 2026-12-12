@@ -12,8 +12,13 @@ const NO_PANTRIES: readonly Pantry[] = [];
  */
 export function useCurrentPantry() {
   const { selectedPantryId, setSelectedPantryId } = usePantryState();
-  const { currentHome, homeCount, selectedHomeId, isHomeSelectionReady } =
-    useCurrentHome();
+  const {
+    currentHome,
+    homeCount,
+    homesLoading,
+    selectedHomeId,
+    isHomeSelectionReady,
+  } = useCurrentHome();
 
   const pantries = currentHome?.pantries ?? NO_PANTRIES;
 
@@ -72,6 +77,7 @@ export function useCurrentPantry() {
       currentHome: null,
       selectedHomeId: null,
       homeCount,
+      homesLoading,
       isReady: false,
     };
   }
@@ -83,6 +89,7 @@ export function useCurrentPantry() {
     currentHome,
     selectedHomeId,
     homeCount,
+    homesLoading,
     isReady: true,
   };
 }

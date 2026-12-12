@@ -28,7 +28,7 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
   const offline = useIsApiUnavailable();
   const restrictionsInPlay = useRestrictionsInPlay(homeId);
   const members = useHomeMembers(homeId);
-  const { data, loading, error } = useQuery(
+  const { data, loading, error, refetch } = useQuery(
     RecipeDietaryAlertsDocument,
     recipeId && homeId
       ? {
@@ -71,5 +71,9 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
     /** One ingredient row's alerts; none for a row nothing flags. */
     alertsFor: (ingredientId: string) =>
       byIngredient.get(ingredientId) ?? NO_ALERTS,
+    /** Asks again after a failed check. */
+    retry: () => {
+      void refetch();
+    },
   };
 }

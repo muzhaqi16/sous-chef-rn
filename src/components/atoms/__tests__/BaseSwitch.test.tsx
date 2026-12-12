@@ -9,13 +9,6 @@ describe('BaseSwitch', () => {
     mockOnValueChange.mockClear();
   });
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(
-      <BaseSwitch value={false} onValueChange={mockOnValueChange} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('renders with testID', () => {
     render(
       <BaseSwitch

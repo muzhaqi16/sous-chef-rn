@@ -137,6 +137,26 @@ describe('AuthFormTemplate', () => {
     expect(screen.getByText('Sign Up')).toBeTruthy();
   });
 
+  it('makes the footer one button, with no link nested in it', async () => {
+    const onFooterLinkPress = jest.fn();
+    render(
+      <Wrapper
+        footerText="Don't have an account?"
+        footerLinkText="Sign Up"
+        onFooterLinkPress={onFooterLinkPress}
+        footerLinkTestID="footer-link"
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Don't have an account\?/ }),
+    ).toBe(screen.getByTestId('footer-link'));
+    expect(screen.queryByRole('link')).toBeNull();
+
+    await userEvent.setup().press(screen.getByText('Sign Up'));
+    expect(onFooterLinkPress).toHaveBeenCalledTimes(1);
+  });
+
   it('renders link when linkText and onLinkPress provided', async () => {
     const user = userEvent.setup();
     const onLinkPress = jest.fn();

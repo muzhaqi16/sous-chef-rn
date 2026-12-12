@@ -38,6 +38,7 @@ export const DataAttributionNotices: React.FC<DataAttributionNoticesProps> = ({
         >
           {sourceUrl ? (
             <Link
+              inline
               variant="caption"
               href={sourceUrl}
               testID={recipesTestIDs.dataAttributionSource(source)}
@@ -51,6 +52,7 @@ export const DataAttributionNotices: React.FC<DataAttributionNoticesProps> = ({
             <>
               {' · '}
               <Link
+                inline
                 variant="caption"
                 href={licenseUrl}
                 testID={recipesTestIDs.dataAttributionLicense(source)}

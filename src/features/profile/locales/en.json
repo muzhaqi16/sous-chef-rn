@@ -46,7 +46,7 @@
     "deleteWipePreferences": "All associated data and preferences",
     "deleteBeforeYouProceed": "Before you proceed:",
     "deleteProceedIrreversible": "This action is irreversible",
-    "deleteProceedLogout": "You will be immediately logged out",
+    "deleteProceedLogout": "You will be immediately signed out",
     "deleteProceedNoRecovery": "You cannot recover your account or data after deletion",
     "deleteTypeConfirm": "Type DELETE to confirm:",
     "deleteTypePlaceholder": "Type DELETE",
@@ -82,8 +82,8 @@
     "authRequiredMessage": "Biometric authentication is required to enable this setting.",
     "setupFailedTitle": "Setup Failed",
     "setupFailedGenericMessage": "Biometric setup failed. You can enable it later in Settings.",
-    "title": "Enable {{type}} Login",
-    "description": "Use {{authType}} to securely and quickly log into your account without entering your password each time.",
+    "title": "Enable {{type}} sign-in",
+    "description": "Use {{authType}} to sign in to your account quickly and securely, without entering your password each time.",
     "setupLater": "Set up later",
     "benefitQuickAccess": "Quick and secure access",
     "benefitNoPassword": "No password required",
@@ -91,8 +91,8 @@
     "footer": "You can always enable this later in Settings"
   },
   "postLoginBiometric": {
-    "title": "Set up {{type}} Login?",
-    "description": "Use {{authType}} for faster, more secure login next time. You can always enable this later in Settings if you change your mind."
+    "title": "Set up {{type}} sign-in?",
+    "description": "Use {{authType}} for faster, more secure sign-in next time. You can always enable this later in Settings if you change your mind."
   },
   "appearance": {
     "themeSection": "Theme",
@@ -168,7 +168,7 @@
     },
     "labels": {
       "biometricAuthentication": "Biometric Authentication",
-      "logout": "Log Out"
+      "logout": "Sign out"
     },
     "uploadYourPhoto": "Upload Your Photo",
     "photoReadyToUpload": "Photo cropped and ready to upload!",
@@ -204,8 +204,8 @@
   },
   "personalInformation": {
     "sectionPrivacySettings": "Privacy Settings",
-    "displayNameSubtitle": "Visible to everyone",
-    "profileVisibilitySubtitle": "Who sees your photo, name and bio",
+    "displayNameSubtitle": "Visible to everyone, whatever your profile visibility",
+    "profileVisibilitySubtitle": "Who sees your photo, full name and bio",
     "email": "Email",
     "firstName": "First Name",
     "lastName": "Last Name",
@@ -247,8 +247,8 @@
     "disableFailed": "Failed to disable biometric authentication.",
     "checkingAvailability": "Checking availability...",
     "notAvailable": "Not available on this device",
-    "tapToEnable": "Tap to enable {{method}} login",
-    "useToLogin": "Use {{method}} to login",
+    "tapToEnable": "Tap to enable {{method}} sign-in",
+    "useToLogin": "Use {{method}} to sign in",
     "genericMethod": "biometric"
   },
   "biometricPrompt": {
@@ -259,7 +259,7 @@
     "checkCredentials": "Check credentials",
     "keychainTitle": "Unlock saved credentials",
     "saveTitle": "Save your sign-in on this device",
-    "useManualLogin": "Use manual login"
+    "useManualLogin": "Sign in manually"
   },
   "profileValidation": {
     "displayNameMin": "Display name must be at least {{count}} characters",

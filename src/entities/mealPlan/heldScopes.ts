@@ -11,14 +11,15 @@ import {
   mealPlanItemRows,
   type MealPlanItemRow,
 } from './mealPlanRows.generated';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 // A position's kind is the feed's string.
 export const MEAL_PLAN_KIND: string = SyncScopeKind.MealPlan;
 export const MEAL_TEMPLATE_KIND: string = SyncScopeKind.MealTemplate;
 
-/** Asks the feed for what changed since it last read. */
-export const catchUp = async () => {
-  feedEngine.catchUp();
+/** Asks the feed again for what it has not read, loading while it does. */
+export const readAgain = async () => {
+  feedEngine.retry();
 };
 
 /**
@@ -33,6 +34,7 @@ export function useHeldRoots<T>(
   { active, offline }: { active: boolean; offline: boolean },
 ) {
   const store = heldReplica();
+  const stalled = useFeedStalled();
   const held = useTableRead(
     store,
     [table, REACH_TABLE],
@@ -49,8 +51,8 @@ export function useHeldRoots<T>(
   );
   return {
     rows: active ? rows : undefined,
-    loading: active && !held && !offline,
-    refetch: catchUp,
+    loading: active && !held && !offline && !stalled,
+    refetch: readAgain,
   };
 }
 

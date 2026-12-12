@@ -123,9 +123,12 @@ describe('the RememberMe fallback', () => {
 
     await signIn();
 
-    expect(state().postLoginCredentials).toEqual({ email: INPUT.email });
-    // The sign-in screen holds for its RememberMe modal.
-    expect(state().navigationState).toBe('auth');
+    // The set-up step offers it, as it offers biometrics where they work.
+    expect(state().postLoginCredentials).toEqual({
+      email: INPUT.email,
+      offer: 'rememberSignIn',
+    });
+    expect(state().navigationState).toBe('biometric_setup');
   });
 
   it('is not offered to someone who permanently declined biometrics', async () => {
@@ -150,9 +153,13 @@ describe('the RememberMe fallback', () => {
     expect(state().navigationState).toBe('main_app');
   });
 
-  it('gives way to the biometric gate where biometrics are available', async () => {
+  it('gives way to the biometric offer where biometrics are available', async () => {
     await signIn();
 
+    expect(state().postLoginCredentials).toEqual({
+      email: INPUT.email,
+      offer: 'biometrics',
+    });
     expect(state().navigationState).toBe('biometric_setup');
   });
 });

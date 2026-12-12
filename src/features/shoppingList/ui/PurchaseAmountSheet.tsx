@@ -311,7 +311,7 @@ const styles = StyleSheet.create(theme => ({
     borderWidth: theme.borderWidth.hairline,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     backgroundColor: theme.colors.surface,
     paddingHorizontal: theme.spacing.md,
   },

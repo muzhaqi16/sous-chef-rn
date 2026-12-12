@@ -321,7 +321,7 @@ const styles = StyleSheet.create(theme => ({
     paddingRight: theme.spacing.xl, // Space for loading indicator
     backgroundColor: theme.colors.inputBackground,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     color: theme.colors.inputText,
     variants: {
       error: {

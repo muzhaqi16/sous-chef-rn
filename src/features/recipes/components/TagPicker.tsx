@@ -58,6 +58,8 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
       <AppPressable
         style={[styles.tagItem, isSelected && styles.tagItemSelected]}
         onPress={() => handleToggleTag(item)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isSelected }}
       >
         <Icon
           name="pricetag-outline"

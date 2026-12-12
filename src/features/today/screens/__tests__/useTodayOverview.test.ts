@@ -35,6 +35,7 @@ import {
   reachChangedElsewhere,
   reachRead,
   reachReads,
+  refuseReach,
 } from '#/test-utils/builders/feed';
 import { FeatureFlagName, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
@@ -170,6 +171,8 @@ interface Visit {
   };
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
+  /** The server refuses the feed's read of what the account reaches. */
+  refusesReach?: boolean;
   /** An app foreground re-reads what is shown, as the host connects it. */
   resync?: boolean;
 }
@@ -187,9 +190,11 @@ function renderOverview({
   suggestionsOn = true,
   selection = {},
   feed = false,
+  refusesReach = false,
   resync = false,
 }: Visit = {}) {
   const server = serving(suggests, suggestionsOn);
+  if (refusesReach) refuseReach(server);
   seedDevice(
     ...(homes === 'unread' ? [] : homes),
     ...(homes !== 'unread' && stock ? [stocked(stock)] : []),
@@ -334,13 +339,34 @@ it('is no first run while the lists are not read yet', async () => {
   expect(result.current.overview.state).toBe('ready');
 });
 
-it('is no first run while the homes list has no answer', async () => {
+it('is no first run, and waits, while the homes are on their way', async () => {
   const { result, server } = emptyHousehold({ homes: 'unread' });
 
   await server.answered(RecipeSuggestionsDocument);
 
   expect(result.current.overview.needsHousehold).toBe(false);
-  expect(['error', 'offline']).toContain(result.current.overview.state);
+  expect(result.current.overview.state).toBe('loading');
+});
+
+it('says the homes failed once the feed cannot read them', async () => {
+  const { result, server } = emptyHousehold({
+    homes: 'unread',
+    feed: true,
+    refusesReach: true,
+  });
+
+  await reachRead(server);
+  await shows(result, overview => overview.state === 'error');
+
+  expect(result.current.overview.needsHousehold).toBe(false);
+});
+
+it('says the homes are offline while the API cannot be reached', async () => {
+  useStore.setState({ isOnline: false, apiReachable: false });
+  const { result } = emptyHousehold({ homes: 'unread' });
+
+  expect(result.current.overview.needsHousehold).toBe(false);
+  expect(result.current.overview.state).toBe('offline');
 });
 
 it('is not a first run while a list exists', async () => {

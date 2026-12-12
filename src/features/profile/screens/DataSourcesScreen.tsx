@@ -55,7 +55,6 @@ export const DataSourcesScreen: React.FC = () => {
       {SOURCES.map(source => (
         <SettingsSection
           key={source.id}
-          variant="inset"
           title={t(source.nameKey)}
           description={t(source.providesKey)}
         >

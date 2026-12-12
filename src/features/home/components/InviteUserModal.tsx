@@ -96,6 +96,8 @@ const RoleOption: React.FC<RoleOptionProps> = ({
       style={variantStyles.roleOption}
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected, disabled }}
     >
       <View style={variantStyles.roleOptionContent}>
         <View style={variantStyles.roleMain}>

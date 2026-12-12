@@ -192,7 +192,18 @@ export function createMemoryPlatform(): PlatformServices {
     appearance: { applyTheme: () => {}, apply: () => {} },
     imagePrefetch: { prefetch: () => {} },
     haptics: { selection: () => {}, success: () => {}, warning: () => {} },
-    screenReader: { announce: () => {} },
+    // No reader on and no accessibility timeout; a test that needs one spies.
+    screenReader: {
+      announce: () => {},
+      subscribe: listener => {
+        listener(false);
+        return () => {};
+      },
+      recommendedTimeout: (ms, listener) => {
+        listener(ms);
+        return () => {};
+      },
+    },
     reviewPrompt: { request: () => {} },
     // A host whose store keeps no referrer, as iOS; a test that needs one mocks it.
     installReferrer: { read: () => Promise.resolve(null) },

@@ -16,7 +16,12 @@ const IngredientItemComponent: React.FC<{
 }> = ({ name, selected, onToggle }) => {
   const handlePress = () => onToggle(name);
   return (
-    <AppPressable style={styles.ingredientItem} onPress={handlePress}>
+    <AppPressable
+      style={styles.ingredientItem}
+      onPress={handlePress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+    >
       <Icon
         name={selected ? 'checkbox' : 'square-outline'}
         size="md"

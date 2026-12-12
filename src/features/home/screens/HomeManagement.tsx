@@ -194,7 +194,6 @@ const HomeManagementContent: React.FC = () => {
       icon: 'add',
       accessibilityLabel: t('labels.addItem'),
       onPress: () => setShowCreateForm(true),
-      variant: 'primary',
       testID: homeTestIDs.managementAddButton,
     },
   ];

@@ -388,7 +388,7 @@ const ZoomablePhoto: React.FC<{
             accessibilityLabel={
               photo.perspective
                 ? getPerspectiveLabel(photo.perspective, t)
-                : undefined
+                : t('itemPhotos.photo')
             }
           />
         </Animated.View>

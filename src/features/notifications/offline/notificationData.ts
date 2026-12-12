@@ -248,7 +248,7 @@ export function useNotificationFeed(category: NotificationCategory | null): {
 
 /** Asks the account's feed for what the device does not hold yet. */
 export const readFeedAgain = (): void => {
-  feedEngine.catchUp();
+  feedEngine.retry();
 };
 
 /** One notification the device holds, live; null when it holds none. */

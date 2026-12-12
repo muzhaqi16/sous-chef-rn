@@ -2,16 +2,16 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
 import { drainTimers } from '#/test-utils/drainTimers';
 import type { PasswordInputProps } from '#components/molecules/PasswordInput';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
 
 /**
- * The cross-field rules run for real here — the sibling suite mocks the schema
- * and the resolver, which is what let a rule reporting on ANOTHER field go
- * unnoticed. react-hook-form writes back only the changed field's error, and
- * Submit is gated on whole-schema `isValid`, so a message left un-run disables
- * the button with nothing on screen.
+ * The rules run for real here — the sibling suite mocks the schema and the
+ * resolver, which is what let a rule reporting on ANOTHER field go unnoticed.
+ * react-hook-form writes back only the changed field's error, so a rule left
+ * un-run is a message missing from the field it belongs to.
  */
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -58,6 +58,26 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+describe('ChangePasswordScreen — submitting', () => {
+  // Submit stays pressable: what is missing is said on each field, never by a
+  // button that will not answer.
+  it('says on each field what it still needs', async () => {
+    const user = userEvent.setup();
+    renderOnDevice(<ChangePasswordScreen />);
+
+    const submit = screen.getByRole('button', { name: 'Change Password' });
+    expect(submit).toBeEnabled();
+    await user.press(submit);
+    await drainTimers();
+
+    expect(screen.getByTestId(CURRENT).props.accessibilityHint).toBe(
+      t('auth.currentPasswordRequired'),
+    );
+    expect(newError()).toBe(t('commonValidation.passwordRequired'));
+    expect(confirmError()).toBe(t('auth.newPasswordConfirmRequired'));
+  });
 });
 
 describe('ChangePasswordScreen — cross-field rules', () => {

@@ -26,6 +26,7 @@ import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /** One pantry as the device holds it, with its stacks and its home's locations. */
 export type PantryRead = PantryDetails & {
@@ -151,6 +152,7 @@ export function useRowPantry({
   offline: boolean;
 }) {
   const store = heldReplica();
+  const stalled = useFeedStalled();
   const data = useTableRead(
     store,
     [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, STORAGE_LOCATION_TABLE.name],
@@ -173,9 +175,9 @@ export function useRowPantry({
     !queueStore.holdsCreateFor(pantryId);
   return {
     data: notFound ? null : data,
-    loading: !!pantryId && !data && !notFound && !offline,
+    loading: !!pantryId && !data && !notFound && !offline && !stalled,
     refetch: async () => {
-      feedEngine.catchUp();
+      feedEngine.retry();
     },
   };
 }
@@ -201,6 +203,7 @@ export function useRowPantryCounts(
   offline: boolean,
 ) {
   const store = heldReplica();
+  const stalled = useFeedStalled();
   const counts = useTableRead(
     pantryId ? store : null,
     [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name],
@@ -208,7 +211,10 @@ export function useRowPantryCounts(
     open => (pantryId ? readPantryCounts(open, pantryId, today) : undefined),
     undefined,
   );
-  return { counts, loading: !!pantryId && !counts && !offline };
+  return {
+    counts,
+    loading: !!pantryId && !counts && !offline && !stalled,
+  };
 }
 
 /** A pantry's storage locations, read once from the replica with no watcher. */

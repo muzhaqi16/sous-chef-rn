@@ -50,12 +50,13 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
         {t('recipes.ingredientsCount', { count: ingredients.length })}
       </SectionHeader>
       {ingredients.map(ingredient => (
-        <AppPressable
-          key={ingredient.id}
-          onPress={() => onEditIngredient(ingredient)}
-          style={styles.ingredientRow}
-        >
-          <View style={styles.ingredientInfo}>
+        // Remove sits beside the edit press, never in it: a press is one
+        // accessible element, which would swallow the button.
+        <View key={ingredient.id} style={styles.ingredientRow}>
+          <AppPressable
+            onPress={() => onEditIngredient(ingredient)}
+            style={styles.ingredientPress}
+          >
             <Text role="bodyStrong">
               {ingredient.name || t('recipes.unnamedIngredient')}
             </Text>
@@ -63,7 +64,7 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
               {rowDetail(ingredient)}
               {ingredient.isOptional ? t('recipes.optionalSuffix') : ''}
             </Text>
-          </View>
+          </AppPressable>
           <IconButton
             name="close-circle"
             size="sm"
@@ -74,7 +75,7 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
             })}
             pulled
           />
-        </AppPressable>
+        </View>
       ))}
       <AppPressable onPress={onAddIngredient} style={styles.addButton}>
         <Icon name="add-circle-outline" size="sm" tone="primary" />
@@ -110,15 +111,18 @@ const styles = StyleSheet.create(theme => ({
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
+    paddingRight: theme.spacing.md,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     marginBottom: theme.spacing.xs,
   },
-  ingredientInfo: {
+  ingredientPress: {
     flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.sm,
+    paddingLeft: theme.spacing.md,
   },
   ingredientMeta: {
     marginTop: theme.spacing['2xs'],

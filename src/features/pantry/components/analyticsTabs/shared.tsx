@@ -138,7 +138,11 @@ export const GranularityButton: React.FC<{
 }> = ({ label, isActive, onPress }) => {
   const variantStyles = styles.useVariants({ active: isActive });
   return (
-    <AppPressable onPress={onPress} style={variantStyles.granularityButton}>
+    <AppPressable
+      onPress={onPress}
+      style={variantStyles.granularityButton}
+      accessibilityState={{ selected: isActive }}
+    >
       <Text
         role="label"
         tone={isActive ? undefined : 'secondary'}

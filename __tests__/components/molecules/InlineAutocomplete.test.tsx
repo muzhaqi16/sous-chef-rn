@@ -28,11 +28,6 @@ describe('InlineAutocomplete', () => {
     onSelect: jest.fn(),
   };
 
-  it('renders without crashing', () => {
-    render(<InlineAutocomplete {...defaultProps} />);
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
   it('renders label when provided', () => {
     render(<InlineAutocomplete {...defaultProps} label="Search items" />);
     expect(screen.getByText('Search items')).toBeTruthy();

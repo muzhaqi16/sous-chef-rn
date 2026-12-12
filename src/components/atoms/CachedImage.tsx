@@ -9,7 +9,12 @@ import type {
   CachePolicy,
   Source,
 } from 'react-native-turbo-image';
-import type { StyleProp, ImageStyle, ViewStyle } from 'react-native';
+import type {
+  AccessibilityProps,
+  StyleProp,
+  ImageStyle,
+  ViewStyle,
+} from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useRecyclingState } from '@shopify/flash-list';
 import { Icon } from '#components/atoms/Icon';
@@ -36,10 +41,20 @@ export interface CachedImageProps
    *  and flies it there. Present means the Reanimated wrapper is rendered, so a
    *  recycled list cell never pays for it. */
   sharedTransitionTag?: string;
-  /** What the picture shows. Omit ONLY with `accessible={false}`: an unnamed
-   *  image is announced as "image" and nothing else. */
+  /** What the picture shows, read as an image. Without one the picture is
+   *  decorative, as beside a row that already names its subject, and screen
+   *  readers pass it by. */
   accessibilityLabel?: string;
 }
+
+const NAMED: AccessibilityProps = {
+  accessible: true,
+  accessibilityRole: 'image',
+};
+const DECORATIVE: AccessibilityProps = {
+  accessible: false,
+  importantForAccessibility: 'no',
+};
 
 type LoadState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -90,6 +105,8 @@ export const CachedImage = ({
   sharedTransitionTag,
   ...rest
 }: CachedImageProps) => {
+  const a11y = rest.accessibilityLabel ? NAMED : DECORATIVE;
+
   // useRecyclingState resets synchronously on `uri` change (cell recycle); a URI
   // already in `loadedUris` starts in 'success' and skips the shimmer.
   const [loadState, setLoadState] = useRecyclingState<LoadState>(
@@ -113,7 +130,11 @@ export const CachedImage = ({
       // makes the component anonymous in exactly the state a placeholder is
       // shown, so a check targeting it finds nothing while the literal is
       // still in the source.
-      <View {...rest} style={[styles.placeholder, style, containerStyle]}>
+      <View
+        {...a11y}
+        {...rest}
+        style={[styles.placeholder, style, containerStyle]}
+      >
         <Icon name="image-outline" size="md" tone="textTertiary" />
       </View>
     );
@@ -147,6 +168,7 @@ export const CachedImage = ({
         sharedTransitionStyle={
           sharedTransitionTag ? SHARED_TRANSITION : undefined
         }
+        {...a11y}
         {...rest}
         onSuccess={handleSuccess}
         onFailure={handleFailure}

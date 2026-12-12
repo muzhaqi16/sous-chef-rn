@@ -313,7 +313,7 @@ describe('ResetPasswordScreen - a token too short to be one', () => {
     renderOnDevice(<ResetPasswordScreen />);
 
     expect(screen.getByText('Invalid Reset Link')).toBeTruthy();
-    await user.press(screen.getByText('Return to Login'));
+    await user.press(screen.getByText('Back to sign in'));
 
     expect(useAppNavigation().replaceWithLogin).toHaveBeenCalledTimes(1);
   });

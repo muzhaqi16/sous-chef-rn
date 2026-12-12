@@ -64,6 +64,15 @@ describe('IngredientSelectorSheet', () => {
     expect(screen.queryByText('Apples')).toBeNull();
   });
 
+  it('announces each ingredient as a checkbox, ticked when picked', async () => {
+    held.selectedIngredients = new Set(['Basil']);
+    renderOnDevice(sheet(true));
+    await drainTimers();
+
+    expect(screen.getByRole('checkbox', { name: 'Basil' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Apples' })).not.toBeChecked();
+  });
+
   it('opens again with no search', async () => {
     const view = renderOnDevice(sheet(true));
     fireEvent.changeText(search(), 'garl');

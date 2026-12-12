@@ -7,7 +7,7 @@ import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MealTimesDocument } from '../useMealIsOver.generated';
-import { useMealIsOver } from '../useMealIsOver';
+import { useMealIsOver, useMealTypeNow } from '../useMealIsOver';
 
 /** The times the API states today. */
 const API_TIMES: { mealType: MealType; time: string | null }[] = [
@@ -120,5 +120,57 @@ describe('useMealIsOver', () => {
     act(() => memoryLifecycle().moveTo('active'));
 
     expect(result.current('BREAKFAST')).toBe(true);
+  });
+});
+
+describe('useMealTypeNow', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  async function nowAt(time: Date, { held = false } = {}) {
+    jest.setSystemTime(time);
+    const server = new EdgeServer().answers(MealTimesDocument, {
+      me: { id: 'user-1', mealTimes: API_TIMES },
+    });
+    if (held) server.holds(MealTimesDocument);
+    const { result } = renderHookOnDevice(() => useMealTypeNow(), {
+      link: server.link,
+    });
+    if (!held) await server.answered(MealTimesDocument);
+    return result.current;
+  }
+
+  it('names no meal until the times are read', async () => {
+    expect(await nowAt(at(9), { held: true })).toBeNull();
+  });
+
+  it('names the meal whose part of the day it is', async () => {
+    expect(await nowAt(at(5))).toBe('BREAKFAST');
+    expect(await nowAt(at(10, 29))).toBe('BREAKFAST');
+    expect(await nowAt(at(10, 30))).toBe('BRUNCH');
+    expect(await nowAt(at(15))).toBe('LUNCH');
+    expect(await nowAt(at(23))).toBe('DINNER');
   });
 });

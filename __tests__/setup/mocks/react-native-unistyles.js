@@ -25,6 +25,59 @@ jest.mock('react-native-unistyles', () => {
     navigationBar: { width: 390, height: 0 },
   };
 
+  // `useVariants` resolves a style's `variants` as Unistyles' parser does
+  // (`cxx/parser/Parser.cpp`): groups merge in declaration order, a group with
+  // no selection takes `default`, and `compoundVariants` merge after them. The
+  // tables stay on the style, where a test may read the declaration itself.
+  const variantKey = value =>
+    typeof value === 'boolean'
+      ? String(value)
+      : typeof value === 'string'
+      ? value
+      : typeof value === 'number'
+      ? String(Math.trunc(value))
+      : undefined;
+
+  const resolveVariants = (style, selections) => {
+    if (style == null || typeof style !== 'object' || !style.variants) {
+      return style;
+    }
+    const { variants, compoundVariants } = style;
+    const resolved = { ...style };
+    const pairs = Object.entries(selections)
+      .map(([group, value]) => [group, variantKey(value)])
+      .filter(([, key]) => key !== undefined);
+    for (const [group, options] of Object.entries(variants)) {
+      const selected = pairs.find(([name]) => name === group);
+      if (!selected) pairs.push([group, 'default']);
+      Object.assign(resolved, options[selected ? selected[1] : 'default']);
+    }
+    for (const compound of compoundVariants ?? []) {
+      const applies = pairs.every(
+        ([name, key]) =>
+          !(name in compound) ||
+          (typeof compound[name] === 'boolean' ||
+          typeof compound[name] === 'string'
+            ? String(compound[name])
+            : '') === key,
+      );
+      if (pairs.length > 0 && applies) Object.assign(resolved, compound.styles);
+    }
+    return resolved;
+  };
+
+  const withVariants = (sheet, selections) =>
+    Object.fromEntries(
+      Object.entries(sheet)
+        .filter(([name]) => name !== 'useVariants')
+        .map(([name, style]) => [
+          name,
+          typeof style === 'function'
+            ? (...args) => resolveVariants(style(...args), selections)
+            : resolveVariants(style, selections),
+        ]),
+    );
+
   return {
     StyleSheet: {
       create: styleFnOrObj => {
@@ -32,7 +85,9 @@ jest.mock('react-native-unistyles', () => {
           typeof styleFnOrObj === 'function'
             ? styleFnOrObj(lightTheme, runtime)
             : styleFnOrObj;
-        result.useVariants = jest.fn(() => result);
+        result.useVariants = jest.fn(selections =>
+          withVariants(result, selections ?? {}),
+        );
         return result;
       },
       configure: jest.fn(),

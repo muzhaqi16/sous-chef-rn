@@ -57,7 +57,7 @@ export const SignUpScreen = (): React.JSX.Element => {
   return (
     <AuthWrapper testID={authTestIDs.signUpScreen}>
       <AuthFormTemplate<NewAccount>
-        title={t('auth.signupTitle')}
+        title={t('auth.signUp')}
         subtitle={t('auth.signupSubtitle')}
         fields={[
           {

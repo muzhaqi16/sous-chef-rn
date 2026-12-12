@@ -13,6 +13,7 @@ import { ListItem } from '#components/molecules/ListItem';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
 import { formatRelativeToNow } from '#utils/formatters/date';
+import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface NotificationItemProps {
   notification: Notification;
@@ -68,9 +69,13 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
         }
         onPress={handlePress}
         tinted={!notification.isRead}
-        accessibilityLabel={[copy.title, copy.message, formattedTimestamp]
-          .filter(Boolean)
-          .join(', ')}
+        // Unread is drawn only as colour, so the row says it first.
+        accessibilityLabel={accessibilityLabelOf(
+          !notification.isRead && t('notifications.unreadA11y'),
+          copy.title,
+          copy.message,
+          formattedTimestamp,
+        )}
         trailingActions={
           onDismiss ? (
             <IconButton

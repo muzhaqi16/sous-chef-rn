@@ -267,20 +267,19 @@ async function handleLogin(
     return true;
   }
 
-  // Eligible returning user → route to the dedicated biometric enrollment
-  // screen (the `biometric_setup` nav state) instead of straight to main_app,
-  // so it renders as its own step, not a modal over PantryMain.
-  if (gate === 'biometricSetup' && loginCredentials) {
-    holdPostSignInCredentials(loginCredentials);
+  // An eligible returning user gets one set-up step of its own (the
+  // `biometric_setup` nav state), not a modal over PantryMain: biometrics, or
+  // on a device without them, remembering the sign-in. The step enters
+  // main_app on an answer.
+  if (
+    (gate === 'biometricSetup' || gate === 'rememberMe') &&
+    loginCredentials
+  ) {
+    holdPostSignInCredentials({
+      email: loginCredentials.email,
+      offer: gate === 'biometricSetup' ? 'biometrics' : 'rememberSignIn',
+    });
     enterAppStage('biometric_setup');
-    return true;
-  }
-
-  // Stays on the auth screen for LoginScreen's RememberMe modal, which enters
-  // main_app on an answer; RootNavigator's postLoginCredentials guard keeps
-  // the user-change effect from forcing it meanwhile.
-  if (gate === 'rememberMe' && loginCredentials) {
-    holdPostSignInCredentials(loginCredentials);
     return true;
   }
 

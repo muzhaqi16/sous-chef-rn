@@ -12,14 +12,4 @@ describe('ValueText', () => {
     render(<ValueText>{42}</ValueText>);
     expect(screen.getByText('42')).toBeTruthy();
   });
-
-  it('renders without crashing', () => {
-    const { toJSON } = render(<ValueText>Test</ValueText>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders empty string', () => {
-    const { toJSON } = render(<ValueText>{''}</ValueText>);
-    expect(toJSON()).toBeTruthy();
-  });
 });

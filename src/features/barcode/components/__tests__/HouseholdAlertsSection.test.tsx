@@ -22,6 +22,8 @@ const VEGAN: HouseholdAlert = {
   isDiet: true,
 };
 
+const retry = jest.fn();
+
 describe('HouseholdAlertsSection', () => {
   it('names each member and what the product meets, then says to check the label', () => {
     render(
@@ -30,6 +32,7 @@ describe('HouseholdAlertsSection', () => {
         check="checked"
         alerts={[PEANUT, VEGAN]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -52,6 +55,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -68,6 +72,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat={false}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -82,6 +87,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -96,6 +102,7 @@ describe('HouseholdAlertsSection', () => {
         check="stale"
         alerts={[PEANUT]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -109,6 +116,7 @@ describe('HouseholdAlertsSection', () => {
         check="unchecked"
         alerts={[]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -122,11 +130,15 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat={false}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
     expect(screen.getByText(t('dietaryAlerts.checkFailed'))).toBeTruthy();
     expect(screen.queryByText(t('dietaryAlerts.needsConnection'))).toBeNull();
+
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('opens an alternative that has a barcode', () => {
@@ -145,6 +157,7 @@ describe('HouseholdAlertsSection', () => {
           },
         ]}
         onOpenAlternative={onOpen}
+        onRetry={retry}
       />,
     );
 

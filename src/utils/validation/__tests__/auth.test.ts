@@ -272,6 +272,17 @@ describe('changePasswordSchema', () => {
       changePasswordSchema.validate({ ...valid, currentPassword: '' }),
     ).rejects.toThrow();
   });
+
+  // Two empty fields are "the same" password: the empty one is still missing.
+  it('asks for a new password left empty, not for a different one', async () => {
+    await expect(
+      changePasswordSchema.validateAt('newPassword', {
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      }),
+    ).rejects.toThrow('Password is required');
+  });
 });
 
 describe('lazy localization across language switches', () => {

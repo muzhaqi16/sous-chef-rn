@@ -99,9 +99,7 @@ const AUTHORS: Record<string, string> = {
   'src/app/FloatingTabBar/AddMenu.tsx':
     "the + menu's entries, centred over the + on the same gutter",
 
-  // A section whose rules bleed through the gutter it sits in.
-  'src/components/organisms/SettingsSection.tsx':
-    'deliberate negation, inset rules',
+  // Content that bleeds through the gutter it sits in.
   'src/features/catalog/ui/StorageLocationForm.tsx':
     'deliberate negation, chip rows bleed through the sheet gutter',
   'src/components/molecules/HorizontalRail.tsx':

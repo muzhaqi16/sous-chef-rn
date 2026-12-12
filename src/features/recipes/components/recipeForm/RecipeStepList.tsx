@@ -32,19 +32,22 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
         {t('recipes.instructionsCount', { count: steps.length })}
       </SectionHeader>
       {steps.map((step, index) => (
-        <AppPressable
-          key={step.id}
-          onPress={() => onEditStep(step)}
-          style={styles.stepRow}
-        >
-          <View style={styles.stepNumber}>
-            <Text role="label" style={styles.stepNumberText}>
-              {index + 1}
+        // Remove sits beside the edit press, never in it: a press is one
+        // accessible element, which would swallow the button.
+        <View key={step.id} style={styles.stepRow}>
+          <AppPressable
+            onPress={() => onEditStep(step)}
+            style={styles.stepPress}
+          >
+            <View style={styles.stepNumber}>
+              <Text role="label" style={styles.stepNumberText}>
+                {index + 1}
+              </Text>
+            </View>
+            <Text role="body" style={styles.stepText} numberOfLines={2}>
+              {step.instruction || t('recipes.tapToAddInstruction')}
             </Text>
-          </View>
-          <Text role="body" style={styles.stepText} numberOfLines={2}>
-            {step.instruction || t('recipes.tapToAddInstruction')}
-          </Text>
+          </AppPressable>
           <IconButton
             name="close-circle"
             size="sm"
@@ -55,7 +58,7 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
             })}
             pulled
           />
-        </AppPressable>
+        </View>
       ))}
       <AppPressable onPress={onAddStep} style={styles.addButton}>
         <Icon name="add-circle-outline" size="sm" tone="primary" />
@@ -79,12 +82,19 @@ const styles = StyleSheet.create(theme => ({
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
+    paddingRight: theme.spacing.md,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     marginBottom: theme.spacing.xs,
+  },
+  stepPress: {
+    flex: 1,
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+    paddingLeft: theme.spacing.md,
   },
   stepNumber: {
     width: 28,

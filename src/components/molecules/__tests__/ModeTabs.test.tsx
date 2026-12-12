@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { measuresAt } from '#/test-utils/builders/layout';
+import { lightTheme } from '#theme/themes';
 import { ModeTabs } from '../ModeTabs';
 
 const renderTabs = (onChange = jest.fn()) =>
@@ -46,6 +47,16 @@ describe('ModeTabs', () => {
     expect(StyleSheet.flatten(trailing?.props.style)).toMatchObject({
       flexGrow: 1,
       flexShrink: 0,
+    });
+  });
+
+  // The tabs sit in a scroller, which takes no touch past its edge, so each
+  // tab is itself the platform floor tall.
+  it('takes a touch at the platform floor', () => {
+    renderTabs();
+
+    expect(screen.getByTestId('tab-shopping')).toHaveStyle({
+      minHeight: lightTheme.sizes.touchTarget.min,
     });
   });
 

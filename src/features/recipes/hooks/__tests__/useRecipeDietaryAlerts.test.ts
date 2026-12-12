@@ -1,3 +1,4 @@
+import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aHome, type HomeMemberSeed } from '#/test-utils/builders/home';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
@@ -155,6 +156,26 @@ describe('useRecipeDietaryAlerts', () => {
     });
 
     expect(result.current.check).toBe('stale');
+    expect(result.current.flagged).toBe(true);
+  });
+
+  it('says a refused check failed, and checks again on a retry', async () => {
+    const server = new EdgeServer()
+      .answers(RecipeDietaryAlertsDocument, ALERTS)
+      .fails(RecipeDietaryAlertsDocument, {
+        message: 'Internal server error',
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
+      });
+    const { result } = await renderAlerts({ server });
+    expect(result.current.check).toBe('failed');
+
+    server.recovers(RecipeDietaryAlertsDocument);
+    await act(async () => {
+      result.current.retry();
+      await server.answered(RecipeDietaryAlertsDocument, 2);
+    });
+
+    expect(result.current.check).toBe('checked');
     expect(result.current.flagged).toBe(true);
   });
 

@@ -11,6 +11,7 @@ import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 export interface CurrencyOption {
   value: string;
@@ -27,13 +28,14 @@ export function useCurrencyPreference() {
   const preferredCurrency = usePreferredCurrency();
   const currencies = useCurrencies();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const updateUser = useUpdateUser();
   const [updateSettings] = useMutation(UpdateUserPreferencesDocument);
 
   // A retired currency is one nobody may choose any more.
   const offered = currencies?.filter(currency => currency.isActive) ?? [];
   const optionsState = useDataState({
-    loading: !currencies && !offline,
+    loading: !currencies && !offline && !stalled,
     hasResult: !!currencies,
     isEmpty: !offered.length,
   });

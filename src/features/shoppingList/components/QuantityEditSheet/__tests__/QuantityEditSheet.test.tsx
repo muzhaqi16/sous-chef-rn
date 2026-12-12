@@ -358,6 +358,29 @@ describe('QuantityEditSheet', () => {
     expect(defaultProps.onSave).toHaveBeenCalledWith('2 1/3', 'unit-1');
   });
 
+  // A button is one accessible element, which hides a field inside it.
+  it('opens the field outside the button that opened it', async () => {
+    const user = userEvent.setup();
+    renderWithInit();
+    await user.press(screen.getByRole('button', { name: '2' }));
+
+    const enclosingButtons: unknown[] = [];
+    for (
+      let node = screen.getByTestId('quantity-edit-input').parent;
+      node;
+      node = node.parent
+    ) {
+      if (
+        typeof node.type === 'string' &&
+        node.props.accessibilityRole === 'button'
+      ) {
+        enclosingButtons.push(node);
+      }
+    }
+    expect(enclosingButtons).toEqual([]);
+    expect(screen.queryByRole('button', { name: '2' })).toBeNull();
+  });
+
   it('offers a keyboard that can type a fraction', async () => {
     const user = userEvent.setup();
     renderWithInit();

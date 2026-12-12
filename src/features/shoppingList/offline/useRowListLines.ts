@@ -16,6 +16,7 @@ import {
 import { heldReplica } from '#replica/heldReplica';
 import { type UnitIndex, unitIndexIn } from '#entities/unit/unitData';
 import { UNIT_TABLE } from '#entities/unit/unitRows.generated';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 interface KeptNode {
   version: number;
@@ -170,6 +171,7 @@ const NOT_HELD_OFFLINE = new Error('The device does not hold this list');
 export function useRowListLines(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const toBuy = useTableRead(
     store,
     LINE_TABLES,
@@ -198,7 +200,7 @@ export function useRowListLines(listId: string | null) {
     state: {
       unpurchased: pageOf(toBuy, loaded),
       purchased: pageOf(bought, loaded),
-      loading: !!listId && !held && (!store || !offline),
+      loading: !!listId && !held && (!store || (!offline && !stalled)),
       error:
         !!listId && !!store && !held && offline ? NOT_HELD_OFFLINE : undefined,
       isTransitioning: false,
@@ -206,7 +208,7 @@ export function useRowListLines(listId: string | null) {
     actions: {
       // A held list catches up through the feed, never a read of its own.
       refetch: async () => {
-        feedEngine.catchUp();
+        feedEngine.retry();
       },
     },
   };

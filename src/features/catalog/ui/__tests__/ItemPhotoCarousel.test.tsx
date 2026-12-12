@@ -6,6 +6,7 @@ import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import type { ItemPhoto } from '#domain/image';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
 import { CachedImage } from '#components/atoms/CachedImage';
+import { t } from '#i18n';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
@@ -66,6 +67,42 @@ describe('ItemPhotoCarousel', () => {
     expect(heroUris()[0]).toBe('https://signed.example.com/own.jpg');
     expect(screen.getByLabelText("Your home's photo")).toBeTruthy();
     expect(screen.queryByRole('imagebutton')).toBeNull();
+  });
+
+  // Inside the button that opens the viewer, the button is what a screen
+  // reader stops on; a picture that opens nothing is read as an image.
+  it('names a photo through the button that opens it', () => {
+    renderOnDevice(
+      <ItemPhotoCarousel
+        photos={[photo()]}
+        imageHeight={280}
+        resizeMode="cover"
+        onPhotoPress={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('imagebutton', {
+        name: t('itemPhotos.viewPhotoLabeled', {
+          perspective: t('itemPhotos.perspective.front'),
+        }),
+      }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('image')).toBeNull();
+  });
+
+  it('reads a photo that opens nothing as an image', () => {
+    renderOnDevice(
+      <ItemPhotoCarousel
+        photos={[photo()]}
+        imageHeight={280}
+        resizeMode="cover"
+      />,
+    );
+
+    expect(
+      screen.getByRole('image', { name: t('itemPhotos.perspective.front') }),
+    ).toBeOnTheScreen();
   });
 
   // The bug this whole change exists to fix: the hero must be the photo the

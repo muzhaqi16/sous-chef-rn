@@ -297,7 +297,6 @@
     "couldNotAddIngredients": "Përbërësit nuk u shtuan: {{error}}",
     "addIngredientToListFailed": "Shtimi i përbërësit në listën e blerjeve dështoi.",
     "addIngredientsToListFailed": "Shtimi i përbërësve në listën e blerjeve dështoi.",
-    "createListFirst": "Krijo fillimisht një listë blerjesh.",
     "addedToList": "U shtua te \"{{listName}}\"",
     "shoppingListNotFound": "Lista e blerjeve nuk u gjet.",
     "addedItemsToListUpdated": "U shtuan {{count}} artikuj te \"{{listName}}\", u përditësuan {{updated}}",

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { errorService } from '#services/errorService';
 import { View, Platform, Linking } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { StyleSheet } from 'react-native-unistyles';
@@ -9,6 +8,7 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
@@ -90,6 +90,14 @@ export const NotificationSettingsScreen: React.FC = () => {
   const { hasPermission, checkPermissions, turnOnPush } = useTurnOnPush(
     updateMultipleSettings,
   );
+  const frequencyLabel =
+    FREQUENCY_OPTIONS.find(
+      o => o.value === settings.expirationNotificationFrequency,
+    )?.label ?? t('labels.select');
+  const thresholdLabel =
+    THRESHOLD_OPTIONS.find(
+      o => o.value === String(settings.expirationDaysThreshold),
+    )?.label ?? t('labels.select');
 
   // `settings` always has a value (defaults are filled in), so availability has
   // to come from `hasPreferences`.
@@ -251,11 +259,11 @@ export const NotificationSettingsScreen: React.FC = () => {
         />
       )}
 
-      <SettingsSection variant="inset" title={t('notifications.general')}>
+      <SettingsSection title={t('notifications.general')}>
         {renderSettings(CHANNEL_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('notifications.pantry')}>
+      <SettingsSection title={t('notifications.pantry')}>
         <SettingSwitch
           testID={notificationsTestIDs.settingSwitch('expirationNotifications')}
           title={t('notifications.expirationAlerts')}
@@ -268,20 +276,13 @@ export const NotificationSettingsScreen: React.FC = () => {
 
         {!!settings.expirationNotifications && (
           <>
-            <AppPressable
-              haptic
-              style={styles.pickerRow}
+            <SettingPressRow
+              indent
+              title={t('notifications.notificationFrequency')}
+              value={frequencyLabel}
+              trailingIcon="chevron-forward"
               onPress={() => setFrequencyPickerVisible(true)}
-            >
-              <Text role="label" style={styles.settingLabel}>
-                {t('notifications.notificationFrequency')}
-              </Text>
-              <Text role="caption" tone="accent" style={styles.pickerValue}>
-                {FREQUENCY_OPTIONS.find(
-                  o => o.value === settings.expirationNotificationFrequency,
-                )?.label ?? t('labels.select')}
-              </Text>
-            </AppPressable>
+            />
             <ModalPicker
               label={t('notifications.notificationFrequency')}
               visible={frequencyPickerVisible}
@@ -296,20 +297,13 @@ export const NotificationSettingsScreen: React.FC = () => {
 
             {thresholdApplies(settings.expirationNotificationFrequency) && (
               <>
-                <AppPressable
-                  haptic
-                  style={styles.pickerRow}
+                <SettingPressRow
+                  indent
+                  title={t('notifications.alertThreshold')}
+                  value={thresholdLabel}
+                  trailingIcon="chevron-forward"
                   onPress={() => setThresholdPickerVisible(true)}
-                >
-                  <Text role="label" style={styles.settingLabel}>
-                    {t('notifications.alertThreshold')}
-                  </Text>
-                  <Text role="caption" tone="accent" style={styles.pickerValue}>
-                    {THRESHOLD_OPTIONS.find(
-                      o => o.value === String(settings.expirationDaysThreshold),
-                    )?.label ?? t('labels.select')}
-                  </Text>
-                </AppPressable>
+                />
                 <ModalPicker
                   label={t('notifications.alertThreshold')}
                   visible={thresholdPickerVisible}
@@ -332,29 +326,23 @@ export const NotificationSettingsScreen: React.FC = () => {
         {renderSettings(PANTRY_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('notifications.shopping')}>
+      <SettingsSection title={t('notifications.shopping')}>
         {renderSettings(SHOPPING_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('notifications.social')}>
+      <SettingsSection title={t('notifications.social')}>
         {renderSettings(SOCIAL_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection
-        variant="inset"
-        title={t('notifications.recipesMealPlanning')}
-      >
+      <SettingsSection title={t('notifications.recipesMealPlanning')}>
         {renderSettings(RECIPE_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection
-        variant="inset"
-        title={t('notifications.digestsReports')}
-      >
+      <SettingsSection title={t('notifications.digestsReports')}>
         {renderSettings(DIGEST_SETTINGS, settings, handleSettingChange, t)}
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('notifications.quietHours')}>
+      <SettingsSection title={t('notifications.quietHours')}>
         {renderSettings(QUIET_HOURS_SETTINGS, settings, handleSettingChange, t)}
         {!!settings.quietHoursEnabled && (
           <View style={styles.quietHoursInfo}>
@@ -371,7 +359,7 @@ export const NotificationSettingsScreen: React.FC = () => {
         )}
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('settings.resetSection')}>
+      <SettingsSection title={t('settings.resetSection')}>
         <SettingSwitch
           title={t('settings.resetToDefaults')}
           description={t('notifications.resetToDefaultsDesc')}
@@ -395,21 +383,6 @@ const styles = StyleSheet.create(theme => ({
   },
   quietTimeText: {
     color: theme.colors.info,
-  },
-  settingLabel: {
-    marginBottom: theme.spacing.xs,
-  },
-  pickerRow: {
-    marginLeft: theme.spacing.xl,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    marginBottom: theme.spacing.sm,
-  },
-  pickerValue: {
-    marginTop: theme.spacing.xs,
   },
   quietHoursInfo: {
     marginLeft: theme.spacing.xl,

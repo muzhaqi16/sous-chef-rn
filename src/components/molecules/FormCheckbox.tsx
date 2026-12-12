@@ -6,6 +6,9 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 
+/** The box's side, as drawn. */
+const BOX = 24;
+
 interface FormCheckboxProps {
   label: string;
   checked: boolean;
@@ -57,17 +60,21 @@ export const FormCheckbox: React.FC<FormCheckboxProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The touch target reaches the platform floor above and below the box, and
+  // is pulled by the same slack, so only the row as drawn takes room.
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: (theme.sizes.touchTarget.min - BOX) / 2,
+    marginVertical: -(theme.sizes.touchTarget.min - BOX) / 2,
   },
   checkbox: {
-    width: 24,
-    height: 24,
+    width: BOX,
+    height: BOX,
     borderRadius: theme.radii.xs,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.medium,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',

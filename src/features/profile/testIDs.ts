@@ -10,6 +10,10 @@ export const profileTestIDs = {
   logoutRow: 'profile-logout-row',
 
   settingsScreen: 'settings-screen',
+  appearanceScreen: 'appearance-screen',
+  /** Their options are `kitTestIDs.segmentedOption(id, value)`. */
+  appearanceTheme: 'appearance-theme',
+  appearanceFontScale: 'appearance-font-scale',
   dataSourcesScreen: 'data-sources-screen',
   dataSourceLink: (id: string) => `data-source-link-${id}`,
   settingsState: 'settings-state',

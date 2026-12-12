@@ -1,5 +1,10 @@
 import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import { AddButton } from '../FloatingTabBar/AddButton';
 import { TabItem } from '../FloatingTabBar/TabItem';
@@ -86,7 +91,9 @@ describe('TabItem', () => {
     titleKey: 'labels.pantry',
     onPress: jest.fn(),
     showLabel: true,
-    fitLabel: false,
+    labelScale: 1,
+    onLabelRoom: jest.fn(),
+    onLabelWidth: jest.fn(),
     activeTabIndex: mockSharedValue,
     tabIndex: 0,
   };
@@ -99,6 +106,44 @@ describe('TabItem', () => {
   it('renders label when showLabel is true', () => {
     render(<TabItem {...defaultTabProps} />);
     expect(screen.getByText('Pantry')).toBeTruthy();
+  });
+
+  it('keeps its label to one line at the default text size', () => {
+    render(<TabItem {...defaultTabProps} />);
+    expect(screen.getByText('Pantry').props.numberOfLines).toBe(1);
+  });
+
+  it("tells the bar the room its label has and the label's full width", () => {
+    const onLabelRoom = jest.fn();
+    const onLabelWidth = jest.fn();
+    render(
+      <TabItem
+        {...defaultTabProps}
+        onLabelRoom={onLabelRoom}
+        onLabelWidth={onLabelWidth}
+      />,
+    );
+    const shown = screen.getByText('Pantry');
+    const fullWidth = screen
+      .getAllByText('Pantry', { includeHiddenElements: true })
+      .find(label => label !== shown);
+    if (!fullWidth) throw new Error('no full-width label');
+
+    fireEvent(shown, 'layout', { nativeEvent: { layout: { width: 64 } } });
+    fireEvent(fullWidth, 'layout', { nativeEvent: { layout: { width: 80 } } });
+
+    expect(onLabelRoom).toHaveBeenCalledWith(64);
+    expect(onLabelWidth).toHaveBeenCalledWith(80);
+  });
+
+  it('hides its label until every tab has measured its own', () => {
+    const { rerender } = render(
+      <TabItem {...defaultTabProps} labelScale={null} />,
+    );
+    expect(screen.getByText('Pantry')).not.toBeVisible();
+
+    rerender(<TabItem {...defaultTabProps} labelScale={0.8} />);
+    expect(screen.getByText('Pantry')).toBeVisible();
   });
 
   it('does not render label when showLabel is false', () => {
@@ -116,6 +161,16 @@ describe('TabItem', () => {
     render(<TabItem {...defaultTabProps} onPress={onPress} />);
     await user.press(screen.getByTestId('tab-pantry'));
     expect(onPress).toHaveBeenCalled();
+  });
+
+  it('keeps its name when the label is hidden', () => {
+    render(<TabItem {...defaultTabProps} options={{}} showLabel={false} />);
+    expect(screen.getByLabelText('Pantry')).toBeTruthy();
+  });
+
+  it('prefers the route’s own accessibility label', () => {
+    render(<TabItem {...defaultTabProps} showLabel={false} />);
+    expect(screen.getByLabelText('Pantry tab')).toBeTruthy();
   });
 
   it('sets selected accessibility state when focused', () => {

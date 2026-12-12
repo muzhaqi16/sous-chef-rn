@@ -41,8 +41,15 @@ export function useTodayOverview() {
   const isFocused = useIsScreenFocused();
   const today = useToday();
 
-  const { pantry, pantries, currentHome, selectedHomeId, homeCount, isReady } =
-    useCurrentPantry();
+  const {
+    pantry,
+    pantries,
+    currentHome,
+    selectedHomeId,
+    homeCount,
+    homesLoading,
+    isReady,
+  } = useCurrentPantry();
   const unreadCount = useUnreadNotificationCount();
   // Only once the home itself has loaded: before that, no pantries means
   // nothing has arrived, not that there are none.
@@ -108,8 +115,9 @@ export function useTodayOverview() {
   const activeList = lists.find(list => list.id === activeListId);
 
   const hasNoHousehold = isReady && !selectedHomeId && homeCount === 0;
-  // No home and no answer for the list: the read failed, which is not "none".
-  const homesUnanswered = isReady && !selectedHomeId && homeCount === null;
+  // The homes are not held: loading while they are on their way, and a failed
+  // read, not "none", once they are not.
+  const homesUnanswered = isReady && homeCount === null && !homesLoading;
   const householdIsEmpty =
     (noPantry || stats?.totalItems === 0) &&
     plansHaveResult &&
@@ -150,7 +158,7 @@ export function useTodayOverview() {
     needsHousehold: hasNoHousehold,
     // The counts and the lists are the feed's: it reads them again.
     retry: () => {
-      feedEngine.catchUp();
+      feedEngine.retry();
     },
     refreshing,
     /** Pull to refresh: every section asks again, and the spinner waits for all. */
@@ -167,7 +175,7 @@ export function useTodayOverview() {
     mealsState,
     // The plans are the feed's: it reads them again.
     retryMeals: () => {
-      feedEngine.catchUp();
+      feedEngine.retry();
     },
     suggestions: {
       items: suggestionsEnabled

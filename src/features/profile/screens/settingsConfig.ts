@@ -155,7 +155,7 @@ export const PERSONAL_INFO_CONFIG: SettingSectionConfig<PersonalInfoItemConfig>[
 export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
   {
     id: 'personalInformation',
-    titleKey: 'labels.personalInformation',
+    // One row, which names the section: a heading would say it twice.
     items: [
       {
         key: 'personalInformation',
@@ -189,7 +189,7 @@ export const PROFILE_SETTINGS_CONFIG: SettingSectionConfig[] = [
   },
   {
     id: 'notifications',
-    titleKey: 'labels.notifications',
+    // One row, which names the section: a heading would say it twice.
     items: [
       {
         key: 'notifications',

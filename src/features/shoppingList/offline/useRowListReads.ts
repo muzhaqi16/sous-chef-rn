@@ -31,6 +31,7 @@ import {
   useChainIndex,
 } from '#entities/storeChain/storeChainData';
 import { heldEntry } from '#utils/heldEntry';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -134,8 +135,8 @@ const readCollaborators = (store: RowStore, listId: string) =>
     .orderBy(asc(shoppingListCollaboratorRows.id))
     .all();
 
-const catchUp = async () => {
-  feedEngine.catchUp();
+const readAgain = async () => {
+  feedEngine.retry();
 };
 
 // A position's kind is the feed's string.
@@ -150,6 +151,7 @@ const LIST_KIND: string = SyncScopeKind.ShoppingList;
 export function useRowShoppingLists(active: boolean) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const lists = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,
@@ -167,8 +169,8 @@ export function useRowShoppingLists(active: boolean) {
   return {
     lists: active ? lists : NO_LISTS,
     held: !active || held,
-    loading: active && (!store || (!held && !offline)),
-    refetch: catchUp,
+    loading: active && (!store || (!held && !offline && !stalled)),
+    refetch: readAgain,
   };
 }
 
@@ -181,6 +183,7 @@ export function useRowShoppingLists(active: boolean) {
 export function useRowListDetail(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const chains = useChainIndex();
   const list = useTableRead(
     store,
@@ -214,8 +217,9 @@ export function useRowListDetail(listId: string | null) {
     collaborators: collaborators.map(collaboratorOf),
     ownerships: list ? ownershipsOf(list) : [],
     notFound,
-    loading: !!listId && !list && !notFound && (!store || !offline),
-    refetch: catchUp,
+    loading:
+      !!listId && !list && !notFound && (!store || (!offline && !stalled)),
+    refetch: readAgain,
   };
 }
 
@@ -241,7 +245,7 @@ export function useRowLineGone(listId: string | null): boolean {
 }
 
 /** Asks the feed again, as a row read's retry does. */
-export const retryRowRead = catchUp;
+export const retryRowRead = readAgain;
 
 /**
  * A list's people as the replica holds them, for what the person may do to
@@ -277,6 +281,7 @@ export function useRowListPeople(listId: string | null) {
 export function useRowList(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const chains = useChainIndex();
   const list = useTableRead(
     store,
@@ -288,8 +293,8 @@ export function useRowList(listId: string | null) {
   return {
     list: list ? detailOf(list, chains) : null,
     ownerships: list ? ownershipsOf(list) : [],
-    loading: !!listId && !list && (!store || !offline),
-    refetch: catchUp,
+    loading: !!listId && !list && (!store || (!offline && !stalled)),
+    refetch: readAgain,
   };
 }
 

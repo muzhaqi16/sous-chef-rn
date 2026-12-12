@@ -111,7 +111,11 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
                     </Text>
                   )}
                 </View>
-                <Icon name="chevron-forward" size="xsPlus" tone="secondary" />
+                <Icon
+                  name="chevron-forward"
+                  size="xsPlus"
+                  tone="textSecondary"
+                />
               </AppPressable>
             ))}
           </View>
@@ -205,7 +209,7 @@ const styles = StyleSheet.create(theme => ({
     textAlignVertical: 'top',
     ...theme.type.body,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,

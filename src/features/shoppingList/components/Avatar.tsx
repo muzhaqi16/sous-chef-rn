@@ -5,12 +5,19 @@
  */
 
 import React from 'react';
-import { View } from 'react-native';
+import { View, type AccessibilityProps } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { Icon, iconStepNear } from '#components/atoms/Icon';
 import { getInitials } from '#features/shoppingList/utils/ownershipHelpers';
 import { Text } from '#components/atoms/Text';
+
+// Its rows name the list and who shared it, under their home's heading, so a
+// screen reader passes it by: the initials alone would read as a stray letter.
+const DECORATIVE: AccessibilityProps = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants',
+};
 
 interface AvatarProps {
   /** Avatar image URL */
@@ -49,7 +56,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   // Show image if URI is provided (CachedImage handles error fallback internally)
   if (uri) {
     return (
-      <View style={[styles.container, containerStyle]}>
+      <View {...DECORATIVE} style={[styles.container, containerStyle]}>
         <CachedImage
           uri={uri}
           style={{
@@ -68,6 +75,7 @@ export const Avatar: React.FC<AvatarProps> = ({
     const initials = getInitials(name);
     return (
       <View
+        {...DECORATIVE}
         style={[
           styles.initialsContainer,
           containerStyle,
@@ -88,6 +96,7 @@ export const Avatar: React.FC<AvatarProps> = ({
   // Fallback to icon
   return (
     <View
+      {...DECORATIVE}
       style={[
         styles.iconContainer,
         containerStyle,

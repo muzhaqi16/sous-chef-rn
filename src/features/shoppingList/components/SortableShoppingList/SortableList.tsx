@@ -32,6 +32,7 @@ import {
   type ShoppingListRowOptions,
 } from './SortableListThemeContext';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { useShoppingListItemPermissions } from '#features/shoppingList/context/ShoppingListPermissionsContext';
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
@@ -121,6 +122,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   };
 
   const insets = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
 
   const internalCoordinator = useSwipeableCoordinator();
   const handleSwipeableWillOpen =
@@ -156,7 +158,7 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
   };
 
   const contentContainerStyle = {
-    paddingBottom: getScrollClearancePadding(insets.bottom),
+    paddingBottom: getScrollClearancePadding(insets.bottom, tabBarHeight),
     flexGrow: 1,
   };
 

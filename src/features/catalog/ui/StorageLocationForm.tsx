@@ -205,6 +205,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                 onPress={() =>
                   setValue('type', option.value, { shouldDirty: true })
                 }
+                accessibilityState={{ selected: type === option.value }}
               >
                 <StorageLocationIcon type={option.value} size="lg" />
                 <Text
@@ -244,6 +245,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                 onPress={() =>
                   setValue('parentLocationId', null, { shouldDirty: true })
                 }
+                accessibilityState={{ selected: !parentLocationId }}
               >
                 <Text
                   role="label"
@@ -269,6 +271,9 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                       shouldDirty: true,
                     })
                   }
+                  accessibilityState={{
+                    selected: parentLocationId === location.id,
+                  }}
                 >
                   <Text
                     role="label"
@@ -327,6 +332,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
                 onPress={() =>
                   setValue('temperature', option.value, { shouldDirty: true })
                 }
+                accessibilityState={{ selected: temperature === option.value }}
               >
                 <Text
                   role="label"
@@ -352,18 +358,25 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            style={styles.typeScroll}
-            contentContainerStyle={styles.typeScrollContent}
+            style={styles.colorScroll}
+            contentContainerStyle={styles.colorScrollContent}
           >
             <AppPressable
-              style={
-                !color ? styles.colorSwatchNoneSelected : styles.colorSwatchNone
-              }
+              style={styles.swatchTarget}
               onPress={() => setValue('color', null, { shouldDirty: true })}
+              accessibilityState={{ selected: !color }}
             >
-              <Text role="label" tone="secondary">
-                -
-              </Text>
+              <View
+                style={
+                  !color
+                    ? styles.colorSwatchNoneSelected
+                    : styles.colorSwatchNone
+                }
+              >
+                <Text role="label" tone="secondary">
+                  -
+                </Text>
+              </View>
             </AppPressable>
             {COLOR_PRESETS.map(preset => {
               // Hoisted: Reanimated's babel plugin wraps any
@@ -373,17 +386,22 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
               return (
                 <AppPressable
                   key={preset.value}
-                  style={[
-                    color === preset.value
-                      ? styles.colorSwatchSelected
-                      : styles.colorSwatch,
-                    { backgroundColor: swatchColor },
-                  ]}
+                  style={styles.swatchTarget}
                   onPress={() =>
                     setValue('color', preset.value, { shouldDirty: true })
                   }
                   accessibilityLabel={t(`storageLocationForm.${preset.key}`)}
-                />
+                  accessibilityState={{ selected: color === preset.value }}
+                >
+                  <View
+                    style={[
+                      color === preset.value
+                        ? styles.colorSwatchSelected
+                        : styles.colorSwatch,
+                      { backgroundColor: swatchColor },
+                    ]}
+                  />
+                </AppPressable>
               );
             })}
           </ScrollView>
@@ -418,6 +436,9 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
     </View>
   );
 };
+
+/** A colour swatch's side, as drawn. */
+const SWATCH = 36;
 
 const styles = StyleSheet.create(theme => ({
   form: {
@@ -504,21 +525,35 @@ const styles = StyleSheet.create(theme => ({
   fieldLabel: {
     marginBottom: theme.spacing.sm,
   },
+  // Each swatch is drawn inside a target at the platform floor; the targets
+  // abut, and the row is pulled by their slack so the swatches keep their place.
+  colorScroll: {
+    flexGrow: 0,
+    marginVertical: -(theme.sizes.touchTarget.min - SWATCH) / 2,
+  },
+  colorScrollContent: {
+    paddingHorizontal:
+      theme.layout.pageGutter - (theme.sizes.touchTarget.min - SWATCH) / 2,
+  },
+  swatchTarget: {
+    width: theme.sizes.touchTarget.min,
+    height: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   colorSwatch: {
-    width: 36,
-    height: 36,
+    width: SWATCH,
+    height: SWATCH,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    marginRight: theme.spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
   colorSwatchNone: {
-    width: 36,
-    height: 36,
+    width: SWATCH,
+    height: SWATCH,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    marginRight: theme.spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: theme.borderWidth.hairline,
@@ -526,11 +561,10 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surface,
   },
   colorSwatchNoneSelected: {
-    width: 36,
-    height: 36,
+    width: SWATCH,
+    height: SWATCH,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    marginRight: theme.spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: theme.borderWidth.thick,
@@ -538,11 +572,10 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surface,
   },
   colorSwatchSelected: {
-    width: 36,
-    height: 36,
+    width: SWATCH,
+    height: SWATCH,
     borderRadius: theme.radii.full,
     borderCurve: 'continuous',
-    marginRight: theme.spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: theme.borderWidth.thick,

@@ -7,7 +7,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
 import type { MealPlan, PlannedMeal } from './domain/mealPlan';
 import {
-  catchUp,
+  readAgain,
   MEAL_PLAN_KIND,
   readPlanMeals,
   useHeldRoots,
@@ -96,7 +96,7 @@ export function useHeldMealPlan(id: string | null) {
   return {
     plan: row ? toMealPlan(row) : null,
     notFound,
-    refetch: catchUp,
+    refetch: readAgain,
   };
 }
 

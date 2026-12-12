@@ -1,7 +1,10 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import type { User } from '#store/slices/authSlice';
-import type { NavigationState } from '#store/slices/appSlice';
+import type {
+  NavigationState,
+  PostLoginCredentials,
+} from '#store/slices/appSlice';
 import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
@@ -122,7 +125,7 @@ function given({
   isHydrated?: boolean;
   user?: User | null;
   navigationState?: NavigationState;
-  postLoginCredentials?: { email: string } | null;
+  postLoginCredentials?: PostLoginCredentials | null;
   verificationSkipped?: boolean;
 } = {}) {
   useStore.setState({
@@ -229,13 +232,16 @@ describe('Navigation (RootNavigator)', () => {
       expect(routedTo()).toBe('biometric_setup');
     });
 
-    it("stays for the sign-in screen's remember-me question", () => {
+    it('stays while a post-sign-in step is pending, before its stage commits', () => {
       given({ navigationState: 'auth' });
       render(<Navigation />);
 
       act(() => {
         useStore.setState({
-          postLoginCredentials: { email: 'test@example.com' },
+          postLoginCredentials: {
+            email: 'test@example.com',
+            offer: 'biometrics',
+          },
           user: account(true, true),
         });
       });

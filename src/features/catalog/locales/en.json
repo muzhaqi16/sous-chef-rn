@@ -258,6 +258,7 @@
     "pendingReviewBody": "An admin checks this photo before everyone sees it. Until then only you can see it.",
     "viewPhoto": "View photo",
     "viewPhotoLabeled": "View {{perspective}} photo",
+    "photo": "Photo",
     "counter": "{{current}} of {{total}}",
     "setAsMain": "Set as main photo",
     "mainPhoto": "Main photo",

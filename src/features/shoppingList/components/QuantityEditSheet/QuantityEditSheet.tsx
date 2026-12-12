@@ -246,12 +246,13 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
               style={variantStyles.counterButton}
             />
 
-            <AppPressable
-              testID={shoppingListTestIDs.quantityEditValue}
-              style={variantStyles.quantityDisplay}
-              onPress={handleQuantityPress}
-            >
-              {isEditing ? (
+            {/* The field is never inside the button: a press is one
+                accessible element, which hides the field from VoiceOver. */}
+            {isEditing ? (
+              <View
+                testID={shoppingListTestIDs.quantityEditValue}
+                style={variantStyles.quantityDisplay}
+              >
                 <ThemedTextInput
                   ref={inputRef}
                   style={variantStyles.quantityInput}
@@ -265,10 +266,16 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
                   maxLength={10}
                   testID={shoppingListTestIDs.quantityEditInput}
                 />
-              ) : (
+              </View>
+            ) : (
+              <AppPressable
+                testID={shoppingListTestIDs.quantityEditValue}
+                style={variantStyles.quantityDisplay}
+                onPress={handleQuantityPress}
+              >
                 <Text role="display">{quantityInput || '0'}</Text>
-              )}
-            </AppPressable>
+              </AppPressable>
+            )}
 
             <IconButton
               name="add"

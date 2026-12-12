@@ -58,7 +58,7 @@ export class ResetPasswordScreen extends BaseScreen {
     await this.expectVisible(this.submitButton);
   }
 
-  /** Shown once the server refuses the token: the form is gone, only "Return to Login". */
+  /** Shown once the server refuses the token: the form is gone, only "Back to sign in". */
   async expectRejectedLinkVisible(timeout: number = 20000) {
     await this.waitForElement(this.invalidLinkView, timeout);
   }

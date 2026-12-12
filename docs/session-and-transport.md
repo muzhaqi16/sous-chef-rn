@@ -94,7 +94,9 @@ app calls from `App.tsx` before the first sign-in
 - `afterSignIn` registers the device for push, on idle
   (`src/services/device/deviceRegistration.ts`);
 - `postSignInGate` decides, before auth state changes, whether a password
-  sign-in goes on to biometric enrolment or the remember-me offer;
+  sign-in goes on to the set-up step (`PostLoginBiometricScreen`), which offers
+  biometric enrolment, or on a device without biometrics, remembering the
+  sign-in;
 - `forgetStoredSignIn` is a sign-out's first step: it revokes the device
   credential while the session can still authorise that, then deletes the
   biometric slot (`src/services/biometric/`);

@@ -74,17 +74,46 @@ export function useRecipeShoppingList({
   // One door for a single ingredient, the whole recipe and what it lacks.
   const addRows = useAddRecipeRows();
 
+  // The person's first list, made for the ingredient they add. Only a read
+  // that found no lists makes one: lists not read yet may exist.
+  const createFirstList = async () => {
+    if (shoppingListsState === 'loading') {
+      toastService.info(t('recipes.loadingShoppingLists'));
+      return null;
+    }
+    if (shoppingListsState !== 'empty') {
+      toastService.error(
+        t(
+          shoppingListsState === 'offline'
+            ? 'dataState.offlineBody'
+            : 'dataState.errorBody',
+        ),
+      );
+      return null;
+    }
+    const created = await createShoppingList({
+      name: t('onBoarding.defaultShoppingListName'),
+      description: t('recipes.createdFromRecipe'),
+      isDefault: true,
+      tags: ['recipe-created'],
+    });
+    if (created.status === 'failed') {
+      toastService.error(created.body);
+      return null;
+    }
+    setSelectedShoppingListId(created.shoppingList.id);
+    return created.shoppingList;
+  };
+
   // Add a single ingredient to the user's default/selected list (no picker).
   const handleAddSingleIngredient = async (ingredient: RecipeIngredient) => {
     if (!recipeId) {
       toastService.error(t('recipes.noIngredientsToAdd'));
       return;
     }
-    const targetList = getShoppingListById(targetListId);
-    if (!targetList) {
-      toastService.error(t('recipes.createListFirst'));
-      return;
-    }
+    const targetList =
+      getShoppingListById(targetListId) ?? (await createFirstList());
+    if (!targetList) return;
 
     const rows = recipeShoppingRows(recipeId, [ingredient], {
       unnamed: t('recipes.unnamedIngredient'),

@@ -58,6 +58,9 @@ export const kitTestIDs = {
   /** `BaseInput`'s error text, under the input's id. */
   inputError: (inputID: string) => `${inputID}-error`,
 
+  /** A `SegmentedControl`'s option, by the control's testID and its value. */
+  segmentedOption: (controlTestID: string, value: string) =>
+    `${controlTestID}-${value}`,
   /** `FilterTabs`: one tab, and the trailing action button. */
   filterTab: (prefix: string, tabId: string) => `${prefix}-${tabId}`,
   filterTabAction: (prefix: string) => `${prefix}-action`,

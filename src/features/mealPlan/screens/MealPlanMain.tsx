@@ -280,14 +280,12 @@ const MealPlanMainInner: React.FC = () => {
     if (permissions.canGenerateShoppingList) {
       headerActions.push({
         icon: 'cart-outline',
-        tone: 'primary',
         onPress: () => sheets.open({ type: 'shoppingList' }),
         accessibilityLabel: t('mealPlanMain.generateShoppingListLabel'),
       });
     }
     headerActions.push({
       icon: 'ellipsis-vertical',
-      tone: 'textSecondary',
       onPress: () => sheets.open({ type: 'settings' }),
       accessibilityLabel: t('mealPlanMain.planSettingsLabel'),
     });

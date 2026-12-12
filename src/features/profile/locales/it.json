@@ -204,8 +204,8 @@
   },
   "personalInformation": {
     "sectionPrivacySettings": "Impostazioni Privacy",
-    "displayNameSubtitle": "Visibile a tutti",
-    "profileVisibilitySubtitle": "Chi vede la tua foto, il tuo nome e la tua biografia",
+    "displayNameSubtitle": "Visibile a tutti, qualunque sia la visibilità del profilo",
+    "profileVisibilitySubtitle": "Chi vede la tua foto, il tuo nome completo e la tua biografia",
     "email": "Email",
     "firstName": "Nome",
     "lastName": "Cognome",

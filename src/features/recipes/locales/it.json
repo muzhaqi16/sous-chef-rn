@@ -297,7 +297,6 @@
     "couldNotAddIngredients": "Impossibile aggiungere gli ingredienti: {{error}}",
     "addIngredientToListFailed": "Impossibile aggiungere l'ingrediente alla lista della spesa.",
     "addIngredientsToListFailed": "Impossibile aggiungere gli ingredienti alla lista della spesa.",
-    "createListFirst": "Crea prima una lista della spesa.",
     "addedToList": "Aggiunto a \"{{listName}}\"",
     "shoppingListNotFound": "Lista della spesa non trovata.",
     "addedItemsToListUpdated": "Aggiunti {{count}} articoli a \"{{listName}}\", aggiornati {{updated}}",

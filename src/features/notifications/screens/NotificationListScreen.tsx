@@ -110,7 +110,7 @@ const NotificationFeed: React.FC<{
       title={t('labels.notifications')}
       actions={[
         {
-          icon: 'settings',
+          icon: 'settings-outline',
           accessibilityLabel: t('a11y.notificationSettings'),
           onPress: toNotificationSettings,
         },

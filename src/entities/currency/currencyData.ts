@@ -37,5 +37,5 @@ export const useCurrencies = (): readonly Currency[] | null =>
 
 /** Asks the feed for the currencies again, as a failed read's retry does. */
 export const readCurrenciesAgain = (): void => {
-  feedEngine.catchUp();
+  feedEngine.retry();
 };

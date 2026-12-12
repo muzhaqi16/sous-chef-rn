@@ -116,7 +116,7 @@ const ReportItemOption = ({ onPress }: { onPress: () => void }) => {
       accessibilityRole="button"
       accessibilityLabel={t('reportItem.footer')}
     >
-      <Icon name="alert-circle-outline" size="xsPlus" tone="secondary" />
+      <Icon name="alert-circle-outline" size="xsPlus" tone="textSecondary" />
       <Text role="caption" tone="secondary">
         {t('reportItem.footer')}
       </Text>

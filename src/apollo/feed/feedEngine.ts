@@ -49,6 +49,8 @@ const MAX_SCOPES_PER_CALL = 25;
  */
 const CONCURRENT_KINDS = 4;
 const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
+/** Failed passes in a row after which what the feed owes is failed, not loading. */
+const STALL_AFTER_FAILURES = 3;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
 
@@ -102,6 +104,10 @@ export class FeedEngine {
   /** This pass: a request failed transiently, and one was answered. */
   private passFailed = false;
   private passAnswered = false;
+  /** This pass: a read was refused for a reason asking again will not change. */
+  private passRefused = false;
+  private stalled = false;
+  private readonly stallWatchers = new Set<() => void>();
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
   private wakeAt = Number.POSITIVE_INFINITY;
   private pass: Promise<void> = Promise.resolve();
@@ -142,6 +148,8 @@ export class FeedEngine {
     this.cancelFill = undefined;
     this.notBefore = 0;
     this.failures = 0;
+    this.passRefused = false;
+    this.setStalled(false);
     clearTimeout(this.wakeTimer);
     this.wakeTimer = undefined;
     this.wakeAt = Number.POSITIVE_INFINITY;
@@ -156,6 +164,32 @@ export class FeedEngine {
     this.scopesOwed = true;
     if (announce) this.announceOwed = true;
     this.drain();
+  }
+
+  /**
+   * Whether the feed cannot read what it owes: its last pass had a read
+   * refused, or passes keep failing. A scope it has not read is then failed,
+   * not loading. It still reads again at every signal.
+   */
+  readonly isStalled = (): boolean => this.stalled;
+
+  readonly watchStalled = (watcher: () => void): (() => void) => {
+    this.stallWatchers.add(watcher);
+    return () => {
+      this.stallWatchers.delete(watcher);
+    };
+  };
+
+  /** Asked for by the person: what failed is loading again while it is read. */
+  retry(): void {
+    this.setStalled(false);
+    this.catchUp();
+  }
+
+  private setStalled(next: boolean): void {
+    if (next === this.stalled) return;
+    this.stalled = next;
+    for (const watcher of [...this.stallWatchers]) watcher();
   }
 
   /** Told the scopes each announced read gained and dropped. */
@@ -235,6 +269,7 @@ export class FeedEngine {
     const { session } = this;
     this.passFailed = false;
     this.passAnswered = false;
+    this.passRefused = false;
     this.pass = this.runOwed(session)
       .catch((error: unknown) => {
         logger.warn('Feed: a pass stopped', error);
@@ -242,6 +277,11 @@ export class FeedEngine {
       .finally(() => {
         this.draining = false;
         this.countFailures(this.passFailed, this.passAnswered);
+        if (session === this.session) {
+          this.setStalled(
+            this.passRefused || this.failures >= STALL_AFTER_FAILURES,
+          );
+        }
         if (
           !this.scopesOwed &&
           !this.laterReachOwed &&
@@ -333,7 +373,8 @@ export class FeedEngine {
    * it ends; a later, shorter one never lifts it. Another transient refusal
    * (`RETRY`, a lost connection, a 5xx) is asked again after a backoff, or
    * sooner if something else asks: nothing else wakes a pass the socket did
-   * not see fail.
+   * not see fail. Any other refusal is asked again only at the next signal,
+   * and stalls the feed meanwhile.
    */
   private paceAfter(error: unknown): void {
     const wait = serverWaitMs(error);
@@ -346,7 +387,9 @@ export class FeedEngine {
     if (retryable && (type === 'network' || type === 'server')) {
       this.passFailed = true;
       this.wakeIn(backoffDelay(this.failures, TRANSIENT_BACKOFF));
+      return;
     }
+    this.passRefused = true;
   }
 
   /** False leaves the read owed, and removes nothing. */

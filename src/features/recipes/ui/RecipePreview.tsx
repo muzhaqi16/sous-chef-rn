@@ -75,6 +75,7 @@ export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
           check={household.check}
           flagged={household.flagged}
           restrictionsApply={household.restrictionsApply}
+          onRetry={household.retry}
         />
         <RecipeDetailsNotice
           details={displayData.details}

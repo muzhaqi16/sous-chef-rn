@@ -112,7 +112,9 @@ describe('Header', () => {
         ]}
       />,
     );
-    expect(screen.getByText('5')).toBeTruthy();
+    // Drawn only: the action's own label carries a count to a screen reader.
+    expect(screen.getByText('5', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('5')).toBeNull();
   });
 
   it('does not render badge when badge is 0', () => {

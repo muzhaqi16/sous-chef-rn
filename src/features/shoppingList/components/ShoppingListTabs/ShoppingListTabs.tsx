@@ -273,10 +273,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   const currentItems = index === 0 ? unpurchasedItems : purchasedItems;
   const showClear = permissions.canRemoveItems && currentItems.length > 0;
 
-  const counts = {
-    shopping: unpurchasedCount,
-    purchased: purchasedCount,
-  };
+  // A read still pending holds no items: its zeros are unknown, not counts.
+  const counts = loading
+    ? undefined
+    : { shopping: unpurchasedCount, purchased: purchasedCount };
 
   const jumpTo = (key: ShoppingListTabId) => {
     const routeIndex = ROUTE_KEYS.indexOf(key);

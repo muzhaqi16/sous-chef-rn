@@ -10,6 +10,7 @@ import type { ItemPhoto } from '#domain/image';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
+import { t } from '#i18n';
 import { ItemPhotoViewer } from '../ItemPhotoViewer';
 
 const photo = (id: string, overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
@@ -43,6 +44,22 @@ const renderViewer = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+});
+
+describe('ItemPhotoViewer photo names', () => {
+  it('names a photo by its perspective', () => {
+    renderViewer({ photos: [photo('photo-1', { perspective: 'front' })] });
+    expect(
+      screen.getByRole('image', { name: t('itemPhotos.perspective.front') }),
+    ).toBeOnTheScreen();
+  });
+
+  it('names a photo with no perspective as a photo', () => {
+    renderViewer();
+    expect(
+      screen.getByRole('image', { name: t('itemPhotos.photo') }),
+    ).toBeOnTheScreen();
+  });
 });
 
 describe('ItemPhotoViewer set-as-main action', () => {

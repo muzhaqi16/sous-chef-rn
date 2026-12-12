@@ -1,5 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   SafeAreaProvider,
@@ -28,6 +27,7 @@ import { CoreSubscriptionProvider } from '#bootstrap/CoreSubscriptionProvider';
 import {
   OverlayBackdropProvider,
   GlobalBackdrop,
+  BackdropCoveredView,
 } from '#components/providers/OverlayBackdropProvider';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
@@ -78,7 +78,7 @@ const App = () => {
                             nothing needs to sit inside it
                         4. BottomSheetModal portals (including ActionTray) render on top via @gorhom/bottom-sheet */}
                         <ThemedStatusBar />
-                        <View style={styles.container}>
+                        <BackdropCoveredView style={styles.container}>
                           <UpdateRequiredGate>
                             <AlertProvider>
                               <NotificationProvider>
@@ -88,7 +88,7 @@ const App = () => {
                           </UpdateRequiredGate>
                           <OfflineTransitionAnnouncer />
                           <OwedAccountSetup />
-                        </View>
+                        </BackdropCoveredView>
                         <GlobalBackdrop />
                         {/* Last, so the card composites above every screen's
                             header — including the ones on liquid glass. */}

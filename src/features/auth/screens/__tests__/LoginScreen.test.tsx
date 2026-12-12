@@ -80,9 +80,9 @@ describe('LoginScreen', () => {
 
     expect(screen.getByText('Sign in to Sous Chef')).toBeTruthy();
     expect(screen.getByText('Access your pantry and more')).toBeTruthy();
-    expect(screen.getByText('Log In')).toBeTruthy();
+    expect(screen.getByText('Sign in')).toBeTruthy();
     expect(screen.getByTestId(authTestIDs.loginSignUpLink)).toHaveTextContent(
-      "Don't have an account? Sign Up",
+      "Don't have an account? Create account",
     );
     fireEvent.press(screen.getByText('Forgot password?'));
     fireEvent.press(screen.getByTestId(authTestIDs.loginSignUpLink));
@@ -178,38 +178,15 @@ describe('LoginScreen', () => {
 });
 
 describe('LoginScreen remembering the sign-in', () => {
-  it('prompts once per sign-in however often the screen renders', async () => {
-    useStore.getState().setPostLoginCredentials({ email: EMAIL });
-
-    const view = renderOnDevice(<LoginScreen />);
-    view.rerender(<LoginScreen />);
-    view.rerender(<LoginScreen />);
-    await drainTimers();
-
-    expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(alertService.alert).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.stringContaining(EMAIL),
-      expect.any(Array),
-    );
-  });
-
-  it('says so when the sign-in could not be saved, and still enters the app', async () => {
-    jest
-      .spyOn(jest.requireActual('#services/auth/deviceId'), 'ensureDeviceId')
-      .mockResolvedValue(null);
-    useStore.getState().setPostLoginCredentials({ email: EMAIL });
+  // The set-up step after sign-in offers it (PostLoginBiometricScreen).
+  it('asks nothing over the sign-in screen', async () => {
+    useStore
+      .getState()
+      .setPostLoginCredentials({ email: EMAIL, offer: 'rememberSignIn' });
 
     renderOnDevice(<LoginScreen />);
     await drainTimers();
-    // Button 1 is "Remember".
-    const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
-    buttons?.[1]?.onPress?.();
-    await drainTimers();
 
-    expect(toastService.error).toHaveBeenCalledWith(
-      'Failed to save login information',
-    );
-    expect(useStore.getState().navigationState).toBe('main_app');
+    expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import type { MealTypeGroup } from '#features/mealPlan/hooks/useDailyMeals';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 
 interface DayMealListProps {
   selectedDate: Date;
@@ -44,10 +45,14 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   // Ensure only one row's swipe-to-delete is open at a time across all sections.
   const { handleSwipeableWillOpen, handleSwipeableClose } =
     useSwipeableCoordinator();
+  const tabBarHeight = useTabBarHeight();
   return (
     <SwipeAwareScrollComponent
       style={styles.container}
-      contentContainerStyle={[styles.content, isEmpty && styles.contentEmpty]}
+      contentContainerStyle={[
+        styles.content(tabBarHeight),
+        isEmpty && styles.contentEmpty,
+      ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         onRefresh ? (
@@ -92,11 +97,11 @@ const styles = StyleSheet.create((theme, rt) => ({
   },
   // The list owns the gutter for everything it renders, rows included, and
   // spaces its blocks: the header's notes and each meal's section.
-  content: {
+  content: (tabBarHeight: number) => ({
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
     gap: theme.layout.stackGap,
-  },
+  }),
   contentEmpty: {
     flexGrow: 1,
   },

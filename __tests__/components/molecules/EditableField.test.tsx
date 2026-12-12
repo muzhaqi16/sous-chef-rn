@@ -32,24 +32,4 @@ describe('EditableField', () => {
     expect(screen.getByText('Display Name')).toBeTruthy();
     expect(screen.getByText('John Doe')).toBeTruthy();
   });
-
-  it('is defined as a component', () => {
-    expect(EditableField).toBeDefined();
-  });
-
-  it('renders without crashing with all props', () => {
-    render(
-      <EditableField
-        {...defaultProps}
-        placeholder="Enter name"
-        validation={v => (v.length < 2 ? 'Too short' : null)}
-      />,
-    );
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom placeholder', () => {
-    render(<EditableField {...defaultProps} placeholder="Enter name" />);
-    expect(screen.toJSON()).toBeTruthy();
-  });
 });

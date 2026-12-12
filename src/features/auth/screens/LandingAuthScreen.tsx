@@ -61,13 +61,13 @@ export function LandingAuthScreen() {
         <View style={styles.buttons}>
           <Button
             testID={authTestIDs.landingSignUpButton}
-            title={t('auth.signupTitle')}
+            title={t('auth.signUp')}
             onPress={toSignUp}
             fullWidth
           />
           <Button
             testID={authTestIDs.landingLoginButton}
-            title={t('auth.haveAccountButton')}
+            title={t('auth.signIn')}
             onPress={toLogin}
             variant="secondary"
             fullWidth
@@ -83,6 +83,7 @@ export function LandingAuthScreen() {
           {t('auth.legalNotice')}
           {'\n'}
           <Link
+            inline
             variant="subtle"
             href={getWebAppUrl(`/terms-of-use/${SITE_TAGS}`)}
             testID={authTestIDs.termsLink}
@@ -91,6 +92,7 @@ export function LandingAuthScreen() {
           </Link>{' '}
           {t('auth.legalAnd')}{' '}
           <Link
+            inline
             variant="subtle"
             href={getWebAppUrl(`/privacy-policy/${SITE_TAGS}`)}
             testID={authTestIDs.privacyLink}

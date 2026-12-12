@@ -5,6 +5,7 @@
     "pushNotifications": "Notifiche push",
     "pushNotificationsDesc": "Ricevi notifiche push sul tuo dispositivo",
     "dismissA11y": "Ignora notifica",
+    "unreadA11y": "Non letta",
     "emailNotifications": "Notifiche email",
     "emailNotificationsDesc": "Promemoria di scadenza, il riepilogo settimanale e idee per ricette via email",
     "pantry": "Notifiche dispensa",

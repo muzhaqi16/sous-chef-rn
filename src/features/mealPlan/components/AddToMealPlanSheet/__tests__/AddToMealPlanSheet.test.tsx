@@ -14,6 +14,7 @@ import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.
 import { t } from '#i18n';
 import { toDateKey } from '#domain/dateKey';
 import { isRecord } from '#utils/isRecord';
+import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 
 const TODAY = new Date();
@@ -65,6 +66,10 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe('AddToMealPlanSheet', () => {
   it('asks for the day and the meal on the plan it adds to', () => {
     openSheet(new EdgeServer(), thisWeek);
@@ -96,6 +101,46 @@ describe('AddToMealPlanSheet', () => {
       },
     ]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('adds on the meal whose part of the day it is when none is picked', async () => {
+    // Only the clock, at 14:00 on the plan's first day.
+    jest.useFakeTimers({
+      now: new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 14),
+      doNotFake: [
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'requestIdleCallback',
+        'cancelIdleCallback',
+        'setImmediate',
+        'clearImmediate',
+        'setInterval',
+        'clearInterval',
+        'setTimeout',
+        'clearTimeout',
+      ],
+    });
+    const server = queueing().answers(MealTimesDocument, {
+      me: {
+        id: 'user-1',
+        mealTimes: [
+          { mealType: 'BREAKFAST', time: '08:00' },
+          { mealType: 'LUNCH', time: '12:30' },
+          { mealType: 'DINNER', time: '18:30' },
+        ],
+      },
+    });
+    openSheet(server, thisWeek);
+    await server.answered(MealTimesDocument);
+
+    await userEvent.setup().press(addButton());
+    await server.answered(CreateMealPlanItemDocument);
+
+    expect(mealsSent(server).map(meal => meal.mealType)).toEqual(['LUNCH']);
   });
 
   it('opens fresh: the meal picked goes with the closing', async () => {

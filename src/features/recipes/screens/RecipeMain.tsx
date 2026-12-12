@@ -278,14 +278,12 @@ const RecipeMainInner: React.FC = () => {
   const headerActions: BarAction[] = [
     {
       icon: 'bookmark-outline',
-      tone: 'textSecondary',
       onPress: toSavedRecipes,
       accessibilityLabel: t('recipes.savedRecipes'),
       onMeasure: rect => setButtonRect('savedButton', rect),
     },
     {
       icon: 'create-outline',
-      tone: 'textSecondary',
       onPress: toMyRecipes,
       accessibilityLabel: t('recipes.myRecipes'),
       onMeasure: rect => setButtonRect('myRecipesButton', rect),

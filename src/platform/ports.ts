@@ -161,6 +161,13 @@ export interface Haptics {
 export interface ScreenReader {
   /** Speaks `message` without moving focus; does nothing with no reader on. */
   announce(message: string): void;
+  /** Reports whether a reader is on soon after, then every change; returns the unsubscribe. */
+  subscribe(listener: (on: boolean) => void): () => void;
+  /**
+   * Reports once how long UI offering a control stays for this person: `ms`,
+   * or the OS's accessibility timeout when that is longer. Returns the cancel.
+   */
+  recommendedTimeout(ms: number, listener: (ms: number) => void): () => void;
 }
 
 /** The OS's own rating prompt; whether it appears is the OS's call. */

@@ -172,11 +172,12 @@ export function AuthFormTemplate<T extends FieldValues>({
               ]}
             >
               {footerText}{' '}
-              <Link disabled={footerLinkDisabled}>
+              {/* The row is the one target; a nested Link would be a second. */}
+              <Text role="bodyStrong" tone="accent">
                 {footerLinkCountdown && footerLinkCountdown > 0
                   ? `${footerLinkText} (${footerLinkCountdown}s)`
                   : footerLinkText}
-              </Link>
+              </Text>
             </Text>
           </Pressable>
         )}

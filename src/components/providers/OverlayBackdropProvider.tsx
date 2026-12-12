@@ -6,7 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { View } from 'react-native';
+import { View, type ViewProps } from 'react-native';
 import Animated, {
   cancelAnimation,
   makeMutable,
@@ -354,6 +354,8 @@ export const GlobalBackdrop: React.FC = () => {
   // The animated node takes no themed style, so the colour sits one level down.
   // iOS hit-testing skips a view under 0.01 alpha with all it holds, so the
   // touch layer sits beside the dim: a claim takes the tap at any opacity.
+  // With no claim it is not mounted: a full-screen press target stays in the
+  // accessibility tree even when it takes no touches.
   return (
     <>
       <Animated.View
@@ -362,14 +364,35 @@ export const GlobalBackdrop: React.FC = () => {
       >
         <View style={styles.scrim} />
       </Animated.View>
-      <Pressable
-        testID={kitTestIDs.overlayBackdrop}
-        style={StyleSheet.absoluteFill}
-        pointerEvents={isVisible ? 'auto' : 'none'}
-        onPress={handlePress}
-        accessible={false}
-      />
+      {isVisible ? (
+        <Pressable
+          testID={kitTestIDs.overlayBackdrop}
+          style={StyleSheet.absoluteFill}
+          onPress={handlePress}
+          accessible={false}
+        />
+      ) : null}
     </>
+  );
+};
+
+/**
+ * The app's content. While a claim is live the backdrop takes every touch meant
+ * for it, so screen readers leave it too: a sheet is modal to both.
+ */
+export const BackdropCoveredView: React.FC<ViewProps> = ({
+  children,
+  ...props
+}) => {
+  const covered = useOverlayBackdropPresence();
+  return (
+    <View
+      {...props}
+      importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={covered}
+    >
+      {children}
+    </View>
   );
 };
 

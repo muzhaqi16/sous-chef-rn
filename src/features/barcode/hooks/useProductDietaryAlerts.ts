@@ -39,7 +39,7 @@ export function useProductDietaryAlerts(itemId: string) {
   const members = useHomeMembers(homeId);
   // The scan's lookup stores these with the item, so this asks only for an
   // item that came another way.
-  const { loading, error } = useQuery(
+  const { loading, error, refetch } = useQuery(
     ProductDietaryAlertsDocument,
     homeId
       ? { variables: { itemId, homeId }, fetchPolicy: 'cache-first' }
@@ -77,5 +77,14 @@ export function useProductDietaryAlerts(itemId: string) {
   const caveat =
     answered && (alerts.length > 0 || restrictionsInPlay !== false);
 
-  return { check, alerts, alternatives, caveat };
+  return {
+    check,
+    alerts,
+    alternatives,
+    caveat,
+    /** Asks again after a failed check. */
+    retry: () => {
+      void refetch();
+    },
+  };
 }

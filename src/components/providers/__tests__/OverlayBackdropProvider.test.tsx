@@ -10,6 +10,7 @@ import {
   useOverlayBackdropOptional,
   useBackdropClaim,
   GlobalBackdrop,
+  BackdropCoveredView,
 } from '../OverlayBackdropProvider';
 
 jest.mock('react-native-worklets', () => ({
@@ -122,9 +123,8 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    // active=false → pointerEvents should be 'none'
-    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('none');
+    // active=false → no backdrop to press
+    expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
 
     rerender(
       <OverlayBackdropProvider>
@@ -133,8 +133,7 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
   });
 
   it("runs a claim's onPress for a tap on it, an unseen claim included", async () => {
@@ -164,8 +163,7 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
 
     // Consumer unmounts → effect cleanup → release → backdrop hides.
     rerender(
@@ -174,8 +172,7 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('none');
+    expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
   });
 
   it('keeps the backdrop active while at least one claim remains', () => {
@@ -193,8 +190,7 @@ describe('OverlayBackdropProvider', () => {
       </OverlayBackdropProvider>,
     );
 
-    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
 
     // Drop one claim — still one left.
     rerender(
@@ -203,8 +199,7 @@ describe('OverlayBackdropProvider', () => {
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
 
     // Drop the second — backdrop hides.
     rerender(
@@ -213,8 +208,7 @@ describe('OverlayBackdropProvider', () => {
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('none');
+    expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
   });
 
   it('does not subscribe to navigation state changes', () => {
@@ -240,8 +234,7 @@ describe('OverlayBackdropProvider', () => {
     act(() => {
       fireNavState();
     });
-    const backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
   });
 
   it('handles mixed static + dynamic claims simultaneously', () => {
@@ -287,8 +280,7 @@ describe('OverlayBackdropProvider', () => {
     );
 
     // Both claims should be active — backdrop is interactive.
-    let backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
     expect(staticId).not.toBeNull();
     expect(dynamicId).not.toBeNull();
     expect(staticId).not.toBe(dynamicId);
@@ -297,15 +289,13 @@ describe('OverlayBackdropProvider', () => {
     act(() => {
       releaseRef?.(staticId!);
     });
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('auto');
+    expect(screen.getByTestId(kitTestIDs.overlayBackdrop)).toBeOnTheScreen();
 
     // Drop the dynamic claim too — backdrop hides.
     act(() => {
       releaseRef?.(dynamicId!);
     });
-    backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('none');
+    expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
 
     // Sanity: silenced unused-var warnings — these would assert onPress
     // routing if we wired Pressable taps, but tap dispatch through the
@@ -353,8 +343,7 @@ describe('OverlayBackdropProvider', () => {
       releaseFn!(id);
     });
 
-    const backdrop = screen.getByTestId(kitTestIDs.overlayBackdrop);
-    expect(backdrop.props.pointerEvents).toBe('none');
+    expect(screen.queryByTestId(kitTestIDs.overlayBackdrop)).toBeNull();
   });
 
   it('release is a no-op for unknown ids', () => {
@@ -445,18 +434,54 @@ describe('overHost', () => {
   });
 });
 
+describe('BackdropCoveredView', () => {
+  const App: React.FC<{ sheetOpen: boolean }> = ({ sheetOpen }) => (
+    <OverlayBackdropProvider>
+      <BackdropCoveredView>
+        <Text>Screen behind</Text>
+      </BackdropCoveredView>
+      {!!sheetOpen && <DeclarativeConsumer active={true} />}
+    </OverlayBackdropProvider>
+  );
+
+  it('leaves the screen to screen readers while nothing covers it', () => {
+    render(<App sheetOpen={false} />);
+    expect(screen.getByText('Screen behind')).toBeTruthy();
+  });
+
+  it('hides the screen from screen readers while a sheet covers it', () => {
+    const { rerender } = render(<App sheetOpen={false} />);
+
+    rerender(<App sheetOpen={true} />);
+    expect(screen.queryByText('Screen behind')).toBeNull();
+    expect(
+      screen.getByText('Screen behind', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.getByText('declarative')).toBeTruthy();
+
+    rerender(<App sheetOpen={false} />);
+    expect(screen.getByText('Screen behind')).toBeTruthy();
+  });
+});
+
 describe('GlobalBackdrop', () => {
   it('renders nothing when used outside provider', () => {
     const { toJSON } = render(<GlobalBackdrop />);
     expect(toJSON()).toBeNull();
   });
 
-  it('renders when used inside provider', () => {
-    const { toJSON } = render(
+  // A press target the size of the screen stays in the accessibility tree even
+  // when it takes no touches, so with nothing open there is none.
+  it('leaves no press target with nothing open', () => {
+    render(
       <OverlayBackdropProvider>
         <GlobalBackdrop />
       </OverlayBackdropProvider>,
     );
-    expect(toJSON()).toBeTruthy();
+    expect(
+      screen.queryByTestId(kitTestIDs.overlayBackdrop, {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
   });
 });

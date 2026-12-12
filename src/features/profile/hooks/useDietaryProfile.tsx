@@ -25,6 +25,7 @@ import {
   updateDietaryProfileWrite,
 } from '#features/profile/offline/localWrites';
 import { newRestrictionRow } from '#features/profile/offline/restrictionRow';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /** The person's dietary profile with their own restrictions, oldest first. */
 type DietaryProfileWithRestrictions = DietaryProfile & {
@@ -44,7 +45,7 @@ const DIETARY_PROFILE_DEFAULTS: Omit<DietaryProfileWithRestrictions, 'id'> = {
 };
 
 const catchUp = async () => {
-  feedEngine.catchUp();
+  feedEngine.retry();
 };
 
 /**
@@ -58,7 +59,8 @@ export const useDietaryProfile = () => {
   const part = useAccount().account?.dietaryProfile ?? null;
   const { restrictions, held } = useDietaryRestrictions();
   const offline = useIsApiUnavailable();
-  const loading = !held && !offline;
+  const stalled = useFeedStalled();
+  const loading = !held && !offline && !stalled;
   const state = useDataState({
     loading,
     hasResult: held,

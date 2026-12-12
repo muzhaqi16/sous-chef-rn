@@ -347,7 +347,7 @@ const styles = StyleSheet.create(theme => ({
   fieldInput: {
     ...singleLineInputStyle(theme),
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.surface,
@@ -373,7 +373,7 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     backgroundColor: theme.colors.inputBackground,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     color: theme.colors.inputText,
   },
   // Under the rows' text, which sits on the gutter (`AutocompleteRow`).

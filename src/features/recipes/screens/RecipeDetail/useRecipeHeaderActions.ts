@@ -101,7 +101,7 @@ export function useRecipeHeaderActions(
               ? t('recipes.unfavoriteA11y')
               : t('recipes.favoriteA11y'),
             onPress: handleHeartPress,
-            tone: 'favorite',
+            tone: isInFavorites ? 'favorite' : undefined,
             loading: busy,
             testID: recipesTestIDs.heartButton,
           } satisfies HeaderAction,
@@ -112,7 +112,6 @@ export function useRecipeHeaderActions(
           {
             icon: 'calendar-outline',
             onPress: openMealPlan,
-            variant: 'primary',
             accessibilityLabel: t('recipes.addToMealPlanA11y'),
             testID: recipesTestIDs.mealPlanButton,
           } satisfies HeaderAction,
@@ -124,7 +123,6 @@ export function useRecipeHeaderActions(
             icon: 'create-outline',
             accessibilityLabel: t('labels.edit'),
             onPress: () => toRecipeEdit({ recipeId }),
-            variant: 'primary',
             testID: recipesTestIDs.editButton,
           } satisfies HeaderAction,
           {
@@ -134,7 +132,6 @@ export function useRecipeHeaderActions(
             onPress: () => {
               void setSubmitted(recipeId, status === 'DRAFT');
             },
-            variant: 'primary',
             loading: publishing,
             accessibilityLabel: t(PUBLISH_ACTION_LABEL[status]),
             testID: recipesTestIDs.publishButton,
@@ -148,7 +145,6 @@ export function useRecipeHeaderActions(
             onPress: () => {
               void handleForkRecipe();
             },
-            variant: 'primary',
             loading: forking,
             accessibilityLabel: t('recipes.forkA11y'),
             testID: recipesTestIDs.forkButton,
@@ -161,7 +157,6 @@ export function useRecipeHeaderActions(
             icon: isInOtherFolder ? 'folder' : 'folder-outline',
             accessibilityLabel: t('folderPicker.selectFolder'),
             onPress: handleFolderPress,
-            variant: 'primary',
             disabled: busy,
             testID: recipesTestIDs.folderButton,
           } satisfies HeaderAction,
@@ -173,7 +168,6 @@ export function useRecipeHeaderActions(
             icon: 'flag-outline',
             accessibilityLabel: t('reports.reportRecipe'),
             onPress: () => openSheet({ type: 'report', target: reportTarget }),
-            variant: 'secondary',
             testID: recipesTestIDs.reportButton,
           } satisfies HeaderAction,
         ]

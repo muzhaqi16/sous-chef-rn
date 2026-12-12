@@ -38,6 +38,7 @@ export function usePantryScreen() {
     selectedHomeId,
     setSelectedPantryId,
     homeCount,
+    homesLoading,
     isReady,
   } = useCurrentPantry();
 
@@ -119,8 +120,11 @@ export function usePantryScreen() {
   const noHomeSelected =
     isReady && !selectedHomeId && homeCount !== null && homeCount > 0;
   const noHomes = isReady && !selectedHomeId && homeCount === 0;
-  // No home and no answer for the list: the read failed, which is not "none".
-  const homesUnanswered = isReady && !selectedHomeId && homeCount === null;
+  // The homes are not held yet, so no pantry may resolve even with a home
+  // selected: loading while they are on their way, offline or failed when
+  // not — never "none".
+  const homesUnheld = isReady && homeCount === null;
+  const homesPending = homesUnheld && homesLoading;
   // Requires the home itself to have resolved. `isReady` alone isn't enough:
   // `useDefaultHome` flips it early off persisted home/pantry ids, before the
   // homes are held, so there is a window where `pantries` is empty purely
@@ -137,13 +141,14 @@ export function usePantryScreen() {
   // Classified on the FETCHED set: a failed read must not reach the
   // "add your first item" empty state, which invites duplicates.
   const itemsState = useDataState({
-    loading,
+    loading: loading || homesPending,
     hasResult,
-    skipped: skipped && !homesUnanswered,
+    skipped: skipped && !homesUnheld,
     isEmpty: rawPantryItems.length === 0,
   });
 
-  const isLoadingInitial = (!isReady || loading) && pantryItems.length === 0;
+  const isLoadingInitial =
+    (!isReady || loading || homesPending) && pantryItems.length === 0;
 
   // 7. Sort change handler
   const handleSortChange = (

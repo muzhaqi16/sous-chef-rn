@@ -5,7 +5,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
 import type { MealTemplate, TemplateMeal } from './domain/mealTemplate';
 import {
-  catchUp,
+  readAgain,
   MEAL_TEMPLATE_KIND,
   useHeldRoots,
   useOutOfReach,
@@ -73,7 +73,7 @@ export function useHeldMealTemplate(id: string | null) {
   return {
     template: row ? toMealTemplate(row) : null,
     notFound,
-    refetch: catchUp,
+    refetch: readAgain,
   };
 }
 

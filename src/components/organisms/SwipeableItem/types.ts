@@ -70,6 +70,8 @@ export interface SwipeableItemProps {
 export interface ActionButtonProps {
   onPress: () => void;
   icon: React.ComponentProps<typeof Icon>['name'];
+  /** What a screen reader says for the button: its icon names nothing. */
+  accessibilityLabel: string;
   /** @deprecated The button is rendered as an outlined circle; backgroundColor is ignored. */
   backgroundColor?: string;
   label?: string;

@@ -25,11 +25,6 @@ describe('TagPicker', () => {
     expect(screen.getByText('Filter by Tags')).toBeTruthy();
   });
 
-  it('renders tag list container', () => {
-    const { toJSON } = render(<TagPicker {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('shows no tags selected text when none selected', () => {
     render(<TagPicker {...defaultProps} />);
     expect(screen.getByText('No tags selected')).toBeTruthy();
@@ -43,6 +38,12 @@ describe('TagPicker', () => {
   it('shows singular tag selected text', () => {
     render(<TagPicker {...defaultProps} selectedTags={['Dairy']} />);
     expect(screen.getByText('1 tag selected')).toBeTruthy();
+  });
+
+  it('announces each tag as a checkbox, ticked when picked', () => {
+    render(<TagPicker {...defaultProps} selectedTags={['Dairy']} />);
+    expect(screen.getByRole('checkbox', { name: 'Dairy' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Meat' })).not.toBeChecked();
   });
 
   it('renders with fewer than 5 tags without search', () => {

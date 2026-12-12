@@ -1,6 +1,7 @@
 'use no memo';
 
 import React from 'react';
+import { Dimensions } from 'react-native';
 import { render, userEvent, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { CardContent } from '#features/pantry/components/BaseItemCard/CardContent';
@@ -25,11 +26,6 @@ jest.mock('#components/organisms/SwipeableItem/SwipeableItem', () => ({
 }));
 
 describe('BaseItemCard', () => {
-  it('renders without crashing', () => {
-    render(<BaseItemCard accessibilityLabel="Row" />);
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
   it('renders children content', () => {
     render(
       <BaseItemCard accessibilityLabel="Row">
@@ -117,5 +113,39 @@ describe('BaseItemCard', () => {
       </BaseItemCard>,
     );
     expect(screen.getByText('Swipeable')).toBeTruthy();
+  });
+});
+
+describe('CardContent', () => {
+  const atFontScale = (fontScale: number) =>
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('keeps the name and its detail to one line at the default text size', () => {
+    atFontScale(1);
+    render(<CardContent title="Chicken Thigh" subtitle="Expired" />);
+
+    expect(screen.getByText('Chicken Thigh').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Expired').props.numberOfLines).toBe(1);
+  });
+
+  it('gives the name and its detail a second line when text is enlarged', () => {
+    atFontScale(2);
+    render(
+      <CardContent
+        title="Boneless Skinless Chicken Thighs"
+        subtitle="Expired 12 days ago"
+      />,
+    );
+
+    expect(
+      screen.getByText('Boneless Skinless Chicken Thighs').props.numberOfLines,
+    ).toBe(2);
+    expect(screen.getByText('Expired 12 days ago').props.numberOfLines).toBe(2);
   });
 });

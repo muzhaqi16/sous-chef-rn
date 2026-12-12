@@ -9,6 +9,8 @@
     "openMealPlan": "Apri il tuo piano pasti",
     "itemsLeft_one": "Resta {{count}} articolo da comprare",
     "itemsLeft_other": "Restano {{count}} articoli da comprare",
+    "unreadCount_one": "{{count}} non letta",
+    "unreadCount_other": "{{count}} non lette",
     "householdHint": "Cambia o gestisci le tue case",
     "tutorialHouseholdTitle": "Tocca per gestire le case",
     "tutorialHouseholdSubtitle": "Passa da una casa all'altra o gestisci le impostazioni della casa",

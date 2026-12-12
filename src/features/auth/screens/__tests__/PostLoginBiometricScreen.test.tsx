@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, render, screen, userEvent } from '@testing-library/react-native';
 import { biometricService } from '#services/biometric/deviceCredential';
+import { t } from '#i18n';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { PostLoginBiometricScreen } from '../PostLoginBiometricScreen';
 
@@ -41,7 +43,10 @@ beforeEach(() => {
     navigationState: 'biometric_setup',
     userNavigationStates: {},
   });
-  useStore.getState().setPostLoginCredentials({ email: 'chef@example.com' });
+  useStore.getState().setPostLoginCredentials({
+    email: 'chef@example.com',
+    offer: 'biometrics',
+  });
 });
 
 afterEach(() => {
@@ -54,7 +59,7 @@ describe('PostLoginBiometricScreen', () => {
     await arrive();
 
     expect(screen.getByTestId('post-login-biometric-screen')).toBeTruthy();
-    expect(screen.getByText('Set up Face ID Login?')).toBeTruthy();
+    expect(screen.getByText('Set up Face ID sign-in?')).toBeTruthy();
     expect(screen.getByText('Enable Now')).toBeTruthy();
     expect(screen.getByText('Not now')).toBeTruthy();
   });
@@ -84,5 +89,72 @@ describe('PostLoginBiometricScreen', () => {
     );
     expect(declined()).toBe(false);
     expect(useStore.getState().navigationState).toBe('main_app');
+  });
+
+  // A device without biometrics: the same step offers to remember the sign-in.
+  describe('on a device without biometrics', () => {
+    const promptDeclined = () =>
+      useStore.getState().userNavigationStates[USER_ID]
+        ?.credentialPromptDeclined;
+
+    beforeEach(() => {
+      useStore.getState().setPostLoginCredentials({
+        email: 'chef@example.com',
+        offer: 'rememberSignIn',
+      });
+    });
+
+    it('offers to remember the sign-in for the address, or not now', async () => {
+      await arrive();
+
+      expect(screen.getByText(t('rememberMe.title'))).toBeTruthy();
+      expect(
+        screen.getByText(t('rememberMe.body', { email: 'chef@example.com' })),
+      ).toBeTruthy();
+      expect(screen.getByText(t('rememberMe.remember'))).toBeTruthy();
+      expect(screen.queryByText('Set up Face ID sign-in?')).toBeNull();
+    });
+
+    it('enrols a device credential and enters the app on Remember', async () => {
+      const user = userEvent.setup();
+      await arrive();
+
+      await user.press(screen.getByText(t('rememberMe.remember')));
+      await act(async () => undefined);
+
+      expect(biometricService.enrolDeviceCredential).toHaveBeenCalledWith(
+        'chef@example.com',
+      );
+      expect(promptDeclined()).toBeFalsy();
+      expect(useStore.getState().postLoginCredentials).toBeNull();
+      expect(useStore.getState().navigationState).toBe('main_app');
+    });
+
+    it('says the sign-in was not saved, and still enters the app', async () => {
+      jest
+        .mocked(biometricService.enrolDeviceCredential)
+        .mockResolvedValueOnce('unsaved');
+      const toast = jest.spyOn(toastService, 'error');
+      const user = userEvent.setup();
+      await arrive();
+
+      await user.press(screen.getByText(t('rememberMe.remember')));
+      await act(async () => undefined);
+
+      expect(toast).toHaveBeenCalledWith(t('errors.saveLoginFailed'));
+      expect(useStore.getState().navigationState).toBe('main_app');
+      toast.mockRestore();
+    });
+
+    it('is not offered again on this install after Not now', async () => {
+      const user = userEvent.setup();
+      await arrive();
+
+      await user.press(screen.getByText(t('rememberMe.notNow')));
+
+      expect(promptDeclined()).toBe(true);
+      expect(biometricService.enrolDeviceCredential).not.toHaveBeenCalled();
+      expect(useStore.getState().navigationState).toBe('main_app');
+    });
   });
 });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavigationContext, usePreventRemove } from '@react-navigation/native';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
@@ -17,13 +17,8 @@ import { PasswordInput } from '#components/molecules/PasswordInput';
 import { loginSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
 import type { SignInCredentials } from '#features/auth/domain/credentials';
-import { useRememberMe } from '#features/auth/hooks/useRememberMe';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
-import {
-  useAuthIsLoading,
-  useHasStoredCredentials,
-  usePostLoginState,
-} from '#store/useAppStore';
+import { useAuthIsLoading, useHasStoredCredentials } from '#store/useAppStore';
 import { useBiometricBackoff } from '../hooks/useBiometricBackoff';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -97,42 +92,7 @@ export function LoginScreen(): React.JSX.Element {
   const { t } = useTranslation();
   const { navigateToForgotPassword, navigateToSignUp } = useAuthNavigation();
   const authIsLoading = useAuthIsLoading();
-  const { postLoginCredentials, setPostLoginCredentials, setNavigationState } =
-    usePostLoginState();
-  // The sign-in lasts until the remember-login answer is acted on: the alert
-  // closes on the tap, before the enrolment behind "Remember" has finished.
-  const isLoggingIn = authIsLoading || !!postLoginCredentials;
-
-  // On an eligible login authService stashes the credentials and stays on the
-  // auth screen; the RememberMe modal's answer saves them or not, then clears
-  // the stash and enters the app.
-  const finishRememberMe = () => {
-    setPostLoginCredentials(null);
-    setNavigationState('main_app');
-  };
-
-  const { showRememberMePrompt } = useRememberMe({
-    // The password is not stored: enrolment asks the server for a device-bound
-    // credential and puts that behind biometry instead.
-    onAccept: async ({ email }) => {
-      if ((await biometricService.enrolDeviceCredential(email)) === 'unsaved') {
-        toastService.error(t('errors.saveLoginFailed'));
-      }
-      finishRememberMe();
-    },
-    onDecline: finishRememberMe,
-  });
-
-  // Each call pushes a new alert, and the effect re-runs whenever the prompt
-  // closure changes identity, so one stash must prompt exactly once.
-  const promptedFor = useRef<typeof postLoginCredentials>(null);
-  useEffect(() => {
-    if (!postLoginCredentials || promptedFor.current === postLoginCredentials) {
-      return;
-    }
-    promptedFor.current = postLoginCredentials;
-    showRememberMePrompt(postLoginCredentials);
-  }, [postLoginCredentials, showRememberMePrompt]);
+  const isLoggingIn = authIsLoading;
 
   const [biometricSlotSeenOnMount, setShouldShowBiometricButton] =
     useState(false);
@@ -335,7 +295,7 @@ export function LoginScreen(): React.JSX.Element {
           });
           navigateToForgotPassword();
         }}
-        submitText={isLoggingIn ? t('auth.loggingIn') : t('auth.logIn')}
+        submitText={isLoggingIn ? t('auth.loggingIn') : t('auth.signIn')}
         submitButtonTestID={authTestIDs.loginSubmitButton}
         submitError={refusalMessage}
         onSubmit={form.handleSubmit(onSubmit, reportValidationErrors)}

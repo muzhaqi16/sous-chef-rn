@@ -168,7 +168,7 @@ const styles = StyleSheet.create(theme => ({
     borderWidth: theme.borderWidth.hairline,
     color: theme.colors.textPrimary,
     backgroundColor: theme.colors.surfaceVariant,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     variants: {
       error: {
         true: { borderColor: theme.colors.error },

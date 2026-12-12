@@ -16,6 +16,7 @@ import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
+import { useFeedStalled } from '#hooks/data/feedState';
 import type {
   Home,
   HomeListing,
@@ -220,8 +221,8 @@ function readListings(
     });
 }
 
-const catchUp = async () => {
-  feedEngine.catchUp();
+const readAgain = async () => {
+  feedEngine.retry();
 };
 
 /**
@@ -245,6 +246,7 @@ export function useHomeListings({
   refetch: () => Promise<void>;
 } {
   const store = heldReplica();
+  const stalled = useFeedStalled();
   const held = useTableRead(
     store,
     [HOME_TABLE.name, REACH_TABLE],
@@ -266,8 +268,8 @@ export function useHomeListings({
   );
   return {
     homes: active ? homes : undefined,
-    loading: active && !held && !offline,
-    refetch: catchUp,
+    loading: active && !held && !offline && !stalled,
+    refetch: readAgain,
   };
 }
 

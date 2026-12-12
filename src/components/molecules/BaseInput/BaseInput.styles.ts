@@ -23,7 +23,7 @@ export default StyleSheet.create(theme => ({
     alignItems: 'center',
     overflow: 'hidden',
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.inputBackground,
@@ -32,6 +32,8 @@ export default StyleSheet.create(theme => ({
       sm: 48,
       md: 52,
     },
+    // Groups merge in the order written, so `error` after `focused` keeps a
+    // field in error red while it has focus.
     variants: {
       focused: {
         true: { borderColor: theme.colors.primary },
@@ -109,14 +111,6 @@ export default StyleSheet.create(theme => ({
 
   errorText: {
     marginTop: theme.spacing.xs,
-    overflow: 'hidden',
-    opacity: 0,
-    maxHeight: 0,
-    variants: {
-      visible: {
-        true: { opacity: 1, maxHeight: 50 },
-      },
-    },
   },
 
   pressed: {

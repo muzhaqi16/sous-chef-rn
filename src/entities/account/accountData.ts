@@ -50,6 +50,7 @@ import {
   type AccountRow,
   type DietaryRestrictionRow,
 } from './accountRows.generated';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 const toAccount = (row: AccountRow): Account => ({
   id: row.id,
@@ -89,8 +90,8 @@ const toAccount = (row: AccountRow): Account => ({
   defaultHomeId: row.defaultHomeId,
 });
 
-const catchUp = async () => {
-  feedEngine.catchUp();
+const readAgain = async () => {
+  feedEngine.retry();
 };
 
 /**
@@ -100,10 +101,11 @@ const catchUp = async () => {
 export function useAccount() {
   const row = useAccountRow(useUserId() ?? null);
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   return {
     account: row ? toAccount(row) : null,
-    loading: !row && !offline,
-    refetch: catchUp,
+    loading: !row && !offline && !stalled,
+    refetch: readAgain,
   };
 }
 

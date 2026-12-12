@@ -31,6 +31,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   act,
+  fireEvent,
   render,
   screen,
   userEvent,
@@ -84,7 +85,7 @@ const TAB_APPEARANCE: TabAppearance = {
   MealPlan: {
     icon: { active: 'calendar', inactive: 'calendar-outline' },
     mainScreen: 'MealPlanMain',
-    titleKey: 'labels.mealPlan',
+    titleKey: 'navigation.tabs.mealPlan',
   },
 };
 
@@ -158,8 +159,9 @@ function renderTabBar(
 const flat = (style: StyleProp<ViewStyle>): ViewStyle =>
   StyleSheet.flatten(style) ?? {};
 
+/** The bar's least height: enlarged text grows it past this. */
 const barHeight = () =>
-  flat(screen.getByTestId(kitTestIDs.tabBar).props.style).height;
+  flat(screen.getByTestId(kitTestIDs.tabBar).props.style).minHeight;
 
 /** The add button's positioned container: its nearest ancestor with a `bottom`. */
 const addButtonBottom = () => {
@@ -390,6 +392,46 @@ describe('FloatingTabBar', () => {
       expect(pantryTab().queryByText(t('labels.pantry'))).not.toBeOnTheScreen();
     });
 
+    it('draws every label at one size: the largest at which the widest fits its tab', () => {
+      renderTabBar();
+      const labels = [
+        { route: 'Pantry', key: 'labels.pantry', width: 40 },
+        {
+          route: 'ShoppingList',
+          key: 'navigation.tabs.shoppingList',
+          width: 30,
+        },
+        { route: 'Recipe', key: 'labels.recipes', width: 120 },
+        { route: 'MealPlan', key: 'navigation.tabs.mealPlan', width: 35 },
+      ] as const;
+      const shown = labels.map(({ route, key }) =>
+        within(screen.getByTestId(kitTestIDs.tab(route))).getByText(t(key)),
+      );
+      const fontSizeOf = (index: number) => {
+        const label = shown[index];
+        if (!label) throw new Error(`no label ${index}`);
+        return StyleSheet.flatten(label.props.style)?.fontSize;
+      };
+      const fullSize = fontSizeOf(0);
+
+      // Each tab gives its label 60 wide; "Recipes" needs 120 at full size.
+      labels.forEach(({ route, key, width }, index) => {
+        const label = shown[index];
+        if (!label) throw new Error(`no label ${index}`);
+        fireEvent(label, 'layout', { nativeEvent: { layout: { width: 60 } } });
+        const fullWidth = within(screen.getByTestId(kitTestIDs.tab(route)))
+          .getAllByText(t(key), { includeHiddenElements: true })
+          .find(text => text !== label);
+        if (!fullWidth) throw new Error(`no full-width ${route} label`);
+        fireEvent(fullWidth, 'layout', { nativeEvent: { layout: { width } } });
+      });
+
+      expect(typeof fullSize).toBe('number');
+      const sizes = labels.map((_, index) => fontSizeOf(index));
+      expect(new Set(sizes).size).toBe(1);
+      expect(sizes[0]).toBe(Number(fullSize) / 2);
+    });
+
     it('keeps its height when labels are hidden, and the add button stays put', () => {
       renderTabBar();
       expect(barHeight()).toBe(TAB_BAR_HEIGHT);
@@ -422,6 +464,20 @@ describe('FloatingTabBar', () => {
       expect(addButtonBottom()).toBeGreaterThanOrEqual(
         barBottom + TAB_BAR_HEIGHT,
       );
+    });
+
+    it('lifts the + above a bar a wrapped label grew', () => {
+      withWindow(411, 915);
+      renderTabBar();
+      const atLeastHeight = addButtonBottom();
+
+      fireEvent(screen.getByTestId(kitTestIDs.tabBar), 'layout', {
+        nativeEvent: {
+          layout: { x: 0, y: 0, width: 400, height: TAB_BAR_HEIGHT + 30 },
+        },
+      });
+
+      expect(addButtonBottom()).toBe(atLeastHeight + 30);
     });
 
     it('keeps the + in the bar’s row in landscape, so the chrome is one row tall', () => {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { lightTheme } from '#theme/themes';
 import { SegmentedControl } from '../SegmentedControl';
 
 describe('SegmentedControl', () => {
@@ -64,10 +65,34 @@ describe('SegmentedControl', () => {
     expect(screen.getByTestId('seg-control')).toBeTruthy();
   });
 
+  it('names each option after the control and its value', async () => {
+    const user = userEvent.setup();
+    render(<SegmentedControl {...defaultProps} testID="seg-control" />);
+
+    const weekly = screen.getByTestId('seg-control-weekly');
+    expect(weekly).toBe(
+      screen.getByRole('radio', { name: 'weekly', checked: false }),
+    );
+    await user.press(weekly);
+    expect(defaultProps.onChange).toHaveBeenCalledWith('weekly');
+  });
+
   it('renders required indicator when label and required are set', () => {
     render(<SegmentedControl {...defaultProps} label="Type" required />);
     // Label component renders "Type" with nested " *" Text child
     expect(screen.getByText(/Type/)).toBeTruthy();
     expect(screen.getByText(/ \*/)).toBeTruthy();
+  });
+
+  // The control clips its segments, so even a compact one is drawn at the
+  // platform floor rather than leaning on a slop that could not reach.
+  it('takes a touch at the platform floor when compact', () => {
+    render(<SegmentedControl {...defaultProps} size="compact" />);
+
+    for (const segment of screen.getAllByRole('radio')) {
+      expect(segment).toHaveStyle({
+        minHeight: lightTheme.sizes.touchTarget.min,
+      });
+    }
   });
 });

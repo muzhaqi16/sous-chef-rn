@@ -109,10 +109,6 @@ export const SettingRow: React.FC<SettingRowProps> = ({
     }
   };
 
-  const handleSwitchChange = () => {
-    if (item.type === 'switch') item.onPress?.();
-  };
-
   const handleModalOptionPress = (optionValue: string) => () => {
     if (item.type === 'modal') item.onSave?.(optionValue);
     setModalVisible(false);
@@ -135,11 +131,7 @@ export const SettingRow: React.FC<SettingRowProps> = ({
     const baseLabel = item.subtitle
       ? `${item.label}, ${item.subtitle}`
       : item.label;
-    if (item.type === 'switch') {
-      return `${baseLabel}, ${
-        item.value ? t('settingRow.enabled') : t('settingRow.disabled')
-      }`;
-    } else if (item.type === 'modal' && item.options) {
+    if (item.type === 'modal' && item.options) {
       const selectedOption =
         item.options.find(opt => opt.value === item.value)?.label ??
         t('labels.select');
@@ -172,19 +164,22 @@ export const SettingRow: React.FC<SettingRowProps> = ({
 
   // A row that reports itself disabled is inert everywhere, not only in the
   // switch it greys: the label area is the rest of the same control.
-  const isInert = item.type === 'info' || !!item.disabled;
+  const isSwitch = item.type === 'switch';
+  const isLoading = isSwitch && !!item.loading;
+  const isInert = item.type === 'info' || !!item.disabled || isLoading;
 
   return (
     <>
       <AppPressable
-        testID={item.testID ?? kitTestIDs.settingButton(item.key)}
-        onPress={isInert ? undefined : handlePress}
-        // Selection tick on rows that do something on press. Info rows aren't
-        // pressable; switch rows toggle via the switch widget (a row-level
-        // haptic there would double-fire with the switch's own feedback).
-        haptic={
-          item.type !== 'info' && item.type !== 'switch' && !item.disabled
+        // A switch row IS the switch, so it carries the switch's id.
+        testID={
+          item.testID ??
+          (isSwitch
+            ? kitTestIDs.settingSwitch(item.key)
+            : kitTestIDs.settingButton(item.key))
         }
+        onPress={isInert ? undefined : handlePress}
+        haptic={!isInert}
         disabled={isInert}
         android_ripple={isInert ? undefined : RIPPLE.SUBTLE}
         style={[
@@ -192,11 +187,16 @@ export const SettingRow: React.FC<SettingRowProps> = ({
           isFirst && styles.rowFirst,
           isLast && styles.rowLast,
         ]}
-        accessibilityRole={item.type === 'info' ? 'text' : 'button'}
+        accessibilityRole={
+          item.type === 'info' ? 'text' : isSwitch ? 'switch' : 'button'
+        }
         accessibilityLabel={getAccessibilityLabel()}
         accessibilityHint={getActionHint()}
         accessibilityState={{
-          disabled: !!item.disabled || item.type === 'info',
+          disabled: isInert,
+          ...(isSwitch
+            ? { checked: item.value === true, busy: isLoading }
+            : {}),
         }}
       >
         <View style={styles.row}>
@@ -226,14 +226,19 @@ export const SettingRow: React.FC<SettingRowProps> = ({
           )}
 
           {item.type === 'switch' && (
-            <BaseSwitch
-              testID={item.testID ?? kitTestIDs.settingSwitch(item.key)}
-              accessibilityLabel={item.label}
-              value={item.value === true}
-              onValueChange={handleSwitchChange}
-              disabled={item.disabled}
-              loading={item.loading}
-            />
+            // Drawn only: the row takes the touch and speaks for the switch.
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <BaseSwitch
+                value={item.value === true}
+                onValueChange={handlePress}
+                disabled={item.disabled}
+                loading={item.loading}
+              />
+            </View>
           )}
 
           {item.type === 'modal' && (

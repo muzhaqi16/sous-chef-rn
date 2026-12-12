@@ -369,16 +369,30 @@ describe('header', () => {
   it('offers notifications and Profile, marking unread ones on the bell', async () => {
     await openToday({ unread: 3 });
 
+    // The badge draws the count; the bell's own name speaks it.
+    const bell = screen.getByTestId(todayTestIDs.notificationsButton);
     expect(
-      within(screen.getByTestId(todayTestIDs.notificationsButton)).getByText(
-        '3',
-      ),
+      within(bell).getByText('3', { includeHiddenElements: true }),
     ).toBeTruthy();
+    expect(bell).toHaveAccessibleName(
+      t('a11y.counterValue', {
+        label: t('labels.notifications'),
+        value: t('today.unreadCount', { count: 3 }),
+      }),
+    );
     fireEvent.press(screen.getByTestId(todayTestIDs.notificationsButton));
     fireEvent.press(screen.getByTestId(kitTestIDs.tab('Profile')));
 
     expect(mockNav.toNotifications).toHaveBeenCalled();
     expect(mockNav.toProfile).toHaveBeenCalled();
+  });
+
+  it('names the bell plainly with nothing unread', async () => {
+    await openToday();
+
+    expect(
+      screen.getByTestId(todayTestIDs.notificationsButton),
+    ).toHaveAccessibleName(t('labels.notifications'));
   });
 
   it("shows the user's photo for Profile, and the glyph without one", async () => {

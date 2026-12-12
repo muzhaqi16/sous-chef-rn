@@ -9,6 +9,8 @@
     "openMealPlan": "Hap planin e vakteve",
     "itemsLeft_one": "Mbetet {{count}} artikull për të blerë",
     "itemsLeft_other": "Mbeten {{count}} artikuj për të blerë",
+    "unreadCount_one": "{{count}} i palexuar",
+    "unreadCount_other": "{{count}} të palexuara",
     "householdHint": "Ndrysho ose menaxho shtëpitë",
     "tutorialHouseholdTitle": "Trokit për të menaxhuar shtëpitë",
     "tutorialHouseholdSubtitle": "Kalo mes shtëpive ose menaxho cilësimet e shtëpisë",

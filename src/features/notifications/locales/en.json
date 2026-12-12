@@ -5,6 +5,7 @@
     "pushNotifications": "Push Notifications",
     "pushNotificationsDesc": "Receive push notifications on your device",
     "dismissA11y": "Dismiss notification",
+    "unreadA11y": "Unread",
     "emailNotifications": "Email Notifications",
     "emailNotificationsDesc": "Expiry reminders, your weekly digest and recipe ideas by email",
     "pantry": "Pantry Notifications",

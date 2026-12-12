@@ -429,9 +429,4 @@ describe('SpotlightCoachMark degenerate-rect guard', () => {
     });
     expect(toJSON()).toBeNull();
   });
-
-  it('renders the overlay when the rect is valid', () => {
-    const { toJSON } = renderMark({ targetRect });
-    expect(toJSON()).not.toBeNull();
-  });
 });

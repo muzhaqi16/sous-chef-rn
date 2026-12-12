@@ -4,6 +4,7 @@ import {
   AccessibilityInfo,
   Platform,
   View,
+  type Insets,
   type ViewProps,
 } from 'react-native';
 
@@ -29,7 +30,11 @@ import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
+import { hitSlopFor } from '#theme/touchTarget';
+import { requirePlatform } from '#platform/install';
+import { useTranslation } from '#i18n';
 import {
+  toastAwaitsPerson,
   toastHoldMs,
   type ToastOptions,
   type ToastPresenter,
@@ -56,6 +61,38 @@ const TOAST_ICONS: Partial<Record<ToastType, IoniconName>> = {
 };
 
 const ThemedToastIcon = withUnistyles(Ionicons);
+
+/** A glyph in the card's foreground colour. */
+const ToastIcon: React.FC<{ name: IoniconName; type: ToastType }> = ({
+  name,
+  type,
+}) => (
+  <ThemedToastIcon
+    name={name}
+    uniProps={t => ({
+      size: t.sizes.icon.sm,
+      color:
+        type !== 'default' && type in t.colors.alertBanner
+          ? t.colors.alertBanner[type].text
+          : t.colors.textInverse,
+    })}
+  />
+);
+
+/** A press target in the card, its touch area padded to the platform floor. */
+const ToastButton: React.FC<React.ComponentProps<typeof Pressable>> = props => {
+  const [hitSlop, setHitSlop] = useState<Insets>();
+  return (
+    <Pressable
+      {...props}
+      hitSlop={hitSlop}
+      onLayout={event => {
+        const { width, height } = event.nativeEvent.layout;
+        setHitSlop(hitSlopFor(width, height));
+      }}
+    />
+  );
+};
 
 type ToastQueueState = {
   current: ToastOptions | null;
@@ -124,6 +161,9 @@ const ToastCard = forwardRef<
     type: ToastType;
     actionLabel?: string;
     onActionPress: () => void;
+    /** Shows a close control: the toast stays until the person dismisses it. */
+    closable: boolean;
+    onClosePress: () => void;
     interactive: boolean;
     topInset: number;
     animatedStyle: ReturnType<typeof useAnimatedStyle>;
@@ -135,6 +175,8 @@ const ToastCard = forwardRef<
     type,
     actionLabel,
     onActionPress,
+    closable,
+    onClosePress,
     interactive,
     topInset,
     animatedStyle,
@@ -142,6 +184,7 @@ const ToastCard = forwardRef<
   },
   ref,
 ) {
+  const { t } = useTranslation();
   const iconName = TOAST_ICONS[type];
   const variantStyles = styles.useVariants({
     type: type === 'default' ? undefined : type,
@@ -177,12 +220,6 @@ const ToastCard = forwardRef<
       {...hostProps}
       testID={kitTestIDs.toast(type)}
       pointerEvents={interactive ? 'auto' : 'none'}
-      // Android reads a live region on its own. iOS has no equivalent, so the
-      // provider announces there — see the effect that arms auto-dismiss.
-      accessibilityLiveRegion="polite"
-      accessible
-      accessibilityRole="alert"
-      accessibilityLabel={accessibilityLabelOf(message, detail)}
       // Safe-area offset applied as layout, not animation — see the entry
       // effect. `marginTop` (spacing.md) is the gap below it.
       style={[
@@ -192,21 +229,21 @@ const ToastCard = forwardRef<
         animatedStyle,
       ]}
     >
-      <View style={variantStyles.content}>
+      {/* The message is the accessible element, not the card: an accessible
+          card hides the action inside it from VoiceOver. Android reads a live
+          region on its own; iOS has none, so the provider announces there. */}
+      <View
+        style={variantStyles.content}
+        accessibilityLiveRegion="polite"
+        accessible
+        accessibilityRole="alert"
+        accessibilityLabel={accessibilityLabelOf(message, detail)}
+      >
         {iconName ? (
           // One message line tall, so the icon centres on the first line of
           // a wrapped message or a message with a detail under it.
           <View style={variantStyles.iconSlot}>
-            <ThemedToastIcon
-              name={iconName}
-              uniProps={t => ({
-                size: t.sizes.icon.sm,
-                color:
-                  type !== 'default' && type in t.colors.alertBanner
-                    ? t.colors.alertBanner[type].text
-                    : t.colors.textInverse,
-              })}
-            />
+            <ToastIcon name={iconName} type={type} />
           </View>
         ) : null}
         <View style={variantStyles.textColumn}>
@@ -231,11 +268,20 @@ const ToastCard = forwardRef<
         </View>
       </View>
       {actionLabel ? (
-        <Pressable onPress={onActionPress} style={variantStyles.actionButton}>
+        <ToastButton onPress={onActionPress} style={variantStyles.actionButton}>
           <Text role="bodyStrong" style={variantStyles.actionText}>
             {actionLabel}
           </Text>
-        </Pressable>
+        </ToastButton>
+      ) : null}
+      {closable ? (
+        <ToastButton
+          onPress={onClosePress}
+          accessibilityLabel={t('labels.close')}
+          style={variantStyles.closeButton}
+        >
+          <ToastIcon name="close" type={type} />
+        </ToastButton>
       ) : null}
       <ThemeEpochSentinel />
     </Animated.View>
@@ -265,6 +311,14 @@ export const ToastProvider: React.FC<{ children?: ReactNode }> = ({
   // near-white in the dark theme.
   const [displayed, setDisplayed] = useState<ToastOptions | null>(null);
   if (current && current !== displayed) setDisplayed(current);
+
+  const [screenReaderOn, setScreenReaderOn] = useState(false);
+  useEffect(
+    () => requirePlatform('screenReader').subscribe(setScreenReaderOn),
+    [],
+  );
+  const awaitsPerson =
+    current !== null && toastAwaitsPerson(current, screenReaderOn);
 
   const translateY = useSharedValue(TOAST.OFFSCREEN_Y);
   const translateX = useSharedValue(0);
@@ -309,9 +363,8 @@ export const ToastProvider: React.FC<{ children?: ReactNode }> = ({
     _setToastsShowing(showing);
   }, [showing]);
 
-  // Re-running on an in-place replace resets the auto-dismiss timer, which
-  // coalesces spam. translateY rests at 0 under a layout offset (`insets.top`),
-  // which can change after the first frame, so it stays out of the spring target.
+  // translateY rests at 0 under a layout offset (`insets.top`), which can
+  // change after the first frame, so it stays out of the spring target.
   useEffect(() => {
     if (!current) return;
     // `accessibilityLiveRegion` is Android-only; VoiceOver needs to be told.
@@ -329,17 +382,32 @@ export const ToastProvider: React.FC<{ children?: ReactNode }> = ({
     translateY.set(withSpring(0, motion.spring.TOAST_ENTER));
     translateX.set(0);
     opacity.set(withTiming(1, { duration: motion.timing.FAST }));
-    const id = setTimeout(
-      () =>
-        animateDismiss(
-          { translateY, translateX, opacity },
-          generation,
-          setQueue,
-        ),
-      toastHoldMs(current),
-    );
-    return () => clearTimeout(id);
   }, [current, generation, currentGeneration, opacity, translateX, translateY]);
+
+  // Armed in the commit the entry starts in. Re-running on an in-place replace
+  // resets it, which coalesces spam. A toast awaiting the person arms none.
+  useEffect(() => {
+    if (!current || awaitsPerson) return;
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const stopAsking = requirePlatform('screenReader').recommendedTimeout(
+      toastHoldMs(current),
+      holdMs => {
+        id = setTimeout(
+          () =>
+            animateDismiss(
+              { translateY, translateX, opacity },
+              generation,
+              setQueue,
+            ),
+          holdMs,
+        );
+      },
+    );
+    return () => {
+      stopAsking();
+      clearTimeout(id);
+    };
+  }, [current, generation, awaitsPerson, opacity, translateX, translateY]);
 
   // After dismissal, give it a beat before popping the next queued toast.
   useEffect(() => {
@@ -392,6 +460,10 @@ export const ToastProvider: React.FC<{ children?: ReactNode }> = ({
     }
   };
 
+  const handleClosePress = () => {
+    if (current) dismissGeneration(generation);
+  };
+
   return (
     <>
       {children}
@@ -402,6 +474,10 @@ export const ToastProvider: React.FC<{ children?: ReactNode }> = ({
           type={displayed?.type ?? 'default'}
           actionLabel={displayed?.action?.label}
           onActionPress={handleActionPress}
+          closable={
+            displayed !== null && toastAwaitsPerson(displayed, screenReaderOn)
+          }
+          onClosePress={handleClosePress}
           interactive={current != null}
           topInset={insets.top}
           animatedStyle={animatedStyle}
@@ -448,6 +524,10 @@ const styles = StyleSheet.create(theme => ({
     marginLeft: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.sm,
+  },
+  closeButton: {
+    marginLeft: theme.spacing.xs,
+    padding: theme.spacing.xs,
   },
   actionText: {
     textDecorationLine: 'underline',

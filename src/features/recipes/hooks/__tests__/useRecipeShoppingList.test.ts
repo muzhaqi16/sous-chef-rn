@@ -27,6 +27,7 @@ import {
   ErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
+import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
 import { useRecipeShoppingList } from '../useRecipeShoppingList';
 
@@ -95,6 +96,27 @@ const queued = () =>
     addItemsToShoppingList: null,
   });
 
+/** A server that makes a new list, answered with the id and name it was sent. */
+const makesLists = (server = queued()) =>
+  server.answersFrom(CreateShoppingListDocument, variables => ({
+    createShoppingList: {
+      __typename: 'CreateShoppingListPayload',
+      shoppingList: {
+        id: String(isRecord(variables.input) ? variables.input.id : ''),
+        name: String(isRecord(variables.input) ? variables.input.name : ''),
+        isDefault: false,
+        homeId: 'home-1',
+        home: { id: 'home-1' },
+        basedOnTemplate: null,
+      },
+      itemResults: [],
+    },
+  }));
+
+/** Offline: the queue takes the new list and its lines, and nothing answers. */
+const queuesLists = () =>
+  queued().answers(CreateShoppingListDocument, { createShoppingList: null });
+
 /**
  * Renders the hook beside the List tab's lines and the list it works in, over
  * the lists the device holds; it has asked what the pantry lacks.
@@ -133,12 +155,14 @@ async function renderShopping({
         lines: shown?.lines ?? [],
         linesUnread: shown?.linesUnread ?? false,
       });
+      const activeListId = useActiveShoppingListId(shopping.shoppingLists);
+      // The lines of the list the person works in, as the List tab shows them.
       const { unpurchased, purchased } = usePaginatedShoppingItems({
-        listId: 'sl-1',
+        listId: activeListId,
       }).state;
       return {
         ...shopping,
-        activeListId: useActiveShoppingListId(shopping.shoppingLists),
+        activeListId,
         toBuy: unpurchased.items,
         bought: purchased.items,
       };
@@ -350,6 +374,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       batchOf([sentRow(1, 'ing-7')]),
     ]);
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
     // Offline no answer lands it: the line is the one written as it was sent,
     // under the id the replay merges onto.
     expect(result.current.toBuy).toEqual([
@@ -461,25 +486,95 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     expect(marked(result)).toEqual(said === ADDED ? ['ing-1'] : []);
   });
 
-  it.each([
-    {
-      name: 'asks for a list first when there is none to add to',
-      options: { lists: [noShoppingLists] },
-      error: 'Please create a shopping list first.',
-    },
-    {
-      name: 'sends nothing for a recipe that has no id yet',
-      options: { withoutRecipeId: true },
-      error: NOTHING_TO_ADD,
-    },
-  ])('$name', async ({ options, error }) => {
-    const { result, server } = await renderShopping(options);
+  it('sends nothing for a recipe that has no id yet', async () => {
+    const { result, server } = await renderShopping({ withoutRecipeId: true });
 
     await addOne(result);
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
-    expect(toasts()).toEqual(failed(error));
+    expect(toasts()).toEqual(failed(NOTHING_TO_ADD));
     expect(marked(result)).toEqual([]);
+  });
+
+  it.each([
+    { name: 'offline', server: queuesLists },
+    { name: 'online', server: () => makesLists() },
+  ])(
+    'starts a first list holding the ingredient when the person has none ($name)',
+    async ({ server: serving }) => {
+      const { result, server } = await renderShopping({
+        server: serving(),
+        lists: [noShoppingLists],
+      });
+
+      await addOne(result);
+
+      const [created] = server.requestsFor(CreateShoppingListDocument);
+      const listId = isRecord(created?.input) ? created.input.id : undefined;
+      expect(created?.input).toMatchObject({
+        name: 'Weekly Groceries',
+        isDefault: true,
+      });
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+        {
+          input: {
+            shoppingListId: listId,
+            items: [expect.objectContaining({ quantity: 2 })],
+          },
+        },
+      ]);
+      // The new list is the one the person works in, and shows the line.
+      expect(result.current.activeListId).toBe(listId);
+      expect(result.current.shoppingLists.map(list => list.name)).toEqual([
+        'Weekly Groceries',
+      ]);
+      expect(result.current.toBuy).toEqual([
+        expect.objectContaining({ itemName: 'Flour', quantity: 2 }),
+      ]);
+      expect(toasts()).toEqual(succeeded('Added to "Weekly Groceries"'));
+      expect(marked(result)).toEqual(['ing-1']);
+    },
+  );
+
+  it('sends nothing, and says why a list could not be made', async () => {
+    const { result, server } = await renderShopping({
+      server: new EdgeServer().fails(
+        CreateShoppingListDocument,
+        new Error('boom'),
+      ),
+      lists: [noShoppingLists],
+    });
+
+    await addOne(result);
+
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(toasts()).toEqual(failed('Failed to create shopping list'));
+    expect(marked(result)).toEqual([]);
+  });
+
+  it('makes no list while the lists are still loading', async () => {
+    const { result, server } = await renderShopping({ lists: [] });
+
+    await addOne(result);
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(toastService.info).toHaveBeenCalledWith('Loading shopping lists...');
+  });
+
+  it('makes no list offline when the device never read the lists', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const { result, server } = await renderShopping({ lists: [] });
+
+    await addOne(result);
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(toasts()).toEqual(
+      failed(
+        "You're offline and this hasn't been downloaded yet. Reconnect to load it.",
+      ),
+    );
   });
 });
 
@@ -793,23 +888,6 @@ describe('useRecipeShoppingList — Add what is missing', () => {
 });
 
 describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
-  /** A server that makes a new list, answered with the id and name it was sent. */
-  const makesLists = (server = queued()) =>
-    server.answersFrom(CreateShoppingListDocument, variables => ({
-      createShoppingList: {
-        __typename: 'CreateShoppingListPayload',
-        shoppingList: {
-          id: String(isRecord(variables.input) ? variables.input.id : ''),
-          name: 'Dinner',
-          isDefault: false,
-          homeId: 'home-1',
-          home: { id: 'home-1' },
-          basedOnTemplate: null,
-        },
-        itemResults: [],
-      },
-    }));
-
   it("adds the new list to the user's lists, never to the templates", async () => {
     const { result, server } = await renderShopping({ server: makesLists() });
 

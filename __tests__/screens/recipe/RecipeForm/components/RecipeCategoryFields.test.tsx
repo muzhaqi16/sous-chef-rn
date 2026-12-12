@@ -53,13 +53,6 @@ describe('RecipeCategoryFields', () => {
 
   const updateField = jest.fn();
 
-  it('renders without crashing', () => {
-    render(
-      <RecipeCategoryFields state={defaultState} updateField={updateField} />,
-    );
-    expect(screen.toJSON()).toBeTruthy();
-  });
-
   it('renders Difficulty segmented control', () => {
     render(
       <RecipeCategoryFields state={defaultState} updateField={updateField} />,

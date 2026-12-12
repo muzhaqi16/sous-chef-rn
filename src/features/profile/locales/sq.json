@@ -204,8 +204,8 @@
   },
   "personalInformation": {
     "sectionPrivacySettings": "Cilësimet e Privatësisë",
-    "displayNameSubtitle": "E sheh kushdo",
-    "profileVisibilitySubtitle": "Kush e sheh foton, emrin dhe biografinë tënde",
+    "displayNameSubtitle": "E sheh kushdo, pavarësisht dukshmërisë së profilit",
+    "profileVisibilitySubtitle": "Kush e sheh foton, emrin e plotë dhe biografinë tënde",
     "email": "Email",
     "firstName": "Emri",
     "lastName": "Mbiemri",

@@ -155,7 +155,7 @@
     "changedElsewhereLatestShown": "This changed somewhere else after you opened it, so your change wasn't saved. The latest version is shown now.",
     "notFoundTitle": "Not Found",
     "addLowStockFailed": "Failed to add low stock items",
-    "saveLoginFailed": "Failed to save login information",
+    "saveLoginFailed": "Failed to save sign-in information",
     "searchFailed": "Search Error",
     "createListFailed": "Failed to create list",
     "listNameEmpty": "List name cannot be empty",
@@ -667,8 +667,6 @@
     "placeholder": "Search…"
   },
   "settingRow": {
-    "enabled": "enabled",
-    "disabled": "disabled",
     "notSet": "not set",
     "tapToDisable": "Tap to disable {{label}}",
     "tapToEnable": "Tap to enable {{label}}",
@@ -680,7 +678,7 @@
   "navigation": {
     "tabs": {
       "shoppingList": "List",
-      "mealPlan": "Meal Plan"
+      "mealPlan": "Plan"
     }
   },
   "notFound": {
@@ -834,7 +832,7 @@
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",
-    "checkFailed": "Couldn't check this for your household right now. Try again later."
+    "checkFailed": "Couldn't check this for your household right now."
   },
   "countries": {
     "AD": "Andorra",

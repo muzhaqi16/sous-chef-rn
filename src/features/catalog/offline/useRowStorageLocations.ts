@@ -10,6 +10,7 @@ import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { holdsKind, REACH_TABLE } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { useTableRead } from '#replica/useLiveRows';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 // A position's kind is the feed's string.
 const HOME_KIND: string = SyncScopeKind.Home;
@@ -24,6 +25,7 @@ export function useRowStorageLocations(
   offline: boolean,
 ) {
   const store = heldReplica();
+  const stalled = useFeedStalled();
   const held = useTableRead(
     store,
     [HOME_TABLE.name, REACH_TABLE],
@@ -40,9 +42,9 @@ export function useRowStorageLocations(
   );
   return {
     locations,
-    loading: !!homeId && !held && !offline,
+    loading: !!homeId && !held && !offline && !stalled,
     refetch: async () => {
-      feedEngine.catchUp();
+      feedEngine.retry();
     },
   };
 }

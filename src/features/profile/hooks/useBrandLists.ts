@@ -18,12 +18,13 @@ import {
   removeBrandFromListWrite,
   updateBrandListWrite,
 } from '#features/profile/offline/localWrites';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /** One of the user's lists, as the screens and the scan card show it. */
 export type BrandListView = BrandList;
 
 const catchUp = async () => {
-  feedEngine.catchUp();
+  feedEngine.retry();
 };
 
 /**
@@ -36,8 +37,9 @@ export function useBrandLists() {
   const client = useApolloClient();
   const { lists, held } = useHeldBrandLists();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const state = useDataState({
-    loading: !held && !offline,
+    loading: !held && !offline && !stalled,
     hasResult: held,
     isEmpty: lists.length === 0,
   });

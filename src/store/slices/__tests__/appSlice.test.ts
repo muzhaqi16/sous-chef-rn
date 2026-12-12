@@ -41,14 +41,17 @@ describe('appSlice', () => {
   describe('setPostLoginCredentials', () => {
     it('sets credentials', () => {
       const store = createTestStore();
-      const creds = { email: 'test@test.com' };
+      const creds = {
+        email: 'test@test.com',
+        offer: 'rememberSignIn' as const,
+      };
       store.getState().setPostLoginCredentials(creds);
       expect(store.getState().postLoginCredentials).toEqual(creds);
     });
 
     it('clears credentials by setting null', () => {
       const store = createTestStore({
-        postLoginCredentials: { email: 'a@b.com' },
+        postLoginCredentials: { email: 'a@b.com', offer: 'biometrics' },
       });
       store.getState().setPostLoginCredentials(null);
       expect(store.getState().postLoginCredentials).toBeNull();

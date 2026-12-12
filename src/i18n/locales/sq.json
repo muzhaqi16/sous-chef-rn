@@ -667,8 +667,6 @@
     "placeholder": "Kërko…"
   },
   "settingRow": {
-    "enabled": "aktivizuar",
-    "disabled": "çaktivizuar",
     "notSet": "nuk është caktuar",
     "tapToDisable": "Trokit për të çaktivizuar {{label}}",
     "tapToEnable": "Trokit për të aktivizuar {{label}}",
@@ -834,7 +832,7 @@
     "checkLabel": "Kontrollo gjithmonë etiketën: të dhënat e produktit mund të jenë të paplota.",
     "stale": "U kontrollua më parë; mund të mos jetë i përditësuar.",
     "needsConnection": "Lidhu me internetin për ta kontrolluar për shtëpinë tënde.",
-    "checkFailed": "Nuk u kontrollua dot për shtëpinë tënde tani. Provo sërish më vonë."
+    "checkFailed": "Nuk u kontrollua dot për shtëpinë tënde tani."
   },
   "countries": {
     "AD": "Andorrë",

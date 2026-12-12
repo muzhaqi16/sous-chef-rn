@@ -27,6 +27,7 @@ import {
   KEYBOARD_PERSIST_TAPS,
 } from '#components/templates/keyboardTaps';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { ScreenHeader } from './ScreenHeader';
 
 const NO_AUTOMATIC_INSET: ScrollViewProps['contentInsetAdjustmentBehavior'] =
@@ -135,6 +136,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ? props.scrollTestID
       : undefined;
   const insets = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
   // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
   const variant = header?.variant ?? (header ? 'standard' : 'none');
@@ -144,7 +146,7 @@ export const Screen: React.FC<ScreenProps> = props => {
   const contentBottom = footer
     ? 0
     : variant === 'tab'
-    ? getScrollClearancePadding(insets.bottom)
+    ? getScrollClearancePadding(insets.bottom, tabBarHeight)
     : insets.bottom;
   const variantStyles = styles.useVariants({
     gutter,

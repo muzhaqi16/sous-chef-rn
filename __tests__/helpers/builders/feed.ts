@@ -62,6 +62,23 @@ export const answerReach = (
 };
 
 /**
+ * The server refuses each read of what the account reaches, for a reason
+ * asking again does not change (a query over its cost limit), until
+ * `answerReachAgain`.
+ */
+export const refuseReach = (server: EdgeServer): void => {
+  server.fails(FeedScopesDocument, {
+    message: 'Query cost exceeds the maximum',
+    extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
+  });
+};
+
+/** The server stops refusing the reach (`refuseReach`): it is answered again. */
+export const answerReachAgain = (server: EdgeServer): void => {
+  server.recovers(FeedScopesDocument);
+};
+
+/**
  * A session start's read of the reach of the kinds no first screen waits on
  * (`fillsLater`), which its pass makes after the rest: part of the read before it.
  */

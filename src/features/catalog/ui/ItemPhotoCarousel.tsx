@@ -238,7 +238,8 @@ const PhotoPage: React.FC<{
       width={width}
       height={height}
       resizeMode={resizeMode}
-      accessibilityLabel={label}
+      // Inside the button that opens the viewer, the button names it.
+      accessibilityLabel={onPress ? undefined : label}
       onFailed={onFailed}
     />
   );

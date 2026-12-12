@@ -405,6 +405,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
 
         <HouseholdAlertsSection
           {...household}
+          onRetry={household.retry}
           onOpenAlternative={
             onOpenBarcode
               ? alternative => {

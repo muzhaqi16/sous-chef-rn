@@ -1,9 +1,14 @@
 import React from 'react';
-import type { ViewStyle } from 'react-native';
+import type { AccessibilityRole, ViewStyle } from 'react-native';
 import { View } from 'react-native';
+import { Pressable as GesturePressable } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
+import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
+import { useInBottomSheet } from '#hooks/ui/useInBottomSheet';
+import { HapticService } from '#services/haptic/HapticService';
+import { useInSettingsCard } from './settingsCard';
 
 interface SettingSwitchProps {
   title: string;
@@ -13,16 +18,22 @@ interface SettingSwitchProps {
   disabled?: boolean;
   loading?: boolean;
   isAction?: boolean;
+  /** On the row, which carries the switch's role and checked state. */
   testID?: string;
   containerStyle?: ViewStyle;
   /** The rule under the row; off for the last row in a card. */
   showBorder?: boolean;
 }
 
+const SWITCH_ROLE: AccessibilityRole = 'switch';
+
 /**
  * A switch setting by props. Deliberately NOT routed through `SettingRow`:
  * that component renders a `TextEditBottomSheet` unconditionally, so every
  * switch would mount a sheet it never opens.
+ *
+ * The whole row is the switch: a press anywhere toggles it, and a screen
+ * reader meets one element. The drawn switch takes no touch of its own.
  */
 export const SettingSwitch: React.FC<SettingSwitchProps> = ({
   title,
@@ -35,12 +46,32 @@ export const SettingSwitch: React.FC<SettingSwitchProps> = ({
   containerStyle,
   showBorder = true,
 }) => {
-  return (
+  // In a sheet, RNGH's: on Android gorhom's gestures can win a touch from
+  // RN's Pressable. Themed styles sit on the inner View either way.
+  const inSheet = useInBottomSheet();
+  const inCard = useInSettingsCard();
+  const inert = disabled || loading;
+  const rowProps = {
+    onPress: () => {
+      HapticService.selection();
+      onValueChange(!value);
+    },
+    disabled: inert,
+    accessibilityRole: SWITCH_ROLE,
+    // The row's label replaces the text inside it, so the description joins
+    // it: a screen reader user can turn hints off.
+    accessibilityLabel: description ? `${title}, ${description}` : title,
+    accessibilityState: { checked: value, disabled: inert, busy: loading },
+    testID,
+  };
+  const row = ({ pressed }: { pressed: boolean }) => (
     <View
       style={[
         styles.container,
+        inCard && styles.containerInCard,
         !showBorder && styles.containerBorderless,
         disabled && styles.containerDisabled,
+        pressed && styles.pressed,
         containerStyle,
       ]}
     >
@@ -57,15 +88,24 @@ export const SettingSwitch: React.FC<SettingSwitchProps> = ({
           </Text>
         )}
       </View>
-      <BaseSwitch
-        testID={testID}
-        accessibilityLabel={title}
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        loading={loading}
-      />
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <BaseSwitch
+          value={value}
+          onValueChange={onValueChange}
+          disabled={disabled}
+          loading={loading}
+        />
+      </View>
     </View>
+  );
+  return inSheet ? (
+    <GesturePressable {...rowProps}>{row}</GesturePressable>
+  ) : (
+    <Pressable {...rowProps}>{row}</Pressable>
   );
 };
 
@@ -79,11 +119,17 @@ const styles = StyleSheet.create(theme => ({
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,
   },
+  containerInCard: {
+    backgroundColor: theme.colors.surfaceVariant,
+  },
   containerBorderless: {
     borderBottomWidth: theme.borderWidth.none,
   },
   containerDisabled: {
     opacity: theme.opacity.disabled,
+  },
+  pressed: {
+    opacity: theme.opacity.pressed,
   },
   textContainer: {
     flex: 1,

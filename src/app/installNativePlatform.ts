@@ -80,6 +80,43 @@ installPlatform({
   },
   screenReader: {
     announce: message => AccessibilityInfo.announceForAccessibility(message),
+    subscribe: listener => {
+      // A change reported before the first read answers is the newer state.
+      let changed = false;
+      let live = true;
+      const subscription = AccessibilityInfo.addEventListener(
+        'screenReaderChanged',
+        on => {
+          changed = true;
+          listener(on);
+        },
+      );
+      AccessibilityInfo.isScreenReaderEnabled().then(
+        on => {
+          if (live && !changed) listener(on);
+        },
+        () => {},
+      );
+      return () => {
+        live = false;
+        subscription.remove();
+      };
+    },
+    // Android's "Time to take action" setting; iOS answers `ms` itself.
+    recommendedTimeout: (ms, listener) => {
+      let live = true;
+      AccessibilityInfo.getRecommendedTimeoutMillis(ms).then(
+        recommended => {
+          if (live) listener(Math.max(ms, recommended));
+        },
+        () => {
+          if (live) listener(ms);
+        },
+      );
+      return () => {
+        live = false;
+      };
+    },
   },
   reviewPrompt: { request: () => ReviewPrompt.request() },
   installReferrer: { read: () => InstallReferrer.read() },

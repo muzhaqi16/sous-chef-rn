@@ -40,7 +40,7 @@ export const TrackingCard: React.FC = () => {
   };
 
   return (
-    <SettingsSection variant="inset" title={t('performance.tracking')}>
+    <SettingsSection title={t('performance.tracking')}>
       <SettingSwitch
         title={t('performance.enableTracking')}
         description={t('performance.enableTrackingDesc')}

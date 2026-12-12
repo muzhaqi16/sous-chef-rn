@@ -203,6 +203,7 @@ const RecipeDetailScreen: React.FC = () => {
             check={household.check}
             flagged={household.flagged}
             restrictionsApply={household.restrictionsApply}
+            onRetry={household.retry}
           />
         </View>
 

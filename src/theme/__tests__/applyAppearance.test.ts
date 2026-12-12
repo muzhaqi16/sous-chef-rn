@@ -84,6 +84,17 @@ describe('High Contrast with the default brand', () => {
           ground,
         ]),
       ];
+      for (const ground of [
+        'inputBackground',
+        'surface',
+        'surfaceVariant',
+      ] as const) {
+        pairs.push([
+          'inputPlaceholder on ' + ground,
+          c.inputPlaceholder,
+          c[ground],
+        ]);
+      }
       // The dark tints are translucent; `toneContrast.test.ts` holds them painted.
       if (name === 'light') {
         pairs.push([

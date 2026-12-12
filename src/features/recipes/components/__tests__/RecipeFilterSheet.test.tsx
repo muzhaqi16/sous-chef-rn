@@ -43,6 +43,21 @@ describe('RecipeFilterSheet', () => {
     );
   });
 
+  it('ticks an intolerance as a checkbox', () => {
+    renderOnDevice(sheet(true));
+    const dairy = () =>
+      screen.getByRole('checkbox', { name: t('recipes.intolerance.DAIRY') });
+    expect(dairy()).not.toBeChecked();
+
+    fireEvent.press(dairy());
+
+    expect(dairy()).toBeChecked();
+    snapTo(-1);
+    expect(onApplyFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ intolerances: ['DAIRY'] }),
+    );
+  });
+
   it('opens again on the committed filters', () => {
     const view = renderOnDevice(sheet(true));
     fireEvent.press(screen.getByRole('button', { name: VEGAN() }));

@@ -9,7 +9,7 @@ export function useCurrentHome() {
   const selectedHomeId = useSelectedHomeId();
   const isHomeSelectionReady = useIsHomeSelectionReady();
 
-  const { homes } = useHomesRead();
+  const { homes, loading } = useHomesRead();
 
   const currentHome = isHomeSelectionReady
     ? homes?.find(h => h.id === selectedHomeId)
@@ -19,6 +19,8 @@ export function useCurrentHome() {
     currentHome,
     // Null until every home the person reaches is held: offline that is not "no homes".
     homeCount: homes ? homes.length : null,
+    /** Not held yet and still on their way: not offline, not failed. */
+    homesLoading: loading,
     selectedHomeId,
     isHomeSelectionReady,
   };

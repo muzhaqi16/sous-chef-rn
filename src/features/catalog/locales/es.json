@@ -258,6 +258,7 @@
     "pendingReviewBody": "Un administrador revisa esta foto antes de que todos la vean. Hasta entonces solo la ves tú.",
     "viewPhoto": "Ver foto",
     "viewPhotoLabeled": "Ver foto: {{perspective}}",
+    "photo": "Foto",
     "counter": "{{current}} de {{total}}",
     "setAsMain": "Establecer como foto principal",
     "mainPhoto": "Foto principal",

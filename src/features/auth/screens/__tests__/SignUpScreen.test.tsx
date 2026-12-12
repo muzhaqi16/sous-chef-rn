@@ -33,6 +33,7 @@ import {
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
 import { authTestIDs } from '#features/auth/testIDs';
+import { lightTheme } from '#theme/themes';
 import { SignUpScreen } from '../SignUpScreen';
 
 registerMobileSessionHost();
@@ -128,7 +129,7 @@ beforeEach(() => {
 it('asks for a name, an email and a new password, and links to sign in', () => {
   openSignUp();
 
-  expect(screen.getByText(t('auth.signupTitle'))).toBeTruthy();
+  expect(screen.getByRole('header', { name: t('auth.signUp') })).toBeTruthy();
   expect(screen.getByText(t('auth.signupSubtitle'))).toBeTruthy();
   expect(screen.getByTestId(authTestIDs.signUpNameInput)).toBeTruthy();
   expect(screen.getByTestId(authTestIDs.signUpEmailInput)).toBeTruthy();
@@ -149,6 +150,27 @@ it('reports what is missing on the fields, and sends nothing', async () => {
   expect(screen.getByText(t('auth.fullNameRequired'))).toBeTruthy();
   expect(screen.getByText(t('commonValidation.passwordMin'))).toBeTruthy();
   expect(server.requestsFor(RegisterDocument)).toEqual([]);
+});
+
+it('outlines each field left empty in the error colour', async () => {
+  openSignUp();
+
+  await act(async () => {
+    submit();
+  });
+
+  // The bordered box an input sits in: its nearest host view.
+  const boxOf = (testID: string) => {
+    let node = screen.getByTestId(testID).parent;
+    while (node && typeof node.type !== 'string') node = node.parent;
+    return node;
+  };
+  for (const field of [
+    authTestIDs.signUpEmailInput,
+    authTestIDs.signUpPasswordInput,
+  ]) {
+    expect(boxOf(field)).toHaveStyle({ borderColor: lightTheme.colors.error });
+  }
 });
 
 it('creates the account with what was typed, leaving the signed-in account to the verification gate', async () => {

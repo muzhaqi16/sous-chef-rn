@@ -3,16 +3,18 @@ import { useSavedRecipeList } from '#features/recipes/offline/recipeData';
 import { useDataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { sortedLabels } from '#features/recipes/utils/folders';
+import { useFeedStalled } from '#hooks/data/feedState';
 
 /** The folders the person's saves sit in, read from the saves the device holds. */
 export function useRecipeFolders() {
   const saves = useSavedRecipeList();
   const offline = useIsApiUnavailable();
+  const stalled = useFeedStalled();
   const folders = sortedLabels(
     (saves ?? []).flatMap(save => (save.folder ? [save.folder] : [])),
   );
   const state = useDataState({
-    loading: saves === undefined && !offline,
+    loading: saves === undefined && !offline && !stalled,
     hasResult: saves !== undefined,
     isEmpty: folders.length === 0,
   });
@@ -25,7 +27,7 @@ export function useRecipeFolders() {
         ? {
             state,
             onRetry: () => {
-              feedEngine.catchUp();
+              feedEngine.retry();
             },
           }
         : undefined,

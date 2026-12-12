@@ -482,7 +482,10 @@ describe('the diet filter', () => {
         value: t('recipes.filtersActiveSummary', { count: 3 }),
       }),
     );
-    expect(within(control).getByText('3')).toBeTruthy();
+    // The badge draws the count the label already says.
+    expect(
+      within(control).getByText('3', { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it('lists its filters over a text search only', async () => {
