@@ -17,7 +17,7 @@ The replica is an encrypted SQLite database (op-sqlite with SQLCipher); its engi
 
 ## The rules
 
-- **One copy per held instance.** A row the device holds has one copy, the replica's. A cache-tier document selects a replica type's key and what the server computes beside it, never a column of a held row (`cacheTierSelectsNoRowFields`). A type held only where the person reaches it, such as a recipe or a store, is read online elsewhere: its reader resolves the held row first by id, and the online answer fills the rest (`recipeReadsAreRowFirst`).
+- **One copy per held instance.** A row the device holds has one copy, the replica's. A cache-tier document selects a replica type's key and what the server computes beside it, never a column of a held row (`cacheTierSelectsNoRowFields`). A type held only where the person reaches it, such as a recipe or a store, is read online elsewhere: its reader resolves the held row first by id, and the online answer fills the rest (`.claude/rules/data-layer.md`).
 - **The feed decides membership.** An entity joins the replica when a feed kind covers it, as nothing else fills or corrects its local copy.
 - **No local write touches Apollo's cache.** A row write is sent `no-cache`, and its answer lands on the rows through its mutator.
 - **A scope moves whole, and its Apollo path goes with it.** When a scope moves, its feed adapter, shards, type policies, local-write bindings, entity writers and selector halves are deleted in the same change. Nothing is left dormant behind a flag.
@@ -111,4 +111,4 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
 - **The engine pieces:** the Apollo side of the local-effect interface (its pending layers, the precedence link and the field writers over Apollo's cache), and the optimistic fillers. A write held before the replica opens is held unshown (`UnshownWrites`), and a create's defaults come from the row generator (`<TABLE>_DEFAULTS`).
 - **The gates over them:** `localWriteCoverage` and `inflightReadVsLocalWrite` are gone; `optimisticEntityCompleteness` holds a row write's answer to its table's columns.
 
-`find-stale-cache-fields`, which skips replica types, `fragmentsReadByIdAreFetched` and the readers fragments (`src/graphql/readers/`) stay for the online documents.
+`find-stale-cache-fields`, which skips replica types, the by-id read rule (`.claude/rules/data-layer.md`) and the readers fragments (`src/graphql/readers/`) stay for the online documents.

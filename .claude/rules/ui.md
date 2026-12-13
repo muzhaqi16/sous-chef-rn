@@ -90,7 +90,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - `role` on `Text` is the typography role and shadows RN's ARIA `role`: the accessibility role is `accessibilityRole`. `fact` (react-native 0.88.2)
 - `size`, `weight` and `lineHeight` on `Text` are kit-only escape hatches; a stylesheet sets type properties itself only for a responsive map, a badge or a Skia call. `choice`
 - A brand-coloured foreground reads `primaryText`, never `primary`; a tint reads `primaryLight`, never `primary + 'NN'`. `choice`
-- A caller never overrides a shared `commonStyles` fill under that fill's `on*` foreground; a variant-branched component renders an `On<Fill>ActivityIndicator` for each fill. `choice`
+- A caller never overrides a shared `commonStyles` fill under that fill's `on*` foreground, and an `on*` foreground sits only on the fill it is named for, never on a ground a sibling style file paints from a palette ramp; a variant-branched component renders an `On<Fill>ActivityIndicator` for each fill. `choice`
 - The shadow ramp is per theme: `src/theme/foundations/shadows.ts` is the only place a `boxShadow` geometry is written, except a shadow whose colour is the point. `choice`
 
 ## Motion (`docs/reanimated.md`)

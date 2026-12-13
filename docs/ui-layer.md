@@ -199,11 +199,9 @@ The rules are in `ui.md` § Spacing; the mechanisms:
 
 1. **No outer margin.** A margin on a root adds to whatever sits beside it;
    that is how a header read 25, 14, 29 and 17 between four blocks.
-   `__tests__/ui/componentRootsCarryNoOuterMargin.test.ts` checks every
-   component in `src/`.
+   It holds for every component, kit or feature (`.claude/rules/ui.md`).
 2. **`RowGroup`.** The group folds the last row's `rowGap` into the stack
-   around it; a `gap` around rows would double it
-   (`__tests__/ui/rowsOutsideListsAreGrouped.test.ts`).
+   around it; a `gap` around rows would double it.
 3. **Measured to what is drawn.** A touch target larger than its drawing is
    pulled by its slack, so it never takes room in the layout: a `TextLink` lays
    out at its text's height, a chip strip at its chips' (`chipTargetSlack`),
@@ -445,7 +443,7 @@ always shows as one stale reader: it reads only `rt`.
 
   The roles let a picked brand and High Contrast lift a foreground to AA without changing the fill.
 
-- **The default brand orange sits below AA by decision.** Its text on the page reads 2.35:1 and white on it 2.58:1. Each such pairing is listed where a contrast test reads it: `toneContrast.test.ts` `BELOW_AA_BY_DECISION`, `onColor.test.ts`, and `onFillTextUsesItsToken.test.ts`. High Contrast maps the default brand to `brand[700]` (`applyAppearance.ts`), and `applyAppearance.test.ts` holds every brand pairing at AA there.
+- **The default brand orange sits below AA by decision.** Its text on the page reads 2.35:1 and white on it 2.58:1. Each such pairing is listed where a contrast test reads it: `toneContrast.test.ts` `BELOW_AA_BY_DECISION` and `onColor.test.ts`. High Contrast maps the default brand to `brand[700]` (`applyAppearance.ts`), and `applyAppearance.test.ts` holds every brand pairing at AA there.
 - **A token in one theme only** is invisible until someone switches appearance,
   and then the style silently drops; `appThemes` in `src/theme/unistyles.ts`
   types each theme as the other so that fails to compile.

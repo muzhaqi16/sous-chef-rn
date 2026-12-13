@@ -596,8 +596,8 @@ const overrides = [
       // Most fragments here are never spread: the cache writers pass the
       // generated document to `readFragment` / `writeFragment` from
       // TypeScript, which this rule cannot see, so it reports nearly all of
-      // them. `__tests__/graphql/fragmentsAreReachable.test.ts` holds the
-      // invariant instead, reading the generated exports.
+      // them. Review holds the invariant instead
+      // (`.claude/rules/data-layer.md`).
       '@graphql-eslint/no-unused-fragments': 'off',
       // The preset's 7 is its own default. The server's HTTP limit is depth 10
       // as graphql-armor counts it, which is 9 here (this rule does not count

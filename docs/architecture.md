@@ -108,8 +108,8 @@ reason.
 The core list is `tsconfig.core.json`'s `include`, which `scripts/lib/layers.js`
 reads for lint, Jest and scripts: the list that type-checks the core is the one
 lint holds, and a file it does not name is mobile, so no file is in neither
-layer or in both. `layerDocs.test.ts` fails when the table above or the services
-table below differs from the code.
+layer or in both. A change to the core list or to the platform services updates
+the table above or the services table below (`.claude/rules/platform.md`).
 
 The core is held three ways:
 
@@ -632,8 +632,9 @@ that file — a gitignored path there would check nothing.
 deprecated server field, an undefined variable, a missing required argument or an
 unspreadable fragment surfaces at lint time rather than as a surprise codegen
 failure later. `no-unused-fragments` is off: most fragments are read from
-TypeScript through `readFragment`, which it cannot see, and
-`fragmentsAreReachable.test.ts` holds that invariant instead.
+TypeScript through `readFragment`, which it cannot see, so review holds every
+fragment to an operation or its generated `…FragmentDoc`
+(`.claude/rules/data-layer.md`).
 
 `naming-convention` keeps the preset's operation and variable casing but not its
 fragment rule: fragments here are `<consumer>_<entity>`, and its `Get` prefix ban
@@ -827,8 +828,9 @@ those repos.
 Four rules keep parallel work apart:
 
 - **A public hook ships with its first production consumer.**
-  `check:dead-modules` and `hookMembersAreConsumed.test.ts` reject one added
-  "for later", so the work that consumes a hook creates it.
+  `check:dead-modules` rejects one added "for later", and review an unread
+  member (`.claude/rules/react.md`), so the work that consumes a hook creates
+  it.
 - **New GraphQL operations live in the owning feature's folder,** not the shared
   `src/graphql/operations/item/item.graphql`.
 - **Generated files are regenerated after a rebase, never hand-merged:**

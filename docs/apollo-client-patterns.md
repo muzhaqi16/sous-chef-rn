@@ -50,12 +50,10 @@ read: it subscribes to the entity and returns the app's values, and the cell
 takes those ([Fragment composition and data masking](#fragment-composition--data-masking)).
 A cell that still reads its own fragment moves when a change touches it.
 
-A core document includes only core fragments
-(`__tests__/architecture/documentOwnership.test.ts`): a write spreads
+A core document includes only core fragments: a write spreads
 `...<Type>Readers`. A hook, or a cell not yet moved, that reads its own
-fragment by id from Apollo's cache (`from: { __typename, id }`) is held by
-`fragmentsReadByIdAreFetched.test.ts`, which finds every read by id in the
-source and holds it to a query that selects it whole.
+fragment by id from Apollo's cache (`from: { __typename, id }`) needs a query
+that selects it whole. Both are review rules (`.claude/rules/data-layer.md`).
 
 Fragments are for what Apollo caches: online-only data. A row the device holds
 is read by its entity's data module, whole or not at all: the module reads it
@@ -154,8 +152,8 @@ selected in one shape everywhere, or its type policy states the merge
 (`purchaseInfo`, `Pantry.stats`). A merge suits fields that stay true
 separately. It does not suit fields that describe one thing together: merging
 a new photo's `url` into the old `catalogImageId` would name two photos.
-`__tests__/graphql/nestedValueSelections.test.ts` fails on any entity field
-selected in two shapes with no merge.
+An entity field selected in two shapes needs a merge: a review rule
+(`.claude/rules/data-layer.md`).
 
 ### A row write
 
@@ -679,10 +677,10 @@ moved applies it itself, as the examples below still do. A cell over a held row
 takes the app's type from its entity's data module, which returns `null` until
 the row is whole, and renders nothing without it.
 
-| Shape                  | Prop type                          | Cache miss                   | Use for                                                                                                                                                                    |
-| ---------------------- | ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`HomeInviteCard`) — brief blanking is OK                                                                                                                       |
-| **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it — must render without blanking                                                                             |
+| Shape                  | Prop type                          | Cache miss                   | Use for                                                                                        |
+| ---------------------- | ---------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`HomeInviteCard`) — brief blanking is OK                                           |
+| **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it — must render without blanking |
 
 Pass the masked ref directly as `from`. `useFragment` runs `cache.identify(from)`
 internally (which reads only `__typename` + the type's key fields), so the
@@ -767,23 +765,23 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 
 ## Apollo Client 4.x notes
 
-| Hook / API                                    | Since                   | Status                                                                                                                                                                       |
-| --------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataMasking: true` + `useFragment`           | 3.12                    | **Adopted.** See [Fragment composition and data masking](#fragment-composition--data-masking).                                                                               |
-| `useFragment` with an array `from`            | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                              |
-| `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                     |
-| `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                     |
-| `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)); the one subscription (the change feed) never skips.                                                             |
+| Hook / API                                    | Since                   | Status                                                                                                                                                                        |
+| --------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataMasking: true` + `useFragment`           | 3.12                    | **Adopted.** See [Fragment composition and data masking](#fragment-composition--data-masking).                                                                                |
+| `useFragment` with an array `from`            | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                               |
+| `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                      |
+| `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                      |
+| `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)); the one subscription (the change feed) never skips.                                                              |
 | Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/apollo/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
-| `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                   |
-| `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                         |
-| Hook-level `context` on `useMutation`         | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                                   |
-| `cache.updateFragment`                        | 3.5                     | Available; no write needs it: a local write changes rows, not Apollo's cache.                                                                                                |
-| `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                       |
-| Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                     |
-| `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                        |
-| `TypeOverrides { cache }`                     | 4.3                     | **Adopted.** `client.cache` and `update` callbacks are typed `InMemoryCache` ([above](#the-clients-cache-type)).                                                             |
-| Cache feud warning                            | 4.3                     | On in development: two queries overwriting each other's data warn, a missing key field or `merge`.                                                                           |
+| `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                    |
+| `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                          |
+| Hook-level `context` on `useMutation`         | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                                    |
+| `cache.updateFragment`                        | 3.5                     | Available; no write needs it: a local write changes rows, not Apollo's cache.                                                                                                 |
+| `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                        |
+| Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                      |
+| `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                         |
+| `TypeOverrides { cache }`                     | 4.3                     | **Adopted.** `client.cache` and `update` callbacks are typed `InMemoryCache` ([above](#the-clients-cache-type)).                                                              |
+| Cache feud warning                            | 4.3                     | On in development: two queries overwriting each other's data warn, a missing key field or `merge`.                                                                            |
 
 ### Why suspense hooks are not adopted
 

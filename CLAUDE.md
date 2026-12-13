@@ -55,7 +55,7 @@ npm start / npm run ios / npm run android    # dev loop
 npm run codegen      # schema (local API; else, and in CI, @muzhaqi16/api-schema) + types; after any .graphql change
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
 npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
-npm test             # full suite, unfiltered (~1,200 test files)
+npm test             # full suite, unfiltered (~1,170 test files)
 
 # after a change, before pushing
 npm run typecheck && npm run lint && npm test

@@ -82,6 +82,7 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - A code in the API's `ERROR_CODES` but not in `TopLevelErrorCode` has no emitter: keep it a literal and don't promote it; a TS string-enum member repeats the literal. `fact`
 - The two error vocabularies differ by design (`RESOURCE_NOT_FOUND` ≠ `NOT_FOUND`; `UNAUTHENTICATED` keeps Apollo's name), and `FORBIDDEN` is the one authorization code: don't "fix" the overlap. `fact`
 - `addItemsToShoppingList` answers `MERGED` onto a removed or purchased line and the client adopts that id, so a moved-off line returns under its old id. `fact`
+- A `UNIT_INVALID` refusal's `message` is unlocalizable English: its alert is the app's copy around `denial` and `validUnits` (`unitRefusalBody` in `settleMutation.ts`). `fact`
 - `DuplicatePantryItemError` is a member of `createPantryItem`'s result union, not a top-level error: branch on `__typename` and select its fields. `fact`
 - Id-only unit inputs never mint: resolve typed text with `useResolveUnit`/`useHeldUnitResolver` (held units, then `unitBySymbol`); by-name writes mint count units only. `fact`
 - A pre-join preview reads `resolveShareLink`, never `homeByJoinCode`'s member-only connections; `homeLink()` keeps only `HOME_JOIN`. `fact`

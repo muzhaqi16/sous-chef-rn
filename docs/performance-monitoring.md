@@ -13,7 +13,7 @@
 >
 > The metric list below is also incomplete — `docs/telemetry-setup.md`
 > § Metric Reference is the contract, and
-> `__tests__/telemetry/metricContracts.test.ts` keeps it complete. For how to
+> a review rule (`.claude/rules/platform.md`) keeps it complete. For how to
 > take a measurement at all, see [§ Measurement protocol](#measurement-protocol).
 
 ## Overview
@@ -483,8 +483,8 @@ scratch and untracked (`.gitignore`), so every number a rule rests on lives here
 says nothing about its SHARE of the time. Measure the share first.
 
 **Read a metric's definition before reasoning from its name.** The contract table
-is `docs/telemetry-setup.md` § Metric Reference, kept complete by
-`__tests__/telemetry/metricContracts.test.ts`. `app_js_entry_to_store_ready_ms`
+is `docs/telemetry-setup.md` § Metric Reference, kept complete by review
+(`.claude/rules/platform.md`). `app_js_entry_to_store_ready_ms`
 spans JS entry → rehydrate, a module-evaluation window; the hydration inside it is
 ~5 ms, so a name reading as "hydration" sends a whole optimisation pass after
 those 5 ms.

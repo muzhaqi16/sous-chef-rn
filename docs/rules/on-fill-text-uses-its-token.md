@@ -26,6 +26,6 @@ chipText: { color: theme.colors.onPrimary },
 
 ## What stays in Jest
 
-Two of the four ways this pairing breaks are not per-file, and remain in `__tests__/ui/onFillTextUsesItsToken.test.ts`: a shared `commonStyles` fill overridden locally under a shared foreground (split across two files, so neither half reads as wrong alone), and the contrast maths itself — every palette pair is checked against AA for normal text with `chroma`.
+Two of the four ways this pairing breaks are not per-file: a shared `commonStyles` fill overridden locally under a shared foreground (split across two files, so neither half reads as wrong alone) is a review rule (`.claude/rules/ui.md`), and the contrast maths itself — `__tests__/ui/paletteTextMeetsContrast.test.ts` holds every palette `*Bg`/`*Text` pair at AA for normal text with `chroma`.
 
 Source: [`eslint/plugin/rules/on-fill-text-uses-its-token.js`](../../eslint/plugin/rules/on-fill-text-uses-its-token.js) · spec: [`__tests__/lint/rules/on-fill-text-uses-its-token.test.ts`](../../__tests__/lint/rules/on-fill-text-uses-its-token.test.ts)

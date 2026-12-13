@@ -180,9 +180,8 @@ module.exports = {
   // why this never showed up there — keep its count rather than halving it.
   //
   // The `test` script caps each worker's heap at 3072MB, well under V8's
-  // default, and sized by the heaviest file: `hookMembersAreConsumed` type-checks
-  // the whole app in one worker (~1.45GB of heap), and at 1536MB it ran out on
-  // CI, where a worker carries what earlier files left under the idle limit.
+  // default; on CI a worker carries what earlier files left under the idle
+  // limit, so the cap leaves room above the heaviest file.
   maxWorkers: process.env.CI ? '75%' : 4,
   workerIdleMemoryLimit: '512MB',
   collectCoverageFrom: [

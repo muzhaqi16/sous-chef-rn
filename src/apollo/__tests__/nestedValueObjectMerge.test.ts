@@ -275,7 +275,7 @@ describe('nested value objects on ShoppingListItem', () => {
 /**
  * `EntryImage` has no id and no policy, so a write replaces it whole. That is
  * right — its fields describe one photo — only while every writer carries all
- * of them (`nestedValueSelections.test.ts`). A row writer short of
+ * of them (`.claude/rules/data-layer.md`). A row writer short of
  * `catalogImageId` would strip it and blank the detail.
  */
 describe('the entry photo on ShoppingListItem', () => {
