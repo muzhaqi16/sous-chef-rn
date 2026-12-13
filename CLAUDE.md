@@ -10,17 +10,18 @@ the device's rows immediately and replay through an offline queue.
 - **Lint and tests carry most rules, and report them where you break them.**
   Every `.ts`, `.tsx`, `.js`, `.mjs` or `.graphql` file an agent edits is linted
   once the edit lands, and the findings come back to the agent (a hook in the
-  untracked `.claude/`, so this checkout only); at commit, lint-staged lints the
-  staged `App.tsx`, `src/` (not generated) and `__tests__/` TypeScript files,
-  not `.graphql`, `eslint/`, `scripts/` or `e2e/`; `typecheck` runs before each
+  untracked `.claude/`, so this checkout only); at commit, lint-staged
+  (`lint-staged.config.js`) lints every staged file `npm run lint` covers and
+  runs the tests related to staged app TypeScript; `typecheck` runs before each
   push and in CI. `docs/rules/README.md` indexes every
   `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
   `no-restricted-syntax` entry, each message naming the replacement. This file
   holds what NO gate catches, and names the enforcer where one exists.
 - **Loosening a gate is the user's decision.** Edits to `eslint/`,
-  `eslint.config.js`, `tsconfig.json`, `knip.json`, `.husky/`, workflows and
-  `.claude/` settings and hooks are `ask`-gated; a
-  command that skips git hooks (`--no-verify`, `commit -n`, `HUSKY=0`,
+  `eslint.config.js`, the three tsconfigs, `knip.json`, `.madgerc`,
+  `commitlint.config.js`, `lint-staged.config.js`, `.husky/`, workflows and
+  `.claude/` settings and hooks are `ask`-gated; a command that skips git hooks
+  (`--no-verify`, `commit -n` or `am -n`, `HUSKY=0`,
   `core.hooksPath`) is refused. A disable comment is an error; a justified exemption is a file-scoped
   override in `eslint/project.js`. Never allowlist a finding — fix it: no
   bulk-suppressions file (`noBulkSuppressions.test.ts`), so a new rule lands
@@ -29,8 +30,8 @@ the device's rows immediately and replay through an offline queue.
   that runs the installed package, so an upgrade that changes the behaviour fails
   CI. What only a device shows is stated at the code it shapes. A version held
   back from an upgrade names its reason and the test that lifts it
-  (`docs/development.md` § Pinned dependencies); `@apollo/client` 4.3.9 and
-  `prettier` 2.8.8 are held back with no reason recorded yet.
+  (`docs/development.md` § Pinned dependencies); `@apollo/client` 4.3.9 is
+  held back with no reason recorded yet.
 - **A new rule is configuration of a tool already installed**: a type, a
   boundaries policy, a core or installed plugin's ESLint rule
   (`no-restricted-imports`, `no-restricted-syntax`), a TypeScript compiler
@@ -43,7 +44,7 @@ the device's rows immediately and replay through an offline queue.
 
 ```bash
 npm start / npm run ios / npm run android    # dev loop
-npm run codegen      # schema from @muzhaqi16/api-schema + regenerate types (after any .graphql change)
+npm run codegen      # schema (local API; else, and in CI, @muzhaqi16/api-schema) + types; after any .graphql change
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
 npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
 npm test             # full suite, unfiltered (~1,260 test files)
@@ -64,8 +65,10 @@ Every other whole-tree gate and which hook or workflow runs it:
 - **The API repo (`sous-chef-api`) is read-only**: read it to verify a contract,
   align the client to it, never edit it.
 - **After every codegen, diff `src/graphql/generated/schema.graphql`** and commit
-  it on its own. Its doc comments record BEHAVIOUR changes, so a doc-only diff
-  can be a contract change; the package's `offline-classes.json` and the API's
+  it on its own, whichever source codegen took (it prints which; pre-push fails
+  while the committed one differs). Never start the API for it. Its doc
+  comments record BEHAVIOUR changes, so a doc-only diff can be a contract
+  change; the package's `offline-classes.json` and the API's
   `docs/api/client-*.md` record the rest.
 - Conventional Commits (commitlint); PR guidance in `CONTRIBUTING.md`.
 - **Measurement decides what to change.** Numbers from a release build, acted on

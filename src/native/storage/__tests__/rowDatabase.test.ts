@@ -1,8 +1,9 @@
 import { open } from '@op-engineering/op-sqlite';
 import { DeviceKeyManager } from '../deviceKey';
 import { hkdfSha256 } from '../hkdf';
-import { isRecoveryStorage } from '../mmkv';
-import { sqliteRowDatabase } from '../rowDatabase';
+import { createSqliteRowDatabase } from '../rowDatabase';
+
+const sqliteRowDatabase = createSqliteRowDatabase(() => false);
 
 const database = (firstRead: () => unknown = () => ({ rows: [] })) => ({
   executeSync: jest.fn(firstRead),
@@ -16,8 +17,6 @@ const failing = (code: number) =>
   });
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
-
-jest.mock('../mmkv', () => ({ isRecoveryStorage: jest.fn(() => false) }));
 
 jest.mock('../deviceKey', () => ({
   DeviceKeyManager: {
@@ -63,9 +62,7 @@ describe('sqliteRowDatabase', () => {
   });
 
   it('holds the database in memory while storage is in recovery', () => {
-    jest.mocked(isRecoveryStorage).mockReturnValueOnce(true);
-
-    const { opening } = sqliteRowDatabase.open('rows');
+    const { opening } = createSqliteRowDatabase(() => true).open('rows');
 
     expect(opening).toBe('memory');
     expect(open).toHaveBeenCalledTimes(1);

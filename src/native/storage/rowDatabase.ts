@@ -10,7 +10,6 @@ import { isRecord } from '#utils/isRecord';
 import { logger } from '#utils/environment';
 import { DeviceKeyManager } from './deviceKey';
 import { hkdfSha256 } from './hkdf';
-import { isRecoveryStorage } from './mmkv';
 
 /**
  * The first read's failures that mean the file itself cannot be read: under
@@ -78,12 +77,15 @@ function openEncrypted(name: string, deviceKey: string): OpenedDatabase {
  * The device's SQLite files, through op-sqlite built with SQLCipher. In
  * storage's recovery state the key could not be read and nothing secret is
  * written, and a file that cannot be used must not stop the app: both run on
- * a database in memory, which the feed fills again.
+ * a database in memory, which the feed fills again. `isRecovery` is the
+ * key-value store's.
  */
-export const sqliteRowDatabase: RowDatabase = {
+export const createSqliteRowDatabase = (
+  isRecovery: () => boolean,
+): RowDatabase => ({
   open(name) {
     const held = DeviceKeyManager.heldKey();
-    if (isRecoveryStorage() || !held) return inMemory(name);
+    if (isRecovery() || !held) return inMemory(name);
     try {
       return openEncrypted(name, held.key);
     } catch (error) {
@@ -95,4 +97,4 @@ export const sqliteRowDatabase: RowDatabase = {
     // Deleting reads nothing, so it needs no key.
     open({ name: fileOf(name) }).delete();
   },
-};
+});

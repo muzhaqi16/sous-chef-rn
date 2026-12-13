@@ -35,8 +35,8 @@ property, so the helper strips it before ESLint sees the entry.
 | `toastLiteral`                 | An untranslated string into `toastService` / `alertService`.                                                                                           |
 | `toastServerMessage`           | A server `message` into either service.                                                                                                                |
 | `toastTemplateLiteral`         | A template literal into either service.                                                                                                                |
-| `scheduleOnRNInlineCallback`   | An inline function passed to `scheduleOnRN`.                                                                                                           |
-| `scheduleOnRNTooManyArguments` | A third argument to `scheduleOnRN`.                                                                                                                    |
+| `scheduleOnRNInlineCallback`   | An inline function passed to `scheduleOnRN`: react-native-worklets throws for one created inside a worklet.                                            |
+| `scheduleOnRNTooManyArguments` | A third argument to `scheduleOnRN`: the one-value limit is the project's choice, not the library's.                                                    |
 | `rnTouchableInSwipeable`       | An RN-based touchable inside a `Swipeable`.                                                                                                            |
 | `legacyShadowProp`             | `shadowColor` / `shadowOffset` / `shadowOpacity` / `shadowRadius`.                                                                                     |
 | `sharedValueAssignment`        | Writing a SharedValue with `.value =` instead of `.set()`.                                                                                             |

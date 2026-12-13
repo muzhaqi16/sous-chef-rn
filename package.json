@@ -229,19 +229,6 @@
     "@grpc/grpc-js": "^1.14.5",
     "eslint-plugin-ft-flow": "^3.0.11"
   },
-  "lint-staged": {
-    "{App.tsx,src/**/!(*.generated).{ts,tsx},__tests__/**/*.{ts,tsx}}": [
-      "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --fix --cache --max-warnings 0 --no-warn-ignored",
-      "prettier --write",
-      "jest --bail --findRelatedTests --passWithNoTests"
-    ],
-    "*.{json,js,mjs}": [
-      "prettier --write"
-    ],
-    "{eslint-suppressions.json,package.json}": [
-      "jest __tests__/lint/noBulkSuppressions.test.ts"
-    ]
-  },
   "engines": {
     "node": "^24.22.1"
   },

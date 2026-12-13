@@ -137,6 +137,7 @@ android {
             initWith release
             manifestPlaceholders = [usesCleartextTraffic: "true"]
             signingConfig signingConfigs.debug
+            proguardFile "proguard-rules-e2e.pro"
             matchingFallbacks = ['release', 'debug']
         }
     }

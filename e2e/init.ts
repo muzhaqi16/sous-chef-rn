@@ -1,7 +1,6 @@
 // Side-effect import; the globals come from detox/globals.d.ts.
 import 'detox';
 import { element, by, waitFor } from 'detox';
-import { execSync } from 'child_process';
 import './config/setup';
 import { authTestIDs } from '../src/features/auth/testIDs';
 import { kitTestIDs } from '../src/components/testIDs';
@@ -9,23 +8,14 @@ import { kitTestIDs } from '../src/components/testIDs';
 jest.setTimeout(120000);
 
 /**
- * Reaches a localhost API from the Android emulator: 8081 is Metro, 4000 the
- * local API. Staging/production runs read their host from .env and need none
- * of this.
+ * Reaches a localhost API from an Android device: 8081 is Metro, 4000 the
+ * local API. Detox reverses them on the device it drives only, so another
+ * attached device is left alone, and does nothing on iOS. Staging/production
+ * runs read their host from .env and need none of this.
  */
-function setupAdbReverseForLocalTesting() {
-  try {
-    if (device.getPlatform() === 'android') {
-      console.log('🔧 Setting up ADB reverse for local development...');
-      execSync('adb reverse tcp:8081 tcp:8081', { stdio: 'pipe' });
-      execSync('adb reverse tcp:4000 tcp:4000', { stdio: 'pipe' });
-      console.log('✅ ADB reverse setup complete (ports 8081, 4000)');
-    }
-  } catch {
-    console.log(
-      '⚠️ Could not setup ADB reverse (this is expected for iOS or if no emulator is connected)',
-    );
-  }
+async function reverseLocalPorts(): Promise<void> {
+  await device.reverseTcpPort(8081);
+  await device.reverseTcpPort(4000);
 }
 
 /**
@@ -101,7 +91,7 @@ beforeAll(async () => {
   console.log('🚀 Starting Detox E2E Test Suite');
   console.log(`Platform: ${device.getPlatform()}`);
 
-  setupAdbReverseForLocalTesting();
+  await reverseLocalPorts();
 });
 
 let screenshotCounter = 0;

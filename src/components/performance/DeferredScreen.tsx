@@ -16,6 +16,8 @@ interface DeferredScreenProps {
  * `useDeferredRender()` is true, so heavy hooks structurally cannot run before
  * the skeleton paints. The skeleton overlays absolutely and leaves via
  * `exiting={FadeOut}`, making the swap a crossfade rather than a hard cut.
+ * The fade keeps `fallback` on screen beside `component`, so it carries no
+ * testID of the screen it stands for: an e2e test would match two.
  */
 export function DeferredScreen({
   fallback,

@@ -3,7 +3,7 @@
 # itself: lint-staged spawns without a shell, so an inline `NAME=value` prefix
 # is read as the executable name and fails with ENOENT.
 #
-# ESLint opts OUT of this cap, in package.json, by invoking node with an
+# ESLint opts OUT of this cap, in lint-staged.config.js, by invoking node with an
 # explicit --max-old-space-size (a CLI flag beats NODE_OPTIONS). One process
 # lints every staged file at once, and a type-aware config over ~900 of them
 # needs several GB — at 1536 it dies with SIGABRT and reads as a lint failure.

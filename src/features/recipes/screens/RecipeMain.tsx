@@ -581,7 +581,6 @@ const RecipeMainFallback: React.FC = () => {
   const { t } = useTranslation();
   return (
     <Screen
-      testID={recipesTestIDs.recipesScreen}
       header={{
         variant: 'tab',
         title: t('labels.recipes'),

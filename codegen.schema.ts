@@ -2,11 +2,15 @@ import type { CodegenConfig } from '@graphql-codegen/cli';
 import { execSync } from 'child_process';
 import { existsSync } from 'fs';
 
-// The schema the app is built against is one API build's: the installed
-// `@muzhaqi16/api-schema`, whose `offline-classes.json` the offline-class gate
-// reads. `API_URL` introspects a server instead, for an API change not yet published.
+// The schema comes from the API at `API_URL` (the local API by default) when it
+// answers, else from the installed `@muzhaqi16/api-schema`; CI always takes the
+// package. Offline classes always come from the package, so a mutation only the
+// local API has stays unclassed until the API publishes it. `.env`'s `API_URL`
+// is the app's endpoint and is not read — docs/development.md § GraphQL codegen.
 const PACKAGE_SCHEMA = 'node_modules/@muzhaqi16/api-schema/schema.graphql';
-const API_URL = process.env.API_URL;
+const LOCAL_API_URL = 'http://localhost:4000/graphql';
+
+const inCi = !['', '0', 'false', undefined].includes(process.env.CI);
 
 function isApiAvailable(url: string): boolean {
   try {
@@ -20,20 +24,25 @@ function isApiAvailable(url: string): boolean {
   }
 }
 
-if (API_URL !== undefined && !isApiAvailable(API_URL)) {
-  console.error(`✗ API_URL is set, but nothing answers at ${API_URL}`);
-  process.exit(1);
+function chooseSchema(): string {
+  if (inCi) return PACKAGE_SCHEMA;
+  const url = process.env.API_URL ?? LOCAL_API_URL;
+  if (isApiAvailable(url)) return url;
+  console.warn(`⚠ Nothing answers at ${url}, so the installed package is used`);
+  return PACKAGE_SCHEMA;
 }
-if (API_URL === undefined && !existsSync(PACKAGE_SCHEMA)) {
+
+const schema = chooseSchema();
+if (schema === PACKAGE_SCHEMA && !existsSync(PACKAGE_SCHEMA)) {
   console.error(`✗ ${PACKAGE_SCHEMA} is missing: run npm ci`);
   process.exit(1);
 }
 
-console.log(`✓ Taking the schema from ${API_URL ?? PACKAGE_SCHEMA}`);
+console.log(`✓ Taking the schema from ${schema}`);
 
 const config: CodegenConfig = {
   overwrite: true,
-  schema: API_URL ?? PACKAGE_SCHEMA,
+  schema,
   // Root `config` reaches the URL loader's introspection query. graphql-js leaves
   // `isOneOf` out unless asked, and without `@oneOf` the generated `*RefInput`
   // types allow zero or two keys — both refused before any resolver runs. A

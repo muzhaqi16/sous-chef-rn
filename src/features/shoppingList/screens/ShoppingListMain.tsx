@@ -93,7 +93,6 @@ const ShoppingListMainFallback: React.FC = () => {
   ];
   return (
     <Screen
-      testID={shoppingListTestIDs.screen}
       header={{
         variant: 'tab',
         title: t('labels.shoppingList'),

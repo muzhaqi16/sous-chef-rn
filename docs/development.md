@@ -172,11 +172,22 @@ npm run codegen
 
 Two steps run in order:
 
-1. `codegen:schema` — writes the installed `@muzhaqi16/api-schema`'s schema to
-   `src/graphql/generated/schema.graphql`; that version's `offline-classes.json` is
-   what the generated `OfflineClassOf` holds the writes to. With
-   `API_URL` set it introspects that server instead, for an API change not yet
-   published.
+1. `codegen:schema` — writes `src/graphql/generated/schema.graphql` from the
+   first of these that applies, and prints which one it took:
+   - in CI (`CI` set), the installed `@muzhaqi16/api-schema`;
+   - the API at the shell's `API_URL` (default `http://localhost:4000/graphql`)
+     when it answers. `.env`'s `API_URL` is the app's endpoint and is not read;
+   - the installed package, with a warning. Never start the API to get a live
+     schema.
+
+   Commit the `schema.graphql` it writes, whichever source it took.
+
+   The offline classes always come from the installed package's
+   `offline-classes.json`, which the generated `OfflineClassOf` holds the writes
+   to. So a mutation only the local API has is unclassed until the API publishes
+   its package: `EveryMutationClassed` in `mutationDocuments.generated.ts` fails
+   `npm run typecheck`, here and in CI, and installing the published package
+   clears it. No such mutation has existed yet, so the exact error is unrecorded.
 2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
    `beforeAllFileWrite` hook)
 
@@ -190,8 +201,9 @@ build is promoted. Align with the API's dev through:
 npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
 ```
 
-Generated files are **committed**. The pre-push hook re-runs codegen and fails
-if your committed copies are stale.
+`schema.graphql` is committed; the rest of the output is gitignored. The
+pre-push hook re-runs codegen and fails while the committed schema differs from
+what it writes.
 
 ```bash
 npm run codegen:watch          # regenerate on change while developing
@@ -672,6 +684,10 @@ A pin names its reason and the test that lifts it; an upgrade PR runs that test.
   below 1.0 for the same reason), and keeps its own copy of the row mapper
   Drizzle marks internal. Lifts when `src/replica/__tests__/rowDb.library.test.ts`
   passes on the newer version.
+- **`prettier` 2.8.8.** React Native's app template
+  (`react-native-community/template`) pins it, and `@react-native/eslint-config`
+  accepts any Prettier from 2 on. Prettier 3 reformats about 300 tracked files.
+  Lifts when the template moves, as one commit that only reformats.
 
 ### Git hooks (installed by husky on `npm install`)
 

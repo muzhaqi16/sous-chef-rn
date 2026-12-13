@@ -42,12 +42,12 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
- *  again while the plan list is still arriving. */
-const MealPlanMainFallback: React.FC = () => {
+ *  again while the plan list is still arriving; only the second is the screen. */
+const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   const { t } = useTranslation();
   return (
     <Screen
-      testID={mealPlanTestIDs.screen}
+      testID={testID}
       header={{
         variant: 'tab',
         title: t('labels.mealPlan'),
@@ -243,7 +243,7 @@ const MealPlanMainInner: React.FC = () => {
   // First launch, nothing held: the skeleton holds until the feed brings the
   // plans, not a calendar for a plan that may not exist.
   if (plansState === 'loading') {
-    return <MealPlanMainFallback />;
+    return <MealPlanMainFallback testID={mealPlanTestIDs.screen} />;
   }
 
   // No plans on screen. Which of the three reasons it is decides what to show:

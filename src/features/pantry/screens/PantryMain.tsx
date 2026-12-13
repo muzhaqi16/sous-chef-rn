@@ -537,7 +537,6 @@ const PantryMainFallback: React.FC = () => {
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.
     <Screen
-      testID={pantryTestIDs.screen}
       scroll="list"
       gutter="none"
       header={{

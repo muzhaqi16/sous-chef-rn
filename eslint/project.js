@@ -250,12 +250,15 @@ const base = {
 
     'import/no-restricted-paths': ['error', { zones: BOUNDARY_ZONES }],
     // `checkAllOrigins` brings package imports under the policies too; only
-    // the layer policies select one.
+    // the layer policies select one. `checkInternals`: without it the plugin
+    // skips an import between two files of one element, and the whole kit
+    // (`src/hooks`, `src/components`, `src/native`, …) is the one `shared`.
     'boundaries/dependencies': [
       'error',
       {
         default: 'allow',
         checkAllOrigins: true,
+        checkInternals: true,
         policies: [
           ...BOUNDARY_POLICIES,
           ...ONE_DOOR_POLICIES,

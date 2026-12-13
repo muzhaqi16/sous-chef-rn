@@ -221,7 +221,7 @@ const PRODUCTION_SYNTAX = [
     selector:
       'CallExpression[callee.name="scheduleOnRN"] > :matches(ArrowFunctionExpression, FunctionExpression)',
     message:
-      'Do not pass inline functions to scheduleOnRN — define the callback in RN runtime scope first. Inline functions inside worklets cause native crashes on Android.',
+      'Define the scheduleOnRN callback on the RN runtime (component or module scope) and pass it by reference. A function written inside a worklet is created on the UI runtime, and react-native-worklets 0.14 throws for it: "Locally defined function passed to scheduleOnRN".',
   },
   {
     id: 'scheduleOnRNTooManyArguments',
