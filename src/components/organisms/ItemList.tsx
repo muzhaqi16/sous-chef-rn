@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import type { NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import {
@@ -154,6 +155,12 @@ interface ItemListProps {
       onPress: () => void;
     };
   };
+  /**
+   * The rows' skeleton, header included, shown until the list's first layout:
+   * FlashList holds every row at `opacity: 0` until then while its header
+   * already shows, so this repeats the header to put its rows where theirs land.
+   */
+  cover?: React.ReactNode;
 }
 
 export const ItemList: React.FC<ItemListProps> = ({
@@ -174,6 +181,7 @@ export const ItemList: React.FC<ItemListProps> = ({
   scrollEventThrottle,
   dataMode,
   emptyState,
+  cover,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
   const flashListRef = useRef<FlashListRef<Item>>(null);
@@ -285,51 +293,65 @@ export const ItemList: React.FC<ItemListProps> = ({
     <ItemListActionsProvider actions={actions} testIDPrefix={testIDPrefix}>
       <ItemSwipeActionsProvider value={itemSwipeActions}>
         <RowReflowContext.Provider value={reflow.reflowing}>
-          <FlashList
-            renderScrollComponent={SwipeAwareScrollComponent}
-            ref={flashListRef}
-            data={items}
-            keyExtractor={keyExtractor}
-            getItemType={getItemType}
-            CellRendererComponent={perfCallbacks.CellRendererComponent}
-            contentContainerStyle={[styles.listContent, contentStyle]}
-            showsVerticalScrollIndicator={false}
-            onScroll={onScroll}
-            onScrollBeginDrag={reflow.onScrollBeginDrag}
-            onScrollEndDrag={onScrollEndDrag}
-            onMomentumScrollEnd={onMomentumScrollEnd}
-            scrollEventThrottle={scrollEventThrottle}
-            // The default "never" spends a button's first tap dismissing the
-            // keyboard; a tap on empty space still dismisses it.
-            keyboardShouldPersistTaps="handled"
-            refreshControl={refreshControl}
-            renderItem={renderItem}
-            drawDistance={FLASHLIST_DEFAULTS.fullScreen.drawDistance}
-            maintainVisibleContentPosition={MVCP_DISABLED}
-            onLoad={perfCallbacks.onLoad}
-            onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-            onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-            onEndReached={onEndReached}
-            onEndReachedThreshold={onEndReachedThreshold}
-            ListHeaderComponent={
-              ListHeaderComponent ? (
-                typeof ListHeaderComponent === 'function' ? (
-                  <ListHeaderComponent />
-                ) : (
-                  ListHeaderComponent
-                )
-              ) : null
-            }
-            ListFooterComponent={
-              ListFooterComponent ? (
-                typeof ListFooterComponent === 'function' ? (
-                  <ListFooterComponent />
-                ) : (
-                  ListFooterComponent
-                )
-              ) : null
-            }
-          />
+          <View style={styles.host}>
+            {/* An earlier sibling with no zIndex, so the rows paint over it the
+                instant they turn opaque. */}
+            {cover && !perfCallbacks.hasContentLayout ? (
+              <View
+                style={styles.cover}
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {cover}
+              </View>
+            ) : null}
+            <FlashList
+              renderScrollComponent={SwipeAwareScrollComponent}
+              ref={flashListRef}
+              data={items}
+              keyExtractor={keyExtractor}
+              getItemType={getItemType}
+              CellRendererComponent={perfCallbacks.CellRendererComponent}
+              contentContainerStyle={[styles.listContent, contentStyle]}
+              showsVerticalScrollIndicator={false}
+              onScroll={onScroll}
+              onScrollBeginDrag={reflow.onScrollBeginDrag}
+              onScrollEndDrag={onScrollEndDrag}
+              onMomentumScrollEnd={onMomentumScrollEnd}
+              scrollEventThrottle={scrollEventThrottle}
+              // The default "never" spends a button's first tap dismissing the
+              // keyboard; a tap on empty space still dismisses it.
+              keyboardShouldPersistTaps="handled"
+              refreshControl={refreshControl}
+              renderItem={renderItem}
+              drawDistance={FLASHLIST_DEFAULTS.fullScreen.drawDistance}
+              maintainVisibleContentPosition={MVCP_DISABLED}
+              onLoad={perfCallbacks.onLoad}
+              onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+              onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
+              onEndReached={onEndReached}
+              onEndReachedThreshold={onEndReachedThreshold}
+              ListHeaderComponent={
+                ListHeaderComponent ? (
+                  typeof ListHeaderComponent === 'function' ? (
+                    <ListHeaderComponent />
+                  ) : (
+                    ListHeaderComponent
+                  )
+                ) : null
+              }
+              ListFooterComponent={
+                ListFooterComponent ? (
+                  typeof ListFooterComponent === 'function' ? (
+                    <ListFooterComponent />
+                  ) : (
+                    ListFooterComponent
+                  )
+                ) : null
+              }
+            />
+          </View>
         </RowReflowContext.Provider>
       </ItemSwipeActionsProvider>
     </ItemListActionsProvider>
@@ -337,6 +359,17 @@ export const ItemList: React.FC<ItemListProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  host: {
+    flex: 1,
+  },
+  cover: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.colors.background,
+  },
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
   },

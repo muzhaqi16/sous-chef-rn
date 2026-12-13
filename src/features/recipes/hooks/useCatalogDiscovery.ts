@@ -65,6 +65,25 @@ const isDegraded = (page: { catalogAvailable: boolean }): boolean =>
   !page.catalogAvailable;
 
 /**
+ * The current home's default pantry, as discovery reads it: its held stacks
+ * (`held` is `undefined` until the feed has read the pantry) and the catalog
+ * ingredients among them.
+ */
+export function useDiscoveryPantry() {
+  // From the cache: `useDefaultHome` owns the homes fetch.
+  const { currentHome } = useCurrentHome();
+  const pantryId = defaultPantryOf(currentHome)?.id ?? null;
+  const held = usePantryItemsIn(pantryId);
+  const pantryItems = held ?? NO_STACKS;
+  return {
+    pantryId,
+    held,
+    pantryItems,
+    ingredients: catalogIngredientNames(pantryItems.map(item => item.name)),
+  };
+}
+
+/**
  * Catalog recipes the pantry can make, or random ones screened by the dietary
  * profile when it is empty: one page from the API, shown a screenful at a
  * time. Not `enabled`, only the ingredient picker's pantry watch runs.
@@ -74,18 +93,8 @@ export function useCatalogDiscovery(
   diet: DiscoveryDiet | null,
   { enabled = true }: { enabled?: boolean } = {},
 ): CatalogDiscoveryResult {
-  // From the cache: `useDefaultHome` owns the homes fetch.
-  const { currentHome } = useCurrentHome();
-  const defaultPantry = defaultPantryOf(currentHome);
-
-  const pantryId = defaultPantry?.id ?? null;
-  const held = usePantryItemsIn(pantryId);
+  const { pantryId, held, pantryItems, ingredients } = useDiscoveryPantry();
   const apiUnavailable = useIsApiUnavailable();
-  const pantryItems = held ?? NO_STACKS;
-
-  const ingredients = catalogIngredientNames(
-    pantryItems.map(item => item.name),
-  );
   // Only a pantry not yet held holds discovery back, while the API can answer.
   const pantryPending = !!pantryId && held === undefined && !apiUnavailable;
   // Random ideas are screened by the person's diet, so they wait for it: read

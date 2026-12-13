@@ -33,7 +33,14 @@ import {
 import { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { MealPlanSkeleton } from '#features/mealPlan/components/skeletons/MealPlanSkeleton';
-import { useSetSelectedMealPlanId } from '#store/useAppStore';
+import {
+  useSelectedMealPlanId,
+  useSetSelectedMealPlanId,
+} from '#store/useAppStore';
+import {
+  useHeldMealPlan,
+  usePlannedMeals,
+} from '#entities/mealPlan/mealPlanData';
 import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -41,21 +48,51 @@ import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
+const noop = () => {};
+
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
  *  again while the plan list is still arriving; only the second is the screen. */
 const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   const { t } = useTranslation();
+  // The loaded header and strip over the plan it opens on: the pick, else the
+  // current plan (`useActiveMealPlan`).
+  const selectedMealPlanId = useSelectedMealPlanId();
+  const { currentPlan } = useMealPlans();
+  const { plan } = useHeldMealPlan(
+    selectedMealPlanId ?? currentPlan?.id ?? null,
+  );
+  const meals = usePlannedMeals(plan?.id ?? null);
+  const { canGenerateShoppingList } = useMealPlanPermissions(plan);
+  const headerActions: BarAction[] = [];
+  if (canGenerateShoppingList) {
+    headerActions.push({
+      icon: 'cart-outline',
+      onPress: noop,
+      accessibilityLabel: t('mealPlanMain.generateShoppingListLabel'),
+    });
+  }
+  headerActions.push({
+    icon: 'ellipsis-vertical',
+    onPress: noop,
+    accessibilityLabel: t('mealPlanMain.planSettingsLabel'),
+  });
   return (
     <Screen
       testID={testID}
-      header={{
-        variant: 'tab',
-        title: t('labels.mealPlan'),
-      }}
+      header={
+        plan
+          ? {
+              variant: 'tab',
+              title: plan.name,
+              switchable: { onPress: noop },
+              actions: headerActions,
+            }
+          : { variant: 'tab', title: t('labels.mealPlan') }
+      }
       scroll="list"
       gutter="none"
     >
-      <MealPlanSkeleton />
+      <MealPlanSkeleton daysWithMeals={new Set(meals.map(meal => meal.date))} />
     </Screen>
   );
 };

@@ -60,6 +60,9 @@ import { Screen } from '#components/templates/Screen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
+import { sortOptionLabelKey } from '#features/pantry/components/PantrySortModal';
+import { IconButton } from '#components/atoms/IconButton';
+import { usePantrySort } from '#store/useAppStore';
 
 // Switching pantries is taught once there are two to switch between.
 function buildPantryTutorialSteps(
@@ -533,6 +536,7 @@ const noop = () => {};
 const PantryMainFallback: React.FC = () => {
   const { t } = useTranslation();
   const { pantry } = useCurrentPantry();
+  const { pantrySortOption } = usePantrySort();
   return (
     // The loaded screen's header, controls and list inset, with the same
     // title, so nothing moves when it mounts.
@@ -548,16 +552,35 @@ const PantryMainFallback: React.FC = () => {
       <ListWithControls
         controls={
           <>
+            {/* PantryContent's accessory and trailing button: each is a whole
+                touch target that sets its row's height. */}
             <SearchBar
               value=""
               onChangeText={noop}
               placeholder={t('pantryScreen.searchPlaceholder')}
               editable={false}
+              accessory={{
+                icon: 'sort',
+                onPress: noop,
+                accessibilityLabel: t('pantryScreen.sortedBy', {
+                  field: t(sortOptionLabelKey(pantrySortOption)),
+                }),
+              }}
             />
             <ChipScrollRow<LocationFilter>
               options={getDefaultPantryTabs(t)}
               selected="all"
               onSelect={noop}
+              edgeFadeColor="background"
+              trailing={
+                <IconButton
+                  name="add"
+                  tone="primary"
+                  pulled="end"
+                  onPress={noop}
+                  accessibilityLabel={t('labels.addLocation')}
+                />
+              }
             />
           </>
         }

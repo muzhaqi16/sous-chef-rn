@@ -8,7 +8,15 @@ import { ShoppingListErrorBoundary } from '#components/providers/ScreenErrorBoun
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { ShoppingListSkeleton } from '#features/shoppingList/components/skeletons/ShoppingListSkeleton';
 
-import { useSetSelectedShoppingListId } from '#store/useAppStore';
+import {
+  useSelectedShoppingListId,
+  useSetSelectedShoppingListId,
+} from '#store/useAppStore';
+import { useShoppingListsQuery } from '#features/shoppingList/hooks/useShoppingListsQuery';
+import { activeShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
+import type { BarAction } from '#components/molecules/BarActions';
+import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { useStoreModeEnabled } from '#features/shoppingList/hooks/useStoreModeEnabled';
 import { useShoppingListScreen } from '#features/shoppingList/screens/useShoppingListScreen';
 import { ShoppingListModalsProvider } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { FirstShopTourProvider } from '#features/shoppingList/context/FirstShopTourContext';
@@ -87,16 +95,45 @@ const noop = () => {};
 
 const ShoppingListMainFallback: React.FC = () => {
   const { t } = useTranslation();
+  // The loaded header (`ShoppingListMainContent`), over the list
+  // `useShoppingListSelection` picks: the persisted pick, else the default.
+  const selectedId = useSelectedShoppingListId();
+  const { lists } = useShoppingListsQuery();
+  const listId = selectedId ?? activeShoppingListId(lists, null);
+  const list = lists.find(summary => summary.id === listId);
+  const budgetAndPricesEnabled = useBudgetAndPricesEnabled();
+  const storeModeEnabled = useStoreModeEnabled();
+  const headerActions: BarAction[] = [];
+  if (budgetAndPricesEnabled && listId) {
+    headerActions.push({
+      icon: 'wallet-outline',
+      onPress: noop,
+      accessibilityLabel: t('labels.budgetAndPrices'),
+    });
+  }
+  if (storeModeEnabled && listId) {
+    headerActions.push({
+      icon: 'storefront-outline',
+      onPress: noop,
+      accessibilityLabel: t('shoppingListScreens.storeMode.open'),
+    });
+  }
   const skeletonRoutes = [
     { key: 'shopping', title: t('shoppingListScreen.tabShopping') },
     { key: 'purchased', title: t('shoppingListScreen.tabPurchased') },
   ];
   return (
     <Screen
-      header={{
-        variant: 'tab',
-        title: t('labels.shoppingList'),
-      }}
+      header={
+        lists.length > 0
+          ? {
+              variant: 'tab',
+              title: list?.name ?? t('labels.shoppingList'),
+              switchable: { onPress: noop },
+              actions: headerActions.length > 0 ? headerActions : undefined,
+            }
+          : { variant: 'tab', title: t('labels.shoppingList') }
+      }
       scroll="list"
       gutter="none"
     >
