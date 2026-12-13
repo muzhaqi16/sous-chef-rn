@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * The feature API boundary, exercised through the config that ships.
  *
@@ -230,6 +231,36 @@ const CASES: Case[] = [
     label: "Apollo's useSubscription in the recovering wrapper",
     filePath: 'src/hooks/apollo/useRecoveringSubscription.ts',
     code: `import { useSubscription as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
+    label: 'the telemetry facade from the store',
+    filePath: 'src/store/index.ts',
+    code: `import { x } from '#services/telemetry';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'the telemetry facade loaded lazily by the store',
+    filePath: 'src/store/index.ts',
+    code: "export const y = import('#services/telemetry');\n",
+    blocked: false,
+  },
+  {
+    label: 'the consent bridge from the store',
+    filePath: 'src/store/index.ts',
+    code: `import { x } from '#services/telemetry/telemetryState';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
+    label: 'the telemetry service outside its facade',
+    filePath: 'src/services/errorService.ts',
+    code: `import { x } from '#services/telemetry/TelemetryService';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'the telemetry service in its facade',
+    filePath: 'src/services/telemetry/index.ts',
+    code: `import { x } from './TelemetryService';\n${VALUE_USE}`,
     blocked: false,
   },
 ];

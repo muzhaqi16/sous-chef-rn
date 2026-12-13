@@ -473,8 +473,8 @@ attribution only.
 
 ## Measurement protocol
 
-CLAUDE.md § Performance measurement holds each rule as one line; this is the
-reading behind each. Measurement decides what to change; it is not the
+CLAUDE.md § Working agreements holds the rule as one line; this is the reading
+behind it. Measurement decides what to change; it is not the
 confirmation step. A check that names no build, no device and no sample size
 turns an emulator reading into a conclusion about hardware. Audit write-ups are
 scratch and untracked (`.gitignore`), so every number a rule rests on lives here.
@@ -557,7 +557,48 @@ Per-phase table: `docs/flashlist-performance-analysis.md`.
 `adb shell dumpsys display | grep mActiveModeId` gives the active mode; read its
 `vsyncRate`. The SM-S908U1 runs at 96 Hz, so its budget is 10.4 ms, not 16.7 ms.
 
+**On a phone, reach the local API through `adb reverse tcp:4000 tcp:4000`**, or
+the app runs cache-only and the numbers measure that. Discard the first run after
+each install. Release metrics carry `device_type` (emulator or device), never
+`device_model`.
+
+**Before calling a ratio anomalous, check that the per-run ranges don't overlap
+and that both sides ran on the same data.** Record the installed version of the
+package under test beside the number: a parallel session can upgrade it
+mid-experiment.
+
+## Hermes startup profile
+
+`localRelease` captures a Hermes CPU profile of startup with React Native's own
+`HermesSamplingProfiler` (`StartupMarkModule`). `armStartupProfiling.ts` arms it
+at JS entry, and it stops when the launch is marked fully drawn, so the profile
+spans `app_fully_drawn_ms`'s window; a profiled run emits no histogram.
+
+1. Set the flag on the gradle command:
+   `HERMES_PROFILE_STARTUP=true ./gradlew assembleLocalRelease`. `metro.config.js`
+   regenerates `env.generated.ts` from gradle's environment, so
+   `npm run genenv` alone ships the old value.
+2. Delete `android/app/build/generated/assets/react/<variant>`: gradle does not
+   treat `env.generated.ts` as a bundle input and can ship the previous bundle
+   (the tell is `LOG:Done writing bundle output`).
+3. Check that a trace appears in the app's external files directory. A build
+   that succeeds proves nothing about the flag.
+
+The profiler stops with `dumpSampledTraceToFile()`, then `disable()`; disabling
+first discards the samples. It samples about every 10 ms, so compare medians
+across runs, never one profile.
+
 ## Recorded measurements
+
+### View managers at startup (2026-08-25)
+
+`viewManagerProbe.ts` counted 48 view managers, each asked for its constants
+once at startup: the cost is the count. `react-native-svg` (15.15.4) is 29 of
+them, 33.4 ms on the SM-S908U1 and 12.1 ms on the emulator, loaded through its
+barrel. Deep imports of its primitives are fatal ("Tried to register two views
+with the same name RNSVGDefs"): `react-native-svg-transformer` turns each `.svg`
+asset into a barrel import, so a deep import only adds a second copy. The lever
+is the `.svg` assets; untested.
 
 ### Readers on the hot-path writes (2026-09-30)
 

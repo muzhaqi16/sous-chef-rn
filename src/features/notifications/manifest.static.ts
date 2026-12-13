@@ -7,7 +7,7 @@ import sq from './locales/sq.json';
 
 const locales = { en, es, it, sq };
 
-export const notificationsStaticFeature: StaticFeatureManifest = {
+export const notificationsStaticFeature = {
   id: 'notifications',
   locales: locales satisfies Translations<typeof locales>,
-};
+} satisfies StaticFeatureManifest;

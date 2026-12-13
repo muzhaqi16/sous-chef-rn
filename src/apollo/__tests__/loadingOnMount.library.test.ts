@@ -3,7 +3,7 @@
  * reports `loading: true` on a query's first result even when the cache answers
  * it completely, and again on every remount: `nextFetchPolicy` rewrites only
  * the ObservableQuery that settled, and `useQuery` builds one per mount. With
- * `returnPartialData: false` an incomplete read yields NO data. CLAUDE.md's
+ * `returnPartialData: false` an incomplete read yields NO data. `data-layer.md`'s
  * "gate a screen on `loading && !data`" rests on all three.
  *
  * The link never answers: a request in flight.

@@ -10,8 +10,8 @@
  *
  * The other direction matters too: a documented metric with no emitter is a
  * permanently-empty series, and an empty panel reads as "no problem" rather
- * than "not measured" — the same failure `noDevGatedMetrics.test.ts` guards
- * from the other side.
+ * than "not measured" — the same failure the `devGatedMetric` lint entry
+ * guards from the other side.
  */
 import fs from 'fs';
 import path from 'path';

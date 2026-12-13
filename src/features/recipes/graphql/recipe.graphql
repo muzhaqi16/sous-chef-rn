@@ -51,6 +51,9 @@ query GetRecipeReviews($id: ID!) {
         }
       }
       totalCount
+      pageInfo {
+        hasNextPage
+      }
     }
   }
 }
@@ -113,6 +116,7 @@ mutation OpenCatalogRecipe(
   upsertExternalRecipe(input: $input) {
     __typename
     ... on UpsertExternalRecipePayload {
+      converged
       recipe {
         id
         ...RecipeReaders
@@ -503,6 +507,9 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
           }
         }
       }
+    }
+    pageInfo {
+      hasNextPage
     }
   }
 }

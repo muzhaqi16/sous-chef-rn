@@ -3,7 +3,7 @@
  * the queue restates and settles its replays. The kernel's registries key it
  * by operation (`localWriteRegistry`, `preparationRegistry`,
  * `replayRegistry`). Its own list, not a manifest field, for the reason
- * `registry.cache.ts` gives (`launchPathWeight.test.ts`). Nothing here may
+ * `registry.cache.ts` gives (`LAUNCH_PATH`, `eslint/boundaries.js`). Nothing here may
  * reach back into those registries: they import this at load.
  */
 import type { DocumentNode } from 'graphql';

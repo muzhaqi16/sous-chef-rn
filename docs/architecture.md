@@ -66,52 +66,55 @@ Every production file in `src/` belongs to one of two layers:
 What the core is for, and why a web host would run this app on
 react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 
-| Entry                 | Layer  | Paths under `src/`                                                                                                                       |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| platform              | core   | `platform/**`                                                                                                                            |
-| apollo                | core   | `apollo/**`                                                                                                                              |
-| replica               | core   | `replica/**`                                                                                                                             |
-| bootstrap             | core   | `bootstrap/**`                                                                                                                           |
-| domain                | core   | `domain/**`                                                                                                                              |
-| entities              | core   | `entities/**`                                                                                                                            |
-| graphql               | core   | `graphql/**`                                                                                                                             |
-| i18n                  | core   | `i18n/**`                                                                                                                                |
-| config                | core   | `config/**`                                                                                                                              |
-| store                 | core   | `store/**`                                                                                                                               |
-| types                 | core   | `types/**`                                                                                                                               |
-| utils                 | core   | `utils/**`                                                                                                                               |
-| services/auth         | core   | `services/auth/**`, `services/authService.ts`                                                                                            |
-| services              | core   | `services/{subscriptions,telemetry}/**`, `services/{alertService,destructiveConfirm,errorService,toastService}.ts`                       |
-| hooks                 | core   | `hooks/{apollo,auth,data,deepLink,search,settings,utils}/**`                                                                             |
-| hooks/session         | core   | `hooks/{app,offline,subscriptions}/**`                                                                                                   |
-| theme/foundations     | core   | `theme/foundations/**`                                                                                                                   |
-| features/utils        | core   | `features/*/utils/**`                                                                                                                    |
-| features/domain       | core   | `features/*/domain/**`                                                                                                                   |
-| features/graphql      | core   | `features/*/graphql/**`                                                                                                                  |
-| features/cache        | core   | `features/*/cache/**`                                                                                                                    |
-| features/data         | core   | `features/*/{hooks,offline,store,locales,constants}/**`                                                                                  |
-| features/declarations | core   | `features/*/{manifest.static,types,pushCopy}.ts`, `features/{registry.static,registry.cache,registry.data,registry.feed,staticTypes}.ts` |
-| app shell             | mobile | `{app,assets,components,constants,context,native,navigation,screens,styles}/**`                                                          |
-| services (device)     | mobile | `services/{push,permissions,haptic,notifications,performance,biometric,device}/**`, `services/NavigationService.ts`                      |
-| hooks (UI and device) | mobile | `hooks/{ui,animations,navigation,performance,device}/**`                                                                                 |
-| theme runtime         | mobile | `theme/*.ts`                                                                                                                             |
-| features (UI)         | mobile | `features/*/{screens,components,ui,context}/**`, `features/*/{manifest,testIDs}.ts`, `features/{registry,types}.ts`                      |
+The core is every path `tsconfig.core.json` includes, grouped below; mobile
+is every other production file in `src/`: the app shell (`app`, `assets`,
+`components`, `constants`, `context`, `native`, `navigation`, `screens`,
+`styles`), the device services, the UI and device hooks, the theme runtime,
+and each feature's screens, components, `ui`, `context`, `manifest.ts` and
+`testIDs.ts`.
+
+| Core                  | Paths under `src/`                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform              | `platform/**`                                                                                                                                                                                                                      |
+| apollo                | `apollo/**`                                                                                                                                                                                                                        |
+| replica               | `replica/**`                                                                                                                                                                                                                       |
+| bootstrap             | `bootstrap/**`                                                                                                                                                                                                                     |
+| domain                | `domain/**`                                                                                                                                                                                                                        |
+| entities              | `entities/**`                                                                                                                                                                                                                      |
+| graphql               | `graphql/**`                                                                                                                                                                                                                       |
+| i18n                  | `i18n/**`                                                                                                                                                                                                                          |
+| config                | `config/**`                                                                                                                                                                                                                        |
+| store                 | `store/**`                                                                                                                                                                                                                         |
+| types                 | `types/**`                                                                                                                                                                                                                         |
+| utils                 | `utils/**`                                                                                                                                                                                                                         |
+| services/auth         | `services/auth/**`, `services/authService.ts`                                                                                                                                                                                      |
+| services              | `services/subscriptions/**`, `services/telemetry/**`, `services/alertService.ts`, `services/destructiveConfirm.ts`, `services/errorService.ts`, `services/toastService.ts`                                                         |
+| hooks                 | `hooks/apollo/**`, `hooks/auth/**`, `hooks/data/**`, `hooks/deepLink/**`, `hooks/search/**`, `hooks/settings/**`, `hooks/utils/**`                                                                                                 |
+| hooks/session         | `hooks/app/**`, `hooks/offline/**`, `hooks/subscriptions/**`                                                                                                                                                                       |
+| theme/foundations     | `theme/foundations/**`                                                                                                                                                                                                             |
+| features/utils        | `features/*/utils/**`                                                                                                                                                                                                              |
+| features/domain       | `features/*/domain/**`                                                                                                                                                                                                             |
+| features/graphql      | `features/*/graphql/**`                                                                                                                                                                                                            |
+| features/cache        | `features/*/cache/**`                                                                                                                                                                                                              |
+| features/data         | `features/*/hooks/**`, `features/*/offline/**`, `features/*/store/**`, `features/*/locales/**`, `features/*/constants/**`                                                                                                          |
+| features/declarations | `features/*/manifest.static.ts`, `features/*/types.ts`, `features/*/pushCopy.ts`, `features/registry.static.ts`, `features/registry.cache.ts`, `features/registry.data.ts`, `features/registry.feed.ts`, `features/staticTypes.ts` |
 
 **Classify by folder; move only what mixes.** A file takes its layer from where
-it sits, so a new file needs no registration, and a file that would need an
-exception moves to the folder of its layer instead. `src/hooks/` has no files at
-its top level for that reason.
+it sits, so a new file needs no registration, and a new folder is mobile until
+`tsconfig.core.json` names it. A file that would need an exception moves to the
+folder of its layer instead. `src/hooks/` has no files at its top level for that
+reason.
 
-The map lives in `scripts/lib/layers.js`, the one copy lint, Jest and scripts
-read. `__tests__/architecture/layerMembership.test.ts` fails when a file matches
-no entry or two, naming the file, and `layerDocs.test.ts` fails when the table
-above or the services table below differs from the code.
+The core list is `tsconfig.core.json`'s `include`, which `scripts/lib/layers.js`
+reads for lint, Jest and scripts: the list that type-checks the core is the one
+lint holds, and a file it does not name is mobile, so no file is in neither
+layer or in both. `layerDocs.test.ts` fails when the table above or the services
+table below differs from the code.
 
 The core is held three ways:
 
-- **Lint** (`eslint/boundaries.js`). Every file carries a `core` or `mobile`
-  category, and a `core` file may not import a `mobile` one, type
-  imports included, whether by `import`, `import()` or `export … from`. Of
+- **Lint** (`eslint/boundaries.js`). A `core` file, matched by path, may not
+  import a local file outside the core, type imports included, whether by `import`, `import()` or `export … from`. Of
   packages it imports only `CORE_EXTERNALS`, and it names no host-only global
   (`window`, `navigator`, …), so `globalThis` it is, and none of Node's
   (`process`, `Buffer`, `require`, …), so build values come through the
@@ -121,8 +124,7 @@ The core is held three ways:
   language level plus the DOM's, so a React Native or Node global, or a
   React-Native-only API shape, fails to compile. `__DEV__`, which every host's
   bundler defines, is declared in `src/platform/buildGlobals.d.ts`.
-  `layerMembership.test.ts` holds its file list to the core layer and its
-  libraries to React Native's.
+  Its `lib` follows React Native's (`toolchainFollowsReactNative.test.ts`).
 - **At runtime** (the `core-portability` Jest project). A node environment with
   no React Native preset, where every React-Native-family package throws when
   loaded and the in-memory platform is installed. `coreLoadsInNode.test.ts`
@@ -232,8 +234,10 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 
 ### The worked example: pantry items and batches
 
-`src/entities/pantryItem/` is the first entity moved whole; a new entity, or a
-change that converts one, copies it.
+`src/entities/pantryItem/` is the first entity moved whole. A new entity, or a
+change that converts one, has the same parts; what they share is the replica's
+(`useRow`, `useRows`, `heldRow`, `mapRows` in `src/replica/`), used and never
+copied.
 
 - **Domain types** (`domain/pantryItem.ts`): `PantryItem` and
   `PantryItemBatch`, `readonly`, holding what the app reads under its own
@@ -261,9 +265,6 @@ change that converts one, copies it.
 - **Tests** seed through builders in the app's terms and render on the device
   (`docs/development.md` § On the device): `BatchListItem.test.tsx`,
   `useOpenPantryItemBatch.test.ts`.
-- **No finding waits to be fixed:** the findings recorded when the rules
-  landed reached none, and the repo keeps no suppressions file
-  (`__tests__/lint/noBulkSuppressions.test.ts`).
 
 ### Getting there
 
@@ -347,13 +348,15 @@ The feature list exists five times, split by who reads it and when:
   SHELL sees it: feature locales for i18n init and push-notification routes,
   declared in each feature's `manifest.static.ts`. Its consumers run on the
   LAUNCH path, and importing the screen-bearing registry there pulls the whole
-  component graph in with them. `staticFeatureRegistry.test.ts` fails when a
-  static manifest reaches a screen or a component, or a feature has none.
+  component graph in with them. The launch-path policies (`LAUNCH_PATH`,
+  `eslint/boundaries.js`) fail when a static manifest reaches a file off that
+  path or React, and `npm run check:dead-modules` when the registry leaves a
+  static manifest out.
 - `registry.cache.ts` (`FEATURE_TYPE_POLICIES`) — each feature's cache type
   policies, read by `src/apollo/cache.ts`. A list of its own rather than a
   manifest field, because policies on a static manifest drag the queue store,
-  the Zustand store and `apollo/client` into i18n init;
-  `launchPathWeight.test.ts` holds that line.
+  the Zustand store and `apollo/client` into i18n init; the launch-path
+  policies hold that line.
 - `registry.data.ts` — each feature's part in the write kernel: its local-first
   writes and how the queue restates and settles its replays, keyed by operation
   in `localWriteRegistry`, `preparationRegistry` and `replayRegistry`.
@@ -364,9 +367,9 @@ The feature list exists five times, split by who reads it and when:
 The kernel (`src/apollo`) reads features only through these registries.
 
 What holds the split is its gates, not a measured launch time:
-`staticFeatureRegistry.test.ts` (no static manifest reaches a screen or a
-component), `launchPathWeight.test.ts` (the module graph i18n init reaches),
-the layer policies (`coreLoadsWithNothingInstalled.test.ts` and
+the launch-path policies (what i18n init loads imports only itself, and no
+React), knip (every static manifest is in the static registry), the layer
+policies (`coreLoadsWithNothingInstalled.test.ts` and
 `boundaries/dependencies`), and `npm run check:import-cycles` (the data and
 feed registries kept apart).
 
@@ -590,7 +593,7 @@ Session tokens are written through to the **Keychain**, not MMKV — see the
 ### Feature-owned stores
 
 State nothing outside a feature reads lives with that feature rather than as a
-root slice; `src/features/notifications/store/` is the worked example.
+root slice.
 `SESSION_SCOPED_STATE` in `resetManager.ts` reaches only the ROOT
 store, so a feature store that does not call
 `registerSessionScopedStore(name, reset)` keeps its data across a sign-out with
@@ -895,10 +898,11 @@ HomeDetail`) pauses the tabs from the second push down.
 
 - **No `useMemo` / `useCallback` / `React.memo`.** The compiler memoizes, and
   `React.memo` on list cells is redundant — FlashList v2's `ViewHolder` already
-  does reference equality on `item`. There is no escape hatch:
-  `eslint-comments/no-use` bans every `eslint-disable` directive repo-wide, so a
-  disable comment is itself an error, and `check-compiler-bailouts` holds zero
-  bailouts as an invariant — a file that bails is a regression to fix, not a
+  does reference equality on `item`. There is no escape hatch: a
+  `react-hooks` rule cannot be disabled (`eslint-comments/no-restricted-disable`;
+  the compiler skips any function that disables one), and
+  `check-compiler-bailouts` holds zero bailouts as an invariant — a file that
+  bails is a regression to fix, not a
   licence to memoize. Where a stable
   reference is genuinely needed for a **dependency array**, hoist the function
   to module scope and pass what it needs as arguments.
@@ -1132,4 +1136,5 @@ tagging), `infra/`, `docs/`.
 - [`local-first-architecture.md`](local-first-architecture.md) — offline queue and sync
 - [`session-and-transport.md`](session-and-transport.md) — session end, token rotation, WS close codes
 - [`performance-monitoring.md`](performance-monitoring.md) — instrumentation
-- `CLAUDE.md` (repo root) — the enforced day-to-day conventions
+- `CLAUDE.md` (repo root) — the rules every session needs; area rules in
+  `.claude/rules/`

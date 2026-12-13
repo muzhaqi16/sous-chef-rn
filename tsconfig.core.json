@@ -42,7 +42,6 @@
     "src/services/auth/**/*",
     "src/services/authService.ts",
     "src/services/subscriptions/**/*",
-    "src/services/spoonacular/**/*",
     "src/services/telemetry/**/*",
     "src/services/alertService.ts",
     "src/services/destructiveConfirm.ts",

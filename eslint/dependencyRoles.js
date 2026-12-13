@@ -1,8 +1,8 @@
 /**
  * The dependency rule's roles, by folder (`docs/architecture.md`
- * § Dependency rule). Every production file in `src/` has exactly one
- * (`dependencyRoles.test.ts`), so a new folder is placed the day it exists and
- * each `sous-chef/*` import rule runs on the role it guards.
+ * § Dependency rule), and the scope each `sous-chef/*` import rule runs on.
+ * A file takes the FIRST role whose globs match it, so it never has two, and
+ * `support`, last, takes every file no other role claims, so it never has none.
  *
  * Globs follow ESLint's flat config (minimatch), with `ignores` beside them.
  */
@@ -14,7 +14,7 @@ const VIEW_MODELS_BESIDE_UI = [
   'src/screens/**/use*.{ts,tsx}',
 ];
 
-/** @type {Record<string, { files: string[], ignores?: string[] }>} */
+/** @type {Record<string, { files: string[], ignores?: string[] }>} In precedence order. */
 const ROLES = {
   // Pure rules and the app's types; imports no framework.
   domain: {
@@ -35,7 +35,7 @@ const ROLES = {
       GENERATED,
     ],
     // `env.generated.ts` is configuration, not a transport type.
-    ignores: ['src/entities/*/domain/**', 'src/config/**'],
+    ignores: ['src/config/**'],
   },
   // Local state: Zustand stays here (`store-access`); a store exports named
   // hooks and accessors over the app's types.
@@ -53,37 +53,38 @@ const ROLES = {
       'src/features/{registry,registry.static,registry.cache,registry.data,registry.feed}.ts',
     ],
   },
-  presentation: {
-    files: [
-      'src/features/*/{screens,components,ui,context}/**',
-      'src/components/**',
-      'src/screens/**',
-    ],
-    ignores: [...VIEW_MODELS_BESIDE_UI, GENERATED],
-  },
   viewModel: {
     files: [
       'src/features/*/hooks/**',
       'src/hooks/**',
       ...VIEW_MODELS_BESIDE_UI,
     ],
-    ignores: ['src/hooks/{data,apollo}/**', GENERATED],
   },
-  // Neither of the above: helpers, types, copy, theme, navigation.
-  support: {
+  presentation: {
     files: [
-      'src/{utils,types,constants,context,navigation,config,i18n,styles,theme,assets}/**',
-      'src/features/*/{utils,locales,constants}/**',
-      'src/features/*/{types,testIDs}.ts',
-      'src/features/{types,staticTypes}.ts',
+      'src/features/*/{screens,components,ui,context}/**',
+      'src/components/**',
+      'src/screens/**',
     ],
   },
+  // Helpers, types, copy, theme, navigation: and a folder no role above
+  // names, held to support's bans until it is given one.
+  support: { files: ['src/**'] },
 };
 
-/** The `.{ts,tsx}` globs of a role, for an ESLint `files` entry. */
-const sourceGlobs = role =>
-  ROLES[role].files.map(glob =>
-    glob.endsWith('**') ? `${glob}/*.{ts,tsx}` : glob,
-  );
+const sourceGlob = glob => (glob.endsWith('**') ? `${glob}/*.{ts,tsx}` : glob);
 
-module.exports = { ROLES, VIEW_MODELS_BESIDE_UI, sourceGlobs };
+/** A role's ESLint `files` and `ignores`: every earlier role's files are ignored. */
+const roleScope = role => {
+  const names = Object.keys(ROLES);
+  const earlier = names.slice(0, names.indexOf(role));
+  return {
+    files: ROLES[role].files.map(sourceGlob),
+    ignores: [
+      ...(ROLES[role].ignores ?? []),
+      ...earlier.flatMap(name => ROLES[name].files),
+    ],
+  };
+};
+
+module.exports = { ROLES, VIEW_MODELS_BESIDE_UI, roleScope };

@@ -25,6 +25,19 @@ import { SheetCloseGuardProvider, useSheetCloseGuard } from './SheetCloseGuard';
 
 export type SheetMode = 'view' | 'form' | 'list';
 
+/** The content's own style: its sides are the sheet's, on the page gutter. */
+type SheetContentStyle = ViewStyle & {
+  padding?: never;
+  paddingHorizontal?: never;
+  paddingLeft?: never;
+  paddingRight?: never;
+  paddingStart?: never;
+  paddingEnd?: never;
+  paddingInline?: never;
+  paddingInlineStart?: never;
+  paddingInlineEnd?: never;
+};
+
 /**
  * The sheet's bar in gorhom's handle slot, which gorhom measures into a
  * content-sized sheet's height and holds above the content's scroll. gorhom
@@ -73,7 +86,7 @@ interface SheetFrameProps
    * Style for the content container; the standard bottom inset is appended
    * automatically. Ignored by `list`, whose child owns its own container.
    */
-  contentContainerStyle?: StyleProp<ViewStyle>;
+  contentContainerStyle?: StyleProp<SheetContentStyle>;
   /** Outer style for the scroll view. Ignored by `list`. */
   style?: StyleProp<ViewStyle>;
   /** Ignored by `list`. Default `false`. */

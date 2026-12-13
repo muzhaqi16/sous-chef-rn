@@ -13,8 +13,7 @@ import { updateHomeWrite } from './localWrites';
 
 /**
  * A home's settings, local-first, stating as its lock the version of the row
- * the device holds as it sends. Its own module: `localFirstReplaySafety` reads
- * a file for `localFirst` and holds every operation that file names.
+ * the device holds as it sends.
  */
 export function useUpdateHome() {
   const { t } = useTranslation();

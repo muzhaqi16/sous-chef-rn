@@ -7,7 +7,7 @@ import sq from './locales/sq.json';
 
 const locales = { en, es, it, sq };
 
-export const barcodeStaticFeature: StaticFeatureManifest = {
+export const barcodeStaticFeature = {
   id: 'barcode',
   locales: locales satisfies Translations<typeof locales>,
-};
+} satisfies StaticFeatureManifest;

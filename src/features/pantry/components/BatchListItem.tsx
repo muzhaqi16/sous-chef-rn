@@ -216,8 +216,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
 
 // React Compiler memoizes JSX at the parent call site (BatchSection renders
 // BatchListItem via .map(), not FlashList), so React.memo + custom
-// comparator is redundant — and custom comparators are explicitly banned per
-// CLAUDE.md / project memory.
+// comparator is redundant (`.claude/rules/react.md`).
 export const BatchListItem = BatchListItemComponent;
 
 const styles = StyleSheet.create(theme => ({

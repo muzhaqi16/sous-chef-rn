@@ -5,6 +5,7 @@ mutation UpdateHomeItemPhoto($input: UpdateHomeItemPhotoInput!) {
   updateHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {
+      converged
       homeId
       item {
         id

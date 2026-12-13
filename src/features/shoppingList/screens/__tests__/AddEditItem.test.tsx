@@ -25,6 +25,11 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
+  SHOPPING_ITEM_DEFAULTS,
+  shoppingItemSchema,
+  type ShoppingItemFormData,
+} from '#features/shoppingList/hooks/shoppingItemFormConfig';
+import {
   AutocompleteCategoriesDocument,
   AutocompleteItemsDocument,
   SearchBrandsDocument,
@@ -33,6 +38,7 @@ import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AddEditItem } from '../AddEditItem';
 import { isRecord } from '#utils/isRecord';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The keypad's decimal separator is the device's.
@@ -507,4 +513,61 @@ describe('an add', () => {
 
     expect(mockNav.goBack).toHaveBeenCalled();
   });
+});
+
+describe('each entry the schema refuses', () => {
+  const CASES: [
+    string,
+    Partial<ShoppingItemFormData>,
+    (server: EdgeServer) => Promise<void> | void,
+  ][] = [
+    [
+      'no name, and the quantity cleared',
+      { quantityInput: '' },
+      () => {
+        fireEvent.changeText(screen.getByTestId(ADD.quantityInput), '');
+      },
+    ],
+    [
+      'a weight unit picked with no weight',
+      { itemName: 'Milk', netWeightUnit: 'g', netWeightUnitId: 'unit-g' },
+      async server => {
+        fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Milk');
+        await pick(server, ADD.netWeightUnitPicker, 'gr', SearchUnitsDocument);
+      },
+    ],
+    [
+      'a weight with no unit',
+      { itemName: 'Milk', netWeight: '500' },
+      () => {
+        fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Milk');
+        fireEvent.changeText(screen.getByTestId(ADD.netWeightInput), '500');
+      },
+    ],
+    [
+      'a price that is no amount',
+      { itemName: 'Milk', estimatedPrice: 'abc' },
+      () => {
+        fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Milk');
+        fireEvent.changeText(screen.getByTestId(ADD.priceInput), 'abc');
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(shoppingItemSchema, {
+        ...SHOPPING_ITEM_DEFAULTS,
+        ...entered,
+      });
+      expect(messages).not.toEqual([]);
+      const server = renderForm();
+
+      await enter(server);
+      await save(ADD);
+
+      expect(notShown(messages)).toEqual([]);
+    },
+  );
 });

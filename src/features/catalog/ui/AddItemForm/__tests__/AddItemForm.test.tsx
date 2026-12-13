@@ -22,6 +22,11 @@ import type {
 import AddItemForm from '../AddItemForm';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { InFormSheet } from '#/test-utils/inFormSheet';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
+import {
+  createItemSchema,
+  type CreateItemFormData,
+} from '#features/catalog/utils/itemValidation';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -310,6 +315,47 @@ describe('its net weights', () => {
       expect(sent().netWeights).toEqual([
         { value: 1.816, unitName: 'kg', unitId: 'unit-kg' },
       ]);
+    },
+  );
+});
+
+describe('each entry the schema refuses', () => {
+  const WEIGHT = () =>
+    localizeNumericHint(t('netWeightEntry.weightPlaceholder'));
+
+  const CASES: [string, CreateItemFormData, () => Promise<void>][] = [
+    [
+      'a weight that is no number, with no unit',
+      { name: 'Rice', netWeights: [{ value: NaN, unitName: '' }] },
+      async () => {
+        named('Rice');
+        await addNetWeight();
+        await typeInto(WEIGHT(), '.');
+      },
+    ],
+    [
+      'a weight of 0',
+      { name: 'Rice', netWeights: [{ value: 0, unitName: 'kg' }] },
+      async () => {
+        named('Rice');
+        await addNetWeight();
+        await typeInto(WEIGHT(), '0');
+        await typeInto(t('netWeightEntry.unitPlaceholder'), 'kg');
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(createItemSchema, entered);
+      expect(messages).not.toEqual([]);
+      openForm();
+
+      await enter();
+      await save();
+
+      expect(notShown(messages)).toEqual([]);
     },
   );
 });

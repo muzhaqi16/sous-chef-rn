@@ -36,6 +36,6 @@ const cssEasing: CssEasing = {
 // There are no reduce-motion substitutes here on purpose. Reanimated collapses
 // `withTiming`, `withSpring`, `withRepeat` and the entering/exiting builders
 // under the OS setting itself, so a second set of zeroed tokens is a mechanism
-// with nothing to drive (`reanimatedReduceMotion.library.test.ts`).
+// with nothing to drive (react-native-reanimated 4.8.1; no probe).
 /** Durations and springs from the tokens, with Reanimated's curves. */
 export const motion = { timing, spring, easing, cssEasing };

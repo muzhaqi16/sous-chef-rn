@@ -82,9 +82,6 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: No bulk suppressions
-        run: npx jest __tests__/lint/noBulkSuppressions.test.ts
-
   # i18n key parity
   i18n-check:
     name: i18n Key Parity

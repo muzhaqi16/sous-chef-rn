@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Rule } from 'eslint';

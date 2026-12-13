@@ -181,7 +181,7 @@ export class ErrorService {
     HOME_MEMBER_LIMIT_REACHED: 'homeMemberLimitReached',
   } satisfies Record<
     ServerErrorCode | ClientErrorCode,
-    KeyUnder<'errors.codes'>
+    Exclude<KeyUnder<'errors.codes'>, 'unexpected'>
   >;
 
   // Codes arrive as plain strings, so these are typed `string`.

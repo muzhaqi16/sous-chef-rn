@@ -33,7 +33,8 @@ const load = (locale: string) => mergedLocale(locale);
  * Two ways that silently breaks, both worse than the literal it replaced:
  * a translation types the name in again (so a rebrand misses it), or the
  * variable is not supplied (so users read a raw `{{appName}}` on the login
- * screen). Neither shows up in `keysExist` or `localeParity`.
+ * screen). Both keep every key, so `TranslationKey` and `Translations` pass
+ * them.
  */
 describe('appName interpolation', () => {
   it.each(LOCALES)('%s hardcodes no product name', locale => {

@@ -713,7 +713,15 @@
     "passwordLowercase": "Kërkohet të paktën një shkronjë e vogël",
     "passwordUppercase": "Kërkohet të paktën një shkronjë e madhe",
     "passwordNumber": "Kërkohet të paktën një numër",
-    "nameMin": "Emri duhet të ketë të paktën 2 karaktere"
+    "nameMin": "Emri duhet të ketë të paktën 2 karaktere",
+    "numberType": "Shkruaj një numër",
+    "numberMin": "Shkruaj {{min}} ose më shumë",
+    "numberMax": "Shkruaj {{max}} ose më pak",
+    "numberMoreThan": "Shkruaj më shumë se {{more}}",
+    "numberLessThan": "Shkruaj më pak se {{less}}",
+    "numberPositive": "Shkruaj më shumë se 0",
+    "numberNegative": "Shkruaj më pak se 0",
+    "numberInteger": "Shkruaj një numër të plotë"
   },
   "quantityBadge": {
     "a11yLabel": "Sasia: {{quantity}}",

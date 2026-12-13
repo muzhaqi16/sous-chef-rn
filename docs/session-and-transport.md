@@ -1,7 +1,7 @@
 # Session end & transport
 
 How a session ends, how tokens rotate, and how WebSocket close codes are read.
-The short rules live in [CLAUDE.md](../CLAUDE.md); this file carries the
+The short rules live in [`.claude/rules/session.md`](../.claude/rules/session.md); this file carries the
 mechanisms and the reasoning. The canonical, test-pinned record of the close
 codes is `src/apollo/links/wsCloseCodes.ts` +
 `src/apollo/links/__tests__/wsCloseCodes.library.test.ts`, which drives the

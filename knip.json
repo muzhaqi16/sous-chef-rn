@@ -4,7 +4,6 @@
     "index.js",
     "App.tsx",
     "src/features/*/manifest.ts",
-    "src/features/*/manifest.static.ts",
     "src/features/*/screens/registration.ts",
     "src/features/*/screens/**/*.tsx",
     "src/screens/*.tsx",

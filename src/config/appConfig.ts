@@ -57,14 +57,49 @@ export interface AppConfig {
   };
 }
 
+/** `T` when it holds none of `C`, else `never`. */
+type Without<
+  T extends string,
+  C extends string,
+> = T extends `${string}${C}${string}` ? never : T;
+
+type HexLetter = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
+type HexDigit =
+  | `${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
+  | HexLetter
+  | Uppercase<HexLetter>;
+
+/** How many hex digits `S` is; `never` once a character is not one. */
+type HexLength<S extends string, N extends 0[] = []> = S extends ''
+  ? N['length']
+  : S extends `${HexDigit}${infer Rest}`
+  ? HexLength<Rest, [...N, 0]>
+  : never;
+
+/** `C` when it is `#` and 3 to 8 hex digits, else `never`. */
+type HexColor<C extends string> = C extends `#${infer Digits}`
+  ? [HexLength<Digits>] extends [never]
+    ? never
+    : HexLength<Digits> extends 3 | 4 | 5 | 6 | 7 | 8
+    ? C
+    : never
+  : never;
+
+const DEEP_LINK_SCHEME = 'souschef';
+const DEEP_LINK_HOST = 'app.souschef.dev';
+const PRIMARY_COLOR = '#f58234';
+
 export const appConfig: AppConfig = {
   identity: {
     name,
     displayName,
     webAppUrl: 'https://souschef.dev',
     deepLink: {
-      scheme: 'souschef',
-      hosts: ['app.souschef.dev'],
+      scheme: DEEP_LINK_SCHEME satisfies Without<
+        typeof DEEP_LINK_SCHEME,
+        ':' | '/'
+      >,
+      hosts: [DEEP_LINK_HOST satisfies Without<typeof DEEP_LINK_HOST, '://'>],
     },
     keychainNamespace: 'dev.souschef.app',
     lastBiometricEmailKey: 'souschefrn-email',
@@ -77,6 +112,6 @@ export const appConfig: AppConfig = {
   featureFlags: {},
   locales: ['en', 'it', 'es', 'sq'],
   branding: {
-    primaryColor: '#f58234',
+    primaryColor: PRIMARY_COLOR satisfies HexColor<typeof PRIMARY_COLOR>,
   },
 };

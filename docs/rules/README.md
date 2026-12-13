@@ -5,8 +5,18 @@ configured in `eslint/project.js`. Every rule is `error` or `off`: `npm run
 lint` passes `--max-warnings 0`, and `__tests__/lint/ruleCatalog.test.ts`
 fails on a rule without a page here, a spec, or a place in the config.
 
-A disable comment is itself an error (`eslint-comments/no-use`). A justified
-exemption is a file-scoped override in `eslint/project.js`, where review sees it.
+A disable comment names the rules it disables and says why
+(`// eslint-disable-next-line <rule> -- <reason>`; `eslint-comments/*` in
+`eslint/project.js`), and never disables a `react-hooks` rule: the React
+Compiler skips any function that does (`compilerTryShapes.library.test.ts`). An
+exemption for a set of files is an override in `eslint/project.js`.
+
+A new rule lands with its findings fixed, or, when they are too many for one
+change, with the rest recorded by `eslint --suppress-rule <rule>` in
+`eslint-suppressions.json`. The file only shrinks: ESLint fails on one finding
+more than it records, and on a suppression whose finding is gone until
+`eslint --prune-suppressions` removes it
+(`__tests__/lint/eslintSuppressions.library.test.ts`).
 
 ## Which gate a new rule takes
 
@@ -19,11 +29,32 @@ The first that can hold it, in this order:
    (`no-restricted-imports`, or `no-restricted-syntax`, indexed in
    [`restricted-syntax.md`](restricted-syntax.md)) or of an installed plugin's
    rule; knip's or madge's config; the checked tool's own config.
-4. Review: what none of them can express is written in `CLAUDE.md`, naming no
-   gate.
+4. A custom lint rule (`sous-chef/*`, in `eslint/plugin/rules/`) for a
+   mechanical rule no configuration can express, with a RuleTester spec, a
+   page here and a row in the table below.
+5. Review: what none of them can express is written in the
+   `.claude/rules/<area>.md` whose `paths:` cover the code, and in `CLAUDE.md`
+   only if every session needs it. `.claude/rules/`, `agents/`, `hooks/` and
+   `settings.json` are tracked, so every clone gets the same rules.
 
-No new `sous-chef/*` rule, test that reads the source, or check script is added;
-the rules below stay. Removing or loosening a gate needs a yes that names it.
+A check script or a test that reads the source holds only what no lint rule
+can see: a property of the whole tree, or a file outside lint's reach.
+Removing or loosening a gate needs a yes that names it.
+
+A test checks behaviour, the app's or an installed library's (a probe). Two
+kinds of rule test stay:
+
+- the specs over the lint config itself: RuleTester specs, each
+  `no-restricted-syntax` entry's fixtures, `ruleCatalog` and the two
+  `*AreNotDropped` guards. They read config and docs, not `src/`;
+- a test guarding data loss, launch, release or security. It stays until
+  config, a type, a behaviour test or a platform setting replaces it, and is
+  never moved to review.
+
+Any other rule test is removed once its rule has its new home. A bug fix gets a
+regression test, seen failing before the fix: a case in the owning module's
+behaviour test where that test exercises the real behaviour, else a new test at
+the lowest level that reproduces the bug, for a bug found along the way too.
 
 | Rule                                                                                      | Enforces                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,6 +103,73 @@ A ban that is one esquery selector and nothing else is an entry of the stock
 `no-restricted-syntax` rule instead of a rule of its own — the catalog of those
 is [`restricted-syntax.md`](restricted-syntax.md).
 
+## Kept rule tests
+
+A test that reads structure rather than running behaviour stays only when it
+is listed here (§ Which gate). Each kept file opens with a one-line header that
+points to this table. A row goes when its replacement lands.
+
+**Lint-config specs.** They read the lint config and these docs, not `src/`.
+
+| Test                                                                                                                                  | Guards                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `__tests__/lint/ruleCatalog.test.ts`                                                                                                  | Every `sous-chef/*` rule has a page here, a spec and a place in the config.                                        |
+| `__tests__/lint/restrictedImportsAreNotDropped.test.ts`, `restrictedSyntaxAreNotDropped.test.ts`                                      | An override that sets a shorter `no-restricted-imports` or `no-restricted-syntax` list drops no entry by omission. |
+| `__tests__/lint/restrictedSyntaxEntries.test.ts`                                                                                      | Each `no-restricted-syntax` entry catches the code it names; a new entry adds one.                                 |
+| `__tests__/lint/rules/`, `__tests__/lint/typedRules/` (run by `typedRules.test.ts`)                                                   | Each `sous-chef/*` rule's RuleTester spec, which `ruleCatalog` requires.                                           |
+| `__tests__/lint/boundaryPolicies.test.ts`, `dependencyRulePolicies.test.ts`, `layerPolicies.test.ts`, `graphqlOperationRules.test.ts` | What each boundaries policy and GraphQL rule blocks, through the config that ships.                                |
+
+**Toolchain.** No tool holds it: `@react-native/eslint-config` declares no peer
+on `react-native`, and TypeScript replaces `lib` on `extends`.
+
+| Test                                                 | Guards                                                                                                                                              |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `__tests__/lint/toolchainFollowsReactNative.test.ts` | The ESLint preset is on `react-native`'s major and minor (its release train), and `tsconfig.core.json` restates React Native's `lib`, plus the DOM. |
+
+**Data loss, launch, release and security.** Each stays until its
+replacement lands, and is never moved to review.
+
+| Test                                                    | Kind      | Guards                                                                                                                     | Replaced by                                                                                                                                                                                              |
+| ------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `__tests__/apollo/cacheSchemaVersion.test.ts`           | data loss | A type-policy change that makes an old cache unsafe bumps `CURRENT_CACHE_VERSION`.                                         | Nothing yet: a restore test sees only the shapes its fixture holds, and a server redefinition moves no client file; the hash makes every policy change a decision.                                       |
+| `__tests__/apollo/optimisticEntityCompleteness.test.ts` | data loss | A row write's answer states each partly held row whole at its roots, or names it by key.                                   | For partly held rows, nothing yet: they land only over a row the write's own `apply` minted, which a generic run cannot make. Every other row: `src/replica/__tests__/rowWriteAnswersLandWhole.test.ts`. |
+| `__tests__/apollo/createRefusalsArePresented.test.ts`   | data loss | A caller of a create shows the refusal its settle hands back.                                                              | Nothing yet: a behaviour case holds only the callers it drives, and this finds every caller of the create. The hook presenting the refusal itself would make the bad state impossible.                   |
+| `__tests__/forms/crossFieldRulesAreRerun.test.ts`       | data loss | A cross-field rule is re-run by the form that resolves it (`trigger` or `deps`), and the fields it reads live in the form. | Nothing yet: a behaviour case holds only the forms it drives, and this finds every cross-field rule's form. Every message on screen: each form's test, `each entry the schema refuses`.                  |
+| `__tests__/graphql/cacheTierSelectsNoRowFields.test.ts` | data loss | A document Apollo caches selects no column of a row the device holds.                                                      | Nothing yet: which instance is held is the feed's choice, told only by the reach roots this reads; a behaviour case covers only the screen it drives.                                                    |
+| `__tests__/graphql/documentLimits.test.ts`              | launch    | Every document fits the limits the server refuses a request for.                                                           | The server's own validation, once `@muzhaqi16/api-schema` ships its limits (4.10.9 ships none).                                                                                                          |
+| `__tests__/architecture/feedDocumentLimits.test.ts`     | launch    | The feed's documents fit the same limits.                                                                                  | The same.                                                                                                                                                                                                |
+| `__tests__/architecture/platformInstallOrder.test.ts`   | launch    | What `index.js` loads before the native install can load before it.                                                        | Nothing yet: no config follows what `index.js` loads before the install, and a hand list misses a new import there.                                                                                      |
+| `__tests__/privacyManifest.test.ts`                     | release   | The privacy manifest declares exactly what the app collects.                                                               | A platform check, if one exists.                                                                                                                                                                         |
+| `__tests__/scripts/launchArgAuthGate.test.ts`           | security  | `check-launch-arg-auth.mjs` refuses a distributable build that accepts an injected session.                                | Nothing yet: it is the spec of a kept check script.                                                                                                                                                      |
+| `__tests__/scripts/playDistributionIsMainOnly.test.ts`  | release   | Only `main` reaches Play, and Play access stays off the build runners.                                                     | GitHub environment protection and deployment-branch rules.                                                                                                                                               |
+| `__tests__/scripts/releaseIsHeldToProduction.test.ts`   | release   | A store build waits on `release-check`, and a failed check stops it.                                                       | The same.                                                                                                                                                                                                |
+| `__tests__/scripts/storeBundleNeedsAStoreTag.test.ts`   | release   | A store build carries a store tag.                                                                                         | The same.                                                                                                                                                                                                |
+
+## Check scripts
+
+Each holds what no lint rule, type or test can see (§ Which gate):
+
+| Script                                | Runs over                         | Why a script                                                                     | Where it runs                                     |
+| ------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `scripts/check-compiler-bailouts.mjs` | the compiler                      | A bailout appears only after the Babel plugins rewrite the source.               | `npm run check:compiler-bailouts`, PR checks      |
+| `scripts/check-bundled-secrets.mjs`   | the built bundle                  | A credential is judged in the artifact a holder can read.                        | Android and iOS builds; PR checks (`--self-test`) |
+| `scripts/check-launch-arg-auth.mjs`   | the built environment and signing | A distributable build must not accept an injected session.                       | Android and iOS builds; PR checks                 |
+| `scripts/check-build-provenance.mjs`  | the built environment             | Metro rewrites the build identity after configuration.                           | Android and iOS builds                            |
+| `scripts/check-startup-origin.mjs`    | Metro's output                    | Metro hoists requires above statements, so source order proves nothing.          | pre-commit, PR checks                             |
+| `scripts/check-version-sync.mjs`      | native project files              | The running build reports the native version, which no JS check sees.            | pre-commit, PR checks                             |
+| `scripts/check-i18n.mjs`              | the merged locale trees           | Parity holds over core plus every feature's copy, merged as the app merges them. | `npm run i18n:check`, pre-commit, PR checks       |
+| `scripts/find-stale-cache-fields.mjs` | the documents against the schema  | A mutation's answer must cover what the queries read on each entity.             | PR checks (`--check`)                             |
+| `scripts/check-subscription-echo.mjs` | the live local API                | Echo suppression is the server's behaviour; only the wire shows it.              | `npm run check:echo`, by hand                     |
+
+## Import bans
+
+- A ban by role or layer (what a folder may import) is a boundaries policy in
+  `eslint/boundaries.js`.
+- A ban on one module or one name is a `no-restricted-imports` entry.
+- The custom import rules (`sous-chef/presentation-imports`,
+  `view-model-imports`, `support-imports`, `domain-imports`, `store-access`)
+  are frozen: a new ban goes in one of the two above, never into them.
+
 ## Library rule sets
 
 Three presets carry rules this project would otherwise hand-write, each with the
@@ -82,6 +180,11 @@ entries that do not fit named and switched off in `eslint/project.js`:
 | `@graphql-eslint` `flat/operations-recommended` | `**/*.graphql` | `naming-convention`'s fragment casing and `Get` prefix; `no-unused-fragments` (a fragment read from TypeScript)         |
 | `eslint-plugin-jest` `flat/recommended`         | test files     | `no-done-callback`, `expect-expect`, `no-conditional-expect`, `no-mocks-import`, `no-export` — deliberate patterns here |
 | `eslint-plugin-testing-library` `flat/react`    | test files     | none; `no-dom-import` names `react-native`, the package it guards                                                       |
+
+The GraphQL set's `require-selections` also requires `converged` and
+`pageInfo` wherever a type has them (`requireAllFields`): a write reads
+whether its answer converged, and a connection page states whether more
+follows.
 
 The testing-library set is the one RNTL's docs recommend. Only RNTL's `render`,
 `renderOnDevice` and `renderWithApollo` count as renders

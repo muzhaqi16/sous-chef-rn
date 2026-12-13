@@ -21,6 +21,7 @@ mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
   createItemSuggestion(input: $input) {
     __typename
     ... on CreateItemSuggestionPayload {
+      converged
       suggestion {
         id
         status
@@ -57,6 +58,7 @@ mutation UpdateItem($input: UpdateItemInput!) {
   updateItem(input: $input) {
     __typename
     ... on UpdateItemPayload {
+      converged
       item {
         id
         ...ItemReaders

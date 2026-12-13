@@ -84,19 +84,6 @@ export function jsxAttribute(
   );
 }
 
-/** A JSX attribute's value as written: the string, or the expression's text. */
-export function jsxAttributeText(attr: ts.JsxAttribute): string | undefined {
-  const init = attr.initializer;
-  if (!init) return undefined;
-  if (ts.isStringLiteral(init)) return init.text;
-  if (ts.isJsxExpression(init) && init.expression) {
-    return ts.isStringLiteral(init.expression)
-      ? init.expression.text
-      : init.expression.getText();
-  }
-  return undefined;
-}
-
 /** Every opening or self-closing JSX element under `root`. */
 export const jsxElementsOf = (root: ts.Node): ts.JsxOpeningLikeElement[] =>
   nodesOf(root).filter(

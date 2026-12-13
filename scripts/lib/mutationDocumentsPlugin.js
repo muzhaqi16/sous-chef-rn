@@ -4,8 +4,9 @@
  * document for its operation. Each entry is a getter, so Metro's inline
  * requires load only the documents a stored queue names. Also every payload
  * field a batch answers its elements in, read from the schema; each Mutation
- * field's offline class, read from the installed API schema package; and every
- * query's name.
+ * field's offline class, read from the installed API schema package; every
+ * query's name; and a type that compiles only while each Mutation result union
+ * has one payload member.
  *
  * CommonJS: codegen loads a local plugin with `require`.
  */
@@ -133,6 +134,7 @@ module.exports = {
 
     return [
       "import type { DocumentNode } from 'graphql';",
+      "import type { AppliedPayload } from '#apollo/utils/mutationPayload';",
       "import type { Holds } from '#replica/rowTables';",
       "import type { Mutation } from './schemaTypes';",
       ...imports,
@@ -161,6 +163,14 @@ module.exports = {
       'type EveryMutationClassed = Holds<',
       "  [Exclude<keyof Mutation, '__typename'>] extends [keyof OfflineClassOf] ? true : false",
       '>;',
+      '',
+      '// Compiles only while each Mutation result union has one payload member, the',
+      '// one `appliedPayload` returns; a field with two or none is named in the error.',
+      'type IsOne<T, U = T> = [T] extends [never] ? false : T extends unknown ? ([U] extends [T] ? true : false) : never;',
+      'type NotOnePayload = {',
+      "  [F in Exclude<keyof Mutation, '__typename'>]: IsOne<AppliedPayload<Pick<Mutation, F>>> extends true ? never : F;",
+      "}[Exclude<keyof Mutation, '__typename'>];",
+      'type OnePayloadEach = Holds<[NotOnePayload] extends [never] ? true : NotOnePayload>;',
       '',
       '/** Every query this build declares, by operation name. */',
       queries.length > 0

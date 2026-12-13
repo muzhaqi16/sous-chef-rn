@@ -86,7 +86,7 @@ export const isDataStoreContention = (error: unknown) =>
 const INVALIDATED =
   /Key\s*Permanently\s*Invalidated|BiometryCurrentSet|changed or deleted their auth|Authentication tag verification failed/i;
 
-// react-native-keychain rejects every `CryptoFailedException` as
+// react-native-keychain (10.0.0; no probe) rejects every `CryptoFailedException` as
 // `E_CRYPTO_FAILED`, and its biometric handler builds one for EVERY androidx
 // outcome — a cancel included — formatted `code: <n>, msg: …`. Only the prompt
 // callback writes that marker, so it means authentication ended without

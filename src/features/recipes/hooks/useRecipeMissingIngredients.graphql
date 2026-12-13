@@ -10,6 +10,9 @@ query RecipeMissingIngredients($id: ID!, $homeId: ID) {
           id
         }
       }
+      pageInfo {
+        hasNextPage
+      }
     }
   }
 }

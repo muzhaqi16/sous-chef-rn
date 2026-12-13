@@ -26,6 +26,9 @@ query GetMyPendingInvites {
           }
         }
       }
+      pageInfo {
+        hasNextPage
+      }
     }
   }
 }

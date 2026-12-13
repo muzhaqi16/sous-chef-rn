@@ -3,18 +3,12 @@ import * as path from 'node:path';
 import * as ts from 'typescript';
 
 /**
- * docs/architecture.md lists exactly the layer map and the platform services
- * the code defines: a folder moved between layers, or a service added, fails
- * here until the doc says so.
+ * docs/architecture.md lists exactly the core's paths and the platform
+ * services the code defines: a folder moved between layers, or a service
+ * added, fails here until the doc says so.
  */
-type LayerEntry = {
-  name: string;
-  layer: 'core' | 'mobile';
-  patterns: string[];
-};
-
-const { LAYERS } = require('../../scripts/lib/layers.js') as {
-  LAYERS: LayerEntry[];
+const { CORE_PATTERNS } = require('../../scripts/lib/layers.js') as {
+  CORE_PATTERNS: string[];
 };
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -53,18 +47,13 @@ const tableRows = (text: string, firstColumn: string): string[][] => {
 const unquote = (cell: string) => cell.replace(/^`|`$/g, '');
 
 describe('docs/architecture.md § Layers', () => {
-  it('lists every layer-map entry with its layer and paths', () => {
-    const documented = tableRows(section('## Layers'), 'Entry').map(
-      ([name = '', layer = '', paths = '']) => ({
-        name,
-        layer,
-        patterns: (paths.match(/`[^`]+`/g) ?? []).map(
-          cell => `src/${unquote(cell)}`,
-        ),
-      }),
+  it('lists every path tsconfig.core.json includes', () => {
+    const documented = tableRows(section('## Layers'), 'Core').flatMap(
+      ([, paths = '']) =>
+        (paths.match(/`[^`]+`/g) ?? []).map(cell => `src/${unquote(cell)}`),
     );
 
-    expect(documented).toEqual(LAYERS);
+    expect(documented.sort()).toEqual([...CORE_PATTERNS].sort());
   });
 });
 

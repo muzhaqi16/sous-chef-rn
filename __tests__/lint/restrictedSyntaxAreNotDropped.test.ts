@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * A config object that sets a rule REPLACES its options rather than merging
  * them, so an override that retypes a shorter `no-restricted-syntax` list
@@ -156,7 +157,7 @@ describe('no-restricted-syntax overrides', () => {
 
   it('lets the seed exemptions drop only the raw-seed ban', () => {
     const exempt = testSwapCovering(
-      '__tests__/apollo/normalizedRowMergeProbe.test.ts',
+      '__tests__/apollo/normalizedRowMerge.library.test.ts',
     );
     expect(selectorsOf(exempt!.rules[RULE]!)).toEqual(
       TEST_SELECTORS.filter(s => s !== selectorFor('rawCacheSeed')),

@@ -1,3 +1,4 @@
+// Kept rule test (release): docs/rules/README.md § Kept rule tests.
 import { readFileSync } from 'fs';
 import { join } from 'path';
 

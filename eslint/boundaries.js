@@ -13,7 +13,26 @@
  * `docs/architecture.md` § The public API boundary carries the reasoning.
  */
 
-const { CORE_EXTERNALS, LAYERS } = require('../scripts/lib/layers');
+const { CORE_EXTERNALS, CORE_PATTERNS } = require('../scripts/lib/layers');
+const { babelAliases } = require('../scripts/lib/aliases');
+
+// The folders with an element of their own; every other top-level src folder
+// is `shared` once tsconfig gives it its `#<name>` alias, and a folder with
+// none is in no element, which `boundaries/no-unknown-files` reports.
+const OWN_ELEMENT_FOLDERS = [
+  'features',
+  'entities',
+  'domain',
+  'app',
+  'bootstrap',
+];
+const SHARED_FOLDERS = [
+  ...new Set(
+    Object.values(babelAliases()).flatMap(
+      target => /^\.\/src\/([^/]+)$/.exec(target)?.slice(1) ?? [],
+    ),
+  ),
+].filter(folder => !OWN_ELEMENT_FOLDERS.includes(folder));
 
 // The one statement of a feature's surface: the internal groups below are
 // private, `offline/` belongs to the shared queue, and everything else a feature
@@ -64,8 +83,7 @@ const BOUNDARY_ELEMENTS = [
   },
   {
     type: 'shared',
-    pattern:
-      'src/(components|hooks|screens|apollo|replica|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
+    pattern: `src/(${SHARED_FOLDERS.join('|')})/**`,
     partialMatch: false,
   },
   // An entity several features write: importable by every feature, below all
@@ -117,7 +135,7 @@ const BOUNDARY_POLICIES = [
       dependency: { kind: 'value' },
     },
     message:
-      "Cross-feature import into {{ to.element.captured.featureName }}'s internals is not allowed. Use a public hook from src/features/{{ to.element.captured.featureName }}/hooks/, or compose your own GraphQL operation. Type imports from its *Fragments.generated.ts are allowed.",
+      "Cross-feature import into {{ to.element.captured.featureName }}'s internals. Use its public API (a hook from src/features/{{ to.element.captured.featureName }}/hooks/, its screens/ or ui/), or compose your own GraphQL operation. What two features need moves into src/components/, src/hooks/, src/domain/ or an entity; never copy it. Type imports from its *Fragments.generated.ts are allowed.",
   },
   {
     // A type-only import of a generated fragment is a feature's data contract;
@@ -136,7 +154,7 @@ const BOUNDARY_POLICIES = [
       dependency: { kind: 'type' },
     },
     message:
-      "A type from {{ to.element.captured.featureName }}'s internals ties this file to them as a value import does. Take the app's type from its domain/ or a public hook; only its *Fragments.generated.ts types are importable.",
+      "A type from {{ to.element.captured.featureName }}'s internals ties this file to them as a value import does. Take the app's type from its domain/ or a public hook; a type two features need moves into src/domain/ or an entity, never copied. Only its *Fragments.generated.ts types are importable.",
   },
   {
     from: { element: { types: { anyOf: ['shared', 'root'] } } },
@@ -189,6 +207,18 @@ const BOUNDARY_POLICIES = [
     message:
       'Domain logic sits below every feature that shares it, so it imports none of them, a type included. Take the shape it reads as its own type and map to it in the feature, or move the logic into the feature.',
   },
+  {
+    // The store loads the telemetry facade only by `import()`, once hydrated.
+    from: { file: { path: 'src/store/**' } },
+    disallow: {
+      to: {
+        file: { path: 'src/services/telemetry/{index,TelemetryService}.ts' },
+      },
+      dependency: { kind: 'value', nodeKind: '!dynamic-import' },
+    },
+    message:
+      "The store tells telemetry the person's consent through #services/telemetry/telemetryState, which imports nothing, and loads the facade only by `import()` once it has hydrated. A static import makes creating the store load the telemetry service: a cold start pays for it, and the two can close an import cycle.",
+  },
 ];
 
 const MMKV_MESSAGE =
@@ -236,7 +266,7 @@ const ONE_DOOR_POLICIES = [
       },
     },
     message:
-      'Use BottomSheetFormScrollView from #components/atoms/BottomSheetFormScrollView. The raw scroller supplies the keyboard offset but not the input context, so the sheet cannot see the keyboard. See CLAUDE.md § Bottom sheets.',
+      'Use BottomSheetFormScrollView from #components/atoms/BottomSheetFormScrollView. The raw scroller supplies the keyboard offset but not the input context, so the sheet cannot see the keyboard. See .claude/rules/ui.md § Sheets and dialogs.',
   }),
 
   // ── One sheet ──
@@ -255,7 +285,7 @@ const ONE_DOOR_POLICIES = [
     to: { file: { path: 'src/hooks/ui/useStandardBottomSheet.tsx' } },
     specifiers: ['BottomSheetModal', 'useStandardBottomSheet'],
     message:
-      'Render a sheet with Sheet from #components/templates/Sheet, driven by `visible` and `onDismiss`. It settles the backdrop, snap points, keyboard host and header; a sheet it does not fit grows it an option. See docs/ui-layer.md § Sheet.',
+      'Render a sheet with Sheet from #components/templates/Sheet, driven by `visible` and `onDismiss`. It settles the backdrop, snap points, keyboard host and header; a sheet it does not fit grows it an option. See docs/ui-layer.md § Screen scaffold and sheet shell.',
   }),
   oneDoor({
     doors: ['src/hooks/ui/useStandardBottomSheet.tsx'],
@@ -297,6 +327,14 @@ const ONE_DOOR_POLICIES = [
     doors: ['src/app/installNativePlatform.ts'],
     to: { file: { path: 'src/native/storage/keyValueStore.ts' } },
     message: MMKV_MESSAGE,
+  }),
+
+  // ── One telemetry service ──
+  oneDoor({
+    doors: ['src/services/telemetry/index.ts'],
+    to: { file: { path: 'src/services/telemetry/TelemetryService.ts' } },
+    message:
+      'Use `Telemetry` from #services/telemetry. The facade builds the service on the first metric or log; a second importer loads it on its own schedule, so a module that must not pay for telemetry at load (the store, the startup path) can reach it by a path the facade does not see.',
   }),
 ];
 
@@ -369,25 +407,40 @@ const BOUNDARY_ZONES = [
 
 // ── Layers ──
 //
-// `core` or `mobile` for every src file, from `scripts/lib/layers.js`, matched
-// by PATH: a file category makes a file known to `boundaries/no-unknown-files`,
-// which must count only elements and the registries. `docs/architecture.md`
-// § Layers.
-const CORE_PATTERNS = LAYERS.filter(entry => entry.layer === 'core').flatMap(
-  entry => entry.patterns,
-);
-const MOBILE_PATTERNS = LAYERS.filter(
-  entry => entry.layer === 'mobile',
-).flatMap(entry => entry.patterns);
+// `core` for every src file `tsconfig.core.json` includes
+// (`scripts/lib/layers.js`), `mobile` for every other.
+// Matched by PATH: a file category makes a file known to
+// `boundaries/no-unknown-files`, which must count only elements and the
+// registries. `docs/architecture.md` § Layers.
+/** Every path outside the core; an unknown local (outside src) is never checked. */
+const OUTSIDE_CORE = `!{${CORE_PATTERNS.join(',')}}`;
 
 /** Every file category: a file takes each whose pattern it matches. */
 const BOUNDARY_FILES = REGISTRY_FILES;
+
+// ── The launch path ──
+//
+// `index.js` imports `i18n/config` before the first frame, and with it the
+// static registry and every static manifest. The path imports only itself, a
+// type included, so a module a later consumer needs never rides it: that
+// consumer reads its own registry. `docs/architecture.md` § Five registries.
+const LAUNCH_PATH = [
+  'src/i18n/{config,featureLocales,localeTypes}.ts',
+  'src/i18n/locales/**',
+  'src/features/{registry.static,staticTypes}.ts',
+  'src/features/*/manifest.static.ts',
+  'src/features/*/locales/**',
+  'src/features/notifications/domain/notificationCategory.ts',
+  'src/config/{appConfig,featureFlags}.ts',
+];
 
 // No `dependency.kind`: a type import ties core to mobile as surely as a value.
 const LAYER_POLICIES = [
   {
     from: { file: { path: CORE_PATTERNS } },
-    disallow: { to: { file: { path: MOBILE_PATTERNS } } },
+    disallow: {
+      to: { module: { origin: 'local' }, file: { path: OUTSIDE_CORE } },
+    },
     message:
       'Core code runs without React Native and imports only core. Reach the device through a port in src/platform/, or move this file to the mobile layer. See docs/architecture.md § Layers.',
   },
@@ -413,13 +466,30 @@ const LAYER_POLICIES = [
   },
   // A write is a core hook's, so it behaves the same under every host.
   {
-    from: { file: { path: MOBILE_PATTERNS } },
+    from: { file: { path: OUTSIDE_CORE } },
     disallow: {
       to: { module: { source: '@apollo/client' } },
       dependency: { specifiers: 'useMutation' },
     },
     message:
       "A write is issued by a core hook — its feature's hooks/, or an entity's data module — so it behaves the same under every host and runs with no device. A screen, component or the hook beside them calls one; it does not import `useMutation`. See docs/architecture.md § Layers.",
+  },
+  {
+    from: { file: { path: LAUNCH_PATH } },
+    disallow: {
+      to: {
+        module: { origin: 'local' },
+        file: { path: `!{${LAUNCH_PATH.join(',')}}` },
+      },
+    },
+    message:
+      "i18n init loads this file before the first frame, and with it everything it imports, so the launch path imports only itself (LAUNCH_PATH in eslint/boundaries.js). What a later consumer needs goes on that consumer's registry (registry.cache.ts, registry.data.ts, registry.feed.ts), not on a static manifest. See docs/architecture.md § Five registries.",
+  },
+  {
+    from: { file: { path: LAUNCH_PATH } },
+    disallow: { to: { module: { source: 'react' } } },
+    message:
+      "The launch path loads no React: a static manifest declares strings and copy, and a screen or a hook is registered on its feature's manifest.ts. See docs/architecture.md § Five registries.",
   },
 ];
 

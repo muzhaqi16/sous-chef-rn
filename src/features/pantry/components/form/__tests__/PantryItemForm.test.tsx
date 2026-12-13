@@ -43,7 +43,12 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import { PantryItemForm } from '../PantryItemForm';
+import {
+  editItemSchema,
+  type PantryItemFormValues,
+} from '../pantryItemFormConfig';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -440,4 +445,58 @@ describe('the net weight', () => {
       screen.getByText(t('itemForm.unknownUnit', { unit: 'blorp' })),
     ).toBeTruthy();
   });
+});
+
+describe('each entry the schema refuses', () => {
+  const CASES: [
+    string,
+    Partial<PantryItemFormValues>,
+    () => Promise<void> | void,
+  ][] = [
+    [
+      'the quantity cleared',
+      { quantityInput: '' },
+      async () => {
+        goTo('Inventory');
+        await userEvent
+          .setup()
+          .clear(screen.getByTestId(pantryTestIDs.editItemQuantityInput));
+      },
+    ],
+    [
+      'a weight with no unit',
+      { quantityInput: '1', netWeight: '500' },
+      () => {
+        goTo('Product');
+        fireEvent.changeText(
+          field(localizeNumericHint(t('labels.eG145'))),
+          '500',
+        );
+      },
+    ],
+    [
+      'a weight unit picked with no weight',
+      { quantityInput: '1', netWeightUnit: 'lb', netWeightUnitId: 'unit-lb' },
+      async () => {
+        goTo('Product');
+        fireEvent.changeText(field(t('labels.ozGMl')), 'pou');
+        await searchAnswered();
+        fireEvent.press(screen.getByText('pound'));
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(editItemSchema, entered);
+      expect(messages).not.toEqual([]);
+      openForm({ stack: flour({ quantity: 1 }) });
+
+      await enter();
+      await userEvent.setup().press(saveButton());
+
+      expect(notShown(messages)).toEqual([]);
+    },
+  );
 });

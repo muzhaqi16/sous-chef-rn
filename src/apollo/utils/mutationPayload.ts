@@ -10,8 +10,9 @@ import {
  * The two structural rules every errors-as-data reader depends on: which field
  * holds the payload, and whether it is the success member. Answered ONCE — a
  * classifier that diverges from the replay one dequeues a queued write as
- * success while its cache entry stays reverted. `mutationResultInvariants` (the
- * unions) and the `mutationRootFieldCount` lint entry (the operations) guard it.
+ * success while its cache entry stays reverted. `OnePayloadEach` in the generated
+ * `mutationDocuments.generated.ts` (the unions) and the `mutationRootFieldCount`
+ * lint entry (the operations) guard it.
  */
 
 /** The `__typename` of every member a mutation's result union can resolve as. */

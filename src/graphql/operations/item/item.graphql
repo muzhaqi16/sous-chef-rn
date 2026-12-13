@@ -40,6 +40,9 @@ query SearchBrands($search: String!, $limit: Int) {
       }
     }
     totalCount
+    pageInfo {
+      hasNextPage
+    }
   }
 }
 
@@ -63,6 +66,7 @@ mutation CreateItem($input: CreateItemInput!) {
   createItem(input: $input) {
     __typename
     ... on CreateItemPayload {
+      converged
       item {
         id
         ...ItemReaders
@@ -188,6 +192,7 @@ mutation CreateItemReport($input: CreateItemReportInput!) {
     __typename
     ... on CreateItemReportPayload {
       # A repeat of the caller's own open report: nothing new was recorded.
+      converged
       alreadyReported
       item {
         id

@@ -1,0 +1,88 @@
+---
+paths:
+  - 'src/**/offline/**'
+  - 'src/**/graphql/**'
+  - '**/*.graphql'
+  - 'src/**/cache/**'
+  - 'src/entities/**'
+  - 'src/replica/**'
+  - 'src/apollo/**'
+  - 'src/hooks/data/**'
+  - 'src/hooks/apollo/**'
+  - 'src/features/*/hooks/**'
+---
+
+# Data layer: Apollo, the replica, local-first writes
+
+Review rules; lint holds the rest and names it in its finding. Skill:
+`apollo-client`. Facts are as seen on `@apollo/client` 4.3.11.
+
+## Tiers and reads (`docs/data-tiers-decision.md`)
+
+- Apollo is the transport and the cache for online-only data, never the offline database: what a person changes offline is the replica's rows, and no local write touches Apollo's cache (`rowWritesRouting.test.ts`). `choice`
+- The feed decides membership: an entity joins the replica only when a feed kind covers it. `choice`
+- A scope moves whole: its feed adapter, shards, type policies, bindings and writers go in one change; nothing stays dormant behind a flag. `choice`
+- One copy per held instance: a document Apollo caches selects a replica type's key and what the server computes, never a column of a held row. `choice`
+- A reader of an online answer resolves the held row first by id; a `Recipe`, `RecipeIngredient` or `RecipeReview` field read off a cached answer goes through `rowFirst`, `rowFirstNow` or `useRowFirstRecipes` (`src/entities/recipe/heldRecipes.ts`). `choice`
+- The data layer reads a held row whole or not at all (`useRow`, `useRows`, `heldRow`, or Drizzle through `rowDb`), inside the entity's data module, which hands the UI the app's type. `choice`
+- A hook is a view model: it reads through an entity's data module or its feature's `offline/` and returns the app's values; a kit hook beside a component runs no transport. `choice`
+- What renders gets data from a data hook as plain values and callbacks; a write is a core hook's; `useFragment` and masking types stay in hooks, and no module hands a component the client by another route. `choice`
+- An entity folder in `src/entities/` is named for one schema object type, or the app's name for the type its row table holds (`account` → `User`); never a grab-bag. `choice`
+- A function that calls `useQuery` and returns a value reads the result's `error` (into `useDataState`, its own state or `useApolloErrorLogger`), so a failed read never looks empty. `choice`
+
+## Fragments and documents (`docs/apollo-client-patterns.md` § Fragment composition & data masking)
+
+- A fragment is for what Apollo caches and lives with the hook that owns the online read, named `<Consumer>_<entity>`; a query spreads the fragments of the hooks it feeds; a component owns no fragment. `choice`
+- A core document spreads only core fragments, directly or transitively. `choice`
+- A fragment read by id (`useFragment`, `useFragmentList`) is selected whole by some query, and every fragment is spread in an operation or read through its generated `…FragmentDoc`. `choice`
+- Every selection of an id-less nested value (`PantryItem.image`) carries the same fields, or the cache states a `merge` for it: Apollo replaces an id-less value on write. `fact` (no probe)
+- A shared `*Fragments.graphql` has a consumer-list header, 2+ operations and 1+ hook. `choice`
+- A cell over Apollo-cached data is strict (`null` on `!complete`), a panel resilient with guarded scalar reads; offline, a detail the device does not hold falls back to a complete smaller fragment read by entity, never a partial read. `choice`
+- `Unmasked<>` only where Apollo's signature carries it (data a cache writer round-trips through `readFragment`/`writeFragment`); never a prop, state or render-facing return; never `@unmask`. `choice`
+
+## Writes (`docs/local-first-architecture.md` § 2; `docs/apollo-client-patterns.md` § Choosing a pattern)
+
+- A local-first write is one `defineRowWrite` in its feature's `offline/localWrites.ts` (the account's in `sharedWrites.ts`), listed in its `*_ROW_WRITES`, sent through `useLocalWrite(binding, settle)` (`sendLocalWrite` outside a hook). `choice`
+- `commit` lands what the answer does NOT state: read the mutation's selection before writing it; no gate catches a miss. `choice`
+- Every mutation declares what it does offline: a local write, or `defineOnlineWrite(Document, { needs })` in `offline/onlineWrites.ts`; a write may be stricter than the API's class, never looser. `choice`
+- A row write's answer states each row it lands whole (every column of its table) or names it by key; a partly held type is whole at its `reach.roots`. `choice`
+- A mutation returns what the queries read: it spreads `...<Type>Readers` (`npm run codegen:readers`) on each entity it returns, plus its hook's fragment; a removal returns only the key; connections stay with their edge writers (`find-stale-cache-fields`). `choice`
+- A response that states a count settles it: no handler adjusts on top; the replica's scopes count from their rows. `choice`
+- A refusal keeps the change (`QueueStatus.REFUSED`); a write declaring `conflict` settles a `VERSION_CONFLICT` from the row (`conflictOutcome`); `recoverable: false` only for a flow with its own retry. `choice`
+- A local-first create builds its row as its table's type: what it knows, else what Apollo holds whole of an online entity it names (`cachedRecord`), else `<TABLE>_DEFAULTS`. `choice`
+- A create that mints a client id sends as a pending write, which claims the id; a detail read of it gates on `useIsCreateUnconfirmed`; no subscription is keyed by a home or pantry id. `choice`
+- No `update` callback by default and `refetchQueries` last: pick the pattern from § Choosing a pattern. `choice`
+- `errorPolicy: 'all'` is this app's default, so a failed mutation resolves (`{ data: undefined, error }`, or the server's data beside `error`): handle failure on the result, not only in a `catch`. `fact` (no probe)
+- `localFirst` goes on the `useMutation` options, as `useLocalWrite` sets it; a per-call context replaces the hook's, so extra keys use the callback form. `fact` (no probe)
+- A field whose rules live in a merge policy is written with `cache.writeFragment`, never `cache.modify`, which skips the merge. `fact` (probe `cacheModifyFieldAddition.library.test.ts`)
+- An untyped `DocumentNode` gets its shape from a local cast on the document; never widen a shared interface's `TypedDocumentNode` parameters (invariant); a list of document/variable pairs keeps each pair in its own closure. `fact` (no probe)
+- Anything thrown on a path a queued write traverses carries a `code` (`SessionError`) and an app-authored message: an uncoded error withdraws the write. `choice`
+- A custom `ApolloLink` emits before it completes; a short-circuiting query link emits what the cache holds, never `{}` or `{ data: null }`. `fact` (no probe)
+
+## Reads and loading (`docs/apollo-client-patterns.md` § Fetch policies)
+
+- Gate a screen on `loading && !data`, never `loading`: under `cache-and-network` (the watch default) or `network-only` it is true on every mount; a defaults-filling hook returns a flag (`hasLoadedSettings`). `fact` (probe `loadingOnMount.library.test.ts`)
+- A query that must not run yet takes `skipToken`, never `skip:` with placeholder variables; it keeps the last run's data, so a hook whose subject can change while skipped checks `result.variables`. `fact` (probe `skipTokenKeepsLastData.library.test.tsx`)
+- `returnPartialData: false`: an incomplete read hands over no data, so every writer writes the full shape its reader selects; `!data` is also an error with no earlier data, a `skipToken` query before its first run, or a `network-only` read in flight. `fact` (probes `loadingOnMount`, `partialAfterFailedRead`)
+- A read in flight never undoes a local-first write: its copy lands under the pending writes, which apply again over it, so no hook refetches for this (`rowWrites.test.ts`). `choice`
+- A field `merge` identifies a row by its reference (`readEdgeNodeId`): a row selecting its parent is not stored yet when the parent's merge runs. `fact` (probe `normalizedRowMerge.library.test.ts`)
+- Never invent or default a `version`: a write sends it as the lock, and an older answer never replaces a newer row (`answerOrderingLink`). `choice`
+- A field with a `today` argument keeps the date out of its cache key, and its reader confirms each day once (`useDayConfirmedRead`). `choice`
+- Pass the viewer's `today` to `Pantry.stats`, `suggestions` and `PantryItemFilters`; `stats` is `keyArgs: false` and `suggestions` keys without `today`. `choice`
+- Suspense hooks are not adopted (§ Apollo Client 4.x Notes). `choice`
+
+## Resync and subscriptions (`docs/apollo-client-patterns.md` § Resync)
+
+- Resync is `RefetchEventManager` (`src/apollo/refetchEvents.ts`), each trigger waiting for the queue to drain; never add a refetch listener; a lazy query re-issued to refresh sets `nextFetchPolicy: 'network-only'`. `fact` (probe `lazyReexecuteFetchPolicy.library.test.tsx`)
+- A subscription is `useRecoveringSubscription`, which pairs `useSubscription` with its transport recovery; a WebSocket close is judged by its code (`src/apollo/links/wsCloseCodes.ts`), never its reason. `choice`
+
+## API contracts (`@muzhaqi16/api-schema` 4.10.9; its SDL doc comments are the source)
+
+- Kept in step with the API by hand: `CLIENT_NAME` is the `MIN_CLIENT_VERSIONS` key, `CLIENT_VERSION` comes from the native build, WebSocket close 4411, the identity mirrored into `connectionParams`. `fact`
+- A code in the API's `ERROR_CODES` but not in `TopLevelErrorCode` has no emitter: keep it a literal and don't promote it; a TS string-enum member repeats the literal. `fact`
+- The two error vocabularies differ by design (`RESOURCE_NOT_FOUND` ≠ `NOT_FOUND`; `UNAUTHENTICATED` keeps Apollo's name), and `FORBIDDEN` is the one authorization code: don't "fix" the overlap. `fact`
+- `addItemsToShoppingList` answers `MERGED` onto a removed or purchased line and the client adopts that id, so a moved-off line returns under its old id. `fact`
+- `DuplicatePantryItemError` is a member of `createPantryItem`'s result union, not a top-level error: branch on `__typename` and select its fields. `fact`
+- Id-only unit inputs never mint: resolve typed text with `useResolveUnit`/`useHeldUnitResolver` (held units, then `unitBySymbol`); by-name writes mint count units only. `fact`
+- A pre-join preview reads `resolveShareLink`, never `homeByJoinCode`'s member-only connections; `homeLink()` keeps only `HOME_JOIN`. `fact`
+- The store-route default walk is read from `storeRoute` with no store and cached as the offline fallback, never from the SDL's enum order or a list. `fact`

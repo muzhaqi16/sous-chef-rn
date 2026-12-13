@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * The dependency rule, exercised through the config that ships: each case
  * lints synthetic text at a real file's path, so the scopes in
@@ -176,6 +177,21 @@ const CASES: Case[] = [
     label: 'a domain type, from support code',
     filePath: SUPPORT_FILE,
     code: "import type { UnitType as x } from '#domain/measure';\nexport type Y = x;\n",
+    rule: SUPPORT,
+    blocked: false,
+  },
+  {
+    label:
+      "Apollo, from a feature's testIDs (support takes what no other role names)",
+    filePath: 'src/features/pantry/testIDs.ts',
+    code: "import { ApolloClient as x } from '@apollo/client';\nexport const y: unknown = x;\n",
+    rule: SUPPORT,
+    blocked: true,
+  },
+  {
+    label: 'the replica, from the composition root (no import ban there)',
+    filePath: 'src/app/useAppLifecycle.ts',
+    code: "import { heldRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
     rule: SUPPORT,
     blocked: false,
   },

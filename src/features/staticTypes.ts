@@ -7,7 +7,7 @@ export type FeatureLocales = Record<SupportedLanguage, Record<string, unknown>>;
 /**
  * What a feature declares to the APP SHELL rather than to the navigator, whose
  * consumers run on the launch path. Nothing reachable from here may import a
- * screen or a component; `staticFeatureRegistry.test.ts` holds that.
+ * screen or a component; `LAUNCH_PATH` (`eslint/boundaries.js`) holds that.
  */
 export interface StaticFeatureManifest {
   /** Equals the directory name under `src/features/`. */

@@ -1,14 +1,15 @@
+// Kept rule test (data loss): docs/rules/README.md § Kept rule tests.
 /**
- * A row write's answer lands on the device's rows (`RowWrites.confirm`). A row
- * it states that the device holds no server copy of, as a create's, is put as
- * the answer states it: a column the answer leaves out is empty on the server's
- * copy, and every read of it misses once the write settles, offline included.
- *
- * So each row write's answer states a row whole, every column of its table and
- * each lifted column's path, or names it by its key alone. A partly held type
- * is held whole at its `reach.roots` (`scripts/lib/replicaScopes.mjs`), and
- * elsewhere lands only over the row held, so it may be stated in part. A
- * replica type under a row's column is a copy inside it, not a row (`rowsIn`).
+ * A row write's answer lands on the device's rows (`RowWrites.confirm`): a
+ * column it leaves out of a row the device holds no server copy of is empty
+ * once the write settles, offline included. The engine's own run,
+ * `src/replica/__tests__/rowWriteAnswersLandWhole.test.ts`, holds every row an
+ * answer lands by itself. A partly held type stated in part lands only over a
+ * row the write's own `apply` minted, which a generic run cannot make, so this
+ * reads each row write's selection for it: whole, every column and each lifted
+ * column's path, at its `reach.roots` (`scripts/lib/replicaScopes.mjs`), or
+ * named by its key. A replica type under a row's column is a copy inside it,
+ * not a row (`rowsIn`).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -188,9 +189,9 @@ function rowsStated(document: DocumentNode): Statement[] {
     const table = TABLES.get(type.name);
     const columns = new Set(table?.columns.map(column => column.name));
     if (
-      table &&
+      table?.partial === true &&
       !inCopy &&
-      (!table.partial || reached) &&
+      reached &&
       [...fields.keys()].some(key => !KEYS.has(key))
     ) {
       found.push({
@@ -254,68 +255,56 @@ const ROW_WRITE_DOCUMENTS = Object.keys(ROW_MUTATORS)
     return document();
   });
 
-const HOME = TABLES.get('Home');
-
-/** An answer to `updateHome` stating `selection` on its home. */
-const homeAnswer = (selection: string) =>
+/** An answer to `createRecipe` stating `selection` on its recipe, a root. */
+const recipeAnswer = (selection: string) =>
   parse(
-    `mutation ProbeHome($input: UpdateHomeInput!) { updateHome(input: $input) { __typename ... on UpdateHomePayload { home { ${selection} } } } }`,
+    `mutation ProbeRecipe($input: CreateRecipeInput!) { createRecipe(input: $input) { __typename ... on CreateRecipePayload { recipe { ${selection} } } } }`,
   );
 
-/** Every column of `Home`, each nested one by its typename alone. */
-const wholeHome = () =>
-  (HOME?.columns ?? [])
-    .map(({ name, kind }) =>
-      kind === 'json' ? `${name} { __typename }` : name,
-    )
-    .join(' ');
-
 describe("a row write's answer", () => {
-  it('states each row it lands whole, or names it by its key', () => {
+  it('states each partly held row it lands whole, or names it by its key', () => {
     expect(
       ROW_WRITE_DOCUMENTS.flatMap(document => short(rowsStated(document))),
     ).toEqual([]);
   });
 
-  it('finds the row writes and the rows their answers state', () => {
+  it('finds the row writes and the partly held rows their answers state', () => {
     expect(ROW_WRITE_DOCUMENTS.length).toBeGreaterThan(40);
-    expect(ROW_WRITE_DOCUMENTS.flatMap(rowsStated).length).toBeGreaterThan(40);
+    expect(ROW_WRITE_DOCUMENTS.flatMap(rowsStated).length).toBeGreaterThan(5);
   });
 
-  it('fails an answer that leaves a column out', () => {
-    expect(HOME?.columns.length).toBeGreaterThan(3);
+  it('fails an answer that leaves a column out at a root', () => {
+    expect(TABLES.get('Recipe')?.columns.length).toBeGreaterThan(3);
 
-    expect(short(rowsStated(homeAnswer('id version name')))).toEqual([
-      expect.stringMatching(/^ProbeHome\.updateHome\.home \(Home\): /),
+    expect(short(rowsStated(recipeAnswer('id version name')))).toEqual([
+      expect.stringMatching(/^ProbeRecipe\.createRecipe\.recipe \(Recipe\): /),
     ]);
   });
 
-  it('passes an answer stating every column, and one naming the row by its key', () => {
-    expect(short(rowsStated(homeAnswer(wholeHome())))).toEqual([]);
-    expect(short(rowsStated(homeAnswer('id version')))).toEqual([]);
+  it('passes one naming the row by its key, and leaves a fully held row to the engine', () => {
+    expect(short(rowsStated(recipeAnswer('id version')))).toEqual([]);
+    expect(
+      rowsStated(
+        parse(
+          'mutation ProbeHome($input: UpdateHomeInput!) { updateHome(input: $input) { ... on UpdateHomePayload { home { id version name } } } }',
+        ),
+      ),
+    ).toEqual([]);
   });
 
-  it('holds a partly held type whole at its roots, and in part elsewhere', () => {
-    const atRoot = parse(
-      'mutation ProbeRoot($input: CreateRecipeInput!) { createRecipe(input: $input) { ... on CreateRecipePayload { recipe { id name } } } }',
-    );
+  it('holds a partly held type in part away from its roots', () => {
     const elsewhere = parse(
       'mutation ProbeTotals($input: CreateRecipeReviewInput!) { createRecipeReview(input: $input) { ... on CreateRecipeReviewPayload { recipe { id averageRating } } } }',
     );
 
-    expect(short(rowsStated(atRoot))).toEqual([
-      expect.stringMatching(/^ProbeRoot\.createRecipe\.recipe \(Recipe\): /),
-    ]);
     expect(short(rowsStated(elsewhere))).toEqual([]);
   });
 
   it('reads a replica type under a row column as a copy, not a row', () => {
     const probe = parse(
-      'mutation ProbeCopy($input: UpdateShoppingListItemInput!) { updateShoppingListItem(input: $input) { ... on UpdateShoppingListItemPayload { shoppingListItem { id shoppingList { id name } addedBy { id displayName } } } } }',
+      'mutation ProbeCopy($input: UpdateMealPlanItemInput!) { updateMealPlanItem(input: $input) { ... on UpdateMealPlanItemPayload { mealPlanItem { id recipe { id name } } } } }',
     );
 
-    expect(rowsStated(probe).map(({ typename }) => typename)).toEqual([
-      'ShoppingListItem',
-    ]);
+    expect(rowsStated(probe)).toEqual([]);
   });
 });

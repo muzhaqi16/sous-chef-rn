@@ -233,8 +233,9 @@ Start at **[`docs/README.md`](docs/README.md)** for the full index.
 | [Push notifications](docs/push-notifications.md)             | FCM/APNs setup and routing                     |
 | [CI/CD](docs/CI_CD.md)                                       | Pipelines, environments, release tagging       |
 
-`CLAUDE.md` at the repo root holds the day-to-day coding conventions that AI
-assistants and contributors are expected to follow.
+`CLAUDE.md` at the repo root holds the rules every change follows, and
+`.claude/rules/<area>.md` the rules for one part of the code; AI assistants and
+contributors are expected to follow both.
 
 ---
 

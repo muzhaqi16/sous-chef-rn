@@ -17,6 +17,9 @@ query GetPendingListInvites($first: Int!) {
           }
         }
       }
+      pageInfo {
+        hasNextPage
+      }
     }
   }
 }

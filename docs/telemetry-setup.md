@@ -318,7 +318,7 @@ to a release even in principle.
 in release, so the series exists and is permanently empty - which reads as
 "no problem" rather than "not measured". Dev-only breadcrumbs belong in
 `logger.debug`; gate reporting volume with `enabled` / `sampleRate` instead.
-Enforced by `__tests__/telemetry/noDevGatedMetrics.test.ts`.
+Enforced by the `no-restricted-syntax` entry `devGatedMetric`.
 
 **Every log carries `device_id`, `session_id`, `app_version` and
 `device_type`** as BODY fields, not Loki stream labels — query them with

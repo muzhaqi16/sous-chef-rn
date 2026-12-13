@@ -7,7 +7,7 @@ import sq from './locales/sq.json';
 
 const locales = { en, es, it, sq };
 
-export const pantryStaticFeature: StaticFeatureManifest = {
+export const pantryStaticFeature = {
   id: 'pantry',
   locales: locales satisfies Translations<typeof locales>,
   pushRoute: {
@@ -15,4 +15,4 @@ export const pantryStaticFeature: StaticFeatureManifest = {
     tab: 'Pantry',
     screen: 'PantryMain',
   },
-};
+} satisfies StaticFeatureManifest;

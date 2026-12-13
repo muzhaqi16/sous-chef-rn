@@ -246,7 +246,7 @@ if (count > maxFilesWithBailouts) {
       `For a single file, rewrite the construct the compiler named above — the\n` +
       `usual causes are a try/finally or a catch-less try, and value blocks\n` +
       `(?., ??, &&, ||, ternary) inside a try body. See src/utils/finallyHelpers.ts\n` +
-      `and CLAUDE.md § React Compiler.`,
+      `and .claude/rules/react.md.`,
   );
   process.exit(1);
 }

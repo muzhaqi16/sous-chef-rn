@@ -713,7 +713,15 @@
     "passwordLowercase": "At least one lowercase letter required",
     "passwordUppercase": "At least one uppercase letter required",
     "passwordNumber": "At least one number required",
-    "nameMin": "Name must be at least 2 characters"
+    "nameMin": "Name must be at least 2 characters",
+    "numberType": "Enter a number",
+    "numberMin": "Enter {{min}} or more",
+    "numberMax": "Enter {{max}} or less",
+    "numberMoreThan": "Enter more than {{more}}",
+    "numberLessThan": "Enter less than {{less}}",
+    "numberPositive": "Enter more than 0",
+    "numberNegative": "Enter less than 0",
+    "numberInteger": "Enter a whole number"
   },
   "quantityBadge": {
     "a11yLabel": "Quantity: {{quantity}}",

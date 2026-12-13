@@ -5,6 +5,7 @@ mutation MarkItemImageAsPrimary($input: MarkItemImageAsPrimaryInput!) {
   markItemImageAsPrimary(input: $input) {
     __typename
     ... on MarkItemImageAsPrimaryPayload {
+      converged
       item {
         id
         ...ItemReaders

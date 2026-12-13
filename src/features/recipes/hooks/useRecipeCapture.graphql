@@ -67,6 +67,7 @@ mutation CreateRecipeCapture($input: CreateRecipeCaptureInput!) {
   createRecipeCapture(input: $input) {
     __typename
     ... on CreateRecipeCapturePayload {
+      converged
       capture {
         id
         ...RecipeCaptureReaders

@@ -7,7 +7,7 @@ import sq from './locales/sq.json';
 
 const locales = { en, es, it, sq };
 
-export const onboardingStaticFeature: StaticFeatureManifest = {
+export const onboardingStaticFeature = {
   id: 'onboarding',
   locales: locales satisfies Translations<typeof locales>,
-};
+} satisfies StaticFeatureManifest;

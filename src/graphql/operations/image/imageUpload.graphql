@@ -2,6 +2,7 @@ mutation CreateImageUploadUrl($input: CreateImageUploadUrlInput!) {
   createImageUploadUrl(input: $input) {
     __typename
     ... on CreateImageUploadUrlPayload {
+      converged
       url
       key
       # The presigned POST policy. Every entry must be appended to the
@@ -33,6 +34,7 @@ mutation ConfirmProfileImageUpload($input: ConfirmProfileImageUploadInput!) {
   confirmProfileImageUpload(input: $input) {
     __typename
     ... on ConfirmProfileImageUploadPayload {
+      converged
       url
     }
     ... on Error {
@@ -56,6 +58,7 @@ mutation ConfirmItemImageUpload($input: ConfirmItemImageUploadInput!) {
   confirmItemImageUpload(input: $input) {
     __typename
     ... on ConfirmItemImageUploadPayload {
+      converged
       url
       # The item's photos as the confirm left them: the gallery and the scan
       # card show the new photo, pending ones included, without a refetch.

@@ -1,4 +1,5 @@
-import { object, string, number, type TestContext } from 'yup';
+import { object, string, type TestContext } from 'yup';
+import { number } from '#utils/validation/number';
 import {
   itemNameText,
   lazyMessage,

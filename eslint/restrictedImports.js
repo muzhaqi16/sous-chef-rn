@@ -31,6 +31,12 @@ const RESTRICTED_IMPORT_PATHS = [
       'useMemo/useCallback are unnecessary — the React Compiler handles memoization automatically.',
   },
   {
+    name: 'yup',
+    importNames: ['number'],
+    message:
+      "Import `number` from '#utils/validation/number'. yup reads a rule's default message when the rule is built, and its own names the field by its path, in English; that module sets the app's copy first, so a number rule written without a message still speaks the reader's language.",
+  },
+  {
     name: 'react-i18next',
     message:
       "Import from '#i18n' instead — it is the single entry point for translation, and it pins the namespace so call sites cannot drift onto a second one. `const { t } = useTranslation()` in components and hooks; `import { t }` at module scope. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
@@ -102,6 +108,13 @@ const RESTRICTED_IMPORT_PATHS = [
 ];
 
 const RESTRICTED_IMPORT_PATTERNS = [
+  // gitignore syntax: `\\#` is a literal `#`, and only the helpers' own
+  // folder is re-included.
+  {
+    group: ['\\#/*', '!\\#/test-utils'],
+    message:
+      "Reach src through its folder's alias (`#utils/…`, not `#/utils/…`): tsconfig.json gives each top-level src folder one, and a ban written for that spelling does not see a second. Only the test helpers are `#/test-utils/…`.",
+  },
   {
     group: ['**/*Fragments.generated'],
     importNames: [
@@ -142,7 +155,7 @@ const RESTRICTED_IMPORT_PATTERNS = [
       'HomeFragmentDoc',
     ],
     message:
-      'This fragment was deleted or decomposed. Use a colocated `<Consumer>_<entity>` fragment instead (sibling .graphql file next to the consumer). See CLAUDE.md "Apollo: Fragment composition + `useFragment` convention".',
+      'This fragment was deleted or decomposed. Use a colocated `<Consumer>_<entity>` fragment instead (sibling .graphql file next to the consumer). See .claude/rules/data-layer.md § Fragments and documents.',
   },
 ];
 

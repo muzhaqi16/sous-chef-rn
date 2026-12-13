@@ -552,8 +552,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   keep a change the server refused. A rejected payload routes through the permanent-failure pipeline
   (drop + toast + dequeue, via `ReplayRejectedError` → the registered failure handler). A write
   that already committed answers its success payload with `converged: true` and the rows as they
-  stand, so it is treated as applied; every local write selects `converged`
-  (`keyedWritesConverge.test.ts`). A resend whose first answer cannot be restated answers
+  stand, so it is treated as applied; every write selects `converged`
+  (`@graphql-eslint/require-selections`). A resend whose first answer cannot be restated answers
   `AlreadyApplied` (`RESULT_UNAVAILABLE`: its row is gone; `SECRET_SHOWN_ONCE`): **converged** — the
   write goes, the entry dequeues as success, and the resync after the drain shows what the server
   holds. Matched on the typename; a `ConflictError` is a real conflict → rejected.
@@ -722,8 +722,8 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
   row as it stands with `converged: true`, whatever version it names. So `rebasePending` moves the
   writes behind it only past this write's own step, and `updateRow.commit` files a tick by the answer.
   A conflict rolls the claim back, so a merge resends under the same key. An entry an older build
-  queued has no key and settles through § 5's re-read. `keyedWritesConverge.test.ts` holds that the
-  input takes the key and the document reads `converged`.
+  queued has no key and settles through § 5's re-read. Every write's document reads `converged`
+  (`@graphql-eslint/require-selections`).
 - **Shopping catalog-merge.** `addItemToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
   client-created item resolves to a catalog item already on the list, the server keeps the **canonical
   row's PK** and increments quantity, so the returned `serverId` may differ from the client cuid. The
@@ -737,7 +737,7 @@ worked in its unit (use, recount, edit) waits for it (`withItsUnit`).
 - **Replay parity holds by construction.** `commit` runs for a foreground answer and a replay's alike,
   so `REPLAY_RECONCILERS` is left with what only a replay has: moving the writes queued behind a merged
   row onto the survivor. A queueable mutation takes no `update` of its own, which no replay would run
-  (`__tests__/apollo/queueableWritesTakeNoUpdate.test.ts`).
+  (`src/apollo/apollo-queued-writes.d.ts`: given one, `useMutation` returns nothing to destructure).
   A removal's `commit` also covers the other half: it takes the edge out of its connection before it
   evicts, so a response that writes the deleted `{ id }` back cannot make the row readable again.
 - **Pantry duplicates — decided locally.** `createPantryItem` never merges: it REFUSES with
@@ -949,7 +949,7 @@ replay only after their parent has landed — the drain reads the parent referen
   server last gave the device, and lets the rest of the answer land. Every network read selects
   `version`, so every row it judges carries one. A held row's copies are ordered by the replica, which
   keeps a newer copy over an older answer (`src/replica/__tests__/rowWrites.test.ts`); the link judges
-  what Apollo stores (`normalizedRowMergeProbe.test.ts`).
+  what Apollo stores (`normalizedRowMerge.library.test.ts`).
 
 ## 13. Divergences from the original plan (for the record)
 

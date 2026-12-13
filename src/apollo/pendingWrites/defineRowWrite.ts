@@ -14,6 +14,42 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { QueueableMutationField } from '#graphql/generated/mutationDocuments.generated';
 import type { LocalWrite, LocalWriteBinding, RegisteredWrite } from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
+import type {
+  NeverQueuedReference,
+  ParentReferenceKey,
+  SubjectIdKey,
+} from '#apollo/offlineQueue/queuedSubject';
+
+/** The `*Id` keys of a write's variables, its input's fields and one level below. */
+type IdKeysOf<T, Depth extends 0[]> = 0 extends 1 & T
+  ? never
+  : T extends readonly (infer E)[]
+  ? IdKeysOf<E, Depth>
+  : T extends object
+  ? {
+      [K in keyof T & string]-?:
+        | (K extends `${string}Id` ? K : never)
+        | (Depth extends [0, ...infer Rest extends 0[]]
+            ? IdKeysOf<NonNullable<T[K]>, Rest>
+            : never);
+    }[keyof T & string]
+  : never;
+
+/** An `*Id` input the drain does not know what to do with. */
+type UnclassifiedId<TVariables> = Exclude<
+  IdKeysOf<TVariables, [0, 0]>,
+  SubjectIdKey | ParentReferenceKey | NeverQueuedReference
+>;
+
+/**
+ * `unknown` while the drain knows each `*Id` a write sends: its own row, a
+ * parent an earlier queued write may mint (so it waits), or never queued.
+ */
+type ClassifiedIds<TVariables> = [UnclassifiedId<TVariables>] extends [never]
+  ? unknown
+  : {
+      readonly 'classify in queuedSubject.ts': UnclassifiedId<TVariables>;
+    };
 
 /** How the queue restates and settles a write's replay. */
 export interface ReplayHooks {
@@ -81,7 +117,7 @@ export const defineRowWrite = <
   TVariables extends OperationVariables,
   TInputs extends LocalInputs,
 >(
-  document: TypedDocumentNode<TData, TVariables>,
+  document: TypedDocumentNode<TData, TVariables> & ClassifiedIds<TVariables>,
   {
     rows,
     prepare,

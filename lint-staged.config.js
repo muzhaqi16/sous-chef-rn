@@ -16,7 +16,4 @@ module.exports = {
   '*.{js,mjs,cjs}': [ESLINT, 'prettier --write'],
   '*.graphql': [ESLINT],
   '*.json': ['prettier --write'],
-  '{eslint-suppressions.json,package.json}': [
-    'jest __tests__/lint/noBulkSuppressions.test.ts',
-  ],
 };

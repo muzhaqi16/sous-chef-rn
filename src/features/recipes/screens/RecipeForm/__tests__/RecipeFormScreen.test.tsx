@@ -41,7 +41,10 @@ import { RecipeIngredientEditor } from '#features/recipes/components/recipeForm/
 import { RecipeIngredientList } from '#features/recipes/components/recipeForm/RecipeIngredientList';
 import { RecipeStepEditor } from '#features/recipes/components/recipeForm/RecipeStepEditor';
 import { RecipeStepList } from '#features/recipes/components/recipeForm/RecipeStepList';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
+import type { RecipeFormState } from '#features/recipes/types';
 import { RecipeFormScreen } from '../index';
+import { recipeFormDefaults, recipeFormSchema } from '../recipeFormConfig';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -670,4 +673,54 @@ describe('an edit', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
   });
+});
+
+describe('each entry the schema refuses', () => {
+  const TAGS = Array.from({ length: 11 }, (_, i) => `tag${i}`).join(',');
+  const TIPS = 'x'.repeat(2001);
+
+  const CASES: [
+    string,
+    Partial<RecipeFormState>,
+    (user: User) => Promise<void>,
+  ][] = [
+    ['nothing entered', {}, async () => undefined],
+    [
+      'an image URL with no scheme, tips past their limit and a tag too many',
+      { imageUrl: 'example.com', tips: TIPS, tags: TAGS },
+      async user => {
+        // The video URL shares the placeholder, below the image's.
+        const [imageUrl] = screen.getAllByPlaceholderText(
+          t('recipes.imageUrlPlaceholder'),
+        );
+        await user.type(imageUrl!, 'example.com');
+        await user.paste(
+          screen.getByPlaceholderText(t('recipes.tipsPlaceholder')),
+          TIPS,
+        );
+        await user.paste(
+          screen.getByPlaceholderText(t('labels.commaSeparated')),
+          TAGS,
+        );
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(recipeFormSchema, {
+        ...recipeFormDefaults(),
+        ...entered,
+      });
+      expect(messages).not.toEqual([]);
+      openForm(serving().holds(CreateRecipeDocument));
+      const user = userEvent.setup();
+
+      await enter(user);
+      await user.press(formSave());
+
+      expect(notShown(messages)).toEqual([]);
+    },
+  );
 });

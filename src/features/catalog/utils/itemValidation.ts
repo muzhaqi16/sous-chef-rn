@@ -1,4 +1,5 @@
-import { string, number, array, object, boolean, type InferType } from 'yup';
+import { string, array, object, boolean, type InferType } from 'yup';
+import { number } from '#utils/validation/number';
 import {
   itemNameText,
   lazyMessage,

@@ -88,8 +88,8 @@ const keysByValue = (): Array<[string, string[]]> => {
  *
  * So when two of them hold the same string, that is not a duplicate anyone can
  * collapse — `usagePurpose.SNACK` and `mealType.SNACK` must both exist for
- * their own lookup to resolve. `enumKeyCoverage.test.ts` and
- * `composedKeyNamespaces.test.ts` are what hold those namespaces complete.
+ * their own lookup to resolve. The types hold those namespaces complete
+ * (`docs/i18n-architecture.md`, "Runtime-composed keys").
  *
  * A group with only ONE composed member is still reported: everything else in
  * it can be re-pointed at the composed key, which is what several already are.

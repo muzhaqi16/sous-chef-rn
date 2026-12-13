@@ -14,7 +14,12 @@ import {
   ConfirmProfileImageUploadDocument,
   ConfirmItemImageUploadDocument,
 } from '#operations/image/imageUpload.generated';
-import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
+import {
+  ImageUploadPurpose,
+  type ImagePerspective,
+} from '#graphql/generated/schemaTypes';
+import type { TranslationKey } from '#i18n';
+import type { Holds } from '#replica/rowTables';
 import { toImagePerspective } from '#utils/imageUtils';
 import {
   MAX_IMAGE_SIZE,
@@ -518,3 +523,14 @@ export const useImageUpload = () => {
     uploadUnconfirmed,
   };
 };
+
+/** The API's photo perspectives with no caption under `itemPhotos.perspective`. */
+type UncaptionedPerspective = Exclude<
+  `itemPhotos.perspective.${Lowercase<ImagePerspective>}`,
+  TranslationKey
+>;
+
+/** Compiles only while every perspective the API names has its caption. */
+export type PerspectivesAreCaptioned = Holds<
+  [UncaptionedPerspective] extends [never] ? true : UncaptionedPerspective
+>;

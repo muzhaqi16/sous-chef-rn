@@ -91,7 +91,11 @@ output.js.map
 .env.development
 # react-native-config codegen
 ios/tmp.xcconfig
-.claude/
+.claude/*
+!.claude/rules/
+!.claude/agents/
+!.claude/hooks/
+!.claude/settings.json
 .codex/
 .mcp.json
 .vscode/mcp.json

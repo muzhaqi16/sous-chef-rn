@@ -69,7 +69,7 @@ touching the data layer.
   `__tests__/core-portability/portabilityTransform.test.ts` holds that the
   portability run compiles the core the same way.
 - **Run the Unistyles plugin and then the React Compiler over the UI**, and
-  define `__DEV__` (CLAUDE.md § Unistyles).
+  define `__DEV__` (`.claude/rules/tooling.md`).
 - **Install the platform before the core runs**, then start it: `startCore`,
   `useCoreReady`, and `useCoreLifecycle` with the host's `StartupHost`
   (`docs/architecture.md` § Platform ports, and the composition root).

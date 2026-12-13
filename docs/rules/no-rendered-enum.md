@@ -23,7 +23,7 @@ const STORAGE_TYPE_LABEL_KEYS: Record<StorageType, FormKey> = {
 };
 ```
 
-Put the copy in the owning feature's locales, in all four languages. A value the wire can carry but the client enum predates goes through `isTranslationKey` with a translated fallback (`labels.unknown`), never the raw value. The types hold composed keys (data-layer enum → domain union → `TranslationKey`); `__tests__/i18n/enumKeyCoverage.test.ts` holds the one String-typed namespace, `itemPhotos.perspective`.
+Put the copy in the owning feature's locales, in all four languages. A value the wire can carry but the client enum predates goes through `isTranslationKey` with a translated fallback (`labels.unknown`), never the raw value. The types hold composed keys (data-layer enum → domain union → `TranslationKey`); `PerspectivesAreCaptioned` (`src/hooks/data/useImageUpload.ts`) holds `itemPhotos.perspective`, composed from `ImagePerspective`.
 
 ## Why
 

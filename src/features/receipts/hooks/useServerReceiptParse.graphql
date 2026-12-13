@@ -4,6 +4,7 @@ mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
   createReceiptParse(input: $input) {
     __typename
     ... on CreateReceiptParsePayload {
+      converged
       receiptParse {
         id
         status

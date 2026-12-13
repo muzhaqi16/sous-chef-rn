@@ -101,6 +101,7 @@ mutation DeleteAccount {
   deleteAccount {
     __typename
     ... on DeleteAccountPayload {
+      converged
       user {
         id
       }

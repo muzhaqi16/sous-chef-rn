@@ -1,4 +1,8 @@
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type {
+  ApolloCache,
+  OperationVariables,
+  TypedDocumentNode,
+} from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import {
   settleMutation,
@@ -9,6 +13,7 @@ import { pendingWritesOf, type LocalWriteSend } from './pendingWrites';
 import type { SeenLock } from './seen';
 import type { LocalWriteBinding } from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
+import type { Holds } from '#replica/rowTables';
 
 /** How a write's failure is told, less the document the hook already names. */
 export type WriteSettle = Omit<SettleOptions, 'document'>;
@@ -163,3 +168,15 @@ export function useLocalWrite<
     sending,
   };
 }
+
+/** Compiles only while `apollo-queued-writes.d.ts` is merged into `useMutation`. */
+export type QueuedWriteRefusesUpdate = Holds<
+  typeof useMutation extends (
+    mutation: TypedDocumentNode<object, OperationVariables>,
+    options: { update: () => void; context: { localFirst: true } },
+  ) => {
+    readonly 'a queueable write lands its answer in its commit, never an update': never;
+  }
+    ? true
+    : false
+>;

@@ -66,6 +66,9 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
         }
       }
       totalCount
+      pageInfo {
+        hasNextPage
+      }
     }
     mealPlanItemsConnection(first: $mealsFirst) {
       edges {
@@ -77,6 +80,9 @@ query MealPlanFigures($id: ID!, $mealsFirst: Int!) {
             quantityUsed
           }
         }
+      }
+      pageInfo {
+        hasNextPage
       }
     }
   }

@@ -152,7 +152,7 @@ describe('HomeTabs', () => {
   // subtree and re-runs them all in one synchronous commit on resume. Across
   // four FlashLists plus every mounted cell's own animation/gesture effects
   // that freezes the JS thread for seconds on a tab switch, so this navigator
-  // deliberately opts out. See CLAUDE.md's `inactiveBehavior` section.
+  // deliberately opts out. See `.claude/rules/navigation.md`.
   // Mounted while hidden, a tab's queries stay active: its scope is what lets
   // a resync leave them until it is shown.
   it.each([

@@ -22,7 +22,13 @@ import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { Sheet } from '#components/templates/Sheet';
+import type { AddPantryItemFormData } from '#features/pantry/types';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
 import { AddDetailsSheet } from '../AddDetailsSheet';
+import {
+  addPantryItemDefaults,
+  addPantryItemSchema,
+} from '../addPantryItemFormConfig';
 
 type Props = React.ComponentProps<typeof AddDetailsSheet>;
 
@@ -486,4 +492,78 @@ describe('where it is kept', () => {
       input: { storage: { location: { name: 'Attic' } } },
     });
   });
+});
+
+describe('each entry the schema refuses', () => {
+  const name = (typed: string) =>
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsNameInput),
+      typed,
+    );
+  const onDetails = (testID: string, typed: string) => {
+    fireEvent.press(tab(t('labels.details')));
+    fireEvent.changeText(screen.getByTestId(testID), typed);
+  };
+
+  const CASES: [
+    string,
+    Partial<AddPantryItemFormData>,
+    () => Promise<void> | void,
+  ][] = [
+    [
+      'no name, and the quantity cleared',
+      { itemName: '', quantityInput: '' },
+      () => onDetails(pantryTestIDs.addDetailsQuantityInput, ''),
+    ],
+    [
+      'a size with no unit',
+      { itemName: 'Milk', sizeInput: '500' },
+      () => {
+        name('Milk');
+        onDetails(pantryTestIDs.addDetailsSizeInput, '500');
+      },
+    ],
+    [
+      'a size of 0',
+      { itemName: 'Milk', sizeInput: '0' },
+      () => {
+        name('Milk');
+        onDetails(pantryTestIDs.addDetailsSizeInput, '0');
+      },
+    ],
+    [
+      'part of a package that states its size',
+      {
+        itemName: 'Milk',
+        quantityInput: '1.5',
+        sizeInput: '5',
+        sizeUnitDisplay: 'oz',
+        sizeUnitId: 'oz',
+        sizeUnitType: 'WEIGHT',
+      },
+      async () => {
+        name('Milk');
+        onDetails(pantryTestIDs.addDetailsQuantityInput, '1.5');
+        onDetails(pantryTestIDs.addDetailsSizeInput, '5');
+        await pickUnit(pantryTestIDs.addDetailsSizeUnitPicker, 'oun', 'ounce');
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(addPantryItemSchema, {
+        ...addPantryItemDefaults(''),
+        ...entered,
+      });
+      expect(messages).not.toEqual([]);
+      renderSheet();
+
+      await enter();
+      await submit();
+
+      expect(notShown(messages)).toEqual([]);
+    },
+  );
 });

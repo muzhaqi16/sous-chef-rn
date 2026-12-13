@@ -12,10 +12,10 @@ import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
  */
 type LayerEntry = { layer: 'core' | 'mobile' };
 
-const { isProductionFile, matchingEntries } =
+const { isProductionFile, layerOf } =
   require('../../scripts/lib/layers.js') as {
     isProductionFile: (file: string) => boolean;
-    matchingEntries: (file: string) => LayerEntry[];
+    layerOf: (file: string) => LayerEntry['layer'];
   };
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -42,9 +42,6 @@ export function definitionsIn(file: string, source: string): Definition[] {
     return [{ name, file, spreads }];
   });
 }
-
-const layerOf = (file: string): 'core' | 'mobile' | null =>
-  matchingEntries(file)[0]?.layer ?? null;
 
 /** Every core definition that reaches a fragment a mobile file defines. */
 export function mobileFragmentsInCore(

@@ -1,3 +1,4 @@
+// Kept rule test (security): docs/rules/README.md § Kept rule tests.
 import { execFileSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
@@ -14,8 +15,8 @@ import fs from 'fs';
  * value the iOS branch tests for — making its one refusal condition
  * unfalsifiable.
  *
- * CLAUDE.md: "Launch-argument auth is gated on the ARTIFACT, not the
- * environment."
+ * Launch-argument auth is gated on the artifact, not the environment
+ * (`docs/bundled-credentials-decision.md`).
  */
 
 const ROOT = path.join(__dirname, '..', '..');

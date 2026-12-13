@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * A config object that sets a rule REPLACES that rule's options rather than
  * merging them, so an override that retypes a shorter `no-restricted-imports`
@@ -99,6 +100,7 @@ const ALLOWED_DROPS: Record<string, string[]> = {
   ],
   // The wrapper IS the mechanism the `persist` ban points at.
   'src/store/persistedStores.ts': ['zustand/middleware#persist'],
+  'src/utils/validation/number.ts': ['yup#number'],
 };
 
 const base = config.rules[RULE];

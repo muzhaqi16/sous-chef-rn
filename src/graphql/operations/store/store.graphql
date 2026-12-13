@@ -24,5 +24,8 @@ query SearchStores(
       }
     }
     totalCount
+    pageInfo {
+      hasNextPage
+    }
   }
 }

@@ -174,6 +174,7 @@ Two steps run in order:
 
 1. `codegen:schema` — writes `src/graphql/generated/schema.graphql` from the
    first of these that applies, and prints which one it took:
+
    - in CI (`CI` set), the installed `@muzhaqi16/api-schema`;
    - the API at the shell's `API_URL` (default `http://localhost:4000/graphql`)
      when it answers. `.env`'s `API_URL` is the app's endpoint and is not read;
@@ -188,6 +189,7 @@ Two steps run in order:
    its package: `EveryMutationClassed` in `mutationDocuments.generated.ts` fails
    `npm run typecheck`, here and in CI, and installing the published package
    clears it. No such mutation has existed yet, so the exact error is unrecorded.
+
 2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s
    `beforeAllFileWrite` hook)
 
@@ -260,8 +262,8 @@ and the write path are the app's own.
 
 - **Builders** (`__tests__/helpers/builders/`) put data on the device in the
   app's terms: `aPantry({ id, items: [aPantryItem({ name, unit: { symbol:
-  'cups', type: 'VOLUME' }, batches: [aPantryItemBatch({ id, expiresOn })] })]
-  })`. A test states only what it turns on; a builder gives every field the
+'cups', type: 'VOLUME' }, batches: [aPantryItemBatch({ id, expiresOn })] })]
+})`. A test states only what it turns on; a builder gives every field the
   app reads a default (a batch starts active, sealed, unpriced and undated; a
   unit is named by its symbol and its id is `unit-<symbol>`) and the SDL
   completes the rest. Outside the data layer builders are the only test code
@@ -316,8 +318,8 @@ These are for data-layer tests (`src/apollo/`, `src/replica/`, `src/graphql/`,
 `src/entities/`, a feature's `offline/`, `cache/` and `graphql/`,
 `src/hooks/{data,apollo}/`, `__tests__/{apollo,graphql,helpers}/`). Outside
 them `test-fakes-edges` refuses `apolloMockProvider`, so a test seeds and
-renders on the device as above. The rules are summarized in CLAUDE.md
-§ Testing; this is the full pattern set.
+renders on the device as above. The rules are summarized in
+`.claude/rules/testing.md`; this is the full pattern set.
 
 ```ts
 // ✅ Correct — production cache + schema-driven network mocks, type-safe
@@ -622,14 +624,13 @@ entry in `eslint/` (the `sous-chef/*` catalog is `docs/rules/`) or a convention 
 
 The core/mobile split (`docs/architecture.md` § Layers) is held by:
 
-| Gate                                               | Holds                                                                                                                                                                                                                    |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `__tests__/architecture/layerMembership.test.ts`   | every production file in `src/` matches exactly one entry of `scripts/lib/layers.js`                                                                                                                                     |
-| `boundaries/dependencies` (`eslint/boundaries.js`) | a core file imports no mobile file, type imports included, and only the packages in `CORE_EXTERNALS`; `__tests__/lint/layerPolicies.test.ts` pins this                                                                   |
-| `tsconfig.core.json` (`npm run typecheck`)         | every core file compiles with no host's ambient types, at React Native's language level plus the DOM's                                                                                                                   |
-| `core-portability` (Jest project)                  | every core file loads in node with React Native unloadable, and core flows run there with no device: sign-out, the meal-plan writes                                                                                      |
-| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines                                                                                                                                                        |
-| `scripts/lib/sourceRoots.js`                       | one list of production and operation roots, read by codegen, the release check's operation list, readers, GraphQL lint, the bailout check and the GraphQL scanner tests                                                  |
+| Gate                                               | Holds                                                                                                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boundaries/dependencies` (`eslint/boundaries.js`) | a core file (a path `tsconfig.core.json` includes) imports no file outside the core, type imports included, and only the packages in `CORE_EXTERNALS`; `__tests__/lint/layerPolicies.test.ts` pins this |
+| `tsconfig.core.json` (`npm run typecheck`)         | every core file compiles with no host's ambient types, at React Native's language level plus the DOM's                                                                                                  |
+| `core-portability` (Jest project)                  | every core file loads in node with React Native unloadable, and core flows run there with no device: sign-out, the meal-plan writes                                                                     |
+| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines                                                                                                                                       |
+| `scripts/lib/sourceRoots.js`                       | one list of production and operation roots, read by codegen, the release check's operation list, readers, GraphQL lint, the bailout check and the GraphQL scanner tests                                 |
 
 `core-portability` runs inside `npm test`; the others run with `npm run lint`
 and `npm test`.
@@ -650,12 +651,13 @@ that IS the canonical mechanism as its only exemption:
 
 ### Bulk suppressions
 
-None. The dependency rule's findings older than its rules were recorded in
-ESLint's `eslint-suppressions.json` and burned down to zero, and the file went
-with them: a new rule lands with its findings fixed, and
-`__tests__/lint/noBulkSuppressions.test.ts` fails if the file or a
-`--suppress` flag comes back. `.claude/settings.json` asks before
-`--suppress-all` or `--suppress-rule`.
+A new rule whose findings are too many for one change records the rest with
+`eslint --suppress-rule <rule>` in `eslint-suppressions.json`, committed with
+the rule. `npm run lint`, lint-staged and CI read it. ESLint fails on one
+finding more than the file records, and on a suppression whose finding is
+gone, so fixing a finding means running `eslint --prune-suppressions` in the
+same change and the file only shrinks
+(`__tests__/lint/eslintSuppressions.library.test.ts`).
 
 ### Dependency vulnerabilities
 
@@ -706,11 +708,11 @@ installed. An upgrade PR runs the lifting test.
 
 ### Git hooks (installed by husky on `npm install`)
 
-| Hook           | Runs                                                                                                                                                                                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hook           | Runs                                                                                                                                                                                                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files, each finished test file shown as it ends (`__tests__/setup/commitProgress.js`); a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
-| **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                        |
-| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check                                                                                                                        |
+| **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                                                                                                        |
+| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check                                                                                                                                                                                                        |
 
 The split is by cost. The five sub-second checks run per commit so a broken
 locale key or a version drift surfaces at the commit that caused it. The four
@@ -865,6 +867,13 @@ of it.
 **"codegen produced changes — your committed generated files are stale"** — the
 tracked `schema.graphql` has drifted; run `npm run codegen`, commit the result,
 push again.
+
+**Android autofill offers nothing on a screen** — the screen's views report
+that they are not laid out, so no autofill session starts
+(react-native-screens#3130, open); saving a password still works. Diagnose with
+`adb shell cmd autofill set log_level verbose` and
+`adb logcat | grep -E "AutofillSession|not laid out|no node"`, then set the log
+level back to `off`.
 
 **ProGuard/R8 issues in release builds** —
 [`android-proguard-debugging.md`](android-proguard-debugging.md).

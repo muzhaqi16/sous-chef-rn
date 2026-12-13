@@ -1,3 +1,4 @@
+// Kept rule test (launch): docs/rules/README.md § Kept rule tests.
 import * as path from 'node:path';
 
 /**

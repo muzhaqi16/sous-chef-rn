@@ -1,4 +1,5 @@
-import { array, mixed, number, object, string, type ObjectSchema } from 'yup';
+import { array, mixed, object, string, type ObjectSchema } from 'yup';
+import { number } from '#utils/validation/number';
 import type { TranslationKey } from '#i18n';
 import {
   commaTagsRule,

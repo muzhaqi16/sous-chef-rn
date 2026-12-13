@@ -7,6 +7,7 @@ import {
 import { MockLink } from '@apollo/client/testing';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { authLink } from '#apollo/links/authLink';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -28,6 +29,7 @@ import {
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -80,14 +82,15 @@ function lostConnection() {
   return { link, reached };
 }
 
-function clientOver(link: ApolloLink): ApolloClient {
+/** `ahead` are the app's links in front of the queue (`src/apollo/links`). */
+function clientOver(link: ApolloLink, ahead: ApolloLink[] = []): ApolloClient {
   const cache = makeCache();
   attachReplicaForSeeds(cache);
   const client = new ApolloClient({
     cache,
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    link: ApolloLink.from([createQueueLink(), link]),
+    link: ApolloLink.from([...ahead, createQueueLink(), link]),
   });
   mockClient = client;
   return client;
@@ -115,10 +118,10 @@ function editNotes(client: ApolloClient) {
 }
 
 /** The app is gone: only storage is left, and the next launch reads it. */
-function restart(link: ApolloLink): ApolloClient {
+function restart(link: ApolloLink, ahead: ApolloLink[] = []): ApolloClient {
   queueStore.invalidateCache();
   queueStore.setCurrentUserId('user-1');
-  const client = clientOver(link);
+  const client = clientOver(link, ahead);
   pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
   return client;
 }
@@ -129,6 +132,15 @@ const shownRow = () => heldStack(ITEM_ID);
 /** The row as the server last stated it, under any pending write. */
 const serverRow = () =>
   heldReplicaWrites()?.heldRow(ITEM_ID, 'PantryItem') ?? null;
+
+/** An access token `authLink` reads as live for an hour. */
+const LIVE_TOKEN = [
+  'e30',
+  Buffer.from(
+    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }),
+  ).toString('base64url'),
+  'signature',
+].join('.');
 
 let toastError: jest.SpyInstance;
 
@@ -292,6 +304,35 @@ describe('the app killed while a write is on its way', () => {
       }),
     ]);
     expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
+  });
+
+  it('replays it under the key its first send went under', async () => {
+    useStore.setState({ accessToken: LIVE_TOKEN });
+    const keys: unknown[] = [];
+    const sentKey = new ApolloLink((operation, forward) => {
+      const { headers } = operation.getContext();
+      keys.push(isRecord(headers) ? headers['idempotency-key'] : undefined);
+      return forward(operation);
+    });
+    const lost = lostConnection();
+    void editNotes(
+      clientOver(ApolloLink.from([sentKey, lost.link]), [authLink]),
+    );
+    await lost.reached;
+    const update = recordMock(UpdatePantryItemDocument, {
+      data: {
+        updatePantryItem: {
+          __typename: 'UpdatePantryItemPayload',
+          pantryItem: { ...ROW, version: 4, storageNotes: 'my notes' },
+        },
+      },
+    });
+    restart(ApolloLink.from([sentKey, answering(update)]), [authLink]);
+
+    await queueManager.processQueue();
+
+    expect(update.fired).toHaveLength(1);
+    expect(keys).toEqual([expect.any(String), keys[0]]);
   });
 });
 

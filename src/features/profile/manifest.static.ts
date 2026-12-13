@@ -7,7 +7,7 @@ import sq from './locales/sq.json';
 
 const locales = { en, es, it, sq };
 
-export const profileStaticFeature: StaticFeatureManifest = {
+export const profileStaticFeature = {
   id: 'profile',
   locales: locales satisfies Translations<typeof locales>,
-};
+} satisfies StaticFeatureManifest;

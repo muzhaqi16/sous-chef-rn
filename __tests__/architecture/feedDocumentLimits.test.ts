@@ -1,3 +1,4 @@
+// Kept rule test (launch): docs/rules/README.md § Kept rule tests.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { costLimitRule } from '@escape.tech/graphql-armor-cost-limit';

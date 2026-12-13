@@ -328,7 +328,7 @@ export const SpotlightCoachMark: React.FC<SpotlightCoachMarkProps> = ({
   );
 
   // Swipe-to-advance gesture (left swipe → next step)
-  // Pre-defined RN-scope callback for scheduleOnRN (CLAUDE.md convention)
+  // Pre-defined RN-scope callback for scheduleOnRN, as the library requires
   const handleSwipeAdvance = () => {
     onNext?.();
   };

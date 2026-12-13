@@ -10,6 +10,17 @@
  * esquery 1.7 never matches a chained relative `:has(> A > B)`: the leading
  * `>` binds the whole chain. A path inside `:has` nests: `:has(> A:has(> B))`.
  */
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  buildSchema,
+  getNamedType,
+  isInterfaceType,
+  isObjectType,
+  isUnionType,
+  Kind,
+  parse,
+} = require('graphql');
 
 // ── Selector building blocks ──
 
@@ -119,6 +130,9 @@ const outcomeStatement = call =>
 
 const SCAFFOLD = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(Screen|SubScreen|FormScreen|DetailTemplate|PaginatedHistoryScreen|CollapsingHeroDetail|AuthWrapper|OnboardingStepScaffold)$/]`;
 const SHEET = `JSXOpeningElement[name.type='JSXIdentifier'][name.name='Sheet']`;
+// A list or scroll view, by tag, unless it scrolls sideways.
+const SCROLLABLE_TAG = '/(FlashList|FlatList|SectionList|ScrollView)$/';
+const VERTICAL_SCROLLABLE = `JSXOpeningElement:matches([name.type='JSXIdentifier'][name.name=${SCROLLABLE_TAG}], [name.type='JSXMemberExpression'][name.property.name=${SCROLLABLE_TAG}]):not(:has(> JSXAttribute[name.name='horizontal']:not([value.expression.value=false])))`;
 const EL = n =>
   `JSXElement[openingElement.name.type='JSXIdentifier'][openingElement.name.name='${n}']`;
 const memberOf = (obj, prop) =>
@@ -140,6 +154,28 @@ const BARE_MOCKED_RESPONSE = {
   message:
     'Type a hand-built mock by its operation: `MockFor<typeof XDocument>` from __tests__/helpers/apolloMockProvider, or build it with `recordMock`. A bare `MockedResponse` defaults its data to `Record<string, unknown>`, so a field, union member or enum value the operation cannot return compiles.',
 };
+
+// A `Controller`'s inline render, and the inputs in it that take its field's
+// ref: a named text input (`DynamicFormFields`' bare `Input` is any registered
+// component, handed its ref in a spread), and an inline autocomplete (a modal
+// one is a button).
+const CONTROLLER_RENDER =
+  "JSXElement[openingElement.name.type='JSXIdentifier'][openingElement.name.name='Controller'] > JSXOpeningElement > JSXAttribute[name.name='render'] > JSXExpressionContainer > :matches(ArrowFunctionExpression, FunctionExpression)";
+const FOCUSABLE_INPUT =
+  "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/.(Input|TextArea|Counter)$/]";
+const INLINE_AUTOCOMPLETE =
+  "JSXOpeningElement[name.type='JSXIdentifier'][name.name=/(InlineAutocomplete|AutocompleteField)$/]:not(:has(> JSXAttribute[name.name='variant'][value.value='modal']))";
+
+// A metric call, and the arms of a branch only a dev build runs: `__DEV__`, or
+// an `&&` holding it as an operand, two levels deep.
+const METRIC_CALL =
+  "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.object.type='Identifier'][callee.object.name='Telemetry'][callee.property.name=/^(increment|gauge|histogram)$/]";
+const DEV = "Identifier[name='__DEV__']";
+const DEV_ONLY = `:matches(${DEV}, LogicalExpression[operator='&&']:has(> ${DEV}), LogicalExpression[operator='&&']:has(> LogicalExpression[operator='&&']:has(> ${DEV})))`;
+const RELEASE_ONLY = `UnaryExpression[operator='!']:has(> ${DEV_ONLY})`;
+const BRANCH = ':matches(IfStatement, ConditionalExpression)';
+const devArm = (parent, field) =>
+  `${parent} > ${METRIC_CALL}.${field}, ${parent} > .${field} ${METRIC_CALL}`;
 
 const PRODUCTION_SYNTAX = [
   {
@@ -433,6 +469,28 @@ const PRODUCTION_SYNTAX = [
       "Only `registerQueueFailureHandler` in #apollo/offlineQueue/queueFailureHandler sets the queue's failure handler. `setFailureHandler` is last-write-wins and effects run after imports, so a second registration silently replaces (or is replaced by) the one that withdraws a refused change and keeps it in Changes not saved. Extend `handleQueueFailure` instead.",
   },
   {
+    id: 'controllerInputWithoutRef',
+    selector: [
+      `${CONTROLLER_RENDER} ${FOCUSABLE_INPUT}:not(:has(> JSXAttribute[name.name='ref']))`,
+      `${CONTROLLER_RENDER} ${INLINE_AUTOCOMPLETE}:not(:has(> JSXAttribute[name.name='chaining']:has(Identifier[name='inputRef'])))`,
+    ].join(', '),
+    message:
+      'A `Controller`\'s input takes the field\'s ref: `ref={field.ref}` on a text input, `chaining={{ inputRef: field.ref }}` on an inline autocomplete (a `variant="modal"` one is a button). react-hook-form focuses the first field in error through that ref, and the keyboard-aware scroller brings it into view; an input without it leaves the person under a message they may not see.',
+  },
+  {
+    id: 'devGatedMetric',
+    selector: [
+      devArm(`${BRANCH}:has(> ${DEV_ONLY}.test)`, 'consequent'),
+      devArm(`${BRANCH}:has(> ${RELEASE_ONLY}.test)`, 'alternate'),
+      devArm(
+        `LogicalExpression[operator='&&']:has(> ${DEV_ONLY}.left)`,
+        'right',
+      ),
+    ].join(', '),
+    message:
+      'A metric in a `__DEV__` branch is stripped from the release build, so its series exists and stays empty, and an empty panel reads as "no problem" rather than "not measured". Emit it in every build and limit its volume with `enabled` / `sampleRate`; only a breadcrumb (`logger.debug`, `console.*`) stays behind `__DEV__`. docs/telemetry-setup.md.',
+  },
+  {
     id: 'markHomeAsDefaultSender',
     selector: [
       'CallExpression[callee.name=/^(useMutation|useLocalWrite)$/][arguments.0.name=/^(MarkHomeAsDefaultDocument|markHomeAsDefaultWrite)$/]',
@@ -581,6 +639,12 @@ const PRODUCTION_SYNTAX = [
       'A sheet is `theme.colors.surface`, so a card in it filled with the same colour and drawing no edge cannot be seen, and its padding reads as content set in off the gutter. Give it an edge (`borderWidth` + `borderColor`), another fill, or no card.',
   },
   {
+    id: 'sheetNestsScrollable',
+    selector: `Program:has(${SHEET}:not(:has(> JSXAttribute[name.name='mode'][value.type='Literal'][value.value='list']))) ${VERTICAL_SCROLLABLE}`,
+    message:
+      'A `view` or `form` `Sheet` scrolls its content in one gorhom scroll view, which bounds no height: a vertical list or scroll view inside it takes the height of its own content and is never scrolled, and a content-sized sheet reads two heights. A sheet whose content scrolls itself is `<Sheet mode="list">`, which hands that child the modal\'s height.',
+  },
+  {
     id: 'handRolledSafeArea',
     selector: `:matches(Identifier, JSXIdentifier)[name=/SafeAreaView$/], Literal[value=/SafeAreaView\\b/], TemplateElement[value.raw=/SafeAreaView\\b/]`,
     message:
@@ -664,7 +728,7 @@ const FIELD_POLICY_SYNTAX = [
     selector:
       "CallExpression:matches([callee.name='readField'], [callee.property.name='readField'])[arguments.0.value='id']",
     message:
-      "A field policy's `merge` runs before the rows of the same answer are stored, so `readField('id', row)` is undefined for a row that selects its parent, and the row is dropped. Read the id from the reference: `readEdgeNodeId` in src/apollo/cacheFieldPolicies.ts (__tests__/apollo/normalizedRowMergeProbe.test.ts).",
+      "A field policy's `merge` runs before the rows of the same answer are stored, so `readField('id', row)` is undefined for a row that selects its parent, and the row is dropped. Read the id from the reference: `readEdgeNodeId` in src/apollo/cacheFieldPolicies.ts (__tests__/apollo/normalizedRowMerge.library.test.ts).",
   },
 ];
 
@@ -816,11 +880,11 @@ const APP_ROOT_SYNTAX = [
     id: 'toastBeforeBackdrop',
     selector: `${EL('ToastProvider')}:not(${EL(
       'GlobalBackdrop',
-    )} ~ JSXElement), Program:not(:has(${EL('GlobalBackdrop')} ~ ${EL(
+    )} ~ JSXElement), ${EL('ToastProvider')} ~ ${EL(
       'ToastProvider',
-    )}))`,
+    )}, Program:not(:has(${EL('GlobalBackdrop')} ~ ${EL('ToastProvider')}))`,
     message:
-      '`<ToastProvider />` is mounted after `GlobalBackdrop`, beside it, so the toast is last in the native order and composites above every screen header, liquid glass included.',
+      '`<ToastProvider />` is mounted once, after `GlobalBackdrop`, beside it, so the toast is last in the native order and composites above every screen header, liquid glass included.',
   },
 ];
 
@@ -871,17 +935,112 @@ const QUANTITY_INPUT_SYNTAX = [
 // GraphQL documents, through the graphql-eslint parser: a selector matches the
 // document's AST (`OperationDefinition`, `Field`, `InlineFragment`,
 // `SelectionSet`, `FragmentSpread`).
-const PURCHASE_INFO_RECORD = [
-  'isPurchased',
-  'movedToPantryAt',
-  'purchasedQuantity',
-  'purchasedPrice',
-  'purchaseDate',
-  'purchasedBy',
-];
+// The whole purchase record is the shared fragment's fields, read from it: one
+// list, so a field the fragment gains is one every inline reader selects.
+const PURCHASE_INFO_FRAGMENT = 'ShoppingListItemPurchaseInfoFragment';
+const PURCHASE_INFO_RECORD = parse(
+  fs.readFileSync(
+    path.join(
+      __dirname,
+      '..',
+      'src/features/shoppingList/graphql/shoppingListFragments.graphql',
+    ),
+    'utf8',
+  ),
+).definitions.flatMap(definition =>
+  definition.kind === Kind.FRAGMENT_DEFINITION &&
+  definition.name.value === PURCHASE_INFO_FRAGMENT
+    ? definition.selectionSet.selections.flatMap(selection =>
+        selection.kind === Kind.FIELD ? [selection.name.value] : [],
+      )
+    : [],
+);
+if (PURCHASE_INFO_RECORD.length === 0) {
+  throw new Error(
+    `${PURCHASE_INFO_FRAGMENT} defines no fields: the partialPurchaseInfo entry reads the purchase record from it.`,
+  );
+}
 const selectsField = name => `:has(> Field[name.value='${name}'])`;
-const PURCHASE_INFO_UNSPREAD =
-  "Field[name.value='purchaseInfo'] > SelectionSet:not(:has(> FragmentSpread[name.value='ShoppingListItemPurchaseInfoFragment']))";
+
+// A `User` selection, told apart by the field names that return `User` in the
+// checked-in schema: the parser carries no types. A name that also returns a
+// type with `email` and no `displayName` counts only below a mutation's
+// payload, where the other type sits.
+const SCHEMA = buildSchema(
+  fs.readFileSync(
+    path.join(__dirname, '..', 'src/graphql/generated/schema.graphql'),
+    'utf8',
+  ),
+  { assumeValidSDL: true },
+);
+const composites = Object.values(SCHEMA.getTypeMap()).filter(
+  type =>
+    (isObjectType(type) || isInterfaceType(type)) &&
+    !type.name.startsWith('__'),
+);
+const carriesEmailUnnamed = type =>
+  (isObjectType(type) || isInterfaceType(type)) &&
+  'email' in type.getFields() &&
+  !('displayName' in type.getFields());
+const PAYLOADS = new Set(
+  Object.values(SCHEMA.getMutationType()?.getFields() ?? {}).flatMap(field => {
+    const type = getNamedType(field.type);
+    return isUnionType(type) ? type.getTypes().map(t => t.name) : [type.name];
+  }),
+);
+// The Mutation fields whose result union can answer `ValidationError`, from
+// the checked-in schema: the parser carries no types.
+const REFUSABLE_BY_FIELD = Object.values(
+  SCHEMA.getMutationType()?.getFields() ?? {},
+)
+  .filter(field => {
+    const type = getNamedType(field.type);
+    return (
+      isUnionType(type) &&
+      type.getTypes().some(member => member.name === 'ValidationError')
+    );
+  })
+  .map(field => field.name)
+  .sort();
+const fieldsNamed = name =>
+  composites.flatMap(parent => {
+    const field = parent.getFields()[name];
+    return field ? [{ parent, type: getNamedType(field.type) }] : [];
+  });
+const USER_FIELDS = [
+  ...new Set(
+    composites.flatMap(parent =>
+      Object.values(parent.getFields())
+        .filter(field => getNamedType(field.type).name === 'User')
+        .map(field => field.name),
+    ),
+  ),
+].sort();
+const clashesBelowPayload = name =>
+  fieldsNamed(name).some(({ type }) => carriesEmailUnnamed(type));
+const MUTATION_PAYLOAD_FIELD = [
+  "OperationDefinition[operation='mutation'] > SelectionSet > Field > SelectionSet > Field",
+  "OperationDefinition[operation='mutation'] > SelectionSet > Field > SelectionSet > InlineFragment > SelectionSet > Field",
+].join(', ');
+const USER_SELECTION = [
+  "FragmentDefinition[typeCondition.name.value='User'] > SelectionSet",
+  "InlineFragment[typeCondition.name.value='User'] > SelectionSet",
+  `Field[name.value=/^(${USER_FIELDS.filter(
+    name => !clashesBelowPayload(name),
+  ).join('|')})$/] > SelectionSet`,
+  ...USER_FIELDS.filter(clashesBelowPayload).map(name =>
+    fieldsNamed(name).every(
+      ({ parent, type }) =>
+        type.name === 'User' ||
+        !carriesEmailUnnamed(type) ||
+        PAYLOADS.has(parent.name),
+    )
+      ? `Field[name.value='${name}']:not(${MUTATION_PAYLOAD_FIELD}) > SelectionSet`
+      : `Field[name.value='${name}'] > SelectionSet`,
+  ),
+];
+
+const PURCHASE_INFO_UNSPREAD = `Field[name.value='purchaseInfo'] > SelectionSet:not(:has(> FragmentSpread[name.value='${PURCHASE_INFO_FRAGMENT}']))`;
 
 const GRAPHQL_SYNTAX = [
   {
@@ -904,6 +1063,14 @@ const GRAPHQL_SYNTAX = [
       "InlineFragment[typeCondition.name.value='Error'] > SelectionSet:not(:has(> Field[name.value='disposition'])), Field[name.value='failure'] > SelectionSet:not(:has(> Field[name.value='disposition']))",
     message:
       'Select `disposition` beside `code` on every `... on Error` arm and every `failure { }`. The offline queue settles a refusal from its `disposition`, so a code newer than this build still settles; without it the refusal reads as final, and a write the server would retry, or one that landed, goes on the Changes not saved list.',
+  },
+  {
+    id: 'mutationWithoutValidationErrorArm',
+    selector: `OperationDefinition[operation='mutation'] > SelectionSet > Field[name.value=/^(${REFUSABLE_BY_FIELD.join(
+      '|',
+    )})$/] > SelectionSet:not(:has(> InlineFragment[typeCondition.name.value='ValidationError']))`,
+    message:
+      "A mutation whose result union can answer `ValidationError` selects `... on ValidationError { issues { path } }`. `settleMutation` turns the refused field's path into copy from `errors.field.*`; with no arm Apollo drops the name the server sent, and every refusal falls back to the caller's generic string.",
   },
   {
     id: 'validationErrorArmWithoutIssues',
@@ -931,6 +1098,17 @@ const GRAPHQL_SYNTAX = [
     ].join(', '),
     message:
       "Select `purchaseInfo` whole — `...ShoppingListItemPurchaseInfoFragment`, or all of its fields — or `{ isPurchased }` alone, or exactly `{ isPurchased movedToPantryAt }`. The cache's merge for `ShoppingListItemPurchaseInfo` clears every field a write omits when `isPurchased` changes, so a partial selection erases the quantity, date, price or purchaser it leaves out.",
+  },
+  {
+    id: 'personWithoutDisplayName',
+    selector: USER_SELECTION.map(
+      selection =>
+        `${selection}${selectsField('email')}:not(${selectsField(
+          'displayName',
+        )})`,
+    ).join(', '),
+    message:
+      'A `User` selection carrying `email` names a person, so it selects `displayName` too: a member or collaborator cell reads `{ id email displayName }` off the same normalized record, and `returnPartialData: false` blanks the whole read when one writer leaves a field out. A selection of `id` alone, or of a counter off `me`, names no one and needs neither.',
   },
   {
     id: 'aliasedKeyField',
@@ -1047,6 +1225,5 @@ module.exports = {
   REFRESH_CONTROL_SYNTAX,
   QUANTITY_INPUT_SYNTAX,
   GRAPHQL_SYNTAX,
-  PURCHASE_INFO_RECORD,
   TEST_SYNTAX,
 };

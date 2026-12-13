@@ -224,6 +224,12 @@ gh workflow run e2e-nightly.yml
 | `stg-v*`  | stg         | APK (staging variant)                  |
 | `prod-v*` | prod        | APK                                    |
 
+**Package auth:** every workflow sets `NODE_AUTH_TOKEN` to the run's
+`GITHUB_TOKEN`, so `npm ci` installs the `@muzhaqi16/*` packages from GitHub
+Packages. Each package grants this repository Actions access ("Manage Actions
+access"), and `build-android.yml`, which sets its own `permissions:`, lists
+`packages: read`.
+
 **Pipeline steps:**
 
 1. Checkout repository

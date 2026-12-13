@@ -42,6 +42,7 @@ const {
   CORE_PATTERNS,
 } = require('./boundaries');
 const { NO_LITERAL_STRING } = require('./i18n');
+const { roleScope } = require('./dependencyRoles');
 const { operationGlobs } = require('../scripts/lib/sourceRoots');
 
 const ROOT = path.join(__dirname, '..');
@@ -316,8 +317,16 @@ const base = {
       },
     ],
 
-    // Disable comments are banned outright; a rule comes off per glob here.
-    'eslint-comments/no-use': 'error',
+    // A disable comment names its rules and says why (`-- reason`); a set of
+    // files is exempted here instead. A React hooks rule is never disabled:
+    // the compiler skips the whole function (compilerTryShapes.library.test.ts).
+    'eslint-comments/require-description': 'error',
+    'eslint-comments/no-unlimited-disable': 'error',
+    'eslint-comments/disable-enable-pair': ['error', { allowWholeFile: true }],
+    'eslint-comments/no-aggregating-enable': 'error',
+    'eslint-comments/no-duplicate-disable': 'error',
+    'eslint-comments/no-unused-enable': 'error',
+    'eslint-comments/no-restricted-disable': ['error', 'react-hooks/*'],
 
     radix: ['error', 'as-needed'],
 
@@ -354,12 +363,11 @@ const VIEW_MODEL_FILES = [
   'src/hooks/**/*.{ts,tsx}',
   ...VIEW_MODELS_BESIDE_UI,
 ];
-// Support code: neither presentation, view model, domain nor data layer.
-const SUPPORT_FILES = [
-  'src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/**/*.{ts,tsx}',
-  'src/features/*/utils/**/*.{ts,tsx}',
-  'src/features/*/types.ts',
-];
+/** A config object running `rules` on one dependency-rule role's files. */
+const inRole = (role, rules) => {
+  const { files, ignores } = roleScope(role);
+  return { files, ignores: [...TEST_FILES, ...ignores], rules };
+};
 const DATA_LAYER_TESTS = [
   'src/{replica,apollo,graphql,entities}/**',
   'src/features/*/{offline,cache,graphql}/**',
@@ -595,6 +603,15 @@ const overrides = [
       // as graphql-armor counts it, which is 9 here (this rule does not count
       // the root field's level); `documentLimits.test.ts` holds the exact rule.
       '@graphql-eslint/selection-set-depth': ['error', { maxDepth: 9 }],
+      // Each field, wherever its type has it. `converged`: a resend under a
+      // spent key answers as the rows stand, and the queue would read that
+      // answer as the write's own. `pageInfo`: `mergeAuthoritativeFirstPage`
+      // reads a missing `hasNextPage` as the whole list, so one page without
+      // it strips the field every other reader of the connection selects.
+      '@graphql-eslint/require-selections': [
+        'error',
+        { fieldName: ['id', 'converged', 'pageInfo'], requireAllFields: true },
+      ],
       'sous-chef/selects-key-field-directly': 'error',
       'sous-chef/network-read-selects-version': 'error',
       // JS/TS rules that traverse the AST do not understand GraphQL's.
@@ -645,7 +662,7 @@ const overrides = [
     // does, on types the SDL lacks; and the project that cannot load the helper.
     files: [
       '__tests__/helpers/apolloMockProvider.tsx',
-      '__tests__/apollo/normalizedRowMergeProbe.test.ts',
+      '__tests__/apollo/normalizedRowMerge.library.test.ts',
       '__tests__/core-portability/**/*.ts',
       'src/apollo/__tests__/refetchEvents.test.ts',
       'src/apollo/links/__tests__/answerOrderingLink.test.ts',
@@ -875,6 +892,15 @@ const overrides = [
     rules: {
       'no-restricted-imports': restrictedImports({
         allow: { 'zustand/middleware': ['persist'] },
+      }),
+    },
+  },
+  {
+    // The module IS the mechanism the yup `number` ban points at.
+    files: ['src/utils/validation/number.ts'],
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        allow: { yup: ['number'] },
       }),
     },
   },
@@ -1513,31 +1539,18 @@ const overrides = [
       ],
     },
   },
-  // The dependency rule (`docs/architecture.md` § Dependency rule).
-  {
-    files: [
-      'src/domain/**/*.{ts,tsx}',
-      'src/features/*/domain/**/*.{ts,tsx}',
-      'src/entities/*/domain/**/*.{ts,tsx}',
-    ],
-    ignores: TEST_FILES,
-    rules: { 'sous-chef/domain-imports': ['error', { allowlist: true }] },
-  },
-  {
-    files: PRESENTATION_FILES,
-    ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
-    rules: { 'sous-chef/presentation-imports': ['error', { appClient: true }] },
-  },
-  {
-    files: SUPPORT_FILES,
-    ignores: TEST_FILES,
-    rules: { 'sous-chef/support-imports': ['error', { appClient: true }] },
-  },
-  {
-    files: VIEW_MODEL_FILES,
-    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
-    rules: { 'sous-chef/view-model-imports': 'error' },
-  },
+  // The dependency rule (`docs/architecture.md` § Dependency rule): each
+  // role's scope is `eslint/dependencyRoles.js`'s.
+  inRole('domain', {
+    'sous-chef/domain-imports': ['error', { allowlist: true }],
+  }),
+  inRole('presentation', {
+    'sous-chef/presentation-imports': ['error', { appClient: true }],
+  }),
+  inRole('support', {
+    'sous-chef/support-imports': ['error', { appClient: true }],
+  }),
+  inRole('viewModel', { 'sous-chef/view-model-imports': 'error' }),
   {
     // A kit hook beside a component serves several features: it runs no
     // transport of its own.
@@ -1545,13 +1558,11 @@ const overrides = [
     ignores: TEST_FILES,
     rules: { 'sous-chef/view-model-imports': ['error', { transport: true }] },
   },
-  {
-    files: [...PRESENTATION_FILES, ...VIEW_MODEL_FILES],
-    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
-    rules: {
+  ...['presentation', 'viewModel'].map(role =>
+    inRole(role, {
       'sous-chef/no-version-outside-data': ['error', { computed: true }],
-    },
-  },
+    }),
+  ),
   {
     files: ['src/**/*.{ts,tsx}', 'App.tsx'],
     ignores: [...TEST_FILES, 'src/store/**', 'src/features/*/store/**'],
@@ -1567,8 +1578,9 @@ const overrides = [
   },
   {
     // Every source file sits in a boundary element or is a feature registry, so
-    // `boundaries/dependencies` holds a new folder the day it exists. A file this
-    // reports belongs in BOUNDARY_ELEMENTS (eslint/boundaries.js).
+    // `boundaries/dependencies` holds a new folder the day it exists. A top-level
+    // folder this reports takes its `#<name>` alias in tsconfig.json `paths`,
+    // which makes it `shared` (eslint/boundaries.js).
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/__tests__/**', '**/__mocks__/**', '**/*.d.ts'],
     rules: { 'boundaries/no-unknown-files': 'error' },

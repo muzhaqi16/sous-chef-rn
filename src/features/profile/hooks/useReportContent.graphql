@@ -2,6 +2,7 @@ mutation CreateUserReport($input: CreateUserReportInput!) {
   createUserReport(input: $input) {
     __typename
     ... on CreateUserReportPayload {
+      converged
       outcome
       userReport {
         id

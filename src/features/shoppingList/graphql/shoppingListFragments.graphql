@@ -6,8 +6,8 @@
 #
 # The six fields are ONE FACT, not six: a selection carrying the flag alone
 # says nothing of the amounts beside it. One definition keeps every record
-# whole; the `partialPurchaseInfo` lint entry enforces it for any selection
-# that does not spread this.
+# whole; the `partialPurchaseInfo` lint entry reads the record from here and
+# enforces it for any selection that does not spread this.
 fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   isPurchased
   # When this line's purchase reached the pantry. Part of the purchase record

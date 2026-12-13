@@ -1,67 +1,69 @@
 /**
  * RNGH's ScrollView injects its scroll gesture into the refresh control as
  * `cloneElement(refreshControl, { block })`, and `ThemedRefreshControl` is a
- * `withUnistyles` wrapper. The INSTALLED withUnistyles forwards
- * `deepMergeObjects(mappingsProps, unistyleProps, props)`, which must hand
- * `block` on by REFERENCE: a copy is a different gesture, and the scroll and
- * refresh arbitration silently doesn't happen.
+ * `withUnistyles` wrapper. The INSTALLED withUnistyles must hand `block` on by
+ * REFERENCE: a copy is a different gesture, and the scroll and refresh
+ * arbitration silently doesn't happen. Its native objects are stubbed at the
+ * Nitro edge; the wrapper and its prop merge are the package's own code.
  */
 
-import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
-import * as ts from 'typescript';
-import { runInNewContext } from 'vm';
+import { render } from '@testing-library/react-native';
+import { createElement } from 'react';
+
+jest.mock('react-native-nitro-modules', () => {
+  // Every read answers a callable stub, and an assignment sticks, as on a
+  // HybridObject, so the package's specs load with no native side.
+  const nativeStub = (): unknown => {
+    const assigned = new Map<PropertyKey, unknown>();
+    return new Proxy(() => undefined, {
+      get: (_target, key) =>
+        assigned.has(key)
+          ? assigned.get(key)
+          : key === 'then'
+          ? undefined
+          : nativeStub(),
+      set: (_target, key, value) => {
+        assigned.set(key, value);
+        return true;
+      },
+      apply: () => nativeStub(),
+    });
+  };
+  return { NitroModules: { createHybridObject: nativeStub } };
+});
+
+const { withUnistyles } = jest.requireActual<
+  typeof import('react-native-unistyles')
+>('react-native-unistyles');
 
 type Props = Record<string, unknown>;
 
-const ROOT = dirname(require.resolve('react-native-unistyles/package.json'));
+// At module scope, so the React Compiler keeps the closure over `received`.
+const received: Props[] = [];
+const Probe = (rendered: Props) => {
+  received.push(rendered);
+  return null;
+};
+const Wrapped = withUnistyles(Probe, () => ({ tintColor: '#7C3AED' }));
 
-const read = (relative: string): string =>
-  readFileSync(join(ROOT, relative), 'utf8');
-
-// Metro bundles the package's TypeScript source, its `react-native` entry.
-const utils = ts.transpileModule(read('src/utils.ts'), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2022,
-  },
-}).outputText;
-
-/** The package's own `deepMergeObjects`, run over `sources`. */
-const deepMergeObjects = (...sources: Props[]): Props | undefined => {
-  const sandbox: {
-    exports: Props;
-    sources: Props[];
-    merged: Props | undefined;
-  } = {
-    exports: {},
-    sources,
-    merged: undefined,
-  };
-  runInNewContext(
-    `${utils}\nmerged = exports.deepMergeObjects(...sources);`,
-    sandbox,
-  );
-  return sandbox.merged;
+/** The props the wrapped component last rendered with. */
+const renderWrapped = (props: Props): Props | undefined => {
+  received.length = 0;
+  render(createElement(Wrapped, props));
+  return received.at(-1);
 };
 
 describe('withUnistyles prop passthrough', () => {
-  it('forwards the props it is given through deepMergeObjects', () => {
-    expect(read('src/core/withUnistyles/withUnistyles.native.tsx')).toContain(
-      '...deepMergeObjects(mappingsProps, unistyleProps, props),',
-    );
-  });
-
   it('passes an injected `block` through by reference and keeps the theme mapping', () => {
-    const scrollGesture = { __nativeGesture: true, handlerTag: 42 };
+    const scrollGesture = { handlerTag: 42 };
 
-    const finalProps = deepMergeObjects(
-      { colors: ['#7C3AED'], tintColor: '#7C3AED' },
-      {},
-      { refreshing: false, onRefresh: () => {}, block: scrollGesture },
-    );
+    const rendered = renderWrapped({
+      refreshing: false,
+      onRefresh: () => {},
+      block: scrollGesture,
+    });
 
-    expect(finalProps?.block).toBe(scrollGesture);
-    expect(finalProps?.tintColor).toBe('#7C3AED');
+    expect(rendered?.block).toBe(scrollGesture);
+    expect(rendered?.tintColor).toBe('#7C3AED');
   });
 });

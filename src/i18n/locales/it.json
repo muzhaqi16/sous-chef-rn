@@ -713,7 +713,15 @@
     "passwordLowercase": "È richiesta almeno una lettera minuscola",
     "passwordUppercase": "È richiesta almeno una lettera maiuscola",
     "passwordNumber": "È richiesto almeno un numero",
-    "nameMin": "Il nome deve avere almeno 2 caratteri"
+    "nameMin": "Il nome deve avere almeno 2 caratteri",
+    "numberType": "Inserisci un numero",
+    "numberMin": "Inserisci {{min}} o più",
+    "numberMax": "Inserisci {{max}} o meno",
+    "numberMoreThan": "Inserisci più di {{more}}",
+    "numberLessThan": "Inserisci meno di {{less}}",
+    "numberPositive": "Inserisci più di 0",
+    "numberNegative": "Inserisci meno di 0",
+    "numberInteger": "Inserisci un numero intero"
   },
   "quantityBadge": {
     "a11yLabel": "Quantità: {{quantity}}",

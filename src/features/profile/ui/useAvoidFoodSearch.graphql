@@ -22,6 +22,9 @@ query SearchAvoidableFoods($query: String!, $first: Int!) {
         }
       }
     }
+    pageInfo {
+      hasNextPage
+    }
   }
 }
 
@@ -44,6 +47,9 @@ query CommonlyAvoidedFoods($first: Int!) {
           }
         }
       }
+    }
+    pageInfo {
+      hasNextPage
     }
   }
 }

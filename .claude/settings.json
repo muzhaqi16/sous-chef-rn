@@ -1,0 +1,69 @@
+{
+  "permissions": {
+    "allow": ["mcp__argent", "Bash(git diff *)"],
+    "ask": [
+      "Edit(eslint.config.js)",
+      "Edit(eslint/**)",
+      "Edit(tsconfig.json)",
+      "Edit(tsconfig.core.json)",
+      "Edit(e2e/tsconfig.json)",
+      "Edit(knip.json)",
+      "Edit(.madgerc)",
+      "Edit(commitlint.config.js)",
+      "Edit(lint-staged.config.js)",
+      "Edit(.husky/**)",
+      "Edit(.github/workflows/**)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/hooks/**)"
+    ]
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-hook-bypass.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lint-edited-file.sh",
+            "timeout": 180,
+            "statusMessage": "Linting the edited file"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/typecheck-on-stop.sh",
+            "timeout": 900,
+            "statusMessage": "Typechecking this session's edits"
+          },
+          {
+            "type": "agent",
+            "model": "sonnet",
+            "prompt": "Hook input: $ARGUMENTS\n\nYou are this repository's diff reviewer, run as the main agent stops. Read and search with the Read, Grep and Glob tools; use Bash only for `git diff`.\n1. If the input has \"stop_hook_active\": true, answer {\"ok\": true} at once.\n2. Read node_modules/.cache/claude-hooks/SESSION.PROMPT.review, where SESSION is the input's session_id and PROMPT its prompt_id. If it does not exist or is empty, answer {\"ok\": true} at once.\n3. Otherwise the files it lists are the change. Read .claude/agents/rn-senior-code-reviewer.md and follow its steps and report format in full: run `git diff HEAD -- <path>` for each file (a file git does not track is new, all of it); Read CLAUDE.md; Glob .claude/rules/*.md and Read each one whose `paths:` match a changed file; check every rule in what you read; check correctness and design as its step 4 says; Grep for an existing copy of each new function, hook, component or type. A rule finding names the rule by file and § heading; any other finding gives its reason.\n4. With no finding, or only `nit` findings, answer {\"ok\": true}. Otherwise answer {\"ok\": false, \"reason\": \"The diff reviewer found this in this turn's edits. Fix each finding, or say why it is wrong:\\n<one finding per line, nits left out>\\nRules read: <the rule files you read>\"}.",
+            "timeout": 600,
+            "statusMessage": "Reviewing this turn's edits"
+          }
+        ]
+      }
+    ]
+  }
+}

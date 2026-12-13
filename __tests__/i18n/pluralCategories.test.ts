@@ -1,16 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import i18next from 'i18next';
 import { getI18n } from '#i18n/config';
 import { isTranslationKey } from '#i18n';
 
 /**
  * Every plural key resolves in every category its locale actually needs.
  *
- * A missing plural category is not a graceful degradation in i18next. Verified
- * against the installed `i18next@26`: a count in a category the resource lacks
- * does not fall back to that locale's `_other` — it falls through to
- * `fallbackLng`, so an Italian user reads ENGLISH:
+ * A missing plural category is not a graceful degradation in i18next
+ * (`i18nextPluralFallback.library.test.ts`): a count in a category the
+ * resource lacks does not fall back to that locale's `_other` — it falls
+ * through to `fallbackLng`, so an Italian user reads ENGLISH:
  *
  *   it, count 1_000_000, no `_many` defined  ->  "1000000 items"
  *
@@ -141,29 +140,6 @@ describe('plural categories', () => {
       lng: 'en',
     });
     expect(italian).not.toBe(english);
-  });
-
-  it('i18next itself falls through to fallbackLng, not the locale _other', () => {
-    // The library behaviour `completePluralCategories` exists for, on a bare
-    // instance. A failure here means i18next now falls back within the locale,
-    // so the completion step can go. A real key, so `t` type-checks.
-    const reviewCount = (one: string, other: string) => ({
-      translation: {
-        recipes: { reviewCount_one: one, reviewCount_other: other },
-      },
-    });
-    const bare = i18next.createInstance();
-    void bare.init({
-      lng: 'it',
-      fallbackLng: 'en',
-      initAsync: false,
-      resources: {
-        it: reviewCount('recensione', 'recensioni'),
-        en: reviewCount('review', 'reviews'),
-      },
-    });
-
-    expect(bare.t('recipes.reviewCount', { count: 1_000_000 })).toBe('reviews');
   });
 });
 

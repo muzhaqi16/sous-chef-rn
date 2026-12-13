@@ -1,3 +1,4 @@
+// Kept rule test (launch): docs/rules/README.md § Kept rule tests.
 /**
  * Every document the app sends fits the limits the server measures a request
  * by. The server refuses a breach permanently — the same document is refused

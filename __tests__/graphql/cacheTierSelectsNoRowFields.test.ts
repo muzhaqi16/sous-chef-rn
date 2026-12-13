@@ -1,3 +1,4 @@
+// Kept rule test (data loss): docs/rules/README.md § Kept rule tests.
 import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';

@@ -117,6 +117,7 @@ mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
     __typename
     ... on UpdateHomePayload {
       # The join code and link are read online; the home's row is the feed's.
+      converged
       home {
         version
         id
@@ -149,6 +150,7 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
     __typename
     ... on UpdateHomePayload {
       # The join code and link are read online; the home's row is the feed's.
+      converged
       home {
         version
         id
@@ -182,6 +184,7 @@ mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
   transferHomeOwnership(input: $input) {
     __typename
     ... on TransferHomeOwnershipPayload {
+      converged
       home {
         version
         id
@@ -237,6 +240,7 @@ mutation InviteToHome($input: InviteToHomeInput!) {
     ... on InviteToHomePayload {
       # What the invite reads select, but the home's name: the inviter holds
       # the home's row, and only an invitee, who does not, reads it from here.
+      converged
       homeInvite {
         version
         id
@@ -286,6 +290,7 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
     ... on AcceptHomeInvitePayload {
       # The joined home, its membership and the list the invite names reach
       # their rows through the feed; the answer names them only.
+      converged
       membership {
         version
         id
@@ -320,6 +325,7 @@ mutation DeclineHomeInvite($input: DeclineHomeInviteInput!) {
   declineHomeInvite(input: $input) {
     __typename
     ... on DeclineHomeInvitePayload {
+      converged
       homeInvite {
         id
       }
@@ -346,6 +352,7 @@ mutation UpdateMembership($input: UpdateMembershipInput!) {
     __typename
     ... on UpdateMembershipPayload {
       # The membership reaches its row through the feed.
+      converged
       membership {
         version
         id
@@ -428,6 +435,7 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
     ... on JoinHomeByCodePayload {
       # The joined home, its membership and the list the code names reach
       # their rows through the feed; the answer names them only.
+      converged
       membership {
         version
         id

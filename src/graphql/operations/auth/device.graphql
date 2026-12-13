@@ -6,6 +6,7 @@ mutation RegisterDevice($input: RegisterDeviceInput!) {
   registerDevice(input: $input) {
     __typename
     ... on RegisterDevicePayload {
+      converged
       device {
         id
       }
@@ -29,6 +30,7 @@ mutation UpdateDevice($input: UpdateDeviceInput!) {
   updateDevice(input: $input) {
     __typename
     ... on UpdateDevicePayload {
+      converged
       device {
         id
       }

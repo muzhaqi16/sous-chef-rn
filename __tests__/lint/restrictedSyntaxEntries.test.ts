@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * The `no-restricted-syntax` entries, linted through the config that ships.
  * A selector is a string until something runs it: this pins each entry to the
@@ -449,6 +450,43 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     ],
   },
   {
+    id: 'controllerInputWithoutRef',
+    invalid: [
+      'const a = <Controller control={control} name="name" render={({ field }) => <FormInput value={field.value} />} />;',
+      'const b = <Controller control={control} name="unit" render={({ field }) => <UnitAutocompleteField variant="inline" value={field.value} />} />;',
+      'const c = <Controller control={control} name="size" render={({ field: size }) => <Controller control={control} name="unit" render={({ field }) => <View><FractionInput ref={field.ref} value={field.value} /><ThemedTextInput value={size.value} /></View>} />} />;',
+      'const d = <Controller control={control} name="name" render={function render({ field }) { return <BaseInput {...field} />; }} />;',
+      'const e = <Controller control={control} name="tags" render={({ field }) => <TagInput value={field.value} />} />;',
+    ],
+    valid: [
+      'const a = <Controller control={control} name="name" render={({ field }) => <FormInput ref={field.ref} value={field.value} />} />;',
+      'const b = <Controller control={control} name="unit" render={({ field }) => <UnitAutocompleteField chaining={{ inputRef: field.ref }} value={field.value} />} />;',
+      'const c = <Controller control={control} name="unit" render={({ field }) => <UnitAutocompleteField variant="modal" value={field.value} />} />;',
+      'const d = <FormInput value={value} onChangeText={setValue} />;',
+      'const e = <Controller control={control} name="x" render={({ field }) => <Input {...inputProps} value={field.value} />} />;',
+    ],
+  },
+  {
+    id: 'devGatedMetric',
+    invalid: [
+      "if (__DEV__) { Telemetry.histogram('render_ms', ms); }",
+      "if (__DEV__ && verbose) Telemetry.increment('cache_writes');",
+      "__DEV__ && Telemetry.histogram('render_ms', ms);",
+      "if (!__DEV__) flush(); else Telemetry.gauge('dev_only_depth', depth);",
+      "const n = __DEV__ ? Telemetry.increment('dev_only') : undefined;",
+      "if (__DEV__ && verbose && deep) { Telemetry.gauge('dev_depth', depth); }",
+    ],
+    valid: [
+      "Telemetry.histogram('render_ms', ms);",
+      "if (!__DEV__) Telemetry.increment('release_only');",
+      "if (__DEV__) logger.debug('render', ms);",
+      "if (__DEV__) { Telemetry.trackEvent('dev_event'); }",
+      "if (sampled) Telemetry.histogram('render_ms', ms);",
+      "const n = __DEV__ ? undefined : Telemetry.increment('release_only');",
+    ],
+  },
+
+  {
     id: 'markHomeAsDefaultSender',
     invalid: [
       'const [m] = useMutation(MarkHomeAsDefaultDocument);',
@@ -650,6 +688,18 @@ const PRODUCTION_FIXTURES: Fixture[] = [
       'const A = () => <View />;\nconst styles = StyleSheet.create(theme => ({ card: { backgroundColor: theme.colors.surface } }));',
     ],
   },
+  {
+    id: 'sheetNestsScrollable',
+    invalid: [
+      'const A = () => <Sheet visible onDismiss={close}><FlatList style={[styles.list, open && styles.open]} data={rows} /></Sheet>;',
+      'const Rows = () => <FlashList data={rows} />;\nconst A = () => <Sheet mode="form"><Rows /></Sheet>;',
+    ],
+    valid: [
+      'const A = () => <Sheet mode="form"><ScrollView horizontal /></Sheet>;',
+      'const A = () => <View><FlatList data={rows} /></View>;',
+    ],
+  },
+
   {
     id: 'handRolledSafeArea',
     invalid: [
@@ -998,6 +1048,7 @@ const APP_ROOT_FIXTURES: Fixture[] = [
     invalid: [
       'const App = () => <View><GlobalBackdrop /><ToastProvider /></View>;\nconst Nav = () => <ToastProvider />;',
       'const App = () => <View><GlobalBackdrop /></View>;',
+      'const App = () => <View><GlobalBackdrop /><ToastProvider /><ToastProvider /></View>;',
     ],
     valid: [
       'const App = () => <View><Content /><GlobalBackdrop />{/* last */}<ToastProvider /></View>;',
@@ -1062,37 +1113,49 @@ const GRAPHQL_FIXTURES: Fixture[] = [
   {
     id: 'mutationRootFieldCount',
     invalid: [
-      'mutation A { __typename deletePantry(input: {id: "1"}) { __typename } }',
-      'mutation B { deletePantry(input: {id: "1"}) { __typename } deleteHome(input: {id: "1"}) { __typename } }',
+      'mutation A { __typename deletePantry(input: {id: "1"}) { __typename ... on ValidationError { issues { path } } } }',
+      'mutation B { deletePantry(input: {id: "1"}) { __typename ... on ValidationError { issues { path } } } deleteHome(input: {id: "1"}) { __typename ... on ValidationError { issues { path } } } }',
       'mutation C { ...M }',
     ],
     valid: [
-      'mutation A { deletePantry(input: {id: "1"}) { __typename } }',
-      'query Q { me { id email } pantries { __typename } }',
+      'mutation A { deletePantry(input: {id: "1"}) { __typename ... on ValidationError { issues { path } } } }',
+      'query Q { me { id email displayName } pantries { __typename } }',
     ],
   },
   {
     id: 'mutationWithoutErrorArm',
     invalid: [
-      'mutation A { deletePantry(input: {id: "1"}) { __typename ... on DeletePantryPayload { converged } } }',
+      'mutation A { bulk(input: {}) { __typename ... on P { converged } } }',
     ],
     valid: [
-      'mutation A { deletePantry(input: {id: "1"}) { __typename ... on DeletePantryPayload { converged } ... on Error { code disposition message } } }',
-      'mutation B { deletePantry(input: {id: "1"}) { __typename ... on DeletePantryPayload { converged } ... on NotFoundError { code disposition message } } }',
-      'mutation C { deletePantry(input: {id: "1"}) { __typename } }',
+      'mutation A { deletePantry(input: {id: "1"}) { __typename ... on DeletePantryPayload { converged } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+      'mutation B { deletePantry(input: {id: "1"}) { __typename ... on DeletePantryPayload { converged } ... on ValidationError { code disposition message issues { path } } } }',
+      'mutation C { bulk(input: {}) { __typename } }',
     ],
   },
   {
     id: 'refusalWithoutDisposition',
     invalid: [
-      'mutation A { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code message } } }',
+      'mutation A { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code message } ... on ValidationError { issues { path } } } }',
       'mutation B { bulk(input: {}) { ... on P { results { success failure { code message } } } ... on Error { code disposition message } } }',
       'fragment F on DeletePantryResult { ... on Error { code message } }',
     ],
     valid: [
-      'mutation A { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code disposition message } } }',
+      'mutation A { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
       'mutation B { bulk(input: {}) { ... on P { results { success failure { code disposition message } } } ... on Error { code disposition message } } }',
       'query R { recipeCapture(id: "1") { id failure } }',
+    ],
+  },
+  {
+    id: 'mutationWithoutValidationErrorArm',
+    invalid: [
+      'mutation A { deletePantry(input: {id: "1"}) { __typename } }',
+      'mutation B { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code disposition message } } }',
+      'mutation C { removed: deletePantry(input: {id: "1"}) { ... on Error { code disposition message } } }',
+    ],
+    valid: [
+      'mutation A { deletePantry(input: {id: "1"}) { ... on DeletePantryPayload { converged } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+      'mutation B { bulk(input: {}) { ... on P { converged } ... on Error { code disposition message } } }',
     ],
   },
   {
@@ -1132,6 +1195,23 @@ const GRAPHQL_FIXTURES: Fixture[] = [
       'fragment B on ShoppingListItem { id purchaseInfo { isPurchased } }',
       'fragment C on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt } }',
       'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity purchasedPrice purchaseDate purchasedBy { id } } }',
+    ],
+  },
+  {
+    id: 'personWithoutDisplayName',
+    invalid: [
+      'query Q { me { id email } }',
+      'fragment F on User { id email }',
+      'query Q { home(id: "1") { members { user { id email } } } }',
+      'fragment F on ShoppingListCollaborator { id collaborator { id email } }',
+      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { collaborator { collaborator { id email } } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+    ],
+    valid: [
+      'query Q { me { id email displayName } }',
+      'query Q { me { id unreadCount } }',
+      'fragment F on HomeInvite { id email }',
+      'mutation M { acceptShoppingListInvite(input: {}) { ... on AcceptShoppingListInvitePayload { collaborator { id email } } ... on Error { code disposition message } ... on ValidationError { issues { path } } } }',
+      'mutation M { inviteToShoppingList(input: {}) { collaborator { id email } ... on ValidationError { issues { path } } } }',
     ],
   },
   {

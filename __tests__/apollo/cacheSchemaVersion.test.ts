@@ -1,3 +1,4 @@
+// Kept rule test (data loss): docs/rules/README.md § Kept rule tests.
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import { createHash } from 'crypto';
@@ -36,7 +37,7 @@ import { createHash } from 'crypto';
 // queries: a stranded key, no purge. The cache stores every answer it is
 // handed now that no pending write's answer is marked: no purge. A full read
 // is batched (`syncSnapshots`), and no feed answer is cached: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '3e4d94c999f6c3bd';
+const REVIEWED_CACHE_POLICY_HASH = '04871467e1503f08';
 
 const FEATURES = join('src', 'features');
 

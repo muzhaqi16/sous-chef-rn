@@ -75,7 +75,7 @@ export const HomeTabs = createBottomTabNavigator({
     // The most repeated transition in the app; a hard swap reads as cheap.
     animation: 'fade',
     // Keeps a blurred tab's queries and animations running rather than re-running
-    // every effect synchronously on resume — see CLAUDE.md `inactiveBehavior`.
+    // every effect synchronously on resume — see `.claude/rules/navigation.md`.
     inactiveBehavior: 'none',
   } satisfies BottomTabNavigationOptions & { inactiveBehavior: 'none' },
   screens: {
