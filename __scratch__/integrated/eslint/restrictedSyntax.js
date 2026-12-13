@@ -366,13 +366,17 @@ const PRODUCTION_SYNTAX = [
   },
   {
     id: 'edgeToEdgeLayoutUse',
-    selector: "Identifier[name='edgeToEdgeScreenLayout']",
+    // One report per import: a shorthand import's local name is its own node.
+    selector:
+      "Identifier[name='edgeToEdgeScreenLayout']:not(ImportSpecifier[imported.name='edgeToEdgeScreenLayout'] > .local)",
     message:
       '`edgeToEdgeScreenLayout` drops the top inset for a hero screen whose header draws under the status bar; a screen that drops it by accident looks the same. Use `topInsetScreenLayout`, or add the file to the hero-screen override in eslint/project.js so the opt-out is reviewed.',
   },
   {
     id: 'navigatorLayoutUse',
-    selector: "Identifier[name='navigatorScreenLayout']",
+    // One report per import: a shorthand import's local name is its own node.
+    selector:
+      "Identifier[name='navigatorScreenLayout']:not(ImportSpecifier[imported.name='navigatorScreenLayout'] > .local)",
     message:
       '`navigatorScreenLayout` is for a screen that IS a navigator, which insets inside its own stack; on a plain screen the top inset is lost. Use `topInsetScreenLayout`, or add the file to the navigator-layout override in eslint/project.js.',
   },

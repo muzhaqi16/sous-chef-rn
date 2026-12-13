@@ -710,10 +710,10 @@ The masked ref only carries `id` if the operation selects `id` directly. Under
 `dataMasking`, a named fragment spread (`...Frag`) is hidden from its parent —
 the parent sees only the fields it selects itself plus `__typename`. So a
 field written as `recipe(id: $id) { ...useRecipeData_recipe }`
-masks to just `{ __typename }`: the `id` is inside the (masked) fragment. The
-moment that object reaches `useFragment` / `cache.readFragment` /
-`cache.identify` — or any code reads `.id` off it — key-field extraction
-throws `Missing field 'id' while extracting keyFields…`.
+masks to just `{ __typename }`: the `id` is inside the (masked) fragment. When
+that object reaches `cache.identify`, it logs a development warning and returns
+`undefined`; `useFragment` reads it as missing, so the consumer gets nothing,
+and code reading `.id` off it reads `undefined`.
 
 **Rule: any selection set that spreads a fragment identifying its type also
 selects `id` directly** (e.g.

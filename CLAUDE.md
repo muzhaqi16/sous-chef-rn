@@ -450,8 +450,9 @@ back control, gutter or safe area (`no-restricted-syntax`
 - **A sheet is `Sheet`; a centred dialog is `Dialog`; a full-screen form is
   `FormScreen`.**
 - **A list row is a `RowCard` + `rowSurface` + `rowContent`**: its own card
-  (the primitives carry no gap, radius or shadow), the `theme.layout.row*`
-  steps, `rowType` for its text, `StatusLine` for its status, and its photo or
+  (the primitives carry no gap, radius or shadow — `rowPrimitiveDrawsCard`,
+  `rowCardDrawsNoCard` hold those two), the `theme.layout.row*` steps,
+  `rowType` for its text, `StatusLine` for its status, and its photo or
   nothing (no placeholder or stand-in icon).
 - **A control that switches what a screen shows is `ModeTabs`**, with the
   view's actions in `trailing`; a choice inside a form is a `SegmentedControl`.

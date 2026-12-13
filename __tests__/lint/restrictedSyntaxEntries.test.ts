@@ -6,6 +6,7 @@
  */
 import { Linter } from 'eslint';
 import * as typescriptParser from '@typescript-eslint/parser';
+import { runInNode } from '#/test-utils/runInNode';
 
 type Entry = { id: string; selector: string; message: string };
 type Options = { allow?: string[]; lists?: Entry[][] };
@@ -59,10 +60,6 @@ const {
   restrictedSyntaxForTests: () => unknown[];
   restrictedSyntaxForDocuments: () => unknown[];
 };
-const graphqlPlugin = require('@graphql-eslint/eslint-plugin') as {
-  parser: Linter.Parser;
-};
-
 const linter = new Linter();
 
 const lint = (code: string, entries: unknown[]) =>
@@ -79,20 +76,6 @@ const lint = (code: string, entries: unknown[]) =>
       },
     ],
     'case.tsx',
-  );
-
-// The documents' entries match the graphql-eslint parser's AST.
-const lintDocument = (code: string, entries: unknown[]) =>
-  linter.verify(
-    code,
-    [
-      {
-        files: ['**/*.graphql'],
-        languageOptions: { parser: graphqlPlugin.parser },
-        rules: { 'no-restricted-syntax': entries as never },
-      },
-    ],
-    'case.graphql',
   );
 
 type Fixture = { id: string; invalid: string[]; valid: string[] };
@@ -236,19 +219,19 @@ const PRODUCTION_FIXTURES: Fixture[] = [
       'const b = <PressableScale onPress={f}><Icon /></PressableScale>;',
     ],
     valid: [
-      'const a = <Pressable onPress={f} accessibilityLabel={t("close")}><Icon /></Pressable>;',
+      'const A = () => <Pressable onPress={f} accessibilityLabel={t("close")}><Icon /></Pressable>;',
       'const b = <Pressable onPress={f}><Text>{label}</Text></Pressable>;',
     ],
   },
   {
     id: 'callerFallbackAfterResolver',
     invalid: [
-      "const m = localizedErrorMessage(err) || t('errors.generic');",
-      "const m = localizedErrorMessage(err) ?? t('errors.generic');",
+      "const m = () => localizedErrorMessage(err) || t('errors.generic');",
+      "const m = () => localizedErrorMessage(err) ?? t('errors.generic');",
     ],
     valid: [
-      "const m = localizedErrorMessage(err, t('errors.generic'));",
-      "const m = other(err) || t('errors.generic');",
+      "const m = () => localizedErrorMessage(err, t('errors.generic'));",
+      "const m = () => other(err) || t('errors.generic');",
     ],
   },
   {
@@ -1161,12 +1144,37 @@ const GRAPHQL_FIXTURES: Fixture[] = [
   },
 ];
 
+/**
+ * The documents' entries match the graphql-eslint parser's AST. Its ESM-only
+ * dependencies are out of Jest's reach, so the documents lint in a plain Node
+ * process, with the config the module exports.
+ */
+const lintDocuments = (codes: string[]) => {
+  const reported = runInNode<string[][]>(`
+    const { Linter } = require('eslint');
+    const { parser } = require('@graphql-eslint/eslint-plugin');
+    const { restrictedSyntaxForDocuments } = require('./eslint/restrictedSyntax.js');
+    const config = [{
+      files: ['**/*.graphql'],
+      languageOptions: { parser },
+      rules: { 'no-restricted-syntax': restrictedSyntaxForDocuments() },
+    }];
+    const linter = new Linter();
+    report(${JSON.stringify(codes)}.map(code =>
+      linter.verify(code, config, 'case.graphql').map(m => m.message),
+    ));
+  `);
+  const byCode = new Map(codes.map((code, i) => [code, reported[i] ?? []]));
+  return (code: string) =>
+    (byCode.get(code) ?? []).map(message => ({ message }));
+};
+
 type Suite = {
   label: string;
   list: Entry[];
   fixtures: Fixture[];
   entries: unknown[];
-  verify?: typeof lint;
+  verify?: (code: string, entries: unknown[]) => Array<{ message: string }>;
 };
 
 // Each suite lints with what the config gives the files its list is scoped to.
@@ -1278,7 +1286,9 @@ const suites: Suite[] = [
     list: GRAPHQL_SYNTAX,
     fixtures: GRAPHQL_FIXTURES,
     entries: restrictedSyntaxForDocuments(),
-    verify: lintDocument,
+    verify: lintDocuments(
+      GRAPHQL_FIXTURES.flatMap(f => [...f.invalid, ...f.valid]),
+    ),
   },
 ];
 

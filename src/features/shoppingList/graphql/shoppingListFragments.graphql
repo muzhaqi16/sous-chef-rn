@@ -4,7 +4,7 @@
 #   rather than spreading this, because a named spread would mask them from
 #   its direct field reads under `dataMasking`)
 #
-# The five fields are ONE FACT, not five: a selection carrying the flag alone
+# The six fields are ONE FACT, not six: a selection carrying the flag alone
 # says nothing of the amounts beside it. One definition keeps every record
 # whole; the `partialPurchaseInfo` lint entry enforces it for any selection
 # that does not spread this.
