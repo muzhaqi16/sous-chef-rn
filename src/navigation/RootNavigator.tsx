@@ -59,7 +59,7 @@ import {
   useIsBiometricSetup,
   useIsOnboarding,
   useIsMainApp,
-} from '#hooks/navigation/useNavigationGuards';
+} from '#hooks/app/useNavigationGuards';
 import NavigationService, { navigationRef } from '#services/NavigationService';
 import { Telemetry } from '#services/telemetry';
 import { NativePerformanceService } from '#services/performance/NativePerformanceService';

@@ -6,7 +6,7 @@ import {
 } from '#store/useAppStore';
 import { usePendingInstallJoin } from '#store/installReferralStore';
 import { forgetInstallJoin } from '#store/installReferralAccessors';
-import { useIsMainApp } from '#hooks/navigation/useNavigationGuards';
+import { useIsMainApp } from '#hooks/app/useNavigationGuards';
 import { useNavigationIntents } from '#platform/screen';
 import { logger } from '#utils/environment';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
