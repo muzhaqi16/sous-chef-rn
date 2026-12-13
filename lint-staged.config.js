@@ -7,7 +7,7 @@ const ESLINT =
   'node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --fix --cache --max-warnings 0 --no-warn-ignored';
 
 module.exports = {
-  '{App.tsx,src/**/!(*.generated).{ts,tsx},__tests__/**/*.{ts,tsx}}': [
+  '{App.tsx,*.ts,src/**/!(*.generated).{ts,tsx},__tests__/**/*.{ts,tsx}}': [
     ESLINT,
     'prettier --write',
     'jest --bail --findRelatedTests --passWithNoTests',
