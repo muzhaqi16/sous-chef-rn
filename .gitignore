@@ -133,3 +133,5 @@ openspec/
 .kimi-code/
 .opencode/
 .qwen/
+# Agents' throwaway scripts and probes.
+__scratch__/

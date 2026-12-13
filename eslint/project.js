@@ -15,6 +15,20 @@ const {
   restrictedSyntaxForFeatureHooks,
   restrictedSyntaxForActionCallers,
   restrictedSyntaxForFieldPolicies,
+  restrictedSyntaxForDocuments,
+  FEATURE_HOOK_SYNTAX,
+  ACTION_CALLER_SYNTAX,
+  SESSION_PATH_SYNTAX,
+  ENTRY_POINT_SYNTAX,
+  GUTTER_AUTHOR_SYNTAX,
+  ROW_PRIMITIVE_SYNTAX,
+  ROW_CARD_SYNTAX,
+  FEATURE_SCREEN_SYNTAX,
+  EXEMPT_SCREEN_SYNTAX,
+  APP_ROOT_SYNTAX,
+  TOAST_HOST_SYNTAX,
+  REFRESH_CONTROL_SYNTAX,
+  QUANTITY_INPUT_SYNTAX,
 } = require('./restrictedSyntax');
 const {
   BOUNDARY_ZONES,
@@ -40,6 +54,156 @@ const ROOT = path.join(__dirname, '..');
 const TYPED = { projectService: true, tsconfigRootDir: ROOT };
 
 const TEST_FILES = ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'];
+
+// ── Scopes of `no-restricted-syntax` ──
+//
+// The last config object that sets a rule is the only one that counts, so a
+// file under two of these scopes takes a block holding both lists (the
+// composed blocks after the scoped ones below).
+
+/** Each file in both sets: flat config ANDs the patterns of a nested array. */
+const both = (a, b) => a.flatMap(x => b.map(y => [x, y]));
+
+const FEATURE_HOOKS = [
+  'src/features/**/hooks/**/*.{ts,tsx}',
+  ...COLOCATED_DATA_HOOKS,
+];
+const FEATURE_HOOK_IGNORES = [
+  ...TEST_FILES,
+  '**/__mocks__/**',
+  'src/features/*/hooks/mutations/**',
+];
+
+const ACTION_CALLERS = [
+  'src/features/shoppingList/{components,screens}/**/*.tsx',
+];
+
+const FEATURE_SCREENS = ['src/features/*/screens/**/*.tsx'];
+// No chrome by design: a full-bleed camera, and a router that renders a form
+// screen or a detail screen, each its own scaffold.
+const EXEMPT_SCREENS = [
+  'src/features/barcode/screens/BarcodeScannerScreen.tsx',
+  'src/features/pantry/screens/PantryItemScreen.tsx',
+];
+const FEATURE_SCREEN_IGNORES = [
+  ...TEST_FILES,
+  '**/use*.tsx',
+  ...EXEMPT_SCREENS,
+];
+
+/** The files that read `theme.layout.pageGutter`: each owns a page's edge. */
+const GUTTER_AUTHORS = [
+  // The fixed controls above a list: it insets every control it holds.
+  'src/components/templates/ListWithControls.tsx',
+  // The scroll container that IS the page: it gutters everything it renders,
+  // its own header blocks and its rows alike (StoreList its fixed header too).
+  'src/components/organisms/ItemList.tsx',
+  'src/components/templates/PaginatedHistoryScreen.tsx',
+  'src/features/pantry/components/PantryContent.tsx',
+  'src/features/pantry/screens/FilteredPantryItems.tsx',
+  'src/features/mealPlan/components/DayMealList.tsx',
+  'src/features/recipes/screens/MyRecipes.tsx',
+  'src/features/recipes/screens/SavedRecipes.tsx',
+  'src/features/shoppingList/components/SortableShoppingList/SortableList.tsx',
+  'src/features/catalog/ui/StoreList.tsx',
+  'src/features/notifications/screens/NotificationListScreen.tsx',
+  // The scaffolds that apply `gutter="page"`, and the tray, a sheet built on
+  // its own whose header, body and footer are the page.
+  'src/components/templates/Screen.tsx',
+  'src/components/templates/Sheet.tsx',
+  'src/components/templates/ActionTray/ActionTray.tsx',
+  // The collapsing-hero detail screens' content card.
+  'src/components/templates/CollapsingHeroDetail.tsx',
+  // The header bars' inset, derived from the gutter so their glyphs sit on it.
+  'src/styles/commonStyles.ts',
+  // Floats over every tab's page, so its edges and the + menu's entries line
+  // up with that page's rows.
+  'src/app/FloatingTabBar/FloatingTabBar.tsx',
+  'src/app/FloatingTabBar/AddMenu.tsx',
+  // Content that bleeds through the gutter it sits in: chip rows through the
+  // sheet's, a rail through the page's (it insets its first tile).
+  'src/features/catalog/ui/StorageLocationForm.tsx',
+  'src/components/molecules/HorizontalRail.tsx',
+  // Its loading and skeleton branches render bare under `gutter="none"`.
+  'src/features/pantry/screens/PantryMain.tsx',
+  // A list sheet's content takes no gutter, so its header and its list's
+  // content inset themselves, as a page list does; the Add Item sheet's steps
+  // each scroll themselves inside it.
+  'src/features/mealPlan/components/AddMealSheet.tsx',
+  'src/features/mealPlan/components/TemplateBrowserSheet.tsx',
+  'src/features/recipes/components/modals/IngredientMatchingSheet.tsx',
+  'src/features/recipes/components/TagPicker.tsx',
+  'src/features/recipes/components/FolderPicker.tsx',
+  'src/features/recipes/components/recipeSearch/IngredientSelectorSheet.tsx',
+  'src/components/organisms/MultiSelectChipSheet/MultiSelectChipSheet.tsx',
+  'src/features/catalog/ui/AddItemSheet/AddItemSheet.tsx',
+  'src/features/catalog/components/BottomSheetAutocompleteInput.tsx',
+  'src/features/catalog/ui/AddItemSheet/SuggestionDrilldown.tsx',
+  'src/features/catalog/ui/ReportItemForm/ReportItemForm.tsx',
+  'src/features/shoppingList/components/AddToShoppingListSheet/ShoppingListDetailsStep.tsx',
+  'src/features/pantry/components/modals/AddToPantrySheet/detailsPageStyles.ts',
+  // The autocomplete rows are full-width cells, shared with the inline
+  // dropdown: the cell holds the text on the gutter.
+  'src/features/catalog/components/AutocompleteField/AutocompleteRow.tsx',
+  'src/features/catalog/components/AutocompleteField/AutocompleteField.tsx',
+  // A skeleton with one host, which does not inset it; SkeletonList overlays a
+  // padded list it is not inside; RecipeSkeleton is its own scroll view, where
+  // an outer inset would clip its shadows.
+  'src/features/shoppingList/components/skeletons/ShoppingListSkeleton.tsx',
+  'src/features/shoppingList/components/SkeletonList.tsx',
+  'src/features/mealPlan/components/skeletons/MealPlanSkeleton.tsx',
+  'src/features/recipes/components/skeletons/RecipeSkeleton.tsx',
+];
+
+/** `ChipScrollRow` hosts inside a container that already supplies the inset. */
+const HOSTS_INHERITING_A_GUTTER = [
+  // A form Sheet, whose content takes the page gutter.
+  'src/features/mealPlan/components/AddToMealPlanSheet/AddToMealPlanSheet.tsx',
+  'src/features/mealPlan/components/SaveAsTemplateSheet.tsx',
+  'src/features/pantry/ui/StockCheckSheet.tsx',
+  'src/features/receipts/components/ReceiptLineSheet.tsx',
+  // PantryItemForm's FormScreen and ShareList's SubScreen, both gutter="page".
+  'src/features/pantry/components/form/StorageDetailsSection.tsx',
+  'src/features/shoppingList/components/ShareInviteSection.tsx',
+  // IngredientMatchingSheet, whose body insets itself.
+  'src/features/recipes/components/IngredientMatchRow.tsx',
+  // A ListWithControls, which insets its controls.
+  'src/features/notifications/components/NotificationFilters.tsx',
+  'src/features/pantry/components/analytics/DateRangeFilter.tsx',
+  'src/features/shoppingList/components/storeMode/StoreModeHeader.tsx',
+];
+
+/** Skeleton lists inside a padded container, and so not authors of the gutter. */
+const SKELETONS_INHERITING_A_GUTTER = [
+  // The list's own footer slot, inside its content container.
+  'src/components/atoms/PaginationFooter.tsx',
+  // Absolute over the list in PantryContent, which passes it the gutter.
+  'src/features/pantry/components/PantryListSkeletonOverlay.tsx',
+  // PantryMain and the list empty state, both of which inset bare children.
+  'src/features/pantry/components/skeletons/PantryScreenSkeleton.tsx',
+  // ProfileScreen and TodayMain's suggestions, inside a gutter="page" Screen.
+  'src/features/profile/components/ProfileSkeleton.tsx',
+  'src/features/today/screens/TodayMain.tsx',
+];
+
+// The sheet machinery IS the guarded path the `present()` / `dismiss()` ban
+// points callers at.
+const IMPERATIVE_SHEET_HOSTS = [
+  'src/hooks/ui/useStandardBottomSheet.tsx',
+  'src/hooks/ui/useBottomSheetBackHandler.ts',
+  'src/hooks/ui/useBottomSheetBackdropClaim.ts',
+  'src/components/templates/ActionTray/ActionTray.tsx',
+];
+
+// The transport beneath `useIsApiUnavailable`: the links and queue, the store
+// that holds the flag, telemetry, and the two hooks that resume work.
+const TRANSPORT = [
+  'src/apollo/{links,offlineQueue}/**',
+  'src/store/**',
+  'src/services/telemetry/**',
+  'src/hooks/app/useOnlineQueueSync.ts',
+  'src/hooks/apollo/useSubscriptionTransportRecovery.ts',
+];
 
 // The `sous-chef/*` bans on production code (docs/rules/). Test files and
 // GraphQL documents switch them off together.
@@ -238,7 +402,12 @@ const overrides = [
   {
     // This module IS where the RNGH-vs-RN choice is made for every list.
     files: ['src/components/atoms/themedComponents.tsx'],
-    rules: { 'sous-chef/rngh-refresh-control-matches-host': 'off' },
+    rules: {
+      'sous-chef/rngh-refresh-control-matches-host': 'off',
+      'no-restricted-syntax': restrictedSyntax({
+        lists: [REFRESH_CONTROL_SYNTAX],
+      }),
+    },
   },
   {
     // A hook's return type is the other half of the data-layer boundary: the
@@ -287,18 +456,14 @@ const overrides = [
   {
     // What a feature hook reads while rendering must re-render when the cache
     // changes. Mutation hooks read the cache to write it.
-    files: ['src/features/**/hooks/**/*.{ts,tsx}', ...COLOCATED_DATA_HOOKS],
-    ignores: [
-      ...TEST_FILES,
-      '**/__mocks__/**',
-      'src/features/*/hooks/mutations/**',
-    ],
+    files: FEATURE_HOOKS,
+    ignores: FEATURE_HOOK_IGNORES,
     rules: { 'no-restricted-syntax': restrictedSyntaxForFeatureHooks() },
   },
   {
     // The shopping list's actions fire their own haptic through the
     // `haptics` port (useShoppingListActions); its UI only runs them.
-    files: ['src/features/shoppingList/{components,screens}/**/*.tsx'],
+    files: ACTION_CALLERS,
     ignores: TEST_FILES,
     rules: { 'no-restricted-syntax': restrictedSyntaxForActionCallers() },
   },
@@ -365,6 +530,31 @@ const overrides = [
           peerDependencies: false,
         },
       ],
+      // A tool's text (a lint message and its selector, a script's report) and
+      // a library's mock are no app code: what they name is not used.
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['moduleLevelProse', 'fetchMore', 'handRolledSafeArea'],
+      }),
+    },
+  },
+  {
+    // The app's entry point: an import that does not resolve is a red screen,
+    // since Metro cannot build the bundle, and TypeScript skips index.js
+    // (no allowJs). No `.d.ts` in the extensions: a declaration file alone
+    // resolves for TypeScript and not for Metro.
+    files: ['index.js'],
+    settings: {
+      'import/resolver': {
+        typescript: {
+          project: './tsconfig.json',
+          extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
+        },
+      },
+    },
+    rules: {
+      'import/no-unresolved': ['error', { commonjs: true }],
+      // App code, not tooling: it keeps the production list, plus its order.
+      'no-restricted-syntax': restrictedSyntax({ lists: [ENTRY_POINT_SYNTAX] }),
     },
   },
   {
@@ -410,7 +600,7 @@ const overrides = [
       'react-hooks/todo': 'off',
       ...productionRules('off'),
       'no-restricted-imports': 'off',
-      'no-restricted-syntax': 'off',
+      'no-restricted-syntax': restrictedSyntaxForDocuments(),
       'import/no-restricted-paths': 'off',
       'boundaries/dependencies': 'off',
     },
@@ -460,6 +650,16 @@ const overrides = [
     rules: {
       'no-restricted-syntax': restrictedSyntaxForTests({
         allow: ['rawCacheSeed'],
+      }),
+    },
+  },
+  {
+    // recordMock's builder: it types `data` from the document it takes, and
+    // hands back the bare type its callers declare.
+    files: ['__tests__/helpers/apolloMockProvider.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForTests({
+        allow: ['rawCacheSeed', 'bareMockedResponse'],
       }),
     },
   },
@@ -538,6 +738,10 @@ const overrides = [
   {
     files: ['e2e/**/*.ts'],
     languageOptions: { parserOptions: TYPED },
+    // A spec finds an element by the app's English; it renders no copy.
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['moduleLevelProse'] }),
+    },
   },
   {
     files: ['__tests__/**/*.ts', '__tests__/**/*.tsx'],
@@ -657,7 +861,17 @@ const overrides = [
           'react-native-turbo-image': true,
           'date-fns': true,
           'fraction.js': true,
+          'zustand/middleware': ['persist'],
         },
+      }),
+    },
+  },
+  {
+    // The wrapper IS the mechanism the `persist` ban points at.
+    files: ['src/store/persistedStores.ts'],
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        allow: { 'zustand/middleware': ['persist'] },
       }),
     },
   },
@@ -824,16 +1038,309 @@ const overrides = [
     },
   },
   {
-    // The sheet machinery IS the guarded path the `present()` / `dismiss()` ban
-    // points callers at.
-    files: [
-      'src/hooks/ui/useStandardBottomSheet.tsx',
-      'src/hooks/ui/useBottomSheetBackHandler.ts',
-      'src/hooks/ui/useBottomSheetBackdropClaim.ts',
-      'src/components/templates/ActionTray/ActionTray.tsx',
-    ],
+    files: IMPERATIVE_SHEET_HOSTS,
     rules: {
       'no-restricted-syntax': restrictedSyntax({ allow: ['imperativeSheet'] }),
+    },
+  },
+
+  // ── no-restricted-syntax: the scoped lists and their allows ──
+  // Each names what it drops (`allow`) and what it adds (`lists`); a file
+  // under two of these takes a composed block further down.
+  {
+    // A feature's screens render a scaffold.
+    files: FEATURE_SCREENS,
+    ignores: FEATURE_SCREEN_IGNORES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        lists: [FEATURE_SCREEN_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: EXEMPT_SCREENS,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        lists: [EXEMPT_SCREEN_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: GUTTER_AUTHORS,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['pageGutterRead'],
+        lists: [GUTTER_AUTHOR_SYNTAX],
+      }),
+    },
+  },
+  {
+    // The row primitives, a gutter author too (the header bars' inset).
+    files: ['src/styles/commonStyles.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['pageGutterRead'],
+        lists: [GUTTER_AUTHOR_SYNTAX, ROW_PRIMITIVE_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: ['src/components/atoms/RowCard.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ lists: [ROW_CARD_SYNTAX] }),
+    },
+  },
+  {
+    files: ['App.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ lists: [APP_ROOT_SYNTAX] }),
+    },
+  },
+  {
+    files: ['src/components/molecules/Toast.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ lists: [TOAST_HOST_SYNTAX] }),
+    },
+  },
+  {
+    // Its `quantityInput` style is a TextInput's, which takes no leading.
+    files: [
+      'src/features/shoppingList/components/QuantityEditSheet/QuantityEditSheet.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForActionCallers({
+        allow: ['largeFontSizeWithoutLeading'],
+        lists: [QUANTITY_INPUT_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: HOSTS_INHERITING_A_GUTTER,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['chipScrollRowHostFlush'],
+      }),
+    },
+  },
+  {
+    // After the gutter authors: a file in both still may not read the gutter.
+    files: SKELETONS_INHERITING_A_GUTTER,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['skeletonListFlush'],
+      }),
+    },
+  },
+  {
+    // It IS `SubScreen`: it hands `Screen` a plain back.
+    files: ['src/components/templates/SubScreen.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['plainBackOnScreen'],
+      }),
+    },
+  },
+  {
+    // Hero screens: the detail header draws edge-to-edge under the status bar.
+    files: [
+      'src/features/pantry/screens/registration.ts',
+      'src/features/recipes/screens/registration.ts',
+      'src/features/shoppingList/screens/registration.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['edgeToEdgeLayoutUse'],
+      }),
+    },
+  },
+  {
+    // Home is a navigator, inset inside its own stack.
+    files: ['src/navigation/RootNavigator.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['navigatorLayoutUse'],
+      }),
+    },
+  },
+  {
+    // The module that defines both opt-outs.
+    files: ['src/navigation/layouts/TopInsetLayout.tsx'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['edgeToEdgeLayoutUse', 'navigatorLayoutUse'],
+      }),
+    },
+  },
+  {
+    // The i18next instance is src/i18n's own.
+    files: ['src/i18n/**/*.ts'],
+    ignores: TEST_FILES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['getI18nCall'] }),
+    },
+  },
+  {
+    // Each reads the server's answer on purpose: a page is never answered from
+    // the list the cache already merged, and device credentials must not be
+    // read stale.
+    files: [
+      'src/hooks/utils/fetchPage.ts',
+      'src/services/biometric/deviceCredential.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['oneShotNetworkOnly'],
+      }),
+    },
+  },
+  {
+    // A cook's rows past its answer's page, while it is still the recipe's
+    // newest log.
+    files: ['src/features/recipes/hooks/useRecipeIngredientMatching.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForFeatureHooks({
+        allow: ['oneShotNetworkOnly'],
+      }),
+    },
+  },
+  {
+    // The one sender of MarkHomeAsDefault.
+    files: ['src/features/home/hooks/useMarkHomeAsDefault.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForFeatureHooks({
+        allow: ['markHomeAsDefaultSender'],
+      }),
+    },
+  },
+  {
+    // The one place a refetch names a query, typed by the generated QueryName.
+    files: ['src/apollo/utils/refetchByName.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['refetchByName'] }),
+    },
+  },
+  {
+    files: TRANSPORT,
+    ignores: TEST_FILES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['rawConnectivity'] }),
+    },
+  },
+  {
+    // The session path, which a queued replay traverses: a bare Error here
+    // classifies `unknown` and withdraws the write. Transport too.
+    files: ['src/apollo/links/refreshToken.ts', 'src/apollo/links/authLink.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['rawConnectivity'],
+        lists: [SESSION_PATH_SYNTAX],
+      }),
+    },
+  },
+  {
+    // The one registration of the queue's failure handler. Transport too.
+    files: ['src/apollo/offlineQueue/queueFailureHandler.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['rawConnectivity', 'setFailureHandler'],
+      }),
+    },
+  },
+  {
+    // A unit's current id, asked after a refusal named the cached one retired.
+    // Transport too.
+    files: ['src/apollo/offlineQueue/queueManager.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['rawConnectivity', 'oneShotNetworkOnly'],
+      }),
+    },
+  },
+  {
+    // The label helper shows a unit's localized label.
+    files: ['src/utils/formatQuantity.ts'],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['localizedUnitField'],
+      }),
+    },
+  },
+  {
+    // The typed-unit search matches what the person typed against the label.
+    files: [
+      'src/features/catalog/hooks/useUnitAutocomplete.ts',
+      'src/features/catalog/hooks/useResolveUnit.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForFeatureHooks({
+        allow: ['localizedUnitField'],
+      }),
+    },
+  },
+
+  // ── no-restricted-syntax: files under two scopes ──
+  {
+    files: both(FEATURE_HOOKS, ACTION_CALLERS),
+    ignores: FEATURE_HOOK_IGNORES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        lists: [FEATURE_HOOK_SYNTAX, ACTION_CALLER_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: both(ACTION_CALLERS, FEATURE_SCREENS),
+    ignores: FEATURE_SCREEN_IGNORES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        lists: [ACTION_CALLER_SYNTAX, FEATURE_SCREEN_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: both(GUTTER_AUTHORS, FEATURE_SCREENS),
+    ignores: FEATURE_SCREEN_IGNORES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['pageGutterRead'],
+        lists: [GUTTER_AUTHOR_SYNTAX, FEATURE_SCREEN_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: both(GUTTER_AUTHORS, ACTION_CALLERS),
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['pageGutterRead'],
+        lists: [GUTTER_AUTHOR_SYNTAX, ACTION_CALLER_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: both(GUTTER_AUTHORS, IMPERATIVE_SHEET_HOSTS),
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['pageGutterRead', 'imperativeSheet'],
+        lists: [GUTTER_AUTHOR_SYNTAX],
+      }),
+    },
+  },
+  {
+    files: both(HOSTS_INHERITING_A_GUTTER, ACTION_CALLERS),
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForActionCallers({
+        allow: ['chipScrollRowHostFlush'],
+      }),
+    },
+  },
+  {
+    files: both(SKELETONS_INHERITING_A_GUTTER, FEATURE_SCREENS),
+    ignores: FEATURE_SCREEN_IGNORES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({
+        allow: ['skeletonListFlush'],
+        lists: [FEATURE_SCREEN_SYNTAX],
+      }),
     },
   },
   {
@@ -1054,6 +1561,14 @@ const overrides = [
       'sous-chef/test-fakes-edges': ['error', { cacheAndRows: true }],
       'sous-chef/test-mocks-only-edges': 'error',
     },
+  },
+  {
+    // Every source file sits in a boundary element or is a feature registry, so
+    // `boundaries/dependencies` holds a new folder the day it exists. A file this
+    // reports belongs in BOUNDARY_ELEMENTS (eslint/boundaries.js).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/__tests__/**', '**/__mocks__/**', '**/*.d.ts'],
+    rules: { 'boundaries/no-unknown-files': 'error' },
   },
 ];
 

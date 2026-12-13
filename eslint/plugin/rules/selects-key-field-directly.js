@@ -27,7 +27,7 @@ module.exports = {
     schema: [],
     messages: {
       keyFieldOnlyInSpread:
-        "`{{field}}` reaches `id` only through a fragment spread. Under `dataMasking` the spread is hidden from this selection, so the object it hands on carries `__typename` alone, and `cache.identify` / `useFragment` throw `Missing field 'id'`. Select `id` here as well — it is already fetched. `@graphql-eslint/require-selections` follows the spread and cannot see this.",
+        '`{{field}}` reaches `id` only through a fragment spread. Under `dataMasking` the spread is hidden from this selection, so the object it hands on carries `__typename` alone: `cache.identify` logs a development warning and returns `undefined`, and `useFragment` reads it as missing, so the consumer gets nothing. Select `id` here as well — it is already fetched. `@graphql-eslint/require-selections` follows the spread and cannot see this.',
     },
   },
   create(context) {

@@ -264,6 +264,17 @@ const ONE_DOOR_POLICIES = [
       'useBottomSheetBackdropClaim is an internal helper for useStandardBottomSheet, which wires animatedIndex, onChange, the back handler, focus-aware dismiss-on-blur and theme styles together. Render the sheet with Sheet from #components/templates/Sheet.',
   }),
 
+  // ── One subscription ──
+  // Apollo never restarts an errored subscription; the wrapper pairs each one
+  // with `useSubscriptionTransportRecovery`.
+  oneDoor({
+    doors: ['src/hooks/apollo/useRecoveringSubscription.ts'],
+    to: { module: { source: '@apollo/client' } },
+    specifiers: 'useSubscription',
+    message:
+      'Subscribe with `useRecoveringSubscription` from #hooks/apollo/useRecoveringSubscription. Apollo never restarts an errored subscription, so one the socket ends with a code graphql-ws will not retry delivers nothing for the rest of the session; the wrapper pairs it with `useSubscriptionTransportRecovery`.',
+  }),
+
   // ── One device storage ──
   oneDoor({
     doors: [
@@ -332,29 +343,56 @@ const BOUNDARY_ZONES = [
     message:
       'A molecule composes atoms. Importing an organism inverts the composition order — move the consumer up to organisms/. See src/components/atoms/README.md.',
   },
+
+  // ── One header: the templates ──
+  {
+    target: [
+      './src/*',
+      './src/!(components)/**',
+      './src/components/*',
+      './src/components/!(templates)/**',
+    ],
+    from: './src/components/organisms/Header.tsx',
+    message:
+      "Only the templates render the Header organism: a screen's header comes from `Screen` (or a preset over it), a sheet's from `SheetHeader`. See docs/ui-layer.md.",
+  },
+  // ── A screen's back control is its scaffold's ──
+  // The rule skips an import it cannot resolve, so this holds from the day
+  // `BackButton` exists.
+  {
+    target: './src/features/**/*.tsx',
+    from: './src/components/atoms/BackButton{,.*,/**}',
+    message:
+      'A screen takes its back control from its scaffold: `SubScreen` for a pushed screen, `Screen` with `header.back` for one whose back does something else. See docs/ui-layer.md.',
+  },
 ];
 
 // ── Layers ──
 //
-// File categories, independent of the elements above: `core` or `mobile` for
-// every src file, from `scripts/lib/layers.js`. `docs/architecture.md` § Layers.
-const LAYER_FILES = LAYERS.flatMap(entry =>
-  entry.patterns.map(pattern => ({ category: entry.layer, pattern })),
+// `core` or `mobile` for every src file, from `scripts/lib/layers.js`, matched
+// by PATH: a file category makes a file known to `boundaries/no-unknown-files`,
+// which must count only elements and the registries. `docs/architecture.md`
+// § Layers.
+const CORE_PATTERNS = LAYERS.filter(entry => entry.layer === 'core').flatMap(
+  entry => entry.patterns,
 );
+const MOBILE_PATTERNS = LAYERS.filter(
+  entry => entry.layer === 'mobile',
+).flatMap(entry => entry.patterns);
 
 /** Every file category: a file takes each whose pattern it matches. */
-const BOUNDARY_FILES = [...LAYER_FILES, ...REGISTRY_FILES];
+const BOUNDARY_FILES = REGISTRY_FILES;
 
 // No `dependency.kind`: a type import ties core to mobile as surely as a value.
 const LAYER_POLICIES = [
   {
-    from: { file: { categories: 'core' } },
-    disallow: { to: { file: { categories: 'mobile' } } },
+    from: { file: { path: CORE_PATTERNS } },
+    disallow: { to: { file: { path: MOBILE_PATTERNS } } },
     message:
       'Core code runs without React Native and imports only core. Reach the device through a port in src/platform/, or move this file to the mobile layer. See docs/architecture.md § Layers.',
   },
   {
-    from: { file: { categories: 'core' } },
+    from: { file: { path: CORE_PATTERNS } },
     disallow: {
       to: {
         module: {
@@ -368,10 +406,20 @@ const LAYER_POLICIES = [
   },
   // `origin: 'core'` is the plugin's name for Node's built-ins, `node:` or not.
   {
-    from: { file: { categories: 'core' } },
+    from: { file: { path: CORE_PATTERNS } },
     disallow: { to: { module: { origin: 'core' } } },
     message:
       'Core code runs without Node, so it imports no Node built-in (fs, crypto, path, …). Reach the host through a port in src/platform/.',
+  },
+  // A write is a core hook's, so it behaves the same under every host.
+  {
+    from: { file: { path: MOBILE_PATTERNS } },
+    disallow: {
+      to: { module: { source: '@apollo/client' } },
+      dependency: { specifiers: 'useMutation' },
+    },
+    message:
+      "A write is issued by a core hook — its feature's hooks/, or an entity's data module — so it behaves the same under every host and runs with no device. A screen, component or the hook beside them calls one; it does not import `useMutation`. See docs/architecture.md § Layers.",
   },
 ];
 
@@ -405,10 +453,6 @@ const CORE_RESTRICTED_GLOBALS = [
     'Core code runs without Node. Read build values through the `environment` port, and import modules with `import`.',
   ),
 ];
-
-const CORE_PATTERNS = LAYERS.filter(entry => entry.layer === 'core').flatMap(
-  entry => entry.patterns,
-);
 
 module.exports = {
   BOUNDARY_ZONES,

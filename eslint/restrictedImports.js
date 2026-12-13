@@ -93,6 +93,12 @@ const RESTRICTED_IMPORT_PATHS = [
     message:
       "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n or the store, which are exempt.",
   },
+  {
+    name: 'zustand/middleware',
+    importNames: ['persist'],
+    message:
+      "Persist a store with `persistStore` from '#store/persistedStores'. Its `name` must be a key a session end deletes (`SESSION_SCOPED_PERSISTED` in '#store/sessionScopedStores') or one kept on purpose (`KeptPersistedKey`), so a persisted store cannot leave the previous person's data on a shared device.",
+  },
 ];
 
 const RESTRICTED_IMPORT_PATTERNS = [
