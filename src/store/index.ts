@@ -7,11 +7,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { enableMapSet } from 'immer';
-import {
-  createJSONStorage,
-  persist,
-  subscribeWithSelector,
-} from 'zustand/middleware';
+import { createJSONStorage, subscribeWithSelector } from 'zustand/middleware';
 
 enableMapSet();
 import type { AuthState } from './slices/authSlice';
@@ -45,7 +41,7 @@ import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { setTelemetryStateSource } from '#services/telemetry/telemetryState';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 
 const secureStore = () => requirePlatform('secureStore');
 
@@ -294,7 +290,7 @@ const assignKey = <K extends PersistedKey>(
 
 export const useStore = create<RootState>()(
   subscribeWithSelector(
-    persist(
+    persistStore(
       immer(
         // Wrap this in zustand's `logger(...)` to trace every state change.
         (set, get, store) => {

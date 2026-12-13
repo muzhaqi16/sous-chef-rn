@@ -1,5 +1,4 @@
 import React from 'react';
-import * as ts from 'typescript';
 import { View } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,11 +10,6 @@ import {
 } from '#navigation/layouts/TopInsetLayout';
 import { Screen, type ScreenProps } from '#components/templates/Screen';
 import { Text } from '#components/atoms/Text';
-import {
-  nodesOf,
-  parseSource,
-  productionSources,
-} from '#/test-utils/sourceAst';
 
 /**
  * The top inset is applied by the NAVIGATOR, once per screen, and `Screen`
@@ -203,63 +197,5 @@ describe('the side insets are applied exactly once', () => {
     ).toJSON();
 
     expect(leftPaddings(tree)).toHaveLength(1);
-  });
-});
-
-/**
- * The opt-out is per SCREEN, so it has to be read as a list rather than trusted
- * one file at a time: a screen that drops the inset by accident looks exactly
- * like one that meant to, and only the roster shows the difference.
- */
-describe('every screen that opts out of the inset is a deliberate one', () => {
-  // The module that DEFINES both opt-outs.
-  const LAYOUTS = 'src/navigation/layouts/TopInsetLayout.tsx';
-  const OPT_OUTS: Array<[string, string[]]> = [
-    [
-      // Hero screens: the detail header draws edge-to-edge under the status bar.
-      'edgeToEdgeScreenLayout',
-      [
-        'src/features/pantry/screens/registration.ts',
-        'src/features/recipes/screens/registration.ts',
-        'src/features/shoppingList/screens/registration.ts',
-        LAYOUTS,
-      ],
-    ],
-    [
-      // A nested navigator insets in its own stack, so the parent must not, and
-      // its screens bring their own shared-transition boundary.
-      'navigatorScreenLayout',
-      ['src/navigation/RootNavigator.tsx', LAYOUTS],
-    ],
-  ];
-
-  /** Whether the file refers to `name` in code: a comment is not a use. */
-  const refersTo = (file: string, name: string, text?: string): boolean =>
-    nodesOf(parseSource(file, text)).some(
-      node => ts.isIdentifier(node) && node.text === name,
-    );
-
-  const sources = productionSources();
-
-  it('reads uses, not mentions, under any alias', () => {
-    expect(
-      refersTo(
-        'planted.ts',
-        'edgeToEdgeScreenLayout',
-        '// edgeToEdgeScreenLayout',
-      ),
-    ).toBe(false);
-    expect(
-      refersTo(
-        'planted.ts',
-        'edgeToEdgeScreenLayout',
-        "import { edgeToEdgeScreenLayout as hero } from '#navigation/layouts/TopInsetLayout';",
-      ),
-    ).toBe(true);
-  });
-
-  it.each(OPT_OUTS)('uses %s only in the recorded modules', (name, files) => {
-    const users = sources.filter(file => refersTo(file, name));
-    expect(users.sort()).toEqual([...files].sort());
   });
 });

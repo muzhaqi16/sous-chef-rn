@@ -18,8 +18,6 @@ const receiptLayout = topInsetWith(OnboardingReceiptExits);
 /**
  * The onboarding stack's screens, spread into `OnboardingStack`. Must stay a
  * literal — react-navigation infers per-screen param types only from one.
- * `linking: null` differs from omitting a key: linking runs in `auto` mode and
- * would otherwise derive a path from the screen name.
  */
 export const onboardingScreens = {
   OnboardingSetup: createNativeStackScreen({

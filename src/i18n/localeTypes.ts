@@ -1,8 +1,9 @@
 /**
  * The English copy as a TYPE: core plus every feature's namespaces, merged the
  * way `mergeFeatureLocales` merges them at runtime. English is the source
- * locale, and `check-i18n` holds the others to its key set.
+ * locale; `Translations` holds each other file to its key set.
  */
+import type { SupportedLanguage } from './config';
 import type core from './locales/en.json';
 import type authCopy from '#features/auth/locales/en.json';
 import type barcodeCopy from '#features/barcode/locales/en.json';
@@ -34,3 +35,26 @@ export type TranslationResources = typeof core &
   typeof recipesCopy &
   typeof shoppingListCopy &
   typeof todayCopy;
+
+/**
+ * `L` with exactly the keys `En` has, at every depth: a key English lacks is
+ * typed `never`, and one the file lacks is a required property it is missing.
+ */
+type Translation<En, L> = {
+  [K in keyof En | keyof L]: K extends keyof En
+    ? K extends keyof L
+      ? En[K] extends string
+        ? string
+        : Translation<En[K], L[K]>
+      : never
+    : never;
+};
+
+/**
+ * One file's copy in every language, each holding exactly English's keys:
+ * `locales satisfies Translations<typeof locales>`. A plural takes English's
+ * suffixes; `completePluralCategories` fills the rest at init.
+ */
+export type Translations<L extends Record<SupportedLanguage, unknown>> = {
+  [Lang in SupportedLanguage]: Translation<L['en'], L[Lang]>;
+};

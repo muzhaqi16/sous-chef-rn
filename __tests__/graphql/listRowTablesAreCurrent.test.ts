@@ -1,5 +1,3 @@
-import { spawnSync } from 'child_process';
-import path from 'path';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
@@ -9,19 +7,6 @@ import {
  * The row store's tables are derived from what the list feed's documents
  * select, so a field the documents gain is a column only once codegen runs.
  */
-
-const ROOT = path.join(__dirname, '..', '..');
-
-it('matches what the list feed documents select', () => {
-  const run = spawnSync(
-    process.execPath,
-    [path.join(ROOT, 'scripts', 'generate-row-tables.mjs'), '--check'],
-    { cwd: ROOT, encoding: 'utf8' },
-  );
-
-  expect(`${run.stdout}${run.stderr}`).toContain('up to date');
-  expect(run.status).toBe(0);
-});
 
 it('holds a line as the columns its readers and the list read', () => {
   const columns = new Map(

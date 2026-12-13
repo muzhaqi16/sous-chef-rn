@@ -174,7 +174,7 @@ Two steps run in order:
 
 1. `codegen:schema` — writes the installed `@muzhaqi16/api-schema`'s schema to
    `src/graphql/generated/schema.graphql`; that version's `offline-classes.json` is
-   what `everyWriteDeclaresItsOfflineClass.test.ts` holds the writes to. With
+   what the generated `OfflineClassOf` holds the writes to. With
    `API_URL` set it introspects that server instead, for an API change not yet
    published.
 2. `graphql-codegen` — emits `*.generated.ts` next to each operation file; one it no longer writes is deleted (`codegen.ts`'s

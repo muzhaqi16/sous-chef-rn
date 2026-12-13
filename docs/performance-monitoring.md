@@ -501,7 +501,7 @@ follows the position, not the module. `localRelease` is the measuring build
 301–934 ms on an SM-S908U1. Emulator frame stats cannot be used at all: its
 software GPU alone takes 16–20 ms per frame.
 
-**An iOS simulator OVERSTATES.** It does not emulate a CPU; it runs arm64 natively
+**An iOS simulator runs faster than an iPhone too.** It does not emulate a CPU; it runs arm64 natively
 on the Mac's cores, so an iOS-sim number beside an Android-device number compares
 two host machines, not two platforms. Compare iOS to iOS, build over build. iOS
 has no OS-side fully-drawn marker (no API accepts an app-declared signal), so the

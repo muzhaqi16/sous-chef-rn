@@ -60,7 +60,7 @@ export const TAB_APPEARANCE: TabAppearance = Object.fromEntries(
   TAB_FEATURES.map(f => [
     f.tab.screenName,
     {
-      icon: f.tab.icon,
+      icon: { active: f.tab.icon, inactive: `${f.tab.icon}-outline` },
       mainScreen: f.tab.mainScreen,
       titleKey: f.tab.titleKey,
     },

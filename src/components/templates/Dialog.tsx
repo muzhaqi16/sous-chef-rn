@@ -26,9 +26,9 @@ interface DialogProps {
 
 /**
  * A centred card and its scrim, which fade together. Keep it mounted and drive
- * `visible`: the fade-out runs only while the Modal is in the tree, and
- * unmounting a visible Modal can orphan its scrim on Android. The content
- * mounts on open, so state kept inside it starts fresh each time.
+ * `visible`: on iOS the Modal keeps its content through the fade-out and fires
+ * `onDismiss` only then. The content mounts on open, so state kept inside it
+ * starts fresh each time.
  */
 export const Dialog: React.FC<DialogProps> = ({
   visible,

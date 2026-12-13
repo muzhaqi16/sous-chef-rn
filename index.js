@@ -21,7 +21,7 @@ import 'react-native-get-random-values';
 // The platform services every core module reads: installed before the first of
 // them evaluates. Side-effect imports stay in order under inline requires, the
 // same mechanism the startup clock above depends on.
-// `__tests__/architecture/platformInstallOrder.test.ts` pins the position.
+// The `entryImportOrder` lint entry pins the position.
 import './src/app/installNativePlatform';
 /**
  * Hydrate the persisted stores now the platform is installed. Here, not in

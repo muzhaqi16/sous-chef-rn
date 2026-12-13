@@ -385,8 +385,8 @@ Evicting the names instead would blank every screen offline, and
 
 **A transient query opts out** with `refetchOn: false`: searches,
 autocompletes, analytics, conversion and join-code previews, barcode lookups,
-`CanDeleteAccount`. `__tests__/apollo/transientQueriesDeclineResync.test.ts`
-fails when a Search*, Autocomplete*, \*Analytics or named preview query lacks
+`CanDeleteAccount`. The `transientQueryResync` entry of `no-restricted-syntax`
+reports a Search*, Autocomplete*, \*Analytics or named preview query that lacks
 it. A one-shot `client.query` needs no opt-out; nothing re-runs it.
 
 **A refresh must reach the server.** A `useLazyQuery` re-execute reuses the
@@ -504,8 +504,9 @@ one more reason no write makes one.
 The app opens one subscription, `mySyncPokes` (`useChangeFeed`): a poke names
 a scope and holds no row, so it runs `fetchPolicy: 'no-cache'` and the feed
 pulls the change. The API caps each person's subscriptions, and no domain
-event subscription is opened. Every `useSubscription` is followed by
-`useSubscriptionTransportRecovery` (`transportRecoveryCoverage.test.ts`); a
+event subscription is opened. A subscription is `useRecoveringSubscription`,
+which pairs `useSubscription` with `useSubscriptionTransportRecovery`; a one-door
+policy in `eslint/boundaries.js` keeps `useSubscription` to it. A
 failure that is not transport churn is reported (`reportSubscriptionError`),
 since the device then gets no live updates.
 
@@ -581,8 +582,8 @@ A read over a document built at runtime returns `unknown` and is narrowed
   (`src/apollo/cacheFieldPolicies.ts`) for merge logic, and `extractNodes()`
   (`src/utils/connectionUtils.ts`), which returns `[]` for missing edges.
 - The next page is read with `fetchPage` (`src/hooks/utils/fetchPage.ts`) beside
-  the watcher, not `fetchMore`: a `fetchMore` runs on the watcher, which hears no
-  cache change until it ends,
+  the watcher, not `fetchMore` (`no-restricted-syntax` `fetchMore`): a
+  `fetchMore` runs on the watcher, which hears no cache change until it ends,
   so a tick made meanwhile would show only once the page landed.
 - Every document that writes a merged connection's `edges` also selects
   `pageInfo { hasNextPage endCursor }`, even for a fixed-size preview: the

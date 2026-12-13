@@ -1,4 +1,3 @@
-import { SESSION_SCOPED_PERSISTED_KEYS } from '#store/sessionScopedStores';
 import {
   CAPTURE_DEADLINE_MS,
   useRecipeCaptureStore,
@@ -92,11 +91,5 @@ describe('recipeCaptureStore', () => {
     expect(useRecipeCaptureStore.getState().entries.map(e => e.id)).toEqual([
       'c-new',
     ]);
-  });
-
-  it('is persisted under a key a sign-out clears', () => {
-    const { name } = useRecipeCaptureStore.persist.getOptions();
-
-    expect(SESSION_SCOPED_PERSISTED_KEYS).toContain(name);
   });
 });

@@ -22,9 +22,9 @@ import {
   notificationAction,
   reminderStackIds,
   type Notification,
-  type NotificationCategory,
   type NotificationData,
 } from '#features/notifications/domain/notification';
+import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import { unknownMember } from '#utils/closedEnum';
 import { UNREAD_STATUSES } from './unreadStatuses';
 

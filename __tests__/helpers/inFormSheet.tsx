@@ -8,13 +8,7 @@ import { Sheet } from '#components/templates/Sheet';
 export const InFormSheet: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => (
-  <Sheet
-    mode="form"
-    headerFromContent
-    visible
-    onDismiss={() => undefined}
-    snapPoints={['90%']}
-  >
+  <Sheet mode="form" headerFromContent visible onDismiss={() => undefined}>
     {children}
   </Sheet>
 );

@@ -11,6 +11,7 @@ import {
   mirroredFrom,
   refusedMirror,
   settingsInput,
+  type SettingKey,
   type SettingValues,
 } from '#domain/serverSettings';
 import { useTranslation } from '#i18n';
@@ -137,7 +138,12 @@ export async function applyAccountSettings(
   settle: WriteSettle,
 ): Promise<boolean> {
   const userId = signedInUserId() ?? undefined;
-  const settings = userId ? heldAccountRow(userId)?.settings : null;
+  // Every setting the app writes is a column of the account's row: one the
+  // row leaves out reads as its default on every device.
+  const settings:
+    | Pick<NonNullable<AccountRow['settings']>, SettingKey>
+    | null
+    | undefined = userId ? heldAccountRow(userId)?.settings : null;
   // The store's mirror is no row, so its refusal is put back here.
   const previous = snapshotFields<SettingValues>(
     settings ?? mirroredSettings(),

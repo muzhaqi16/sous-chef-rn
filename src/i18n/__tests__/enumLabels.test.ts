@@ -23,19 +23,12 @@ const itLocale = { ...catalogIt, ...pantryIt };
 const sqLocale = { ...catalogSq, ...pantrySq };
 
 /**
- * Every schema enum the UI renders as a label must have one in every locale.
+ * Each locale's label for a schema enum value is copy, not its own key.
  *
- * `AddItemForm` builds its pickers with `Object.values(SomeEnum).map(v =>
- * t(namespace + '.' + v))`, so a value with no key renders as the raw key text
- * ("itemType.PET") — worse than the bare enum it replaced, and invisible to
- * typecheck and lint because the key is assembled at runtime.
- *
- * The values are read from the generated enum rather than listed here on
- * purpose: a hand-written list can only confirm the keys someone already wrote.
- * That is exactly how PET / PRODUCT / SUPPLEMENT were missed — the enum was
- * read from a stale `schemaTypes.ts` that predated them, so both the labels and
- * the check that "verified" them shared one blind spot. Deriving from the enum
- * means the next value the API adds fails this test until it is labelled.
+ * That every value HAS a label is held by types: the data layer assigns each
+ * generated enum to the app's union, a picker composes `t(`itemType.${v}`)`
+ * over that union, and `Translations` holds es/it/sq to English's keys. A label
+ * that is empty or equal to its key passes all three and renders as the key.
  */
 const LOCALES: Record<string, unknown> = {
   en: enLocale,
@@ -63,18 +56,6 @@ const readLabel = (
 };
 
 describe('schema enum labels', () => {
-  for (const { namespace, values } of NAMESPACES) {
-    for (const lang of Object.keys(LOCALES)) {
-      it(`${lang} labels every ${namespace} value`, () => {
-        const missing = values.filter(
-          value =>
-            typeof readLabel(LOCALES[lang], namespace, value) !== 'string',
-        );
-        expect(missing).toEqual([]);
-      });
-    }
-  }
-
   // A label left equal to its own key is the failure this guards against
   // rendering, so catch it here rather than on screen.
   it('never uses the key itself as a label', () => {

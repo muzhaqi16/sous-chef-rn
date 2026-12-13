@@ -55,8 +55,8 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
   const { t } = useTranslation();
   // Keyed off the enum like every other StorageState picker, so `NONE` — which
   // `STORAGE_STATES` puts in this list — gets a label instead of
-  // falling through to the raw "NONE". `enumKeyCoverage.test.ts` fails if
-  // codegen adds a member this namespace lacks.
+  // falling through to the raw "NONE". The composed key is a `TranslationKey`,
+  // so typecheck fails if codegen adds a member this namespace lacks.
   const formatStorageStateLabel = (state: StorageState) =>
     t(`storageState.${state}`);
   return (

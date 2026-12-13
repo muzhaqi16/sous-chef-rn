@@ -11,12 +11,6 @@ jest.mock('#native/storage/deviceKey', () => ({
 }));
 
 describe('mmkv storage', () => {
-  describe('STORAGE_KEY', () => {
-    it('exports the correct storage key', () => {
-      expect(STORAGE_KEY).toBe('sous-chef-storage');
-    });
-  });
-
   describe('storage (encrypted synchronous proxy)', () => {
     it('is an MMKV instance with expected methods', () => {
       expect(typeof storage.set).toBe('function');

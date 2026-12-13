@@ -12,9 +12,8 @@
  * the module is never evaluated, nothing registers, and the only thing standing
  * between user A's scan history and user B is the persisted-key list.
  *
- * That list's COMPLETENESS is checked in
- * `persistedFeatureStoresAreClassified.test.ts`, which loads the stores to read
- * their real persist config — the opposite premise, so it lives in its own file.
+ * That list's COMPLETENESS is held by `persistStore`'s key type and the ban on
+ * importing zustand's `persist` anywhere else (`no-restricted-imports`).
  */
 
 jest.mock('#native/storage/keychain', () => ({

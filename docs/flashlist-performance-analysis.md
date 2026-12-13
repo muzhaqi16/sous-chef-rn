@@ -135,9 +135,9 @@ first focus); a blurred first render would fire a throwaway random-mode fetch.
 stand its watcher down while blurred. `inactiveBehavior: 'none'` keeps the tree
 mounted; it does not make every watcher in it free.
 
-Tests: `useRecipeDiscovery.test.ts` ("focus gate on the pantry watch") asserts the
-skip flag follows focus and that a blur/focus cycle costs no request;
-`usePantryQuery.test.ts` ("consumer options") covers `skip` and lifting it.
+`useRecipeDiscovery` no longer reads the pantry (it ranks through the server's
+suggestions), so no hook needs the gate today; the rule stands for the next
+secondary consumer.
 
 ## Reading the instrumentation
 

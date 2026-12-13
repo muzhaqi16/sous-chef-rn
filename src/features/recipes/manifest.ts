@@ -13,7 +13,7 @@ export const recipesFeature: FeatureManifest = {
     // per-locale grammatical reason, which this does not have.
     titleKey: 'labels.recipes',
     order: 30,
-    icon: { active: 'book', inactive: 'book-outline' },
+    icon: 'book',
     mainScreen: 'RecipeMain',
     stack: RecipeStack,
   },

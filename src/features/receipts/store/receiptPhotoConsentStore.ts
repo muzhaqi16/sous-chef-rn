@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 /** Whether this user lets receipt photos go to the server to be read; null until asked. */
@@ -13,7 +13,7 @@ interface ReceiptPhotoConsentState {
 }
 
 export const useReceiptPhotoConsentStore = create<ReceiptPhotoConsentState>()(
-  persist(
+  persistStore(
     set => ({
       consent: null,
       setConsent: consent => set({ consent }),

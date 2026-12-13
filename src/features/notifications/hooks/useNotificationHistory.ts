@@ -7,10 +7,8 @@
 import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useIsApiUnavailable } from '#store/useAppStore';
 import { useFeedStalled } from '#hooks/data/feedState';
-import type {
-  Notification,
-  NotificationCategory,
-} from '#features/notifications/domain/notification';
+import type { Notification } from '#features/notifications/domain/notification';
+import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import {
   readFeedAgain,
   useNotificationFeed,

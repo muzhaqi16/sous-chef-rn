@@ -24,7 +24,7 @@ const detailScreenOptions = {
  * Spread into RootNavigator's `MainApp` group as siblings of `Home`, not nested in
  * the Pantry tab: the pushed screen covers the tab navigator, so the tab bar is
  * structurally absent. Keep it a plain object literal — that preserves
- * `StaticParamList` inference. `linking: null` opts each out of `'auto'` linking.
+ * `StaticParamList` inference.
  */
 export const pantryDetailScreens = {
   PantryItem: createNativeStackScreen({

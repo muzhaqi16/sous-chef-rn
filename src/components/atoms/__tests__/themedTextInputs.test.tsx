@@ -18,7 +18,7 @@ describe('ThemedTextInput in a sheet', () => {
     "is gorhom's input in a %s sheet",
     mode => {
       renderOnDevice(
-        <Sheet mode={mode} visible onDismiss={jest.fn()} snapPoints={['50%']}>
+        <Sheet mode={mode} visible onDismiss={jest.fn()}>
           <ThemedTextInput testID="input" />
         </Sheet>,
       );
@@ -53,7 +53,7 @@ describe('an autofocused field in a sheet', () => {
     const field = React.createRef<ThemedTextInputRef>();
     reactionMock.mockClear();
     renderOnDevice(
-      <Sheet mode="form" visible onDismiss={jest.fn()} snapPoints={['80%']}>
+      <Sheet mode="form" visible onDismiss={jest.fn()}>
         <Probe />
         <ThemedTextInput ref={field} autoFocus={autoFocus} />
       </Sheet>,

@@ -13,15 +13,17 @@ exemption is a file-scoped override in `eslint/project.js`, where review sees it
 The first that can hold it, in this order:
 
 1. Make the bad state impossible: an API that cannot express it.
-2. A type.
-3. A boundaries policy on resolved paths, with `specifiers`.
-4. An AST rule here, with RuleTester cases that include each alias spelling.
-5. A Jest test that parses the code with a real parser, and runs on a known
-   violation it must catch.
-6. A regex, only for the exact content of a named file, or for prose.
+2. A type, or a TypeScript compiler option.
+3. Configuration of a tool already installed: a boundaries policy on resolved
+   paths, with `specifiers`; an option of a core ESLint rule
+   (`no-restricted-imports`, or `no-restricted-syntax`, indexed in
+   [`restricted-syntax.md`](restricted-syntax.md)) or of an installed plugin's
+   rule; knip's or madge's config; the checked tool's own config.
+4. Review: what none of them can express is written in `CLAUDE.md`, naming no
+   gate.
 
-A regex that scans source for code catches what it was written against and
-nothing it was not. Removing or loosening a gate needs a yes that names it.
+No new `sous-chef/*` rule, test that reads the source, or check script is added;
+the rules below stay. Removing or loosening a gate needs a yes that names it.
 
 | Rule                                                                                      | Enforces                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

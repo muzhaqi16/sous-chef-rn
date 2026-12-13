@@ -220,6 +220,18 @@ const CASES: Case[] = [
     code: `import { x } from '#native/storage/keyValueStore';\n${VALUE_USE}`,
     blocked: true,
   },
+  {
+    label: "Apollo's useSubscription outside the recovering wrapper",
+    filePath: 'src/hooks/apollo/useChangeFeed.ts',
+    code: `import { useSubscription as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "Apollo's useSubscription in the recovering wrapper",
+    filePath: 'src/hooks/apollo/useRecoveringSubscription.ts',
+    code: `import { useSubscription as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: false,
+  },
 ];
 
 /**

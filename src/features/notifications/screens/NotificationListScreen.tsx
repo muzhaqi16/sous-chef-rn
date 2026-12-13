@@ -12,10 +12,8 @@ import { NotificationFilters } from '#features/notifications/components/Notifica
 import { UrgentNotificationsBanner } from '#features/notifications/components/UrgentNotificationsBanner';
 import { useNotifications } from '#features/notifications/hooks/useNotifications';
 import { useNotificationHistory } from '#features/notifications/hooks/useNotificationHistory';
-import type {
-  Notification,
-  NotificationCategory,
-} from '#features/notifications/domain/notification';
+import type { Notification } from '#features/notifications/domain/notification';
+import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import { notificationDestination } from '#services/push/notificationDestination';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';

@@ -11,6 +11,7 @@ import type {
   RowMutatorTable,
 } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { QueueableMutationField } from '#graphql/generated/mutationDocuments.generated';
 import type { LocalWrite, LocalWriteBinding, RegisteredWrite } from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
 
@@ -67,9 +68,16 @@ export interface RegisteredRowWrite {
   readonly replay: ReplayHooks;
 }
 
+/** A local write's answer: only fields the API lets a client queue (`offline-classes.json`). */
+type QueueableAnswer<TData> = {
+  [K in keyof TData]: K extends QueueableMutationField | '__typename'
+    ? TData[K]
+    : never;
+};
+
 /** Declares a replica scope's write: its queue settings, rows and replay hooks. */
 export const defineRowWrite = <
-  TData,
+  TData extends QueueableAnswer<TData>,
   TVariables extends OperationVariables,
   TInputs extends LocalInputs,
 >(

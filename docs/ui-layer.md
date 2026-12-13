@@ -31,7 +31,10 @@ optional:
   `state`, `footer`, and — in `scroll` mode — `onScroll` (an animated scroll
   handler) and `scrollTestID`. It never applies the top inset: the navigator
   does, and `__tests__/navigation/screenTopInset.test.tsx` renders the
-  composition to prove the inset lands once. A bare `<SafeAreaView>` with no
+  composition to prove the inset lands once. Only the three hero registrations
+  draw under the status bar (`edgeToEdgeScreenLayout`) and only
+  `RootNavigator.tsx` lays out a navigator screen (`navigatorScreenLayout`)
+  (`no-restricted-syntax` `edgeToEdgeLayoutUse`, `navigatorLayoutUse`). A bare `<SafeAreaView>` with no
   `edges` insets all four sides, and is the usual way a second inset happens.
 - **A screen's header is the platform's bar.** Every native stack spreads
   `stackScreenOptions` (`src/navigation/stackScreenOptions.ts`), which keeps
@@ -102,7 +105,8 @@ optional:
 - **One gutter.** `gutter="page"` (the default) is the only way a screen states
   its horizontal inset; `gutter="none"` is for a `scroll="list"` screen whose
   list owns its content inset. Content below the scaffold carries no edge inset
-  of its own (`__tests__/ui/pageGutterHasOneAuthor.test.ts`).
+  of its own (`no-restricted-syntax` `pageGutterRead`, which the gutter-author
+  override in `eslint/project.js` allows the page containers).
 - **Trailing space.** `scroll | none` pad by the bottom inset plus
   `layout.pageBottom`; a `footer` takes the inset instead. A `list` child reads
   the same value from `useScreenListInset()`.
@@ -127,7 +131,9 @@ optional:
   shells. A pushed screen whose back is plain `goBack` is `SubScreen`, never
   `Screen` with a hand-built `back`. A form sheet's header is `SheetHeader`
   (close, centred title, primary confirm); only templates render `Header`.
-  `__tests__/ui/screenUsesTheScaffold.test.ts` holds all of this.
+  `no-restricted-syntax` `screenRendersNoScaffold`, `handRolledSafeArea`,
+  `plainBackOnScreen` and `gutterOffWithoutList`, and the Header and BackButton
+  zones in `BOUNDARY_ZONES` (`eslint/boundaries.js`), hold all of this.
 - **`Sheet`** (`src/components/templates/Sheet.tsx`) is every bottom sheet:
   only it and `ActionTray` render a `BottomSheetModal` (a one-door policy in
   `eslint/boundaries.js`). It takes `view | form | list`. `view`, the default,
@@ -147,7 +153,7 @@ optional:
     gutters `view` and `form` content; a `list` host puts
     `layout.pageGutter` on its header and its list's content container, never
     on a wrapper, so the whole width scrolls the list rather than dragging the
-    sheet (`pageGutterHasOneAuthor.test.ts`).
+    sheet (`no-restricted-syntax` `listSheetSkipsGutter`).
   - **One bar, in gorhom's handle slot.** A sheet's bar is `SheetHeader`,
     passed as `header`, or rendered by the content through `SheetHeaderSlot`
     (`headerFromContent`) when the form's state owns its handlers; `title` and
@@ -243,7 +249,7 @@ Three rules, each held by a test:
   list-wide actions, stacked in the gutter. The gap to the rows is theirs, so
   the rows stop short of them while scrolling instead of passing flush under
   them. The list takes no lead-in: `useScreenListInset({ belowControls: true })`
-  (`__tests__/ui/listUnderControlsTakesNoLeadIn.test.ts`), and a list with its
+  (`no-restricted-syntax` `listUnderControlsTakesLeadIn`), and a list with its
   own content style drops its top padding.
 - **A zero-size child still takes a gap.** Render `null`, not an empty view; a
   `Sheet` or `Dialog` (portal or absolute) takes none.
@@ -256,13 +262,13 @@ core and have no React Native in them. A host registers what shows them:
 
 - **Toasts:** `ToastProvider` registers itself through `_setToastDispatch` and
   pairs each outcome type with its haptic (success, error, warning; `info` is
-  silent). No caller fires a haptic beside a toast
-  (`outcomeHapticHasOneOwner.test.ts`).
+  silent; `Toast.test.tsx`). No caller fires a haptic beside a toast
+  (`no-restricted-syntax` `outcomeHapticBesideToast`).
 - **An alert reports a failure or asks a question; news is a toast.** So one
   that only tells is trouble, and no rating request follows it soon. An alert
   offering a choice is a question, and a failure that offers one says so itself
-  (`presentFailure`). `alertsAreFailuresOrQuestions.test.ts` holds its copy to
-  that.
+  (`presentFailure`). `no-restricted-syntax` `alertCarriesNews` holds its copy
+  to that.
 - **Alerts:** `installNativePlatform` registers the OS alert at startup, so an
   alert raised before the app renders still shows. `AlertProvider` replaces it
   with the app's dialog once it mounts. A button whose action presents native UI
@@ -295,7 +301,8 @@ they read it.
   shadow off. A grouped list puts each group's heading above its cards. The row
   itself is `rowSurface` (its fill) and `rowContent` (the slot layout inside
   it), in `src/styles/commonStyles.ts`, with no gap, radius, border or shadow of
-  its own (`rowsAreCards.test.ts`). Their steps are the named `theme.layout.row*`
+  its own (`no-restricted-syntax` `rowPrimitiveDrawsCard`, `rowWrapperOrClip`
+  and `rowCardDrawsNoCard`). Their steps are the named `theme.layout.row*`
   tokens (`rowInset`, `rowInsetHorizontal`, `rowSlotGap`, `rowTextGap`), so
   density scales them.
 - **A row shows its photo or nothing** (`RowThumbnail` returns `null` without a
@@ -509,9 +516,10 @@ they read it.
   raw white literal, and an `on*` token over a fill it does not name.
   **`__tests__/ui/onFillTextUsesItsToken.test.ts`** keeps what needs more than
   one file — a shared fill overridden locally — and the contrast maths.
-- **`src/theme/__tests__/foundations.test.ts`** asserts light and dark declare the
-  same colour, shadow and motion keys. A token defined in one theme only is
-  invisible until someone switches appearance, and then the style silently drops.
+- **`appThemes` in `src/theme/unistyles.ts` types each theme as the other**, so
+  a token one lacks fails to compile; `foundations.test.ts` keeps that motion is
+  one object. A token defined in one theme only is invisible until someone
+  switches appearance, and then the style silently drops.
 
 ## Motion
 
@@ -654,7 +662,8 @@ they read it.
   In a sheet its `autoFocus` waits for the sheet to stop moving, once: a field
   focused while the sheet slides in is measured under the keyboard and scrolled
   out of view.
-- **A form sheet names no stops; it sizes to its content** (`sheetStops.test.ts`).
+- **A form sheet names no stops; it sizes to its content** (`SheetProps` in
+  `src/components/templates/Sheet.tsx`).
   gorhom's `interactive` lift raises it whole above the keyboard, and once the
   content passes what is left above the keyboard gorhom shrinks the content area
   to fit. Its scroll view is plain: a keyboard-aware one scrolls by the field's
@@ -664,7 +673,8 @@ they read it.
   all sat above the keyboard with the header in view; the lowest field sat flush
   on it, brought there by Android's own scroll-to-focus. iOS has no such scroll,
   so a field below what gorhom's shrink leaves visible is checked on iOS.
-- **A sheet set to `extend` has one stop** (`sheetStops.test.ts`): gorhom locks
+- **A sheet set to `extend` has one stop** (`SheetProps` in
+  `src/components/templates/Sheet.tsx`): gorhom locks
   its content below its top stop, so from a lower one it moves the sheet and a
   keyboard-aware scroll overshoots by that move.
   `BottomSheetFormScrollView` is a gorhom-registered `KeyboardAwareScrollView`
@@ -705,8 +715,8 @@ they read it.
   (`index out of bounds, not enough layouts`). The mechanism, and the hooks that
   can defer internally, are in
   [`flashlist-layout-index-race.md`](flashlist-layout-index-race.md).
-- **`perfCallbacks.CellRendererComponent` and `onCommitLayoutEffect`.**
-  FlashList's own viewability is geometric and lags 250 ms, so the renderer is how
+- **`perfCallbacks.CellRendererComponent` and `onCommitLayoutEffect`**, both
+  (`no-restricted-syntax` `flashListHalfWired`). FlashList's own viewability is geometric and lags 250 ms, so the renderer is how
   blank cells are counted; the commit callback drives the `hasContentLayout`
   latch. The renderer is sampled per session, so `undefined` in an unsampled
   session is normal ([`flashlist-performance-analysis.md`](flashlist-performance-analysis.md)

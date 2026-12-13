@@ -95,20 +95,4 @@ describe('what a rejected image shows the user', () => {
       imageErrorMessage(t, item, false),
     );
   });
-
-  it('every locale carries the copy, so no reader falls back to English', () => {
-    for (const locale of ['en', 'es', 'it', 'sq']) {
-      const tree = mergedLocale(locale) as {
-        imageUpload: Record<string, string>;
-      };
-      for (const key of [
-        'invalidTypeBody',
-        'unreadableBody',
-        'profileTooLargeBody',
-        'itemTooLargeBody',
-      ]) {
-        expect(typeof tree.imageUpload?.[key]).toBe('string');
-      }
-    }
-  });
 });

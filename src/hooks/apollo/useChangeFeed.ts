@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useSubscription } from '@apollo/client/react';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { FEED_KINDS } from '#apollo/feed/feedRegistry';
@@ -13,7 +12,7 @@ import {
 } from '#services/subscriptions/settledWork';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { reportSubscriptionError } from '#apollo/utils/subscriptionErrorHandler';
-import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
+import { useRecoveringSubscription } from './useRecoveringSubscription';
 
 const WORK_KINDS: Record<SettledWorkType, SettledWork['kind']> = {
   [SettledWorkType.ReceiptParse]: 'receiptParse',
@@ -38,7 +37,7 @@ export function useChangeFeed(userId: string): void {
     return () => feedEngine.stop();
   }, [userId]);
 
-  const pokes = useSubscription(FeedPokesDocument, {
+  useRecoveringSubscription(FeedPokesDocument, {
     variables: { kinds: KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
@@ -47,11 +46,10 @@ export function useChangeFeed(userId: string): void {
       if (poke.work) announceWorkSettled(settledWorkOf(poke.work));
       else feedEngine.receivePoke(poke);
     },
-    // Transport churn is recovered below; any other failure leaves the device
-    // without live updates, so it is reported.
+    // Transport churn is recovered by the hook; any other failure leaves the
+    // device without live updates, so it is reported.
     onError: error => {
       reportSubscriptionError(operationNameOf(FeedPokesDocument), error);
     },
   });
-  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, false);
 }

@@ -2,6 +2,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { refetchByName } from '#apollo/utils/refetchByName';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { storeChoiceTarget, type StoreChoice } from '#domain/stores';
 import { useStoreOwner } from '#entities/store/storeData';
@@ -55,13 +56,11 @@ export function useUsualStoreWrites(homeId: string | null) {
     // "Could you save?" compares the list at these stores. It is another
     // feature's query, so it is named rather than imported.
     if (settled.status === 'applied') {
-      void client
-        .refetchQueries({ include: ['ListSavings'] })
-        .catch((error: unknown) => {
-          errorService.reportError(error, {
-            operation: 'Refresh list savings',
-          });
+      void refetchByName(client, ['ListSavings']).catch((error: unknown) => {
+        errorService.reportError(error, {
+          operation: 'Refresh list savings',
         });
+      });
     }
     return settled.status !== 'failed';
   };

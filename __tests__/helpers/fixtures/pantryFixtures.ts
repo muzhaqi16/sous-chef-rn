@@ -186,9 +186,6 @@ export const heldStacks = (pantryId: string): PantryItemRow[] =>
     ) ?? []
   ).map(row => decodeRow(PANTRY_ITEM_TABLE, row));
 
-/** A stack's ranked units, as the server answers them on its row. */
-export type RankedUnitFixture = PantryItemRow['consumptionUnits'][number];
-
 /** `stackId`'s row holding these ranked units, as the feed lands it. */
 export function landStackUnits(
   stackId: string,

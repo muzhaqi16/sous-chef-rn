@@ -563,7 +563,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
   failed rows a write of their own under a new key, and a row that landed is never counted again.
   A list create's lines go on as an add to the list it made (`NarrowedEntry.mutation`), since a
   create resent for a list that exists is refused. The results are `results`, or a list create's
-  `itemResults` (`elementResultsOf`, `elementResultFields.test.ts`).
+  `itemResults` (`elementResultsOf`; codegen writes `ELEMENT_RESULT_FIELDS` from the schema).
   Rows answering only `RETRY` reopen that write and defer the entry (`BatchRowDeferredError`); any
   other refused row sends it to the changes not saved (`BatchRowRefusedError`). Online, a batch's
   first refused row is `Settled.refusedElement`, which the sending hook tells the person.
@@ -771,7 +771,7 @@ tri-state: `true`/`false` once proven, `null` untried since the link dropped.
 - `isApiUnavailable = apiReachable === false || shouldTreatAsOffline`: the server cannot be reached.
   This is the app's one meaning of offline. A feature reads it through `useIsApiUnavailable`, and
   `isOnline` itself stays in transport, because it reads as online through an API outage on working
-  Wi-Fi (`__tests__/architecture/offlineHasOneMeaning.test.ts`).
+  Wi-Fi (`no-restricted-syntax` `rawConnectivity`).
 
 **API down while online (timeout / captive portal / gateway):** the **`apiReachabilityBreaker`** circuit
 breaker (`closed | open`) drives `apiReachable`. `networkStatusLink` (above `retryLink`, so one outcome
@@ -859,9 +859,11 @@ Who reads what:
 
 `everyWriteDeclaresItsOfflineClass.test.ts` fails on a mutation declared neither way, or both. The
 API's classes (`@offlineSafe`, `@offlineReview`, `@onlineOnly`) say what a client may queue: a client
-may be stricter, never looser. The gate reads them from the installed `@muzhaqi16/api-schema`'s
-`offline-classes.json`, the version codegen takes the schema from, and fails on a local write the
-API keeps `ONLINE_ONLY` or a mutation it does not class. Reads are not declared: a held scope is read from its rows, and an online
+may be stricter, never looser. Codegen reads them from the installed `@muzhaqi16/api-schema`'s
+`offline-classes.json`, the version it takes the schema from, into `OfflineClassOf` and
+`QueueableMutationField` (`mutationDocuments.generated.ts`): `defineRowWrite` refuses the document
+of a mutation the API keeps `ONLINE_ONLY`, and the generated file fails typecheck on a mutation the
+API does not class. Reads are not declared: a held scope is read from its rows, and an online
 read made offline is `useDataState`'s `offline`.
 
 Worth knowing beyond the pattern:

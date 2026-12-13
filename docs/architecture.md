@@ -166,7 +166,7 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 
 `src/app/installNativePlatform.ts` assembles the mobile adapters, and `index.js`
 imports it right after the startup clock, the startup profiler and the crypto
-polyfill (`platformInstallOrder.test.ts` pins that). Each adapter delegates
+polyfill (the `entryImportOrder` entry of `no-restricted-syntax` pins that). Each adapter delegates
 through an arrow or a getter, so Metro's inline requires load a native module at
 its first use, not during the install. `jest.setup.js` installs the in-memory
 platform (`__tests__/helpers/memoryPlatform.ts`) the same way.
@@ -204,14 +204,14 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 
 ### Where each folder sits
 
-| Folder | Role | May import |
-|---|---|---|
-| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain, `src/types`, `src/constants`, `src/i18n/types`, pure libraries (`date-fns`, `fraction.js`, ids, hashes); no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
-| `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks |
-| `hooks/`, `src/hooks/` (not `src/hooks/data/` or `src/hooks/apollo/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
-| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/`, `src/apollo/` | data layer | anything |
-| `store/`, `src/store/` | app state | as § State says |
-| `src/utils/`, a feature's `utils/` and `types.ts`, `src/{types,constants,context,navigation,config,i18n,styles,theme}/` | support code | domain types and values passed in; no storage, transport or generated module (`sous-chef/support-imports`) |
+| Folder                                                                                                                                                                  | Role                                   | May import                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a feature's or entity's `domain/`, `src/domain/`                                                                                                                        | domain: the app's types and pure rules | domain, `src/types`, `src/constants`, `src/i18n/types`, pure libraries (`date-fns`, `fraction.js`, ids, hashes); no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
+| `screens/`, `components/`, `ui/`, `context/`, `src/components/`                                                                                                         | presentation                           | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks                                                                                         |
+| `hooks/`, `src/hooks/` (not `src/hooks/data/` or `src/hooks/apollo/`), a `use*.ts` beside a component                                                                   | view models                            | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves                                                                                                               |
+| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/`, `src/apollo/` | data layer                             | anything                                                                                                                                                                                                              |
+| `store/`, `src/store/`                                                                                                                                                  | app state                              | as § State says                                                                                                                                                                                                       |
+| `src/utils/`, a feature's `utils/` and `types.ts`, `src/{types,constants,context,navigation,config,i18n,styles,theme}/`                                                 | support code                           | domain types and values passed in; no storage, transport or generated module (`sous-chef/support-imports`)                                                                                                            |
 
 - **An entity's data module** is `src/entities/<entity>/<entity>Data.ts`. It
   exports read hooks under the app's names (`usePantryItem(id)`) and the
@@ -280,12 +280,12 @@ The rule arrived after most of the code, so the code reaches it in steps
 
 The larger pieces start when something calls for them, each as its own change:
 
-| Piece | Starts when |
-|---|---|
+| Piece                                                                                                                                                            | Starts when                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads | the next API contract change that forces a queue migration, or reuse against a second API |
-| Repository contracts and their injection | a second implementation exists |
-| Online reads leave hooks for the data layer | another client or REST is chosen, or a converted hook's online read is in the way |
-| A feature converted whole | little of it is left to convert |
+| Repository contracts and their injection                                                                                                                         | a second implementation exists                                                            |
+| Online reads leave hooks for the data layer                                                                                                                      | another client or REST is chosen, or a converted hook's online read is in the way         |
+| A feature converted whole                                                                                                                                        | little of it is left to convert                                                           |
 
 Where a decision could go either way, take the one closer to that end state.
 
@@ -378,7 +378,8 @@ adds an import of the screen-bearing registry to a launch-path module.
 A feature is a module with a public surface. Reaching past it is blocked by
 ESLint (`boundaries/dependencies`). The one statement of what is internal is
 `BOUNDARY_ELEMENTS` in `eslint/boundaries.js`, which classifies every `src`
-file (`boundaryElementsCoverSrc.test.ts`):
+file (`boundaries/no-unknown-files`; the layers select by path so they do not
+count):
 
 - **Internal:** `context/`, `utils/`, `components/`, `cache/`,
   `hooks/mutations/` and `graphql/`. A component two features want is a kit component; an operation
@@ -390,7 +391,10 @@ file (`boundaryElementsCoverSrc.test.ts`):
   `store/`, `testIDs.ts`, `manifest.ts`, `types.ts`, and the types of
   `*Fragments.generated.ts`. A feature store MUST call
   `registerSessionScopedStore`: `SESSION_SCOPED_STATE` only reaches the root
-  store.
+  store. One that persists does so through `persistStore`
+  (`#store/persistedStores`), whose `name` is a `SessionScopedPersistedKey` or a
+  `KeptPersistedKey` (the `zustand/middleware` `persist` import ban and
+  `no-restricted-syntax` `rawPersist`).
 
 This section gives the reasoning; it does not keep a second copy of the list.
 
@@ -438,9 +442,10 @@ code it extends:
   a separate hook (`useRecipeDiscovery` over `useCatalogDiscovery` and
   `useServerRecipeSuggestions`).
 
-With the flag off, the feature does what it did before the capability existed. The keychain strings are pinned by
-`src/native/storage/__tests__/keychainServiceNames.test.ts`: the OS keychain is keyed by
-service name, so changing one on a shipped app signs every user out silently.
+With the flag off, the feature does what it did before the capability existed. The keychain strings
+are held by `src/native/storage/__tests__/keychainUpgrade.test.ts`, which reads what the shipped
+build stored under them: the OS keychain is keyed by service name, so changing one on a shipped
+app signs every user out silently.
 
 `src/app/` is the composition root: the modules that assemble the mobile host —
 the platform install, the Apollo client built over the native socket
@@ -591,7 +596,11 @@ store, so a feature store that does not call
 `registerSessionScopedStore(name, reset)` keeps its data across a sign-out with
 nothing failing. `sessionEndLeavesNoData.test.ts` and
 `sessionEndClearsPersistedFeatureStores.test.ts` assert a populated feature
-store is emptied by `LOGOUT`.
+store is emptied by `LOGOUT`. A persisted one persists through `persistStore`
+(`#store/persistedStores`), whose `name` is a `SessionScopedPersistedKey`, which
+a session end deletes, or a `KeptPersistedKey`; zustand's own `persist` is
+banned elsewhere (`no-restricted-imports`, and `no-restricted-syntax`
+`rawPersist`).
 
 ---
 
@@ -647,7 +656,8 @@ must select it directly** — spreading a fragment that selects it is not enough
 `@graphql-eslint/require-selections` asks for the `id` but accepts one inside a
 spread; `sous-chef/selects-key-field-directly` holds the direct half. Masking hides the
 fragment's fields from the parent, including the key field — without an explicit
-`id`, `cache.identify` throws.
+`id`, `cache.identify` warns and returns `undefined`, and `useFragment` reads
+nothing.
 
 Full guidance — fragment composition and masking templates
 ([§ Fragment Composition & Data Masking](apollo-client-patterns.md#fragment-composition--data-masking)),
@@ -665,6 +675,10 @@ Set in `src/apollo/defaultOptions.ts` (`dataMasking: true` in `src/apollo/client
 | `query.fetchPolicy`      | `cache-first`       | A one-shot read works offline; a caller needing fresh data opts out          |
 | `errorPolicy` (all)      | `all`               | Partial data + errors both reach the hook, instead of errors swallowing data |
 
+The `query` defaults are held by a `satisfies` in `defaultOptions.ts`; a caller
+that opts out of `cache-first` is named, with why, in the `oneShotNetworkOnly`
+allow in `eslint/project.js`.
+
 ### Links
 
 `src/apollo/links/` composes the request pipeline: auth and token refresh,
@@ -678,15 +692,20 @@ close-code verdicts are covered in
 
 Connections paginate through `usePagination` (`src/hooks/utils/usePagination.ts`)
 with `PaginationFooter` (`src/components/atoms/PaginationFooter.tsx`) as the
-list footer:
+list footer. It reads each next page with `fetchPage` (`src/hooks/utils/fetchPage.ts`)
+beside the list's watcher, from the `observable` its `useQuery` returns:
 
 ```tsx
+const { data, loading, observable, refetch } = useQuery(ListDocument, {
+  variables,
+});
 const { hasMore, loadMore, isLoadingMore } = usePagination({
   pageInfo: data?.itemsConnection?.pageInfo,
   loading,
   itemCount: items.length,
-  fetchMore,
+  observable,
   cursorVariableName: 'cursor',
+  restart: refetch,
 });
 
 <FlashList
@@ -851,14 +870,15 @@ HomeDetail`) pauses the tabs from the second push down.
   and gesture effects keep running on every commit. Right for four FlashLists,
   wrong almost everywhere else — every other navigator stays on `'pause'`, and
   adding a fifth tab or a heavy subscription should prompt re-measuring.
-  `HomeTabs.test.tsx` and `RootNavigator.test.tsx` assert these are the ONLY
-  two opt-outs.
+  `satisfies` in `HomeTabs.tsx` and `RootNavigator.tsx` keeps each `'none'`, and
+  the `inactiveBehaviorOutsideHome` restricted-syntax entry keeps them the only
+  two.
 
   **A secondary consumer of another tab's query must stand its watcher down
   while blurred.** `'none'` does not make watchers free: a live watcher on
   another tab's query re-renders the hidden tab on every write there, and a
-  consumer keyed by that data (`useRecipeDiscovery`, keyed by the ingredient
-  list) calls its API from a hidden tab. So it passes
+  consumer keyed by that data calls its API from a hidden tab (no hook needs
+  this today). So it passes
   `{ skip: !isFocused, fetchPolicy: 'cache-first' }` driven by
   `useFocusEffect`. `cache-first` is load-bearing: Apollo resets a re-enabled
   query to its initial policy, so `skip` alone costs a `cache-and-network`
@@ -1004,12 +1024,11 @@ app's project: a project of their own holds a second copy of `src`, and ESLint's
 single-run mode builds one Program per `tsconfig.json` with nothing shared
 (typescript-eslint#13109), which ran CI's lint out of heap.
 ESLint reaches them through `parserOptions.projectService`, which resolves
-each file against the project that owns it rather than a named one. That matters
-because a type-aware rule guards with `if (!services?.program) return {}`: a file
-no project claims reports nothing, which reads exactly like a clean file.
-`e2e/` was in that state until it got its own tsconfig.
-`__tests__/lint/typeAwareRulesHaveTypes.test.ts` asserts a type-aware rule fires
-in every tier.
+each file against the project that owns it rather than a named one. With
+`projectService` and no `allowDefaultProject`, a file no tsconfig claims is a
+parse error, and a typed `@typescript-eslint` rule on a file with no program
+throws, so neither passes as clean. `e2e/` has its own tsconfig for that
+reason.
 
 `@typescript-eslint/no-unnecessary-condition` runs on all of `src/**`, with no
 exclusions. It earns its place on one shape nothing else catches: a METHOD read

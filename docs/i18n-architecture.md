@@ -117,8 +117,10 @@ Two duplicates are not duplicates, and one is:
   `commonValidation.*` or `recipes.diet.*` only exists once the enum value is
   substituted in, so no call site names it and nothing can be re-pointed at it.
   Two of them holding the same string is not collapsible — both must exist for
-  their own lookup to resolve. `enumKeyCoverage.test.ts` and
-  `composedKeyNamespaces.test.ts` keep those namespaces complete.
+  their own lookup to resolve. Types keep those namespaces complete (data-layer
+  enum → domain union → `TranslationKey`, and `KeyUnder<'ns'>` on the message
+  helpers); `enumKeyCoverage.test.ts` holds the one String-typed namespace,
+  `itemPhotos.perspective`.
 - **One English word, two grammatical roles.** `Default` is _Predeterminado_ or
   _Predeterminada_ depending on the noun; `Invite` is _Invitación_ (the thing)
   or _Invitar_ (the button); `Back` is _Atrás_ (direction) or _Reverso_ (of a
@@ -199,22 +201,23 @@ reading rather than attempting the judgement.
 
 ## Guards that exist today
 
-| guard                                                                      | catches                                                                          |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `i18next/no-literal-string` (jsx-only)                                     | literals in JSX text and copy-carrying attributes                                |
-| `no-restricted-syntax` (`toast*`)                                          | untranslated text reaching `alertService` / `toastService`                       |
-| `sous-chef/no-module-level-t`                                              | module-scope `t` used where a component renders                                  |
-| `no-restricted-imports` on `getI18n`                                       | reaching the i18next instance to translate instead of `t`                        |
-| `TranslationKey` (`src/i18n/i18next.d.ts`)                                 | a key passed to `t`, or stored in a typed field, that `en.json` does not declare |
-| `__tests__/i18n/keysExist.test.ts`                                         | a key literal stored in a plain-string slot that `en.json` does not declare      |
-| `__tests__/i18n/localeParity.test.ts`                                      | keys missing from a locale                                                       |
-| `__tests__/i18n/moduleLevelCopyTables.test.ts`                             | copy held in module-level tables                                                 |
-| `__tests__/i18n/canonicalVocabulary.test.ts`                               | the same string declared in two namespaces (drift)                               |
-| `sous-chef/no-number-noun-concat`                                          | `${count} ${t('noun')}` shapes and literal `'s'` appends                         |
-| `__tests__/i18n/pluralCategories.test.ts`                                  | a locale missing a CLDR plural category it needs                                 |
-| `__tests__/i18n/addresseeGender.test.ts`                                   | copy inflected for the reader's gender                                           |
-| `__tests__/i18n/entityLabelAgreement.test.ts`                              | a determiner before an interpolated entity noun, and unreviewed new slots        |
-| `__tests__/i18n/enumKeyCoverage.test.ts` + `composedKeyNamespaces.test.ts` | runtime-composed key namespaces with holes                                       |
+| guard                                                                                             | catches                                                                          |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `i18next/no-literal-string` (jsx-only)                                                            | literals in JSX text and copy-carrying attributes                                |
+| `no-restricted-syntax` (`toast*`)                                                                 | untranslated text reaching `alertService` / `toastService`                       |
+| `sous-chef/no-module-level-t`                                                                     | module-scope `t` used where a component renders                                  |
+| `no-restricted-imports` on `getI18n` + `no-restricted-syntax` `getI18nCall`                       | reaching the i18next instance to translate instead of `t`                        |
+| `TranslationKey` (`src/i18n/i18next.d.ts`)                                                        | a key passed to `t`, or stored in a typed field, that `en.json` does not declare |
+| `__tests__/i18n/keysExist.test.ts`                                                                | a key literal stored in a plain-string slot that `en.json` does not declare      |
+| `Translations` (`src/i18n/localeTypes.ts`), each manifest's `locales` and `config.ts`             | a key missing from, or extra in, a locale                                        |
+| `no-restricted-syntax` (`moduleLevelProse`, `moduleLevelTranslate`)                               | copy held in module-level tables                                                 |
+| `__tests__/i18n/canonicalVocabulary.test.ts`                                                      | the same string declared in two namespaces (drift)                               |
+| `sous-chef/no-number-noun-concat`                                                                 | `${count} ${t('noun')}` shapes and literal `'s'` appends                         |
+| `__tests__/i18n/pluralCategories.test.ts`                                                         | a locale missing a CLDR plural category it needs                                 |
+| `__tests__/i18n/addresseeGender.test.ts`                                                          | copy inflected for the reader's gender                                           |
+| `__tests__/i18n/entityLabelAgreement.test.ts`                                                     | a determiner before an interpolated entity noun, and unreviewed new slots        |
+| types: data-layer enum → domain union → `TranslationKey`; `KeyUnder<'ns'>` on the message helpers | runtime-composed key namespaces with holes                                       |
+| `__tests__/i18n/enumKeyCoverage.test.ts`                                                          | holes in `itemPhotos.perspective`, composed from a plain string                  |
 
 None of them proves completeness. A string reaching JSX through a variable is
 invisible to all of them — that is the gap pseudolocalization would close.

@@ -709,6 +709,7 @@
     "passwordRequired": "La password è obbligatoria",
     "passwordMin": "La password deve contenere almeno 8 caratteri",
     "passwordMax": "La password deve contenere al massimo 72 caratteri",
+    "passwordMaxBytes": "La password è troppo lunga. Le lettere accentate e gli altri simboli contano come più di un carattere.",
     "passwordLowercase": "È richiesta almeno una lettera minuscola",
     "passwordUppercase": "È richiesta almeno una lettera maiuscola",
     "passwordNumber": "È richiesto almeno un numero",

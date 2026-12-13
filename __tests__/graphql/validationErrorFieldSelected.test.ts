@@ -11,7 +11,9 @@
  * The mechanism is reached only if the OPERATION selects `issues { path }`. Apollo hands
  * back what the document asked for, so a document that omits it drops the name
  * the server sent, `validationFieldName` returns null, and the localized branch
- * becomes unreachable — for every refusal, forever.
+ * becomes unreachable — for every refusal, forever. A `... on ValidationError`
+ * arm without `issues { path }` is the `validationErrorArmWithoutIssues` lint
+ * entry's finding; a mutation with no arm at all is this test's.
  *
  * Nothing else catches this. It type-checks (the generated union branch simply
  * lacks the field), it never errors (`defaultValue` degrades to copy that looks
@@ -52,7 +54,7 @@ function graphqlFiles(dir: string): string[] {
   return out;
 }
 
-/** Mutations whose result union includes `ValidationError`, and whether they select its `issues { path }`. */
+/** Mutations whose result union includes `ValidationError`, and whether they select its arm. */
 function auditMutations(schema: GraphQLSchema) {
   const mutationFields = schema.getMutationType()?.getFields() ?? {};
   const compliant: string[] = [];
@@ -90,22 +92,14 @@ function auditMutations(schema: GraphQLSchema) {
         continue;
       }
 
-      const selectsField = root.selectionSet.selections.some(
+      const selectsArm = root.selectionSet.selections.some(
         selection =>
           selection.kind === Kind.INLINE_FRAGMENT &&
-          selection.typeCondition?.name.value === 'ValidationError' &&
-          selection.selectionSet.selections.some(
-            sub =>
-              sub.kind === Kind.FIELD &&
-              sub.name.value === 'issues' &&
-              !!sub.selectionSet?.selections.some(
-                path => path.kind === Kind.FIELD && path.name.value === 'path',
-              ),
-          ),
+          selection.typeCondition?.name.value === 'ValidationError',
       );
 
       const label = `${definition.name.value} (${relative(ROOT, file)})`;
-      if (selectsField) compliant.push(label);
+      if (selectsArm) compliant.push(label);
       else missing.push(label);
     }
   }
@@ -119,7 +113,7 @@ describe('a refusable mutation selects ValidationError.issues', () => {
   );
   const { compliant, missing } = auditMutations(schema);
 
-  it('selects `issues { path }` on every mutation whose union can return a ValidationError', () => {
+  it('selects a `... on ValidationError` arm on every mutation whose union can return one', () => {
     expect(missing.sort()).toEqual([]);
   });
 

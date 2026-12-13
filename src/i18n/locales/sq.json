@@ -709,6 +709,7 @@
     "passwordRequired": "Fjalëkalimi është i detyrueshëm",
     "passwordMin": "Fjalëkalimi duhet të ketë të paktën 8 karaktere",
     "passwordMax": "Fjalëkalimi duhet të ketë maksimumi 72 karaktere",
+    "passwordMaxBytes": "Fjalëkalimi është shumë i gjatë. Shkronjat me theks dhe simbolet e tjera numërohen si më shumë se një karakter.",
     "passwordLowercase": "Kërkohet të paktën një shkronjë e vogël",
     "passwordUppercase": "Kërkohet të paktën një shkronjë e madhe",
     "passwordNumber": "Kërkohet të paktën një numër",

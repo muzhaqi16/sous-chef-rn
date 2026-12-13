@@ -20,8 +20,8 @@ type SettingGroup = 'ui' | 'regional' | 'shopping';
 
 /**
  * Every account setting the app writes, by the `updateSettings` input group
- * that carries it. A new setting is a line here, selected in `GetUserSettings`
- * (`serverSettingsAreSelected.test.ts`).
+ * that carries it. A new setting is a line here, selected on `account_row`
+ * (`applyAccountSettings` does not compile without it).
  */
 const SETTING_GROUPS = {
   theme: 'ui',

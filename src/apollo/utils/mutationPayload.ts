@@ -1,5 +1,6 @@
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isRecord } from '#utils/isRecord';
+import { ELEMENT_RESULT_FIELDS } from '#graphql/generated/mutationDocuments.generated';
 import {
   TopLevelErrorCode,
   type Mutation,
@@ -9,7 +10,8 @@ import {
  * The two structural rules every errors-as-data reader depends on: which field
  * holds the payload, and whether it is the success member. Answered ONCE — a
  * classifier that diverges from the replay one dequeues a queued write as
- * success while its cache entry stays reverted. `mutationResultInvariants` guards.
+ * success while its cache entry stays reverted. `mutationResultInvariants` (the
+ * unions) and the `mutationRootFieldCount` lint entry (the operations) guard it.
  */
 
 /** The `__typename` of every member a mutation's result union can resolve as. */
@@ -96,15 +98,6 @@ export function appliedPayload<TData>(
   }
   return payload as AppliedPayload<TData>;
 }
-
-/**
- * The payload fields a batch answers its elements' `BatchElementResult`s in:
- * `itemResults` is a list create's lines (`elementResultFields.test.ts`).
- */
-export const ELEMENT_RESULT_FIELDS: readonly string[] = [
-  'results',
-  'itemResults',
-];
 
 /** A batch answer's per-element results, in request order; none for any other answer. */
 export function elementResultsOf(payload: unknown): readonly unknown[] {

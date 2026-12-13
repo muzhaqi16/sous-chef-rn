@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 /** A question step onboarding can reopen at after the app restarts. */
@@ -80,7 +80,7 @@ export const initialOnboardingProgress: Pick<
 };
 
 export const useOnboardingProgressStore = create<OnboardingProgressState>()(
-  persist(
+  persistStore(
     set => ({
       ...initialOnboardingProgress,
       recordCooksFor: count => set({ cooksFor: count }),

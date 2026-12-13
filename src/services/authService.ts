@@ -66,6 +66,7 @@ import {
   deviceRegionCurrency,
   isUnchosenCurrency,
 } from '#domain/regionCurrency';
+import type { MirroredSettings } from '#domain/serverSettings';
 import type {
   NewAccount,
   SignInCredentials,
@@ -147,10 +148,17 @@ async function applyRegionCurrencyDefault(
 }
 
 // The masked AuthPayload resolved into a plain LoginUser via the Apollo cache.
+// Sign-in seeds the settings mirror from it, so it selects every mirrored
+// setting: a new device paints the account's values before any settings read.
 interface ResolvedAuthPayload {
   accessToken: string;
   refreshToken: string;
-  user: LoginUserFragment;
+  user: LoginUserFragment & {
+    settings: Pick<
+      NonNullable<LoginUserFragment['settings']>,
+      keyof MirroredSettings
+    > | null;
+  };
   account: Account_RowFragment | null;
 }
 

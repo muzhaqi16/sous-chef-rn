@@ -1,3 +1,4 @@
+import { name, displayName } from '../../app.json';
 import type { FeatureFlag } from './featureFlags';
 
 /**
@@ -7,11 +8,11 @@ import type { FeatureFlag } from './featureFlags';
  */
 export interface AppConfig {
   identity: {
-    /** Must match `app.json` → `name`. */
+    /** `app.json` → `name`, read from it. */
     name: string;
-    /** Must match `app.json` → `displayName`. */
+    /** `app.json` → `displayName`, read from it. */
     displayName: string;
-    webAppUrl: string;
+    webAppUrl: `https://${string}`;
     deepLink: {
       /** Custom URL scheme, without `://`. */
       scheme: string;
@@ -58,8 +59,8 @@ export interface AppConfig {
 
 export const appConfig: AppConfig = {
   identity: {
-    name: 'SousChef',
-    displayName: 'Sous Chef',
+    name,
+    displayName,
     webAppUrl: 'https://souschef.dev',
     deepLink: {
       scheme: 'souschef',

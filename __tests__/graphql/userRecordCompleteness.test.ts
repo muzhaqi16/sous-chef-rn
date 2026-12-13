@@ -95,9 +95,10 @@ describe('every writer of a User record writes what the readers read', () => {
   // `displayName` is how a housemate and a collaborator are named on screen. It
   // is gated by the sharing relationship rather than by profile visibility, so
   // it is readable where `profile` is not, and the cells read it directly off
-  // the User record rather than through the profile.
-  it.each(['id', 'displayName'])('every User record carries %s', fieldName => {
-    const short = records.filter(s => !s.fields.includes(fieldName));
+  // the User record rather than through the profile. `id` is held by lint
+  // (`@graphql-eslint/require-selections`, and `aliasedKeyField` for an alias).
+  it('every User record carries displayName', () => {
+    const short = records.filter(s => !s.fields.includes('displayName'));
 
     expect(
       short.map(s => `${s.file} → ${s.field} { ${s.fields.join(' ')} }`),

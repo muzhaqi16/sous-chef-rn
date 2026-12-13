@@ -6,11 +6,11 @@
  * from the SDL. The feed reads as whole once the account does (`anAccount`).
  */
 import type {
-  NotificationCategory,
   NotificationData,
   NotificationPriority,
   NotificationType,
 } from '#features/notifications/domain/notification';
+import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import {
   NOTIFICATION_TABLE,
   type NotificationRow,

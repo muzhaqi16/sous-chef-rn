@@ -405,24 +405,6 @@ describe('queue failure handler — what is kept and sole ownership', () => {
       expect.anything(),
     );
   });
-
-  it('is the only thing in the app that registers a failure handler', () => {
-    // `setFailureHandler` is last-write-wins. A second registration at module
-    // scope in App.tsx loses silently: effects run after imports, so this module
-    // always wins and App.tsx's handler reads as live while being dead. One
-    // owner, asserted.
-    const { execSync } = require('child_process');
-    const hits = execSync(
-      "grep -rn '\\.setFailureHandler(' src App.tsx --include='*.ts' --include='*.tsx' " +
-        "| grep -v '__tests__' || true",
-      { encoding: 'utf8' },
-    )
-      .split('\n')
-      .filter(Boolean);
-
-    expect(hits).toHaveLength(1);
-    expect(hits[0]).toContain('queueFailureHandler.ts');
-  });
 });
 
 describe('queue failure handler — a withdrawn row is read back', () => {

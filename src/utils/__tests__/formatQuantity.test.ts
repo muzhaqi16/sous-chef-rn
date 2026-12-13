@@ -92,6 +92,22 @@ describe('formatQuantityDisplay', () => {
   it('formats integers cleanly', () => {
     expect(formatQuantityDisplay(5, { symbol: 'lb' })).toBe('5 lb');
   });
+
+  // The label differs by the reader's language; the canonical symbol does not.
+  it('upscales grams and millilitres by symbol, whatever the label', () => {
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'g', localizedSymbol: 'gr' }),
+    ).toBe('1.5 kg');
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'mL', localizedSymbol: 'cc' }),
+    ).toBe('1.5 L');
+  });
+
+  it('does not upscale a unit whose label only reads like grams', () => {
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'pc', localizedSymbol: 'g' }),
+    ).toBe('1500 g');
+  });
 });
 
 describe('formatNetWeightDisplay', () => {

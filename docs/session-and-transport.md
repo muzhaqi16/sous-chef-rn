@@ -266,8 +266,9 @@ costs one extra dial and drops none, and a requested re-dial skips the backoff.
 its own 4004/4005 before reaching it — and a rethrow errors every active
 subscription's sink. Apollo's `useSubscription` has no auto-restart, so those
 subscriptions are finished until something re-subscribes.
-`useSubscriptionTransportRecovery` is what does, on the line after every
-`useSubscription`; `isLibraryFatalCloseCode` records the list, and the library
+`useSubscriptionTransportRecovery` is what does, inside
+`useRecoveringSubscription`, the one door to `useSubscription`;
+`isLibraryFatalCloseCode` records the list, and the library
 test pins it to the installed package's actual behaviour.
 
 **A server end a retry can get past is restarted too.** The server can end one

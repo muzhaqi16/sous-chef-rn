@@ -5,10 +5,11 @@ import { errorService } from '#services/errorService';
 /**
  * Every error code the schema declares resolves to localized copy.
  *
- * `ERROR_MESSAGE_KEY_SUFFIXES` is typed by the generated enums, so a code
- * without an entry, or an entry for a code the API cannot send, fails the
- * typecheck. This holds the other half: each entry's key names copy that
- * exists, so no code a user can meet falls through to "an unexpected error".
+ * `ERROR_MESSAGE_KEY_SUFFIXES` is typed by the generated enums and by
+ * `KeyUnder<'errors.codes'>`, so a code without an entry, an entry for a code
+ * the API cannot send, or a suffix naming no copy fails the typecheck. This
+ * holds what the types cannot: no code a user can meet reads as "an unexpected
+ * error" or as nothing.
  */
 
 const SCHEMA_CODES = [
@@ -34,16 +35,5 @@ describe('every schema error code has localized copy', () => {
 
     expect(message).not.toBe(en.errors.codes.unexpected);
     expect(message).toBeTruthy();
-  });
-
-  it('every mapped suffix names a real string', () => {
-    // The other half: an entry pointing at a key that does not exist renders
-    // the raw dot-path.
-    const missing = SCHEMA_CODES.filter(code => {
-      const message = errorService.getUserFriendlyMessage(code);
-      return message.startsWith('errors.codes.');
-    });
-
-    expect(missing).toEqual([]);
   });
 });

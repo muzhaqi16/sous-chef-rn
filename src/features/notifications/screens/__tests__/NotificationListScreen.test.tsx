@@ -14,7 +14,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import type { NotificationCategory } from '#features/notifications/domain/notification';
+import type { NotificationCategory } from '#features/notifications/domain/notificationCategory';
 import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,

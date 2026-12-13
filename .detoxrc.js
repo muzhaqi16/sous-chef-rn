@@ -91,7 +91,7 @@ module.exports = {
         'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk',
       build:
         'node scripts/check-launch-arg-auth.mjs --platform android --variant debug && ' +
-        'cd android && ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug',
+        'cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest',
     },
     'android.release': {
       type: 'android.apk',

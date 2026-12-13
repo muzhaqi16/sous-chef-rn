@@ -49,10 +49,10 @@ export interface FeatureManifest {
     titleKey: TranslationKey;
     /** Deterministic sort order — lower values render first. */
     order: number;
-    /** Ionicons names, focused and unfocused. */
-    icon: TabIconPair;
+    /** The focused tab's Ionicons name; unfocused, the tab shows its `-outline`. */
+    icon: string;
     /** The tab's root screen, for reset-to-root on re-tapping the active tab. */
-    mainScreen: string;
+    mainScreen: `${string}Main`;
     /** The stack navigator for this tab (result of createNativeStackNavigator). */
     stack: NavigationScreen;
   };

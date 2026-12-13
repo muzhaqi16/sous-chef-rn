@@ -1,43 +1,19 @@
 import { mergedLocale } from '#/test-utils/mergedLocales';
-import {
-  BaseDimension,
-  Cuisine,
-  Diet,
-  Difficulty,
-  HealthGoal,
-  ImagePerspective,
-  Intolerance,
-  InviteStatus,
-  ItemType,
-  RecipeStatus,
-  StorageState,
-  StoreDepartment,
-  UnitType,
-  UsagePurpose,
-} from '#graphql/generated/schemaTypes';
+import { ImagePerspective } from '#graphql/generated/schemaTypes';
 
 /**
- * Every member of an enum that backs an i18n namespace has a key in that
- * namespace in en.json.
+ * Every `ImagePerspective` member has a key under `itemPhotos.perspective` in
+ * en.json.
  *
- * These keys are composed at runtime — `t(`itemType.${type}`)` — so
- * `keysExist.test.ts` cannot see them: it matches single-quoted literals, and a
- * backtick means the key only exists once the enum value is substituted in. The
- * enum side comes from codegen. When the API adds a member, `npm run codegen`
- * grows `schemaTypes.ts`, the option lists built with `Object.values(...)` grow
- * with it, and en.json does not — so the new option renders in a picker as its
- * own raw dot-path, "itemType.FROZEN".
- *
- * The check runs one direction only — every enum member needs a key, but a
- * namespace may carry keys that are not enum members. `baseDimension.none` is
- * the "unset" option the picker offers alongside the three real dimensions.
+ * The other enum-backed namespaces are held by types: the data layer assigns
+ * each generated enum to the app's union, and every label over that union is a
+ * `TranslationKey`. This one has no such chain: `ItemPhoto.perspective` is a
+ * String in the schema, so `getPerspectiveLabel` resolves its key at runtime
+ * and only this check ties the generated enum to the copy.
  */
 
 /** The enum value as it appears in the composed key. */
 type KeyFragment = (value: string) => string;
-
-/** The key is the enum value verbatim: `ItemType.FOOD` -> `itemType.FOOD`. */
-const verbatim: KeyFragment = value => value;
 
 /**
  * The key is the lower-cased enum value: `ImagePerspective.NUTRITION_LABEL` ->
@@ -56,114 +32,12 @@ interface EnumNamespace {
 }
 
 const CASES: EnumNamespace[] = [
-  // src/features/shoppingList: the aisle headings and the aisle picker.
-  {
-    enumName: 'StoreDepartment',
-    members: StoreDepartment,
-    namespace: 'shoppingListScreens.aisles.department',
-    keyFragment: verbatim,
-  },
-  // src/components/organisms/AddItemForm/fields.tsx — options come from
-  // `Object.values(ItemType)` / `Object.values(StorageState)`.
-  {
-    enumName: 'ItemType',
-    members: ItemType,
-    namespace: 'itemType',
-    keyFragment: verbatim,
-  },
-  {
-    enumName: 'StorageState',
-    members: StorageState,
-    namespace: 'storageState',
-    keyFragment: verbatim,
-  },
-  // src/components/organisms/AddItemForm/fields.tsx — one option per member,
-  // listed explicitly, plus the `none` sentinel.
-  {
-    enumName: 'BaseDimension',
-    members: BaseDimension,
-    namespace: 'baseDimension',
-    keyFragment: verbatim,
-  },
-  // src/constants/cuisines.ts — `cuisineLabelKey`, over `Object.values(Cuisine)`.
-  {
-    enumName: 'Cuisine',
-    members: Cuisine,
-    namespace: 'cuisines',
-    keyFragment: verbatim,
-  },
-  // src/features/recipes/components/recipeForm/RecipeCategoryFields.tsx
-  {
-    enumName: 'Difficulty',
-    members: Difficulty,
-    namespace: 'recipes.difficultyLabel',
-    keyFragment: verbatim,
-  },
-  {
-    enumName: 'RecipeStatus',
-    members: RecipeStatus,
-    namespace: 'recipes.recipeStatus',
-    keyFragment: verbatim,
-  },
-  // src/features/recipes/components/recipeForm/RecipeTagsSection.tsx —
-  // options come from `Object.values(...)` of each enum.
-  {
-    enumName: 'Diet',
-    members: Diet,
-    namespace: 'recipes.diet',
-    keyFragment: verbatim,
-  },
-  {
-    enumName: 'HealthGoal',
-    members: HealthGoal,
-    namespace: 'recipes.healthGoal',
-    keyFragment: verbatim,
-  },
-  {
-    enumName: 'Intolerance',
-    members: Intolerance,
-    namespace: 'recipes.intolerance',
-    keyFragment: verbatim,
-  },
   // src/utils/imageUtils.ts — `getPerspectiveLabel`.
   {
     enumName: 'ImagePerspective',
     members: ImagePerspective,
     namespace: 'itemPhotos.perspective',
     keyFragment: lowerCased,
-  },
-  // src/features/pantry/components/PantryUsageHistory.tsx — the usage-history
-  // row label.
-  {
-    enumName: 'UsagePurpose',
-    members: UsagePurpose,
-    namespace: 'usagePurpose',
-    keyFragment: verbatim,
-  },
-  // src/features/pantry/hooks/useOperationUnits.ts — `buildGroups` labels each
-  // unit group in the picker.
-  {
-    enumName: 'UnitType',
-    members: UnitType,
-    namespace: 'unitType',
-    keyFragment: verbatim,
-  },
-  // src/features/pantry/hooks/usePantryItemTransformation.tsx —
-  // `formatStorageState`, the short register used on the item detail screen.
-  // A separate namespace from `storageState`, which is the long form the
-  // pickers show.
-  {
-    enumName: 'StorageState',
-    members: StorageState,
-    namespace: 'storageStateShort',
-    keyFragment: verbatim,
-  },
-  // src/features/home/utils/inviteFormatters.ts — `formatInviteStatus`.
-  {
-    enumName: 'InviteStatus',
-    members: InviteStatus,
-    namespace: 'inviteStatus',
-    keyFragment: verbatim,
   },
 ];
 

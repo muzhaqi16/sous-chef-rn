@@ -13,6 +13,7 @@ _does_, start at the [project README](../README.md).
 | **[Development](development.md)**      | Setup, environment files, build variants, codegen, testing, quality gates, and the full command reference.                                                                                                                                                         |
 | **[Contributing](../CONTRIBUTING.md)** | Contribution terms, PR guidelines, git hooks.                                                                                                                                                                                                                      |
 | **[CLAUDE.md](../CLAUDE.md)**          | The conventions no lint rule or test catches — structure, Apollo and session contracts, device-only UI gotchas, React Compiler, i18n, testing — and the enforcer's name where one exists. A rule resting on a library's behaviour names its probe test.            |
+| **[Lint rules](rules/README.md)**      | Every `sous-chef/*` rule and `no-restricted-syntax` entry, what each enforces, and which gate a new rule takes.                                                                                                                                                    |
 
 ---
 
@@ -28,10 +29,12 @@ _does_, start at the [project README](../README.md).
 
 ## Features
 
-| Document                                    | What's in it                                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Meal planning](meal-planning.md)           | Domain model for plans, meal types, templates, and shopping-list generation.               |
-| [Push notifications](push-notifications.md) | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app. |
+| Document                                                           | What's in it                                                                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| [Meal planning](meal-planning.md)                                  | Domain model for plans, meal types, templates, and shopping-list generation.                              |
+| [Push notifications](push-notifications.md)                        | Delivery architecture, APNs/FCM credentials, and how notification taps route into the app.                |
+| [Pantry tracking: API alignment](pantry-tracking-api-alignment.md) | What the API shipped for pantry tracking and consumption (contracts C1–C5), checked against its releases. |
+| [Pantry tracking: API request](pantry-tracking-api-handoff.md)     | The pantry-tracking contract request sent to the API, and its answer.                                     |
 
 ## Language
 

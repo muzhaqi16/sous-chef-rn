@@ -7,7 +7,7 @@ export const pantryFeature: FeatureManifest = {
     screenName: 'Pantry',
     titleKey: 'labels.pantry',
     order: 10,
-    icon: { active: 'home', inactive: 'home-outline' },
+    icon: 'home',
     mainScreen: 'PantryMain',
     stack: PantryStack,
   },

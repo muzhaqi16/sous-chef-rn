@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { storage, zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import type { Acquisition, InstallJoin } from '#domain/acquisition';
 
 /**
@@ -41,7 +41,7 @@ const hydration = new Promise<boolean>(resolve => {
 });
 
 export const useInstallReferralStore = create<InstallReferralState>()(
-  persist(
+  persistStore(
     (set, get) => ({
       checked: false,
       firstAskedAt: null,

@@ -709,6 +709,7 @@
     "passwordRequired": "Password is required",
     "passwordMin": "Password must be at least 8 characters",
     "passwordMax": "Password must be at most 72 characters",
+    "passwordMaxBytes": "Password is too long. Letters with accents and other symbols count as more than one character.",
     "passwordLowercase": "At least one lowercase letter required",
     "passwordUppercase": "At least one uppercase letter required",
     "passwordNumber": "At least one number required",

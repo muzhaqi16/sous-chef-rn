@@ -62,7 +62,7 @@ const DEFAULT_ROUTES = ['Pantry', 'ShoppingList', 'Recipe', 'MealPlan'];
 
 // A fixture rather than the real `TAB_APPEARANCE`: importing `#features/registry`
 // pulls in every tab's stack and therefore every screen in the app, which is
-// both slow and circular here. That the real map matches the manifests is
+// both slow and circular here. That the real bar shows the manifests' tabs is
 // asserted in `src/navigation/stacks/__tests__/HomeTabs.test.tsx`, which
 // already mounts the navigator; this suite is about the bar's behaviour given
 // an appearance map, whatever it contains.

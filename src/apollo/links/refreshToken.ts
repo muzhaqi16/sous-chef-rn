@@ -31,7 +31,7 @@ import {
   registerRefreshInFlightCheck,
   registerTokenRefresh,
 } from './wsLink';
-import { getApolloClient } from '#apollo/clientRegistry';
+import { requireApolloClient } from '#apollo/clientRegistry';
 
 // `refresh` returns a RefreshResult union, so a refusal resolves 200 with an
 // error member as DATA; this carries its code out of the success path so the
@@ -252,10 +252,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
       `Attempting token refresh (attempt ${refreshState.retryCount}/${REFRESH_CONFIG.MAX_RETRIES})`,
     );
 
-    const apolloClient = getApolloClient();
-    if (!apolloClient) {
-      throw new Error('Apollo client not registered for token refresh');
-    }
+    const apolloClient = requireApolloClient();
 
     // `errorPolicy: 'none'` types `data` as present, but a `{"data": null}`
     // response carries no errors to reject on and resolves here, so the read

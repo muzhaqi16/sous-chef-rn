@@ -11,29 +11,37 @@ type StoreReset = () => void;
 const stores = new Map<string, StoreReset>();
 
 /**
- * The `name` each feature store passes to zustand's `persist`. A persisted store
- * missing here survives sign-out on a shared device.
+ * The `name` each feature store passes to `persistStore`, with what it holds.
+ * `persistStore` takes no other key but a kept one, so a persisted store cannot
+ * survive sign-out on a shared device unlisted.
  */
-export const SESSION_SCOPED_PERSISTED_KEYS: string[] = [
-  // features/recipes/store/recipeCaptureStore.ts: captured pages and recipes.
-  'sous-chef-recipe-captures',
-  // features/recipes/store/catalogFetchTimes.ts: when catalog answers arrived.
-  'sous-chef-catalog-fetch-times',
-  // features/recipes/store/openedCatalogRecipes.ts: the catalog recipes opened.
-  'sous-chef-opened-catalog-recipes',
-  // features/receipts/store/receiptDraftStore.ts: the shop and what was bought.
-  'sous-chef-receipt-draft',
-  // features/receipts/store/receiptPhotoConsentStore.ts: this user's consent.
-  'sous-chef-receipt-photo-consent',
-  // features/catalog/store/storePickerStore.ts: the zip stores were found near.
-  'sous-chef-store-picker',
-  // features/catalog/store/seenItemsStore.ts: the items searches answered.
-  'sous-chef-seen-items',
-  // features/onboarding/store/onboardingProgressStore.ts: answers and the step reached.
-  'sous-chef-onboarding-progress',
-  // features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away.
-  'sous-chef-stock-check-entry',
-];
+const SESSION_SCOPED_PERSISTED = {
+  'sous-chef-recipe-captures':
+    'features/recipes/store/recipeCaptureStore.ts: captured pages and recipes',
+  'sous-chef-catalog-fetch-times':
+    'features/recipes/store/catalogFetchTimes.ts: when catalog answers arrived',
+  'sous-chef-opened-catalog-recipes':
+    'features/recipes/store/openedCatalogRecipes.ts: the catalog recipes opened',
+  'sous-chef-receipt-draft':
+    'features/receipts/store/receiptDraftStore.ts: the shop and what was bought',
+  'sous-chef-receipt-photo-consent':
+    "features/receipts/store/receiptPhotoConsentStore.ts: this user's consent",
+  'sous-chef-store-picker':
+    'features/catalog/store/storePickerStore.ts: the zip stores were found near',
+  'sous-chef-seen-items':
+    'features/catalog/store/seenItemsStore.ts: the items searches answered',
+  'sous-chef-onboarding-progress':
+    'features/onboarding/store/onboardingProgressStore.ts: answers and the step reached',
+  'sous-chef-stock-check-entry':
+    'features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away',
+};
+
+/** A persisted key a session end deletes. */
+export type SessionScopedPersistedKey = keyof typeof SESSION_SCOPED_PERSISTED;
+
+export const SESSION_SCOPED_PERSISTED_KEYS: string[] = Object.keys(
+  SESSION_SCOPED_PERSISTED,
+);
 
 /** Last write wins, so a hot reload replaces rather than duplicates. */
 export const registerSessionScopedStore = (

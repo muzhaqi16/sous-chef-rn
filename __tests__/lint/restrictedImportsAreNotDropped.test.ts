@@ -62,6 +62,8 @@ const ALLOWED_DROPS: Record<string, string[]> = {
     'date-fns#formatRelative',
     'date-fns#formatDuration',
     'date-fns#lightFormat',
+    // A test builds a store's persist layer the way the wrapper does.
+    'zustand/middleware#persist',
   ],
   // A paged photo carousel: FlashList has no `pagingEnabled`.
   'src/features/catalog/ui/ItemPhotoCarousel.tsx': ['react-native#FlatList'],
@@ -95,6 +97,8 @@ const ALLOWED_DROPS: Record<string, string[]> = {
     'react-native-turbo-image#*',
     '@react-native-vector-icons/ionicons#*',
   ],
+  // The wrapper IS the mechanism the `persist` ban points at.
+  'src/store/persistedStores.ts': ['zustand/middleware#persist'],
 };
 
 const base = config.rules[RULE];

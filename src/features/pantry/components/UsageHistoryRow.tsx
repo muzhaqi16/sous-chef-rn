@@ -60,7 +60,7 @@ export const UsageHistoryRow: React.FC<{
     : null;
   const isRestock = usage.purpose === 'RESTOCK';
   // `string`: the wire can carry a purpose this client's enum predates;
-  // `enumKeyCoverage.test.ts` guards the members it does know.
+  // `PURPOSE_LABEL_KEYS` (`analyticsTabs/shared.tsx`) types the ones it knows.
   const purposeKey: string = `usagePurpose.${usage.purpose}`;
   const purposeLabel = isTranslationKey(purposeKey)
     ? t(purposeKey)

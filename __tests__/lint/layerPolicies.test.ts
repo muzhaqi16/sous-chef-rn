@@ -103,6 +103,18 @@ const CASES: Case[] = [
     code: 'export const y: unknown = globalThis;\n',
     blocked: false,
   },
+  {
+    label: "Apollo's useMutation, from a mobile file",
+    filePath: MOBILE_FILE,
+    code: `import { useMutation as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "Apollo's useMutation, from core",
+    filePath: CORE_FILE,
+    code: `import { useMutation as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: false,
+  },
 ];
 
 const LAYER_RULES = ['boundaries/dependencies', 'no-restricted-globals'];

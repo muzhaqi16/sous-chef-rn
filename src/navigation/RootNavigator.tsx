@@ -9,6 +9,7 @@ import {
 import {
   createNativeStackNavigator,
   createNativeStackScreen,
+  type NativeStackNavigationOptions,
 } from '@react-navigation/native-stack';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import {
@@ -72,6 +73,11 @@ function RootLayout({ children }: { children: React.ReactNode }) {
   useDeepLinkRouter();
   return <>{children}</>;
 }
+
+/** `Home`'s registration: its tabs stay mounted under a pushed screen. */
+type KeepsTabsMounted = Record<string, unknown> & {
+  options: NativeStackNavigationOptions & { inactiveBehavior: 'none' };
+};
 
 const RootStack = createNativeStackNavigator({
   layout: RootLayout,
@@ -138,7 +144,7 @@ const RootStack = createNativeStackNavigator({
           // instead of re-running every layout effect in one commit on pop. Only
           // bites from the second push down.
           options: { inactiveBehavior: 'none' },
-        }),
+        } satisfies KeepsTabsMounted),
         Barcode: createNativeStackScreen({
           screen: BarcodeStack,
           layout: navigatorScreenLayout,

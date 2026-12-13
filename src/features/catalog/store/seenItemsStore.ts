@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 /**
@@ -25,7 +25,7 @@ interface SeenItemsState {
 const SEEN_ITEMS_KEY = 'sous-chef-seen-items';
 
 export const useSeenItemsStore = create<SeenItemsState>()(
-  persist(
+  persistStore(
     set => ({
       seen: [],
       noteSeen: items =>

@@ -1,6 +1,10 @@
 import { array, mixed, number, object, string, type ObjectSchema } from 'yup';
 import type { TranslationKey } from '#i18n';
-import { commaTagsRule, lazyMessage } from '#utils/validation/common';
+import {
+  commaTagsRule,
+  lazyMessage,
+  utf8ByteLength,
+} from '#utils/validation/common';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import type { Diet, Intolerance } from '#domain/diet';
 import type { Seen } from '#domain/seen';
@@ -48,23 +52,6 @@ const JSON_MAX_BYTES = 64 * 1024;
 
 /** The API's recipe bounds, on create and update alike. */
 const TIPS_MAX_LENGTH = 2000;
-
-/**
- * UTF-8 BYTES, not `String.length`, which under-counts non-ASCII and would pass
- * the accented and non-Latin recipes the server refuses. Counted from code
- * points, so no `TextEncoder` is needed.
- */
-function utf8ByteLength(value: string): number {
-  let bytes = 0;
-  for (const char of value) {
-    const point = char.codePointAt(0) ?? 0;
-    if (point < 0x80) bytes += 1;
-    else if (point < 0x800) bytes += 2;
-    else if (point < 0x10000) bytes += 3;
-    else bytes += 4;
-  }
-  return bytes;
-}
 
 const ingredientSchema: ObjectSchema<IngredientFormState> = object({
   id: string().defined(),

@@ -7,7 +7,7 @@ import {
   acquisitionMethodLabelKey,
   conditionLabelKey,
 } from '#features/pantry/utils/itemEnumLabels';
-import { isTranslationKey } from '#i18n';
+import { isTranslationKey, type TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 import type { Money } from '#domain/money';
 import type { FormatMoney } from '#hooks/settings/useMoney';
@@ -42,8 +42,9 @@ export const formatStorageState = (
   translate: Translate,
 ): string => {
   if (!state) return '';
-  // `string`: the wire can carry a member the generated enum predates.
-  const key: string = `storageStateShort.${state}`;
+  // `string`: the wire can carry a member the generated enum predates; every
+  // member the app knows has its copy.
+  const key: string = `storageStateShort.${state}` satisfies TranslationKey;
   return isTranslationKey(key) ? translate(key) : translate('labels.unknown');
 };
 

@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { createStaticNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Text } from '#components/atoms/Text';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
@@ -19,6 +19,8 @@ import {
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { navigationRef } from '#services/NavigationService';
+import { kitTestIDs } from '#components/testIDs';
+import { t } from '#i18n';
 
 // The resync reads which tab is on screen from a real container, whose
 // navigators read a real safe-area context.
@@ -31,13 +33,8 @@ jest.mock(
 // Capture the config `HomeTabs` hands to react-navigation, which still builds
 // the real navigator from it: the screen options below, the reason this
 // module exists as a literal, are otherwise unobservable.
-interface TabScreenConfig {
-  screen: unknown;
-  options?: Record<string, unknown>;
-}
 interface NavigatorConfig {
   screenOptions?: Record<string, unknown>;
-  screens?: Record<string, TabScreenConfig>;
   screenLayout?: (props: {
     route: { name: string };
     children: ReactNode;
@@ -105,16 +102,33 @@ const showTab = (tab: 'Today' | 'Pantry') => {
 
 describe('HomeTabs', () => {
   const screenOptions = () => mockNavigatorConfig?.screenOptions ?? {};
-  const screens = () => mockNavigatorConfig?.screens ?? {};
 
   // The `screens` literal is the one thing the registry cannot build, because
   // react-navigation infers per-tab param types only from a literal shape. So
-  // the literal and the registry are asserted to agree here — including ORDER,
-  // which is what `tab.order` decides — rather than hoping nobody adds a tab to
-  // one and not the other.
-  it('registers exactly the enabled tab features, in manifest order', () => {
-    expect(Object.keys(screens())).toEqual(
-      TAB_FEATURES.map(f => f.tab.screenName),
+  // the tab bar is held to the registry here — including ORDER, which is what
+  // `tab.order` decides — rather than hoping nobody adds a tab to one and not
+  // the other.
+  it('shows the enabled tab features in the tab bar, in manifest order', async () => {
+    const server = new EdgeServer().answersFrom(
+      RecipeMissingIngredientsDocument,
+      ({ id }) => ({
+        recipe: { id, missingIngredientsConnection: { edges: [] } },
+      }),
+    );
+    renderOnDevice(
+      <TabBarActionsProvider>
+        <Navigation ref={navigationRef} />
+      </TabBarActionsProvider>,
+      { seed: [anAccount({ id: 'user-1' })], link: server.link },
+    );
+    // A tab's screen renders, and asks, once its navigator has committed.
+    await server.requested(RecipeMissingIngredientsDocument);
+
+    const tabs = within(screen.getByTestId(kitTestIDs.tabBar)).getAllByRole(
+      'button',
+    );
+    expect(tabs.map(tab => tab.props.accessibilityLabel)).toEqual(
+      TAB_FEATURES.map(feature => t(feature.tab.titleKey)),
     );
   });
 
@@ -131,27 +145,6 @@ describe('HomeTabs', () => {
         tab: tab?.screenName,
         screen: tab?.mainScreen,
       });
-    }
-  });
-
-  // The tab bar gets its icons, labels and reset-to-root targets from here, so a
-  // manifest that forgets one would silently render a `help-circle` tab.
-  it('derives tab appearance from every tab feature', () => {
-    expect(TAB_APPEARANCE).toEqual(
-      Object.fromEntries(
-        TAB_FEATURES.map(f => [
-          f.tab.screenName,
-          {
-            icon: f.tab.icon,
-            mainScreen: f.tab.mainScreen,
-            titleKey: f.tab.titleKey,
-          },
-        ]),
-      ),
-    );
-    for (const { tab } of TAB_FEATURES) {
-      expect(tab.mainScreen).toMatch(/Main$/);
-      expect(tab.icon.inactive).toBe(`${tab.icon.active}-outline`);
     }
   });
 
@@ -238,18 +231,6 @@ describe('HomeTabs', () => {
 
   it('hands the tab bar its appearance', () => {
     expect(mockNavigatorConfig?.tabBar?.({}).props.tabs).toBe(TAB_APPEARANCE);
-  });
-
-  it('keeps blurred tabs mounted rather than pausing them', () => {
-    expect(screenOptions().inactiveBehavior).toBe('none');
-  });
-
-  it('does not let an individual tab opt back into pausing', () => {
-    const overriding = Object.entries(screens()).filter(
-      ([, config]) => config.options?.inactiveBehavior !== undefined,
-    );
-
-    expect(overriding).toEqual([]);
   });
 
   it('renders tabs lazily and crossfades between them', () => {

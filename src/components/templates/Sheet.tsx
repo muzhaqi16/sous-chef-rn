@@ -56,7 +56,7 @@ export type SheetModalOptions = Pick<
   | 'enableContentPanningGesture'
 >;
 
-export interface SheetProps
+interface SheetFrameProps
   extends Omit<UseStandardBottomSheetOptions, 'snapPoints'> {
   children: React.ReactNode;
   /** The sheet's stops. Without them it sizes to its content. */
@@ -96,6 +96,26 @@ export interface SheetProps
    */
   bottomInset?: 'container' | 'content';
 }
+
+type SnapPoint = UseStandardBottomSheetOptions['snapPoints'][number];
+
+/**
+ * A form sheet names no stops: sized to its content, gorhom lifts it whole
+ * above the keyboard. One that extends for the keyboard has one stop: gorhom
+ * locks the content below its top stop, so from a lower one it moves the sheet,
+ * and a keyboard-aware scroll that measured the field first overshoots.
+ */
+type SheetStops =
+  | { mode: 'form'; snapPoints?: [] }
+  | {
+      mode?: 'view' | 'list';
+      keyboardBehavior: 'extend';
+      snapPoints: [SnapPoint];
+    }
+  | { keyboardBehavior?: 'fillParent' | 'interactive'; snapPoints?: [] }
+  | { mode?: 'view' | 'list'; keyboardBehavior?: 'fillParent' | 'interactive' };
+
+export type SheetProps = SheetFrameProps & SheetStops;
 
 /**
  * Structural wrapper for the common `visible`-boolean bottom sheet: runs

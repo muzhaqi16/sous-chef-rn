@@ -10,11 +10,10 @@ import type { ApolloClient } from '@apollo/client';
  * failing operation THROWS there while it resolves with `{ data, error }` in
  * the app.
  */
-export const APOLLO_DEFAULT_OPTIONS: ApolloClient.DefaultOptions.Input = {
+export const APOLLO_DEFAULT_OPTIONS = {
   query: {
     // Cache first, so a one-shot read works offline unless the caller says it
-    // needs fresh data. `oneShotQueryDefault.test.ts` pins this and lists the
-    // callers that opt out.
+    // needs fresh data; the `satisfies` below holds it.
     fetchPolicy: 'cache-first',
     errorPolicy: 'all', // Return both data and errors for observability
   },
@@ -34,4 +33,6 @@ export const APOLLO_DEFAULT_OPTIONS: ApolloClient.DefaultOptions.Input = {
     // architectural change, not a tweak.
     returnPartialData: false,
   },
+} satisfies ApolloClient.DefaultOptions.Input & {
+  query: { fetchPolicy: 'cache-first'; errorPolicy: 'all' };
 };

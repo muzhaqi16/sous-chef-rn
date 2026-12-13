@@ -8,7 +8,7 @@ import { kitTestIDs } from '#components/testIDs';
 import {
   NOTIFICATION_CATEGORIES,
   type NotificationCategory,
-} from '#features/notifications/domain/notification';
+} from '#features/notifications/domain/notificationCategory';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 
 interface NotificationFiltersProps {

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { generateEntityId } from '#utils/generateEntityId';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -225,7 +225,7 @@ const withoutIndexes = <Value>(
 
 /** The one receipt waiting to be matched; persisted so a scan made offline survives a restart. */
 export const useReceiptDraftStore = create<ReceiptDraftState>()(
-  persist(
+  persistStore(
     set => {
       // Merges what `change` returns into the draft; null keeps it as it is.
       const patchDraft = (

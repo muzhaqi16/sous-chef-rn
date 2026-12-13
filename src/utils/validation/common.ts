@@ -132,12 +132,35 @@ export const passwordRule = string()
   .required(lazyMessage('commonValidation.passwordRequired'))
   .max(PASSWORD_MAX, lazyMessage('commonValidation.passwordMax'));
 
+/**
+ * UTF-8 BYTES, not `String.length`, which under-counts non-ASCII and would pass
+ * the accented and non-Latin text the server refuses. Counted from code
+ * points, so no `TextEncoder` is needed.
+ */
+export function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (const char of value) {
+    const point = char.codePointAt(0) ?? 0;
+    if (point < 0x80) bytes += 1;
+    else if (point < 0x800) bytes += 2;
+    else if (point < 0x10000) bytes += 3;
+    else bytes += 4;
+  }
+  return bytes;
+}
+
 // The server's policy for a password being SET, checked here so the user is
-// told which rule they missed instead of a generic refusal.
+// told which rule they missed instead of a generic refusal. bcrypt reads only
+// the first 72 UTF-8 bytes, so the server also refuses past 72 bytes.
 export const newPasswordRule = string()
   .required(lazyMessage('commonValidation.passwordRequired'))
   .min(NEW_PASSWORD_MIN, lazyMessage('commonValidation.passwordMin'))
   .max(PASSWORD_MAX, lazyMessage('commonValidation.passwordMax'))
+  .test(
+    'passwordBytes',
+    lazyMessage('commonValidation.passwordMaxBytes'),
+    value => utf8ByteLength(value) <= PASSWORD_MAX,
+  )
   .matches(/[a-z]/, lazyMessage('commonValidation.passwordLowercase'))
   .matches(/[A-Z]/, lazyMessage('commonValidation.passwordUppercase'))
   .matches(/[0-9]/, lazyMessage('commonValidation.passwordNumber'));
