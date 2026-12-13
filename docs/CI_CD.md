@@ -277,7 +277,7 @@ Every merge to `main`, and a dispatch on `main` with `build_type: playstore` and
 3. The build job builds and checks the bundle as before, archives it in MinIO under `android/main/<code>/`, and hands the bundle and `mapping.txt` to the next job as an artifact. The self-hosted runner never holds Play access.
 4. `upload-internal` uploads them with fastlane (`fastlane/Fastfile`, lane `upload_internal`) and tags the commit `play-build/<code>`, which promotion reads. No trigger matches that tag, and the API ignores it.
 
-The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, and only to `build-android.yml` and `promote-android.yml`. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
+The fastlane jobs run on ubuntu-latest through `.github/actions/setup-fastlane`: keyless Google sign-in, then fastlane from `fastlane/Gemfile` (its own lockfile, Ruby 4.0, frozen install). No Play key is stored anywhere: the Workload Identity provider issues a short-lived token only to this repository's `main`, only to `build-android.yml` and `promote-android.yml`, and only to a job in the `play-internal` or `play-production` environment. Run lanes locally with `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane android <lane>`; Play calls need `gcloud auth application-default login --scopes=openid,email,https://www.googleapis.com/auth/androidpublisher` first.
 
 **One-time setup.** In Google Cloud (any project you own; `<owner>` is this repository's owner):
 
@@ -293,7 +293,7 @@ gcloud iam workload-identity-pools providers create-oidc sous-chef-rn \
   --project "$PROJECT" --location global --workload-identity-pool github \
   --issuer-uri https://token.actions.githubusercontent.com \
   --attribute-mapping 'google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref,attribute.workflow_ref=assertion.workflow_ref' \
-  --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.ref == 'refs/heads/main' && (assertion.workflow_ref.startsWith('<owner>/sous-chef-rn/.github/workflows/build-android.yml@') || assertion.workflow_ref.startsWith('<owner>/sous-chef-rn/.github/workflows/promote-android.yml@'))"
+  --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.ref == 'refs/heads/main' && (assertion.workflow_ref.startsWith('<owner>/sous-chef-rn/.github/workflows/build-android.yml@') || assertion.workflow_ref.startsWith('<owner>/sous-chef-rn/.github/workflows/promote-android.yml@')) && assertion.environment in ['play-internal', 'play-production']"
 gcloud iam service-accounts add-iam-policy-binding "play-publisher@$PROJECT.iam.gserviceaccount.com" \
   --project "$PROJECT" --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"
@@ -302,7 +302,7 @@ gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "projects/$PROJECT_NUMBER/
 gh variable set GCP_PLAY_SERVICE_ACCOUNT --body "play-publisher@$PROJECT.iam.gserviceaccount.com"
 ```
 
-The condition keys on `repository_id`, which survives a rename, and on `ref` and `workflow_ref`, never on `sub`: a job that names an environment gets a subject of `environment:<name>`.
+The condition keys on `repository_id`, which survives a rename, on `ref` and `workflow_ref`, and on `environment`, never on `sub`: a job that names an environment gets a subject of `environment:<name>`. The `environment` clause keeps Play off the build jobs: they name `dev`, `stg` or `prod`, so Google refuses them a token even if one asks for `id-token: write`; only `play-internal` and `play-production`, both limited to `main`, get one.
 
 In Play Console, under Users and permissions, invite `play-publisher@<project>.iam.gserviceaccount.com` with these permissions on Sous Chef only: _Release to production, exclude devices, and use Play App Signing_; _Release apps to testing tracks_; _View app information (read-only)_. Grant no store-listing rights. A new permission can take up to a day to apply, until which Play answers "The caller does not have permission". Keep the internal testers list there; each tester opens its opt-in link once.
 
