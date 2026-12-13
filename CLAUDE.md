@@ -28,10 +28,9 @@ the device's rows immediately and replay through an offline queue.
   with its findings fixed.
 - **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
   that runs the installed package, so an upgrade that changes the behaviour fails
-  CI. What only a device shows is stated at the code it shapes. A version held
-  back from an upgrade names its reason and the test that lifts it
-  (`docs/development.md` § Pinned dependencies); `@apollo/client` 4.3.9 is
-  held back with no reason recorded yet.
+  CI. What only a device shows is stated at the code it shapes. An exact
+  version names its reason and the test that lifts it (`docs/development.md`
+  § Pinned dependencies); every other dependency takes a `^` range.
 - **A new rule is configuration of a tool already installed**: a type, a
   boundaries policy, a core or installed plugin's ESLint rule
   (`no-restricted-imports`, `no-restricted-syntax`), a TypeScript compiler
@@ -65,8 +64,8 @@ Every other whole-tree gate and which hook or workflow runs it:
 - **The API repo (`sous-chef-api`) is read-only**: read it to verify a contract,
   align the client to it, never edit it.
 - **After every codegen, diff `src/graphql/generated/schema.graphql`** and commit
-  it on its own, whichever source codegen took (it prints which; pre-push fails
-  while the committed one differs). Never start the API for it. Its doc
+  it with the change it came with, whichever source codegen took (it prints
+  which; pre-push fails while the committed one differs). Never start the API for it. Its doc
   comments record BEHAVIOUR changes, so a doc-only diff can be a contract
   change; the package's `offline-classes.json` and the API's
   `docs/api/client-*.md` record the rest.
@@ -322,8 +321,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   complete smaller fragment read by entity, never to a partial read.
 - **A selection that spreads a fragment on a type with an `id` selects `id`
   directly** — masking hides the spread's `id`, so `cache.identify` warns and
-  returns `undefined` and `useFragment` reads nothing
-  (`sous-chef/selects-key-field-directly`).
+  returns `undefined` and `useFragment` answers `{}` marked complete
+  (`sous-chef/selects-key-field-directly`). Probe:
+  `maskedResultIdentity.library.test.ts`.
 - **`Unmasked<>` only where Apollo's signature carries it**: data a cache writer
   round-trips through `readFragment`/`writeFragment`. Never a prop, state or
   render-facing return; never `@unmask`.

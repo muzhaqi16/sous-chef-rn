@@ -5,7 +5,9 @@
  * that data stays stale. `watchFragment` (what `useFragment` and
  * `useFragmentList` run) sees the edit. Selecting the field inline as well
  * makes the query re-emit. The `renderTimeReadFragment` lint entry holds
- * feature hooks to `useFragment` for this.
+ * feature hooks to `useFragment` for this. An `id` selected only behind the
+ * spread is masked too, so nothing can identify the row and `useFragment`
+ * answers `{}` as complete; `sous-chef/selects-key-field-directly` rests on it.
  */
 import {
   ApolloClient,
@@ -164,6 +166,94 @@ describe('an edit to a row field behind a fragment spread, under dataMasking', (
       keptIdentity: false,
       memoizedRead: 'new b',
       watchFragment: ['old a', 'new b'],
+    });
+  });
+});
+
+const ID_ONLY_BEHIND_THE_SPREAD = gql`
+  query MaskProbeKeyList {
+    probeList {
+      id
+      items {
+        ...MaskProbeRow
+      }
+    }
+  }
+  ${ROW}
+`;
+
+/** The first row `query` hands on, and what the cache makes of it. */
+const identifyHandedOnRow = async (query: typeof BEHIND_THE_SPREAD) => {
+  const client = new ApolloClient({
+    cache: makeCache(),
+    link: ApolloLink.empty(),
+    defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    dataMasking: true,
+  });
+  seedQuery(client.cache, {
+    query,
+    data: {
+      probeList: {
+        __typename: 'MaskProbeList',
+        id: 'L',
+        items: [{ __typename: 'MaskProbeItem', id: 'a', name: 'old a' }],
+      },
+    },
+  });
+  const handedOn: unknown[] = [];
+  subscriptions.push(
+    client
+      .watchQuery({
+        query,
+        fetchPolicy: 'cache-only',
+        nextFetchPolicy: 'cache-only',
+      })
+      .subscribe(result => {
+        handedOn.push(result.data);
+      }),
+  );
+  await client.refetchObservableQueries();
+  const { probeList } = handedOn.at(-1) as {
+    probeList: { items: { __typename: string; id?: string }[] };
+  };
+  const [row] = probeList.items;
+
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const key = client.cache.identify(row!);
+  const read: { complete: boolean; data: unknown }[] = [];
+  subscriptions.push(
+    client
+      .watchFragment({ fragment: ROW, from: row! })
+      .subscribe(({ complete, data }) => {
+        read.push({ complete, data });
+      }),
+  );
+  const warned = warn.mock.calls.length > 0;
+  jest.restoreAllMocks();
+  return { row, key, warned, fragment: read.at(-1) };
+};
+
+describe('a row whose id is selected only behind a fragment spread', () => {
+  // `watchFragment` is what `useFragment` runs: a single `from` it cannot
+  // identify answers `{}` marked complete, so even a strict cell renders it.
+  it('reaches its consumer without id: identify finds nothing, and useFragment answers {} as complete', async () => {
+    expect(await identifyHandedOnRow(ID_ONLY_BEHIND_THE_SPREAD)).toEqual({
+      row: { __typename: 'MaskProbeItem' },
+      key: undefined,
+      warned: true,
+      fragment: { complete: true, data: {} },
+    });
+  });
+
+  it('is identified when id is also selected directly', async () => {
+    expect(await identifyHandedOnRow(BEHIND_THE_SPREAD)).toEqual({
+      row: { __typename: 'MaskProbeItem', id: 'a' },
+      key: 'MaskProbeItem:a',
+      warned: false,
+      fragment: {
+        complete: true,
+        data: { __typename: 'MaskProbeItem', id: 'a', name: 'old a' },
+      },
     });
   });
 });

@@ -22,72 +22,72 @@ property, so the helper strips it before ESLint sees the entry.
 
 ## Production entries
 
-| Id                             | Bans                                                                                                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `parseFloat`                   | `parseFloat` / `Number.parseFloat`; use `parseDecimalInput`.                                                                                           |
-| `inlineImportType`             | An inline `import('…').T` type.                                                                                                                        |
-| `imperativeSheet`              | Zero-argument `present()` / `dismiss()` on a sheet ref.                                                                                                |
-| `maxFontSizeMultiplier`        | A per-element font-scale cap.                                                                                                                          |
-| `allowFontScaling`             | `allowFontScaling={false}`.                                                                                                                            |
-| `handRolledSearch`             | `.filter(… .toLowerCase().includes(…))`.                                                                                                               |
-| `borderWidthLiteral`           | A numeric literal on any `border*Width`.                                                                                                               |
-| `hitSlopLiteral`               | A numeric literal in `hitSlop`; use a step of `hitSlop` (`sizes.ts`).                                                                                  |
-| `toastLiteral`                 | An untranslated string into `toastService` / `alertService`.                                                                                           |
-| `toastServerMessage`           | A server `message` into either service.                                                                                                                |
-| `toastTemplateLiteral`         | A template literal into either service.                                                                                                                |
-| `scheduleOnRNInlineCallback`   | An inline function passed to `scheduleOnRN`: react-native-worklets throws for one created inside a worklet.                                            |
-| `scheduleOnRNTooManyArguments` | A third argument to `scheduleOnRN`: the one-value limit is the project's choice, not the library's.                                                    |
-| `rnTouchableInSwipeable`       | An RN-based touchable inside a `Swipeable`.                                                                                                            |
-| `legacyShadowProp`             | `shadowColor` / `shadowOffset` / `shadowOpacity` / `shadowRadius`.                                                                                     |
-| `sharedValueAssignment`        | Writing a SharedValue with `.value =` instead of `.set()`.                                                                                             |
-| `asConst`                      | `as const`.                                                                                                                                            |
-| `unusedUseUnistyles`           | `useUnistyles()` as a bare statement.                                                                                                                  |
-| `combinedUnistyles`            | Two sibling `styles.*` in one style array.                                                                                                             |
-| `modalPropsOverride`           | `onChange` / `animatedIndex` after `{...modalProps}`.                                                                                                  |
-| `optimisticResponseCast`       | A hand-rolled, asserted `optimisticResponse` literal.                                                                                                  |
-| `missingPressableLabel`        | A pressable with no text child and no `accessibilityLabel`.                                                                                            |
-| `callerFallbackAfterResolver`  | `localizedErrorMessage(err) \|\| t(…)` — copy behind the operator is dead.                                                                             |
-| `asUnknown`                    | `as unknown`, typically the `x as unknown as T` double cast.                                                                                           |
-| `asNever`                      | `as never`.                                                                                                                                            |
-| `asRecord`                     | `as Record<…>`.                                                                                                                                        |
-| `asKeyof`                      | `as keyof …`, and a key list asserted as `(keyof …)[]` or `Array<keyof …>`.                                                                            |
-| `asTranslationKey`             | `as TranslationKey` / `as ParseKeys`.                                                                                                                  |
-| `refetchNetworkStatus`         | `NetworkStatus.refetch`; use `executeRefreshWithFinally`.                                                                                              |
-| `sqlString`                    | A string starting a SQL statement; query rows through `rowDb` (Drizzle).                                                                               |
-| `inactiveBehaviorOutsideHome`  | `inactiveBehavior` anywhere but HomeTabs' `screenOptions` and the root `Home` screen, each typed by a `satisfies`.                                     |
-| `recipeDetailLink`             | A `linking` path on `RecipeDetail`; links go through `RecipeLink`.                                                                                     |
-| `edgeToEdgeLayoutUse`          | `edgeToEdgeScreenLayout` outside the three hero registrations.                                                                                         |
-| `navigatorLayoutUse`           | `navigatorScreenLayout` outside `RootNavigator.tsx`.                                                                                                   |
-| `alertCarriesNews`             | An `alertService.alert` whose title or body is a success or news key; alerts are for failures and questions, news is a toast.                          |
-| `moduleLevelProse`             | An English literal in a module-level table's copy property (`title`, `label`, `instruction`, …); store a key.                                          |
-| `moduleLevelTranslate`         | `t(…)` in a module-level initializer; it runs once, before the language is known. Translate where it renders.                                          |
-| `getI18nCall`                  | `getI18n()` outside `src/i18n`; translate through `t` from `#i18n`.                                                                                    |
-| `typedAmountNumber`            | `Number(…)` on typed text (a `…Input` value, or a field with a numeric keypad); use `parseDecimalInput`, which reads the device's separator.           |
-| `rawPersist`                   | `zustand/middleware`'s `persist` reached by `require` or `import()`, or `persist.setOptions({ name })`; persist through `persistStore`.                |
-| `oneShotNetworkOnly`           | `fetchPolicy: 'network-only'` on `client.query`; a one-shot read takes the client default unless it is listed under Exemptions.                        |
-| `setFailureHandler`            | `queueManager.setFailureHandler`; `registerQueueFailureHandler` is its one registration.                                                               |
-| `markHomeAsDefaultSender`      | Sending `MarkHomeAsDefault` (a `useMutation`, `useLocalWrite` or `sendLocalWrite` of it, or a second `defineRowWrite`) outside `useMarkHomeAsDefault`. |
-| `refetchByName`                | A query named by string in `refetchQueries` / `include`, or a list the selector cannot read; use `refetchByName`, typed by the generated `QueryName`.  |
-| `rawConnectivity`              | `useIsOnline()` or an `isOnline` read; offline is `useIsApiUnavailable` (`isApiUnavailable` outside React).                                            |
-| `fetchMore`                    | `fetchMore`, its name in a string included; ask for a page through the list's `fetchPage`.                                                             |
-| `transientQueryResync`         | A search, preview or analytics query (`TRANSIENT_DOCUMENT`) without `refetchOn: false` on every arm of its options.                                    |
-| `useMutationOnError`           | `onError` on `useMutation`; a failed write settles through `settleMutation`.                                                                           |
-| `unwrapPayload`                | `unwrapPayload`; narrow with `appliedPayload(data)`.                                                                                                   |
-| `localizedUnitField`           | Reading a unit's `localizedName` / `localizedSymbol` for logic; compare the canonical `symbol` / `name`.                                               |
-| `bareMockedResponse`           | A `MockedResponse` annotation with no type argument; use `MockFor<typeof Doc>` or `recordMock`. Also a test-only entry.                                |
-| `largeFontSizeWithoutLeading`  | A style with `fontSize` ≥ 24 (literal, or `fontSize['2xl']`+) and no own `lineHeight`; the `body` line box clips it.                                   |
-| `listUnderControlsTakesLeadIn` | `useScreenListInset()` without `belowControls: true` in a file rendering `ListWithControls`.                                                           |
-| `outcomeHapticBesideToast`     | `HapticService.success/error/warning()` and `toastService.success/error/warning()` as statements of one block; the toast host fires the haptic.        |
-| `pageGutterRead`               | Reading `….layout.pageGutter` outside the gutter authors listed in `eslint/project.js`.                                                                |
-| `listSheetSkipsGutter`         | A file rendering `<Sheet mode="list">` that reads no `layout.pageGutter`.                                                                              |
-| `chipScrollRowHostFlush`       | A `ChipScrollRow` host supplying no inset (`gutter="page"`, `styles.gutter`, `layout.pageGutter`).                                                     |
-| `skeletonListFlush`            | A run of skeleton rows (`Array.from({ length })`) that reads no `layout.pageGutter`.                                                                   |
-| `sheetHidesCard`               | In a sheet host, a top-level style filled `theme.colors.surface` with no `borderWidth`/`borderColor`.                                                  |
-| `handRolledSafeArea`           | Any `SafeAreaView`; the navigator and `Screen` own the insets.                                                                                         |
-| `plainBackOnScreen`            | `<Screen header={{ back: goBack }}>` (or `() => goBack()`, `() => navigation.goBack()`); use `SubScreen`.                                              |
-| `gutterOffWithoutList`         | `<Screen\|SubScreen gutter="none">` without `scroll="list"`.                                                                                           |
-| `toastProviderWraps`           | `<ToastProvider>…</ToastProvider>`; it mounts as a leaf.                                                                                               |
-| `flashListHalfWired`           | A file calling `useFlashListPerformance` without both `perfCallbacks.CellRendererComponent` and `perfCallbacks.onCommitLayoutEffect` props.            |
+| Id                             | Bans                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `parseFloat`                   | `parseFloat` / `Number.parseFloat`; use `parseDecimalInput`.                                                                                                             |
+| `inlineImportType`             | An inline `import('…').T` type.                                                                                                                                          |
+| `imperativeSheet`              | Zero-argument `present()` / `dismiss()` on a sheet ref.                                                                                                                  |
+| `maxFontSizeMultiplier`        | A per-element font-scale cap.                                                                                                                                            |
+| `allowFontScaling`             | `allowFontScaling={false}`.                                                                                                                                              |
+| `handRolledSearch`             | `.filter(… .toLowerCase().includes(…))`.                                                                                                                                 |
+| `borderWidthLiteral`           | A numeric literal on any `border*Width`.                                                                                                                                 |
+| `hitSlopLiteral`               | A numeric literal in `hitSlop`; use a step of `hitSlop` (`sizes.ts`).                                                                                                    |
+| `toastLiteral`                 | An untranslated string into `toastService` / `alertService`.                                                                                                             |
+| `toastServerMessage`           | A server `message` into either service.                                                                                                                                  |
+| `toastTemplateLiteral`         | A template literal into either service.                                                                                                                                  |
+| `scheduleOnRNInlineCallback`   | An inline function passed to `scheduleOnRN`: react-native-worklets 0.14 throws for one created inside a worklet (native `JSIWorkletsModuleProxy.cpp`, so no Jest probe). |
+| `scheduleOnRNTooManyArguments` | A third argument to `scheduleOnRN`: the one-value limit is the project's choice, not the library's.                                                                      |
+| `rnTouchableInSwipeable`       | An RN-based touchable inside a `Swipeable`.                                                                                                                              |
+| `legacyShadowProp`             | `shadowColor` / `shadowOffset` / `shadowOpacity` / `shadowRadius`.                                                                                                       |
+| `sharedValueAssignment`        | Writing a SharedValue with `.value =` instead of `.set()`.                                                                                                               |
+| `asConst`                      | `as const`.                                                                                                                                                              |
+| `unusedUseUnistyles`           | `useUnistyles()` as a bare statement.                                                                                                                                    |
+| `combinedUnistyles`            | Two sibling `styles.*` in one style array.                                                                                                                               |
+| `modalPropsOverride`           | `onChange` / `animatedIndex` after `{...modalProps}`.                                                                                                                    |
+| `optimisticResponseCast`       | A hand-rolled, asserted `optimisticResponse` literal.                                                                                                                    |
+| `missingPressableLabel`        | A pressable with no text child and no `accessibilityLabel`.                                                                                                              |
+| `callerFallbackAfterResolver`  | `localizedErrorMessage(err) \|\| t(…)` — copy behind the operator is dead.                                                                                               |
+| `asUnknown`                    | `as unknown`, typically the `x as unknown as T` double cast.                                                                                                             |
+| `asNever`                      | `as never`.                                                                                                                                                              |
+| `asRecord`                     | `as Record<…>`.                                                                                                                                                          |
+| `asKeyof`                      | `as keyof …`, and a key list asserted as `(keyof …)[]` or `Array<keyof …>`.                                                                                              |
+| `asTranslationKey`             | `as TranslationKey` / `as ParseKeys`.                                                                                                                                    |
+| `refetchNetworkStatus`         | `NetworkStatus.refetch`; use `executeRefreshWithFinally`.                                                                                                                |
+| `sqlString`                    | A string starting a SQL statement; query rows through `rowDb` (Drizzle).                                                                                                 |
+| `inactiveBehaviorOutsideHome`  | `inactiveBehavior` anywhere but HomeTabs' `screenOptions` and the root `Home` screen, each typed by a `satisfies`.                                                       |
+| `recipeDetailLink`             | A `linking` path on `RecipeDetail`; links go through `RecipeLink`.                                                                                                       |
+| `edgeToEdgeLayoutUse`          | `edgeToEdgeScreenLayout` outside the three hero registrations.                                                                                                           |
+| `navigatorLayoutUse`           | `navigatorScreenLayout` outside `RootNavigator.tsx`.                                                                                                                     |
+| `alertCarriesNews`             | An `alertService.alert` whose title or body is a success or news key; alerts are for failures and questions, news is a toast.                                            |
+| `moduleLevelProse`             | An English literal in a module-level table's copy property (`title`, `label`, `instruction`, …); store a key.                                                            |
+| `moduleLevelTranslate`         | `t(…)` in a module-level initializer; it runs once, before the language is known. Translate where it renders.                                                            |
+| `getI18nCall`                  | `getI18n()` outside `src/i18n`; translate through `t` from `#i18n`.                                                                                                      |
+| `typedAmountNumber`            | `Number(…)` on typed text (a `…Input` value, or a field with a numeric keypad); use `parseDecimalInput`, which reads the device's separator.                             |
+| `rawPersist`                   | `zustand/middleware`'s `persist` reached by `require` or `import()`, or `persist.setOptions({ name })`; persist through `persistStore`.                                  |
+| `oneShotNetworkOnly`           | `fetchPolicy: 'network-only'` on `client.query`; a one-shot read takes the client default unless it is listed under Exemptions.                                          |
+| `setFailureHandler`            | `queueManager.setFailureHandler`; `registerQueueFailureHandler` is its one registration.                                                                                 |
+| `markHomeAsDefaultSender`      | Sending `MarkHomeAsDefault` (a `useMutation`, `useLocalWrite` or `sendLocalWrite` of it, or a second `defineRowWrite`) outside `useMarkHomeAsDefault`.                   |
+| `refetchByName`                | A query named by string in `refetchQueries` / `include`, or a list the selector cannot read; use `refetchByName`, typed by the generated `QueryName`.                    |
+| `rawConnectivity`              | `useIsOnline()` or an `isOnline` read; offline is `useIsApiUnavailable` (`isApiUnavailable` outside React).                                                              |
+| `fetchMore`                    | `fetchMore`, its name in a string included; ask for a page through the list's `fetchPage`.                                                                               |
+| `transientQueryResync`         | A search, preview or analytics query (`TRANSIENT_DOCUMENT`) without `refetchOn: false` on every arm of its options.                                                      |
+| `useMutationOnError`           | `onError` on `useMutation`; a failed write settles through `settleMutation`.                                                                                             |
+| `unwrapPayload`                | `unwrapPayload`; narrow with `appliedPayload(data)`.                                                                                                                     |
+| `localizedUnitField`           | Reading a unit's `localizedName` / `localizedSymbol` for logic; compare the canonical `symbol` / `name`.                                                                 |
+| `bareMockedResponse`           | A `MockedResponse` annotation with no type argument; use `MockFor<typeof Doc>` or `recordMock`. Also a test-only entry.                                                  |
+| `largeFontSizeWithoutLeading`  | A style with `fontSize` ≥ 24 (literal, or `fontSize['2xl']`+) and no own `lineHeight`; the `body` line box clips it.                                                     |
+| `listUnderControlsTakesLeadIn` | `useScreenListInset()` without `belowControls: true` in a file rendering `ListWithControls`.                                                                             |
+| `outcomeHapticBesideToast`     | `HapticService.success/error/warning()` and `toastService.success/error/warning()` as statements of one block; the toast host fires the haptic.                          |
+| `pageGutterRead`               | Reading `….layout.pageGutter` outside the gutter authors listed in `eslint/project.js`.                                                                                  |
+| `listSheetSkipsGutter`         | A file rendering `<Sheet mode="list">` that reads no `layout.pageGutter`.                                                                                                |
+| `chipScrollRowHostFlush`       | A `ChipScrollRow` host supplying no inset (`gutter="page"`, `styles.gutter`, `layout.pageGutter`).                                                                       |
+| `skeletonListFlush`            | A run of skeleton rows (`Array.from({ length })`) that reads no `layout.pageGutter`.                                                                                     |
+| `sheetHidesCard`               | In a sheet host, a top-level style filled `theme.colors.surface` with no `borderWidth`/`borderColor`.                                                                    |
+| `handRolledSafeArea`           | Any `SafeAreaView`; the navigator and `Screen` own the insets.                                                                                                           |
+| `plainBackOnScreen`            | `<Screen header={{ back: goBack }}>` (or `() => goBack()`, `() => navigation.goBack()`); use `SubScreen`.                                                                |
+| `gutterOffWithoutList`         | `<Screen\|SubScreen gutter="none">` without `scroll="list"`.                                                                                                             |
+| `toastProviderWraps`           | `<ToastProvider>…</ToastProvider>`; it mounts as a leaf.                                                                                                                 |
+| `flashListHalfWired`           | A file calling `useFlashListPerformance` without both `perfCallbacks.CellRendererComponent` and `perfCallbacks.onCommitLayoutEffect` props.                              |
 
 `as any` and `as any[]` are not here: `@typescript-eslint/no-explicit-any`
 reports the `any` itself, everywhere. `optimisticResponseCast` overlaps

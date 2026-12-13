@@ -208,15 +208,16 @@ describe('ResetPasswordScreen', () => {
       expect(server.requestsFor(ResetPasswordDocument)).toEqual([]);
     });
 
-    it('says on the password what a password failing complexity lacks', async () => {
+    it('says on the password what a password failing complexity lacks, and sends nothing', async () => {
       const user = userEvent.setup();
-      await open();
+      const server = await open();
 
       await submit(user, 'alllowercase');
 
       expect(
         screen.getByText(t('commonValidation.passwordUppercase')),
       ).toBeTruthy();
+      expect(server.requestsFor(ResetPasswordDocument)).toEqual([]);
     });
   });
 

@@ -671,8 +671,23 @@ only. Detection does not depend on either.
 
 ### Pinned dependencies
 
-A pin names its reason and the test that lifts it; an upgrade PR runs that test.
+An exact version names its reason and the test or condition that lifts it
+here; every other dependency takes a `^` range, and the lockfile holds what is
+installed. An upgrade PR runs the lifting test.
 
+- **`react`, `react-test-renderer` and the `@react-native/*` presets.** React
+  Native's template pins them to its release; they move with `react-native`
+  in one upgrade, and `toolchainFollowsReactNative.test.ts` holds the ESLint
+  preset to its minor.
+- **The React Navigation 8 alphas** (`core`, `native`, `elements`,
+  `bottom-tabs`, `native-stack`, `devtools`). An alpha can break the next, and
+  the packages require each other's alphas, so they move together through an
+  upgrade that runs the navigation tests.
+- **`@muzhaqi16/api-schema`.** Every version is a prerelease naming one API
+  build (§ GraphQL codegen).
+- **`@muzhaqi16/receipt-rules`.** A new version is pinned only after
+  `scripts/receipt-rules/hermes-check.mjs` passes (`docs/architecture.md`
+  § Data ingestion seams).
 - **`react-native-pager-view` 10.0.2.** `react-native-tab-view` 4.3 types
   `TabView`'s props as pager-view's minus a fixed list plus its own `lazy`,
   `lazyPreloadDistance` and `renderLazyPlaceholder`; 10.0.3 adds props of those
