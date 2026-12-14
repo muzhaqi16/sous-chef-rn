@@ -13467,8 +13467,9 @@ enum PriceSuggestionScope {
 input PricingEstimatesInput {
   """
   The estimated price, in the list's currency, for any amount the line's
-  item converts to its unit; kept per one of the line's unit. Refused on
-  per.unit when nothing converts it.
+  item converts to its unit; kept per one of the line's unit. An add that
+  merges into a line in another unit notes one nothing converts on the line,
+  which keeps its own estimate; otherwise it is refused on per.unit.
   """
   estimatedPrice: UnitPriceInput
 }

@@ -151,7 +151,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`). `choice`
 - Render code formats money through `useMoney` or `useFormatCurrency`. `choice`
 
-## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-beec473)
+## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-844b4e1)
 
 - A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators. `fact`
 - An owner deletes a list and never leaves it: there is no transfer mutation. `fact`

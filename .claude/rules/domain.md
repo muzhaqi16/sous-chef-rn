@@ -11,7 +11,7 @@ paths:
 # Domain rules and the API contracts they encode
 
 Purity and imports are lint's (`sous-chef/domain-imports`). These are facts
-about the API (`@muzhaqi16/api-schema` 5.0.0-beec473; its SDL doc comments are the
+about the API (`@muzhaqi16/api-schema` 5.0.0-844b4e1; its SDL doc comments are the
 source), written once as pure functions.
 
 - Expiry is date-only: write with `toDateKey`, read with `fromDateKey` (`src/domain/dateKey.ts`), never `new Date(key)`; an item is expired only from the day after (`src/domain/expiry.ts`). `fact`
