@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Icon, type IconName } from '#components/atoms/Icon';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { CachedImage } from '#components/atoms/CachedImage';
@@ -273,8 +272,6 @@ export const Chip: React.FC<ChipProps> = ({
         style={({ pressed }) => [styles.target, pressed && styles.pressed]}
       >
         <Animated.View style={[styles.chip, animatedContainerStyle]}>
-          {/* The icons below are themed, under an animated surface. */}
-          <ThemeEpochSentinel />
           {!!icon && (
             <View style={styles.leadingIcon}>
               <Icon

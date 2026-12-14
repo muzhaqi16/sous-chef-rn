@@ -17,7 +17,6 @@ import {
   TabScreenHeader,
   type TitleSwitch,
 } from '#components/molecules/TabScreenHeader';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { BarAction } from '#components/molecules/BarActions';
@@ -251,7 +250,6 @@ export const Screen: React.FC<ScreenProps> = props => {
           >
             {footer}
           </View>
-          <ThemeEpochSentinel />
         </KeyboardStickyView>
       ) : footer ? (
         <View

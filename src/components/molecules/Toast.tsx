@@ -28,7 +28,6 @@ import { TOAST } from '#constants/animations';
 import { Text } from '#components/atoms/Text';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { hitSlopFor } from '#theme/touchTarget';
 import { requirePlatform } from '#platform/install';
@@ -283,7 +282,6 @@ const ToastCard = forwardRef<
           <ToastIcon name="close" type={type} />
         </ToastButton>
       ) : null}
-      <ThemeEpochSentinel />
     </Animated.View>
   );
 });

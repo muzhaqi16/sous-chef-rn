@@ -65,7 +65,6 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const variantStyles = styles.useVariants({ size });
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
-  // The fill animates, so its themed values are read in a theme-only worklet.
   const animatedTheme = useAnimatedTheme();
   const fillThemeStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();

@@ -19,7 +19,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import { commonStyles } from '#styles/commonStyles';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import type { DataState } from '#hooks/app/useDataState';
@@ -187,7 +186,6 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
         {hasHero ? (
           <Animated.View style={parallax ? heroParallaxStyle : undefined}>
             {renderHero(heroHeight)}
-            <ThemeEpochSentinel />
           </Animated.View>
         ) : (
           <View style={{ height: barHeight }} />
@@ -213,7 +211,6 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
             children
           )}
         </View>
-        <ThemeEpochSentinel />
       </Animated.ScrollView>
 
       {/* iOS draws a pull's own spinner at the scroll view's top edge, which an

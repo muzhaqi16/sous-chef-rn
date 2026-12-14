@@ -61,8 +61,7 @@ export const AddMenu: React.FC<AddMenuProps> = ({
     return () => subscription.remove();
   }, [open, onClose]);
 
-  // The animated node takes no themed style, so the colour sits one level
-  // down; the bar's layer, so the scrim covers the bar and not the `+`.
+  // The bar's layer, so the scrim covers the bar and not the `+`.
   const animatedTheme = useAnimatedTheme();
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: fade.get() * SHEET.BACKDROP_OPACITY,

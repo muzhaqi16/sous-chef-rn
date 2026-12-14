@@ -30,8 +30,6 @@ orchestrated together".
   (`SegmentedControl`). A one-shot `sv.set()` after `onLayout` can be dropped
   while the UI runtime warms up on a cold boot, and nothing repeats it. Keep the
   view mounted, hidden by opacity until measured, and check on a true cold start.
-- Themed values stay off a CSS-animated node as they do off any Reanimated node: a
-  theme-only `useAnimatedStyle` over `useAnimatedTheme()`, or a child.
 - Curves come from `motion.cssEasing`, which mirrors `motion.easing` (Reanimated's
   `Easing.ease` is CSS `ease-in`).
 - A worklet callback passed to a Reanimated hook, an animation's callback or an RNGH

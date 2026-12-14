@@ -351,7 +351,6 @@ export const GlobalBackdrop: React.FC = () => {
     return null;
   }
 
-  // The animated node takes no themed style, so the colour sits one level down.
   // iOS hit-testing skips a view under 0.01 alpha with all it holds, so the
   // touch layer sits beside the dim: a claim takes the tap at any opacity.
   // With no claim it is not mounted: a full-screen press target stays in the

@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { RowCard } from '#components/atoms/RowCard';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -304,11 +303,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
     return <View />;
   }
 
-  // The slide moves the whole card. The animated node takes no themed style,
-  // and the sentinel keeps the card's theme through a later React commit.
   return (
     <Animated.View style={animatedSlideStyle}>
-      <ThemeEpochSentinel />
       <RowCard>
         {isTutorialItemCardTarget ? (
           <View

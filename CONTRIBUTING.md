@@ -105,9 +105,12 @@ gate protects: `docs/development.md` § Git hooks.
 - Follow the existing code conventions. The rules lint holds are catalogued in
   `docs/rules/README.md`, each with what to use instead; the rules review
   holds are in `.claude/rules/<area>.md`, one file per code area, and
-  `CLAUDE.md` keeps the few every change needs. `npm run lint` must pass with
-  zero warnings — a rule is never disabled inline; a justified exemption is a
-  file override in `eslint/project.js`, where review sees it.
+  `CLAUDE.md` keeps the few every change needs. Claude Code loads the area
+  files only in a folder it trusts or one inside it: start `claude` once in a
+  new clone and accept the trust prompt. `npm run lint` must pass with zero
+  warnings. A disable comment names its rules and says why (`-- reason`),
+  never a `react-hooks` rule; a set of files is exempted in
+  `eslint/project.js`.
 - Add or update tests for behavior changes. A test asserts what the person
   sees, what a hook returns or what the server received:
   `docs/development.md` § Testing.

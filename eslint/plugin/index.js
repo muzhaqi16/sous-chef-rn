@@ -35,7 +35,6 @@ module.exports = {
     'on-fill-text-uses-its-token': require('./rules/on-fill-text-uses-its-token'),
     'selects-key-field-directly': require('./rules/selects-key-field-directly'),
     'network-read-selects-version': require('./rules/network-read-selects-version'),
-    'animated-node-takes-no-themed-style': require('./rules/animated-node-takes-no-themed-style'),
     'use-variants-return-is-read': require('./rules/use-variants-return-is-read'),
     'shared-value-is-read-with-get': require('./rules/shared-value-is-read-with-get'),
     'domain-imports': require('./rules/domain-imports'),

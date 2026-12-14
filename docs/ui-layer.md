@@ -105,9 +105,9 @@ because no check can tell them apart:
   2026-11-30): Profile's `screen_interactive_duration_ms` median 26.5 / 27.5 /
   26.9 ms and janky frames 130 / 133 / 140 against a plain `ScrollView`, inside
   the control-to-control spread. Its footer sits in a `KeyboardStickyView`
-  (dropping the home-indicator inset while open, with a `ThemeEpochSentinel`
-  for its themed descendants), and the scroll view's `bottomOffset` is the
-  footer's measured height, so a focused field clears it. That is why an
+  (dropping the home-indicator inset while open), and the scroll view's
+  `bottomOffset` is the footer's measured height, so a focused field clears
+  it. That is why an
   action that must stay reachable while typing goes in the footer
   (`OnboardingStepScaffold`).
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the
@@ -355,17 +355,11 @@ The rules are in `ui.md` § Unistyles, type and colour; the mechanisms:
   shared wrappers are in `src/components/atoms/themedComponents.tsx`
   (`ThemedTextInput`, `ThemedActivityIndicator`, `OnPrimaryActivityIndicator`,
   …).
-- **A node Reanimated animates takes no themed style.** On Unistyles 3.5, after
-  a theme change, the next React commit puts the old values back at and under
-  a Reanimated view, while a `useAnimatedStyle` over `useAnimatedTheme()`
-  follows every change. Unistyles 3.6–3.9 list fixes for this; the rule holds
-  until a device check on the installed version shows the old values stay
-  gone. `<ThemeEpochSentinel />` re-keys on each theme commit, so React
-  rebuilds a container with a scroll-driven style from current nodes
-  (`CollapsingHeroDetail`'s hero and scroll view). A theme-only
-  `useAnimatedStyle` re-runs on a theme change and never per frame (`Toast`,
-  `AlertProvider`, `FloatingTabBar`); a non-animated parent is the other home
-  (the list rows' `RowCard`).
+- **A node Reanimated animates takes a themed style like any other.** Its
+  Unistyles values follow a theme change, as do its descendants'
+  (react-native-unistyles 3.9.1, react-native-reanimated 4.8.1; Android
+  emulator, iOS unchecked; no probe). A worklet reads the theme through
+  `useAnimatedTheme` only when it animates between theme values.
 - **`useAnimatedTheme` from `#hooks/ui/useAnimatedTheme`.** Unistyles' own
   hook stops listening while a paused screen is hidden and never reads the
   theme again, so the app's reads it when the screen is shown

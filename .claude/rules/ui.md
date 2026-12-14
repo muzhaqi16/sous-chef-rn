@@ -84,7 +84,6 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - Every key a `StyleSheet.create(theme => …)` declares is read. `choice`
 - `withUnistyles(Component)` themes a third-party component's props; a wrapper 2+ files use lives in `src/components/atoms/themedComponents.tsx`, a single-use one beside its user. `choice`
 - Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`: it replaces a function `style` with `{}`. `fact` (react-native-unistyles 3.9.1; no probe)
-- A node Reanimated animates takes no themed Unistyles style: themed values go in a theme-only `useAnimatedStyle` over `useAnimatedTheme()` or on a non-animated parent, and a Reanimated container with a scroll-driven style and themed descendants renders `<ThemeEpochSentinel />`. `fact` (react-native-unistyles 3.5; fixed upstream in 3.6–3.9, device re-check on 3.9.1 pending)
 - `useUnistyles()` only for runtime metadata (`rt.*`): a `theme.*` read re-renders on every theme change; the exceptions are listed in § Unistyles. `fact` (react-native-unistyles 3.9.1; no probe)
 - A `ScopedTheme` pins a fixed theme; never use it to follow the current one. `fact` (react-native-unistyles 3.9.1; no probe)
 - `role` on `Text` is the typography role and shadows RN's ARIA `role`: the accessibility role is `accessibilityRole`. `fact` (react-native 0.88.2)
@@ -126,7 +125,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 ## Lists (§ Lists (FlashList v2); `docs/flashlist-layout-index-race.md`)
 
-- Never feed FlashList `data` from `useDeferredValue` or inside `startTransition`: production fatal `not enough layouts`. `fact` (@shopify/flash-list 2.3.3; no probe, device re-check pending)
+- Never feed FlashList `data` from `useDeferredValue` or inside `startTransition`: production fatal `not enough layouts`. `fact` (@shopify/flash-list 2.3.3, whose `getLayout` still throws past its last layout; no probe, not reproduced on an emulator 2026-12-13)
 - A skeleton over a mounting FlashList releases on `hasContentLayout`, never on loading flags or `onLoad`; its cover exists from the list's first commit, and a settled empty list releases on `rowCount: 0`. `choice`
 
 ## Forms (§ Forms & validation; § Autocomplete & dropdowns; § Dynamic forms)

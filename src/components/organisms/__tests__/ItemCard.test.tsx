@@ -1,7 +1,7 @@
 import React from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { SwipeableItemProps } from '#components/organisms/SwipeableItem/types';
 import { ItemCard } from '../ItemCard';
 
@@ -44,11 +44,6 @@ jest.mock('../../molecules/ListItem', () => {
       </View>
     ),
   };
-});
-
-jest.mock('#components/atoms/ThemeEpochSentinel', () => {
-  const { View } = require('react-native');
-  return { ThemeEpochSentinel: () => <View testID="theme-epoch-sentinel" /> };
 });
 
 describe('ItemCard', () => {
@@ -121,7 +116,7 @@ describe('ItemCard', () => {
   });
 
   // A card left outside the slide stays on screen, empty, as its row leaves.
-  it('slides the whole card, its theme kept by a sentinel', () => {
+  it('slides the whole card', () => {
     const slide = { transform: [{ translateX: 7 }] };
     useAnimatedStyle.mockReturnValueOnce(slide);
     render(
@@ -147,7 +142,6 @@ describe('ItemCard', () => {
       node = node.parent;
     }
     expect(node).not.toBeNull();
-    expect(within(node!).getByTestId('theme-epoch-sentinel')).toBeTruthy();
   });
 
   it('renders without SwipeableItem when no swipe actions provided', () => {
