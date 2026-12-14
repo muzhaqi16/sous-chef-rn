@@ -70,7 +70,9 @@ import {
 import type {
   NewAccount,
   SignInCredentials,
+  SignInRefusal,
 } from '#features/auth/domain/credentials';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   LoginUserFragmentDoc,
   type LoginUserFragment,
@@ -220,20 +222,29 @@ function handleAuthError(error: unknown, operation = 'Authentication'): void {
 // A refusal member of LoginResult resolves 200 with no transport error, so it
 // toasts like handleAuthError and stays on sign-in, through the shared
 // friendly-message table so it reads as the same top-level error does.
+// The FALLBACK is the app's own copy: the payload's `message` is the server's
+// English, which a code missing from the table would display.
+const refusalCopy = (code: string) =>
+  errorService.getUserFriendlyMessage(code, t('errors.codes.genericRetry'));
+
 function handleRejectedAuthPayload(
   payload: { code: string; message: string },
   operation: string,
 ): void {
   logger.warn(`${operation} rejected by the server: ${payload.code}`);
-  // The FALLBACK is the app's own copy: `payload.message` is the server's
-  // English, which a code missing from the table would display.
-  toastService.error(
-    errorService.getUserFriendlyMessage(
-      payload.code,
-      t('errors.codes.genericRetry'),
-    ),
-  );
+  toastService.error(refusalCopy(payload.code));
   setSigningIn(false);
+}
+
+/** The sign-in refusals a screen acts on; any other stays a toast. */
+function signInRefusalOf(code: ErrorCode): SignInRefusal | null {
+  if (code === ErrorCode.AuthCredentialsInvalid) {
+    return { reason: 'credentialsInvalid', message: refusalCopy(code) };
+  }
+  if (code === ErrorCode.AuthEmailNotVerified) {
+    return { reason: 'emailNotVerified' };
+  }
+  return null;
 }
 
 /** False when the sign-in was discarded: a session end was still running. */
@@ -309,11 +320,10 @@ async function login(
   options?: {
     showRememberPrompt?: boolean;
     /**
-     * A refusal the CALLER can act on, carrying the union member's `code`: one
-     * with somewhere to go, such as `AUTH_EMAIL_NOT_VERIFIED`, which the emailed
-     * code clears. `true` means the caller shows it, so no toast fires.
+     * A refusal the CALLER can act on, such as an unproven mailbox, which the
+     * emailed code clears. `true` means the caller shows it, so no toast fires.
      */
-    onRefusal?: (code: string) => boolean;
+    onRefusal?: (refusal: SignInRefusal) => boolean;
     /** Logs a failure without telling the user, for a caller whose fallback does. */
     quiet?: boolean;
   },
@@ -370,7 +380,9 @@ async function login(
 
     const refusal = result.data?.login;
     if (refusal && 'code' in refusal) {
-      const shownByCaller = options?.onRefusal?.(refusal.code) ?? false;
+      const actionable = signInRefusalOf(refusal.code);
+      const shownByCaller =
+        actionable !== null && (options?.onRefusal?.(actionable) ?? false);
       if (quiet || shownByCaller) {
         logger.warn(`Login rejected by the server: ${refusal.code}`);
         setSigningIn(false);

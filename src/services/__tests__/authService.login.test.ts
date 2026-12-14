@@ -118,9 +118,37 @@ describe('authService.login — LoginResult union', () => {
     const ok = await authService.login(INPUT, { onRefusal });
 
     expect(ok).toBe(false);
-    expect(onRefusal).toHaveBeenCalledWith(ErrorCode.AuthCredentialsInvalid);
+    expect(onRefusal).toHaveBeenCalledWith({
+      reason: 'credentialsInvalid',
+      message: 'Invalid email or password',
+    });
     expect(toastService.error).not.toHaveBeenCalled();
     expect(useStore.getState().authIsLoading).toBe(false);
+  });
+
+  it('names an unproven mailbox to the caller, which the emailed code clears', async () => {
+    server.answers(
+      LoginDocument,
+      loginRefusal(ErrorCode.AuthEmailNotVerified, 'Verify your email'),
+    );
+    const onRefusal = jest.fn(() => false);
+
+    await authService.login(INPUT, { onRefusal });
+
+    expect(onRefusal).toHaveBeenCalledWith({ reason: 'emailNotVerified' });
+  });
+
+  it('toasts a refusal no screen acts on, without handing it to the caller', async () => {
+    server.answers(
+      LoginDocument,
+      loginRefusal(ErrorCode.AuthAccountLocked, 'Locked'),
+    );
+    const onRefusal = jest.fn(() => true);
+
+    await authService.login(INPUT, { onRefusal });
+
+    expect(onRefusal).not.toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('still toasts a refusal the caller does not show', async () => {
