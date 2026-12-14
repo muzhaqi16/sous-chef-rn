@@ -56,14 +56,14 @@ const answering = () =>
       },
     });
 
-/** Signed in, with a change of theme the transport lost waiting to be sent. */
+/** Signed in, with a settings change the transport lost waiting to be sent. */
 async function signedInWithWaitingWrite(): Promise<EdgeServer> {
   const server = answering();
   const client = deviceClient({ server });
   await authService.login(SIGN_IN);
   await applyAccountSettings(
     client,
-    { theme: 'DARK' },
+    { isTutorialsEnabled: false },
     { fallback: '', present: 'none' },
   );
   return server;

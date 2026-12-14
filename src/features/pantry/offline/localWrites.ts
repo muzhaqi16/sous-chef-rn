@@ -76,7 +76,7 @@ import {
   cachedStackItem,
   completeLocalStack,
 } from '#entities/pantryItem/localStackRow';
-import { unitRef, unitsReadIn } from '#entities/unit/unitData';
+import { figureIn, unitRef, unitsReadIn } from '#entities/unit/unitData';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
@@ -326,14 +326,20 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
     edit.patch(PANTRY_ITEM_TABLE, id, {
       trackingUnit: unit,
       quantity: { __typename: 'Quantity', value: quantity },
-      heldQuantity: held,
+      heldQuantity: figureIn(held, unit.id),
       amountLeft: readingOf(
         unitsReadIn(edit, [unit.id]).get(unit.id),
         held,
         unit.id,
       ),
-      minQuantity: inputs.minQuantity,
-      restockQuantity: inputs.restockQuantity,
+      minQuantity:
+        inputs.minQuantity === null
+          ? null
+          : figureIn(inputs.minQuantity, unit.id),
+      restockQuantity:
+        inputs.restockQuantity === null
+          ? null
+          : figureIn(inputs.restockQuantity, unit.id),
       ...(display && {
         displayAmount: { __typename: 'DisplayAmount', ...display, unit },
       }),
@@ -401,7 +407,10 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     if (!stack) return;
     // A new minimum moves what reads as low, by the API's one rule.
     edit.patch(PANTRY_ITEM_TABLE, entity.id, {
-      isLowStock: isLowOnStock(stack),
+      isLowStock: isLowOnStock({
+        heldQuantity: stack.heldQuantity.value,
+        minQuantity: stack.minQuantity?.value ?? null,
+      }),
     });
     const expiresOn = expiryOf(variables);
     if (expiresOn === undefined) return;

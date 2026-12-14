@@ -34,7 +34,7 @@ const apiLineOf = (line: ServerLine, units: UnitIndex) => ({
   unit: line.quantity?.unitText ?? null,
   measureUnit: heldEntry(units, line.quantity?.unit),
   amount: line.totalPrice,
-  unitPrice: line.unitPrice,
+  unitPrice: line.unitPrice?.money ?? null,
   appliesTo: line.appliesTo,
   packages: line.packages && {
     count: line.packages.count,
@@ -63,7 +63,7 @@ function totalsGapOf(
     warning => warning.code === ReceiptParseWarningCode.TotalsMismatch,
   );
   if (mismatch?.counted == null || mismatch.printed == null) return undefined;
-  return { counted: mismatch.counted, printed: mismatch.printed };
+  return { counted: mismatch.counted.amount, printed: mismatch.printed.amount };
 }
 
 /** What a finished parse leaves on the draft; nothing while it runs. */

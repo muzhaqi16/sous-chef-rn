@@ -62,7 +62,8 @@ export function usePurchaseAmountModal(
     ? items.find(i => i.id === selectedItemId) ?? null
     : null;
   // In the list's currency, which the sheet shows the price in.
-  const liveEstimatedPrice = liveItem?.priceEstimate.estimated?.amount ?? null;
+  const liveEstimatedPrice =
+    liveItem?.priceEstimate.estimated?.money.amount ?? null;
   const selectedItemRaw = liveItem
     ? {
         id: liveItem.id,

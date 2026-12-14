@@ -80,7 +80,7 @@ const filtersInput = (filters: RecipeFilters): RecipeFiltersInput => ({
     intolerances: filters.intolerances,
   }),
   ...(filters.mealType && { recipeCategory: filters.mealType }),
-  ...(filters.maxReadyTime && { maxReadyTime: filters.maxReadyTime }),
+  ...(filters.maxReadyTime && { maxReadyTimeMinutes: filters.maxReadyTime }),
 });
 
 /** Whether two searches ask the API the same. */

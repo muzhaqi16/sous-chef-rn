@@ -7,7 +7,10 @@ fragment useCorrectPackageSize_pantryItem on PantryItem {
   remaining {
     value
   }
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
@@ -21,7 +24,10 @@ fragment useCorrectPackageSize_pantryItem on PantryItem {
   }
   isLowStock
   activeBatchCount
-  remainingPortions
+  remainingPortions {
+    value
+    unitId
+  }
   lastUsedAt
   totalCost {
     amount

@@ -68,7 +68,11 @@ export function usePantryItemDetailData(itemId: string) {
     ? {
         totalCount: usage.totalCount,
         edges: usage.edges.map(({ node }) => ({
-          node: { ...node, usageUnit: heldEntry(units, node.usageUnit) },
+          node: {
+            ...node,
+            quantityUsed: node.quantityUsed.value,
+            usageUnit: heldEntry(units, node.quantityUsed.unit),
+          },
         })),
       }
     : null;

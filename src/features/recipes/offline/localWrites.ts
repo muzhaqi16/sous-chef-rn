@@ -266,12 +266,12 @@ function nutritionOf(
     : {
         __typename: 'RecipeNutrition',
         calories,
-        dietaryFiber: null,
-        protein: null,
-        sodium: null,
-        totalCarbs: null,
-        totalFat: null,
-        totalSugars: null,
+        dietaryFiberGrams: null,
+        proteinGrams: null,
+        sodiumMg: null,
+        totalCarbsGrams: null,
+        totalFatGrams: null,
+        totalSugarsGrams: null,
       };
 }
 

@@ -1185,7 +1185,7 @@ const GRAPHQL_FIXTURES: Fixture[] = [
     id: 'partialPurchaseInfo',
     invalid: [
       'fragment A on ShoppingListItem { id purchaseInfo { isPurchased purchasedPrice } }',
-      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedQuantity purchasedPrice purchasedAt movedToPantryAt } }',
+      'fragment C on ShoppingListItem { id purchaseInfo { isPurchased purchasedAmount purchasedPrice purchasedAt movedToPantryAt } }',
       'fragment D on ShoppingListItem { id purchaseInfo { movedToPantryAt } }',
       'fragment E on ShoppingListItem { id purchaseInfo { ...SomeOtherFragment } }',
       'fragment G on ShoppingListItem { id purchaseInfo { ... on ShoppingListItemPurchaseInfo { isPurchased purchasedPrice } } }',
@@ -1195,7 +1195,7 @@ const GRAPHQL_FIXTURES: Fixture[] = [
       'fragment A on ShoppingListItem { id purchaseInfo { ...ShoppingListItemPurchaseInfoFragment } }',
       'fragment B on ShoppingListItem { id purchaseInfo { isPurchased } }',
       'fragment C on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt } }',
-      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedQuantity purchasedPrice purchasedAt purchasedBy { id } } }',
+      'fragment D on ShoppingListItem { id purchaseInfo { isPurchased movedToPantryAt purchasedAmount purchasedPrice purchasedAt purchasedBy { id } } }',
     ],
   },
   {

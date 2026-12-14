@@ -112,8 +112,13 @@ const changing = (
         willIgnoreQuantity: false,
         fromUnit: previewUnit(from.unit),
         toUnit: previewUnit(to),
-        quantityBefore: from.quantity,
-        quantityAfter: refusedField ? null : after,
+        quantityBefore: {
+          value: from.quantity,
+          unitId: previewUnit(from.unit).id,
+        },
+        quantityAfter: refusedField
+          ? null
+          : { value: after, unitId: previewUnit(to).id },
         batches: [],
         minQuantityAfter: null,
         willDropNetWeight: false,

@@ -25,10 +25,7 @@ fragment account_row on User {
   }
   settings {
     id
-    theme
-    isCompactModeEnabled
     isTutorialsEnabled
-    isUsageDataSharingEnabled
     isPartnerSharingEnabled
     isPersonalizedAdsEnabled
     preferredUnitSystem
@@ -65,9 +62,9 @@ fragment account_row on User {
   dietaryProfile {
     id
     calorieTarget
-    proteinTarget
-    carbsTarget
-    fatTarget
+    proteinTargetGrams
+    carbsTargetGrams
+    fatTargetGrams
     cooksFor
     religiousDiet
     maxCookTimeMinutes

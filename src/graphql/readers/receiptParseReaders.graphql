@@ -31,8 +31,14 @@ fragment ReceiptParseReaders on ReceiptParse {
         currencyCode
       }
       unitPrice {
-        amount
-        currencyCode
+        money {
+          amount
+          currencyCode
+        }
+        per {
+          unitId
+          value
+        }
       }
     }
     merchant {
@@ -46,7 +52,13 @@ fragment ReceiptParseReaders on ReceiptParse {
   status
   warnings {
     code
-    counted
-    printed
+    counted {
+      amount
+      currencyCode
+    }
+    printed {
+      amount
+      currencyCode
+    }
   }
 }

@@ -1,5 +1,5 @@
 import type { AccountFields } from '#entities/account/accountRows.generated';
-import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
+import { UnitSystem } from '#graphql/generated/schemaTypes';
 import { seedAccount } from '#/test-utils/scopeRowSeed';
 import { useStore } from '#store';
 
@@ -67,10 +67,7 @@ export function writeUserSettings(
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
-        theme: AppTheme.System,
-        isCompactModeEnabled: false,
         isTutorialsEnabled: true,
-        isUsageDataSharingEnabled: false,
         isPartnerSharingEnabled: false,
         isPersonalizedAdsEnabled: false,
         preferredUnitSystem: UnitSystem.System,

@@ -39,7 +39,7 @@ type LedgerAnswer = NonNullable<
 type UnitTotalAnswer = LedgerAnswer['summary']['additionsByUnit'][number];
 type UnitCostAnswer = NonNullable<
   LedgerAnswer['costAnalytics']
->['averageCostPerUnit'][number];
+>['averageUnitCosts'][number];
 
 const trendOf = (
   points: readonly { periodStartsAt: string; count: number }[],
@@ -66,12 +66,12 @@ const rankedFoodOf =
 const unitTotalOf =
   (units: UnitIndex) =>
   (entry: UnitTotalAnswer): UnitTotal => {
-    const unit = heldEntry(units, entry.unit);
+    const unit = heldEntry(units, entry.total.unit);
     return {
-      unitId: entry.unitId,
+      unitId: entry.total.unitId,
       unitName: unit?.name ?? null,
       unitSymbol: unit?.symbol ?? null,
-      totalQuantity: entry.totalQuantity,
+      totalQuantity: entry.total.value,
       count: entry.count,
       unit,
     };
@@ -80,8 +80,8 @@ const unitTotalOf =
 const unitCostOf =
   (units: UnitIndex) =>
   (entry: UnitCostAnswer): UnitCost => {
-    const unit = heldEntry(units, entry.unit);
-    return { cost: entry.cost, unitSymbol: unit?.symbol ?? null, unit };
+    const unit = heldEntry(units, entry.per.unit);
+    return { cost: entry.money, unitSymbol: unit?.symbol ?? null, unit };
   };
 
 const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
@@ -98,8 +98,8 @@ const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
 const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
   totalWasteCount: answer.totalWasteCount,
   wasteRate: answer.wasteRate,
-  composted: answer.composted,
-  recycled: answer.recycled,
+  composted: answer.compostedCount,
+  recycled: answer.recycledCount,
   periodStart: answer.periodStartsAt,
   periodEnd: answer.periodEndsAt,
   valueByCurrency: answer.valueByCurrency,
@@ -119,19 +119,26 @@ const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
 
 const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
   const { summary, costAnalytics } = answer;
+  // The totals share one tracking unit, or are all null.
+  const totalsUnitId = (
+    summary.totalAdded ??
+    summary.totalConsumed ??
+    summary.totalWasted ??
+    summary.netQuantity
+  )?.unitId;
   return {
     granularity: answer.granularity,
     periodStart: answer.periodStartsAt,
     periodEnd: answer.periodEndsAt,
     summary: {
-      totalAdded: summary.totalAdded,
-      totalConsumed: summary.totalConsumed,
-      totalWasted: summary.totalWasted,
-      netQuantity: summary.netQuantity,
+      totalAdded: summary.totalAdded?.value ?? null,
+      totalConsumed: summary.totalConsumed?.value ?? null,
+      totalWasted: summary.totalWasted?.value ?? null,
+      netQuantity: summary.netQuantity?.value ?? null,
       additionCount: summary.additionCount,
       consumptionCount: summary.consumptionCount,
       wasteCount: summary.wasteCount,
-      unitName: heldEntry(units, summary.unit)?.name ?? null,
+      unitName: (totalsUnitId && units.get(totalsUnitId)?.name) ?? null,
       additionsByUnit: summary.additionsByUnit.map(unitTotalOf(units)),
       consumptionByUnit: summary.consumptionByUnit.map(unitTotalOf(units)),
     },
@@ -146,15 +153,13 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
     })),
     costAnalytics: costAnalytics && {
       totalSpentByCurrency: costAnalytics.totalSpentByCurrency,
-      averageCostPerUnit: costAnalytics.averageCostPerUnit.map(
-        unitCostOf(units),
-      ),
+      averageCostPerUnit: costAnalytics.averageUnitCosts.map(unitCostOf(units)),
       costByStore: costAnalytics.costByStore.map(store => ({
         storeId: store.storeId,
         storeName: store.storeName,
         itemCount: store.itemCount,
         totalSpentByCurrency: store.totalSpentByCurrency,
-        averageCostPerUnit: store.averageCostPerUnit.map(unitCostOf(units)),
+        averageCostPerUnit: store.averageUnitCosts.map(unitCostOf(units)),
       })),
     },
     topRestockedItems: answer.topRestockedItems.map(rankedFoodOf(units)),

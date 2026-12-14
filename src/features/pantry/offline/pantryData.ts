@@ -31,7 +31,7 @@ import {
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { unitIndexIn, unitRef } from '#entities/unit/unitData';
+import { figureIn, unitIndexIn, unitRef } from '#entities/unit/unitData';
 import { heldReplica } from '#replica/heldReplica';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
@@ -79,6 +79,9 @@ const unread = (
     () => Promise.reject(new UnreadVersionError(typename)),
     settle,
   );
+
+const figureOrNull = (value: number | null, unitId: string) =>
+  value === null ? null : figureIn(value, unitId);
 
 /** The unit a held stack's own amount is in, as a write states it. */
 const trackingUnitOf = (stack: PantryItemRow) =>
@@ -292,6 +295,7 @@ function packageSizeOf(
 function fieldsInputOf(
   changes: PantryItemChanges,
   packageSize: QuantityInput | null | undefined,
+  tracking: UnitRefInput | null,
 ): FieldsInput {
   const input: FieldsInput = {};
   if (changes.name !== undefined) input.itemName = changes.name;
@@ -307,12 +311,15 @@ function fieldsInputOf(
   if (Object.keys(storage).length > 0) input.storage = storage;
   if (changes.expiresOn !== undefined) input.expiresOn = changes.expiresOn;
   if (changes.tags) input.tags = [...changes.tags];
+  // A threshold is in the stack's own unit.
+  const inTracking = (value: number | null): QuantityInput | null =>
+    value === null || !tracking ? null : { value, unit: tracking };
   const thresholds: InventoryThresholdsInput = {};
   if (changes.minQuantity !== undefined) {
-    thresholds.minQuantity = changes.minQuantity;
+    thresholds.minQuantity = inTracking(changes.minQuantity);
   }
   if (changes.restockQuantity !== undefined) {
-    thresholds.restockQuantity = changes.restockQuantity;
+    thresholds.restockQuantity = inTracking(changes.restockQuantity);
   }
   if (Object.keys(thresholds).length > 0) input.thresholds = thresholds;
   if (packageSize !== undefined) input.packageSize = packageSize;
@@ -342,10 +349,13 @@ function shownFields(
     ...(changes.expiresOn !== undefined && { expiresOn: changes.expiresOn }),
     ...(changes.tags && { tags: [...changes.tags] }),
     ...(changes.minQuantity !== undefined && {
-      minQuantity: changes.minQuantity,
+      minQuantity: figureOrNull(changes.minQuantity, stack.trackingUnit.id),
     }),
     ...(changes.restockQuantity !== undefined && {
-      restockQuantity: changes.restockQuantity,
+      restockQuantity: figureOrNull(
+        changes.restockQuantity,
+        stack.trackingUnit.id,
+      ),
     }),
     ...(sizeShown && {
       packageSize:
@@ -400,7 +410,7 @@ export function useUpdatePantryItem() {
       changes.netWeight !== undefined || changes.netWeightUnitId === null;
     if (
       !sizeChanged &&
-      Object.keys(fieldsInputOf(changes, undefined)).length === 0
+      Object.keys(fieldsInputOf(changes, undefined, null)).length === 0
     ) {
       return true;
     }
@@ -410,14 +420,19 @@ export function useUpdatePantryItem() {
       return false;
     }
     const packageSize = packageSizeOf(changes, stack);
-    if (typeof changes.netWeight === 'number' && !packageSize) {
+    const tracking = trackingUnitOf(stack);
+    const threshold = changes.minQuantity ?? changes.restockQuantity;
+    if (
+      (typeof changes.netWeight === 'number' && !packageSize) ||
+      (typeof threshold === 'number' && !tracking)
+    ) {
       await unnamedUnit({
         ...settle,
         document: updatePantryItemWrite.document,
       });
       return false;
     }
-    const input = fieldsInputOf(changes, packageSize);
+    const input = fieldsInputOf(changes, packageSize, tracking);
     const settled = await update.send(
       { input: { ...input, id, version: stack.version } },
       {

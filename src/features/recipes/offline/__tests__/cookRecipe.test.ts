@@ -131,11 +131,11 @@ describe('a reviewed cook', () => {
     // 12 - 4 = 8 eggs; 64 - 16 = 48 fl oz.
     expect(heldOf('pi-eggs')).toMatchObject({
       quantity: { value: 8 },
-      heldQuantity: 8,
+      heldQuantity: { value: 8 },
     });
     expect(heldOf('pi-milk')).toMatchObject({
       quantity: { value: 48 },
-      heldQuantity: 48,
+      heldQuantity: { value: 48 },
     });
   });
 

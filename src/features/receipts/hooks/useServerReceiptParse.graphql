@@ -30,8 +30,14 @@ query ReceiptParse($id: ID!) {
     status
     warnings {
       code
-      counted
-      printed
+      counted {
+        amount
+        currencyCode
+      }
+      printed {
+        amount
+        currencyCode
+      }
     }
     receipt {
       merchant {
@@ -57,8 +63,14 @@ query ReceiptParse($id: ID!) {
           }
         }
         unitPrice {
-          amount
-          currencyCode
+          money {
+            amount
+            currencyCode
+          }
+          per {
+            value
+            unitId
+          }
         }
         totalPrice {
           amount

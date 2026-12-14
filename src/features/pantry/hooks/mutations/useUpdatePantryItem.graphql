@@ -7,7 +7,10 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   quantity {
     value
   }
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
@@ -26,7 +29,10 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   expiresOn
   isLowStockAlertEnabled
   isLowStock
-  minQuantity
+  minQuantity {
+    value
+    unitId
+  }
   lastUsedAt
   packageSize {
     value
@@ -39,7 +45,10 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
   }
   activeBatchCount
   earliestBatchExpiresOn
-  restockQuantity
+  restockQuantity {
+    value
+    unitId
+  }
   storageNotes
   tags
   item {
@@ -67,9 +76,12 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
     name
   }
   packageBreakdown {
-    contentQuantity
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
     perUnit {
       value

@@ -301,6 +301,23 @@ describe('registerDeviceInBackground — a new locale', () => {
     expect(location).not.toHaveProperty('ipCountry');
   });
 
+  // The API names the reading by what it is, a fraction of a full charge.
+  it('sends the battery as the fraction the device read', async () => {
+    mockCollect.mockResolvedValueOnce({
+      deviceId: 'local-1',
+      batteryLevel: 0.42,
+      isBatteryCharging: true,
+    });
+    const landed = registered();
+
+    registerDeviceInBackground();
+    await landed;
+
+    expect(registration().deviceDetails).toMatchObject({
+      power: { batteryFraction: 0.42, isBatteryCharging: true },
+    });
+  });
+
   // A LAN address says nothing about where the device is; the API records the
   // public address it sees.
   it("sends no address of the device's own", async () => {

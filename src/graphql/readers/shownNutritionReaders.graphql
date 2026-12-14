@@ -2,25 +2,25 @@
 fragment ShownNutritionReaders on ShownNutrition {
   facts {
     id
-    addedSugars
-    calcium
+    addedSugarsGrams
+    calciumMg
     calories
-    cholesterol
-    dietaryFiber
-    iron
-    potassium
-    protein
-    saturatedFat
+    cholesterolMg
+    dietaryFiberGrams
+    ironMg
+    potassiumMg
+    proteinGrams
+    saturatedFatGrams
     servingSize {
       unitText
       value
     }
-    sodium
-    totalCarbs
-    totalFat
-    totalSugars
-    transFat
-    vitaminD
+    sodiumMg
+    totalCarbsGrams
+    totalFatGrams
+    totalSugarsGrams
+    transFatGrams
+    vitaminDMcg
   }
   typicalOf {
     id

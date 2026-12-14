@@ -2,11 +2,13 @@ import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
+import { PriceComparisonScope } from '#graphql/generated/schemaTypes';
 import {
+  priceBasisOf,
+  pricePerBasis,
+  type Money,
   type PriceBasis,
-  PriceComparisonScope,
-} from '#graphql/generated/schemaTypes';
-import { pricePerBasis, type Money } from '#domain/money';
+} from '#domain/money';
 import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -19,7 +21,11 @@ import {
 } from './useStorePriceMemory.generated';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { unitLabel } from '#utils/formatQuantity';
-import { useUnitIndex } from '#entities/unit/unitData';
+import {
+  type UnitIndex,
+  unitOfAmount,
+  useUnitIndex,
+} from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 /** The newest price the household paid, worded for the card. */
@@ -36,9 +42,22 @@ export interface TypicalLine {
   chainName: string | null;
 }
 
-// A basis this build predates: the price alone, never a blank label.
-function perBasis(t: Translate, basis: PriceBasis, price: string): string {
-  return pricePerBasis(t, basis, price) ?? price;
+/** What a price per kg, L or piece is per; null while its unit is not held. */
+function basisOf(
+  units: UnitIndex,
+  normalized: { per: { unitId: string } } | null | undefined,
+): PriceBasis | null {
+  const unit = unitOfAmount(units, normalized?.per);
+  return unit ? priceBasisOf(unit.type) : null;
+}
+
+// A basis not known here: the price alone, never a blank label.
+function perBasis(
+  t: Translate,
+  basis: PriceBasis | null,
+  price: string,
+): string {
+  return basis ? pricePerBasis(t, basis, price) ?? price : price;
 }
 
 /**
@@ -104,18 +123,20 @@ export function useStorePriceMemory(
 
   const usual = summary?.usual ?? null;
   const last = summary?.lastPaid ?? null;
-  const basis = usual?.basis ?? last?.basis ?? null;
+  const usualBasis = usual ? basisOf(units, usual.medianPrice) : null;
+  const lastBasis = basisOf(units, last?.normalizedPrice);
+  const basis = usualBasis ?? lastBasis;
 
   let lastPaid: LastPaidLine | null = null;
   if (summary && last) {
     const normalized = last.normalizedPrice;
     lastPaid = {
       price:
-        normalized != null && last.basis && last.basis === basis
-          ? perBasis(t, last.basis, money(normalized))
+        normalized && lastBasis && lastBasis === basis
+          ? perBasis(t, lastBasis, money(normalized.money))
           : t('labels.pricePer.unit', {
-              price: money(last.unitPrice),
-              unit: unitLabel(heldEntry(units, last.unit)),
+              price: money(last.unitPrice.money),
+              unit: unitLabel(heldEntry(units, last.unitPrice.per.unit)),
             }),
       storeName: last.store?.name ?? null,
       paidOn: formatMonthDay(new Date(last.purchasedAt)),
@@ -126,7 +147,9 @@ export function useStorePriceMemory(
   const comparison = paid.complete ? paid.data.priceComparison : undefined;
   const store = shopped ? shopped.targetStore : undefined;
   const rows = (comparison?.rows ?? []).filter(
-    row => row.hasMinimumSample && (basis === null || row.basis === basis),
+    row =>
+      row.hasMinimumSample &&
+      (basis === null || basisOf(units, row.medianPrice) === basis),
   );
   const atStore =
     store &&
@@ -153,7 +176,7 @@ export function useStorePriceMemory(
     ownUnit && asked.unit?.id === ownUnit.id && asked.homeId === shown?.homeId
       ? ownUnitPrice.data?.item?.householdPriceSummary.usual?.unitPrice
       : undefined;
-  const usualPerUnit = (ownUnit ? ownUsual : usual?.unitPrice) ?? null;
+  const usualPerUnit = (ownUnit ? ownUsual : usual?.unitPrice)?.money ?? null;
   /**
    * How a price per one of `unit` compares with the usual, to the currency's
    * smallest coin; null where the server could not put the usual on that unit.
@@ -189,12 +212,16 @@ export function useStorePriceMemory(
     lastPaid,
     usual:
       summary && usual
-        ? perBasis(t, usual.basis, money(usual.medianPrice))
+        ? perBasis(t, usualBasis, money(usual.medianPrice.money))
         : null,
     typical:
       comparison && typicalRow
         ? {
-            price: perBasis(t, typicalRow.basis, money(typicalRow.medianPrice)),
+            price: perBasis(
+              t,
+              basisOf(units, typicalRow.medianPrice),
+              money(typicalRow.medianPrice.money),
+            ),
             chainName: atStore ? null : chain?.name ?? null,
           }
         : null,

@@ -12,17 +12,41 @@ query PantryItemUnitChangePreview($input: PantryItemUnitChangePreviewInput!) {
     toUnit {
       id
     }
-    quantityBefore
-    heldQuantityBefore
-    quantityAfter
-    heldQuantityAfter
+    quantityBefore {
+      value
+      unitId
+    }
+    heldQuantityBefore {
+      value
+      unitId
+    }
+    quantityAfter {
+      value
+      unitId
+    }
+    heldQuantityAfter {
+      value
+      unitId
+    }
     batches {
       batchId
-      quantityBefore
-      quantityAfter
+      quantityBefore {
+        value
+        unitId
+      }
+      quantityAfter {
+        value
+        unitId
+      }
     }
-    minQuantityAfter
-    restockQuantityAfter
+    minQuantityAfter {
+      value
+      unitId
+    }
+    restockQuantityAfter {
+      value
+      unitId
+    }
     willDropNetWeight
     willDropPortions
     willDropThresholds

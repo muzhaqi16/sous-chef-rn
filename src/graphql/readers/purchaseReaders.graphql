@@ -22,8 +22,14 @@ fragment PurchaseReaders on Purchase {
     currencyCode
   }
   unitPrice {
-    amount
-    currencyCode
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      unitId
+      value
+    }
   }
   unitText
   version

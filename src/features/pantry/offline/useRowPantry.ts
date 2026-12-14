@@ -43,8 +43,8 @@ const PANTRY_KIND: string = SyncScopeKind.Pantry;
 
 const counted = (row: PantryItemRow): CountedStack => ({
   quantity: row.quantity.value,
-  heldQuantity: row.heldQuantity,
-  minQuantity: row.minQuantity,
+  heldQuantity: row.heldQuantity.value,
+  minQuantity: row.minQuantity?.value ?? null,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
   storageState: row.storageState,

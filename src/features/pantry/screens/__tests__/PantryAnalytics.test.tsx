@@ -59,8 +59,8 @@ const waste = (stated: Waste = {}): WasteAnswer => ({
       // A share of 0 to 1, as the server states it.
       wasteRate: 0.105,
       valueByCurrency: [],
-      composted: 0,
-      recycled: 1.5,
+      compostedCount: 0,
+      recycledCount: 2,
       wasteTrend: [],
       wasteByReason: [],
       topWastedItems: [],
@@ -78,10 +78,10 @@ const ledger = ({
     id: 'p1',
     ledgerAnalytics: {
       summary: {
-        totalAdded: 0,
-        totalConsumed: 0,
-        totalWasted: 0,
-        netQuantity: 0,
+        totalAdded: inGrams(0),
+        totalConsumed: inGrams(0),
+        totalWasted: inGrams(0),
+        netQuantity: inGrams(0),
         additionCount: 0,
         consumptionCount: 0,
         additionsByUnit: [],
@@ -102,16 +102,20 @@ const spent = (amount: number, currencyCode: string) => ({
 });
 
 // The device holds no unit here, so each reads as the answer names it.
+/** `value` grams, as the server states a total. */
+const inGrams = (value: number) => ({
+  value,
+  unitId: unitIdOf('g'),
+  unit: namedUnit('g'),
+});
+
 const unitCost = (
   amount: number,
   currencyCode: string,
-  unitSymbol: string | null,
+  unitSymbol: string,
 ) => ({
-  cost: spent(amount, currencyCode),
-  unit:
-    unitSymbol === null
-      ? null
-      : { id: `unit-${unitSymbol}`, symbol: unitSymbol },
+  money: spent(amount, currencyCode),
+  per: { value: 1, unitId: unitIdOf(unitSymbol), unit: namedUnit(unitSymbol) },
 });
 
 interface Open {
@@ -148,7 +152,7 @@ async function openAnalytics({
       .answers(GetPantryLedgerAnalyticsDocument, ledgerAnswer),
   );
   renderOnDevice(<PantryAnalytics route={{ params: { pantryId: 'p1' } }} />, {
-    seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup')],
+    seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup', 'kg', 'pc')],
     link: server.link,
   });
   for (const read of READS) await server.answered(read);
@@ -259,7 +263,7 @@ describe('waste', () => {
 
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByText('10.5%')).toBeTruthy();
-    expect(screen.getByText('1.5')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
   });
 
   it('shows the value lost in each currency apart, never added together', async () => {
@@ -331,8 +335,8 @@ describe('the ledger', () => {
     await openAnalytics({
       ledgerAnswer: ledger({
         summary: {
-          totalAdded: 100,
-          netQuantity: -8,
+          totalAdded: inGrams(100),
+          netQuantity: inGrams(-8),
           additionCount: 50,
           consumptionCount: 40,
         },
@@ -393,18 +397,11 @@ describe('the ledger', () => {
     await openAnalytics({
       ledgerAnswer: ledger({
         summary: {
-          totalAdded: 1.25,
-          totalConsumed: 3.14159,
-          totalWasted: 0.33333334,
-          netQuantity: -177.4412,
-          additionsByUnit: [
-            {
-              unitId: unitIdOf('g'),
-              unit: namedUnit('g'),
-              totalQuantity: 1500,
-              count: 3,
-            },
-          ],
+          totalAdded: inGrams(1.25),
+          totalConsumed: inGrams(3.14159),
+          totalWasted: inGrams(0.33333334),
+          netQuantity: inGrams(-177.4412),
+          additionsByUnit: [{ total: inGrams(1500), count: 3 }],
         },
       }),
     });
@@ -434,14 +431,14 @@ describe('the ledger', () => {
     it('shows a spend in two currencies as two amounts, never one total', async () => {
       await openCosts({
         totalSpentByCurrency: [spent(45.99, 'USD'), spent(12, 'EUR')],
-        averageCostPerUnit: [],
+        averageUnitCosts: [],
       });
 
       expect(screen.getByText('$45.99 · €12.00')).toBeTruthy();
     });
 
     it('shows an unknown spend, never zero, when nothing was costed', async () => {
-      await openCosts({ totalSpentByCurrency: [], averageCostPerUnit: [] });
+      await openCosts({ totalSpentByCurrency: [], averageUnitCosts: [] });
 
       expect(screen.getByText(UNKNOWN_AMOUNT)).toBeTruthy();
       expect(screen.queryByText(avgCostPerUnit())).toBeNull();
@@ -450,7 +447,7 @@ describe('the ledger', () => {
     it('shows the one average on a card that names its unit', async () => {
       await openCosts({
         totalSpentByCurrency: [spent(45.99, 'USD')],
-        averageCostPerUnit: [unitCost(4.6, 'USD', 'kg')],
+        averageUnitCosts: [unitCost(4.6, 'USD', 'kg')],
       });
 
       expect(screen.getAllByText(avgCostPerUnit())).toHaveLength(1);
@@ -462,7 +459,7 @@ describe('the ledger', () => {
     it('lists several averages apart, each with its unit, instead of one card', async () => {
       await openCosts({
         totalSpentByCurrency: [spent(45.99, 'USD')],
-        averageCostPerUnit: [
+        averageUnitCosts: [
           unitCost(4.6, 'USD', 'kg'),
           unitCost(0.5, 'USD', 'pc'),
         ],
@@ -485,7 +482,7 @@ describe('with budget & prices off', () => {
         costAnalytics: {
           costByStore: [],
           totalSpentByCurrency: [spent(45.99, 'USD')],
-          averageCostPerUnit: [unitCost(4.6, 'USD', 'kg')],
+          averageUnitCosts: [unitCost(4.6, 'USD', 'kg')],
         },
       }),
     });

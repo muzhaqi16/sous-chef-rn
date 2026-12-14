@@ -21,8 +21,14 @@ fragment PantryItemConflict_pantryItem on PantryItem {
   trackingUnit {
     id
   }
-  minQuantity
-  restockQuantity
+  minQuantity {
+    value
+    unitId
+  }
+  restockQuantity {
+    value
+    unitId
+  }
   packageSize {
     value
   }

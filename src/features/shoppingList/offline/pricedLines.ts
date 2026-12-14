@@ -54,7 +54,8 @@ function pricedLinesOf(
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {
-    const price = line.priceEstimate.estimated ?? line.suggestedPrice?.price;
+    const price = (line.priceEstimate.estimated ?? line.suggestedPrice?.price)
+      ?.money;
     if (price?.currencyCode !== currency) continue;
     pricedLines += 1;
     sum += price.amount * (line.quantity?.value ?? 1);

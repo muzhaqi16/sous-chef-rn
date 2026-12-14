@@ -126,7 +126,9 @@ const dataOf = (data: NotificationRow['data']): NotificationData => {
     case 'LowStockNotificationData':
       return {
         kind: 'lowStock',
-        currentQuantity: data.currentQuantity,
+        ...(data.currentAmount && {
+          currentQuantity: data.currentAmount.value,
+        }),
         itemName: data.itemName,
       };
     case 'MealPlanReminderNotificationData':

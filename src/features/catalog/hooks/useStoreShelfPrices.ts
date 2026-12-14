@@ -1,8 +1,12 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { pricePerBasis, type Money } from '#domain/money';
+import {
+  priceBasisOf,
+  pricePerBasis,
+  type Money,
+  type PriceBasis,
+} from '#domain/money';
 import { useCurrencyDecimals, type DecimalsOf } from '#hooks/settings/useMoney';
-import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -17,7 +21,11 @@ import {
 } from './useStoreShelfPrices.generated';
 import { formatPackageSize, unitLabel } from '#utils/formatQuantity';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
-import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import {
+  type UnitIndex,
+  unitOfAmount,
+  useUnitIndex,
+} from '#entities/unit/unitData';
 import { heldEntry } from '#utils/heldEntry';
 
 /** One store's shelf price for an item, worded for its row. */
@@ -66,6 +74,15 @@ const moneyIn =
   ({ amount, currencyCode }: Money) =>
     formatCurrency(amount, currencyCode, decimalsOf(currencyCode));
 
+/** What a price per kg, L or piece is per; null while its unit is not held. */
+function basisOf(
+  units: UnitIndex,
+  normalized: { per: { unitId: string } } | null,
+): PriceBasis | null {
+  const unit = unitOfAmount(units, normalized?.per);
+  return unit ? priceBasisOf(unit.type) : null;
+}
+
 // Prices compare only on one basis and in one currency.
 const comparableKey = (basis: PriceBasis, currencyCode: string) =>
   `${basis}:${currencyCode}`;
@@ -92,7 +109,7 @@ function pricesOf(
     normalizedPrice == null ? null : coinsOf(normalizedPrice, decimalsOf);
   return {
     price:
-      basis === PriceBasis.Each && normalized === coins
+      basis === 'EACH' && normalized === coins
         ? t('labels.pricePer.each', { price: money(price) })
         : t('labels.pricePer.unit', {
             price: money(price),
@@ -122,13 +139,13 @@ function rowOf(
 ): StoreShelfPriceRow {
   const money = moneyIn(decimalsOf);
   const coins = (amount: Money) => coinsOf(amount, decimalsOf);
-  const price = coins(node.price);
-  const typical = coins(node.typicalPrice);
+  const price = coins(node.price.money);
+  const typical = coins(node.typicalPrice.money);
   const short = node.coveredDays < SHORT_HISTORY_DAYS;
 
   let usual: string | null = null;
   if (typical !== price) {
-    const typicalText = money(node.typicalPrice);
+    const typicalText = money(node.typicalPrice.money);
     usual = short
       ? t('storeShelfPrices.usuallyOver', {
           price: typicalText,
@@ -141,17 +158,19 @@ function rowOf(
     storeId: node.store.id,
     storeName: node.store.name,
     ...pricesOf(t, decimalsOf, {
-      price: node.price,
-      unit: heldEntry(units, node.unit),
-      basis: node.normalizedBasis,
-      normalizedPrice: node.normalizedPrice,
+      price: node.price.money,
+      unit: heldEntry(units, node.price.per.unit),
+      basis: basisOf(units, node.normalizedPrice),
+      normalizedPrice: node.normalizedPrice?.money,
     }),
     wasPrice: node.isOnPromotion
-      ? t('storeShelfPrices.was', { price: money(node.regularPrice) })
+      ? t('storeShelfPrices.was', { price: money(node.regularPrice.money) })
       : null,
     usual,
     lowest:
-      node.isCurrent && price <= coins(node.lowestPrice) && price < typical
+      node.isCurrent &&
+      price <= coins(node.lowestPrice.money) &&
+      price < typical
         ? t('storeShelfPrices.lowestIn', {
             count: short ? node.coveredDays : PRICE_HISTORY_DAYS,
           })
@@ -173,9 +192,11 @@ function similarRowOf(
   decimalsOf: DecimalsOf,
   units: UnitIndex,
 ): SimilarShelfPriceRow {
-  const cheapest = cheapestSame.get(
-    comparableKey(similar.basis, similar.normalizedPrice.currencyCode),
-  );
+  const normalized = similar.normalizedPrice.money;
+  const basis = basisOf(units, similar.normalizedPrice);
+  const cheapest = basis
+    ? cheapestSame.get(comparableKey(basis, normalized.currencyCode))
+    : undefined;
   const size = similar.packageSize
     ? formatPackageSize(
         similar.packageSize.value,
@@ -187,14 +208,13 @@ function similarRowOf(
     storeName: similar.store.name,
     product: [similar.product.name, size].filter(Boolean).join(' · '),
     ...pricesOf(t, decimalsOf, {
-      price: similar.price,
-      unit: heldEntry(units, similar.unit),
-      basis: similar.basis,
-      normalizedPrice: similar.normalizedPrice,
+      price: similar.price.money,
+      unit: heldEntry(units, similar.price.per.unit),
+      basis,
+      normalizedPrice: normalized,
     }),
     mightBeCheaper:
-      cheapest !== undefined &&
-      coinsOf(similar.normalizedPrice, decimalsOf) < cheapest,
+      cheapest !== undefined && coinsOf(normalized, decimalsOf) < cheapest,
   };
 }
 
@@ -214,12 +234,11 @@ function similarRowsOf(
   const sameAt = new Map<string, StorePrice>();
   for (const node of current) {
     sameAt.set(node.store.id, node);
-    if (!node.normalizedBasis || node.normalizedPrice == null) continue;
-    const key = comparableKey(
-      node.normalizedBasis,
-      node.normalizedPrice.currencyCode,
-    );
-    const coins = coinsOf(node.normalizedPrice, decimalsOf);
+    const basis = basisOf(units, node.normalizedPrice);
+    if (!basis || !node.normalizedPrice) continue;
+    const { money } = node.normalizedPrice;
+    const key = comparableKey(basis, money.currencyCode);
+    const coins = coinsOf(money, decimalsOf);
     const held = cheapestSame.get(key);
     if (held === undefined || coins < held) cheapestSame.set(key, coins);
   }
@@ -227,13 +246,15 @@ function similarRowsOf(
     .filter(row => {
       const same = sameAt.get(row.store.id);
       if (!same) return true;
+      const basis = basisOf(units, row.normalizedPrice);
+      const theirs = row.normalizedPrice.money;
+      const ours = same.normalizedPrice?.money;
       return (
-        same.normalizedBasis === row.basis &&
-        same.normalizedPrice != null &&
-        same.normalizedPrice.currencyCode ===
-          row.normalizedPrice.currencyCode &&
-        coinsOf(row.normalizedPrice, decimalsOf) <
-          coinsOf(same.normalizedPrice, decimalsOf)
+        basis !== null &&
+        basisOf(units, same.normalizedPrice) === basis &&
+        ours !== undefined &&
+        ours.currencyCode === theirs.currencyCode &&
+        coinsOf(theirs, decimalsOf) < coinsOf(ours, decimalsOf)
       );
     })
     .map(row => similarRowOf(row, cheapestSame, t, decimalsOf, units));

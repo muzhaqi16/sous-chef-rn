@@ -219,6 +219,28 @@ const unitRow = (symbol: string, type?: UnitType) =>
     ...(type && { type }),
   });
 
+type PurchaseRow = NonNullable<ListLine['purchaseInfo']>;
+
+/** `value` in the unit `symbol` names, as the server states a figure. */
+const figureRow = (
+  value: number,
+  symbol: string,
+): NonNullable<PurchaseRow['purchasedAmount']> => ({
+  __typename: 'Quantity',
+  value,
+  unitId: `unit-${symbol}`,
+});
+
+/** `money` for one of the unit `symbol` names, as the server states a price. */
+const priceRow = (
+  money: Money,
+  symbol: string,
+): NonNullable<PurchaseRow['purchasedPrice']> => ({
+  __typename: 'UnitPrice',
+  money: { __typename: 'CurrencyAmount', ...money },
+  per: figureRow(1, symbol),
+});
+
 const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
   readingAsAbbreviation({
     __typename: 'QuantityReading',
@@ -299,7 +321,7 @@ const catalogItemRow = (
           __typename: 'NutritionFacts',
           id: `nutrition-${itemId}`,
           calories: nutrition.calories,
-          protein: nutrition.protein,
+          proteinGrams: nutrition.protein,
         },
         typicalOf: nutrition.typicalOf
           ? {
@@ -346,6 +368,8 @@ const lineRow = ({
 }: ShoppingListLineSeed): ListLine => {
   const aisle = movedTo ?? itemAisle;
   const catalogItemId = itemId ?? `item-${id}`;
+  // A line's prices and purchase are for one of its own unit.
+  const lineUnit = unit ?? amount?.unit ?? 'pc';
   const line = listLine(id, name, {
     bought: bought || purchase !== undefined || stockedAt !== undefined,
     movedToPantryAt: stockedAt ?? null,
@@ -354,9 +378,12 @@ const lineRow = ({
     ...line,
     purchaseInfo: {
       ...line.purchaseInfo,
-      purchasedQuantity: purchase?.quantity ?? null,
+      purchasedAmount:
+        purchase?.quantity === undefined
+          ? null
+          : figureRow(purchase.quantity, lineUnit),
       purchasedPrice: purchase?.price
-        ? { __typename: 'CurrencyAmount', ...purchase.price }
+        ? priceRow(purchase.price, lineUnit)
         : null,
       purchasedBy: purchase?.by ? personRow(purchase.by) : null,
       purchasedAt: purchase?.on ?? null,
@@ -421,9 +448,14 @@ const lineRow = ({
       storeDepartment: aisle,
       storeDepartmentOverride: movedTo ?? null,
     }),
-    priceEstimate: { estimated: estimate ?? null },
+    priceEstimate: {
+      estimated: estimate ? priceRow(estimate, lineUnit) : null,
+    },
     suggestedPrice: suggestedPrice
-      ? { price: suggestedPrice, isSubstitute: suggestedFromSimilar }
+      ? {
+          price: priceRow(suggestedPrice, lineUnit),
+          isSubstitute: suggestedFromSimilar,
+        }
       : null,
     ...((itemId !== undefined || itemAisle !== undefined || catalogItem) && {
       item: {

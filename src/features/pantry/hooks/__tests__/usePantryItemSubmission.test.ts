@@ -17,6 +17,9 @@ import { usePantryItemSubmission } from '../usePantryItemSubmission';
 
 const PANTRY_ID = 'pantry-1';
 
+/** `value` in the form's cups, as a write states an amount. */
+const inCups = (value: number) => ({ value, unit: { id: 'unit-cup' } });
+
 /** Two of milk in a picked unit: the form as the sheet hands it over valid. */
 const form = (
   over: Partial<AddPantryItemFormData> = {},
@@ -189,12 +192,12 @@ describe('what is sent', () => {
     [
       'both thresholds',
       { minQuantity: '1', restockQuantity: '5' },
-      { thresholds: { minQuantity: 1, restockQuantity: 5 } },
+      { thresholds: { minQuantity: inCups(1), restockQuantity: inCups(5) } },
     ],
     [
       'a restock amount alone',
       { restockQuantity: '5' },
-      { thresholds: { minQuantity: undefined, restockQuantity: 5 } },
+      { thresholds: { minQuantity: undefined, restockQuantity: inCups(5) } },
     ],
     [
       'a measure inside a package as its size',
@@ -253,7 +256,11 @@ describe('what was paid', () => {
       true,
       { costPerUnit: '4.99' },
       {
-        costPerUnit: { amount: 4.99, currencyCode: 'USD' },
+        // The price of one of the unit the amount is in.
+        unitCost: {
+          money: { amount: 4.99, currencyCode: 'USD' },
+          per: inCups(1),
+        },
         acquisitionMethod: 'PURCHASED',
       },
     ],

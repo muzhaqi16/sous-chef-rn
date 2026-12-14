@@ -53,6 +53,7 @@ import {
 import { editedLineFields } from './editedLineFields';
 import {
   lineUnitOf,
+  unitPriceInputOf,
   lineUpdateInput,
   type LineUpdateInput,
 } from './lineInputs';
@@ -148,22 +149,27 @@ export function usePurchaseListLine() {
       { purchasedQuantity, purchasedPrice }: PurchaseAmounts,
       product?: BoughtProduct,
     ) =>
-      send(lineId, line =>
-        tracked(line, {
+      send(lineId, line => {
+        // Both are in the line's unit: the price per one of it.
+        const unit = lineUnitOf(line);
+        return tracked(line, {
           isPurchased: true,
-          purchasedQuantity,
+          purchasedQuantity: { value: purchasedQuantity, unit },
           ...(purchasedPrice !== null && {
-            purchasedPrice: {
-              amount: purchasedPrice,
-              currencyCode: resolveCurrency(
-                heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
-                preferred,
-              ),
-            },
+            purchasedPrice: unitPriceInputOf(
+              {
+                amount: purchasedPrice,
+                currencyCode: resolveCurrency(
+                  heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
+                  preferred,
+                ),
+              },
+              unit,
+            ),
           }),
           ...(product && { purchasedItem: purchasedItem(product) }),
-        }),
-      ),
+        });
+      }),
   };
 }
 

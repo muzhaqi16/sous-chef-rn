@@ -14,7 +14,7 @@ import { ExternalSource } from '#graphql/generated/schemaTypes';
 import type { PhotoCreditValue } from '#types/attribution';
 import type { MockPart } from '../apolloMockProvider';
 import { readingAsAbbreviation } from '../fixtures/unitLabels';
-import { namedUnit, theReference } from './reference';
+import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 import type { FigureSeed, MeasureSeed, UnitSeed } from './pantry';
 
@@ -174,11 +174,19 @@ const nodeOf = ({
   ...(shelfPrices && {
     storePrices: shelfPrices.map(({ store, price, currencyCode = 'USD' }) => ({
       store: { __typename: 'Store', ...store },
-      price: { __typename: 'CurrencyAmount', amount: price, currencyCode },
-      onPromotion: false,
+      price: {
+        __typename: 'UnitPrice',
+        money: { __typename: 'CurrencyAmount', amount: price, currencyCode },
+        per: {
+          __typename: 'Quantity',
+          value: 1,
+          unitId: unitIdOf(countsIn.symbol),
+          unit: namedUnit(countsIn.symbol),
+        },
+      },
+      isOnPromotion: false,
       isCurrent: true,
       normalizedPrice: null,
-      normalizedBasis: null,
       aisle: null,
     })),
     similarStorePrices: [],

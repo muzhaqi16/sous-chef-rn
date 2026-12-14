@@ -1,6 +1,3 @@
-/** The app's colour theme; SYSTEM follows the device's appearance. */
-export type AppTheme = 'DARK' | 'LIGHT' | 'SYSTEM';
-
 /** How a person reads weights and volumes; SYSTEM follows the device's region. */
 export type UnitSystem = 'IMPERIAL' | 'METRIC' | 'SYSTEM';
 
@@ -36,11 +33,9 @@ export interface AccountProfile {
  */
 export type ProfileChanges = Partial<Omit<AccountProfile, 'avatar'>>;
 
-/** How the app looks and reads for the person, on every device they use. */
+/** How the app reads for the person, on every device they use. */
 export interface AccountSettings {
   readonly id: string;
-  readonly theme: AppTheme;
-  readonly isCompactModeEnabled: boolean;
   readonly isTutorialsEnabled: boolean;
   readonly preferredUnitSystem: UnitSystem;
   /** The system the device's region reads, which SYSTEM follows. */

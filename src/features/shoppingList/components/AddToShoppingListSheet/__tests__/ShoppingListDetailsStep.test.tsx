@@ -211,7 +211,13 @@ describe('the details step', () => {
       quantity: { value: '2', unit: { id: 'unit-l' } },
       brand: { id: 'brand-horizon' },
       packageSize: { value: 500, unit: { id: 'unit-g' } },
-      pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
+      // Per one of the line's unit, the litre it is added in.
+      pricing: {
+        estimatedPrice: {
+          money: { amount: 3.5, currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-l' } },
+        },
+      },
       priority: Priority.High,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',

@@ -35,6 +35,9 @@ const theRecipe = (...lines: RecipeLineSeed[]) =>
   aRecipe({ id: RECIPE, servings: 2, lines });
 
 /** A line of one cup, unless it says otherwise. */
+/** The unit a recipe line is in unless it says. */
+const LINE_UNIT = 'cup';
+
 const aLine = (
   id: string,
   line: Partial<Omit<RecipeLineSeed, 'id'>> = {},
@@ -42,7 +45,7 @@ const aLine = (
   id,
   name: `Line ${id}`,
   quantity: 1,
-  unit: 'cup',
+  unit: LINE_UNIT,
   ...line,
 });
 
@@ -78,7 +81,7 @@ interface MatchSeed {
   /** Whether the pick covers the line; it does when there is one. */
   available?: boolean;
   amount?: number | null;
-  /** The unit of the amount, by symbol; the line's own unless stated. */
+  /** The unit of the amount, by symbol; a line's default unless stated. */
   unit?: string;
 }
 
@@ -93,10 +96,16 @@ const aMatch = ({
 }: MatchSeed) => ({
   ingredient: { id: line },
   isAvailable: available,
-  suggestedQuantity: amount,
-  suggestedUnit: unit === undefined ? null : { id: `unit-${unit}` },
+  suggestedQuantity: amount === null ? null : figure(amount, unit ?? LINE_UNIT),
   matchedPantryItem: stack === null ? null : { id: stack },
   alternativeMatches: alternatives.map(id => ({ id })),
+});
+
+/** `value` in the unit `symbol` names, as the server states a figure. */
+const figure = (value: number, symbol: string) => ({
+  value,
+  unitId: `unit-${symbol}`,
+  unit: { id: `unit-${symbol}` },
 });
 
 /** A row a cook recorded: what its stack gave, and what the stack holds after. */
@@ -116,8 +125,7 @@ const usesPage = (
   edges: uses.map((use, index) => ({
     node: {
       id: `use-${use.stack}-${index}`,
-      quantityUsed: use.quantity,
-      usageUnit: { id: `unit-${use.unit}` },
+      quantityUsed: figure(use.quantity, use.unit),
       pantryItem: later
         ? { id: use.stack }
         : { id: use.stack, quantity: { value: use.left ?? 3 } },
@@ -599,8 +607,13 @@ describe('confirming the review', () => {
     thePantry(aStack('pi-1'), aStack('pi-2', { unit: { symbol: 'g' } })),
   ];
   const FIRST: MatchSeed = { line: 'ing-1', stack: 'pi-1', unit: 'cup' };
-  // No unit suggested: the draw is in the line's own.
-  const SECOND: MatchSeed = { line: 'ing-2', stack: 'pi-2', amount: 3 };
+  // In the line's own unit, as the API states an amount.
+  const SECOND: MatchSeed = {
+    line: 'ing-2',
+    stack: 'pi-2',
+    amount: 3,
+    unit: 'g',
+  };
   const TWO_MATCHES = [FIRST, SECOND];
 
   it('sends one write that draws exactly the stacks stated, with the servings and note entered', async () => {

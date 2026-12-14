@@ -70,9 +70,9 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
           ...account_row
         }
         calorieTarget
-        proteinTarget
-        carbsTarget
-        fatTarget
+        proteinTargetGrams
+        carbsTargetGrams
+        fatTargetGrams
         cooksFor
         religiousDiet
         maxCookTimeMinutes

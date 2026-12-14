@@ -29,7 +29,10 @@ query GetPantryItemSuggestions(
         imageUrl
         defaultUnitId
         pantryItemId
-        currentQuantity
+        currentAmount {
+          value
+          unitId
+        }
         defaultUnit {
           id
         }
@@ -127,8 +130,8 @@ query GetPantryWasteAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
         amount
       }
       wasteRate
-      composted
-      recycled
+      compostedCount
+      recycledCount
       periodStartsAt
       periodEndsAt
       wasteByReason {
@@ -170,30 +173,43 @@ query GetPantryLedgerAnalytics(
       periodStartsAt
       periodEndsAt
       summary {
-        totalAdded
-        totalConsumed
-        totalWasted
-        netQuantity
+        totalAdded {
+          value
+          unitId
+        }
+        totalConsumed {
+          value
+          unitId
+        }
+        totalWasted {
+          value
+          unitId
+        }
+        netQuantity {
+          value
+          unitId
+        }
         additionCount
         consumptionCount
         wasteCount
-        unit {
-          id
-        }
         additionsByUnit {
-          unitId
-          unit {
-            id
+          total {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          totalQuantity
           count
         }
         consumptionByUnit {
-          unitId
-          unit {
-            id
+          total {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          totalQuantity
           count
         }
       }
@@ -216,13 +232,17 @@ query GetPantryLedgerAnalytics(
           currencyCode
         }
         # One average per currency AND unit: a kilogram and a piece do not average.
-        averageCostPerUnit {
-          cost {
+        averageUnitCosts {
+          money {
             amount
             currencyCode
           }
-          unit {
-            id
+          per {
+            value
+            unitId
+            unit {
+              id
+            }
           }
         }
         costByStore {
@@ -233,13 +253,17 @@ query GetPantryLedgerAnalytics(
             currencyCode
           }
           itemCount
-          averageCostPerUnit {
-            cost {
+          averageUnitCosts {
+            money {
               amount
               currencyCode
             }
-            unit {
-              id
+            per {
+              value
+              unitId
+              unit {
+                id
+              }
             }
           }
         }
@@ -524,7 +548,6 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        usageUnitId
         notes
         wasteReason
         isComposted
@@ -535,7 +558,10 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
           quantity {
             value
           }
-          heldQuantity
+          heldQuantity {
+            value
+            unitId
+          }
           displayAmount {
             value
             localizedSymbol
@@ -609,9 +635,15 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        costPerUnit {
-          amount
-          currencyCode
+        unitCost {
+          money {
+            amount
+            currencyCode
+          }
+          per {
+            value
+            unitId
+          }
         }
         totalCost {
           amount
@@ -901,9 +933,12 @@ query GetPantryItemUsageHistory(
       edges {
         node {
           id
-          quantityUsed
-          usageUnit {
-            id
+          quantityUsed {
+            value
+            unitId
+            unit {
+              id
+            }
           }
           usedAt
           purpose

@@ -222,8 +222,14 @@ fragment listFeed_line on ShoppingListItem {
   notes
   priceEstimate {
     estimated {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
   }
   priority
@@ -255,8 +261,14 @@ fragment listFeed_line on ShoppingListItem {
   }
   suggestedPrice {
     price {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
     isSubstitute
   }
@@ -301,25 +313,25 @@ fragment listFeed_lineItem on Item {
   shownNutrition {
     facts {
       id
-      addedSugars
-      calcium
+      addedSugarsGrams
+      calciumMg
       calories
-      cholesterol
-      dietaryFiber
-      iron
-      potassium
-      protein
-      saturatedFat
+      cholesterolMg
+      dietaryFiberGrams
+      ironMg
+      potassiumMg
+      proteinGrams
+      saturatedFatGrams
       servingSize {
         value
         unitText
       }
-      sodium
-      totalCarbs
-      totalFat
-      totalSugars
-      transFat
-      vitaminD
+      sodiumMg
+      totalCarbsGrams
+      totalFatGrams
+      totalSugarsGrams
+      transFatGrams
+      vitaminDMcg
     }
     typicalOf {
       id

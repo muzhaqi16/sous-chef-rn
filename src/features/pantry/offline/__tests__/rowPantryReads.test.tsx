@@ -64,7 +64,7 @@ const stack = (
     itemId: `item-${id}`,
     itemName,
     quantity: { __typename: 'Quantity', value: 2 },
-    heldQuantity: 2,
+    heldQuantity: { __typename: 'Quantity', value: 2, unitId: 'unit-pc' },
     minQuantity: null,
     isLowStock: false,
     expiresOn: null,
@@ -150,7 +150,7 @@ beforeEach(() => {
         createdAt: '2026-11-02T00:00:00.000Z',
       }),
       stack('s-rice', 'Rice', {
-        heldQuantity: 0,
+        heldQuantity: { __typename: 'Quantity', value: 0, unitId: 'unit-pc' },
         quantity: { __typename: 'Quantity', value: 0 },
         isLowStock: true,
         storageState: StorageState.Ambient,

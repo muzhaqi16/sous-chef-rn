@@ -57,6 +57,16 @@ export const unitRef = (id: string): { __typename: 'Unit'; id: string } => ({
   id,
 });
 
+/** A figure as a row holds it: its value, in the unit it names by id. */
+export const figureIn = (
+  value: number,
+  unitId: string,
+): { __typename: 'Quantity'; value: number; unitId: string } => ({
+  __typename: 'Quantity',
+  value,
+  unitId,
+});
+
 /** The units by id, inside a read already open on the replica or with none. */
 export const unitIndexIn = heldIndex(
   SyncScopeKind.Reference,

@@ -154,7 +154,7 @@ describe('useRecipeSearch', () => {
       diets: [Diet.Vegan],
       intolerances: [Intolerance.Peanut],
       recipeCategory: RecipeCategory.Dinner,
-      maxReadyTime: 30,
+      maxReadyTimeMinutes: 30,
     });
   });
 

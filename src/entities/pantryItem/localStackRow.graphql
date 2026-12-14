@@ -46,20 +46,20 @@ fragment localStackRow_item on Item {
     facts {
       id
       calories
-      totalFat
-      saturatedFat
-      transFat
-      cholesterol
-      sodium
-      totalCarbs
-      dietaryFiber
-      totalSugars
-      addedSugars
-      protein
-      vitaminD
-      calcium
-      iron
-      potassium
+      totalFatGrams
+      saturatedFatGrams
+      transFatGrams
+      cholesterolMg
+      sodiumMg
+      totalCarbsGrams
+      dietaryFiberGrams
+      totalSugarsGrams
+      addedSugarsGrams
+      proteinGrams
+      vitaminDMcg
+      calciumMg
+      ironMg
+      potassiumMg
       servingSize {
         value
         unitText

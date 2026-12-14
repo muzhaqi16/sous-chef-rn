@@ -11,14 +11,14 @@ export const linePurchaseOf = ({
   purchasedAt,
   purchasedBy,
   purchasedPrice,
-  purchasedQuantity,
+  purchasedAmount,
 }: ShoppingListItemRow['purchaseInfo']): LinePurchase => ({
   isPurchased,
   movedToPantryAt,
   purchasedAt,
   purchasedBy,
-  purchasedPrice,
-  purchasedQuantity,
+  purchasedPrice: purchasedPrice?.money ?? null,
+  purchasedQuantity: purchasedAmount?.value ?? null,
 });
 
 /** A line as the list's tabs and its cell show it. */
@@ -42,9 +42,9 @@ export const toListedLine = (
   unit: heldEntry(units, line.quantity?.unit),
   amount: line.quantity && measureOf(line.quantity),
   image: line.image,
-  priceEstimate: line.priceEstimate,
+  priceEstimate: { estimated: line.priceEstimate.estimated?.money ?? null },
   suggestedPrice: line.suggestedPrice && {
-    price: line.suggestedPrice.price,
+    price: line.suggestedPrice.price.money,
     substitute: line.suggestedPrice.isSubstitute,
   },
   item: line.item,

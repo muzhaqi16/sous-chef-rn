@@ -10,14 +10,13 @@ describe('settingsInput', () => {
   it('puts each setting in the group updateSettings takes it in', () => {
     expect(
       settingsInput({
-        theme: 'DARK',
         isTutorialsEnabled: false,
         preferredUnitSystem: 'METRIC',
         isStoreModeEnabled: false,
         isBudgetAndPricesEnabled: true,
       }),
     ).toEqual({
-      ui: { theme: 'DARK', isTutorialsEnabled: false },
+      ui: { isTutorialsEnabled: false },
       regional: { preferredUnitSystem: 'METRIC' },
       shopping: { isStoreModeEnabled: false, isBudgetAndPricesEnabled: true },
     });

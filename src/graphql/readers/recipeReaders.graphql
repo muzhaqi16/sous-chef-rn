@@ -50,12 +50,12 @@ fragment RecipeReaders on Recipe {
   notes
   nutritionPerServing {
     calories
-    dietaryFiber
-    protein
-    sodium
-    totalCarbs
-    totalFat
-    totalSugars
+    dietaryFiberGrams
+    proteinGrams
+    sodiumMg
+    totalCarbsGrams
+    totalFatGrams
+    totalSugarsGrams
   }
   originalAuthor
   pendingRevision {

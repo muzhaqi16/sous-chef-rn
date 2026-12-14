@@ -66,15 +66,40 @@ describe('useMealPlanFigures', () => {
       percentage: 90,
       status: 'ON_TARGET' as const,
     };
+    const protein = {
+      target: 120,
+      current: 80,
+      percentage: 67,
+      status: 'UNDER_TARGET' as const,
+    };
     const server = new EdgeServer().answers(MealPlanFiguresDocument, {
       mealPlan: {
         id: 'plan-1',
         actualCost: { amount: 42.5, currencyCode: 'EUR' },
-        nutritionSummary: summary,
+        nutritionSummary: {
+          totalCalories: summary.totalCalories,
+          avgDailyCalories: summary.avgDailyCalories,
+          avgDailyProteinGrams: summary.avgDailyProtein,
+          avgDailyCarbsGrams: summary.avgDailyCarbs,
+          avgDailyFatGrams: summary.avgDailyFat,
+          totalMeals: summary.totalMeals,
+          mealsWithNutrition: summary.mealsWithNutrition,
+          coveragePercentage: summary.coveragePercentage,
+        },
         nutritionGoalProgress: {
           overallScore: 80,
-          caloriesProgress: calories,
-          proteinProgress: null,
+          caloriesProgress: {
+            targetCalories: calories.target,
+            currentCalories: calories.current,
+            percentage: calories.percentage,
+            status: calories.status,
+          },
+          proteinProgress: {
+            targetGrams: protein.target,
+            currentGrams: protein.current,
+            percentage: protein.percentage,
+            status: protein.status,
+          },
           carbsProgress: null,
           fatProgress: null,
         },
@@ -84,7 +109,12 @@ describe('useMealPlanFigures', () => {
             {
               node: {
                 id: 'mpi-1',
-                usedPantryItems: [{ pantryItemId: 'pi-1', quantityUsed: 1 }],
+                usedPantryItems: [
+                  {
+                    pantryItemId: 'pi-1',
+                    quantityUsed: { value: 1, unitId: 'unit-pc' },
+                  },
+                ],
               },
             },
             { node: { id: 'mpi-2', usedPantryItems: [] } },
@@ -99,7 +129,7 @@ describe('useMealPlanFigures', () => {
     expect(figures.current.nutritionGoalProgress).toEqual({
       overallScore: 80,
       caloriesProgress: calories,
-      proteinProgress: null,
+      proteinProgress: protein,
       carbsProgress: null,
       fatProgress: null,
     });

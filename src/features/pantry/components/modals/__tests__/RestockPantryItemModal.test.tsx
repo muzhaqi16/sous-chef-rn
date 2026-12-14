@@ -216,7 +216,11 @@ describe('restocking', () => {
       restocked({
         quantity: measured(2, 'unit-lbs'),
         notes: 'on sale',
-        costPerUnit: { amount: 1.25, currencyCode: 'USD' },
+        // The price of one of the unit restocked in.
+        unitCost: {
+          money: { amount: 1.25, currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-lbs' } },
+        },
         totalCost: { amount: 2.5, currencyCode: 'USD' },
         expiresOn: expect.stringMatching(/-20$/),
       }),
@@ -409,7 +413,7 @@ describe('a package of a different size', () => {
     await server.receives(RestockPantryItemDocument);
 
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
-      soupRestocked({ packagePortions: 12 }),
+      soupRestocked({ portionsPerPackage: 12 }),
     ]);
   });
 

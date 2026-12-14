@@ -64,12 +64,14 @@ function openHistory(
             purchasedAt: purchaseDate,
             quantity,
             unitText: unitSymbol,
+            unitPrice,
             ...node
           }) => ({
             node: {
               ...node,
               purchasedAt: purchaseDate,
               quantity: { value: quantity },
+              unitPrice: unitPrice && { money: unitPrice },
               unitText: unitSymbol,
             },
           }),

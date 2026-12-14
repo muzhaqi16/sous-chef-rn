@@ -16,13 +16,20 @@ import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   CreatePantryItemInput,
   PantryItemSourceInput,
+  PurchaseInfoInput,
   StockAmountInput,
+  UnitRefInput,
 } from '#graphql/generated/schemaTypes';
 import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 import { createPantryItemWrite, type CreateItemInputs } from './localWrites';
 import { PIECE_REF } from '#entities/unit/domain/unit';
-import { measurementProfileInputOf, packageSizeInputOf } from './stackInputs';
+import {
+  measurementProfileInputOf,
+  packageSizeInputOf,
+  unitNamedBy,
+  unitPriceInputOf,
+} from './stackInputs';
 
 /**
  * A typed item goes under an id minted here, which the row names at once: the
@@ -71,29 +78,46 @@ const createInputOf = ({
   thresholds,
   netWeight,
   measurementProfile,
-}: NewPantryItem): Omit<
-  CreatePantryItemInput,
-  'id' | 'pantryId' | 'today'
-> => ({
-  item: sourceOf(item),
-  quantity: createAmountInputOf(amount),
-  ...(storage && {
-    storage: {
-      storageState: storage.storageState,
-      condition: storage.condition,
-      storageLocation: storage.location,
-      storageNotes: storage.storageNotes,
-    },
-  }),
-  ...(purchase && { purchase: { ...purchase } }),
-  ...(expiresOn !== undefined && { expiresOn }),
-  ...(tags && { tags: [...tags] }),
-  ...(thresholds && { thresholds: { ...thresholds } }),
-  ...(netWeight && { packageSize: packageSizeInputOf(netWeight) }),
-  ...(measurementProfile && {
-    measurementProfile: measurementProfileInputOf(measurementProfile),
-  }),
-  shouldForceAdd: true,
+}: NewPantryItem): Omit<CreatePantryItemInput, 'id' | 'pantryId' | 'today'> => {
+  const quantity = createAmountInputOf(amount);
+  // A cost and the thresholds are in the unit the amount lands in.
+  const unit = unitNamedBy(quantity) ?? PIECE_REF;
+  const inUnit = (value: number | null | undefined) =>
+    value === null || value === undefined ? value : { value, unit };
+  return {
+    item: sourceOf(item),
+    quantity,
+    ...(storage && {
+      storage: {
+        storageState: storage.storageState,
+        condition: storage.condition,
+        storageLocation: storage.location,
+        storageNotes: storage.storageNotes,
+      },
+    }),
+    ...(purchase && { purchase: purchaseInputOf(purchase, unit) }),
+    ...(expiresOn !== undefined && { expiresOn }),
+    ...(tags && { tags: [...tags] }),
+    ...(thresholds && {
+      thresholds: {
+        minQuantity: inUnit(thresholds.minQuantity),
+        restockQuantity: inUnit(thresholds.restockQuantity),
+      },
+    }),
+    ...(netWeight && { packageSize: packageSizeInputOf(netWeight) }),
+    ...(measurementProfile && {
+      measurementProfile: measurementProfileInputOf(measurementProfile),
+    }),
+    shouldForceAdd: true,
+  };
+};
+
+const purchaseInputOf = (
+  { costPerUnit, ...bought }: NonNullable<NewPantryItem['purchase']>,
+  unit: UnitRefInput,
+): PurchaseInfoInput => ({
+  ...bought,
+  ...(costPerUnit && { unitCost: unitPriceInputOf(costPerUnit, unit) }),
 });
 
 /**

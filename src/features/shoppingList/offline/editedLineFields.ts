@@ -7,7 +7,7 @@ import type {
   ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 import { flexibleQuantityValue } from '#domain/stockAmount';
-import { unitRef } from '#entities/unit/unitData';
+import { figureIn, unitRef } from '#entities/unit/unitData';
 import type { LineUpdateInput } from './lineInputs';
 
 type LocalItemFields = Partial<ShoppingListItemFields>;
@@ -80,8 +80,13 @@ export function editedLineFields(
       priceEstimate: {
         __typename: 'PriceEstimate',
         estimated: input.pricing.estimatedPrice && {
-          __typename: 'CurrencyAmount',
-          ...input.pricing.estimatedPrice,
+          __typename: 'UnitPrice',
+          money: {
+            __typename: 'CurrencyAmount',
+            ...input.pricing.estimatedPrice.money,
+          },
+          // A unit sent by name is unstated until the server answers.
+          per: figureIn(1, input.pricing.estimatedPrice.per.unit.id ?? ''),
         },
       },
     }),

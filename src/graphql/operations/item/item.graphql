@@ -12,13 +12,13 @@ query ItemSuggestions($input: ItemSuggestionsInput!) {
 query SearchItemsSemantic(
   $prompt: String!
   $first: Int
-  $maxDistance: Float
+  $maxDistanceScore: Float
   $filters: SemanticItemFilters
 ) {
   searchItemsSemantic(
     prompt: $prompt
     first: $first
-    maxDistance: $maxDistance
+    maxDistanceScore: $maxDistanceScore
     filters: $filters
   ) {
     version
@@ -124,13 +124,15 @@ mutation CreateItem($input: CreateItemInput!) {
           id
           unitId
           isDefault
-          contentQuantity
           isRetailUnit
-          contentUnitId
-          unit {
-            id
+          contents {
+            value
+            unitId
+            unit {
+              id
+            }
           }
-          contentUnit {
+          unit {
             id
           }
         }

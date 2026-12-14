@@ -34,17 +34,16 @@ fragment PantryItemReaders on PantryItem {
   }
   consumptionUnits {
     commonFractions
-    defaultIncrement
+    defaultIncrement {
+      unitId
+      value
+    }
     isWholeContainer
     rank
     source
     unit {
       id
     }
-  }
-  costPerUnit {
-    amount
-    currencyCode
   }
   createdAt
   displayAmount {
@@ -61,7 +60,10 @@ fragment PantryItemReaders on PantryItem {
   earliestBatchExpiresOn
   expiresOn
   expiryKind
-  heldQuantity
+  heldQuantity {
+    unitId
+    value
+  }
   image {
     catalogImageId
     source
@@ -102,11 +104,17 @@ fragment PantryItemReaders on PantryItem {
   itemId
   itemName
   lastUsedAt
-  minQuantity
+  minQuantity {
+    unitId
+    value
+  }
   packageBreakdown {
-    contentQuantity
-    contentUnit {
-      id
+    contents {
+      unit {
+        id
+      }
+      unitId
+      value
     }
     perUnit {
       imperial {
@@ -192,8 +200,14 @@ fragment PantryItemReaders on PantryItem {
       currencyCode
     }
     unitPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        unitId
+        value
+      }
     }
     version
   }
@@ -220,11 +234,20 @@ fragment PantryItemReaders on PantryItem {
     unitId
     value
   }
-  remainingPortions
-  restockQuantity
+  remainingPortions {
+    unitId
+    value
+  }
+  restockQuantity {
+    unitId
+    value
+  }
   restockUnits {
     commonFractions
-    defaultIncrement
+    defaultIncrement {
+      unitId
+      value
+    }
     isWholeContainer
     rank
     source
@@ -256,6 +279,16 @@ fragment PantryItemReaders on PantryItem {
   }
   trackingUnit {
     id
+  }
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      unitId
+      value
+    }
   }
   updatedAt
   version

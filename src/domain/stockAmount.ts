@@ -7,12 +7,8 @@ export interface PackageSize {
   readonly netWeightUnitId: string;
 }
 
-/**
- * How an item is portioned: a count's portions per tracking unit (10 cans to
- * the case), or a density for converting between weight and volume.
- */
+/** How an item is portioned: a count's portions per tracking unit (10 cans to the case). */
 export interface MeasurementProfile {
-  readonly densityOverride?: number | null;
   readonly portionUnitId?: string | null;
   readonly portionsPerTrackingUnit?: number | null;
   readonly wholePortionsOnly?: boolean | null;

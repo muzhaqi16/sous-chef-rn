@@ -362,8 +362,13 @@ Cost analytics for additions/restocks. A restock whose cost names no
 currency is left out of every figure here.
 """
 type AdditionCostAnalytics {
-  """The average cost of one unit, per currency and unit"""
-  averageCostPerUnit: [UnitCostAverage!]!
+  """
+  The average cost of one unit restocked, one per currency and unit, rounded
+  to the currency's minor unit. Costs in different currencies, or of
+  different units, are never averaged together; a restock that named no unit
+  is in none.
+  """
+  averageUnitCosts: [UnitPrice!]!
   """
   What the costed restocks cost per store, one entry for those naming no store, in no set order
   """
@@ -524,16 +529,6 @@ input AnalyticsFilters {
   dateRangePreset: DateRange
   """Limit for top items lists (default: 10, at most 50)"""
   topItemsLimit: Int
-}
-
-"""The app's color theme"""
-enum AppTheme {
-  """Always dark"""
-  DARK
-  """Always light"""
-  LIGHT
-  """Follows the device's appearance setting"""
-  SYSTEM
 }
 
 """A signed-in session: its tokens and the account it is for."""
@@ -1084,6 +1079,20 @@ a message, and means the write did not apply. Always include a __typename so
 the variant can be discriminated.
 """
 union BulkUpdateItemsResult = AlreadyApplied | BulkUpdateItemsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""Progress toward the daily calorie goal"""
+type CalorieGoalProgress {
+  """The plan's daily average per person, kcal"""
+  currentCalories: Float!
+  """
+  currentCalories as a percentage of targetCalories; 100 is on the goal exactly
+  """
+  percentage: Float!
+  """Where currentCalories stands against targetCalories"""
+  status: GoalStatus!
+  """The profile's daily calorie goal, kcal"""
+  targetCalories: Float!
+}
 
 """A shopping list to stop repeating."""
 input CancelShoppingListRecurrenceInput {
@@ -1806,6 +1815,50 @@ input ConnectivityInput {
   isLocationEnabled: Boolean
 }
 
+"""
+What a consent is for. A value a client does not know is a purpose it never asks about: values may be added.
+"""
+enum ConsentPurpose {
+  """
+  The server reading the person's receipt photos, on every device of the account
+  """
+  RECEIPT_PHOTO_READING
+}
+
+"""
+One answer a person gave to a consent request, kept so it can be
+demonstrated: what they were asked, what they were told, where and when.
+Records are only added; the latest for a purpose, in the order the server
+applied them, is the person's current answer, and a withdrawal is a record
+that declines.
+"""
+type ConsentRecord {
+  """
+  When they answered, as their device reported it; never after recordedAt
+  """
+  answeredAt: DateTime!
+  """The record's id, minted by the client that recorded it"""
+  id: ID!
+  """Whether they granted it; false declines or withdraws"""
+  isGranted: Boolean!
+  """The version of the notice they were shown"""
+  noticeVersion: String!
+  """What the person was asked to consent to"""
+  purpose: ConsentPurpose!
+  """When the server received the answer"""
+  recordedAt: DateTime!
+  """Where they were asked"""
+  source: ConsentSource!
+}
+
+"""Where a person was asked for a consent"""
+enum ConsentSource {
+  """A prompt shown when the person went to use what the consent covers"""
+  PROMPT
+  """The app's settings"""
+  SETTINGS
+}
+
 """Conversion availability result"""
 type ConversionAvailability {
   """
@@ -2454,10 +2507,10 @@ input CreateMealPlanItemInput {
   Manual nutrition override - if not provided, will be pulled from recipe
   """
   calories: Float
-  """Carbohydrates (g) of one serving, entered as calories is"""
-  carbs: Float
-  """Fat (g) of one serving, entered as calories is"""
-  fat: Float
+  """Carbohydrates of one serving, entered as calories is"""
+  carbsGrams: Float
+  """Fat of one serving, entered as calories is"""
+  fatGrams: Float
   """
   Optional client-generated permanent ID (CUID2), the meal's primary key. A
   recipe meal already planned in its (mealPlanId, plannedOn, mealType, recipeId)
@@ -2479,8 +2532,8 @@ input CreateMealPlanItemInput {
   The day of the meal, as YYYY-MM-DD; must fall within the plan's days (ValidationError on plannedOn)
   """
   plannedOn: LocalDate!
-  """Protein (g) of one serving, entered as calories is"""
-  protein: Float
+  """Protein of one serving, entered as calories is"""
+  proteinGrams: Float
   """Servings to cook; left unset when omitted"""
   servings: Int
 }
@@ -4516,7 +4569,11 @@ type Device {
   When the device was last seen: its latest sign-in, registration or reported activity
   """
   lastSeenAt: DateTime!
-  """How many sign-ins have been counted for this device"""
+  """
+  How many times the account signed in with its password on this device.
+  Registering or updating the device, refreshing a session and a biometric
+  sign-in count none.
+  """
   loginCount: Int!
   """
   Manufacturer as the device reports it, such as Apple or Samsung; null when not reported
@@ -4683,9 +4740,9 @@ list holds the caller's own devices, or every user's for an administrator.
 """
 input DeviceFilters {
   """
-  Only devices whose last reported battery level, a fraction from 0 to 1, is at or below this
+  Only devices whose last reported battery charge, a fraction from 0 to 1, is at or below this
   """
-  batteryLevelBelow: Float
+  batteryFractionBelow: Float
   """Only devices of this form factor"""
   deviceType: DeviceType
   """
@@ -4903,9 +4960,9 @@ type DietaryProfile {
   """
   calorieTarget: Int
   """
-  Daily carbohydrate goal in grams, measured as calorieTarget is; null or 0 when no goal is set
+  Daily carbohydrate goal, measured as calorieTarget is; null or 0 when no goal is set
   """
-  carbsTarget: Int
+  carbsTargetGrams: Int
   """
   How many people the user cooks for, 1 to 20: the servings a recipe starts from. Null when not answered, and a recipe starts at its own servings
   """
@@ -4913,9 +4970,9 @@ type DietaryProfile {
   """When the profile was created"""
   createdAt: DateTime!
   """
-  Daily fat goal in grams, measured as calorieTarget is; null or 0 when no goal is set
+  Daily fat goal, measured as calorieTarget is; null or 0 when no goal is set
   """
-  fatTarget: Int
+  fatTargetGrams: Int
   """The profile's unique identifier"""
   id: ID!
   """
@@ -4923,9 +4980,9 @@ type DietaryProfile {
   """
   maxCookTimeMinutes: Int
   """
-  Daily protein goal in grams, measured as calorieTarget is; null or 0 when no goal is set
+  Daily protein goal, measured as calorieTarget is; null or 0 when no goal is set
   """
-  proteinTarget: Int
+  proteinTargetGrams: Int
   """
   The religious diet the user follows: the one restriction of that kind, null when none. Private to the user, never shared with a home
   """
@@ -5792,18 +5849,6 @@ input GeoPointInput {
   lng: Float!
 }
 
-"""Progress toward a single nutrition goal"""
-type GoalProgress {
-  """The plan's daily average per person, in the goal's unit"""
-  current: Float!
-  """current as a percentage of target; 100 is on the goal exactly"""
-  percentage: Float!
-  """Where current stands against target"""
-  status: GoalStatus!
-  """The profile's daily goal: kcal for calories, grams for the others"""
-  target: Float!
-}
-
 """Status relative to nutrition target"""
 enum GoalStatus {
   """From 90% to 110% of the target"""
@@ -5812,6 +5857,22 @@ enum GoalStatus {
   OVER_TARGET
   """Below 90% of the target"""
   UNDER_TARGET
+}
+
+"""
+Progress toward a daily goal stated in grams: protein, carbohydrates or fat
+"""
+type GramGoalProgress {
+  """The plan's daily average per person"""
+  currentGrams: Float!
+  """
+  currentGrams as a percentage of targetGrams; 100 is on the goal exactly
+  """
+  percentage: Float!
+  """Where currentGrams stands against targetGrams"""
+  status: GoalStatus!
+  """The profile's daily goal for the nutrient"""
+  targetGrams: Float!
 }
 
 """What kind of health benefit a claim is."""
@@ -6148,20 +6209,20 @@ type HomeUsageStats {
 
 """A price the household paid, as its purchase or receipt recorded it."""
 type HouseholdPaidPrice {
-  """What normalizedPrice is per; null with it"""
-  basis: PriceBasis
   """Whether it was recorded as a sale price"""
   isOnSale: Boolean!
-  """The price per kg, L or each, when the pack's facts allowed it"""
-  normalizedPrice: CurrencyAmount
+  """
+  The price per one kilogram, litre or piece, when the pack's facts allowed it
+  """
+  normalizedPrice: UnitPrice
   """When it was bought: the purchase's purchasedAt"""
   purchasedAt: DateTime!
   """Where it was bought; null when no store was recorded"""
   store: Store
-  """The unit unitPrice is per"""
-  unit: Unit!
-  """What it paid per one of unit, in the caller's currency"""
-  unitPrice: CurrencyAmount!
+  """
+  What it paid per one of the unit it bought in, in the caller's currency
+  """
+  unitPrice: UnitPrice!
 }
 
 """
@@ -6178,10 +6239,11 @@ type HouseholdPriceSummary {
 A household's usual price: the median of its regular paid prices at one basis.
 """
 type HouseholdUsualPrice {
-  """The basis the household bought by on the most days"""
-  basis: PriceBasis!
-  """The median price per basis; each day counts once, as that day's median"""
-  medianPrice: CurrencyAmount!
+  """
+  The median price per one kilogram, litre or piece, whichever the household
+  bought by on the most days; each day counts once, as that day's median
+  """
+  medianPrice: UnitPrice!
   """
   The usual price per one of a unit; null when the unit normalizes to another basis, or only by an assumed density or package size
   """
@@ -6192,7 +6254,7 @@ type HouseholdUsualPrice {
     pantry, the unit a scan's add counts in
     """
     unit: UnitRefInput
-  ): CurrencyAmount
+  ): UnitPrice
 }
 
 """
@@ -6506,14 +6568,17 @@ enum Intolerance {
 """Reusable sub-input for inventory thresholds (low stock alerts)"""
 input InventoryThresholdsInput {
   """
-  The low-stock threshold in the stack's tracking unit: the stack is low at or below it. Null clears it.
+  The low-stock threshold: the stack is low at or below it. In any unit that
+  converts into the stack's tracking unit along its measurement profile, which
+  it is stored in. Null clears it.
   """
-  minQuantity: FlexibleQuantity
+  minQuantity: QuantityInput
   """
-  The level to restock up to, in the stack's tracking unit. Null clears it,
-  and twice minQuantity is then the target.
+  The level to restock up to, in any unit that converts into the stack's
+  tracking unit, which it is stored in. Null clears it, and twice minQuantity
+  is then the target.
   """
-  restockQuantity: FlexibleQuantity
+  restockQuantity: QuantityInput
 }
 
 """Where a home invite stands"""
@@ -6772,7 +6837,7 @@ type Item {
   """
   Density in grams per millilitre, used to convert between volume and weight; null when not recorded.
   """
-  density: Float
+  densityGramsPerMl: Float
   """Free-text description of the item, or null when none is recorded."""
   description: String
   """
@@ -7265,8 +7330,8 @@ Select Item.photos to get that structure.
 type ItemImage {
   """When the row was added"""
   createdAt: DateTime!
-  """The file's size in bytes; null when not recorded"""
-  fileSize: Int
+  """The file's size; null when not recorded"""
+  fileSizeBytes: Int
   """A content hash of the image, kept to spot duplicates; null when none"""
   hash: String
   """The image row's unique identifier"""
@@ -7577,25 +7642,25 @@ type ItemStorePrice {
   """
   isOnPromotion: Boolean!
   """The lowest price in force on any of those days"""
-  lowestPrice: CurrencyAmount!
-  """What normalizedPrice is per; null with it"""
-  normalizedBasis: PriceBasis
+  lowestPrice: UnitPrice!
   """The price per kilogram, litre or piece, when the package is known"""
-  normalizedPrice: CurrencyAmount
-  """The net quantity one unit holds; null when the package is not known"""
+  normalizedPrice: UnitPrice
+  """
+  The net quantity one of price's unit holds; null when the package is not known
+  """
   packageSize: Quantity
-  """What a shopper pays now: the promotion when one applies"""
-  price: CurrencyAmount!
-  """The shelf price before any promotion"""
-  regularPrice: CurrencyAmount!
+  """
+  What a shopper pays now, per one of the unit the store sells it in: the promotion when one applies
+  """
+  price: UnitPrice!
+  """The shelf price before any promotion, per the same unit"""
+  regularPrice: UnitPrice!
   """The store the price is at"""
   store: Store!
   """
   The median of the price in force on each day the 90 days before today cover
   """
-  typicalPrice: CurrencyAmount!
-  """What the price buys: one of this unit"""
-  unit: Unit!
+  typicalPrice: UnitPrice!
 }
 
 """An item itemSuggestions suggests, with what a one-tap add needs."""
@@ -7697,17 +7762,11 @@ A unit an item is packaged, sold or portioned in, and what the item states about
 """
 type ItemUnit {
   """
-  With contentUnit, how many contentUnits one of this unit holds (6 for a
-  6-pack of cans); without, one package's net quantity in this unit. Null
+  What one of this unit holds: in the unit inside a package unit (6 cans in a
+  6-pack of cans), else in this unit itself (one package's net quantity). Null
   when not stated.
   """
-  contentQuantity: Float
-  """
-  For a package unit, the unit it holds contentQuantity of (the can in a 6-pack of cans); null otherwise
-  """
-  contentUnit: Unit
-  """The id of contentUnit, or null"""
-  contentUnitId: ID
+  contents: Quantity
   """The row's unique identifier; unitOps.removeUnitIds takes it"""
   id: ID!
   """Whether the unit is a common one for the item"""
@@ -7747,7 +7806,7 @@ input ItemUnitConfigInput {
   Grams per millilitre, from 0.02 to 3, for converting volume and weight;
   null clears the item's own (a product then shows its concept's)
   """
-  density: Float
+  densityGramsPerMl: Float
   """
   The unit a pantry counts the item in when an add names none; joins its
   units when not among them. A name no unit has creates one; null clears it
@@ -7803,12 +7862,10 @@ is unset (false or empty).
 """
 input ItemUnitInput {
   """
-  With contentUnit, how many contentUnits one of this unit holds (6 for a
-  6-pack of cans); without, one package's net quantity in this unit
+  What one of this unit holds: in the unit inside a package unit (6 cans in a
+  6-pack of cans), or in this unit itself for one package's net quantity
   """
-  contentQuantity: Float
-  """For a package unit: the unit one package holds contentQuantity of"""
-  contentUnit: UnitRefInput
+  contents: QuantityInput
   """Whether this is the item's default unit"""
   isDefault: Boolean
   """Whether this is the item's preferred unit"""
@@ -8076,23 +8133,21 @@ type LedgerSummary {
   """How many uses were recorded, waste not included"""
   consumptionCount: Int!
   """
-  totalAdded less totalConsumed and totalWasted; null when the rows span more than one tracking unit
+  totalAdded less totalConsumed and totalWasted; null when the rows span more than one tracking unit, or name none
   """
-  netQuantity: Float
+  netQuantity: Quantity
   """
-  Stock restocked, corrections not included; null when the rows span more than one tracking unit
+  Stock restocked, corrections not included; null when the rows span more than one tracking unit, or name none
   """
-  totalAdded: Float
+  totalAdded: Quantity
   """
-  Stock used (not wasted); null when the rows span more than one tracking unit
+  Stock used (not wasted); null when the rows span more than one tracking unit, or name none
   """
-  totalConsumed: Float
-  """Stock wasted; null when the rows span more than one tracking unit"""
-  totalWasted: Float
+  totalConsumed: Quantity
   """
-  The one tracking unit the totals are in; null when the rows span several, or record no restock or use
+  Stock wasted; null when the rows span more than one tracking unit, or name none
   """
-  unit: Unit
+  totalWasted: Quantity
   """How many wastes were recorded"""
   wasteCount: Int!
 }
@@ -8163,9 +8218,9 @@ union LoginResult = AlreadyApplied | AuthPayload | AuthenticationError | Conflic
 """A pantry item fell to its minimum (LOW_STOCK)."""
 type LowStockNotificationData {
   """
-  The quantity left when the alert was sent, in the item's tracking unit.
+  What the stack held when the alert was sent, in its tracking unit; null on an alert recorded without its unit, or in a unit since deleted.
   """
-  currentQuantity: Float!
+  currentAmount: Quantity
   """The item's name when the alert was sent."""
   itemName: String!
 }
@@ -8532,12 +8587,12 @@ One serving of a planned meal: calories in kcal, the rest in grams; null where u
 type MealNutrition {
   """Energy, kcal"""
   calories: Float
-  """Grams"""
-  carbs: Float
-  """Grams"""
-  fat: Float
-  """Grams"""
-  protein: Float
+  """Carbohydrates"""
+  carbsGrams: Float
+  """Fat"""
+  fatGrams: Float
+  """Protein"""
+  proteinGrams: Float
 }
 
 """Meal plan for organizing meals over a period"""
@@ -8614,17 +8669,17 @@ type MealPlan {
   """
   totalCalories: Float
   """
-  Carbohydrates (g), summed per person as totalCalories is. Null when no meal carries carbohydrates.
+  Carbohydrates, summed per person as totalCalories is. Null when no meal carries carbohydrates.
   """
-  totalCarbs: Float
+  totalCarbsGrams: Float
   """
-  Fat (g), summed per person as totalCalories is. Null when no meal carries fat.
+  Fat, summed per person as totalCalories is. Null when no meal carries fat.
   """
-  totalFat: Float
+  totalFatGrams: Float
   """
-  Protein (g), summed per person as totalCalories is. Null when no meal carries protein.
+  Protein, summed per person as totalCalories is. Null when no meal carries protein.
   """
-  totalProtein: Float
+  totalProteinGrams: Float
   """When the plan was last written"""
   updatedAt: DateTime!
   """The plan's owner"""
@@ -8785,14 +8840,18 @@ type MealPlanNutritionSummary {
   totalCalories divided by the plan's days, its start and end days included
   """
   avgDailyCalories: Float!
-  """totalCarbs divided by the plan's days, its start and end days included"""
-  avgDailyCarbs: Float!
-  """totalFat divided by the plan's days, its start and end days included"""
-  avgDailyFat: Float!
   """
-  totalProtein divided by the plan's days, its start and end days included
+  totalCarbsGrams divided by the plan's days, its start and end days included
   """
-  avgDailyProtein: Float!
+  avgDailyCarbsGrams: Float!
+  """
+  totalFatGrams divided by the plan's days, its start and end days included
+  """
+  avgDailyFatGrams: Float!
+  """
+  totalProteinGrams divided by the plan's days, its start and end days included
+  """
+  avgDailyProteinGrams: Float!
   """
   mealsWithNutrition as a percentage of totalMeals, 0 to 100; 0 for a plan with no meals
   """
@@ -8810,17 +8869,15 @@ type MealPlanNutritionSummary {
   """
   totalCalories: Float!
   """
-  Carbohydrates (g), summed as totalCalories is; 0 when no meal carries carbohydrates
+  Carbohydrates, summed as totalCalories is; 0 when no meal carries carbohydrates
   """
-  totalCarbs: Float!
-  """Fat (g), summed as totalCalories is; 0 when no meal carries fat"""
-  totalFat: Float!
+  totalCarbsGrams: Float!
+  """Fat, summed as totalCalories is; 0 when no meal carries fat"""
+  totalFatGrams: Float!
   """How many meals the plan holds"""
   totalMeals: Int!
-  """
-  Protein (g), summed as totalCalories is; 0 when no meal carries protein
-  """
-  totalProtein: Float!
+  """Protein, summed as totalCalories is; 0 when no meal carries protein"""
+  totalProteinGrams: Float!
 }
 
 """
@@ -9123,26 +9180,26 @@ type MealTypeNutrition {
   mealType: MealType!
   """Calories (kcal) of one serving of each of its meals, summed"""
   totalCalories: Float!
-  """Carbohydrates (g) of one serving of each of its meals, summed"""
-  totalCarbs: Float!
-  """Fat (g) of one serving of each of its meals, summed"""
-  totalFat: Float!
-  """Protein (g) of one serving of each of its meals, summed"""
-  totalProtein: Float!
+  """Carbohydrates of one serving of each of its meals, summed"""
+  totalCarbsGrams: Float!
+  """Fat of one serving of each of its meals, summed"""
+  totalFatGrams: Float!
+  """Protein of one serving of each of its meals, summed"""
+  totalProteinGrams: Float!
 }
 
 """
 How THIS stack is measured, beyond its net weight: one tracking unit holds
 portionsPerTrackingUnit of portionUnit (1 bulb = 10 cloves), and
-densityOverride corrects the catalog density for this stack (g/mL). Seeded
+densityOverrideGramsPerMl corrects the catalog density for this stack. Seeded
 from the catalog at creation when omitted; owned by the stack afterwards.
 portionUnit and portionsPerTrackingUnit travel together.
 """
 input MeasurementProfileInput {
   """
-  This stack's density in g/mL, from 0.02 to 3; null clears it, so the catalog's applies
+  This stack's density in grams per millilitre, from 0.02 to 3; null clears it, so the catalog's applies
   """
-  densityOverride: Float
+  densityOverrideGramsPerMl: Float
   """
   True when a portion of this stack is never split (an egg): a use, waste, restock or
   correction recording a fraction of a portion is refused, and a recipe asking for a
@@ -10492,6 +10549,16 @@ type Mutation {
     input: OpenPantryItemBatchInput!
   ): OpenPantryItemBatchResult!
   """
+  Record the caller's answer to a consent request; it applies on every
+  device of the account. A withdrawal always stands; a grant stands only
+  over the answer the client showed (replacesConsentId), else it is refused
+  with CONFLICT so the person is asked again.
+  """
+  recordConsent(
+    """The answer, with what the person was told and where"""
+    input: RecordConsentInput!
+  ): RecordConsentResult!
+  """
   Record a household's answers about stacks of one pantry it was asked to
   check (Pantry.stockToConfirm). Every entry that applies confirms its stack
   at checkedAt. STILL_HAVE changes nothing else and advances no version. STILL_GOOD
@@ -11484,7 +11551,7 @@ what unit.
 
 This is a **source shape** — the same kind of unit-bearing list Spoonacular
 sends — not a rival to `NutritionFacts`. It is normalized on the way in
-(each fact's `unitText` converted to the field's canonical unit) and stored as one
+(each fact's amount converted to the field's canonical unit) and stored as one
 `NutritionFacts` row, so writing facts and reading `Item.nutritionFacts`
 returns your own values back, converted.
 """
@@ -11495,66 +11562,63 @@ input NutritionFactInput {
   """
   field: NutritionField!
   """
-  The unit as the label states it (`g`, `mg`, `mcg`, `µg`, `kcal`, `kJ`).
-  Converted to the field's canonical unit on write.
+  The amount as the label states it: a number or a fraction ("1/3", "1 1/4"),
+  in its unit as written (`g`, `mg`, `mcg`, `µg`, `kcal`, `kJ`),
+  converted to the field's canonical unit on write.
   
-  Omit only if the value is already in the canonical unit — an omitted unit is
-  trusted, which is the one case where a wrong number passes silently. A unit
-  that cannot be converted (notably `IU`, whose factor is per-substance) drops
-  the fact rather than storing an unconverted number.
+  Omit `unitText` only if the value is already in the canonical unit — an
+  omitted unit is trusted, which is the one case where a wrong number passes
+  silently. A unit that cannot be converted (notably `IU`, whose factor is
+  per-substance) drops the fact rather than storing an unconverted number.
   """
-  unitText: String
-  """The amount, in `unitText`: a number, or a fraction ("1/3", "1 1/4")."""
-  value: FlexibleQuantity!
+  quantity: WrittenQuantityInput!
 }
 
 """
 Structured nutrition facts for an item — the typed replacement for the
-`Item.nutritions` JSON field. The two names that differ from that field are
-called out below.
+`Item.nutritions` JSON field.
 
-Each value is in its field's canonical unit: kcal for energy, g for
-macronutrients, mg for sodium/cholesterol/calcium/iron/potassium, mcg for
-vitamin D. A value that could not be converted is absent, never unconverted.
+Each value is in the canonical unit its name states — Grams, Mg or Mcg; kcal
+for calories. A value that could not be converted is absent, never
+unconverted.
 """
 type NutritionFacts {
-  """Grams."""
-  addedSugars: Float
-  """Milligrams."""
-  calcium: Float
-  """Energy, kcal."""
+  """Added sugars"""
+  addedSugarsGrams: Float
+  """Calcium"""
+  calciumMg: Float
+  """Energy, kcal"""
   calories: Float
-  """Milligrams."""
-  cholesterol: Float
-  """Grams."""
-  dietaryFiber: Float
+  """Cholesterol"""
+  cholesterolMg: Float
+  """Dietary fiber"""
+  dietaryFiberGrams: Float
   """The nutrition record's unique identifier"""
   id: ID!
-  """Milligrams."""
-  iron: Float
-  """Milligrams."""
-  potassium: Float
-  """Grams."""
-  protein: Float
-  """Grams."""
-  saturatedFat: Float
+  """Iron"""
+  ironMg: Float
+  """Potassium"""
+  potassiumMg: Float
+  """Protein"""
+  proteinGrams: Float
+  """Saturated fat"""
+  saturatedFatGrams: Float
   """
-  The serving the facts are stated for, its unit as the record states it — the
-  one unit this model states. Named `servingSizeGrams` in the Json mirror.
+  The serving the facts are stated for, its unit as the record states it.
   """
   servingSize: WrittenQuantity
-  """Milligrams."""
-  sodium: Float
-  """Grams. Named `carbohydrates` in the Json mirror."""
-  totalCarbs: Float
-  """Grams."""
-  totalFat: Float
-  """Grams."""
-  totalSugars: Float
-  """Grams."""
-  transFat: Float
-  """Micrograms."""
-  vitaminD: Float
+  """Sodium"""
+  sodiumMg: Float
+  """Total carbohydrates"""
+  totalCarbsGrams: Float
+  """Total fat"""
+  totalFatGrams: Float
+  """Total sugars"""
+  totalSugarsGrams: Float
+  """Trans fat"""
+  transFatGrams: Float
+  """Vitamin D"""
+  vitaminDMcg: Float
 }
 
 """
@@ -11659,18 +11723,18 @@ enum NutritionField {
 """Progress toward nutrition goals from dietary profile"""
 type NutritionGoalProgress {
   """Against the profile's daily calorie goal; null when it sets none"""
-  caloriesProgress: GoalProgress
+  caloriesProgress: CalorieGoalProgress
   """Against the profile's daily carbohydrate goal; null when it sets none"""
-  carbsProgress: GoalProgress
+  carbsProgress: GramGoalProgress
   """Against the profile's daily fat goal; null when it sets none"""
-  fatProgress: GoalProgress
+  fatProgress: GramGoalProgress
   """
   Overall score (0-100) based on how close to targets.
   100 = all targets met perfectly.
   """
   overallScore: Float!
   """Against the profile's daily protein goal; null when it sets none"""
-  proteinProgress: GoalProgress
+  proteinProgress: GramGoalProgress
 }
 
 """Reusable sub-input for nutrition info"""
@@ -11766,17 +11830,17 @@ What one tracking unit of a stack holds when the catalog defines that unit as
 a package of the item: a case of 12 cans.
 """
 type PackageBreakdown {
-  """How many contentUnit one package holds (12 for a case of 12 cans)"""
-  contentQuantity: Float!
-  """The unit of the package's contents (can)"""
-  contentUnit: Unit!
   """
-  The catalog's net weight of one contentUnit when it records a package figure,
-  read in both unit systems; null otherwise.
+  What one package holds, in the unit of its contents (12 cans in a case of 12 cans)
+  """
+  contents: Quantity!
+  """
+  The catalog's net weight of one of the contents' unit when it records a package
+  figure, read in both unit systems; null otherwise.
   """
   perUnit: Quantity
   """
-  contentQuantity times perUnit, in perUnit's unit and read in both unit systems; null with perUnit.
+  contents' value times perUnit, in perUnit's unit and read in both unit systems; null with perUnit.
   """
   total: Quantity
 }
@@ -12093,23 +12157,12 @@ type PantryItem {
   accepted. No system lists a length unit or a regional measure (dL).
   """
   consumptionUnits: [RankedUnit!]!
-  """
-  Value of the REMAINING stock, per unit of quantity — derived from the
-  item's active batches alongside quantity itself.
-  
-  A DISPLAY RATE over totalCost, which is the authoritative figure. It is
-  rounded to cents, so multiplying it back by quantity does not reproduce
-  totalCost; render totalCost for value rather than recomputing it.
-  
-  Null, not zero, when no remaining batch carries a known cost: an unpriced
-  pantry has no average, and reporting one as $0.00 is worse than reporting
-  nothing. For what a particular acquisition cost, read its batch.
-  """
-  costPerUnit: CurrencyAmount
   """When the stack was created"""
   createdAt: DateTime!
-  """Density for this stack in g/mL; the catalog's applies when null."""
-  densityOverride: Float
+  """
+  Density for this stack in grams per millilitre; the catalog's applies when null.
+  """
+  densityOverrideGramsPerMl: Float
   """
   What the stack holds as it is shown: in displayUnit when that is a whole number
   or an exact common fraction of it (1 doz, ½ doz, 1¼ doz), otherwise in the unit
@@ -12136,7 +12189,7 @@ type PantryItem {
   partly used package as its fraction (1.25 jars). quantity counts a partly used
   package as one; low stock is decided on this.
   """
-  heldQuantity: Float!
+  heldQuantity: Quantity!
   """The stack's id: one item, in one unit, in one pantry"""
   id: ID!
   """
@@ -12178,9 +12231,9 @@ type PantryItem {
   """
   lastUsedAt: DateTime
   """
-  The low-stock threshold in the tracking unit: the stack is low at or below it. Null when no minimum is set.
+  The low-stock threshold, in the tracking unit: the stack is low at or below it. Null when no minimum is set.
   """
-  minQuantity: Float
+  minQuantity: Quantity
   """
   What one tracking unit holds when the catalog defines it as a package of the
   item: a case of 12 cans, with the catalog's net weight per can when it records
@@ -12242,16 +12295,17 @@ type PantryItem {
   """
   remaining: Quantity
   """
-  Portions left, exact: from the remaining net weight when the stack tracks one and from
-  the quantity otherwise. Null when the stack defines no portion.
+  Portions left, exact, in portionUnit: from the remaining net weight when the
+  stack tracks one and from the quantity otherwise. Null when the stack defines
+  no portion.
   """
-  remainingPortions: Float
+  remainingPortions: Quantity
   """
   The level to restock up to, in the tracking unit. Adding low-stock items to a
   shopping list adds the shortfall from it, at least 1; when null, twice
   minQuantity is the target.
   """
-  restockQuantity: Float
+  restockQuantity: Quantity
   """
   Ranked units this stack can be restocked in, best first: the tracking unit →
   its own portion unit → units curated for buying → its measured family →
@@ -12307,6 +12361,19 @@ type PantryItem {
   The tracking unit: quantity, heldQuantity and the low-stock thresholds are counted in it
   """
   trackingUnit: Unit!
+  """
+  Value of the REMAINING stock per one of the tracking unit, derived from the
+  item's active batches alongside quantity itself.
+  
+  A DISPLAY RATE over totalCost, which is the authoritative figure. It is
+  rounded to cents, so multiplying it back by quantity does not reproduce
+  totalCost; render totalCost for value rather than recomputing it.
+  
+  Null, not zero, when no remaining batch carries a known cost: an unpriced
+  pantry has no average, and reporting one as $0.00 is worse than reporting
+  nothing. For what a particular acquisition cost, read its batch.
+  """
+  unitCost: UnitPrice
   """When the stack last changed"""
   updatedAt: DateTime!
   """
@@ -12341,12 +12408,6 @@ type PantryItemBatch {
   The batch's place in its stack's arrivals: 1 for the first, then 2, 3 and on
   """
   batchNumber: Int!
-  """
-  What was paid per unit of the amount ENTERED at intake — the shopper's
-  receipt figure. A record of the purchase, unchanged as the batch is drawn
-  down.
-  """
-  costPerUnit: CurrencyAmount
   """When the batch was recorded"""
   createdAt: DateTime!
   """
@@ -12412,20 +12473,28 @@ type PantryItemBatch {
   """
   store: Store
   """
-  What the whole batch cost at intake. Like costPerUnit, this describes the
+  What the whole batch cost at intake. Like unitCost, this describes the
   ACQUISITION and does not shrink as the batch is consumed — for the value of
   what is left, see unitCostBasis, or PantryItem.totalCost for the stack.
   """
   totalCost: CurrencyAmount
   """
-  Cost per one unit of this batch's value basis: its remaining contents when
-  the stack tracks weight, otherwise its quantity. Fixed at intake.
+  What was paid per one of the unit ENTERED at intake (the shopper's receipt
+  figure), in that unit. A record of the purchase, unchanged as the batch is
+  drawn down or its stack changes unit. Null when no cost was recorded, or on
+  a batch whose entered unit was never known.
+  """
+  unitCost: UnitPrice
+  """
+  Cost per one unit of this batch's value basis: its remaining contents, in
+  the stack's net-weight unit, when the batch tracks weight; otherwise its
+  quantity, in the tracking unit. Fixed at intake.
   
   This is the term the parent item's derived value is summed from. Null when
   the cost was never known, which is why an unpriced batch leaves the stack's
   value incomplete rather than dragging it toward zero.
   """
-  unitCostBasis: CurrencyAmount
+  unitCostBasis: UnitPrice
   """When the batch last changed"""
   updatedAt: DateTime!
   """
@@ -12593,6 +12662,16 @@ enum PantryItemOrderField {
 }
 
 """
+A pantry item order the person keeps: the key and direction a pantry query takes in orderBy
+"""
+type PantryItemOrderPreference {
+  """The direction they sort in"""
+  direction: SortOrder!
+  """The key pantry items sort by"""
+  field: PantryItemOrderField!
+}
+
+"""
 The catalog item a pantry stack holds: exactly one of an existing item, a
 scanned barcode's product record, or an item described inline.
 """
@@ -12616,8 +12695,10 @@ Combines multiple sources: low stock, expiring soon, recently deleted, frequentl
 type PantryItemSuggestion {
   """Primary category name"""
   categoryName: String
-  """Current quantity in pantry (for LOW_STOCK source)"""
-  currentQuantity: Float
+  """
+  What the held stack holds, in its own unit (LOW_STOCK and EXPIRING_SOON sources)
+  """
+  currentAmount: Quantity
   """
   Calendar days from today to the expiry date: 0 on the date itself (for EXPIRING_SOON source)
   """
@@ -12639,12 +12720,10 @@ type PantryItemSuggestion {
   imageUrl: URL
   """The catalog Item ID - always present"""
   itemId: ID!
-  """Last quantity used (for RECENTLY_DELETED source)"""
-  lastQuantity: Float
   """
-  Last unit ID used (for RECENTLY_DELETED source): the unit the removed stack was tracked in
+  What the removed stack held, in the unit it was tracked in (RECENTLY_DELETED source)
   """
-  lastUnitId: ID
+  lastAmount: Quantity
   """Item name for display"""
   name: String!
   """
@@ -12702,10 +12781,6 @@ type PantryItemUsage {
   The id of the cooking log that recorded the row; null when none did, or once that log is deleted
   """
   cookingLogId: ID
-  """
-  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one usageUnit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
-  """
-  costPerUnit: CurrencyAmount
   """Unique identifier of this ledger row"""
   id: ID!
   """
@@ -12737,9 +12812,9 @@ type PantryItemUsage {
   """
   purpose: UsagePurpose!
   """
-  How much stock moved, in usageUnit, before any conversion to the stack's tracking unit. Greater than zero; purpose says which way it moved.
+  How much stock moved, in the unit it was entered in (the stack's tracking unit when none was), before any conversion to the stack's tracking unit. Greater than zero; purpose says which way it moved.
   """
-  quantityUsed: Float!
+  quantityUsed: Quantity!
   """
   A recount's count as the person stated it, in their unit (2.5 lb on a gram
   stack). Null for every other row, and for a recount that named no unit.
@@ -12750,19 +12825,17 @@ type PantryItemUsage {
   """
   totalCost: CurrencyAmount
   """
-  The name of the stack's tracking unit as it was when the row was recorded; quantityUsed is in usageUnit, which can differ
+  The name of the stack's tracking unit as it was when the row was recorded; quantityUsed is in its own unit, which can differ
   """
   trackingUnitText: String!
+  """
+  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one of quantityUsed's unit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
+  """
+  unitCost: UnitPrice
   """
   What recorded the row: RECIPE_AUTO for a deduction made automatically when a recipe was cooked, WASTE for any waste, MANUAL for everything else. RECIPE_MANUAL and TRANSFER are never written.
   """
   usageSource: UsageSource!
-  """
-  The unit quantityUsed is in: the unit the amount was entered in, else the stack's tracking unit. Null when the row records none.
-  """
-  usageUnit: Unit
-  """The id of the unit quantityUsed is in; null when the row records none"""
-  usageUnitId: ID
   """
   When the stock moved: when the row was recorded, or the time a restock states
   """
@@ -12821,6 +12894,14 @@ input PantryItemUsageOrder {
 enum PantryItemUsageOrderField {
   """Sorts by when the movement happened"""
   USED_AT
+}
+
+"""Sub-input for pantry settings"""
+input PantrySettingsInput {
+  """
+  How the person's pantries list their items, in the order a pantry query takes; null is refused
+  """
+  pantryItemOrder: PantryItemOrder
 }
 
 """One answer about one stack in recordPantryStockCheck"""
@@ -12942,9 +13023,9 @@ type PantryUnitChangeBatch {
   """
   batchId: ID
   """What it holds after the change, in toUnit"""
-  quantityAfter: Float!
+  quantityAfter: Quantity!
   """What the batch holds before the change, in fromUnit"""
-  quantityBefore: Float!
+  quantityBefore: Quantity!
 }
 
 """How a unit change reaches the stack's new quantity."""
@@ -12978,9 +13059,9 @@ type PantryUnitChangePreview {
   """
   The stack's heldQuantity after the change, in toUnit; null with quantityAfter
   """
-  heldQuantityAfter: Float
+  heldQuantityAfter: Quantity
   """The stack's heldQuantity before the change, in fromUnit"""
-  heldQuantityBefore: Float!
+  heldQuantityBefore: Quantity!
   """
   True for an exact route; false for an estimate; null for a recount or a refusal
   """
@@ -12992,13 +13073,13 @@ type PantryUnitChangePreview {
   """
   The low-stock minimum after the change, in toUnit; null when none is set, it is cleared, or nothing is shown
   """
-  minQuantityAfter: Float
+  minQuantityAfter: Quantity
   """
   The stack's quantity after the change, in toUnit; null when neither a route nor a recount is shown
   """
-  quantityAfter: Float
+  quantityAfter: Quantity
   """The stack's quantity before the change, in fromUnit"""
-  quantityBefore: Float!
+  quantityBefore: Quantity!
   """
   What changePantryItemUnit would refuse the same input with; null when it would apply
   """
@@ -13006,7 +13087,7 @@ type PantryUnitChangePreview {
   """
   The restock level after the change, in toUnit; null when none is set, it is cleared, or nothing is shown
   """
-  restockQuantityAfter: Float
+  restockQuantityAfter: Quantity
   """The tracking unit after the change"""
   toUnit: Unit!
   """The stack's version this preview was computed against"""
@@ -13191,9 +13272,11 @@ type ParsedReceiptLine {
   """The line's printed total; a discount is negative"""
   totalPrice: CurrencyAmount
   """
-  The price per unit as printed (per lb on a weighed line); null when none is printed
+  The price per one of the unit the line prints (per 1 lb on a weighed
+  line); null when none is printed, or when the vocabulary names no unit for
+  the printed one (text keeps it)
   """
-  unitPrice: CurrencyAmount
+  unitPrice: UnitPrice
 }
 
 """The merchant a receipt prints, as read."""
@@ -13256,7 +13339,7 @@ input PowerStatusInput {
   """
   The battery's charge as a fraction from 0 to 1; a value outside that range is recorded as unknown
   """
-  batteryLevel: Float
+  batteryFraction: Float
   """Whether the battery is charging"""
   isBatteryCharging: Boolean
   """Power info exactly as the platform reports it."""
@@ -13275,16 +13358,14 @@ enum PriceBasis {
 
 """One store's or chain's prices for an item, in one currency and basis."""
 type PriceComparisonRow {
-  """What medianPrice is per"""
-  basis: PriceBasis!
   """Set when priceScope is CHAIN"""
   chain: StoreChain
   """
   Whether the row has the minimum observations a household's usual price needs, to show as a range
   """
   hasMinimumSample: Boolean!
-  """The median price per basis over the window"""
-  medianPrice: CurrencyAmount!
+  """The median price over the window, per one kilogram, litre or piece"""
+  medianPrice: UnitPrice!
   """Whether the row is one store or a whole chain"""
   priceScope: PriceComparisonScope!
   """Set when priceScope is STORE"""
@@ -13302,9 +13383,10 @@ enum PriceComparisonScope {
 """Price estimate information for a shopping list item"""
 type PriceEstimate {
   """
-  User-provided estimated price per one of the line's unit, in the list's currency
+  The estimated price per one of the line's unit, in the list's currency; a
+  price stated for another amount is kept per one of the line's unit
   """
-  estimated: CurrencyAmount
+  estimated: UnitPrice
 }
 
 """
@@ -13365,8 +13447,8 @@ type PriceSuggestion {
   observations: Int!
   """The latest observation behind it"""
   observedAt: DateTime!
-  """Per one of the line's unit"""
-  price: CurrencyAmount!
+  """The suggested price per one of the line's unit"""
+  price: UnitPrice!
   """Where the price came from: the line's store, its chain, or any store"""
   priceScope: PriceSuggestionScope!
 }
@@ -13383,8 +13465,12 @@ enum PriceSuggestionScope {
 
 """Sub-input for pricing estimates"""
 input PricingEstimatesInput {
-  """Per one of the line's unit, in the list's currency"""
-  estimatedPrice: CurrencyAmountInput
+  """
+  The estimated price, in the list's currency, for any amount the line's
+  item converts to its unit; kept per one of the line's unit. Refused on
+  per.unit when nothing converts it.
+  """
+  estimatedPrice: UnitPriceInput
 }
 
 """
@@ -13420,7 +13506,11 @@ enum Priority {
   URGENT
 }
 
-"""Sub-input for privacy settings"""
+"""
+Sub-input for privacy settings. The usage-data answer is each install's own,
+kept on the device; the API stores none of it. A consent the server must
+demonstrate is answered with recordConsent.
+"""
 input PrivacySettingsInput {
   """
   The user's consent to share data with partners; off by default, null is refused
@@ -13430,10 +13520,6 @@ input PrivacySettingsInput {
   The user's consent to personalized ads; off by default, null is refused
   """
   isPersonalizedAdsEnabled: Boolean
-  """
-  The user's consent to share usage data; off by default, null is refused
-  """
-  isUsageDataSharingEnabled: Boolean
 }
 
 """
@@ -13578,11 +13664,11 @@ type Purchase {
   """Null with unitPrice."""
   totalPrice: CurrencyAmount
   """
-  Null when the price was never observed — a line moved to the pantry or
-  marked purchased without one. The purchase still counts; its amount is
-  unknown rather than zero.
+  The price per one of quantity's unit. Null when the price was never
+  observed — a line moved to the pantry or marked purchased without one.
+  The purchase still counts; its amount is unknown rather than zero.
   """
-  unitPrice: CurrencyAmount
+  unitPrice: UnitPrice
   """
   The unit as written when the purchase was recorded. While it spells quantity's unit itself (its name or symbol, in any language) it reads in the request's language, agreeing with quantity, as quantity.unit.localizedSymbol(quantity:); a label of the client's own is returned as written
   """
@@ -13653,11 +13739,6 @@ type PurchaseHistorySummary {
 input PurchaseInfoInput {
   """How the stock was acquired; PURCHASED when omitted"""
   acquisitionMethod: AcquisitionMethod
-  """
-  Per unit bought: per unit or quantity.measured unit, or per package for
-  quantity.packages. A totalCost sent with it wins.
-  """
-  costPerUnit: CurrencyAmountInput
   """Where the price came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
   """
@@ -13675,9 +13756,16 @@ input PurchaseInfoInput {
   """
   storeId: ID
   """
-  The total paid, recorded exactly; the unit price derives from it, over costPerUnit. In the same currency as costPerUnit.
+  The total paid, recorded exactly; the unit price derives from it, over unitCost. In the same currency as unitCost.
   """
   totalCost: CurrencyAmountInput
+  """
+  The price paid for an amount of the stock, in any unit that converts into the
+  one bought along the item's facts ($3 per lb for stock entered in grams).
+  Recorded per unit or quantity.measured unit, or per package for
+  quantity.packages. A totalCost sent with it wins.
+  """
+  unitCost: UnitPriceInput
 }
 
 """
@@ -13732,11 +13820,17 @@ input PurchaseTrackingInput {
   """
   purchasedItem: PurchasedItemInput
   """
-  The price paid per unit bought, in the list's currency. Refused beside isPurchased false.
+  The price paid, in the list's currency, for an amount the line's item
+  converts to its unit; kept per one of the line's unit. Refused on per.unit
+  when nothing converts it, and beside isPurchased false.
   """
-  purchasedPrice: CurrencyAmountInput
-  """How much was bought. Refused beside isPurchased false."""
-  purchasedQuantity: FlexibleQuantity
+  purchasedPrice: UnitPriceInput
+  """
+  How much was bought, in any unit the line's item converts to the line's
+  unit; kept in the line's unit. Refused on unit when nothing converts it,
+  and beside isPurchased false.
+  """
+  purchasedQuantity: QuantityInput
 }
 
 """
@@ -13788,15 +13882,15 @@ type Quantity {
 A stack's stock split into full packages and the loose contents of opened ones.
 """
 type QuantityBreakdown {
-  """The content unit (e.g., can)"""
-  contentUnit: Unit
   """
   Whole packages held (e.g., 1 full case), counted as StockBreakdown.fullPackages
   counts them: each batch by its own package size.
   """
   fullPackages: Int!
-  """Loose content units from opened packages (e.g., 9 cans)"""
-  looseContentUnits: Float!
+  """
+  The loose contents of opened packages, in the unit of the contents (9 cans)
+  """
+  loose: Quantity!
   """The net weight or volume left, read in both unit systems"""
   remaining: Quantity
 }
@@ -14374,9 +14468,9 @@ type Query {
     """How many items: 20 when omitted, at most 100"""
     first: Int
     """
-    Leave out matches farther than this distance, from 0 (identical) to 1 (anything); 0.35 when omitted
+    Leave out matches farther than this cosine distance score, from 0 (identical) to 1 (anything); 0.35 when omitted
     """
-    maxDistance: Float
+    maxDistanceScore: Float
     """What to search for, in plain words"""
     prompt: String!
   ): [Item!]!
@@ -14572,11 +14666,11 @@ type RankedUnit {
   """
   commonFractions: [Float!]
   """
-  The step a quick entry in this unit suggests: 1 for a portion or a
-  household's unit, the figure of the item's defaultConsumeAmount for its
-  unit; null when none is suggested
+  The step a quick entry in this unit suggests, in this unit: 1 for a portion
+  or a household's unit, the item's defaultConsumeAmount for its unit; null
+  when none is suggested
   """
-  defaultIncrement: Float
+  defaultIncrement: Quantity
   """
   True for a container used whole: every container on a restock list, and
   on a consumption list the stack's tracking unit when it is a container
@@ -14851,12 +14945,14 @@ enum ReceiptParseStatus {
 type ReceiptParseWarning {
   """What was noticed"""
   code: ReceiptParseWarningCode!
-  """On TOTALS_MISMATCH: what the lines add up to; null otherwise"""
-  counted: Float
   """
-  On TOTALS_MISMATCH: the printed subtotal, or total less tax, they were checked against; null otherwise
+  On TOTALS_MISMATCH: what the lines add up to, in the receipt's currency; null otherwise
   """
-  printed: Float
+  counted: CurrencyAmount
+  """
+  On TOTALS_MISMATCH: the printed subtotal, or total less tax, they were checked against, in the receipt's currency; null otherwise
+  """
+  printed: CurrencyAmount
 }
 
 """Something a parse noticed about what it read."""
@@ -15613,11 +15709,11 @@ Filter criteria for recipe list queries (adminRecipesConnection,
 searchRecipesConnection). A field marked with queries applies to those only;
 the others apply to both. The searchRecipesConnection filters mirror the
 Spoonacular complexSearch parameters:
-  - diets           -> recipe must match ALL selected
-  - intolerances    -> exclude recipes containing ANY selected intolerance
-  - recipeCategory  -> meal type
-  - cuisines        -> match ANY of the selected
-  - maxReadyTime    -> total time, in minutes
+  - diets               -> recipe must match ALL selected
+  - intolerances        -> exclude recipes containing ANY selected intolerance
+  - recipeCategory      -> meal type
+  - cuisines            -> match ANY of the selected
+  - maxReadyTimeMinutes -> maxReadyTime: the longest total time
 """
 input RecipeFilters {
   """Cuisines to match any of (searchRecipesConnection)"""
@@ -15630,8 +15726,8 @@ input RecipeFilters {
   includeDeleted: Boolean
   """Intolerances to exclude (searchRecipesConnection)"""
   intolerances: [Intolerance!]
-  """Maximum total ready time in minutes (searchRecipesConnection)"""
-  maxReadyTime: Int
+  """Maximum total ready time (searchRecipesConnection)"""
+  maxReadyTimeMinutes: Int
   """Filter by meal-type category"""
   recipeCategory: RecipeCategory
   """
@@ -15847,11 +15943,11 @@ type RecipeIngredientMatch {
   """
   alternativeMatches: [PantryItem!]!
   """
-  What the matched stack holds, in the ingredient's unit; 0 with no match or
-  an empty stack. Null when the stack holds stock that unit cannot express
+  What the matched stack holds, in suggestedQuantity's unit; 0 with no match
+  or an empty stack. Null when the stack holds stock that unit cannot express
   (a loaf against a pound): unknown, not none.
   """
-  availableQuantity: Float
+  availableQuantity: Quantity
   """The recipe's ingredient line"""
   ingredient: RecipeIngredient!
   """
@@ -15869,20 +15965,18 @@ type RecipeIngredientMatch {
   """
   matchedPantryItem: PantryItem
   """
-  How much more the ingredient needs, in its unit. Null when it is available,
-  when `availableQuantity` is unknown, or when the recipe states no amount.
+  How much more the ingredient needs, in suggestedQuantity's unit. Null when it
+  is available, when `availableQuantity` is unknown, or when the recipe states
+  no amount.
   """
-  shortfall: Float
+  shortfall: Quantity
   """
-  The ingredient's amount scaled to the servings asked for. Null when the
-  recipe states none: a shopping list carries such a line without a quantity,
-  and only while it is not available.
+  The ingredient's amount scaled to the servings asked for, in its own unit; a
+  line naming no unit counts in the matched stack's unit, else in the item's
+  count unit. Null when the recipe states none: a shopping list carries such a
+  line without a quantity, and only while it is not available.
   """
-  suggestedQuantity: Float
-  """
-  The ingredient's own unit, which suggestedQuantity, availableQuantity and shortfall are in; null when it names none
-  """
-  suggestedUnit: Unit
+  suggestedQuantity: Quantity
 }
 
 """How a recipe ingredient's pantry stack was found."""
@@ -15970,18 +16064,18 @@ null when the recipe's source did not supply it.
 type RecipeNutrition {
   """Energy, kcal"""
   calories: Float
-  """Grams"""
-  dietaryFiber: Float
-  """Grams"""
-  protein: Float
-  """Milligrams"""
-  sodium: Float
-  """Grams"""
-  totalCarbs: Float
-  """Grams"""
-  totalFat: Float
-  """Grams"""
-  totalSugars: Float
+  """Dietary fiber"""
+  dietaryFiberGrams: Float
+  """Protein"""
+  proteinGrams: Float
+  """Sodium"""
+  sodiumMg: Float
+  """Carbohydrates"""
+  totalCarbsGrams: Float
+  """Fat"""
+  totalFatGrams: Float
+  """Sugars"""
+  totalSugarsGrams: Float
 }
 
 """Recipes matching the recipient's pantries (RECIPE_RECOMMENDATIONS)."""
@@ -16252,6 +16346,53 @@ type RecipeSuggestion {
   usedIngredients: [RecipeIngredient!]!
 }
 
+"""An answer to a consent request"""
+input RecordConsentInput {
+  """
+  When they answered; a time after the server receives it is recorded as that time
+  """
+  answeredAt: DateTime!
+  """A new id the client mints for this record"""
+  id: ID!
+  """Whether they granted it; false declines or withdraws"""
+  isGranted: Boolean!
+  """
+  The version of the notice they were shown: 1 to 64 letters, digits and . _ : -
+  """
+  noticeVersion: String!
+  """What the person was asked to consent to"""
+  purpose: ConsentPurpose!
+  """
+  The id of the current answer the client showed when it asked; null when it
+  showed none. A grant over another answer than the latest is refused with
+  CONFLICT and records nothing, so the person is asked again; a withdrawal
+  is recorded whatever it names.
+  """
+  replacesConsentId: ID
+  """Where they were asked"""
+  source: ConsentSource!
+}
+
+"""What the recordConsent mutation returns when it succeeds"""
+type RecordConsentPayload implements MutationPayload {
+  """The answer as recorded"""
+  consentRecord: ConsentRecord!
+  """
+  True when this call wrote nothing: a resend of a write that already applied,
+  answered as the rows stand now, or a write whose target already held what it
+  asked.
+  """
+  converged: Boolean!
+}
+
+"""
+Result of RecordConsent. RecordConsentPayload and AlreadyApplied are
+success: the write applied. Every other member is a business error carrying
+a message, and means the write did not apply. Always include a __typename so
+the variant can be discriminated.
+"""
+union RecordConsentResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | RecordConsentPayload | ValidationError
+
 """
 A household's answers about stacks of one pantry it was asked to check.
 """
@@ -16356,7 +16497,7 @@ type RefreshTokenPayload implements MutationPayload {
 """Sub-input for regional/locale settings"""
 input RegionalSettingsInput {
   """
-  The user's language tag, such as 'en' or 'en-US', at most 255 characters; 'en' by default. It is the fallback locale for preferredUnitSystem SYSTEM, and receipt matching reads it when a receipt states no language. Null is refused
+  The language the person uses the app in, as a BCP 47 tag such as 'en' or 'en-US', stored in its canonical form; a malformed tag is refused, and null clears it
   """
   language: String
   """
@@ -16871,10 +17012,6 @@ Input for restocking a pantry item - adds quantity and creates ledger record
 """
 input RestockPantryItemInput {
   """
-  Per unit restocked: per quantity.measured unit, or per package for quantity.packages.
-  """
-  costPerUnit: CurrencyAmountInput
-  """
   The new batch's expiry date as YYYY-MM-DD, with no time and no timezone. Null clears it
   where the field may be cleared.
   """
@@ -16890,10 +17027,10 @@ input RestockPantryItemInput {
   """Free text kept on the ledger row and the batch the restock adds"""
   notes: String
   """
-  Portions one restocked unit holds, on an item counted in portions (an 18-egg pack).
-  Omitted, the item's default applies.
+  Portions one restocked package holds, greater than 0, on an item counted in
+  portions (an 18-egg pack). Omitted, the item's default applies.
   """
-  packagePortions: Float
+  portionsPerPackage: Float
   """
   What was restocked: an amount in the unit it states, or a count of packages.
   """
@@ -16912,9 +17049,16 @@ input RestockPantryItemInput {
   """
   today: LocalDate
   """
-  The total paid, recorded exactly; it wins over costPerUnit. In the same currency as costPerUnit.
+  The total paid, recorded exactly; it wins over unitCost. In the same currency as unitCost.
   """
   totalCost: CurrencyAmountInput
+  """
+  The price paid for an amount of the stock, in any unit that converts into the
+  one restocked along the stack's measurement profile ($3 per lb for stock
+  entered in grams). Recorded per quantity.measured unit, or per package for
+  quantity.packages. A totalCost sent with it wins.
+  """
+  unitCost: UnitPriceInput
 }
 
 """What the restockPantryItem mutation returns when it succeeds"""
@@ -18050,14 +18194,16 @@ type ShoppingListItemPurchaseInfo {
   starts a new purchase cycle and returns the line to that working set.
   """
   movedToPantryAt: DateTime
+  """
+  How much was bought, in the line's unit; may differ from the line's quantity
+  """
+  purchasedAmount: Quantity
   """When the item was purchased"""
   purchasedAt: DateTime
   """Who purchased the item"""
   purchasedBy: User
-  """Actual price paid per one of the line's unit, in the list's currency"""
-  purchasedPrice: CurrencyAmount
-  """Actual quantity purchased (may differ from requested)"""
-  purchasedQuantity: Float
+  """The price paid per one of the line's unit, in the list's currency"""
+  purchasedPrice: UnitPrice
 }
 
 """Source information for how a shopping list item was added"""
@@ -18196,12 +18342,12 @@ type ShoppingListSuggestion {
   imageUrl: URL
   """The catalog Item ID - always present"""
   itemId: ID!
-  """Last quantity used (for RECENTLY_DELETED source)"""
-  lastQuantity: Float
   """
-  The unit the row last used: the removed line's for RECENTLY_DELETED, the unit usualQuantity is in for RUNNING_LOW; null for the other sources
+  The amount the row last used: the removed line's for RECENTLY_DELETED, what
+  the household usually buys at once for RUNNING_LOW; null for the other
+  sources, and for a removed line that named no unit
   """
-  lastUnitId: ID
+  lastAmount: Quantity
   """Item name for display"""
   name: String!
   """
@@ -18215,13 +18361,13 @@ type ShoppingListSuggestion {
   """Source of this suggestion"""
   source: SuggestionSource!
   """
+  How much the household usually buys at once; null when its buys do not convert to one unit (for RUNNING_LOW source)
+  """
+  usualAmount: Quantity
+  """
   How many days usually pass between the household's buys of it (for RUNNING_LOW source)
   """
   usualIntervalDays: Int
-  """
-  How much the household usually buys at once, in lastUnitId; null when its buys do not convert to one unit (for RUNNING_LOW source)
-  """
-  usualQuantity: Float
 }
 
 """
@@ -18267,6 +18413,10 @@ input ShoppingSettingsInput {
   """
   isBudgetAndPricesEnabled: Boolean
   """
+  Whether shopping lists show each line's item image; on by default, null is refused
+  """
+  isShoppingListItemImagesEnabled: Boolean
+  """
   Whether the shopping list offers Store mode; on by default, null is refused
   """
   isStoreModeEnabled: Boolean
@@ -18288,21 +18438,20 @@ The cheapest current product of an item's kind at one store, per kilogram, litre
 """
 type SimilarStorePrice {
   """
-  The basis every price in the list is compared at: the one most of them are sold by
+  The price per one kilogram, litre or piece, which the stores are ranked by:
+  the same basis for every price in the list, the one most of them are sold by
   """
-  basis: PriceBasis!
-  """The price per basis, which the stores are ranked by"""
-  normalizedPrice: CurrencyAmount!
-  """The net quantity one unit holds; null when the package is not known"""
+  normalizedPrice: UnitPrice!
+  """
+  The net quantity one of price's unit holds; null when the package is not known
+  """
   packageSize: Quantity
-  """What a shopper pays now, per one of unit"""
-  price: CurrencyAmount!
+  """What a shopper pays now, per one of the unit the store sells it in"""
+  price: UnitPrice!
   """The product priced: another of the item's concept"""
   product: Item!
   """The store the price is at"""
   store: Store!
-  """What price is per: one of this unit"""
-  unit: Unit!
 }
 
 """
@@ -18634,8 +18783,10 @@ type StoreConnection implements Connection {
 
 """Cost breakdown by store"""
 type StoreCostBreakdown {
-  """The average cost of one unit from this store, per currency and unit"""
-  averageCostPerUnit: [UnitCostAverage!]!
+  """
+  The average cost of one unit restocked from this store, one per currency and unit, as AdditionCostAnalytics.averageUnitCosts
+  """
+  averageUnitCosts: [UnitPrice!]!
   """How many costed restocks came from this store"""
   itemCount: Int!
   """The store; null for restocks that named none"""
@@ -19679,21 +19830,32 @@ the variant can be discriminated.
 """
 union TransferHomeOwnershipResult = AlreadyApplied | ConflictError | ForbiddenError | NotFoundError | TransferHomeOwnershipPayload | ValidationError
 
+"""Sub-input for tutorial progress. Removals apply before additions."""
+input TutorialProgressInput {
+  """
+  Keys to add to tutorialProgressKeys, each 1 to 64 letters, digits and
+  . _ : -; one already held is kept once. A write that would hold more than
+  100 is refused.
+  """
+  addTutorialProgressKeys: [String!]
+  """
+  When a client last showed a tutorial the person did not ask for; an earlier time than the one held is ignored, and null clears it
+  """
+  lastUnpromptedTutorialAt: DateTime
+  """Keys to remove from tutorialProgressKeys; one not held is ignored"""
+  removeTutorialProgressKeys: [String!]
+}
+
 """An absolute http(s) URL, at most 2048 characters."""
 scalar URL @specifiedBy(url: "https://url.spec.whatwg.org/#absolute-url-string")
 
-"""Sub-input for UI preferences"""
+"""
+Sub-input for UI preferences the account keeps. How the app looks is each
+install's own, kept on the device; the API stores none of it.
+"""
 input UiPreferencesInput {
-  """
-  Whether the app uses its compact layout; off by default, null is refused
-  """
-  isCompactModeEnabled: Boolean
   """Whether the app shows its tutorials; on by default, null is refused"""
   isTutorialsEnabled: Boolean
-  """
-  The app's color theme; SYSTEM, the default, follows the device. Null is refused
-  """
-  theme: AppTheme
 }
 
 """Unit of measurement type"""
@@ -19785,19 +19947,6 @@ type Unit {
   updatedAt: DateTime!
 }
 
-"""
-The average cost of one unit restocked, for one currency and one unit. Costs
-in different currencies, or of different units, are never averaged together.
-"""
-type UnitCostAverage {
-  """The average, rounded to the currency's minor unit"""
-  cost: CurrencyAmount!
-  """
-  The unit the cost is per, for its symbol and text in the request's language; null when the restocks named none
-  """
-  unit: Unit
-}
-
 """Which question refused a unit."""
 enum UnitDenial {
   """The stack's own measure cannot express the amount."""
@@ -19841,6 +19990,30 @@ input UnitOpsInput {
   Units to remove, by ItemUnit.id; an id of another item's unit is ignored
   """
   removeUnitIds: [ID!]
+}
+
+"""
+A price for an amount: the money asked or paid for per. A price by the
+pound is 3.00 USD per 1 lb; a normalized price is per 1 kg, 1 L or 1
+piece. The money and the amount are one value, so a price never travels
+apart from the amount it is for.
+"""
+type UnitPrice {
+  """The money asked or paid for per"""
+  money: CurrencyAmount!
+  """The amount money is for"""
+  per: Quantity!
+}
+
+"""
+A price for an amount a client states: money for per. A door restates it
+as the amount it records a price per, along the item's conversions.
+"""
+input UnitPriceInput {
+  """The money for per"""
+  money: CurrencyAmountInput!
+  """The amount money is for; its figure is above 0"""
+  per: QuantityInput!
 }
 
 """A purpose an item's unit suits"""
@@ -20203,23 +20376,23 @@ input UpdateDietaryProfileInput {
   """
   calorieTarget: Int
   """
-  Daily carbohydrate goal in grams, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
+  Daily carbohydrate goal, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
   """
-  carbsTarget: Int
+  carbsTargetGrams: Int
   """How many people the user cooks for, 1 to 20; null clears it"""
   cooksFor: Int
   """
-  Daily fat goal in grams, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
+  Daily fat goal, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
   """
-  fatTarget: Int
+  fatTargetGrams: Int
   """
   The longest cooking time the user wants, in minutes: a non-negative integer. Null clears it: no limit
   """
   maxCookTimeMinutes: Int
   """
-  Daily protein goal in grams, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
+  Daily protein goal, a non-negative integer, measured as calorieTarget is; 0 or null sets no goal
   """
-  proteinTarget: Int
+  proteinTargetGrams: Int
   """
   A religious dietary requirement the user follows, held as the profile's one religiousDiet restriction; null removes it
   """
@@ -20619,14 +20792,14 @@ input UpdateMealPlanInput {
 input UpdateMealPlanItemInput {
   """Manual nutrition override"""
   calories: Float
-  """Carbohydrates (g) of one serving; null clears it"""
-  carbs: Float
+  """Carbohydrates of one serving; null clears it"""
+  carbsGrams: Float
   """
   When the meal was done. Set to now when isCompleted becomes true without it; null clears the time and leaves isCompleted as it is.
   """
   completedAt: DateTime
-  """Fat (g) of one serving; null clears it"""
-  fat: Float
+  """Fat of one serving; null clears it"""
+  fatGrams: Float
   """The meal to update"""
   id: ID!
   """
@@ -20646,8 +20819,8 @@ input UpdateMealPlanItemInput {
   A new day, as YYYY-MM-DD; null is refused. It must fall within the plan's days (ValidationError on plannedOn)
   """
   plannedOn: LocalDate
-  """Protein (g) of one serving; null clears it"""
-  protein: Float
+  """Protein of one serving; null clears it"""
+  proteinGrams: Float
   """New servings; null clears them"""
   servings: Int
   """
@@ -20844,7 +21017,8 @@ input UpdateMembershipInput {
   """
   The role to give the member; OWNER is refused, as transferHomeOwnership moves
   ownership, and null is refused. A role change resets every flag to its
-  defaults, except the flags sent beside it.
+  defaults, except the flags sent beside it. A default granting the member a
+  flag the caller does not hold is refused as a flag sent true is: send it false.
   """
   role: MembershipRole
   """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
@@ -20985,11 +21159,12 @@ input UpdatePantryItemInput {
   """Replaces the stack's labels; null is refused"""
   tags: [String!]
   """
-  The empty container's weight, in the stack's net-weight unit, so a recount can
-  weigh it full (adjustPantryItemQuantity.grossWeight). Null clears it. Refused
-  on a stack with no net weight to state it in.
+  The empty container's weight, greater than 0, so a recount can weigh it full
+  (adjustPantryItemQuantity.grossWeight). In any unit that converts into the
+  stack's net-weight unit, which it is stored in. Null clears it. Refused on a
+  stack with no net weight to state it in.
   """
-  tareWeight: Float
+  tareWeight: QuantityInput
   """
   The low-stock minimum and restock level, in the tracking unit; each part null clears it, and null clears both
   """
@@ -21320,18 +21495,22 @@ union UpdateReviewHelpfulResult = AlreadyApplied | ConflictError | ForbiddenErro
 
 """
 Changes to the caller's settings. An omitted or null group, and an omitted
-field, stay unchanged; a null field is refused. Notification preferences are
-updateNotificationPreferences.
+field, stay unchanged; a null field is refused unless its description says
+what null means. Notification preferences are updateNotificationPreferences.
 """
 input UpdateSettingsInput {
+  """How pantries list their items"""
+  pantry: PantrySettingsInput
   """Data-sharing consents"""
   privacy: PrivacySettingsInput
   """How quantities are formatted"""
   quantityDisplay: QuantityDisplayInput
   """Language, time zone, currency and unit system"""
   regional: RegionalSettingsInput
-  """Store mode and Budget & prices"""
+  """Store mode, Budget & prices and item images"""
   shopping: ShoppingSettingsInput
+  """Progress through the app's tutorials"""
+  tutorialProgress: TutorialProgressInput
   """App appearance"""
   ui: UiPreferencesInput
 }
@@ -21877,15 +22056,8 @@ type UsageBySource {
 type UsageByUnit {
   """How many rows the sum covers"""
   count: Int!
-  """The rows' amounts summed, in the tracking unit"""
-  totalQuantity: Float!
-  """
-  The tracking unit, for its name, symbol and text in the request's language
-  (unit.localizedSymbol(quantity: totalQuantity)).
-  """
-  unit: Unit
-  """The tracking unit's id"""
-  unitId: ID!
+  """The rows' amounts summed, in their tracking unit"""
+  total: Quantity!
 }
 
 """
@@ -21937,9 +22109,9 @@ type UsedPantryItem {
   """The stack the use drew on"""
   pantryItemId: ID!
   """
-  How much the use took, in that use's own unit (PantryItemUsage.usageUnit)
+  How much the use took, in the unit it was entered in, as PantryItemUsage.quantityUsed reads
   """
-  quantityUsed: Float!
+  quantityUsed: Quantity!
 }
 
 """User account type"""
@@ -22104,6 +22276,15 @@ type User {
   author) it nulled the list containing it.
   """
   purchaseStats: PurchaseStats
+  """
+  The person's current answer about the server reading their receipt
+  photos, for every device of the account; null until they answer, and for
+  anyone but the user themselves. Unless it grants, receipt photo uploads
+  and photo parses are refused with FORBIDDEN, and a photo parse already
+  queued ends UNAVAILABLE unread; text parses are not affected.
+  recordConsent answers it.
+  """
+  receiptPhotoReadingConsent: ConsentRecord
   """
   The user's own recipes, those they created and those they saved, newest
   first. Empty for anyone but the user themselves.
@@ -22271,24 +22452,36 @@ type UserSettings {
   while it is null, and asks once when ShoppingList.priceReadiness is enough.
   """
   isBudgetAndPricesEnabled: Boolean
-  """Whether the app uses its compact layout"""
-  isCompactModeEnabled: Boolean!
   """The user's consent to share data with partners"""
   isPartnerSharingEnabled: Boolean!
   """The user's consent to personalized ads"""
   isPersonalizedAdsEnabled: Boolean!
+  """
+  Whether shopping lists show each line's item image; on until the user turns it off
+  """
+  isShoppingListItemImagesEnabled: Boolean!
   """
   Whether the shopping list offers Store mode; on until the user turns it off
   """
   isStoreModeEnabled: Boolean!
   """Whether the app shows its tutorials"""
   isTutorialsEnabled: Boolean!
-  """The user's consent to share usage data"""
-  isUsageDataSharingEnabled: Boolean!
   """
-  The user's language tag, such as 'en' or 'en-US'. It is the fallback locale for preferredUnitSystem SYSTEM, and receipt matching reads it when a receipt states no language.
+  The language the person uses the app in, as a BCP 47 tag such as 'en' or
+  'en-US', which a client sets when it changes; null until one does. What
+  the server writes to the person follows it. It is the fallback locale for
+  preferredUnitSystem SYSTEM, and receipt matching reads it when a receipt
+  states no language, reading English while it is null.
   """
-  language: String!
+  language: String
+  """
+  When a client last showed a tutorial the person did not ask for; null until one has. It only moves forward, unless cleared
+  """
+  lastUnpromptedTutorialAt: DateTime
+  """
+  How the person's pantries list their items; ADDED_AT descending until changed
+  """
+  pantryItemOrder: PantryItemOrderPreference!
   """
   The user's preferred currency code; USD until changed. A cost recorded with no purchase or list currency is recorded in it
   """
@@ -22297,12 +22490,19 @@ type UserSettings {
   The measurement system unit pickers offer and amounts are shown in. SYSTEM follows the requesting device's locale, then language.
   """
   preferredUnitSystem: UnitSystem!
-  """The app's color theme; SYSTEM follows the device"""
-  theme: AppTheme!
   """
   The user's IANA time zone, such as America/New_York; UTC until changed. Scheduled notifications are timed in it, unless quiet hours name a zone other than UTC
   """
   timezone: TimeZone!
+  """
+  The person's progress through the app's tutorials: keys a client chooses,
+  such as a hint shown or a step done, which the server stores and never
+  reads. At most 100, each 1 to 64 letters, digits and . _ : -, in no
+  particular order; prefix them with the client's own name to keep them
+  apart from another client's. A fact the API holds, such as a saved recipe,
+  is read from its own data.
+  """
+  tutorialProgressKeys: [String!]!
   """When the settings were last written"""
   updatedAt: DateTime!
   """The account these settings belong to"""
@@ -22514,13 +22714,13 @@ enum Visibility {
 """Comprehensive waste analytics for a pantry"""
 type WasteAnalytics {
   """How many of the waste rows were marked composted"""
-  composted: Float!
+  compostedCount: Int!
   """The end of the period the figures cover"""
   periodEndsAt: DateTime!
   """The start of the period the figures cover"""
   periodStartsAt: DateTime!
   """How many of the waste rows were marked recycled"""
-  recycled: Float!
+  recycledCount: Int!
   """
   The items wasted most often, most rows first, at most topItemsLimit; an item in two tracking units is two entries
   """

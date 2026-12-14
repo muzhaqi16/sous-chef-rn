@@ -26,9 +26,10 @@ export function useItemPurchaseHistory(itemId: string) {
 
   const connection = data?.shoppingListItem?.purchasesConnection;
   const purchases: ItemPurchase[] =
-    connection?.edges.map(({ node: { quantity, ...purchase } }) => ({
+    connection?.edges.map(({ node: { quantity, unitPrice, ...purchase } }) => ({
       ...purchase,
       quantity: quantity.value,
+      unitPrice: unitPrice?.money ?? null,
     })) ?? [];
 
   const totalCount = connection?.totalCount ?? purchases.length;

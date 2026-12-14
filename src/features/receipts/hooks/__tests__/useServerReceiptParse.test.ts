@@ -73,8 +73,8 @@ interface Reading {
   status: ReceiptParseStatus;
   warnings: {
     code: ReceiptParseWarningCode;
-    counted: number;
-    printed: number;
+    counted: { amount: number; currencyCode: string };
+    printed: { amount: number; currencyCode: string };
   }[];
   receipt: typeof MILK_RECEIPT | null;
 }
@@ -177,8 +177,8 @@ describe('useServerReceiptParse', () => {
       warnings: [
         {
           code: ReceiptParseWarningCode.TotalsMismatch,
-          counted: 22.97,
-          printed: 27.94,
+          counted: { amount: 22.97, currencyCode: 'USD' },
+          printed: { amount: 27.94, currencyCode: 'USD' },
         },
       ],
       receipt: MILK_RECEIPT,

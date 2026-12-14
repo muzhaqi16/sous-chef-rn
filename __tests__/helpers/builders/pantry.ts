@@ -308,13 +308,33 @@ const remainingRow = (
 const moneyRow = (money: Money | null | undefined) =>
   money ? { __typename: 'CurrencyAmount', ...money } : null;
 
+/** `value` in the unit `symbol` names, as the server states a figure. */
+const figureRow = (value: number, symbol: string) => ({
+  __typename: 'Quantity',
+  value,
+  unitId: unitId(symbol),
+});
+
+const figureOrNull = (value: number | null | undefined, symbol: string) =>
+  value === null || value === undefined ? value : figureRow(value, symbol);
+
+/** `money` for one of the unit `symbol` names, as the server states a price. */
+const unitPriceRow = (money: Money | null | undefined, symbol: string) =>
+  money
+    ? {
+        __typename: 'UnitPrice',
+        money: moneyRow(money),
+        per: figureRow(1, symbol),
+      }
+    : null;
+
 const rankedRow = (
   { rank, increment = 1, of, factor, fractions, ...unit }: RankedUnitSeed,
   index: number,
 ) => ({
   __typename: 'RankedUnit',
   rank: rank ?? index,
-  defaultIncrement: increment,
+  defaultIncrement: figureRow(increment, unit.symbol),
   commonFractions: fractions ?? null,
   isWholeContainer: false,
   unit: {
@@ -443,6 +463,7 @@ const keptFields = ({
   costPerUnit,
   totalCost,
   earliestBatchExpiresOn,
+  unit = PIECE,
 }: PantryItemSeed) => ({
   ...(brand !== undefined && {
     brand: brand && {
@@ -455,9 +476,15 @@ const keptFields = ({
   ...(condition && { condition }),
   ...(storageNotes !== undefined && { storageNotes }),
   ...(tags && { tags: [...tags] }),
-  ...(minQuantity !== undefined && { minQuantity }),
-  ...(restockQuantity !== undefined && { restockQuantity }),
-  ...(costPerUnit !== undefined && { costPerUnit: moneyRow(costPerUnit) }),
+  ...(minQuantity !== undefined && {
+    minQuantity: figureOrNull(minQuantity, unit.symbol),
+  }),
+  ...(restockQuantity !== undefined && {
+    restockQuantity: figureOrNull(restockQuantity, unit.symbol),
+  }),
+  ...(costPerUnit !== undefined && {
+    unitCost: unitPriceRow(costPerUnit, unit.symbol),
+  }),
   ...(totalCost !== undefined && { totalCost: moneyRow(totalCost) }),
   ...(earliestBatchExpiresOn !== undefined && { earliestBatchExpiresOn }),
 });
@@ -501,7 +528,9 @@ const stackFields = (item: PantryItemSeed) => {
       ? unitRow({ symbol: item.portionUnit })
       : null,
     portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
-    remainingPortions: item.remainingPortions ?? null,
+    remainingPortions:
+      figureOrNull(item.remainingPortions, item.portionUnit ?? unit.symbol) ??
+      null,
     packageSize: packageSizeRow(
       item.packageSize,
       item.netWeight,
@@ -552,6 +581,7 @@ const batchRow = (
     ...batch
   }: PantryItemBatchSeed,
   netWeightUnit: UnitSeed | undefined,
+  trackingUnit: UnitSeed,
 ) => ({
   __typename: 'PantryItemBatch',
   pantryItemId,
@@ -566,7 +596,7 @@ const batchRow = (
     quantity: { __typename: 'Quantity', value: quantity },
   }),
   isExpiryManual: expiresAtIsManual,
-  costPerUnit: moneyRow(costPerUnit),
+  unitCost: unitPriceRow(costPerUnit, trackingUnit.symbol),
   totalCost: moneyRow(totalCost),
   packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),
   remaining: remainingRow(
@@ -632,7 +662,7 @@ export const aPantry = ({
     landListSeed(
       items.flatMap(item =>
         (item.batches ?? []).map(batch =>
-          batchRow(item.id, batch, item.netWeightUnit),
+          batchRow(item.id, batch, item.netWeightUnit, item.unit ?? PIECE),
         ),
       ),
     );

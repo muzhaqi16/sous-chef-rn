@@ -19,12 +19,17 @@ const toNetWeightInput = (row: NetWeightRow): QuantityInput[] => {
 const toItemUnitInput = (row: ItemUnitRow): ItemUnitInput[] => {
   const unit = refByIdOrName(row.unitId, row.unitName);
   if (!unit) return [];
+  // With no content unit, a package size is one package's net quantity in
+  // this unit itself.
+  const contentUnit =
+    refByIdOrName(row.contentUnitId, row.contentUnitName) ?? unit;
   return [
     {
       unit,
       isDefault: row.isDefault,
-      contentQuantity: row.packageSize,
-      contentUnit: refByIdOrName(row.contentUnitId, row.contentUnitName),
+      ...(row.packageSize !== undefined && {
+        contents: { value: row.packageSize, unit: contentUnit },
+      }),
     },
   ];
 };

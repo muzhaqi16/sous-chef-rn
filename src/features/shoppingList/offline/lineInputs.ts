@@ -1,4 +1,5 @@
 /** A line's add and edit in the app's values, as the API takes them: every amount names its unit. */
+import type { Money } from '#domain/money';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   LineEdit,
@@ -15,8 +16,10 @@ import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPant
 import type {
   BatchAddShoppingListItemInput,
   ItemRefInput,
+  PricingEstimatesInput,
   QuantityInput,
   StockAmountInput,
+  UnitPriceInput,
   UnitRefInput,
   UpdateShoppingListItemInput,
 } from '#graphql/generated/schemaTypes';
@@ -44,21 +47,46 @@ export const lineUnitOf = (line: ShoppingListItemRow): UnitRefInput =>
   (line.quantity && unitRefInputOf({ id: line.quantity.unitId })) ??
   (line.unitLabel ? { name: line.unitLabel } : PIECE_REF);
 
+/** A price per one of `unit`, as a write states it. */
+export const unitPriceInputOf = (
+  { amount, currencyCode }: Money,
+  unit: UnitRefInput,
+): UnitPriceInput => ({
+  money: { amount, currencyCode },
+  per: { value: 1, unit },
+});
+
+/** An estimate as sent, per one of `unit`: null clears the line's pricing. */
+function pricingInputOf(
+  pricing: NonNullable<LineRequest['pricing']> | null,
+  unit: UnitRefInput,
+): PricingEstimatesInput | null {
+  if (pricing === null) return null;
+  const { estimatedPrice } = pricing;
+  if (estimatedPrice === undefined) return {};
+  return {
+    estimatedPrice: estimatedPrice && unitPriceInputOf(estimatedPrice, unit),
+  };
+}
+
 /**
- * An add's amount. A line naming no unit sends one in pieces, except one of
- * no amount or an amount of one: the API's add default, one of the item's
- * preferred unit else one piece, is that amount, and the device does not hold
- * the item's preferred unit.
+ * An add's amount. A line naming no unit sends one in pieces, except an
+ * unpriced one of no amount or an amount of one: the API's add default, one of
+ * the item's preferred unit else one piece, is that amount, and the device
+ * does not hold the item's preferred unit. A priced line names its unit,
+ * because its price is per one of it.
  */
 function addedQuantity({
   quantity,
   unit,
+  pricing,
 }: LineRequest): QuantityInput | undefined {
   if (unit) return { value: quantity ?? 1, unit };
-  if (quantity == null || flexibleQuantityValue(quantity) === 1) {
+  const priced = pricing?.estimatedPrice != null;
+  if (!priced && (quantity == null || flexibleQuantityValue(quantity) === 1)) {
     return undefined;
   }
-  return { value: quantity, unit: PIECE_REF };
+  return { value: quantity ?? 1, unit: PIECE_REF };
 }
 
 /** One package's size: a size with no unit names nothing the API can use. */
@@ -90,7 +118,9 @@ export function addedLineInput(line: LineRequest): AddedLineInput {
     ...(line.categoryName !== undefined && { categoryName: line.categoryName }),
     ...(priority && { priority }),
     ...(line.positionKey != null && { positionKey: line.positionKey }),
-    ...(line.pricing !== undefined && { pricing: line.pricing }),
+    ...(line.pricing !== undefined && {
+      pricing: pricingInputOf(line.pricing, quantity?.unit ?? PIECE_REF),
+    }),
     ...(line.storePrefs !== undefined && { storePrefs: line.storePrefs }),
     ...(line.recipeContext && { recipeContext: line.recipeContext }),
   };
@@ -155,7 +185,9 @@ export function lineUpdateInput(
     ...(edit.categoryName !== undefined && { categoryName: edit.categoryName }),
     ...(priority && { priority }),
     ...(edit.positionKey != null && { positionKey: edit.positionKey }),
-    ...(edit.pricing !== undefined && { pricing: edit.pricing }),
+    ...(edit.pricing !== undefined && {
+      pricing: pricingInputOf(edit.pricing, editedUnit(edit.unit, line)),
+    }),
     ...(edit.storePrefs !== undefined && { storePrefs: edit.storePrefs }),
   };
 }

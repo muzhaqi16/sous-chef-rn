@@ -49,6 +49,19 @@ const LEMON = {
   unit: { __typename: 'Unit', id: 'unit-pc' },
 } as const;
 
+const TWO_PIECES = {
+  __typename: 'Quantity',
+  value: 2,
+  unitId: 'unit-pc',
+} as const;
+
+const perPiece = (amount: number) =>
+  ({
+    __typename: 'UnitPrice',
+    money: money(amount),
+    per: { __typename: 'Quantity', value: 1, unitId: 'unit-pc' },
+  } as const);
+
 const ONE_PIECE = {
   __typename: 'QuantityReading',
   value: 1,
@@ -75,7 +88,7 @@ const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
   priority: Priority.Low,
   createdAt: '2025-12-19T00:00:00.000Z',
   updatedAt: '2026-08-19T00:00:00.000Z',
-  priceEstimate: { __typename: 'PriceEstimate', estimated: money(2.5) },
+  priceEstimate: { __typename: 'PriceEstimate', estimated: perPiece(2.5) },
   storeInfo: {
     __typename: 'ShoppingListItemStoreInfo',
     preferredStore: null,
@@ -84,8 +97,8 @@ const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
     __typename: 'ShoppingListItemPurchaseInfo',
     movedToPantryAt: null,
     isPurchased: true,
-    purchasedQuantity: 2,
-    purchasedPrice: money(3.5),
+    purchasedAmount: TWO_PIECES,
+    purchasedPrice: perPiece(3.5),
     purchasedAt: '2026-08-19T00:00:00.000Z',
     purchasedBy: {
       __typename: 'User',
@@ -187,13 +200,13 @@ describe('nested value objects on ShoppingListItem', () => {
 
     const afterNarrowWrite = readDetail(cache);
     // Without the type policy this is null — the read is incomplete because
-    // purchasedQuantity / purchasedPrice / purchasedAt / purchasedBy were
+    // purchasedAmount / purchasedPrice / purchasedAt / purchasedBy were
     // replaced away by a write that only knew about `isPurchased`.
     expect(afterNarrowWrite).not.toBeNull();
     expect(afterNarrowWrite?.purchaseInfo).toMatchObject({
       isPurchased: true,
-      purchasedQuantity: 2,
-      purchasedPrice: money(3.5),
+      purchasedAmount: TWO_PIECES,
+      purchasedPrice: perPiece(3.5),
       purchasedAt: '2026-08-19T00:00:00.000Z',
     });
     expect(
@@ -293,7 +306,7 @@ describe('nested value objects on ShoppingListItem', () => {
       const purchaseInfo = readDetail(cache)?.purchaseInfo;
       expect(purchaseInfo?.isPurchased).toBe(true);
       expect(purchaseInfo?.purchasedBy).toBeNull();
-      expect(purchaseInfo?.purchasedQuantity).toBeNull();
+      expect(purchaseInfo?.purchasedAmount).toBeNull();
       expect(purchaseInfo?.purchasedPrice).toBeNull();
       expect(purchaseInfo?.purchasedAt).toBeNull();
     });
@@ -319,8 +332,8 @@ describe('nested value objects on ShoppingListItem', () => {
 
       expect(readDetail(cache)?.purchaseInfo).toMatchObject({
         isPurchased: true,
-        purchasedQuantity: 2,
-        purchasedPrice: money(3.5),
+        purchasedAmount: TWO_PIECES,
+        purchasedPrice: perPiece(3.5),
       });
     });
   });

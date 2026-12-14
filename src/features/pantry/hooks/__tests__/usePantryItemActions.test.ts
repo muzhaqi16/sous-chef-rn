@@ -550,7 +550,7 @@ describe('using what a package holds', () => {
             pantryItem: {
               id: 'item-1',
               quantity: { value: 2 },
-              heldQuantity: 1.25,
+              heldQuantity: { value: 1.25, unitId: EACH },
               remaining: { value: 20, unitId: 'unit-oz' },
               stockBreakdown: { fullPackages: 1 },
             },
@@ -748,7 +748,7 @@ describe('what the answer leaves on the row', () => {
             id: 'usage-1',
             pantryItem: {
               id: 'item-1',
-              remainingPortions: 18,
+              remainingPortions: { value: 18, unitId: 'unit-can' },
               amountLeft: { value: 18 },
               consumeUnit: { id: 'unit-can' },
             },
@@ -775,7 +775,7 @@ describe('what the answer leaves on the row', () => {
             id: 'usage-1',
             pantryItem: {
               id: 'item-1',
-              remainingPortions: 18,
+              remainingPortions: { value: 18, unitId: 'unit-can' },
               amountLeft: { value: 18 },
             },
           },

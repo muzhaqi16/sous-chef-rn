@@ -1,10 +1,8 @@
 import { DEFAULT_CURRENCY } from '#domain/currency';
-import type { AppTheme, UnitSystem } from '#entities/account/domain/account';
+import type { UnitSystem } from '#entities/account/domain/account';
 
 /** The account settings the app writes, under the server's names. */
 export interface SettingValues {
-  theme: AppTheme;
-  isCompactModeEnabled: boolean;
   isTutorialsEnabled: boolean;
   preferredUnitSystem: UnitSystem;
   /** A language tag, such as 'en' or 'en-US'. */
@@ -27,8 +25,6 @@ type SettingGroup = 'ui' | 'regional' | 'shopping';
  * (`applyAccountSettings` does not compile without it).
  */
 const SETTING_GROUPS = {
-  theme: 'ui',
-  isCompactModeEnabled: 'ui',
   isTutorialsEnabled: 'ui',
   preferredUnitSystem: 'regional',
   language: 'regional',

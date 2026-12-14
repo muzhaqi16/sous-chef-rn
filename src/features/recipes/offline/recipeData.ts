@@ -6,6 +6,7 @@ import {
 } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { recipeNutrientsOf } from '#domain/nutrition';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import type {
   Recipe,
@@ -232,7 +233,8 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   totalTimeMinutes: row.totalTimeMinutes,
   healthScore: row.healthScore,
   caloriesPerServing: row.caloriesPerServing,
-  nutritionPerServing: row.nutritionPerServing,
+  nutritionPerServing:
+    row.nutritionPerServing && recipeNutrientsOf(row.nutritionPerServing),
   instructions: row.instructions.map(({ number, text }) => ({ number, text })),
   tips: row.tips,
   tags: row.tags,

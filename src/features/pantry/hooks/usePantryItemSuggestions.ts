@@ -15,7 +15,6 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
-import { heldEntry } from '#utils/heldEntry';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
@@ -44,16 +43,12 @@ const amountLeft = (
   units: UnitIndex,
   t: Translate,
 ) => {
-  const { currentQuantity } = row;
-  const unit = heldEntry(units, row.defaultUnit);
-  // On a held-stack row the API's `defaultUnit` is the item's default, which
-  // need not be the stack's own unit (`defaultUnitId`).
-  if (currentQuantity === null || !unit || unit.id !== row.defaultUnitId) {
-    return null;
-  }
+  const held = row.currentAmount;
+  const unit = held && units.get(held.unitId);
+  if (!held || !unit) return null;
   return t('addToPantry.amountLeft', {
-    count: currentQuantity,
-    amount: formatQuantityDisplay(currentQuantity, unit),
+    count: held.value,
+    amount: formatQuantityDisplay(held.value, unit),
   });
 };
 

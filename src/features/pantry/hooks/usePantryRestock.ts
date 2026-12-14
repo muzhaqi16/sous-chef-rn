@@ -5,6 +5,7 @@ import {
 import {
   measurementProfileInputOf,
   restockAmountInputOf,
+  restockUnitCostOf,
   unnamedUnit,
 } from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
@@ -156,7 +157,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       return { status: 'rejected', sizeRefusal: null };
     }
     const batch: Partial<RestockDetails> = details;
-    const { measurementProfile, ...rest } = batch;
+    const { measurementProfile, costPerUnit, packagePortions, ...rest } = batch;
     const inputs: AddStockInputs = {
       delta: added,
       now: new Date().toISOString(),
@@ -174,6 +175,12 @@ export function usePantryRestock(pantryId: string | undefined) {
         id: pantryItemId,
         quantity,
         ...rest,
+        ...(costPerUnit && {
+          unitCost: restockUnitCostOf(pantryItemId, costPerUnit, quantity),
+        }),
+        ...(packagePortions !== undefined && {
+          portionsPerPackage: packagePortions,
+        }),
         ...(measurementProfile && {
           measurementProfile: measurementProfileInputOf(measurementProfile),
         }),

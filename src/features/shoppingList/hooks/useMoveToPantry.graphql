@@ -15,7 +15,10 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   quantity {
     value
   }
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
@@ -28,10 +31,16 @@ fragment useMoveToPantry_pantryItem on PantryItem {
     }
   }
   # The server's computed costs, so the moved row's detail screen has them
-  # without a second fetch. `totalCost` is `costPerUnit x actualQuantity`.
-  costPerUnit {
-    amount
-    currencyCode
+  # without a second fetch. `totalCost` is `unitCost x actualQuantity`.
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
   totalCost {
     amount
@@ -44,7 +53,10 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   expiresOn
   isLowStockAlertEnabled
   isLowStock
-  minQuantity
+  minQuantity {
+    value
+    unitId
+  }
   lastUsedAt
   packageSize {
     value
@@ -59,7 +71,10 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   portionUnit {
     id
   }
-  remainingPortions
+  remainingPortions {
+    value
+    unitId
+  }
   activeBatchCount
   earliestBatchExpiresOn
   item {
@@ -82,9 +97,12 @@ fragment useMoveToPantry_pantryItem on PantryItem {
     type
   }
   packageBreakdown {
-    contentQuantity
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
     perUnit {
       value

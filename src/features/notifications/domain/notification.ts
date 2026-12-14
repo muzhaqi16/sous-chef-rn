@@ -130,7 +130,8 @@ export type NotificationData =
     }
   | {
       readonly kind: 'lowStock';
-      readonly currentQuantity: number;
+      /** Absent when the server cannot name the unit it is in. */
+      readonly currentQuantity?: number;
       readonly itemName: string;
     }
   | {

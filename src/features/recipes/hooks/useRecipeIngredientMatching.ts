@@ -70,8 +70,8 @@ const toIngredientMatch = (
 ): IngredientMatch => ({
   ingredientId: answer.ingredient.id,
   isAvailable: answer.isAvailable,
-  suggestedQuantity: answer.suggestedQuantity,
-  suggestedUnit: heldEntry(units, answer.suggestedUnit),
+  suggestedQuantity: answer.suggestedQuantity?.value ?? null,
+  suggestedUnit: heldEntry(units, answer.suggestedQuantity?.unit),
   matchedStackId: answer.matchedPantryItem?.id ?? null,
   alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
 });
@@ -244,8 +244,7 @@ const updatedLine = (line: ReviewLine, update: MatchUpdate): ReviewLine => ({
 
 /** A cook row as the answer and the page read state it. */
 interface CookedUseRow {
-  quantityUsed: number;
-  usageUnit: { id: string } | null;
+  quantityUsed: { value: number; unit: { id: string } };
   /** The stack drawn, with what it holds after the cook where the answer says. */
   pantryItem: { id: string; quantity?: { value: number } } | null;
 }
@@ -260,8 +259,8 @@ const recordedUses = (
       ? [
           {
             pantryItemId: node.pantryItem.id,
-            quantityUsed: node.quantityUsed,
-            unit: heldEntry(units, node.usageUnit),
+            quantityUsed: node.quantityUsed.value,
+            unit: heldEntry(units, node.quantityUsed.unit),
             // A later page names its stack by key alone: as the review read
             // it, which is what the device holds until the feed brings the cook.
             stackLeft:

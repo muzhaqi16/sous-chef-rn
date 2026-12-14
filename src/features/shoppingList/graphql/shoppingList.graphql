@@ -19,8 +19,14 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
             value
           }
           unitPrice {
-            amount
-            currencyCode
+            money {
+              amount
+              currencyCode
+            }
+            per {
+              value
+              unitId
+            }
           }
           totalPrice {
             amount

@@ -8,7 +8,13 @@ fragment PantryItemUsageReaders on PantryItemUsage {
     version
   }
   purpose
-  quantityUsed
+  quantityUsed {
+    unit {
+      id
+    }
+    unitId
+    value
+  }
   statedAmount {
     imperial {
       isDisplayedAsFraction
@@ -32,9 +38,6 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   totalCost {
     amount
     currencyCode
-  }
-  usageUnit {
-    id
   }
   usedAt
 }

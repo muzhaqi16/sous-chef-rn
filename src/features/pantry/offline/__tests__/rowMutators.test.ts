@@ -139,7 +139,7 @@ const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
   itemId: 'item-milk',
   itemName: 'Milk',
   quantity: amount(4),
-  heldQuantity: 4,
+  heldQuantity: amount(4),
   activeBatchCount: 1,
   condition: ItemCondition.Good,
   trackingUnit: unit(PIECE.id),
@@ -238,7 +238,7 @@ describe('CreatePantryItem', () => {
         pantryId: 'pantry-1',
         itemName: 'Eggs',
         quantity: { value: 6 },
-        heldQuantity: 6,
+        heldQuantity: amount(6),
       });
       expect(
         store.read('SELECT storageLocationId FROM pantry_item WHERE id = ?', [
@@ -283,7 +283,7 @@ describe('UpdatePantryItem', () => {
         fields: {
           expiresOn: '2026-12-20',
           storageNotes: 'Door',
-          minQuantity: 5,
+          minQuantity: amount(5),
         },
       },
     );
@@ -410,7 +410,7 @@ describe.each([
     showsAndHolds(set(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 3 },
-        heldQuantity: 3,
+        heldQuantity: amount(3),
         displayAmount: { value: 3 },
         stockBreakdown: { fullPackages: 3 },
       });
@@ -425,7 +425,7 @@ describe.each([
       [field.charAt(0).toLowerCase() + field.slice(1)]: {
         pantryItem: serverStack('s-1', {
           quantity: amount(3),
-          heldQuantity: 3,
+          heldQuantity: amount(3),
           version: 2,
         }),
       },
@@ -462,7 +462,7 @@ describe('RecordPantryStockCheck', () => {
   it('sets each stack as found and moves its due batches at once, and after a reopen', () => {
     showsAndHolds(check(), () => {
       expect(stack('s-1')).toMatchObject({
-        heldQuantity: 2,
+        heldQuantity: amount(2),
         expiresOn: '2026-12-09',
         expiryKind: ExpiryKind.PerishableEstimate,
       });
@@ -479,11 +479,13 @@ describe('RecordPantryStockCheck', () => {
 
     rows.confirm(write.id, {
       recordPantryStockCheck: {
-        pantryItems: [serverStack('s-1', { heldQuantity: 2, version: 2 })],
+        pantryItems: [
+          serverStack('s-1', { heldQuantity: amount(2), version: 2 }),
+        ],
       },
     });
 
-    expect(stack('s-1')).toMatchObject({ heldQuantity: 2, version: 2 });
+    expect(stack('s-1')).toMatchObject({ heldQuantity: amount(2), version: 2 });
   });
 });
 
@@ -526,7 +528,7 @@ describe('CreatePantryItemUsage', () => {
     showsAndHolds(use(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 3 },
-        heldQuantity: 3,
+        heldQuantity: amount(3),
         lastUsedAt: NOW,
         consumeUnit: { id: 'unit-pc' },
       });
@@ -545,13 +547,13 @@ describe('CreatePantryItemUsage', () => {
       createPantryItemUsage: {
         pantryItem: serverStack('s-1', {
           quantity: amount(3),
-          heldQuantity: 3,
+          heldQuantity: amount(3),
           version: 2,
         }),
       },
     });
 
-    expect(stack('s-1')).toMatchObject({ heldQuantity: 3, version: 2 });
+    expect(stack('s-1')).toMatchObject({ heldQuantity: amount(3), version: 2 });
   });
 });
 
@@ -567,7 +569,7 @@ describe('RestockPantryItem', () => {
     showsAndHolds(restock(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 6 },
-        heldQuantity: 6,
+        heldQuantity: amount(6),
         activeBatchCount: 2,
       });
     });
@@ -581,7 +583,7 @@ describe('RestockPantryItem', () => {
       restockPantryItem: {
         pantryItem: serverStack('s-1', {
           quantity: amount(6),
-          heldQuantity: 6,
+          heldQuantity: amount(6),
           activeBatchCount: 2,
           version: 2,
         }),
@@ -603,7 +605,7 @@ describe('what packages hold, as a write moves the stack', () => {
           table: 'pantry_item',
           row: serverStack('s-pk', {
             quantity: amount(Math.ceil(count)),
-            heldQuantity: count,
+            heldQuantity: amount(count),
             stockBreakdown: {
               __typename: 'StockBreakdown',
               fullPackages: Math.floor(count),
@@ -637,7 +639,7 @@ describe('what packages hold, as a write moves the stack', () => {
     );
 
   it('reads 19 cans after a case joins 9', () => {
-    packed(0.9, { ...CASE, remainingPortions: 9 });
+    packed(0.9, { ...CASE, remainingPortions: weight(9, 'can') });
 
     restock();
 
@@ -668,7 +670,7 @@ describe('what packages hold, as a write moves the stack', () => {
     expect(stack('s-pk')).toMatchObject({
       packageSize: { value: 16, unitId: 'oz' },
       remaining: { value: 40, unitId: 'oz' },
-      heldQuantity: 2,
+      heldQuantity: amount(2),
       stockBreakdown: { fullPackages: 2 },
     });
   });
@@ -680,7 +682,7 @@ describe('what packages hold, as a write moves the stack', () => {
 
     expect(stack('s-pk')).toMatchObject({
       remaining: null,
-      heldQuantity: 2,
+      heldQuantity: amount(2),
     });
   });
 
@@ -702,7 +704,7 @@ describe('what packages hold, as a write moves the stack', () => {
     // 1.5 of two 5 lb bags: 7.5 lb, never the 10 lb held before.
     expect(stack('s-pk')).toMatchObject({
       quantity: { value: 1.5 },
-      heldQuantity: 1.5,
+      heldQuantity: amount(1.5),
       remaining: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
       amountLeft: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
     });
@@ -721,7 +723,7 @@ describe('ConvertExpiredToWaste', () => {
     showsAndHolds(discard(), () => {
       expect(stack('s-1')).toMatchObject({
         quantity: { value: 0 },
-        heldQuantity: 0,
+        heldQuantity: amount(0),
         condition: ItemCondition.Spoiled,
         isLowStock: true,
       });
@@ -736,7 +738,7 @@ describe('ConvertExpiredToWaste', () => {
       convertExpiredToWaste: {
         pantryItem: serverStack('s-1', {
           quantity: amount(0),
-          heldQuantity: 0,
+          heldQuantity: amount(0),
           version: 2,
           batchesConnection: {
             edges: [
@@ -814,7 +816,7 @@ describe('WastePantryItemBatch', () => {
         quantity: { value: 0 },
       });
       expect(stack('s-1')).toMatchObject({
-        heldQuantity: 0,
+        heldQuantity: amount(0),
         activeBatchCount: 0,
       });
     });
@@ -827,7 +829,7 @@ describe('WastePantryItemBatch', () => {
     rows.confirm(write.id, {
       wastePantryItemBatch: {
         pantryItem: serverStack('s-1', {
-          heldQuantity: 0,
+          heldQuantity: amount(0),
           activeBatchCount: 0,
           version: 2,
         }),

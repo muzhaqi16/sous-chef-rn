@@ -206,20 +206,23 @@ describe('ShoppingListItemDetail', () => {
     type ShelfAnswer = AnswerOf<typeof StoreShelfPricesDocument>;
     // A catalog item stores may have priced, with no photo of its own.
     const onTheShelf = bread({ itemId: 'cat-1', catalogItem: {} });
+    /** `amount` US dollars for one of the unit `unitId` names, as the API states a price. */
+    const usdPer = (amount: number, unitId: string) => ({
+      money: usd(amount),
+      per: { value: 1, unitId, unit: { id: unitId } },
+    });
     const priceAt = (id: string, name: string, amount: number) => ({
       store: { id, name },
-      price: usd(amount),
-      regularPrice: usd(amount),
-      onPromotion: false,
-      typicalPrice: usd(amount),
-      lowestPrice: usd(amount),
+      price: usdPer(amount, 'u-lb'),
+      regularPrice: usdPer(amount, 'u-lb'),
+      isOnPromotion: false,
+      typicalPrice: usdPer(amount, 'u-lb'),
+      lowestPrice: usdPer(amount, 'u-lb'),
       coveredDays: 90,
       normalizedPrice: null,
-      normalizedBasis: null,
       isCurrent: true,
       confirmedAt: '2026-10-26T12:00:00.000Z',
       aisle: null,
-      unit: { id: 'u-lb' },
     });
     const shelf = (
       storePrices: ReturnType<typeof priceAt>[],
@@ -267,11 +270,9 @@ describe('ShoppingListItemDetail', () => {
             {
               store: { id: 's-kroger', name: 'Kroger' },
               product: { id: 'cat-2', name: 'Kroger Whole Milk' },
-              price: usd(3.29),
-              unit: { id: 'u-gal' },
+              price: usdPer(3.29, 'u-gal'),
               packageSize: null,
-              normalizedPrice: usd(0.87),
-              basis: 'PER_L',
+              normalizedPrice: usdPer(0.87, 'u-l'),
             },
           ],
         ),

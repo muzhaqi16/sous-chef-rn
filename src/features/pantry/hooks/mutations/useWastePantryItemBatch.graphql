@@ -6,7 +6,10 @@ fragment useWastePantryItemBatch_pantryItem on PantryItem {
   quantity {
     value
   }
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }

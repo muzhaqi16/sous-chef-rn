@@ -32,7 +32,6 @@ fragment LoginUser on User {
   }
   settings {
     id
-    theme
     isTutorialsEnabled
     timezone
     # The currency the SERVER records a new cost in when nothing else names one

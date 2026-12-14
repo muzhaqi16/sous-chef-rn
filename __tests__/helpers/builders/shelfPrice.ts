@@ -5,10 +5,10 @@
  * per kg, L or piece, or aisle, unless its seed says otherwise.
  */
 import type { Unmasked } from '@apollo/client/masking';
-import type { PriceBasis } from '#graphql/generated/schemaTypes';
+import { type PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
 import type { StoreShelfPricesQuery } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import type { MockPart } from '../apolloMockProvider';
-import { namedUnit, theUnits } from './reference';
+import { namedUnit, theReference, unitIdOf } from './reference';
 import type { Seed } from './seed';
 
 /** A price per kg, L or piece. */
@@ -56,61 +56,87 @@ type Answer = MockPart<Unmasked<StoreShelfPricesQuery>>;
 
 export const SHELF_PRICE_SEEN = '2026-10-16T18:11:52.922Z';
 
-const unitOf = namedUnit;
+/** The unit a normalized price is per: 1 kg, 1 L or 1 piece. */
+const BASIS_UNIT = {
+  PER_KG: 'kg',
+  PER_L: 'L',
+  EACH: 'pc',
+} as const satisfies Record<PriceBasis, string>;
 
-const amountIn = (currencyCode: string) => (amount: number) => ({
-  amount,
-  currencyCode,
+/** What the price builders' units measure; a basis reads it off its unit. */
+const UNIT_TYPES = new Map<string, UnitType>([
+  ['kg', UnitType.Weight],
+  ['lb', UnitType.Weight],
+  ['L', UnitType.Volume],
+  ['pc', UnitType.Count],
+]);
+
+/** `amount` for one of the unit `symbol` names, as the API states a price. */
+const priceIn = (currencyCode: string) => (amount: number, symbol: string) => ({
+  money: { amount, currencyCode },
+  per: { value: 1, unitId: unitIdOf(symbol), unit: namedUnit(symbol) },
 });
 
 const storePriceOf = (seed: ShelfPriceSeed) => {
-  const money = amountIn(seed.currency ?? 'USD');
+  const price = priceIn(seed.currency ?? 'USD');
+  const sold = seed.per ?? 'lb';
   return {
     store: seed.store,
-    price: money(seed.price),
-    regularPrice: money(seed.was ?? seed.price),
+    price: price(seed.price, sold),
+    regularPrice: price(seed.was ?? seed.price, sold),
     isOnPromotion: seed.was !== undefined,
-    typicalPrice: money(seed.usual ?? seed.price),
-    lowestPrice: money(seed.lowest ?? seed.price),
+    typicalPrice: price(seed.usual ?? seed.price, sold),
+    lowestPrice: price(seed.lowest ?? seed.price, sold),
     coveredDays: seed.days ?? 90,
-    normalizedPrice: seed.perBasis ? money(seed.perBasis.price) : null,
-    normalizedBasis: seed.perBasis?.basis ?? null,
+    normalizedPrice: seed.perBasis
+      ? price(seed.perBasis.price, BASIS_UNIT[seed.perBasis.basis])
+      : null,
     isCurrent: seed.current ?? true,
     confirmedAt: seed.seenAt ?? SHELF_PRICE_SEEN,
     aisle: seed.aisle ?? null,
-    unit: unitOf(seed.per ?? 'lb'),
   };
 };
 
 const similarPriceOf = (seed: SimilarPriceSeed) => {
-  const money = amountIn(seed.currency ?? 'USD');
+  const price = priceIn(seed.currency ?? 'USD');
   return {
     store: seed.store,
     product: seed.product,
-    price: money(seed.price),
-    unit: unitOf(seed.per ?? 'pc'),
+    price: price(seed.price, seed.per ?? 'pc'),
     packageSize: seed.size
-      ? { value: seed.size.value, unit: unitOf(seed.size.unit) }
+      ? { value: seed.size.value, unit: namedUnit(seed.size.unit) }
       : null,
-    normalizedPrice: money(seed.perBasis.price),
-    basis: seed.perBasis.basis,
+    normalizedPrice: price(
+      seed.perBasis.price,
+      BASIS_UNIT[seed.perBasis.basis],
+    ),
   };
 };
 
-/** The units the prices are sold and sized in, held as the reference data. */
+/** The units the prices are sold, sized and normalized in, held as the reference data. */
 export const theShelfPriceUnits = (
   prices: readonly ShelfPriceSeed[],
   similar: readonly SimilarPriceSeed[] = [],
-): Seed =>
-  theUnits(
-    ...new Set([
-      ...prices.map(seed => seed.per ?? 'lb'),
-      ...similar.flatMap(seed => [
-        seed.per ?? 'pc',
-        ...(seed.size ? [seed.size.unit] : []),
-      ]),
+): Seed => {
+  const symbols = new Set([
+    ...prices.flatMap(seed => [
+      seed.per ?? 'lb',
+      ...(seed.perBasis ? [BASIS_UNIT[seed.perBasis.basis]] : []),
     ]),
-  );
+    ...similar.flatMap(seed => [
+      seed.per ?? 'pc',
+      BASIS_UNIT[seed.perBasis.basis],
+      ...(seed.size ? [seed.size.unit] : []),
+    ]),
+  ]);
+  return theReference({
+    units: [...symbols].map(symbol => ({
+      id: unitIdOf(symbol),
+      symbol,
+      ...(UNIT_TYPES.has(symbol) && { type: UNIT_TYPES.get(symbol) }),
+    })),
+  });
+};
 
 /**
  * The server's answer for `itemId`: its price at each store in the order

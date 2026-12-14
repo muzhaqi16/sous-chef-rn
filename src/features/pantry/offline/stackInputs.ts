@@ -15,9 +15,11 @@ import type {
   MeasurementProfileInput,
   QuantityInput,
   StockAmountInput,
+  UnitPriceInput,
   UnitRefInput,
   UsageAmountInput,
 } from '#graphql/generated/schemaTypes';
+import type { Money } from '#domain/money';
 import { heldRow } from '#replica/useRow';
 
 /** An amount on a stack whose unit the server has not named yet. */
@@ -40,6 +42,33 @@ export function heldTrackingUnitOf(pantryItemId: string): UnitRefInput | null {
   const row = heldRow(PANTRY_ITEM_TABLE, pantryItemId);
   return row && unitRefInputOf(row.trackingUnit);
 }
+
+/**
+ * A restock's cost for one of the unit its amount names: a package for
+ * packages, which name none when they are in the stack's own unit.
+ */
+export const restockUnitCostOf = (
+  pantryItemId: string,
+  cost: Money,
+  amount: StockAmountInput,
+): UnitPriceInput =>
+  unitPriceInputOf(
+    cost,
+    unitNamedBy(amount) ?? heldTrackingUnitOf(pantryItemId) ?? PIECE_REF,
+  );
+
+/** The unit an amount names: its measured unit, else its packages'. */
+export const unitNamedBy = (amount: StockAmountInput) =>
+  amount.measured?.unit ?? amount.packages?.unit;
+
+/** `cost` for one of `unit`, as a write states a price. */
+export const unitPriceInputOf = (
+  cost: Money,
+  unit: UnitRefInput,
+): UnitPriceInput => ({
+  money: { amount: cost.amount, currencyCode: cost.currencyCode },
+  per: { value: 1, unit },
+});
 
 /**
  * What a restock of a stack records, its unit stated: an amount naming none is
@@ -83,14 +112,12 @@ export const packageSizeInputOf = ({
   unit: { id: netWeightUnitId },
 });
 
-/** A stack's portion definition and density as a write states them; null clears one. */
+/** A stack's portion definition as a write states it; null clears one. */
 export const measurementProfileInputOf = ({
-  densityOverride,
   portionUnitId,
   portionsPerTrackingUnit,
   wholePortionsOnly,
 }: MeasurementProfile): MeasurementProfileInput => ({
-  ...(densityOverride !== undefined && { densityOverride }),
   ...(portionUnitId !== undefined && {
     portionUnit: portionUnitId === null ? null : { id: portionUnitId },
   }),

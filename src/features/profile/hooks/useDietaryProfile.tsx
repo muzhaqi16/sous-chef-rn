@@ -22,6 +22,7 @@ import { useTranslation } from '#i18n';
 import {
   addDietaryRestrictionWrite,
   removeDietaryRestrictionWrite,
+  dietaryProfileInputOf,
   updateDietaryProfileWrite,
 } from '#features/profile/offline/localWrites';
 import {
@@ -96,9 +97,10 @@ export const useDietaryProfile = () => {
 
   const updateDietaryProfile = async (updates: DietaryProfileChanges) => {
     // Null clears a field, as the API reads it; a field left out is kept.
+    const input = dietaryProfileInputOf(updates);
     const settled = await updateProfile.send(
-      { input: updates },
-      { userId: user?.id, fields: updates },
+      { input },
+      { userId: user?.id, fields: input },
     );
     return settled.status !== 'failed';
   };

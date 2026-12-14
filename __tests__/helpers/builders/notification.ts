@@ -58,11 +58,22 @@ const TYPENAME_OF: Record<
   test: 'TestNotificationData',
 };
 
-/** The payload as the server states it. */
-const statedPayload = ({ kind, ...fields }: StatedNotificationData) => ({
-  __typename: TYPENAME_OF[kind],
-  ...fields,
-});
+/** The payload as the server states it: a low stock's amount in pieces. */
+const statedPayload = (data: StatedNotificationData) => {
+  if (data.kind === 'lowStock') {
+    const { kind, currentQuantity, ...fields } = data;
+    return {
+      __typename: TYPENAME_OF[kind],
+      ...fields,
+      currentAmount:
+        currentQuantity === undefined
+          ? null
+          : { value: currentQuantity, unitId: 'unit-pc' },
+    };
+  }
+  const { kind, ...fields } = data;
+  return { __typename: TYPENAME_OF[kind], ...fields };
+};
 
 export interface NotificationSeed {
   id: string;

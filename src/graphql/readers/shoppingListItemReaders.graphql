@@ -67,8 +67,14 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   positionKey
   priceEstimate {
     estimated {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        unitId
+        value
+      }
     }
   }
   priority
@@ -80,6 +86,10 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   purchaseInfo {
     isPurchased
     movedToPantryAt
+    purchasedAmount {
+      unitId
+      value
+    }
     purchasedAt
     purchasedBy {
       id
@@ -91,10 +101,15 @@ fragment ShoppingListItemReaders on ShoppingListItem {
       }
     }
     purchasedPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        unitId
+        value
+      }
     }
-    purchasedQuantity
   }
   quantity {
     imperial {
@@ -139,8 +154,14 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   suggestedPrice {
     isSubstitute
     price {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        unitId
+        value
+      }
     }
   }
   unitLabel

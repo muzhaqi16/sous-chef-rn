@@ -68,7 +68,7 @@ const ROW = {
   version: 3,
   itemName: 'Milk',
   storageNotes: 'top shelf',
-  minQuantity: 1,
+  minQuantity: { __typename: 'Quantity', value: 1, unitId: 'unit-pc' },
 } as const;
 
 const stale = () =>

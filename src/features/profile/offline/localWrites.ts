@@ -26,6 +26,8 @@ import {
   type DietaryRestrictionFields,
 } from '#entities/account/accountRows.generated';
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
+import type { DietaryProfileChanges } from '#entities/account/domain/account';
+import type { UpdateDietaryProfileInput } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { RowMutator } from '#replica/rowWrites';
 import type { RowTable } from '#replica/rowTables';
@@ -54,6 +56,19 @@ const putsRow = <TRow, TFields extends { id: string }>(
 
 /** A food the device has never read has no name, so that row waits for its answer. */
 export type AddRestrictionInputs = { row?: DietaryRestrictionFields };
+
+/** A profile change as the API names it: each macro target in grams. */
+export const dietaryProfileInputOf = ({
+  proteinTarget,
+  carbsTarget,
+  fatTarget,
+  ...rest
+}: DietaryProfileChanges): UpdateDietaryProfileInput => ({
+  ...rest,
+  ...(proteinTarget !== undefined && { proteinTargetGrams: proteinTarget }),
+  ...(carbsTarget !== undefined && { carbsTargetGrams: carbsTarget }),
+  ...(fatTarget !== undefined && { fatTargetGrams: fatTarget }),
+});
 
 export const updateDietaryProfileWrite = defineRowWrite(
   UpdateDietaryProfileDocument,

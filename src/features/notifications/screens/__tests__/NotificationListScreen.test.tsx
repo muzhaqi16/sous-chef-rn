@@ -191,6 +191,21 @@ describe('a category', () => {
   });
 });
 
+describe('a low-stock alert', () => {
+  it('says how much the stack has left', () => {
+    openList([lowStock()]);
+
+    expect(
+      screen.getByText(
+        t('notifications.copy.message.lowStock', {
+          itemName: 'Milk',
+          quantity: '1',
+        }),
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('pressing a notification', () => {
   it('opens its detail at once and marks it read', async () => {
     const server = openList([report()], answeringReads());

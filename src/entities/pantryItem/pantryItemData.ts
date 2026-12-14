@@ -92,7 +92,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
     renditions: row.item.images.map(({ kind, url }) => ({ kind, url })),
     originalUrl: row.item.imageUrl,
   },
-  heldQuantity: row.heldQuantity,
+  heldQuantity: row.heldQuantity.value,
   isLowStock: row.isLowStock,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
@@ -104,14 +104,14 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   consumeUnitId: row.consumeUnit?.id ?? null,
   portionUnit: heldEntry(units, row.portionUnit),
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
-  remainingPortions: row.remainingPortions,
+  remainingPortions: row.remainingPortions?.value ?? null,
   brandName: row.brand?.name ?? null,
   storageState: row.storageState,
   condition: row.condition,
   storageNotes: row.storageNotes,
   tags: row.tags,
-  minQuantity: row.minQuantity,
-  restockQuantity: row.restockQuantity,
+  minQuantity: row.minQuantity?.value ?? null,
+  restockQuantity: row.restockQuantity?.value ?? null,
   createdAt: row.createdAt,
 });
 
@@ -134,7 +134,7 @@ const toPantryItemBatch = (
   remaining: measureOrNull(row.remaining),
   remainingNetWeight: row.remaining?.value ?? null,
   storeName: row.store?.name ?? null,
-  costPerUnit: row.costPerUnit,
+  costPerUnit: row.unitCost?.money ?? null,
   totalCost: row.totalCost,
   purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
@@ -147,10 +147,10 @@ const breakdownOf = (
   breakdown: PantryItemRow['packageBreakdown'],
   units: UnitIndex,
 ): PackageBreakdown | null => {
-  const contentUnit = breakdown && units.get(breakdown.contentUnit.id);
+  const contentUnit = breakdown && units.get(breakdown.contents.unitId);
   return breakdown && contentUnit
     ? {
-        contentQuantity: breakdown.contentQuantity,
+        contentQuantity: breakdown.contents.value,
         contentUnit,
         perUnitNetWeight: breakdown.perUnit?.value ?? null,
         perUnitNetWeightUnit: heldEntry(units, breakdown.perUnit?.unit),
@@ -168,7 +168,7 @@ const toPantryItemDetail = (
 ): PantryItemDetail => ({
   ...toPantryItem(row, units),
   acquisitionMethod: row.acquisitionMethod,
-  costPerUnit: row.costPerUnit,
+  costPerUnit: row.unitCost?.money ?? null,
   totalCost: row.totalCost,
   purchase: row.purchase && {
     purchasedAt: row.purchase.purchasedAt,
@@ -230,7 +230,7 @@ const rankedIn = (
           {
             unit,
             rank: rank.rank,
-            defaultIncrement: rank.defaultIncrement,
+            defaultIncrement: rank.defaultIncrement?.value ?? null,
             commonFractions: rank.commonFractions,
             isWholeContainer: rank.isWholeContainer,
           },

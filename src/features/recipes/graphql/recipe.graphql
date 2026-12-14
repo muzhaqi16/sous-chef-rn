@@ -372,11 +372,20 @@ query RecipeIngredientMatches(
     }
     isAvailable
     matchKind
-    availableQuantity
-    suggestedQuantity
-    shortfall
-    suggestedUnit {
-      id
+    availableQuantity {
+      value
+      unitId
+    }
+    suggestedQuantity {
+      value
+      unitId
+      unit {
+        id
+      }
+    }
+    shortfall {
+      value
+      unitId
     }
     matchedPantryItem {
       version
@@ -437,9 +446,12 @@ mutation MarkRecipeAsCooked(
           edges {
             node {
               id
-              quantityUsed
-              usageUnit {
-                id
+              quantityUsed {
+                value
+                unitId
+                unit {
+                  id
+                }
               }
               pantryItem {
                 id
@@ -498,9 +510,12 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
           edges {
             node {
               id
-              quantityUsed
-              usageUnit {
-                id
+              quantityUsed {
+                value
+                unitId
+                unit {
+                  id
+                }
               }
               pantryItem {
                 id

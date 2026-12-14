@@ -7,7 +7,10 @@ fragment useCreatePantryItemUsage_pantryItem on PantryItem {
   quantity {
     value
   }
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   stockBreakdown {
     fullPackages
   }
@@ -44,7 +47,10 @@ fragment useCreatePantryItemUsage_pantryItem on PantryItem {
   remaining {
     value
   }
-  remainingPortions
+  remainingPortions {
+    value
+    unitId
+  }
   consumeUnit {
     id
   }

@@ -3,7 +3,6 @@ import type { Diet, Intolerance } from '#domain/diet';
 import type { ReadingSystem } from '#domain/measure';
 import { mirroredFrom } from '#domain/serverSettings';
 import type {
-  AppTheme,
   ExpirationFrequency,
   HealthGoal,
   ProfileVisibility,
@@ -37,8 +36,6 @@ export interface ProfileSeed {
 
 /** Settings beyond `readsIn` and `pricesOn`; unstated, the server's own. */
 export interface SettingsSeed {
-  theme?: AppTheme;
-  isCompactModeEnabled?: boolean;
   isTutorialsEnabled?: boolean;
   isStoreModeEnabled?: boolean;
   /** Overrides `readsIn` for the person's choice, SYSTEM included. */
@@ -170,15 +167,18 @@ const profileRow = (profile: ProfileSeed): ProfileRowSeed => ({
   ...profile,
 });
 
-const dietaryProfileRow = (
-  profile: DietaryProfileSeed,
-): DietaryProfileRowSeed => ({
+const dietaryProfileRow = ({
+  proteinTarget = null,
+  carbsTarget = null,
+  fatTarget = null,
+  ...profile
+}: DietaryProfileSeed): DietaryProfileRowSeed => ({
   __typename: 'DietaryProfile',
   cooksFor: null,
   calorieTarget: null,
-  proteinTarget: null,
-  carbsTarget: null,
-  fatTarget: null,
+  proteinTargetGrams: proteinTarget,
+  carbsTargetGrams: carbsTarget,
+  fatTargetGrams: fatTarget,
   religiousDiet: null,
   maxCookTimeMinutes: null,
   ...profile,

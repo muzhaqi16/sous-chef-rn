@@ -363,7 +363,13 @@ describe('an add', () => {
       quantity: { value: '2', unit: { id: 'unit-l' } },
       brand: { id: 'brand-horizon' },
       packageSize: { value: 500, unit: { id: 'unit-g' } },
-      pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
+      // Per one of the line's unit, the litre it is added in.
+      pricing: {
+        estimatedPrice: {
+          money: { amount: 3.5, currencyCode: 'USD' },
+          per: { value: 1, unit: { id: 'unit-l' } },
+        },
+      },
       priority: Priority.High,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
@@ -418,6 +424,26 @@ describe('an add', () => {
     // A figure naming no unit is in pieces.
     expect(sentLine(server)).toMatchObject({
       quantity: { value: '2.5', unit: { name: 'piece' } },
+    });
+  });
+
+  // A price is per one of the line's unit, so a priced line names one.
+  it('adds a priced line that names no unit in pieces, its price per piece', async () => {
+    const server = renderForm({ server: addTaken() });
+
+    fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Flour');
+    fireEvent.changeText(screen.getByTestId(ADD.priceInput), '3.50');
+    await save(ADD);
+    await server.answered(AddItemToShoppingListDocument);
+
+    expect(sentLine(server)).toMatchObject({
+      quantity: { unit: { name: 'piece' } },
+      pricing: {
+        estimatedPrice: {
+          money: { amount: 3.5, currencyCode: 'USD' },
+          per: { value: 1, unit: { name: 'piece' } },
+        },
+      },
     });
   });
 

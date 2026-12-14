@@ -17,7 +17,10 @@ fragment MealPlanItemReaders on MealPlanItem {
   servings
   usedPantryItems {
     pantryItemId
-    quantityUsed
+    quantityUsed {
+      unitId
+      value
+    }
   }
   version
 }

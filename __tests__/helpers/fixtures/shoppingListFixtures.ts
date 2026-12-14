@@ -175,7 +175,7 @@ export const listLine = (
     purchasedAt: null,
     purchasedBy: null,
     purchasedPrice: null,
-    purchasedQuantity: null,
+    purchasedAmount: null,
   },
 });
 
@@ -235,7 +235,7 @@ export function landPurchaseRecord(
       movedToPantryAt: null,
       purchasedAt: null,
       purchasedPrice: null,
-      purchasedQuantity: null,
+      purchasedAmount: null,
       purchasedBy: null,
       ...record,
     },

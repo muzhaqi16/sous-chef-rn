@@ -6,6 +6,7 @@ import {
 } from '#/test-utils/builders/renderOnDevice';
 import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { theReference } from '#/test-utils/builders/reference';
+import { PriceBasis, UnitType } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -16,10 +17,25 @@ import {
 import { useStorePriceMemory } from '../useStorePriceMemory';
 
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
-const dollars = (amount: number) => ({ amount, currencyCode: 'USD' });
 const PAID_AT = '2026-10-02T15:00:00.000Z';
 
 const JAR = { id: 'u-jar', symbol: 'jar' };
+const LB = { id: 'u-lb', symbol: 'lb' };
+/** The units a price per kg, L or piece is stated in: its basis is their type. */
+const KG = { id: 'u-kg', symbol: 'kg', type: UnitType.Weight };
+const LITRE = { id: 'u-l', symbol: 'L', type: UnitType.Volume };
+const PIECE = { id: 'u-pc', symbol: 'pc', type: UnitType.Count };
+const BASIS_UNIT = {
+  [PriceBasis.PerKg]: KG,
+  [PriceBasis.PerL]: LITRE,
+  [PriceBasis.Each]: PIECE,
+} satisfies Record<PriceBasis, { id: string }>;
+
+/** `amount` US dollars for one of `unit`, as the API states a price. */
+const dollars = (amount: number, unit: { id: string } = JAR) => ({
+  money: { amount, currencyCode: 'USD' },
+  per: { value: 1, unitId: unit.id, unit: { id: unit.id } },
+});
 
 /** What the household typically pays per kg at a store or across a chain. */
 const typicalAt = (
@@ -28,9 +44,8 @@ const typicalAt = (
   medianPrice: number,
   enough: boolean,
 ) => ({
-  basis: 'PER_KG' as const,
   priceScope: scope,
-  medianPrice: dollars(medianPrice),
+  medianPrice: dollars(medianPrice, KG),
   hasMinimumSample: enough,
   store: scope === 'STORE' ? { id } : null,
   chain: scope === 'CHAIN' ? { id } : null,
@@ -46,7 +61,7 @@ interface Memory {
   lastPaid?: {
     unitPrice: number;
     normalizedPrice: number | null;
-    basis: 'PER_KG' | 'EACH' | null;
+    basis: PriceBasis | null;
     store: { id: string; name: string } | null;
     isOnSale?: boolean;
   };
@@ -70,19 +85,19 @@ const remembering = ({ lastPaid, usual, rows = [] }: Memory) =>
               purchasedAt: PAID_AT,
               isOnSale: lastPaid.isOnSale ?? false,
               unitPrice: dollars(lastPaid.unitPrice),
-              unit: { id: JAR.id },
               normalizedPrice:
-                lastPaid.normalizedPrice === null
+                lastPaid.normalizedPrice === null || lastPaid.basis === null
                   ? null
-                  : dollars(lastPaid.normalizedPrice),
-              basis: lastPaid.basis,
+                  : dollars(
+                      lastPaid.normalizedPrice,
+                      BASIS_UNIT[lastPaid.basis],
+                    ),
               store: lastPaid.store,
             }
           : null,
         usual: usual
           ? {
-              basis: 'PER_KG',
-              medianPrice: dollars(usual.medianPrice),
+              medianPrice: dollars(usual.medianPrice, KG),
               unitPrice:
                 usual.unitPrice == null ? null : dollars(usual.unitPrice),
             }
@@ -109,7 +124,7 @@ const atTheShelf = async (
       link: server.link,
       seed: [
         aHome({ id: 'home-1' }),
-        theReference({ units: [JAR] }),
+        theReference({ units: [JAR, LB, KG, LITRE, PIECE] }),
         aShoppingList({
           id: 'list-1',
           store: {
@@ -282,7 +297,7 @@ describe('a shelf price against the usual', () => {
     }).answers(HouseholdUsualUnitPriceDocument, {
       item: {
         id: 'pb',
-        householdPriceSummary: { usual: { unitPrice: dollars(5.99) } },
+        householdPriceSummary: { usual: { unitPrice: dollars(5.99, LB) } },
       },
     });
     const { result } = await atTheShelf(server, {

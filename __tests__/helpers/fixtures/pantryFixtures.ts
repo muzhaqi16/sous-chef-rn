@@ -65,6 +65,8 @@ const piece = {
 /** A stack of pieces, undated and stocked, as the feed lands it. */
 export function stackRow(pantryId: string, item: PantryItemFixture) {
   const held = item.heldQuantity ?? item.quantity ?? 1;
+  const trackingUnitId =
+    typeof item.unit?.id === 'string' ? item.unit.id : piece.id;
   const reading = readingAsAbbreviation({
     __typename: 'QuantityReading',
     value: held,
@@ -81,7 +83,11 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
     itemId: `item-${item.id}`,
     itemName: item.itemName ?? `Item ${item.id}`,
     quantity: { __typename: 'Quantity', value: item.quantity ?? 1 },
-    heldQuantity: held,
+    heldQuantity: {
+      __typename: 'Quantity',
+      value: held,
+      unitId: trackingUnitId,
+    },
     stockBreakdown: { __typename: 'StockBreakdown', fullPackages: held },
     displayAmount: {
       __typename: 'DisplayAmount',

@@ -61,6 +61,7 @@ import {
 } from '#operations/item/item.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '../ShoppingListMain';
+import { PIECE_ID } from '#/test-utils/builders/quantity';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: there is no navigator, so the screen counts as
@@ -386,7 +387,10 @@ describe('a line', () => {
     expect(sent).toMatchObject({
       input: {
         id: 'line-1',
-        purchaseTracking: { isPurchased: true, purchasedQuantity: 3 },
+        purchaseTracking: {
+          isPurchased: true,
+          purchasedQuantity: { value: 3, unit: { id: PIECE_ID } },
+        },
       },
     });
   });

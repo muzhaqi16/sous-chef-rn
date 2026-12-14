@@ -69,7 +69,10 @@ fragment notification_row on Notification {
     }
     ... on LowStockNotificationData {
       itemName
-      currentQuantity
+      currentAmount {
+        value
+        unitId
+      }
     }
     ... on ExpiryReminderNotificationData {
       itemName

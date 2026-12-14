@@ -28,7 +28,8 @@ export function usePantryUsageHistory(pantryItemId: string) {
   const records: UsageRecord[] =
     connection?.edges.map(({ node }) => ({
       ...node,
-      usageUnit: heldEntry(units, node.usageUnit),
+      quantityUsed: node.quantityUsed.value,
+      usageUnit: heldEntry(units, node.quantityUsed.unit),
     })) ?? [];
 
   const totalCount = connection?.totalCount ?? records.length;

@@ -323,8 +323,16 @@ describe('fromServerReceipt', () => {
         {
           __typename: 'ReceiptParseWarning',
           code: ReceiptParseWarningCode.TotalsMismatch,
-          counted: 4.05,
-          printed: 4.55,
+          counted: {
+            __typename: 'CurrencyAmount',
+            amount: 4.05,
+            currencyCode: 'USD',
+          },
+          printed: {
+            __typename: 'CurrencyAmount',
+            amount: 4.55,
+            currencyCode: 'USD',
+          },
         },
       ],
       receipt: {

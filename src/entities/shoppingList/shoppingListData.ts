@@ -55,7 +55,7 @@ const toEditedLine = (
   notes: row.notes,
   categoryName: row.categoryName,
   priority: rankOfPriority(row.priority),
-  estimatedPrice: row.priceEstimate.estimated,
+  estimatedPrice: row.priceEstimate.estimated?.money ?? null,
   preferredStore: nameRef(row.storeInfo.preferredStore),
   brand: nameRef(row.brand),
   netWeight: row.packageSize?.value ?? null,
@@ -79,7 +79,7 @@ const toLineDetail = (
   brand: nameRef(row.brand),
   netWeight: row.packageSize?.value ?? null,
   netWeightUnit: heldEntry(units, row.packageSize?.unit),
-  estimatedPrice: row.priceEstimate.estimated,
+  estimatedPrice: row.priceEstimate.estimated?.money ?? null,
   preferredStore: nameRef(row.storeInfo.preferredStore),
   purchaseInfo: linePurchaseOf(row.purchaseInfo),
   purchaseHistory: {

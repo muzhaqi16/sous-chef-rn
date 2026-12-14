@@ -138,9 +138,15 @@ fragment pantryReplica_pantryItem on PantryItem {
   consumeUnit {
     id
   }
-  costPerUnit {
-    amount
-    currencyCode
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
   createdAt
   displayAmount {
@@ -159,7 +165,10 @@ fragment pantryReplica_pantryItem on PantryItem {
   # Whether that date was stated (typed, or read from a label or receipt) or is
   # a shelf-life estimate; null with no date.
   expiryKind
-  heldQuantity
+  heldQuantity {
+    value
+    unitId
+  }
   # The photo this entry shows: the household's choice, the catalog's, else the
   # viewer's pending one. `catalogImageId` names the item photo it is.
   image {
@@ -176,11 +185,17 @@ fragment pantryReplica_pantryItem on PantryItem {
   itemName
   lastUsedAt
   isLowStockAlertEnabled
-  minQuantity
+  minQuantity {
+    value
+    unitId
+  }
   packageBreakdown {
-    contentQuantity
-    contentUnit {
-      id
+    contents {
+      value
+      unitId
+      unit {
+        id
+      }
     }
     perUnit {
       value
@@ -264,8 +279,14 @@ fragment pantryReplica_pantryItem on PantryItem {
       value
     }
     unitPrice {
-      amount
-      currencyCode
+      money {
+        amount
+        currencyCode
+      }
+      per {
+        value
+        unitId
+      }
     }
     totalPrice {
       amount
@@ -295,8 +316,14 @@ fragment pantryReplica_pantryItem on PantryItem {
       type
     }
   }
-  remainingPortions
-  restockQuantity
+  remainingPortions {
+    value
+    unitId
+  }
+  restockQuantity {
+    value
+    unitId
+  }
   # Where Still good moves the date once it has come.
   stillGoodKind
   stillGoodStepDays
@@ -343,9 +370,15 @@ fragment pantryReplica_batch on PantryItemBatch {
   isExpiryManual
   # A stated date or a shelf-life estimate; null with no date.
   expiryKind
-  costPerUnit {
-    amount
-    currencyCode
+  unitCost {
+    money {
+      amount
+      currencyCode
+    }
+    per {
+      value
+      unitId
+    }
   }
   totalCost {
     amount
@@ -421,7 +454,10 @@ fragment pantryReplica_rankedUnit on RankedUnit {
   }
   rank
   source
-  defaultIncrement
+  defaultIncrement {
+    value
+    unitId
+  }
   commonFractions
   isWholeContainer
 }

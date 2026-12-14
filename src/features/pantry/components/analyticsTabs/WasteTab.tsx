@@ -106,14 +106,14 @@ export const WasteTab: React.FC<
       <View style={styles.summaryRow}>
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.composted')}
-          value={(wasteData?.composted ?? 0).toFixed(1)}
+          value={String(wasteData?.composted ?? 0)}
           icon="leaf-outline"
           uniProps={theme => ({ color: theme.colors.success })}
           subtitle={t('labels.units')}
         />
         <AnalyticsSummaryCard
           title={t('pantryAnalytics.recycled')}
-          value={(wasteData?.recycled ?? 0).toFixed(1)}
+          value={String(wasteData?.recycled ?? 0)}
           icon="refresh-outline"
           uniProps={theme => ({ color: theme.colors.info })}
           subtitle={t('labels.units')}

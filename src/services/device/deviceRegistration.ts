@@ -116,7 +116,7 @@ function buildDeviceInput(
         isLocationEnabled: deviceInfo.isLocationEnabled,
       },
       power: {
-        batteryLevel: deviceInfo.batteryLevel,
+        batteryFraction: deviceInfo.batteryLevel,
         isBatteryCharging: deviceInfo.isBatteryCharging,
         powerState: deviceInfo.powerState
           ? parseJsonInput(deviceInfo.powerState)

@@ -8,7 +8,7 @@ import {
   PANTRY_ITEM_DEFAULTS,
   type PantryItemFields,
 } from './pantryRows.generated';
-import { unitRef, unitsReadIn } from '#entities/unit/unitData';
+import { figureIn, unitRef, unitsReadIn } from '#entities/unit/unitData';
 import { typedExpiryKind } from './restatedStack';
 import { readingOf } from './stockRows';
 import type { LocalPantryItem } from './writeLocalPantryItem';
@@ -60,11 +60,17 @@ export function completeLocalStack(
       ? quantity * size.netWeight
       : row.remainingNetWeight
     : null;
-  const costPerUnit: PantryItemFields['costPerUnit'] = row.costPerUnit
+  // Figures the write states are in the stack's own unit, as the server holds them.
+  const inUnit = (value: number) => figureIn(value, unit.id);
+  const unitCost: PantryItemFields['unitCost'] = row.costPerUnit
     ? {
-        __typename: 'CurrencyAmount',
-        amount: row.costPerUnit.amount,
-        currencyCode: row.costPerUnit.currencyCode,
+        __typename: 'UnitPrice',
+        money: {
+          __typename: 'CurrencyAmount',
+          amount: row.costPerUnit.amount,
+          currencyCode: row.costPerUnit.currencyCode,
+        },
+        per: inUnit(1),
       }
     : null;
   return {
@@ -84,7 +90,7 @@ export function completeLocalStack(
     ),
     quantity: { __typename: 'Quantity', value: quantity },
     // Fresh stock: every package is whole, so what is held is the count.
-    heldQuantity: quantity,
+    heldQuantity: inUnit(quantity),
     stockBreakdown: {
       ...fields.stockBreakdown,
       fullPackages: Math.floor(quantity),
@@ -114,7 +120,11 @@ export function completeLocalStack(
       portionUnitId: row.portions.unitId,
       portionUnit: unitRef(row.portions.unitId),
       portionsPerTrackingUnit: row.portions.perPackage,
-      remainingPortions: quantity * row.portions.perPackage,
+      remainingPortions: {
+        __typename: 'Quantity',
+        value: quantity * row.portions.perPackage,
+        unitId: row.portions.unitId,
+      },
     }),
     // A picked location is a home row, which only the replica holds.
     storageLocation: row.storageLocationId
@@ -134,17 +144,18 @@ export function completeLocalStack(
     expiresOn: row.expiresOn ?? null,
     // A date on a new row was typed, so stated; none waits for the server's estimate.
     expiryKind: typedExpiryKind(row.expiresOn ?? null),
-    minQuantity: row.minQuantity ?? null,
-    restockQuantity: row.restockQuantity ?? null,
+    minQuantity: row.minQuantity == null ? null : inUnit(row.minQuantity),
+    restockQuantity:
+      row.restockQuantity == null ? null : inUnit(row.restockQuantity),
     condition: row.condition ?? fields.condition,
     acquisitionMethod: row.acquisitionMethod ?? fields.acquisitionMethod,
     tags: row.tags ?? [],
     storageNotes: row.storageNotes ?? null,
-    costPerUnit,
-    totalCost: costPerUnit && {
+    unitCost,
+    totalCost: unitCost && {
       __typename: 'CurrencyAmount',
-      amount: costPerUnit.amount * quantity,
-      currencyCode: costPerUnit.currencyCode,
+      amount: unitCost.money.amount * quantity,
+      currencyCode: unitCost.money.currencyCode,
     },
     brand: row.brand
       ? {

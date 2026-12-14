@@ -14,11 +14,11 @@ fragment UserReaders on User {
   dietaryProfile {
     id
     calorieTarget
-    carbsTarget
+    carbsTargetGrams
     cooksFor
-    fatTarget
+    fatTargetGrams
     maxCookTimeMinutes
-    proteinTarget
+    proteinTargetGrams
     religiousDiet
   }
   displayName
@@ -73,16 +73,13 @@ fragment UserReaders on User {
     id
     deviceUnitSystem
     isBudgetAndPricesEnabled
-    isCompactModeEnabled
     isPartnerSharingEnabled
     isPersonalizedAdsEnabled
     isStoreModeEnabled
     isTutorialsEnabled
-    isUsageDataSharingEnabled
     language
     preferredCurrency
     preferredUnitSystem
-    theme
     timezone
   }
 }

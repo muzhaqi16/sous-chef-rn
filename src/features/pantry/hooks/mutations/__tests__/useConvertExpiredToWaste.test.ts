@@ -107,7 +107,7 @@ describe('useConvertExpiredToWaste', () => {
             __typename: 'PantryItem',
             id: 'item-1',
             quantity: { value: 1 },
-            heldQuantity: 1,
+            heldQuantity: { value: 1, unitId: 'unit-pc' },
             condition: 'GOOD',
             activeBatchCount: 1,
           },

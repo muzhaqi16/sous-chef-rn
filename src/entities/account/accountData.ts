@@ -69,8 +69,6 @@ const toAccount = (row: AccountRow): Account => ({
   },
   settings: row.settings && {
     id: row.settings.id,
-    theme: row.settings.theme,
-    isCompactModeEnabled: row.settings.isCompactModeEnabled,
     isTutorialsEnabled: row.settings.isTutorialsEnabled,
     preferredUnitSystem: row.settings.preferredUnitSystem,
     deviceUnitSystem: row.settings.deviceUnitSystem,
@@ -82,9 +80,9 @@ const toAccount = (row: AccountRow): Account => ({
   dietaryProfile: row.dietaryProfile && {
     id: row.dietaryProfile.id,
     calorieTarget: row.dietaryProfile.calorieTarget,
-    proteinTarget: row.dietaryProfile.proteinTarget,
-    carbsTarget: row.dietaryProfile.carbsTarget,
-    fatTarget: row.dietaryProfile.fatTarget,
+    proteinTarget: row.dietaryProfile.proteinTargetGrams,
+    carbsTarget: row.dietaryProfile.carbsTargetGrams,
+    fatTarget: row.dietaryProfile.fatTargetGrams,
     cooksFor: row.dietaryProfile.cooksFor,
     religiousDiet: row.dietaryProfile.religiousDiet,
     maxCookTimeMinutes: row.dietaryProfile.maxCookTimeMinutes,

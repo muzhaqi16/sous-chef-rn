@@ -10,6 +10,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useStoreModeCart } from '../useStoreModeCart';
+import { PIECE_ID } from '#/test-utils/builders/quantity';
 
 const JIF = { id: 'jif-creamy', conceptIds: ['peanut-butter'] };
 
@@ -150,8 +151,11 @@ describe('useStoreModeCart', () => {
       expect.objectContaining({
         purchaseTracking: {
           isPurchased: true,
-          purchasedQuantity: 2,
-          purchasedPrice: { amount: 3.5, currencyCode: 'USD' },
+          purchasedQuantity: { value: 2, unit: { id: PIECE_ID } },
+          purchasedPrice: {
+            money: { amount: 3.5, currencyCode: 'USD' },
+            per: { value: 1, unit: { id: PIECE_ID } },
+          },
           purchasedItem: { itemId: 'jif-creamy' },
         },
       }),

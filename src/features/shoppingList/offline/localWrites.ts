@@ -618,7 +618,7 @@ const movePurchasedMutator: RowMutator<
             return [];
           }
           const quantity =
-            counted(line.purchaseInfo.purchasedQuantity) ??
+            counted(line.purchaseInfo.purchasedAmount?.value ?? null) ??
             counted(line.quantity?.value ?? null) ??
             1;
           const row = localMoveRow({

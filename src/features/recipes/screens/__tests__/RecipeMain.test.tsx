@@ -900,7 +900,7 @@ describe('the filters', () => {
     expect(
       server.requestsFor(SearchRecipesConnectionDocument)[0],
     ).toMatchObject({
-      filters: { diets: [Diet.Vegetarian], maxReadyTime: 30 },
+      filters: { diets: [Diet.Vegetarian], maxReadyTimeMinutes: 30 },
     });
   });
 

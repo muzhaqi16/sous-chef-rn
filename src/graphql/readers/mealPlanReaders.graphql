@@ -22,51 +22,51 @@ fragment MealPlanReaders on MealPlan {
   name
   nutritionGoalProgress {
     caloriesProgress {
-      current
+      currentCalories
       percentage
       status
-      target
+      targetCalories
     }
     carbsProgress {
-      current
+      currentGrams
       percentage
       status
-      target
+      targetGrams
     }
     fatProgress {
-      current
+      currentGrams
       percentage
       status
-      target
+      targetGrams
     }
     overallScore
     proteinProgress {
-      current
+      currentGrams
       percentage
       status
-      target
+      targetGrams
     }
   }
   nutritionSummary {
     avgDailyCalories
-    avgDailyCarbs
-    avgDailyFat
-    avgDailyProtein
+    avgDailyCarbsGrams
+    avgDailyFatGrams
+    avgDailyProteinGrams
     coveragePercentage
     mealsWithNutrition
     mealTypeBreakdown {
       mealCount
       mealType
       totalCalories
-      totalCarbs
-      totalFat
-      totalProtein
+      totalCarbsGrams
+      totalFatGrams
+      totalProteinGrams
     }
     totalCalories
-    totalCarbs
-    totalFat
+    totalCarbsGrams
+    totalFatGrams
     totalMeals
-    totalProtein
+    totalProteinGrams
   }
   planType
   planServings: servings

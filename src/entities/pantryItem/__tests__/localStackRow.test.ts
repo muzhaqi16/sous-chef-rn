@@ -160,7 +160,7 @@ describe('completeLocalStack', () => {
     expect(priced.totalCost?.amount).toBeCloseTo(2.95, 10);
     expect(priced.totalCost?.currencyCode).toBe('EUR');
     expect(stackOf({ itemName: 'Green onions', quantity: 5 })).toMatchObject({
-      costPerUnit: null,
+      unitCost: null,
       totalCost: null,
     });
   });

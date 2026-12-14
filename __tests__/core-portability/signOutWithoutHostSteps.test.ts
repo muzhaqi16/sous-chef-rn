@@ -80,7 +80,7 @@ it('leaves no tokens, read answers, queued writes or session-scoped state', asyn
   await readMissing(client);
   await applyAccountSettings(
     client,
-    { theme: 'DARK' },
+    { isTutorialsEnabled: false },
     { fallback: '', present: 'none' },
   );
   useNotificationStore.getState().noteOpenedFromPush('n-1');

@@ -12,34 +12,52 @@ import {
   usePlanServerChange,
   useServerHoldsPlan,
 } from '#features/mealPlan/offline/planServerCopy';
-import { MealPlanFiguresDocument } from './useMealPlanFigures.generated';
+import {
+  MealPlanFiguresDocument,
+  type MealPlanFiguresQuery,
+} from './useMealPlanFigures.generated';
 
-const summaryOf = (summary: NutritionSummary): NutritionSummary => ({
+type Figures = NonNullable<MealPlanFiguresQuery['mealPlan']>;
+type GoalsRead = NonNullable<Figures['nutritionGoalProgress']>;
+
+const summaryOf = (summary: Figures['nutritionSummary']): NutritionSummary => ({
   totalCalories: summary.totalCalories,
   avgDailyCalories: summary.avgDailyCalories,
-  avgDailyProtein: summary.avgDailyProtein,
-  avgDailyCarbs: summary.avgDailyCarbs,
-  avgDailyFat: summary.avgDailyFat,
+  avgDailyProtein: summary.avgDailyProteinGrams,
+  avgDailyCarbs: summary.avgDailyCarbsGrams,
+  avgDailyFat: summary.avgDailyFatGrams,
   totalMeals: summary.totalMeals,
   mealsWithNutrition: summary.mealsWithNutrition,
   coveragePercentage: summary.coveragePercentage,
 });
 
-const progressOf = (progress: GoalProgress | null): GoalProgress | null =>
+const caloriesProgressOf = (
+  progress: GoalsRead['caloriesProgress'],
+): GoalProgress | null =>
   progress && {
-    target: progress.target,
-    current: progress.current,
+    target: progress.targetCalories,
+    current: progress.currentCalories,
     percentage: progress.percentage,
     status: progress.status,
   };
 
-const goalProgressOf = (goals: NutritionGoals | null): NutritionGoals | null =>
+const gramsProgressOf = (
+  progress: GoalsRead['proteinProgress'],
+): GoalProgress | null =>
+  progress && {
+    target: progress.targetGrams,
+    current: progress.currentGrams,
+    percentage: progress.percentage,
+    status: progress.status,
+  };
+
+const goalProgressOf = (goals: GoalsRead | null): NutritionGoals | null =>
   goals && {
     overallScore: goals.overallScore,
-    caloriesProgress: progressOf(goals.caloriesProgress),
-    proteinProgress: progressOf(goals.proteinProgress),
-    carbsProgress: progressOf(goals.carbsProgress),
-    fatProgress: progressOf(goals.fatProgress),
+    caloriesProgress: caloriesProgressOf(goals.caloriesProgress),
+    proteinProgress: gramsProgressOf(goals.proteinProgress),
+    carbsProgress: gramsProgressOf(goals.carbsProgress),
+    fatProgress: gramsProgressOf(goals.fatProgress),
   };
 
 const moneyOf = (cost: Money | null): Money | null =>

@@ -3,15 +3,12 @@ fragment UserSettingsReaders on UserSettings {
   id
   deviceUnitSystem
   isBudgetAndPricesEnabled
-  isCompactModeEnabled
   isPartnerSharingEnabled
   isPersonalizedAdsEnabled
   isStoreModeEnabled
   isTutorialsEnabled
-  isUsageDataSharingEnabled
   language
   preferredCurrency
   preferredUnitSystem
-  theme
   timezone
 }
