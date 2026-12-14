@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import {
   readVersion,
@@ -241,10 +240,9 @@ export function useRecipeReviewData(recipeId: string) {
     hasVotedHelpful: (reviewId: string) => voted.has(reviewId),
     loading: query.loading,
     error: online ? query.error : undefined,
-    /** A held recipe's reviews come with its scope: the feed reads it again. */
+    /** Only the online read can fail: a held recipe's reviews are its rows. */
     retry: () => {
       if (online) void query.refetch();
-      else if (recipeId) feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
     },
     sending: createWrite.sending || updateWrite.sending || deleteWrite.sending,
     writeReview,
