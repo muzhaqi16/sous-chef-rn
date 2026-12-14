@@ -224,6 +224,18 @@ describe('apiReachabilityBreaker', () => {
     expect(queueManager.requestDrain).not.toHaveBeenCalled();
   });
 
+  it('checkNow probes at once with no session, and a success clears the offline decision', async () => {
+    // Signed out: the store holds no session, only the device's network.
+    mockState(null, false);
+    mockedProbe.mockResolvedValue(true);
+
+    apiReachabilityBreaker.checkNow();
+    await flushProbe();
+
+    expect(mockedProbe).toHaveBeenCalledTimes(1);
+    expect(setApiReachable).toHaveBeenCalledWith(true);
+  });
+
   it('onAppForeground probes immediately when the circuit is open', async () => {
     mockedProbe.mockResolvedValue(true);
     trip();

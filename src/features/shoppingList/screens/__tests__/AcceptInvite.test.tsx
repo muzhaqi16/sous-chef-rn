@@ -1,11 +1,9 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockPart,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { t } from '#i18n';
@@ -31,10 +29,6 @@ import {
 import {
   GetHomeInviteByTokenDocument,
   GetShoppingListInviteByTokenDocument,
-  type AcceptInvite_HomeInviteFragment,
-  type AcceptInvite_ShoppingListInviteFragment,
-  type GetHomeInviteByTokenQuery,
-  type GetShoppingListInviteByTokenQuery,
 } from '../AcceptInvite.generated';
 import { AcceptInvite } from '../AcceptInvite';
 
@@ -52,16 +46,29 @@ const mockNav = jest
 
 const TOKEN = 'invite-token';
 
-type ListInvite =
-  GetShoppingListInviteByTokenQuery['shoppingListInviteByToken'] &
-    AcceptInvite_ShoppingListInviteFragment;
-type HomeInvite = GetHomeInviteByTokenQuery['homeInviteByToken'] &
-  AcceptInvite_HomeInviteFragment;
+/** What a test turns on in an invite to a list. */
+interface ListInviteSeed {
+  status?: CollaboratorStatus;
+  inviterName?: string;
+  invitedBy?: null;
+  shoppingList?: { name: string; description: string | null };
+}
+
+/** What a test turns on in an invite to a home. */
+interface HomeInviteSeed {
+  role?: MembershipRole;
+  status?: InviteStatus;
+  inviterName?: string;
+  home?: { name: string };
+  inviter?: {
+    email: string;
+    displayName: string | null;
+    profile: { displayName: string } | null;
+  };
+}
 
 /** An editor's invite to My List, from host@test.com, who chose no name. */
-const listInvite = (
-  invite: MockPart<ListInvite> = {},
-): MockPart<ListInvite> => ({
+const listInvite = (invite: ListInviteSeed = {}) => ({
   role: CollaboratorRole.Editor,
   status: CollaboratorStatus.Pending,
   inviterName: null,
@@ -71,9 +78,7 @@ const listInvite = (
 });
 
 /** A member's invite to Family Home, from owner@test.com, who chose no name. */
-const homeInvite = (
-  invite: MockPart<HomeInvite> = {},
-): MockPart<HomeInvite> => ({
+const homeInvite = (invite: HomeInviteSeed = {}) => ({
   role: MembershipRole.Member,
   status: InviteStatus.Pending,
   inviterName: null,
@@ -83,11 +88,12 @@ const homeInvite = (
 });
 
 type Linked =
-  | { list: MockPart<ListInvite> }
-  | { home: MockPart<HomeInvite> }
+  | { list: ReturnType<typeof listInvite> }
+  | { home: ReturnType<typeof homeInvite> }
   | null;
 
-let log = operationLog();
+/** How the server answers the screen's writes. */
+type Answer = (server: EdgeServer) => EdgeServer;
 
 /**
  * Opens the deep link on `token`, which resolves to `linked`, and waits for
@@ -95,31 +101,42 @@ let log = operationLog();
  */
 async function openLink(
   linked: Linked,
-  answers: ReturnType<typeof recordMock>[] = [],
+  answer: Answer = server => server,
   token: string | undefined = TOKEN,
 ) {
   mockRoute.params = { token };
-  const reads = [
-    recordMock(GetShoppingListInviteByTokenDocument, {
-      data: {
+  const server = answer(
+    new EdgeServer()
+      .answers(GetShoppingListInviteByTokenDocument, {
         shoppingListInviteByToken:
           linked && 'list' in linked ? linked.list : null,
-      },
-    }),
-    recordMock(GetHomeInviteByTokenDocument, {
-      data: {
+      })
+      .answers(GetHomeInviteByTokenDocument, {
         homeInviteByToken: linked && 'home' in linked ? linked.home : null,
-      },
-    }),
-  ];
-  renderWithApollo(<AcceptInvite />, {
-    links: [log.link],
-    operationMocks: [...answers, ...reads].map(answer => answer.mock),
-  });
-  if (!token) return;
-  await log.landed(GetShoppingListInviteByTokenDocument);
-  await log.landed(GetHomeInviteByTokenDocument);
+      }),
+  );
+  renderOnDevice(<AcceptInvite />, { link: server.link });
+  if (token) {
+    await server.answered(GetShoppingListInviteByTokenDocument);
+    await server.answered(GetHomeInviteByTokenDocument);
+  }
+  return server;
 }
+
+/** The screen over a token whose reads `answer` states. */
+function openReading(answer: Answer) {
+  mockRoute.params = { token: TOKEN };
+  const server = answer(new EdgeServer());
+  renderOnDevice(<AcceptInvite />, { link: server.link });
+  return server;
+}
+
+const declinesList: Answer = server =>
+  server.answers(DeclineShoppingListInviteDocument, {
+    declineShoppingListInvite: {
+      __typename: 'DeclineShoppingListInvitePayload',
+    },
+  });
 
 /** Resolves once the screen leaves. */
 const leaves = () =>
@@ -163,7 +180,6 @@ async function confirmDecline() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
     user: {
       id: 'user-1',
@@ -212,32 +228,33 @@ describe('an invite to a list', () => {
   });
 
   it('is accepted, said so, and left', async () => {
-    const accepted = recordMock(AcceptShoppingListInviteDocument, {
-      data: {
+    const server = await openLink({ list: listInvite() }, answering =>
+      answering.answers(AcceptShoppingListInviteDocument, {
         acceptShoppingListInvite: {
           __typename: 'AcceptShoppingListInvitePayload',
         },
-      },
-    });
-    await openLink({ list: listInvite() }, [accepted]);
+      }),
+    );
     const left = leaves();
 
     await press(t('labels.accept'));
     await left;
 
-    expect(accepted.fired).toEqual([{ input: { token: TOKEN } }]);
+    expect(server.requestsFor(AcceptShoppingListInviteDocument)).toEqual([
+      { input: { token: TOKEN } },
+    ]);
     expect(toastService.success).toHaveBeenCalledWith(
       t('invitationAcceptance.shoppingListAccepted'),
     );
   });
 
   it('offers nothing more while an accept is out', async () => {
-    await openLink({ list: listInvite() }, [
-      recordMock(AcceptShoppingListInviteDocument, { held: true }),
-    ]);
+    const server = await openLink({ list: listInvite() }, answering =>
+      answering.holds(AcceptShoppingListInviteDocument),
+    );
 
     await press(t('labels.accept'));
-    await log.requested(AcceptShoppingListInviteDocument);
+    await server.requested(AcceptShoppingListInviteDocument);
 
     expect(
       screen.getByRole('button', { name: t('labels.decline') }),
@@ -246,14 +263,7 @@ describe('an invite to a list', () => {
   });
 
   it('is declined once confirmed, and left', async () => {
-    const declined = recordMock(DeclineShoppingListInviteDocument, {
-      data: {
-        declineShoppingListInvite: {
-          __typename: 'DeclineShoppingListInvitePayload',
-        },
-      },
-    });
-    await openLink({ list: listInvite() }, [declined]);
+    const server = await openLink({ list: listInvite() }, declinesList);
     const left = leaves();
 
     await declineConfirmed();
@@ -264,7 +274,9 @@ describe('an invite to a list', () => {
       t('invitationAcceptance.declineConfirm'),
       expect.any(Array),
     );
-    expect(declined.fired).toEqual([{ input: { token: TOKEN } }]);
+    expect(server.requestsFor(DeclineShoppingListInviteDocument)).toEqual([
+      { input: { token: TOKEN } },
+    ]);
   });
 
   // A refusal is a member of a 200 answer: nothing throws.
@@ -279,11 +291,11 @@ describe('an invite to a list', () => {
   ] as const)(
     'stays, saying so, when an accept is refused as %s',
     async (typename, code, said) => {
-      await openLink({ list: listInvite() }, [
-        recordMock(AcceptShoppingListInviteDocument, {
-          data: { acceptShoppingListInvite: { __typename: typename, code } },
+      await openLink({ list: listInvite() }, server =>
+        server.answers(AcceptShoppingListInviteDocument, {
+          acceptShoppingListInvite: { __typename: typename, code },
         }),
-      ]);
+      );
       const raised = alerted();
 
       await press(t('labels.accept'));
@@ -296,40 +308,35 @@ describe('an invite to a list', () => {
     },
   );
 
-  it.each([
+  it.each<[string, Answer, string]>([
     [
       'an accept that cannot be sent',
-      () =>
-        recordMock(AcceptShoppingListInviteDocument, {
-          error: new Error('Network error'),
-        }),
+      server =>
+        server.fails(
+          AcceptShoppingListInviteDocument,
+          new Error('Network error'),
+        ),
       t('invitationAcceptance.acceptFailed'),
     ],
     [
       'a throttled accept, saying how long to wait',
-      () =>
-        recordMock(AcceptShoppingListInviteDocument, {
-          error: Object.assign(new Error('rate limited'), {
-            errors: [
-              {
-                message: 'Too many requests',
-                extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-              },
-            ],
-          }),
-        }),
+      server =>
+        server.fails(AcceptShoppingListInviteDocument, [
+          {
+            message: 'Too many requests',
+            extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+          },
+        ]),
       t('errors.rateLimitMinutes', { count: 10 }),
     ],
     [
       'a decline that cannot be sent',
-      () =>
-        recordMock(DeclineShoppingListInviteDocument, {
-          error: new Error('Failed'),
-        }),
+      server =>
+        server.fails(DeclineShoppingListInviteDocument, new Error('Failed')),
       t('invitationAcceptance.declineFailed'),
     ],
   ])('stays after %s', async (name, answer, said) => {
-    await openLink({ list: listInvite() }, [answer()]);
+    await openLink({ list: listInvite() }, answer);
 
     if (name.includes('decline')) {
       await press(t('labels.decline'));
@@ -404,32 +411,38 @@ describe('an invite to a home', () => {
   });
 
   it('is accepted, said so, and left', async () => {
-    const accepted = recordMock(AcceptHomeInviteDocument, {
-      data: { acceptHomeInvite: { __typename: 'AcceptHomeInvitePayload' } },
-    });
-    await openLink({ home: homeInvite() }, [accepted]);
+    const server = await openLink({ home: homeInvite() }, answering =>
+      answering.answers(AcceptHomeInviteDocument, {
+        acceptHomeInvite: { __typename: 'AcceptHomeInvitePayload' },
+      }),
+    );
     const left = leaves();
 
     await press(t('labels.accept'));
     await left;
 
-    expect(accepted.fired).toEqual([{ input: { token: TOKEN } }]);
+    expect(server.requestsFor(AcceptHomeInviteDocument)).toEqual([
+      { input: { token: TOKEN } },
+    ]);
     expect(toastService.success).toHaveBeenCalledWith(
       t('invitationAcceptance.homeAccepted'),
     );
   });
 
   it('is declined once confirmed, and left', async () => {
-    const declined = recordMock(DeclineHomeInviteDocument, {
-      data: { declineHomeInvite: { __typename: 'DeclineHomeInvitePayload' } },
-    });
-    await openLink({ home: homeInvite() }, [declined]);
+    const server = await openLink({ home: homeInvite() }, answering =>
+      answering.answers(DeclineHomeInviteDocument, {
+        declineHomeInvite: { __typename: 'DeclineHomeInvitePayload' },
+      }),
+    );
     const left = leaves();
 
     await declineConfirmed();
     await left;
 
-    expect(declined.fired).toEqual([{ input: { token: TOKEN } }]);
+    expect(server.requestsFor(DeclineHomeInviteDocument)).toEqual([
+      { input: { token: TOKEN } },
+    ]);
   });
 });
 
@@ -447,21 +460,14 @@ describe('for an account that has not verified its email', () => {
   });
 
   it.each([
-    [
-      'a list',
-      { list: listInvite() },
-      () => recordMock(AcceptShoppingListInviteDocument, { held: true }),
-    ],
-    [
-      'a home',
-      { home: homeInvite() },
-      () => recordMock(AcceptHomeInviteDocument, { held: true }),
-    ],
+    ['a list', { list: listInvite() }, AcceptShoppingListInviteDocument],
+    ['a home', { home: homeInvite() }, AcceptHomeInviteDocument],
   ] as const)(
     'offers verification instead of accepting %s',
-    async (_, linked, answer) => {
-      const accept = answer();
-      await openLink(linked, [accept]);
+    async (_, linked, accept) => {
+      const server = await openLink(linked, answering =>
+        answering.holds(accept),
+      );
 
       await press(t('labels.accept'));
 
@@ -472,22 +478,14 @@ describe('for an account that has not verified its email', () => {
           expect.objectContaining({ text: t('auth.verifyNow') }),
         ]),
       );
-      expect(accept.fired).toHaveLength(0);
+      expect(server.requestsFor(accept)).toHaveLength(0);
       expect(mockNav.goBack).not.toHaveBeenCalled();
     },
   );
 
   // Declining shares nothing, and the API takes it from an unverified account.
   it('still declines', async () => {
-    await openLink({ list: listInvite() }, [
-      recordMock(DeclineShoppingListInviteDocument, {
-        data: {
-          declineShoppingListInvite: {
-            __typename: 'DeclineShoppingListInvitePayload',
-          },
-        },
-      }),
-    ]);
+    await openLink({ list: listInvite() }, declinesList);
     const left = leaves();
 
     await declineConfirmed();
@@ -525,7 +523,7 @@ describe('a link that resolves to no invite', () => {
   ])(
     'says it was not found for %s, and goes back from there',
     async (_, token) => {
-      await openLink(null, [], token);
+      await openLink(null, undefined, token);
 
       expect(screen.getByText(t('invitationAcceptance.notFound'))).toBeTruthy();
       await press(t('labels.goBack'));
@@ -535,15 +533,12 @@ describe('a link that resolves to no invite', () => {
   );
 
   it('offers nothing while the invite is being read', async () => {
-    mockRoute.params = { token: TOKEN };
-    renderWithApollo(<AcceptInvite />, {
-      links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListInviteByTokenDocument, { held: true }).mock,
-        recordMock(GetHomeInviteByTokenDocument, { held: true }).mock,
-      ],
-    });
-    await log.requested(GetHomeInviteByTokenDocument);
+    const server = openReading(reading =>
+      reading
+        .holds(GetShoppingListInviteByTokenDocument)
+        .holds(GetHomeInviteByTokenDocument),
+    );
+    await server.requested(GetHomeInviteByTokenDocument);
 
     expect(
       screen.queryByRole('button', { name: t('labels.accept') }),
@@ -554,25 +549,18 @@ describe('a link that resolves to no invite', () => {
   });
 
   it('offers a retry when the invite could not be read, which reads it again', async () => {
-    mockRoute.params = { token: TOKEN };
-    renderWithApollo(<AcceptInvite />, {
-      links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListInviteByTokenDocument, {
-          error: new Error('Server error'),
-        }).mock,
-        recordMock(GetHomeInviteByTokenDocument, {
-          error: new Error('Server error'),
-        }).mock,
-      ],
-    });
-    await log.landed(GetShoppingListInviteByTokenDocument);
-    await log.landed(GetHomeInviteByTokenDocument);
+    const server = openReading(reading =>
+      reading
+        .fails(GetShoppingListInviteByTokenDocument, new Error('Server error'))
+        .fails(GetHomeInviteByTokenDocument, new Error('Server error')),
+    );
+    await server.answered(GetShoppingListInviteByTokenDocument);
+    await server.answered(GetHomeInviteByTokenDocument);
 
     await press(t('labels.tryAgain'));
 
     await expect(
-      log.requested(GetHomeInviteByTokenDocument, 2),
+      server.requested(GetHomeInviteByTokenDocument, 2),
     ).resolves.toBeUndefined();
   });
 });

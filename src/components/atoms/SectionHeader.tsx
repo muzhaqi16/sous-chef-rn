@@ -19,6 +19,7 @@ export interface SectionHeaderProps {
  * The one type treatment for a section heading. Every feature had its own
  * fontSize/weight/colour triple, so a change to the scale reached none of them.
  * Spacing and rules stay at the call site, which is what actually differs.
+ * Either variant is a heading to a screen reader, which moves by headings.
  */
 export const SectionHeader: React.FC<SectionHeaderProps> = ({
   children,
@@ -31,6 +32,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <Text
       role={variant === 'overline' ? 'label' : 'heading'}
       tone={variant === 'overline' ? 'secondary' : 'primary'}
+      accessibilityRole="header"
       style={[variantStyles.header, style]}
       testID={testID}
     >

@@ -53,3 +53,9 @@ registerSessionTeardown('token-refresh', cancelProactiveRefresh);
 export const refreshTokenNow = async (): Promise<void> => {
   await bridge?.refreshNow();
 };
+
+/** @internal Test seam: forget the registration and any held token. */
+export const clearTokenRefreshBridge = (): void => {
+  bridge = null;
+  pendingToken = null;
+};

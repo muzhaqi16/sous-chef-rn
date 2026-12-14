@@ -2,10 +2,11 @@ import { logger } from '#utils/environment';
 import { useLazyQuery } from '@apollo/client/react';
 import { SearchBrandsDocument } from '#operations/item/item.generated';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import { useAppStore } from '#store/useAppStore';
+import { useHeldBrandLists } from '#entities/account/accountData';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { dedupeById } from '#utils/dedupeById';
 import { onFailedRead } from '#utils/onFailedRead';
+import { useHeldItems } from './useHeldItems';
 
 interface SuggestedBrand {
   id: string;
@@ -31,12 +32,18 @@ export function useBrandAutocomplete(
     { refetchOn: false },
   );
 
-  // Caller-supplied suggestions plus the warmed reference cache
-  // (useDataPreloading), deduped by id, give offline-capable local fallback.
-  const cachedBrands = useAppStore(state => state.cachedBrands);
+  // Offline: the caller's suggestions, then the brands the held stacks, list
+  // lines and brand lists name.
+  const heldBrands = useHeldItems().flatMap(({ brand }) =>
+    brand ? [brand] : [],
+  );
+  const listedBrands = useHeldBrandLists().lists.flatMap(list =>
+    list.brands.map(({ brandId, name }) => ({ id: brandId, name })),
+  );
   const fallbackItems: BrandItem[] = dedupeById([
     ...suggestedBrands,
-    ...cachedBrands,
+    ...heldBrands,
+    ...listedBrands,
   ]).map(brand => ({ id: brand.id, name: brand.name, isSuggested: true }));
 
   const search = (term: string) => {
@@ -55,11 +62,9 @@ export function useBrandAutocomplete(
     }));
   };
 
-  // The local fallback (suggested + warmed first ~100 brands) answers typing
-  // only offline. Online the full-catalog search runs so a brand outside the
-  // cached slice isn't suppressed by a cached name collision. The curated
-  // suggestions still appear as the pre-search fallback (before the 2-char
-  // minimum).
+  // The held brands answer typing only offline. Online the full-catalog search
+  // runs, so a brand no row names is not hidden behind a held one of the same
+  // name. The held brands still list before the 2-character minimum.
   return useAutocompleteSearch<BrandItem>({
     search,
     getResults,

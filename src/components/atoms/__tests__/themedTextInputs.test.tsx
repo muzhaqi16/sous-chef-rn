@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { ANIMATION_STATUS, useBottomSheetInternal } from '@gorhom/bottom-sheet';
 import { useAnimatedReaction } from 'react-native-reanimated';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Sheet, type SheetMode } from '#components/templates/Sheet';
 import { ThemedTextInput, type ThemedTextInputRef } from '../themedComponents';
 
@@ -17,8 +17,8 @@ describe('ThemedTextInput in a sheet', () => {
   it.each<SheetMode>(['view', 'form', 'list'])(
     "is gorhom's input in a %s sheet",
     mode => {
-      renderWithApollo(
-        <Sheet mode={mode} visible onDismiss={jest.fn()} snapPoints={['50%']}>
+      renderOnDevice(
+        <Sheet mode={mode} visible onDismiss={jest.fn()}>
           <ThemedTextInput testID="input" />
         </Sheet>,
       );
@@ -52,8 +52,8 @@ describe('an autofocused field in a sheet', () => {
     };
     const field = React.createRef<ThemedTextInputRef>();
     reactionMock.mockClear();
-    renderWithApollo(
-      <Sheet mode="form" visible onDismiss={jest.fn()} snapPoints={['80%']}>
+    renderOnDevice(
+      <Sheet mode="form" visible onDismiss={jest.fn()}>
         <Probe />
         <ThemedTextInput ref={field} autoFocus={autoFocus} />
       </Sheet>,

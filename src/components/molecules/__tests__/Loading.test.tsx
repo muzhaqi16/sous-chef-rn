@@ -1,11 +1,31 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { Loading, LoadingBranded } from '../Loading';
 
 describe('Loading', () => {
-  it('renders without a message', () => {
-    const { toJSON } = render(<Loading />);
-    expect(toJSON()).toBeTruthy();
+  it('says it is loading when it has no message', () => {
+    render(<Loading />);
+
+    expect(
+      screen.getByRole('progressbar', { name: t('labels.loading') }),
+    ).toBeTruthy();
+  });
+
+  it('lets its message speak, with no second name for the spinner', () => {
+    render(<Loading message="Loading items..." />);
+
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  // Android reads what appears in it, without moving focus there.
+  it('is read out as it appears', () => {
+    render(<Loading message="Loading items..." testID="loading" />);
+
+    expect(screen.getByTestId('loading')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
   });
 
   it('renders message text when provided', () => {

@@ -13,6 +13,10 @@ import sq from './locales/sq.json';
 import it from './locales/it.json';
 import es from './locales/es.json';
 import { mergeFeatureLocales } from './featureLocales';
+import type { Translations } from './localeTypes';
+
+const coreCopy = { en, sq, it, es };
+const core = coreCopy satisfies Translations<typeof coreCopy>;
 
 type ResourceNode = { [key: string]: string | ResourceNode };
 
@@ -69,10 +73,10 @@ function neededPluralCategories(locale: string): readonly string[] {
 // feature and travel with it. `mergeFeatureLocales` is the only place the two
 // halves meet; `scripts/check-i18n.mjs` checks parity across the merged trees.
 const resources = completePluralCategories({
-  en: mergeFeatureLocales('en', en) as ResourceNode,
-  sq: mergeFeatureLocales('sq', sq) as ResourceNode,
-  it: mergeFeatureLocales('it', it) as ResourceNode,
-  es: mergeFeatureLocales('es', es) as ResourceNode,
+  en: mergeFeatureLocales('en', core.en) as ResourceNode,
+  sq: mergeFeatureLocales('sq', core.sq) as ResourceNode,
+  it: mergeFeatureLocales('it', core.it) as ResourceNode,
+  es: mergeFeatureLocales('es', core.es) as ResourceNode,
 });
 
 if (!i18next.isInitialized) {

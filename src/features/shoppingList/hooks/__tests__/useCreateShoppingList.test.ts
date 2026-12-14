@@ -1,213 +1,358 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { createLocalShoppingListItem } from '#entities/shoppingList/items';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
+import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { useUser } from '#store/useAppStore';
+import { AddedContext } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { useStore } from '#store';
+import { useSelectedShoppingListId } from '#store/useAppStore';
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
+import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
-import type { CreateShoppingListOutcome } from '../useCreateShoppingList';
-
-// The hook only reads the auth identity through this selector.
-jest.mock('#store/useAppStore', () => ({
-  useUser: jest.fn(),
-}));
-
-const mockUser = {
-  id: 'user-1',
-  email: 'tani@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-/**
- * Drives the real `CreateShoppingList` operation. `variables` always matches,
- * as the hook mints the row's cuid id itself, and records what was sent.
- */
-const createMock = (
-  outcome: { result?: MockedResponse['result']; error?: Error },
-  sent: unknown[] = [],
-): MockFor<typeof CreateShoppingListDocument> => ({
-  request: {
-    query: CreateShoppingListDocument,
-    variables: vars => {
-      sent.push(vars);
-      return true;
-    },
-  },
-  ...outcome,
-});
-
-const answered = (id: string, name: string) => ({
-  data: {
-    createShoppingList: {
-      __typename: 'CreateShoppingListPayload',
-      shoppingList: { __typename: 'ShoppingList', id, name },
-    },
-  },
-});
-
-/** What `queueLink` emits for a queued mutation: the field present but null. */
-const queued = { data: { createShoppingList: null } };
-
-const refused = {
-  data: {
-    createShoppingList: {
-      __typename: 'ValidationError',
-      code: 'VALIDATION_FAILED',
-      message: 'Name is required',
-      field: 'name',
-    },
-  },
-};
 
 const FALLBACK = 'Failed to create list';
+// The server's id validator: cuid2, or a legacy cuid v1 / 24-char hex.
 const CUID = /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/;
 
-const lines = (count: number) =>
-  Array.from({ length: count }, (_, index) => ({
-    id: `line-${index}`,
-    item: { inline: { name: `Item ${index}` } },
-  }));
+/** The create, beside the lists the person sees and the lines of the one open. */
+function useCreating() {
+  const open = useSelectedShoppingListId();
+  const { unpurchased } = usePaginatedShoppingItems({ listId: open }).state;
+  return {
+    ...useCreateShoppingList(FALLBACK),
+    lists: useShoppingListsLite().lists.map(list => list.name),
+    lines: unpurchased.items.map(line => ({
+      name: line.itemName,
+      itemId: line.item?.id,
+      amount: line.quantityInput,
+      unit: line.unitName,
+      category: line.category,
+    })),
+  };
+}
 
-const create = async (
-  operationMocks: MockedResponse[],
-  { name = 'Weekly', lineCount = 0 } = {},
-) => {
-  const cache = makeCache();
-  const { result } = renderHookWithApollo(
-    () => useCreateShoppingList(FALLBACK),
-    { cache, operationMocks },
-  );
-  const items = lines(lineCount);
-  let outcome: CreateShoppingListOutcome<(typeof items)[number]> | undefined;
-  await act(async () => {
-    outcome = await result.current.createShoppingList(
-      { name },
-      {
-        items,
-        rowOf: (line, listId) =>
-          createLocalShoppingListItem(line.id, {
-            shoppingListId: listId,
-            itemName: line.item.inline.name,
-          }),
-      },
-    );
+type Creating = { current: ReturnType<typeof useCreating> };
+
+const create = (result: Creating, name = 'Weekly') =>
+  act(() => result.current.createShoppingList({ name }));
+
+/** A server that takes each create as the offline queue does. */
+const queuing = () =>
+  new EdgeServer().answers(CreateShoppingListDocument, {
+    createShoppingList: null,
   });
-  return { cache, outcome };
-};
 
-const shownKeys = (cache: ReturnType<typeof makeCache>, prefix: string) =>
-  Object.entries(cache.extract(true)).flatMap(([key, row]) =>
-    key.startsWith(prefix) && row ? [key] : [],
+const signedIn = (server: EdgeServer) =>
+  renderHookOnDevice(useCreating, {
+    seed: [anAccount({ id: 'u1' })],
+    link: server.link,
+  }).result;
+
+/** Makes the list with `lines`, and the person opens it. */
+async function makeWith(result: Creating, lines: readonly NewListLine[]) {
+  const outcome = await act(() =>
+    result.current.createShoppingList({ name: 'Weekly' }, lines),
   );
+  act(() => {
+    useStore.setState({
+      selectedShoppingListId:
+        outcome.status === 'created' ? outcome.shoppingList.id : null,
+    });
+  });
+  return outcome;
+}
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.mocked(useUser).mockReturnValue(mockUser);
-});
+/** The id the device minted for the list, as the server reads it. */
+const mintedIdOf = ({ input }: { input?: unknown }) =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
+
+/** The lines the create carried, as the server received them. */
+function linesSent(server: EdgeServer): unknown {
+  const [sent] = server.requestsFor(CreateShoppingListDocument);
+  const input = sent?.input;
+  return isRecord(input) ? input.items : undefined;
+}
 
 describe('useCreateShoppingList', () => {
-  it('sends a minted id and returns the server’s list', async () => {
-    const sent: { input?: { id?: string; name?: string } }[] = [];
+  // With no one signed in nothing shows ahead of the answer, so the list
+  // returned is the one the server made.
+  it("sends a minted id and returns the server's list under it", async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateShoppingListDocument,
+      variables => ({
+        createShoppingList: {
+          __typename: 'CreateShoppingListPayload',
+          shoppingList: { id: mintedIdOf(variables), name: 'Weekly' },
+          itemResults: [],
+        },
+      }),
+    );
+    const { result } = renderHookOnDevice(useCreating, { link: server.link });
 
-    const { outcome } = await create([
-      createMock({ result: answered('srv-echo', 'Weekly') }, sent),
+    const outcome = await create(result);
+
+    const [sent] = server.requestsFor(CreateShoppingListDocument);
+    const minted = mintedIdOf(sent ?? {});
+    expect(minted).toMatch(CUID);
+    expect(outcome).toEqual({
+      status: 'created',
+      shoppingList: expect.objectContaining({ id: minted, name: 'Weekly' }),
+      refusedLines: null,
+    });
+  });
+
+  it.each<[string, NewShoppingList, Record<string, unknown>]>([
+    [
+      'every setting it is made with',
+      {
+        name: 'Weekly',
+        description: 'Every week',
+        isDefault: false,
+        homeId: 'home-1',
+        tags: ['staples'],
+        budget: { amount: 40, currencyCode: 'USD' },
+        mealPlanId: 'plan-1',
+      },
+      {
+        name: 'Weekly',
+        description: 'Every week',
+        isDefault: false,
+        homeId: 'home-1',
+        tags: ['staples'],
+        budgetAmount: { amount: 40, currencyCode: 'USD' },
+        mealPlanId: 'plan-1',
+      },
+    ],
+    [
+      'none of the settings it leaves empty',
+      {
+        name: 'Weekly',
+        description: null,
+        isDefault: null,
+        homeId: null,
+        tags: null,
+        budget: null,
+        mealPlanId: null,
+      },
+      { name: 'Weekly' },
+    ],
+  ])('sends %s', async (_label, list, sent) => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await act(() => result.current.createShoppingList(list));
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([
+      { input: { id: expect.stringMatching(CUID), ...sent } },
+    ]);
+  });
+
+  it('shows nothing ahead of the answer with no one signed in, and fails', async () => {
+    const server = queuing();
+    const { result } = renderHookOnDevice(useCreating, { link: server.link });
+
+    const outcome = await create(result);
+
+    expect(result.current.lists).toEqual([]);
+    expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
+  });
+
+  it.each<[string, Error, () => string]>([
+    [
+      'the request never reaches the server',
+      new Error('network down'),
+      () => FALLBACK,
+    ],
+    [
+      'the server turns it away for a while',
+      Object.assign(new Error('rate limited'), {
+        errors: [
+          {
+            message: 'Too many requests',
+            extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+          },
+        ],
+      }),
+      () => t('errors.rateLimitMinutes', { count: 10 }),
+    ],
+  ])(
+    'leaves nothing, in the copy that says why, when %s',
+    async (_label, error, said) => {
+      const result = signedIn(
+        new EdgeServer().fails(CreateShoppingListDocument, error),
+      );
+
+      const outcome = await create(result);
+
+      expect(outcome).toEqual({ status: 'failed', body: said() });
+      expect(result.current.lists).toEqual([]);
+    },
+  );
+});
+
+describe('a list made with its lines', () => {
+  it('sends a catalog line by its item, with its unit, amount, notes, aisle and place, and shows it at once', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      {
+        id: 'line-1',
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        unitId: 'unit-1',
+        unitName: 'pc',
+        quantity: 2,
+        quantityInput: '2',
+        category: 'Produce',
+        notes: 'ripe',
+        sortOrder: 'a0',
+      },
     ]);
 
-    // Matches the server id validator (cuid2 or legacy cuid v1 / 24-char hex).
-    expect(sent[0]?.input?.id).toMatch(CUID);
-    expect(sent[0]?.input?.name).toBe('Weekly');
+    expect(linesSent(server)).toEqual([
+      {
+        id: 'line-1',
+        item: { itemId: 'item-1' },
+        unit: { id: 'unit-1' },
+        unitLabel: 'pc',
+        quantity: 2,
+        notes: 'ripe',
+        category: 'Produce',
+        sortOrder: 'a0',
+      },
+    ]);
+    expect(result.current.lines).toEqual([
+      {
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        amount: '2',
+        unit: 'pc',
+        category: 'Produce',
+      },
+    ]);
+  });
+
+  it('sends a typed line under an item id it mints, and shows it under that item', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      { id: 'line-1', name: 'Tomatoes', unitName: 'pc' },
+    ]);
+
+    const [shown] = result.current.lines;
+    expect(shown).toMatchObject({
+      name: 'Tomatoes',
+      itemId: expect.stringMatching(CUID),
+    });
+    expect(linesSent(server)).toEqual([
+      {
+        id: 'line-1',
+        item: { inline: { id: shown?.itemId, name: 'Tomatoes' } },
+        unit: { name: 'pc' },
+        unitLabel: 'pc',
+      },
+    ]);
+  });
+
+  it('takes back a line its answer refused, keeping the rest, and says why', async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateShoppingListDocument,
+      variables => {
+        const shoppingList = { id: mintedIdOf(variables) };
+        const line = (id: string, itemName: string) => ({
+          id,
+          itemName,
+          sortOrder: id,
+          version: 1,
+          shoppingList,
+          purchaseInfo: { isPurchased: false },
+        });
+        return {
+          createShoppingList: {
+            __typename: 'CreateShoppingListPayload',
+            shoppingList: { ...shoppingList, name: 'Weekly', version: 1 },
+            itemResults: [
+              { index: 0, success: true, item: line('line-1', 'Chips') },
+              {
+                index: 1,
+                success: false,
+                item: null,
+                failure: { code: 'NOT_FOUND', disposition: 'FAIL' },
+              },
+              { index: 2, success: true, item: line('line-3', 'Dip') },
+            ],
+          },
+        };
+      },
+    );
+    const result = signedIn(server);
+
+    const outcome = await makeWith(result, [
+      { id: 'line-1', name: 'Chips', itemId: 'item-1' },
+      { id: 'line-2', name: 'Salsa', itemId: 'item-2' },
+      { id: 'line-3', name: 'Dip', itemId: 'item-3' },
+    ]);
+
+    expect(result.current.lines.map(line => line.name)).toEqual([
+      'Chips',
+      'Dip',
+    ]);
     expect(outcome).toMatchObject({
       status: 'created',
-      shoppingList: { id: 'srv-echo', name: 'Weekly' },
+      refusedLines: t('errors.notFoundGeneric'),
     });
   });
 
-  it('holds a queued list under its minted id, outside the server’s data', async () => {
-    const { cache, outcome } = await create([createMock({ result: queued })]);
+  it('leaves out what a line does not carry rather than defaulting it', async () => {
+    const server = queuing();
+    const result = signedIn(server);
 
-    expect(outcome?.status).toBe('created');
-    expect(outcome?.status === 'created' && outcome.shoppingList.id).toMatch(
-      CUID,
-    );
-    expect(outcome).toMatchObject({ shoppingList: { name: 'Weekly' } });
-    expect(shownKeys(cache, 'ShoppingList:')).toHaveLength(1);
-    expect(Object.keys(cache.extract())).not.toEqual(
-      expect.arrayContaining(shownKeys(cache, 'ShoppingList:')),
-    );
-  });
-
-  it('leaves nothing of a refused list, and reports it in the caller’s copy', async () => {
-    const { cache, outcome } = await create([createMock({ result: refused })]);
-
-    expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
-  });
-
-  it('leaves nothing when the request never reaches the server', async () => {
-    // Under `errorPolicy: 'all'` a transport failure RESOLVES with `error` set
-    // and no payload — that is what the app actually sees.
-    const { cache, outcome } = await create([
-      createMock({ error: new Error('network down') }),
+    await makeWith(result, [
+      { id: 'line-1', name: 'Tomatoes', itemId: 'item-1' },
     ]);
 
-    expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
+    expect(linesSent(server)).toEqual([
+      { id: 'line-1', item: { itemId: 'item-1' } },
+    ]);
   });
 
-  it('reports a coded resolved error in its code’s copy, not the generic failure', async () => {
-    const rateLimited = Object.assign(new Error('rate limited'), {
-      errors: [
-        {
-          message: 'Too many requests',
-          extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
+  it('names the plan, meal and recipe line each planned line came from', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      {
+        id: 'line-1',
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        source: {
+          mealPlanId: 'plan-1',
+          mealPlanItemId: 'meal-1',
+          recipeId: 'recipe-1',
+          recipeIngredientId: 'ingredient-1',
         },
-      ],
-    });
+      },
+    ]);
 
-    const { outcome } = await create([createMock({ error: rateLimited })]);
-
-    expect(outcome).toEqual({
-      status: 'failed',
-      body: 'Too many requests. Please try again in 10 minutes.',
-    });
-  });
-
-  it('shows nothing ahead of the answer with no auth identity', async () => {
-    jest.mocked(useUser).mockReturnValue(null);
-
-    const { cache, outcome } = await create([createMock({ result: queued })]);
-
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
-    expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
-  });
-
-  describe('made with starting lines', () => {
-    it('holds the lines one create carries, and leaves the rest to send', async () => {
-      const sent: { input?: { items?: unknown[] } }[] = [];
-
-      const { cache, outcome } = await create(
-        [createMock({ result: queued }, sent)],
-        { lineCount: 60 },
-      );
-
-      expect(shownKeys(cache, 'ShoppingListItem:')).toHaveLength(50);
-      expect(sent[0]?.input?.items).toHaveLength(50);
-      expect(outcome?.status === 'created' && outcome.unsent).toHaveLength(10);
-    });
-
-    it('takes its lines back with a refused create', async () => {
-      const { cache, outcome } = await create(
-        [createMock({ result: refused })],
-        { lineCount: 60 },
-      );
-
-      expect(outcome?.status).toBe('failed');
-      expect(shownKeys(cache, 'ShoppingListItem:')).toEqual([]);
-    });
+    expect(linesSent(server)).toMatchObject([
+      {
+        recipeContext: {
+          mealPlanId: 'plan-1',
+          mealPlanItemId: 'meal-1',
+          recipeId: 'recipe-1',
+          recipeIngredientId: 'ingredient-1',
+          addedContext: AddedContext.FromMealPlan,
+        },
+      },
+    ]);
+    expect(result.current.lines).toMatchObject([{ name: 'Tomatoes' }]);
   });
 });

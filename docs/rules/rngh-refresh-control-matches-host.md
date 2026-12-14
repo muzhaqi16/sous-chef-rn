@@ -24,6 +24,6 @@ A hand-rolled RNGH scroller parks its spinner on Android: RN turns `nestedScroll
 
 ## Exempt
 
-`src/components/atoms/themedComponents.tsx` — it IS where the RNGH-vs-RN choice is made. That module's own contract is held by `__tests__/gestures/themedRefreshControlIsRngh.test.ts`.
+`src/components/atoms/themedComponents.tsx` — it IS where the RNGH-vs-RN choice is made. That module's own contract is held by the `themedRefreshControlBase` and `plainRefreshControlBase` entries of `no-restricted-syntax`, in its override in `eslint/project.js`.
 
 Source: [`eslint/plugin/rules/rngh-refresh-control-matches-host.js`](../../eslint/plugin/rules/rngh-refresh-control-matches-host.js) · spec: [`__tests__/lint/rules/rngh-refresh-control-matches-host.test.ts`](../../__tests__/lint/rules/rngh-refresh-control-matches-host.test.ts)

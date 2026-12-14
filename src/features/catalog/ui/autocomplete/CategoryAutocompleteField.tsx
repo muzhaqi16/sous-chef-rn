@@ -1,7 +1,6 @@
 import { useTranslation } from '#i18n';
 import React from 'react';
-import type { CategorySuggestion } from '#graphql/generated/schemaTypes';
-import { CategoryType } from '#graphql/generated/schemaTypes';
+import type { Category, CategoryKind } from '#domain/category';
 import { useCategoryAutocomplete } from '#features/catalog/hooks/useCategoryAutocomplete';
 import { GenericAutocompleteField } from '#features/catalog/components/AutocompleteField/GenericAutocompleteField';
 import type { FieldChaining } from '#features/catalog/components/InlineAutocomplete';
@@ -19,7 +18,7 @@ interface CategoryAutocompleteFieldProps {
   /** Inline only: where the return key moves on to. */
   chaining?: FieldChaining;
   onCategorySelected?: (categoryId: string | null) => void;
-  categoryType?: CategoryType;
+  categoryType?: CategoryKind;
 }
 
 export const CategoryAutocompleteField: React.FC<
@@ -35,13 +34,13 @@ export const CategoryAutocompleteField: React.FC<
   testID,
   chaining,
   onCategorySelected,
-  categoryType = CategoryType.General,
+  categoryType = 'GENERAL',
 }) => {
   const { t } = useTranslation();
   const category = useCategoryAutocomplete({ categoryType });
 
   return (
-    <GenericAutocompleteField<CategorySuggestion>
+    <GenericAutocompleteField<Category>
       variant={variant}
       label={label}
       value={value}

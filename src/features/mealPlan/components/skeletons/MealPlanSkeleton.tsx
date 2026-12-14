@@ -4,83 +4,114 @@ import { StyleSheet } from 'react-native-unistyles';
 import { SkeletonBase } from '#components/atoms/Skeleton/SkeletonBase';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { Icon } from '#components/atoms/Icon';
+import { addDays, isToday, startOfWeek } from 'date-fns';
+import { toDateKey } from '#domain/dateKey';
+
+interface MealPlanSkeletonProps {
+  /** Date keys of the days holding a meal: each draws the strip's dot. */
+  daysWithMeals: ReadonlySet<string>;
+}
 
 /** Mirrors MealPlanMain's fixed calendar and scrolling meal sections. */
-export const MealPlanSkeleton: React.FC = () => (
-  <View style={styles.container}>
-    <View style={styles.weekStrip}>
-      <View style={styles.arrowButton}>
-        <Icon name="chevron-back" size="sm" tone="border" />
+export const MealPlanSkeleton: React.FC<MealPlanSkeletonProps> = ({
+  daysWithMeals,
+}) => {
+  const tabBarHeight = useTabBarHeight();
+  // The strip opens on today, in a week from Monday (`useMealPlanCalendar`).
+  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const week = Array.from({ length: 7 }, (_, index) =>
+    addDays(weekStart, index),
+  );
+  return (
+    <View style={styles.container}>
+      <View style={styles.weekStrip}>
+        <View style={styles.arrowButton}>
+          <Icon name="chevron-back" size="sm" tone="border" />
+        </View>
+
+        <View style={styles.daysRow}>
+          {week.map(day => {
+            const selected = isToday(day);
+            const dateKey = toDateKey(day);
+            return (
+              <View key={dateKey} style={styles.daySlot}>
+                <View
+                  style={[styles.dayItem, selected && styles.dayItemSelected]}
+                >
+                  <View style={styles.dayLabelLine}>
+                    <SkeletonBase
+                      width={20}
+                      height={12}
+                      borderRadius={3}
+                      style={selected ? styles.selectedBone : undefined}
+                    />
+                  </View>
+                  <View style={styles.dayNumberLine}>
+                    <SkeletonBase
+                      width={16}
+                      height={16}
+                      borderRadius={3}
+                      style={selected ? styles.selectedBone : undefined}
+                    />
+                  </View>
+                  {/* The strip is as tall as its tallest day: a dot adds to it. */}
+                  {daysWithMeals.has(dateKey) ? (
+                    <View
+                      style={[
+                        styles.mealDot,
+                        selected && styles.mealDotSelected,
+                      ]}
+                    />
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.arrowButton}>
+          <Icon name="chevron-forward" size="sm" tone="border" />
+        </View>
       </View>
 
-      <View style={styles.daysRow}>
-        {Array.from({ length: 7 }, (_, index) => (
-          <View
-            key={index}
-            style={[styles.dayItem, index === 2 && styles.dayItemSelected]}
-          >
-            <View style={styles.dayLabelLine}>
-              <SkeletonBase
-                width={20}
-                height={12}
-                borderRadius={3}
-                style={index === 2 ? styles.selectedBone : undefined}
-              />
+      <View style={styles.toggleBar}>
+        <View style={styles.toggleLine} />
+        <Icon name="chevron-down" size="xs" tone="border" />
+        <View style={styles.toggleLine} />
+      </View>
+
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listContent(tabBarHeight)}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.nutritionHeader}>
+          <View style={styles.headingLine}>
+            <SkeletonBase width={140} height={16} borderRadius={4} />
+          </View>
+          <View style={styles.nutritionHeaderRight}>
+            <SkeletonBase width={80} height={14} borderRadius={4} />
+            <Icon name="chevron-down" size="sm" tone="border" />
+          </View>
+        </View>
+
+        {Array.from({ length: 4 }, (_, sectionIndex) => (
+          <View key={sectionIndex}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.headingLine}>
+                <SkeletonBase width={60} height={16} borderRadius={4} />
+              </View>
+              <SkeletonBase width={20} height={20} borderRadius={10} />
             </View>
-            <View style={styles.dayNumberLine}>
-              <SkeletonBase
-                width={16}
-                height={16}
-                borderRadius={3}
-                style={index === 2 ? styles.selectedBone : undefined}
-              />
-            </View>
-            {index === 2 && <View style={styles.mealDot} />}
+            <MealPlanItemCardSkeleton />
           </View>
         ))}
-      </View>
-
-      <View style={styles.arrowButton}>
-        <Icon name="chevron-forward" size="sm" tone="border" />
-      </View>
+      </ScrollView>
     </View>
-
-    <View style={styles.toggleBar}>
-      <View style={styles.toggleLine} />
-      <Icon name="chevron-down" size="xs" tone="border" />
-      <View style={styles.toggleLine} />
-    </View>
-
-    <ScrollView
-      style={styles.list}
-      contentContainerStyle={styles.listContent}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.nutritionHeader}>
-        <View style={styles.headingLine}>
-          <SkeletonBase width={140} height={16} borderRadius={4} />
-        </View>
-        <View style={styles.nutritionHeaderRight}>
-          <SkeletonBase width={80} height={14} borderRadius={4} />
-          <Icon name="chevron-down" size="sm" tone="border" />
-        </View>
-      </View>
-
-      {Array.from({ length: 4 }, (_, sectionIndex) => (
-        <View key={sectionIndex}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.headingLine}>
-              <SkeletonBase width={60} height={16} borderRadius={4} />
-            </View>
-            <SkeletonBase width={20} height={20} borderRadius={10} />
-          </View>
-          <MealPlanItemCardSkeleton />
-        </View>
-      ))}
-    </ScrollView>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create((theme, rt) => ({
   container: {
@@ -89,26 +120,34 @@ const styles = StyleSheet.create((theme, rt) => ({
   list: {
     flex: 1,
   },
-  listContent: {
+  listContent: (tabBarHeight: number) => ({
     // Match DayMealList's gutter and stack; the fixed calendar above spans
     // the screen.
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
     gap: theme.layout.stackGap,
-  },
+  }),
   weekStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.xs,
   },
+  // `WeekStrip`'s arrow: an `IconButton`'s touch target.
   arrowButton: {
+    minWidth: theme.sizes.touchTarget.min,
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: theme.spacing.xs,
   },
   daysRow: {
     flex: 1,
     flexDirection: 'row',
-    justifyContent: 'space-around',
+  },
+  daySlot: {
+    flexGrow: 1,
+    alignItems: 'center',
   },
   dayItem: {
     alignItems: 'center',
@@ -138,14 +177,18 @@ const styles = StyleSheet.create((theme, rt) => ({
     width: 5,
     height: 5,
     borderRadius: theme.radii.full,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.border,
     marginTop: theme.spacing['2xsPlus'],
   },
+  mealDotSelected: {
+    backgroundColor: theme.colors.surface,
+  },
+  // `CalendarToggleBar`: a touch target's height.
   toggleBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: theme.spacing.xs,
+    minHeight: theme.sizes.touchTarget.min,
     gap: theme.spacing.sm,
   },
   toggleLine: {

@@ -84,7 +84,6 @@ describe('Sheet', () => {
           mode={mode}
           visible
           onDismiss={() => undefined}
-          snapPoints={['50%']}
           title="Pick some"
         >
           <Draft />

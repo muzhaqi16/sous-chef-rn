@@ -9,7 +9,6 @@ import {
   formatQuantityWithUnit,
   statedAmount,
   formatNetWeightDisplay,
-  parseStoredQuantityText,
   unitLabel,
 } from '../formatQuantity';
 import { getI18n } from '#i18n/config';
@@ -92,6 +91,22 @@ describe('formatQuantityDisplay', () => {
 
   it('formats integers cleanly', () => {
     expect(formatQuantityDisplay(5, { symbol: 'lb' })).toBe('5 lb');
+  });
+
+  // The label differs by the reader's language; the canonical symbol does not.
+  it('upscales grams and millilitres by symbol, whatever the label', () => {
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'g', localizedSymbol: 'gr' }),
+    ).toBe('1.5 kg');
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'mL', localizedSymbol: 'cc' }),
+    ).toBe('1.5 L');
+  });
+
+  it('does not upscale a unit whose label only reads like grams', () => {
+    expect(
+      formatQuantityDisplay(1500, { symbol: 'pc', localizedSymbol: 'g' }),
+    ).toBe('1500 g');
   });
 });
 
@@ -467,22 +482,6 @@ describe('the value set the fraction seeding was verified against', () => {
     expect(formatQuantityAsFraction(1e12 + 0.5)).toBe(
       formatQuantity(1e12 + 0.5),
     );
-  });
-});
-
-describe('parseStoredQuantityText', () => {
-  afterEach(() => jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.'));
-
-  it('reads API text with a period on a comma device', () => {
-    jest.mocked(getDeviceDecimalSeparator).mockReturnValue(',');
-    expect(parseStoredQuantityText('1.250')).toBe(1.25);
-    expect(parseStoredQuantityText('1 1/4')).toBe(1.25);
-    expect(parseStoredQuantityText(' 3 ')).toBe(3);
-  });
-
-  it('is null for text that is not a quantity', () => {
-    expect(parseStoredQuantityText('')).toBeNull();
-    expect(parseStoredQuantityText('abc')).toBeNull();
   });
 });
 

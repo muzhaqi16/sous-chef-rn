@@ -14,18 +14,21 @@ fragment PantryItemReaders on PantryItem {
   condition
   consumeUnit {
     id
-    localizedSymbolForms {
-      one
-      other
+  }
+  consumptionUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
     }
-    name
-    symbol
   }
-  costCurrency {
-    id
-    code
+  costPerUnit {
+    amount
+    currencyCode
   }
-  costPerUnit
   createdAt
   displayAmount {
     fraction
@@ -33,27 +36,10 @@ fragment PantryItemReaders on PantryItem {
     quantity
     unit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      symbol
     }
   }
   displayUnit {
     id
-    baseUnitId
-    commonFractions
-    conversionFactor
-    displayAsFraction
-    hasStandardCountFactor
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   earliestBatchExpiresOn
   expiresOn
@@ -73,7 +59,6 @@ fragment PantryItemReaders on PantryItem {
       id
       category {
         id
-        name
         version
       }
       isPrimary
@@ -104,24 +89,10 @@ fragment PantryItemReaders on PantryItem {
   netWeight
   netWeightUnit {
     id
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   packageBreakdown {
     contentUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     count
     perUnit {
@@ -130,12 +101,6 @@ fragment PantryItemReaders on PantryItem {
     perUnitNetWeight
     perUnitNetWeightUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     total {
       ...MeasureReaders
@@ -149,26 +114,20 @@ fragment PantryItemReaders on PantryItem {
   portionsPerTrackingUnit
   portionUnit {
     id
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   portionUnitId
   purchase {
     id
-    currency {
-      id
-      code
-    }
     purchaseDate
     quantity
-    totalPrice
-    unitPrice
+    totalPrice {
+      amount
+      currencyCode
+    }
+    unitPrice {
+      amount
+      currencyCode
+    }
     version
   }
   quantity
@@ -178,6 +137,16 @@ fragment PantryItemReaders on PantryItem {
   remainingNetWeight
   remainingPortions
   restockQuantity
+  restockUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
+    }
+  }
   stillGoodKind
   stillGoodStepDays
   stockBreakdown {
@@ -196,18 +165,12 @@ fragment PantryItemReaders on PantryItem {
     name
   }
   tags
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   unit {
     id
-    commonFractions
-    displayAsFraction
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   updatedAt
   version

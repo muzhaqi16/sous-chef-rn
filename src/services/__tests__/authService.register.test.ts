@@ -4,10 +4,6 @@
 // that password — one held by another account, or a deleted one pending
 // restoration — reports `verificationSent`, silently, and code entry follows.
 
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
@@ -17,10 +13,10 @@ jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
 
-import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { recordMock, type MockDataFor } from '#/test-utils/apolloMockProvider';
-import { registerTestClient } from '#/test-utils/registeredClient';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
+import type { NewAccount } from '#features/auth/domain/credentials';
 import { useStore } from '#store';
 import { useInstallReferralStore } from '#store/installReferralStore';
 import { toastService } from '#services/toastService';
@@ -35,41 +31,54 @@ import { registerMobileSessionHost } from '#app/mobileSessionHost';
 
 registerMobileSessionHost();
 
-const INPUT = { name: 'Ada', email: 'ada@example.com', password: 'pw-12345' };
+const INPUT: NewAccount = {
+  name: 'Ada',
+  email: 'ada@example.com',
+  password: 'pw-12345',
+};
 const USER_ID = 'u1';
 
-const registered = () =>
-  recordMock(RegisterDocument, {
-    data: {
-      register: {
-        __typename: 'RegisterPayload',
-        message: 'A verification link was sent.',
-      },
-    },
-  });
+const REGISTERED: AnswerOf<typeof RegisterDocument> = {
+  register: {
+    __typename: 'RegisterPayload',
+    message: 'A verification link was sent.',
+  },
+};
 
-const signingIn = (
-  login: MockDataFor<typeof LoginDocument>['login'] = {
+/** A sign-in admitting the account `email`, unverified and not onboarded. */
+const signedIn = (
+  id = USER_ID,
+  email = INPUT.email,
+  verified = false,
+): AnswerOf<typeof LoginDocument> => ({
+  login: {
     __typename: 'AuthPayload',
-    accessToken: 'at',
-    refreshToken: 'rt',
+    session: { accessToken: `at-${id}`, refreshToken: `rt-${id}` },
     user: {
       __typename: 'User',
-      id: USER_ID,
-      email: INPUT.email,
-      emailVerified: false,
-      onBoarded: false,
+      id,
+      email,
+      emailVerified: verified,
+      onBoarded: verified,
     },
   },
-) => recordMock(LoginDocument, { data: { login } });
+});
 
-const refusedSignIn = (code: ErrorCode) =>
-  signingIn({
+const refusedSignIn = (code: ErrorCode): AnswerOf<typeof LoginDocument> => ({
+  login: {
     __typename: 'AuthenticationError',
     code,
     disposition: ErrorDisposition.Fail,
     message: 'Refused',
-  });
+  },
+});
+
+let server: EdgeServer;
+
+/** The server registers every address and signs in with `login`. */
+const answering = (login: AnswerOf<typeof LoginDocument> = signedIn()) => {
+  server.answers(RegisterDocument, REGISTERED).answers(LoginDocument, login);
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -86,6 +95,8 @@ beforeEach(() => {
     acquisition: null,
     attributedUserId: null,
   });
+  server = new EdgeServer();
+  deviceClient({ server });
 });
 
 const signUpsCounted = () =>
@@ -98,12 +109,11 @@ describe('where the install came from', () => {
     useInstallReferralStore.setState({
       acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
     });
-    const register = registered();
-    registerTestClient([register, signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
-    expect(register.fired).toEqual([
+    expect(server.requestsFor(RegisterDocument)).toEqual([
       {
         input: {
           ...INPUT,
@@ -121,32 +131,17 @@ describe('where the install came from', () => {
     useInstallReferralStore.setState({
       acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
     });
-    registerTestClient([registered(), signingIn()]);
+    answering();
     await authService.register(INPUT);
     expect(useInstallReferralStore.getState().attributedUserId).toBe(USER_ID);
 
     useStore.getState().clearAuth();
-    const second = registered();
-    registerTestClient([
-      second,
-      signingIn({
-        __typename: 'AuthPayload',
-        accessToken: 'at2',
-        refreshToken: 'rt2',
-        user: {
-          __typename: 'User',
-          id: 'u2',
-          email: 'grace@example.com',
-          emailVerified: false,
-          onBoarded: false,
-        },
-      }),
-    ]);
+    server.answers(LoginDocument, signedIn('u2', 'grace@example.com'));
     await authService.register({ ...INPUT, email: 'grace@example.com' });
 
-    expect(second.fired).toEqual([
-      { input: { ...INPUT, email: 'grace@example.com' } },
-    ]);
+    expect(server.requestsFor(RegisterDocument).at(-1)).toEqual({
+      input: { ...INPUT, email: 'grace@example.com' },
+    });
     expect(useInstallReferralStore.getState().attributedUserId).toBe(USER_ID);
   });
 
@@ -155,21 +150,19 @@ describe('where the install came from', () => {
     useInstallReferralStore.setState({
       acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
     });
-    const register = registered();
-    registerTestClient([register, signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
-    expect(register.fired).toEqual([{ input: INPUT }]);
+    expect(server.requestsFor(RegisterDocument)).toEqual([{ input: INPUT }]);
   });
 
   it('is left out when the install named none', async () => {
-    const register = registered();
-    registerTestClient([register, signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
-    expect(register.fired).toEqual([{ input: INPUT }]);
+    expect(server.requestsFor(RegisterDocument)).toEqual([{ input: INPUT }]);
   });
 });
 
@@ -178,7 +171,7 @@ describe('the sign-up count', () => {
     useInstallReferralStore.setState({
       acquisition: { source: 'reddit', medium: 'social', campaign: null },
     });
-    registerTestClient([registered(), signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
@@ -188,10 +181,7 @@ describe('the sign-up count', () => {
   });
 
   it('counts no address that already had an account', async () => {
-    registerTestClient([
-      registered(),
-      refusedSignIn(ErrorCode.AuthCredentialsInvalid),
-    ]);
+    answering(refusedSignIn(ErrorCode.AuthCredentialsInvalid));
 
     await authService.register(INPUT);
 
@@ -199,21 +189,7 @@ describe('the sign-up count', () => {
   });
 
   it('counts no verified account signed in with its own password', async () => {
-    registerTestClient([
-      registered(),
-      signingIn({
-        __typename: 'AuthPayload',
-        accessToken: 'at',
-        refreshToken: 'rt',
-        user: {
-          __typename: 'User',
-          id: USER_ID,
-          email: INPUT.email,
-          emailVerified: true,
-          onBoarded: true,
-        },
-      }),
-    ]);
+    answering(signedIn(USER_ID, INPUT.email, true));
 
     await authService.register(INPUT);
 
@@ -223,14 +199,39 @@ describe('the sign-up count', () => {
 });
 
 describe('a new account', () => {
+  it("opens the account's default home, its pantry left to its rows", async () => {
+    useStore.setState({ selectedHomeId: null, selectedPantryId: 'pantry-0' });
+    answering({
+      login: {
+        __typename: 'AuthPayload',
+        session: {
+          accessToken: `at-${USER_ID}`,
+          refreshToken: `rt-${USER_ID}`,
+        },
+        user: {
+          __typename: 'User',
+          id: USER_ID,
+          email: INPUT.email,
+          emailVerified: false,
+          onBoarded: false,
+          defaultHomeId: 'home-1',
+        },
+      },
+    });
+
+    await authService.register(INPUT);
+
+    expect(useStore.getState().selectedHomeId).toBe('home-1');
+    expect(useStore.getState().selectedPantryId).toBeNull();
+  });
+
   it('is signed in with the password chosen, so the verification gate takes over', async () => {
-    const login = signingIn();
-    registerTestClient([registered(), login]);
+    answering();
 
     const outcome = await authService.register(INPUT);
 
     expect(outcome).toBe('signedIn');
-    expect(login.fired).toEqual([
+    expect(server.requestsFor(LoginDocument)).toEqual([
       { input: { email: INPUT.email, password: INPUT.password } },
     ]);
     const state = useStore.getState();
@@ -243,7 +244,7 @@ describe('a new account', () => {
     useStore
       .getState()
       .setUserNavigationState(USER_ID, { verificationSkipped: true });
-    registerTestClient([registered(), signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
@@ -253,7 +254,7 @@ describe('a new account', () => {
   });
 
   it('never has its password written down', async () => {
-    registerTestClient([registered(), signingIn()]);
+    answering();
 
     await authService.register(INPUT);
 
@@ -268,7 +269,7 @@ describe('an address that refuses the new password', () => {
     async code => {
       // A taken address refuses the new password; a deleted one pending
       // restoration refuses every password until the code is redeemed.
-      registerTestClient([registered(), refusedSignIn(code)]);
+      answering(refusedSignIn(code));
 
       const outcome = await authService.register(INPUT);
 
@@ -280,10 +281,9 @@ describe('an address that refuses the new password', () => {
   );
 
   it('falls back to code entry without a word when the sign-in fails in transit', async () => {
-    registerTestClient([
-      registered(),
-      recordMock(LoginDocument, { error: new Error('Network request failed') }),
-    ]);
+    server
+      .answers(RegisterDocument, REGISTERED)
+      .fails(LoginDocument, new Error('Network request failed'));
 
     const outcome = await authService.register(INPUT);
 
@@ -294,21 +294,15 @@ describe('an address that refuses the new password', () => {
 
 describe('a refused registration', () => {
   it("says the app's own copy and tries no sign-in", async () => {
-    const login = signingIn();
-    registerTestClient([
-      recordMock(RegisterDocument, {
-        data: {
-          register: {
-            __typename: 'ValidationError',
-            field: 'email',
-            code: ErrorCode.ValidationFailed,
-            disposition: ErrorDisposition.Fail,
-            message: 'Email is invalid.',
-          },
-        },
-      }),
-      login,
-    ]);
+    server.answers(RegisterDocument, {
+      register: {
+        __typename: 'ValidationError',
+        issues: [{ path: 'email' }],
+        code: ErrorCode.ValidationFailed,
+        disposition: ErrorDisposition.Fail,
+        message: 'Email is invalid.',
+      },
+    });
 
     const outcome = await authService.register(INPUT);
 
@@ -316,25 +310,16 @@ describe('a refused registration', () => {
     // Never the server's sentence: it is English by construction.
     expect(toastService.error).not.toHaveBeenCalledWith('Email is invalid.');
     expect(toastService.error).toHaveBeenCalledTimes(1);
-    expect(login.fired).toEqual([]);
+    expect(server.requestsFor(LoginDocument)).toEqual([]);
     expect(useStore.getState().authIsLoading).toBe(false);
   });
 
   it('drops a sign-in token the server no longer honours', async () => {
     useStore.setState({ accessToken: 'stale', refreshToken: 'stale-rt' });
-    registerTestClient([
-      recordMock(RegisterDocument, {
-        error: new CombinedGraphQLErrors({
-          data: null,
-          errors: [
-            {
-              message: 'Token expired',
-              extensions: { code: ErrorCode.AuthTokenExpired },
-            },
-          ],
-        }),
-      }),
-    ]);
+    server.fails(RegisterDocument, {
+      message: 'Token expired',
+      extensions: { code: ErrorCode.AuthTokenExpired },
+    });
 
     await authService.register(INPUT);
 

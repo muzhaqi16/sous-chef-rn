@@ -5,7 +5,7 @@ import { useTranslation, type TranslateFn } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatRelativeToNow } from '#utils/formatters/date';

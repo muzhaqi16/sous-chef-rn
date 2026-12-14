@@ -101,6 +101,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       {renderIcon()}
       <Text
         role="subheading"
+        accessibilityRole="header"
         align="center"
         tone={titleTone}
         style={styles.title}

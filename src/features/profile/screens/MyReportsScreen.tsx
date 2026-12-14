@@ -2,13 +2,14 @@ import React from 'react';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from '#i18n';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
-import { useMyReports, type MyReportNode } from './useMyReports';
+import type { Submission } from '#features/profile/domain/submission';
+import { useMyReports } from './useMyReports';
 import { MyReportRow } from '#features/profile/components/MyReportRow';
 
-const keyExtractor = (item: MyReportNode) => item.id;
+const keyExtractor = (item: Submission) => item.id;
 const getItemType = () => 'report';
-const renderItem = ({ item }: ListRenderItemInfo<MyReportNode>) => (
-  <MyReportRow reportRef={item} />
+const renderItem = ({ item }: ListRenderItemInfo<Submission>) => (
+  <MyReportRow submission={item} />
 );
 
 export const MyReportsScreen: React.FC = () => {

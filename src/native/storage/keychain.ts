@@ -31,7 +31,7 @@ import {
 
 // From `appConfig.identity.keychainNamespace`, but byte-identical for THIS app:
 // the OS keychain is keyed by service name, so a changed string signs everyone
-// out. `__tests__/keychainServiceNames.test.ts` pins them.
+// out. `__tests__/keychainUpgrade.test.ts` reads what the shipped build stored.
 const NAMESPACE = appConfig.identity.keychainNamespace;
 export const DEFAULT_SERVICE = `${NAMESPACE}.credentials`;
 export const CREDENTIALS_INDICATOR_SERVICE = `${NAMESPACE}.credentials.indicator`;

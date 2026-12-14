@@ -27,26 +27,53 @@
  * who may build a bare cache — is the lint rule, which runs on every staged
  * test rather than only under a full `npm test`.
  */
-import { gql } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
+import { PriceBasis } from '#graphql/generated/schemaTypes';
 import {
   seedCache,
   seedFragment,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 
-const ROW = gql`
-  fragment PurchaseRow on ShoppingListItem {
+const USUAL: TypedDocumentNode<{
+  __typename: 'Item';
+  version: number;
+  id: string;
+  householdPriceSummary: {
+    __typename: 'HouseholdPriceSummary';
+    usual: {
+      __typename: 'HouseholdUsualPrice';
+      basis: PriceBasis;
+      medianPrice: {
+        __typename: 'CurrencyAmount';
+        amount: number;
+        currencyCode: string;
+      };
+    } | null;
+  };
+}> = gql`
+  fragment UsualProbe on Item {
     __typename
+    version
     id
-    purchaseInfo {
+    householdPriceSummary(homeId: "home-1") {
       __typename
-      isPurchased
-      movedToPantryAt
+      usual {
+        __typename
+        basis
+        medianPrice {
+          __typename
+          amount
+          currencyCode
+        }
+      }
     }
   }
 `;
 
-const ERROR_RESULT = gql`
+const ERROR_RESULT: TypedDocumentNode<{
+  probe: { __typename: string; code?: string; message?: string } | null;
+}> = gql`
   query ErrorProbe {
     probe {
       __typename
@@ -60,56 +87,67 @@ const ERROR_RESULT = gql`
 
 describe('the default test cache is the production cache', () => {
   it('runs a type policy the bare cache does not have', () => {
-    // `ShoppingListItemPurchaseInfo.merge` clears the fields a write omits when
-    // `isPurchased` changes. A bare cache has no merge function, so the write
-    // simply replaces and nothing is cleared.
+    // `HouseholdPriceSummary` and `HouseholdUsualPrice` merge: a read of the
+    // usual in a second shape joins the one stored. A bare cache has no such
+    // policy, so the second write replaces the object and the first's fields
+    // are gone.
     const cache = seedCache([]);
+    const id = cache.identify({ __typename: 'Item', version: 1, id: 'probe' });
     seedFragment(cache, {
-      id: 'ShoppingListItem:probe',
-      fragment: ROW,
+      id,
+      fragment: USUAL,
       data: {
-        __typename: 'ShoppingListItem',
+        __typename: 'Item',
+        version: 1,
         id: 'probe',
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: '2026-01-01T00:00:00.000Z',
+        householdPriceSummary: {
+          __typename: 'HouseholdPriceSummary',
+          usual: {
+            __typename: 'HouseholdUsualPrice',
+            basis: PriceBasis.PerKg,
+            medianPrice: {
+              __typename: 'CurrencyAmount',
+              amount: 7.69,
+              currencyCode: 'USD',
+            },
+          },
         },
       },
     });
 
     seedFragment(cache, {
-      id: 'ShoppingListItem:probe',
+      id,
       fragment: gql`
-        fragment FlipOnly on ShoppingListItem {
+        fragment UsualBasisOnly on Item {
           __typename
+          version
           id
-          purchaseInfo {
+          householdPriceSummary(homeId: "home-1") {
             __typename
-            isPurchased
+            usual {
+              __typename
+              basis
+            }
           }
         }
       `,
       data: {
-        __typename: 'ShoppingListItem',
+        __typename: 'Item',
+        version: 1,
         id: 'probe',
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: false,
+        householdPriceSummary: {
+          __typename: 'HouseholdPriceSummary',
+          usual: { __typename: 'HouseholdUsualPrice', basis: PriceBasis.PerKg },
         },
       },
     });
 
-    const stored = cache.extract()['ShoppingListItem:probe'] as {
-      purchaseInfo?: Record<string, unknown>;
-    };
-    // Key PRESENCE, not `?? null`. A bare cache has no merge function, so the
-    // second write REPLACES the record and `movedToPantryAt` is simply gone —
-    // which `?? null` reports as null and cannot tell from the policy having
-    // cleared it. That coercion makes a partial read look whole, and a guard
-    // vacuous just as easily as a writer.
-    expect('movedToPantryAt' in (stored.purchaseInfo ?? {})).toBe(true);
-    expect(stored.purchaseInfo?.movedToPantryAt).toBeNull();
+    const stored = cache.readFragment({ id, fragment: USUAL });
+    // Key PRESENCE: a bare cache's replace leaves no `medianPrice` at all,
+    // and the read then comes back incomplete rather than null.
+    expect(stored?.householdPriceSummary.usual).toMatchObject({
+      medianPrice: { amount: 7.69, currencyCode: 'USD' },
+    });
   });
 
   it('matches an interface fragment, so a refusal keeps its code', () => {
@@ -128,9 +166,7 @@ describe('the default test cache is the production cache', () => {
       },
     });
 
-    const read = cache.readQuery<{
-      probe: { code?: string } | null;
-    }>({ query: ERROR_RESULT });
+    const read = cache.readQuery({ query: ERROR_RESULT });
 
     expect(read?.probe?.code).toBe('FORBIDDEN');
   });

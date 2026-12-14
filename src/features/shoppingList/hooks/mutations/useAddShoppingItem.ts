@@ -14,6 +14,8 @@ import {
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 interface UseAddShoppingItemOptions {
   listId: string | null | undefined;
@@ -23,6 +25,9 @@ export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
   const { t } = useTranslation();
 
   const { addRow } = useAddShoppingRows();
+  // A line's estimate is in its list's currency.
+  const listCurrency = useListCurrency(listId);
+  const preferred = usePreferredCurrency();
 
   /** `true` once the item is added or its create is queued; `false` when refused. */
   const addItem = async (input: ShoppingListItemInput): Promise<boolean> => {
@@ -53,7 +58,12 @@ export function useAddShoppingItem({ listId }: UseAddShoppingItemOptions) {
       ...(input.notes && { notes: input.notes }),
       ...(input.category && { category: input.category }),
       ...(input.estimatedPrice && {
-        pricing: { estimatedPrice: parseDecimalInput(input.estimatedPrice) },
+        pricing: {
+          estimatedPrice: {
+            amount: parseDecimalInput(input.estimatedPrice),
+            currencyCode: listCurrency ?? preferred,
+          },
+        },
       }),
       brand: refByIdOrName(input.brandId, input.brandName),
       // Net weight is all-or-nothing — only send when both value and unit are set.

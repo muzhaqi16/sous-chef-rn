@@ -1,46 +1,17 @@
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { SettledFailure } from '#apollo/utils/settleMutation';
-import { useTranslation } from '#i18n';
-import { updateHomeWrite } from '#apollo/pendingWrites/sharedWrites';
-
-/** What a settings screen can change about a home through `updateHome`. */
-export type HomeFieldUpdates = {
-  name?: string;
-  allowJoinCode?: boolean;
-};
+import type { HomeChanges } from '#entities/home/domain/home';
+import { useUpdateHome } from '../offline/homeWrites';
 
 /**
- * Local-first and idempotent on a queued replay. Its own module because
- * `localFirstReplaySafety` reads a FILE for `localFirst` and holds every
- * operation that file names.
+ * Writes `homeId`'s settings, local-first. `fallback` is the copy a failure
+ * shows when its code has none; a form that shows the failure on its field
+ * passes `onField`, and nothing else shows it.
  */
 export function useUpdateHomeFields(homeId: string) {
-  const { t } = useTranslation();
-  // The mutation returns updated scalar fields; Apollo merges by __typename + id.
-  const updateHome = useLocalWrite(updateHomeWrite, {
-    fallback: t('errors.updateHomeFailed'),
-  });
-
-  /**
-   * `home` states the version the edit builds on. `fallback` is the copy a
-   * failure shows when its code has none. The failure, if any: a form that
-   * shows it on its field passes `onField`, and nothing else shows it.
-   */
-  const updateHomeFields = async (
-    updates: HomeFieldUpdates,
-    home: { version: number },
+  const { updateHome } = useUpdateHome();
+  const updateHomeFields = (
+    changes: HomeChanges,
     fallback: string,
-    { onField = false }: { onField?: boolean } = {},
-  ): Promise<SettledFailure | undefined> => {
-    const settled = await updateHome.send(
-      {
-        input: { id: homeId, ...updates, version: home.version },
-      },
-      { entity: { __typename: 'Home', id: homeId }, fields: updates },
-      { settle: { fallback, ...(onField && { present: 'none' }) } },
-    );
-    return settled.failure;
-  };
-
+    options?: { onField?: boolean },
+  ) => updateHome(homeId, changes, fallback, options);
   return { updateHomeFields };
 }

@@ -39,7 +39,6 @@ jest.mock('../wsLink', () => ({
   registerRefreshInFlightCheck: jest.fn(),
 }));
 
-import type { ApolloLink } from '@apollo/client/link';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import {
   getRefreshState,
@@ -48,18 +47,28 @@ import {
   proactiveTokenRefresh,
 } from '../refreshToken';
 import { useStore } from '#store';
-import type { ApolloClient } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  InMemoryCache,
+  Observable,
+} from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { OperationTypeNode, parse } from 'graphql';
 import { isNetworkError } from '#utils/isNetworkError';
 import { reconnectWebSocket } from '../wsLink';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import { isAuthRefusalCode } from '#utils/authErrorCodes';
+import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
 
-const mockedClient = {
-  mutate: jest.fn(),
-} as unknown as jest.Mocked<ApolloClient>;
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const mutate = jest.spyOn(client, 'mutate');
 const mockedUseStore = useStore as jest.Mocked<typeof useStore>;
 const mockedIsNetworkError = isNetworkError as jest.MockedFunction<
   typeof isNetworkError
@@ -74,7 +83,7 @@ describe('refreshToken', () => {
     clearRefreshState();
     // The client is injected at runtime (registerApolloClient) rather than
     // imported, so the refresh mutation reads it from the registered reference.
-    registerApolloClient(mockedClient);
+    registerApolloClient(client);
   });
 
   describe('getRefreshState', () => {
@@ -122,28 +131,24 @@ describe('refreshToken', () => {
 
   describe('attemptTokenRefresh', () => {
     const mockOperation = {
+      query: parse('query RefreshProbe { probe }'),
+      variables: {},
+      operationName: 'RefreshProbe',
+      operationType: OperationTypeNode.QUERY,
+      extensions: {},
       setContext: jest.fn(),
       getContext: jest.fn(() => ({ headers: {} })),
-    } as Partial<ApolloLink.Operation> as ApolloLink.Operation & {
-      setContext: jest.Mock;
-      getContext: jest.Mock;
-    };
+      client,
+    } satisfies ApolloLink.Operation;
 
-    const createMockForward = () => {
-      const mockForward = jest.fn(() => ({
-        subscribe: jest.fn(
-          (observer: {
-            next: (value: { data: string }) => void;
-            complete: () => void;
-          }) => {
-            observer.next({ data: 'result' });
+    const createMockForward = () =>
+      jest.fn(
+        () =>
+          new Observable<ApolloLink.Result>(observer => {
+            observer.next({ data: { probe: 'result' } });
             observer.complete();
-          },
-        ),
-      }));
-      return mockForward as Partial<ApolloLink.ForwardFunction> as ApolloLink.ForwardFunction &
-        jest.Mock;
-    };
+          }),
+      );
 
     beforeEach(() => {
       clearRefreshState();
@@ -160,12 +165,14 @@ describe('refreshToken', () => {
         setTokens: mockSetTokens,
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -197,12 +204,14 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-token',
-            refreshToken: 'new-refresh',
+            session: {
+              accessToken: 'new-token',
+              refreshToken: 'new-refresh',
+            },
           },
         },
       });
@@ -221,7 +230,7 @@ describe('refreshToken', () => {
               expect(mockOperation.setContext).toHaveBeenCalledWith({
                 skipErrorLink: true,
               });
-              expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+              expect(mutate).toHaveBeenCalledTimes(1);
               done();
             },
             error: done,
@@ -259,12 +268,14 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: null,
-            refreshToken: null,
+            session: {
+              accessToken: null,
+              refreshToken: null,
+            },
           },
         },
       });
@@ -287,12 +298,14 @@ describe('refreshToken', () => {
         setTokens: mockSetTokens,
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -316,7 +329,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
+      mutate.mockRejectedValue(
         new CombinedGraphQLErrors({
           errors: [
             {
@@ -345,7 +358,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
+      mutate.mockRejectedValue(
         new CombinedGraphQLErrors({
           errors: [
             {
@@ -380,7 +393,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
+      mutate.mockRejectedValue(
         new CombinedGraphQLErrors({
           errors: [
             {
@@ -413,7 +426,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'AuthenticationError',
@@ -462,7 +475,7 @@ describe('refreshToken', () => {
           setNeedsTokenRefresh: jest.fn(),
         }));
 
-        (mockedClient.mutate as jest.Mock).mockImplementation(() => {
+        mutate.mockImplementation(() => {
           call += 1;
           if (call === 1) {
             if (storesSuccessor) stored = 'successor-refresh-token';
@@ -481,8 +494,10 @@ describe('refreshToken', () => {
             data: {
               refresh: {
                 __typename: 'RefreshTokenPayload',
-                accessToken: 'access-from-successor',
-                refreshToken: 'refresh-after-successor',
+                session: {
+                  accessToken: 'access-from-successor',
+                  refreshToken: 'refresh-after-successor',
+                },
               },
             },
           });
@@ -499,10 +514,10 @@ describe('refreshToken', () => {
 
         attemptTokenRefresh(mockOperation, createMockForward()).subscribe({
           next: () => {
-            const calls = (mockedClient.mutate as jest.Mock).mock.calls;
-            expect(calls).toHaveLength(2);
+            const [, retry] = mutate.mock.calls;
+            expect(mutate).toHaveBeenCalledTimes(2);
             // The retry presents the successor, NOT the token just refused.
-            expect(calls[1][0].variables).toEqual({
+            expect(retry?.[0].variables).toEqual({
               input: { token: 'successor-refresh-token' },
             });
             expect(mockTokenRefreshFailed).not.toHaveBeenCalled();
@@ -521,9 +536,7 @@ describe('refreshToken', () => {
 
         attemptTokenRefresh(mockOperation, createMockForward()).subscribe({
           error: () => {
-            expect((mockedClient.mutate as jest.Mock).mock.calls).toHaveLength(
-              1,
-            );
+            expect(mutate.mock.calls).toHaveLength(1);
             expect(mockTokenRefreshFailed).toHaveBeenCalledWith('unknown');
             expect(mockTokenRefreshFailed).not.toHaveBeenCalledWith(
               'auth_rejected',
@@ -545,7 +558,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'AuthenticationError',
@@ -580,7 +593,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'AuthenticationError',
@@ -598,7 +611,7 @@ describe('refreshToken', () => {
       observable.subscribe({
         error: () => {
           expect(mockTokenRefreshFailed).toHaveBeenCalledWith('auth_rejected');
-          expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+          expect(mutate).toHaveBeenCalledTimes(1);
           done();
         },
       });
@@ -611,12 +624,14 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -625,9 +640,8 @@ describe('refreshToken', () => {
       const observable = attemptTokenRefresh(mockOperation, mockForward);
       observable.subscribe({
         next: () => {
-          const mutateArgs = (mockedClient.mutate as jest.Mock).mock
-            .calls[0][0];
-          expect(mutateArgs.errorPolicy).toBe('none');
+          const [first] = mutate.mock.calls;
+          expect(first?.[0].errorPolicy).toBe('none');
           done();
         },
         error: done,
@@ -643,7 +657,7 @@ describe('refreshToken', () => {
         setNeedsTokenRefresh: jest.fn(),
       });
       const networkErr = new Error('Network request failed');
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(networkErr);
+      mutate.mockRejectedValue(networkErr);
       (mockedIsNetworkError as jest.Mock).mockReturnValue(true);
       const mockForward = createMockForward();
 
@@ -683,7 +697,7 @@ describe('refreshToken', () => {
 
       it('classifies every waiter as the refresh itself when it fails on the network', async () => {
         const networkFailure = new Error('Network request failed');
-        (mockedClient.mutate as jest.Mock).mockRejectedValue(networkFailure);
+        mutate.mockRejectedValue(networkFailure);
         // Only the transport failure reads as network: an uncoded error handed
         // to a waiter must not pass for one.
         (mockedIsNetworkError as jest.Mock).mockImplementation(
@@ -701,9 +715,7 @@ describe('refreshToken', () => {
       });
 
       it('defers every waiter when the refresh fails on neither the credential nor the network', async () => {
-        (mockedClient.mutate as jest.Mock).mockRejectedValue(
-          new Error('setTokens threw'),
-        );
+        mutate.mockRejectedValue(new Error('setTokens threw'));
         (mockedIsNetworkError as jest.Mock).mockReturnValue(false);
 
         const verdicts = (await collectErrors(3)).map(classifyError);
@@ -716,7 +728,7 @@ describe('refreshToken', () => {
       });
 
       it('defers every waiter when the server refuses the refresh for a reason that keeps the session', async () => {
-        (mockedClient.mutate as jest.Mock).mockResolvedValue({
+        mutate.mockResolvedValue({
           data: {
             refresh: {
               __typename: 'ForbiddenError',
@@ -737,7 +749,7 @@ describe('refreshToken', () => {
       });
 
       it('classifies every waiter as auth when the server refuses the refresh', async () => {
-        (mockedClient.mutate as jest.Mock).mockRejectedValue(
+        mutate.mockRejectedValue(
           new CombinedGraphQLErrors({
             errors: [
               {
@@ -773,12 +785,14 @@ describe('refreshToken', () => {
         setTokens: mockSetTokens,
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'proactive-new-token',
-            refreshToken: 'proactive-new-refresh',
+            session: {
+              accessToken: 'proactive-new-token',
+              refreshToken: 'proactive-new-refresh',
+            },
           },
         },
       });
@@ -811,9 +825,7 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
-        new Error('Network error'),
-      );
+      mutate.mockRejectedValue(new Error('Network error'));
       (mockedIsNetworkError as jest.Mock).mockReturnValue(true);
 
       const result = await proactiveTokenRefresh();
@@ -827,12 +839,14 @@ describe('refreshToken', () => {
         setTokens: jest.fn(),
         setNeedsTokenRefresh: jest.fn(),
       });
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-token',
-            refreshToken: 'new-refresh',
+            session: {
+              accessToken: 'new-token',
+              refreshToken: 'new-refresh',
+            },
           },
         },
       });
@@ -864,12 +878,14 @@ describe('refreshToken', () => {
     beforeEach(() => {
       clearRefreshState();
       seedStore();
-      (mockedClient.mutate as jest.Mock).mockResolvedValue({
+      mutate.mockResolvedValue({
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'rotated-token',
-            refreshToken: 'rotated-refresh',
+            session: {
+              accessToken: 'rotated-token',
+              refreshToken: 'rotated-refresh',
+            },
           },
         },
       });
@@ -880,7 +896,7 @@ describe('refreshToken', () => {
         Array.from({ length: 6 }, () => proactiveTokenRefresh()),
       );
 
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
       expect(results).toEqual(Array(6).fill('rotated-token'));
     });
 
@@ -893,7 +909,7 @@ describe('refreshToken', () => {
 
       expect(await joiner).toBe('rotated-token');
       expect(await first).toBe('rotated-token');
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
     });
 
     it('refuses a new exchange inside MIN_REFRESH_INTERVAL', async () => {
@@ -901,26 +917,26 @@ describe('refreshToken', () => {
       // point would let a refresh that keeps failing start a fresh doomed
       // exchange per request rather than one per interval.
       await proactiveTokenRefresh();
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
 
       const throttled = await proactiveTokenRefresh();
 
       expect(throttled).toBeNull();
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
     });
 
     it('allows a new exchange once the interval has passed', async () => {
       await proactiveTokenRefresh();
       const MIN_REFRESH_INTERVAL_MS = 5000;
       const realNow = Date.now;
-      jest
+      const now = jest
         .spyOn(Date, 'now')
         .mockImplementation(() => realNow() + MIN_REFRESH_INTERVAL_MS + 1);
 
       expect(await proactiveTokenRefresh()).toBe('rotated-token');
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(2);
+      expect(mutate).toHaveBeenCalledTimes(2);
 
-      jest.restoreAllMocks();
+      now.mockRestore();
     });
 
     it('lets the socket recovery through the throttle', async () => {
@@ -929,12 +945,12 @@ describe('refreshToken', () => {
       // recovery silently no-ops for the window with nothing to tell the two
       // apart.
       await proactiveTokenRefresh();
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(1);
 
       const recovered = await proactiveTokenRefresh({ reason: 'recovery' });
 
       expect(recovered).toBe('rotated-token');
-      expect(mockedClient.mutate).toHaveBeenCalledTimes(2);
+      expect(mutate).toHaveBeenCalledTimes(2);
     });
 
     it('still throttles an ordinary caller after a recovery', async () => {
@@ -949,8 +965,10 @@ describe('refreshToken', () => {
       data: {
         refresh: {
           __typename: 'RefreshTokenPayload',
-          accessToken: 'rotated-token',
-          refreshToken: 'rotated-refresh',
+          session: {
+            accessToken: 'rotated-token',
+            refreshToken: 'rotated-refresh',
+          },
         },
       },
     };
@@ -976,7 +994,7 @@ describe('refreshToken', () => {
 
     it('has the writer judge the pair against the token it presented', async () => {
       const state = seedStore();
-      (mockedClient.mutate as jest.Mock).mockResolvedValue(rotated);
+      mutate.mockResolvedValue(rotated);
 
       await proactiveTokenRefresh();
 
@@ -990,7 +1008,7 @@ describe('refreshToken', () => {
     it('discards a pair whose session was cleared while it was in flight', async () => {
       const state = seedStore();
       state.setTokens.mockReturnValue('outlived');
-      (mockedClient.mutate as jest.Mock).mockResolvedValue(rotated);
+      mutate.mockResolvedValue(rotated);
 
       await expect(proactiveTokenRefresh()).resolves.toBeNull();
       expect(mockedReconnectWebSocket).not.toHaveBeenCalled();
@@ -1000,7 +1018,7 @@ describe('refreshToken', () => {
       const state = seedStore();
       state.setTokens.mockReturnValue('session_ending');
       let answer: (value: typeof rotated) => void = () => undefined;
-      (mockedClient.mutate as jest.Mock).mockImplementation(
+      mutate.mockImplementation(
         () =>
           new Promise(resolve => {
             answer = resolve;
@@ -1019,12 +1037,12 @@ describe('refreshToken', () => {
 
     it('opens no rotation while a session ends', async () => {
       seedStore();
-      (mockedClient.mutate as jest.Mock).mockResolvedValue(rotated);
+      mutate.mockResolvedValue(rotated);
 
       const token = await whileSessionEnds(() => proactiveTokenRefresh());
 
       expect(token).toBeNull();
-      expect(mockedClient.mutate).not.toHaveBeenCalled();
+      expect(mutate).not.toHaveBeenCalled();
     });
   });
 
@@ -1033,9 +1051,7 @@ describe('refreshToken', () => {
       // The starter converts its own failure to null in its catch. A joiner was
       // handed the in-flight promise raw, so it rejected — and authLink's
       // `?? token` fallback, which absorbs a resolved null, cannot absorb that.
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
-        new Error('Network down'),
-      );
+      mutate.mockRejectedValue(new Error('Network down'));
 
       const starter = proactiveTokenRefresh();
       const joiner = proactiveTokenRefresh();
@@ -1045,9 +1061,7 @@ describe('refreshToken', () => {
     });
 
     it('gives joiner and starter the same answer', async () => {
-      (mockedClient.mutate as jest.Mock).mockRejectedValue(
-        new Error('Network down'),
-      );
+      mutate.mockRejectedValue(new Error('Network down'));
 
       const [starter, ...joiners] = await Promise.all(
         Array.from({ length: 6 }, () => proactiveTokenRefresh()),

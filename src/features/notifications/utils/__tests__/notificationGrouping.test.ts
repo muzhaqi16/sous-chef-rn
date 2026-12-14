@@ -8,25 +8,32 @@ import {
   NotificationType,
   Priority,
 } from '#graphql/generated/schemaTypes';
-import type { DisplayNotification } from '../toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { t } from '#i18n';
 
-function makeNotification(
-  overrides: Partial<DisplayNotification> = {},
-): DisplayNotification {
+function makeNotification(overrides: Partial<Notification> = {}): Notification {
   return {
     id: 'n-1',
     type: NotificationType.NewItemAdded,
     isAuthoredContent: false,
     category: NotificationCategory.System,
     priority: Priority.Normal,
-    data: null,
+    data: {
+      kind: 'pantryChange',
+      pantryName: 'Kitchen',
+      actorNames: ['Sam'],
+      itemCount: 1,
+      items: [{ name: 'Milk' }],
+    },
     isTest: false,
     details: null,
+    title: null,
+    message: null,
+    sourceId: null,
+    pantryItemId: null,
     sentAt: new Date().toISOString(),
-    readAt: null,
     isRead: false,
-    requiresAction: false,
+    action: null,
     ...overrides,
   };
 }

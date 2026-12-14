@@ -1,8 +1,8 @@
-# The detail screen's read. A push opens it with an id alone, maybe before the
-# device holds the row, so the cache answers when it can and the server when not.
+# A notification a push names before the account's feed has brought it: read
+# once from the server and landed as its row.
 query NotificationDetail($id: ID!) {
   notification(id: $id) {
     id
-    ...useNotificationsOnLaunch_notification
+    ...notification_row
   }
 }

@@ -7,6 +7,9 @@ import { StyleSheet } from 'react-native-unistyles';
 // content rounds its own, so its leading edge meets the tray as a rounded end.
 // Its clip cannot cut a shadow: the shadow is the card's, outside it.
 
+/** A circular action's side, as drawn; its touch reaches the floor by slop. */
+export const CIRCULAR_ACTION_SIZE = 40;
+
 // Action containers overhang HORIZONTALLY only, tucked under the opaque row —
 // nothing covers a vertical overhang, so it paints a dark line above and below
 // the row on any swipe.
@@ -52,9 +55,10 @@ export const styles = StyleSheet.create(theme => {
       zIndex: theme.zIndex.raised, // above the row content, for touch priority
     },
 
+    // Its margins leave the room its slop reaches into (`SwipeActionButton`).
     circularActionButton: {
-      width: 40,
-      height: 40,
+      width: CIRCULAR_ACTION_SIZE,
+      height: CIRCULAR_ACTION_SIZE,
       borderRadius: theme.radii.full,
       justifyContent: 'center',
       alignItems: 'center',

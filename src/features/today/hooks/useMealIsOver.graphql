@@ -1,8 +1,11 @@
 # When the caller eats each meal: the times the cooking reminders count back
 # from, so Today and the reminders keep one clock.
 query MealTimes {
-  mealTimes {
-    mealType
-    time
+  me {
+    id
+    mealTimes {
+      mealType
+      time
+    }
   }
 }

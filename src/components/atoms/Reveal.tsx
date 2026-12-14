@@ -6,7 +6,6 @@ import Animated, {
 import { StyleSheet } from 'react-native-unistyles';
 import { motion } from '#theme/motion';
 import { useMotionEnabled } from '#hooks/animations/useMotionEnabled';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 
 // Attached from the container's first commit: a transition attached in the
 // commit that changes the height animates nothing.
@@ -75,7 +74,6 @@ export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
           {children}
         </View>
       ) : null}
-      <ThemeEpochSentinel />
     </Animated.View>
   );
 };

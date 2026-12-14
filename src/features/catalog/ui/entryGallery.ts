@@ -1,12 +1,5 @@
-import {
-  EntryImageSource,
-  type EntryImage,
-} from '#graphql/generated/schemaTypes';
+import type { EntryImage } from '#domain/image';
 import { galleryPhotos, MAX_GALLERY_PHOTOS } from '#utils/imageUtils';
-
-/** A household entry's photo, as its detail fragment selects it. */
-export type EntryImageRead = Pick<EntryImage, 'url' | 'source'> &
-  Partial<Pick<EntryImage, 'catalogImageId'>>;
 
 /**
  * The hero's pages for a household entry, the household's choice first: its
@@ -14,11 +7,11 @@ export type EntryImageRead = Pick<EntryImage, 'url' | 'source'> &
  * the front of the item's photos.
  */
 export function entryGallery<P extends { id: string }>(
-  image: EntryImageRead | null | undefined,
+  image: EntryImage | null | undefined,
   photos: readonly P[] | null | undefined,
 ): { leadImageUrl: string | null; photos: P[] } {
   const all = photos ?? [];
-  if (image?.source !== EntryImageSource.Household) {
+  if (image?.source !== 'HOUSEHOLD') {
     return { leadImageUrl: null, photos: galleryPhotos(all) };
   }
   const chosen = image.catalogImageId

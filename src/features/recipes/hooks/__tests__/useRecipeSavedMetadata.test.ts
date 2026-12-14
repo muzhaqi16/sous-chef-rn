@@ -1,263 +1,175 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
+import { anAccount } from '#/test-utils/builders/account';
+import { theSaves } from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   RemoveRecipeFromFavoritesDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { toastService } from '#services/toastService';
+import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { Telemetry } from '#services/telemetry';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { toastService } from '#services/toastService';
+import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { useRecipeSavedMetadata } from '../useRecipeSavedMetadata';
 
-// Reads just enough off the cached Recipe to assert the optimistic un-save.
-const SAVED_DETAILS_FRAGMENT = gql`
-  fragment _TestSavedDetails on Recipe {
-    id
-    savedDetails {
-      id
-    }
-  }
-`;
+/** The server takes an edit in, as offline or with the API down it is queued. */
+const queued = () =>
+  new EdgeServer().answers(UpdateFavoriteRecipeDocument, {
+    updateFavoriteRecipe: null,
+  });
 
-function seedRecipeWithSavedDetails() {
-  return seedCache([
+/** The hook, and the save as the Saved list shows it. */
+function renderSave(server: EdgeServer) {
+  const rendered = renderHookOnDevice(
+    () => ({
+      ...useRecipeSavedMetadata({ recipeId: 'r1' }),
+      save:
+        useSavedRecipes().saves.find(save => save.recipeId === 'r1') ?? null,
+    }),
     {
-      __typename: 'Recipe',
-      id: 'r1',
-      savedDetails: { __typename: 'SavedRecipe', id: 'sr1' },
+      // A save sitting in a folder, with notes.
+      seed: [
+        anAccount({ id: 'user-1' }),
+        theSaves({ recipeId: 'r1', folder: 'Weeknight', notes: 'Add chilli' }),
+      ],
+      link: server.link,
     },
-  ]);
+  );
+  return { ...rendered, server };
 }
 
-const readSavedDetails = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ savedDetails: { id: string } | null }>({
-    id: 'Recipe:r1',
-    fragment: SAVED_DETAILS_FRAGMENT,
-  })?.savedDetails;
+/** What the update sent first. */
+const firstUpdate = (server: EdgeServer) =>
+  server.requestsFor(UpdateFavoriteRecipeDocument)[0];
 
-/** Mock the unfavorite resolving as the success payload or a rejected member. */
-const unfavoriteMock = (
-  member:
-    | { __typename: 'RemoveRecipeFromFavoritesPayload' }
-    | { __typename: 'ForbiddenError' },
-): MockFor<typeof RemoveRecipeFromFavoritesDocument> => ({
-  request: {
-    query: RemoveRecipeFromFavoritesDocument,
-    variables: () => true,
-  },
-  result: {
-    data: {
-      removeRecipeFromFavorites:
-        member.__typename === 'RemoveRecipeFromFavoritesPayload'
-          ? {
-              __typename: 'RemoveRecipeFromFavoritesPayload',
-              savedRecipe: { __typename: 'SavedRecipe', id: 'sr1' },
-            }
-          : {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'no',
-            },
-    },
-  },
-});
-
-// Spies on the shared toast service and the global Telemetry auto-mock
-// outlive a test otherwise, so an assertion could be satisfied by a call an
-// earlier test made.
 beforeEach(() => {
   jest.clearAllMocks();
 });
-afterEach(() => {
-  jest.restoreAllMocks();
-});
 
-describe('useRecipeSavedMetadata — offline unfavorite', () => {
-  it('optimistically clears Recipe.savedDetails', async () => {
-    const cache = seedRecipeWithSavedDetails();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSavedMetadata({ recipeId: 'r1' }),
-      {
-        cache,
-        operationMocks: [
-          unfavoriteMock({ __typename: 'RemoveRecipeFromFavoritesPayload' }),
-        ],
-      },
+describe('useRecipeSavedMetadata — unfavorite', () => {
+  it('takes the save off the Saved list', async () => {
+    const { result } = renderSave(
+      new EdgeServer().answers(RemoveRecipeFromFavoritesDocument, {
+        removeRecipeFromFavorites: {
+          __typename: 'RemoveRecipeFromFavoritesPayload',
+          savedRecipe: { id: 'saved-r1' },
+        },
+      }),
     );
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
     });
 
-    expect(readSavedDetails(cache)).toBeNull();
+    expect(result.current.save).toBeNull();
   });
 
-  it('reverts savedDetails when the server rejects', async () => {
-    const cache = seedRecipeWithSavedDetails();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSavedMetadata({ recipeId: 'r1' }),
-      {
-        cache,
-        operationMocks: [unfavoriteMock({ __typename: 'ForbiddenError' })],
-      },
+  it('puts the save back when the server refuses', async () => {
+    const { result } = renderSave(
+      new EdgeServer().answers(RemoveRecipeFromFavoritesDocument, {
+        removeRecipeFromFavorites: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'no',
+        },
+      }),
     );
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
     });
 
-    // The optimistic clear is reverted from the snapshot.
-    expect(readSavedDetails(cache)).toEqual(
-      expect.objectContaining({ id: 'sr1' }),
-    );
+    expect(result.current.save).toMatchObject({
+      recipeId: 'r1',
+      folder: 'Weeknight',
+    });
   });
 });
 
-describe('useRecipeSavedMetadata — clearing an optional field', () => {
-  /** A saved recipe sitting in a folder, with notes. */
-  function seedSavedRecipe() {
-    return seedCache([
-      {
-        __typename: 'Recipe',
-        id: 'r1',
-        savedDetails: {
-          __typename: 'SavedRecipe',
-          id: 'sr1',
-          folder: 'Weeknight',
-          notes: 'Add chilli',
-          tags: [],
-          personalRating: null,
-        },
-      },
-    ]);
-  }
-
-  function updateMock() {
-    return recordMock(UpdateFavoriteRecipeDocument, {
-      data: {
-        updateFavoriteRecipe: {
-          __typename: 'UpdateFavoriteRecipePayload',
-          savedRecipe: { __typename: 'SavedRecipe', id: 'sr1' },
-        },
-      },
-    });
-  }
-
-  function renderWith(mock: MockedResponse) {
-    return renderHookWithApollo(
-      () =>
-        useRecipeSavedMetadata({
-          recipeId: 'r1',
-        }),
-      { cache: seedSavedRecipe(), operationMocks: [mock] },
+describe('useRecipeSavedMetadata — editing the save', () => {
+  it('sends an explicit null when the folder is removed, and shows it removed', async () => {
+    // An undefined value is dropped from the serialized variables, and an
+    // absent key means "leave unchanged".
+    const { result, server } = renderSave(
+      queued().holds(UpdateFavoriteRecipeDocument),
     );
-  }
-
-  it('sends an explicit null when the folder is removed', async () => {
-    // `folder ?? undefined` was dropped from the serialized variables, and an
-    // absent key means "leave unchanged" — so the server never cleared it and
-    // the mutation's own `update` wrote the old folder back over the row.
-    const update = updateMock();
-    const { result } = renderWith(update.mock);
 
     await act(async () => {
-      await result.current.handleUpdateFolder(null);
+      void result.current.handleUpdateFolder(null);
     });
 
-    expect(update.fired[0]).toEqual({
+    expect(result.current.save?.folder).toBeNull();
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ recipeId: 'r1', folder: null }),
     });
   });
 
   it('keeps the folder name when one is chosen', async () => {
-    const update = updateMock();
-    const { result } = renderWith(update.mock);
+    const { result, server } = renderSave(queued());
 
     await act(async () => {
       await result.current.handleUpdateFolder('Sunday');
     });
 
-    expect(update.fired[0]).toEqual({
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ folder: 'Sunday' }),
     });
+    expect(result.current.save?.folder).toBe('Sunday');
   });
 
   it('sends an explicit null when notes are emptied', async () => {
-    const update = updateMock();
-    const { result } = renderWith(update.mock);
+    const { result, server } = renderSave(queued());
 
     await act(async () => {
       await result.current.handleUpdateNotes('');
     });
 
-    expect(update.fired[0]).toEqual({
+    expect(firstUpdate(server)).toEqual({
       input: expect.objectContaining({ notes: null }),
     });
   });
 
   it('does not report success when the write was refused', async () => {
-    // The helper reverts the cache on a refusal. A success toast fired anyway
-    // told the user the opposite of what had just happened.
-    const successToast = jest.spyOn(toastService, 'success');
-    const errorToast = jest.spyOn(toastService, 'error');
-    const refused = recordMock(UpdateFavoriteRecipeDocument, {
-      error: new Error('refused'),
-    });
-
-    const { result } = renderWith(refused.mock);
+    const { result } = renderSave(
+      new EdgeServer().fails(
+        UpdateFavoriteRecipeDocument,
+        new Error('refused'),
+      ),
+    );
 
     await act(async () => {
       await result.current.handleUpdateFolder(null);
     });
 
-    expect(successToast).not.toHaveBeenCalled();
-    expect(errorToast).toHaveBeenCalledTimes(1);
+    expect(toastService.success).not.toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('names what refused the write and puts the folder back', async () => {
-    const errorToast = jest.spyOn(toastService, 'error');
-    const refused = recordMock(UpdateFavoriteRecipeDocument, {
-      data: {
+    const { result } = renderSave(
+      new EdgeServer().answers(UpdateFavoriteRecipeDocument, {
         updateFavoriteRecipe: {
           __typename: 'NotFoundError',
           code: ErrorCode.NotFound,
           resource: null,
         },
-      },
-    });
-    const cache = seedSavedRecipe();
-    const { result } = renderHookWithApollo(
-      () =>
-        useRecipeSavedMetadata({
-          recipeId: 'r1',
-        }),
-      { cache, operationMocks: [refused.mock] },
+      }),
     );
 
     await act(async () => {
       await result.current.handleUpdateFolder('Sunday');
     });
 
-    expect(errorToast).toHaveBeenCalledWith(getNotFoundMessage(null));
-    expect(cache.extract()['SavedRecipe:sr1']).toMatchObject({
-      folder: 'Weeknight',
-    });
+    expect(toastService.error).toHaveBeenCalledWith(getNotFoundMessage(null));
+    expect(result.current.save?.folder).toBe('Weeknight');
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'mutation_refused_total',
       1,
-      {
-        operation: operationNameOf(UpdateFavoriteRecipeDocument),
-        code: ErrorCode.NotFound,
-      },
+      expect.objectContaining({ code: ErrorCode.NotFound }),
     );
   });
 });

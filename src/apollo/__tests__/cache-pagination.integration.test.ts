@@ -4,14 +4,9 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
   possibleTypes: {},
 }));
 
-import { ApolloClient, gql, type DocumentNode } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '../cache';
-import { APOLLO_DEFAULT_OPTIONS } from '../defaultOptions';
-import { seedQuery, testMockLink } from '#/test-utils/apolloMockProvider';
-import {
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListTemplatesDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 type Cache = ReturnType<typeof makeCache>;
 type Vars = Record<string, unknown>;
@@ -28,6 +23,14 @@ interface Connection {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
   totalCount: number;
 }
+/** The entity a connection hangs off, as each document selects it. */
+interface Holder {
+  __typename: string;
+  id: string;
+  [field: string]: Connection | string;
+}
+/** Every document below: one root field answering the connection's holder. */
+type Answer = Record<string, Holder | null>;
 interface Page {
   /** The `fetchMore` cursor; without one the write is a cursorless (re)fetch. */
   after?: string;
@@ -37,8 +40,6 @@ interface Page {
 }
 
 const HOME: Entity = { __typename: 'Home', id: 'home-1' };
-const PANTRY: Entity = { __typename: 'Pantry', id: 'pantry-1' };
-const LIST: Entity = { __typename: 'ShoppingList', id: 'list-1' };
 
 /**
  * A `<type>Connection` page whose end cursor is `after-<its last id>`, or null
@@ -69,10 +70,10 @@ function connection(
 }
 
 interface ConnectionSpec {
-  query: DocumentNode;
+  query: TypedDocumentNode<Answer, Vars>;
   variables: Vars;
   /** The root field the connection hangs off, and the entity it answers. */
-  parent?: [root: string, entity: Entity];
+  parent: [root: string, entity: Entity];
   field: string;
   /** The node typename; edge and connection typenames derive from it. */
   type: string;
@@ -82,25 +83,19 @@ interface ConnectionSpec {
 const connectionOn =
   (spec: ConnectionSpec) =>
   (cache: Cache = makeCache()) => {
-    const answer = (nodes: (string | Node)[], page: Page = {}) => {
-      const conn = connection(spec.type, nodes, page);
-      if (!spec.parent) return { [spec.field]: conn };
-      const [root, entity] = spec.parent;
-      return { [root]: { ...entity, [spec.field]: conn } };
-    };
+    const [root, entity] = spec.parent;
+    const answer = (nodes: (string | Node)[], page: Page = {}) => ({
+      [root]: {
+        ...entity,
+        [spec.field]: connection(spec.type, nodes, page),
+      },
+    });
     const read = (variables?: Vars) => {
-      const options = {
+      const held = cache.readQuery({
         query: spec.query,
         variables: { ...spec.variables, ...variables },
-      };
-      if (!spec.parent) {
-        return cache.readQuery<Record<string, Connection | undefined>>(
-          options,
-        )?.[spec.field];
-      }
-      return cache.readQuery<
-        Record<string, Record<string, Connection | undefined> | undefined>
-      >(options)?.[spec.parent[0]]?.[spec.field];
+      })?.[root]?.[spec.field];
+      return typeof held === 'string' ? undefined : held;
     };
     /** What a reader sees: the rows, and where `fetchMore` resumes. */
     const state = (variables?: Vars) => {
@@ -132,29 +127,11 @@ const connectionOn =
     };
   };
 
-const HOMES = gql`
-  query Homes($after: String) {
-    homes(after: $after) {
-      edges {
-        node {
-          id
-          name
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-`;
-
-const PANTRY_LOCATIONS = gql`
-  query PantryLocations($id: ID!, $after: String) {
-    pantry(id: $id) {
+const PURCHASES: TypedDocumentNode<Answer, Vars> = gql`
+  query Purchases($after: String) {
+    home(id: "home-1") {
       id
-      storageLocationsConnection(after: $after) {
+      purchasesConnection(after: $after) {
         edges {
           node {
             id
@@ -170,14 +147,15 @@ const PANTRY_LOCATIONS = gql`
   }
 `;
 
-const LIST_ITEMS = gql`
-  query ListItems($id: ID!, $after: String, $filters: ShoppingListItemFilters) {
-    shoppingList(id: $id) {
+const NAMED_PURCHASES: TypedDocumentNode<Answer, Vars> = gql`
+  query NamedPurchases($after: String) {
+    home(id: "home-1") {
       id
-      itemsConnection(after: $after, filters: $filters) {
+      purchasesConnection(after: $after) {
         edges {
           node {
             id
+            itemName
           }
         }
         pageInfo {
@@ -190,51 +168,14 @@ const LIST_ITEMS = gql`
   }
 `;
 
-const PANTRY_ITEMS = gql`
-  query PantryItems($id: ID!, $after: String, $orderBy: PantryItemOrderBy) {
-    pantry(id: $id) {
-      id
-      itemsConnection(after: $after, orderBy: $orderBy) {
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
-
-const RECIPES = gql`
-  query Recipes($after: String) {
-    recipes(after: $after) {
-      edges {
-        node {
-          id
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-`;
-
-const USAGE_RECORDS = gql`
+const USAGE_RECORDS: TypedDocumentNode<Answer, Vars> = gql`
   query UsageRecords($id: ID!, $first: Int, $after: String) {
     pantryItem(id: $id) {
       id
       usageRecordsConnection(
         first: $first
         after: $after
-        orderBy: { usedAt: DESC }
+        orderBy: [{ field: USED_AT, direction: DESC }]
       ) {
         edges {
           node {
@@ -252,64 +193,42 @@ const USAGE_RECORDS = gql`
 `;
 
 // The detail screen reads a 100-edge window with no cursor; the history screen
-// pages. Both key to pantryItemBatchesConnection({pantryItemId}), so each write
-// has to leave the field able to satisfy the other's read.
-const BATCH_DETAIL = gql`
+// pages. Both key to the stack's batchesConnection({}), so each write has to
+// leave the field able to satisfy the other's read.
+const BATCH_DETAIL: TypedDocumentNode<Answer, Vars> = gql`
   query BatchDetail($pantryItemId: ID!) {
-    pantryItemBatchesConnection(pantryItemId: $pantryItemId, first: 100) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-const BATCH_HISTORY = gql`
-  query BatchHistory($pantryItemId: ID!, $first: Int, $after: String) {
-    pantryItemBatchesConnection(
-      pantryItemId: $pantryItemId
-      first: $first
-      after: $after
-    ) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-const LIST_ROWS_SELECTING_LIST = gql`
-  query ListRows($after: String) {
-    shoppingList(id: "list-1") {
+    pantryItem(id: $pantryItemId) {
       id
-      itemsConnection(first: 2, after: $after) {
+      batchesConnection(first: 100) {
         totalCount
-        edges {
-          cursor
-          node {
-            id
-            shoppingList {
-              id
-            }
-          }
-        }
         pageInfo {
           hasNextPage
           endCursor
+        }
+        edges {
+          node {
+            id
+          }
+        }
+      }
+    }
+  }
+`;
+
+const BATCH_HISTORY: TypedDocumentNode<Answer, Vars> = gql`
+  query BatchHistory($pantryItemId: ID!, $first: Int, $after: String) {
+    pantryItem(id: $pantryItemId) {
+      id
+      batchesConnection(first: $first, after: $after) {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+          }
         }
       }
     }
@@ -317,13 +236,13 @@ const LIST_ROWS_SELECTING_LIST = gql`
 `;
 
 // No connection the API pages by cursor has rows that select their owner, so
-// this one pages `membersConnection` as the cache would, which never checks
+// this one pages `invitesConnection` as the cache would, which never checks
 // arguments.
-const HOME_ROWS_SELECTING_HOME = gql`
+const HOME_ROWS_SELECTING_HOME: TypedDocumentNode<Answer, Vars> = gql`
   query HomeRows($after: String) {
     home(id: "home-1") {
       id
-      membersConnection(first: 2, after: $after) {
+      invitesConnection(first: 2, after: $after) {
         totalCount
         edges {
           cursor
@@ -343,38 +262,19 @@ const HOME_ROWS_SELECTING_HOME = gql`
   }
 `;
 
-const homes = connectionOn({
-  query: HOMES,
+const purchases = connectionOn({
+  query: PURCHASES,
   variables: {},
-  field: 'homes',
-  type: 'Home',
+  parent: ['home', HOME],
+  field: 'purchasesConnection',
+  type: 'Purchase',
 });
-const pantryLocations = connectionOn({
-  query: PANTRY_LOCATIONS,
-  variables: { id: PANTRY.id },
-  parent: ['pantry', PANTRY],
-  field: 'storageLocationsConnection',
-  type: 'StorageLocation',
-});
-const listItems = connectionOn({
-  query: LIST_ITEMS,
-  variables: { id: LIST.id },
-  parent: ['shoppingList', LIST],
-  field: 'itemsConnection',
-  type: 'ShoppingListItem',
-});
-const pantryItems = connectionOn({
-  query: PANTRY_ITEMS,
-  variables: { id: 'p-1' },
-  parent: ['pantry', { __typename: 'Pantry', id: 'p-1' }],
-  field: 'itemsConnection',
-  type: 'PantryItem',
-});
-const recipes = connectionOn({
-  query: RECIPES,
+const namedPurchases = connectionOn({
+  query: NAMED_PURCHASES,
   variables: {},
-  field: 'recipes',
-  type: 'Recipe',
+  parent: ['home', HOME],
+  field: 'purchasesConnection',
+  type: 'Purchase',
 });
 const usageRecords = connectionOn({
   query: USAGE_RECORDS,
@@ -386,28 +286,23 @@ const usageRecords = connectionOn({
 const batchDetail = connectionOn({
   query: BATCH_DETAIL,
   variables: { pantryItemId: 'pi-1' },
-  field: 'pantryItemBatchesConnection',
+  parent: ['pantryItem', { __typename: 'PantryItem', id: 'pi-1' }],
+  field: 'batchesConnection',
   type: 'PantryItemBatch',
 });
 const batchHistory = connectionOn({
   query: BATCH_HISTORY,
   variables: { pantryItemId: 'pi-1', first: 30 },
-  field: 'pantryItemBatchesConnection',
+  parent: ['pantryItem', { __typename: 'PantryItem', id: 'pi-1' }],
+  field: 'batchesConnection',
   type: 'PantryItemBatch',
-});
-const listRows = connectionOn({
-  query: LIST_ROWS_SELECTING_LIST,
-  variables: {},
-  parent: ['shoppingList', LIST],
-  field: 'itemsConnection',
-  type: 'ShoppingListItem',
 });
 const homeRows = connectionOn({
   query: HOME_ROWS_SELECTING_HOME,
   variables: {},
   parent: ['home', HOME],
-  field: 'membersConnection',
-  type: 'Membership',
+  field: 'invitesConnection',
+  type: 'HomeInvite',
 });
 
 /** Page `[a, b]`, then the last page `[c]`: every row held. */
@@ -419,18 +314,11 @@ const ABC_LOADED = {
 
 describe('cache pagination integration', () => {
   describe.each([
-    ['Query.homes (mergeConnectionByNodeId)', homes],
-    [
-      'Pantry.storageLocationsConnection (mergeConnectionByNodeId)',
-      pantryLocations,
-    ],
-    ['Query.recipes (mergeConnectionByNodeId)', recipes],
+    ['Home.purchasesConnection (mergeConnectionByNodeId)', purchases],
     [
       'PantryItem.usageRecordsConnection (mergeConnectionByNodeId)',
       usageRecords,
     ],
-    ['ShoppingList.itemsConnection (itemsConnectionFieldPolicy)', listItems],
-    ['Pantry.itemsConnection (itemsConnectionFieldPolicy)', pantryItems],
   ])('%s', (_name, open) => {
     it('appends a fetchMore page and keeps it, and its cursor, through a cursorless refetch of page one', () => {
       const conn = open();
@@ -536,81 +424,19 @@ describe('cache pagination integration', () => {
     });
   });
 
-  it.each([
-    [
-      'ShoppingList.itemsConnection',
-      listItems,
-      {},
-      { filters: { purchased: true } },
-    ],
-    [
-      'Pantry.itemsConnection',
-      pantryItems,
-      { orderBy: 'NAME_ASC' },
-      { orderBy: 'NAME_DESC' },
-    ],
-  ])(
-    'keeps each key argument of %s in its own entry',
-    (_name, open, one, other) => {
-      const conn = open();
-      conn.write(['a', 'b'], { variables: one });
-      conn.write(['b', 'a'], { variables: other });
-
-      expect(conn.ids(one)).toEqual(['a', 'b']);
-      expect(conn.ids(other)).toEqual(['b', 'a']);
-    },
-  );
-
-  // Forward-only paging can never bring a dropped row back.
-  describe.each([
-    ['ShoppingList.itemsConnection', listItems, 130, 25],
-    ['Pantry.itemsConnection', pantryItems, 250, 100],
-  ])('%s past one page', (_name, open, total, pageSize) => {
-    const all = Array.from({ length: total }, (_, i) => `r${i}`);
-    const loadAll = () => {
-      const conn = open();
-      for (let start = 0; start < total; start += pageSize) {
-        conn.write(all.slice(start, start + pageSize), {
-          after: start === 0 ? undefined : `after-r${start - 1}`,
-          hasNextPage: start + pageSize < total,
-          totalCount: total,
-        });
-      }
-      return conn;
-    };
-
-    it('keeps every row in order, through a refetch of its first page', () => {
-      const conn = loadAll();
-      expect(conn.ids()).toEqual(all);
-
-      conn.write(all.slice(0, pageSize), {
-        hasNextPage: true,
-        totalCount: total,
-      });
-      expect(conn.ids()).toEqual(all);
-    });
-
-    it('holds every row through a persist and a restore', () => {
-      const reopened = open();
-      reopened.cache.restore(loadAll().cache.extract());
-
-      expect(reopened.ids()).toEqual(all);
-    });
-  });
-
-  describe('Query.homes', () => {
+  describe('a connection merged by node id', () => {
     it("takes a refetched row's new fields and keeps the page after it", () => {
-      const lists = homes();
-      lists.write(['a'], { hasNextPage: true });
-      lists.write(['b'], { after: 'after-a' });
-      lists.write([{ id: 'a', name: 'Renamed' }], { hasNextPage: true });
+      const lists = namedPurchases();
+      lists.write([{ id: 'a', itemName: 'Soup' }], { hasNextPage: true });
+      lists.write([{ id: 'b', itemName: 'Stew' }], { after: 'after-a' });
+      lists.write([{ id: 'a', itemName: 'Renamed' }], { hasNextPage: true });
 
       expect(lists.ids()).toEqual(['a', 'b']);
-      expect(lists.read()?.edges[0]?.node.name).toBe('Renamed');
+      expect(lists.read()?.edges[0]?.node.itemName).toBe('Renamed');
     });
 
     it('reads the totalCount of the latest answer', () => {
-      const lists = homes();
+      const lists = purchases();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       expect(lists.read()?.totalCount).toBe(5);
 
@@ -622,7 +448,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads the same object after a refetch that changes nothing', () => {
-      const lists = homes();
+      const lists = purchases();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       const before = lists.read();
 
@@ -631,7 +457,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads a new object after a refetch that changes only totalCount', () => {
-      const lists = homes();
+      const lists = purchases();
       lists.write(['a'], { hasNextPage: true, totalCount: 3 });
       const before = lists.read();
 
@@ -641,142 +467,7 @@ describe('cache pagination integration', () => {
     });
   });
 
-  describe('ShoppingList.itemsConnection', () => {
-    it('keeps its cursor when a repeated fetchMore answers only rows it holds', () => {
-      const items = listItems();
-      items.write(['a', 'b'], { hasNextPage: true });
-      items.write(['c'], { after: 'after-b' });
-      // A race resends `after-b`; answered from there, more pages do follow.
-      items.write(['c'], { after: 'after-b', hasNextPage: true });
-
-      expect(items.state()).toEqual(ABC_LOADED);
-    });
-
-    it('accumulates a fetchMore page through a client', async () => {
-      const items = listItems();
-      const client = new ApolloClient({
-        cache: items.cache,
-        defaultOptions: APOLLO_DEFAULT_OPTIONS,
-        link: testMockLink([
-          {
-            request: { query: LIST_ITEMS, variables: { id: LIST.id } },
-            result: { data: items.answer(['a'], { hasNextPage: true }) },
-          },
-          {
-            request: {
-              query: LIST_ITEMS,
-              variables: { id: LIST.id, after: 'after-a' },
-            },
-            result: { data: items.answer(['b']) },
-          },
-        ]),
-      });
-
-      await client.query({ query: LIST_ITEMS, variables: { id: LIST.id } });
-      expect(items.ids()).toEqual(['a']);
-
-      await client
-        .watchQuery({ query: LIST_ITEMS, variables: { id: LIST.id } })
-        .fetchMore({ variables: { after: 'after-a' } });
-      expect(items.ids()).toEqual(['a', 'b']);
-    });
-  });
-
-  // A template is an ordinary list the items screen shows. The picker's answer
-  // carries no lines: in that shared entry they lacked what the screen reads.
-  describe('a template list read by the items screen and the template picker', () => {
-    const ID = 'list-1';
-    const LINES = Array.from({ length: 130 }, (_, i) => `line-${i}`);
-    const SCREEN = { id: ID, first: 25, isPurchased: false };
-
-    const screenPage = (cache: Cache, from: number, to: number) =>
-      seedQuery(cache, {
-        query: GetShoppingListItemsFilteredDocument,
-        variables: from === 0 ? SCREEN : { ...SCREEN, after: `c-${from - 1}` },
-        data: {
-          shoppingList: {
-            __typename: 'ShoppingList',
-            id: ID,
-            itemsConnection: {
-              edges: LINES.slice(from, to).map((id, offset) => ({
-                cursor: `c-${from + offset}`,
-                node: { id, sortOrder: id, shoppingList: { id: ID } },
-              })),
-              pageInfo: { hasNextPage: to < 130, endCursor: `c-${to - 1}` },
-              totalCount: 130,
-            },
-          },
-        },
-      });
-
-    const screenRead = (cache: Cache) => {
-      const conn = cache.readQuery({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: SCREEN,
-      })?.shoppingList?.itemsConnection;
-      return (
-        conn && {
-          ids: conn.edges.map(edge => edge.node.id),
-          endCursor: conn.pageInfo.endCursor,
-        }
-      );
-    };
-
-    it('reads whole after the picker, and pages on from its own cursor', () => {
-      const cache = makeCache();
-      screenPage(cache, 0, 25);
-
-      seedQuery(cache, {
-        query: GetShoppingListTemplatesDocument,
-        variables: { first: 50 },
-        data: {
-          shoppingLists: {
-            edges: [
-              { node: { __typename: 'ShoppingList', id: ID, name: 'Weekly' } },
-            ],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
-        },
-      });
-      expect(screenRead(cache)).toEqual({
-        ids: LINES.slice(0, 25),
-        endCursor: 'c-24',
-      });
-
-      for (let from = 25; from < 130; from += 25) {
-        screenPage(cache, from, Math.min(from + 25, 130));
-      }
-      expect(screenRead(cache)?.ids).toEqual(LINES);
-    });
-  });
-
-  describe('Query.recipes', () => {
-    it('lets a variable-less updateQuery reach the entry a variable-less read resolves', () => {
-      const list = recipes();
-      list.write(['a']);
-
-      // recipeCacheWriters' pattern: cache.updateQuery({ query }), no variables.
-      list.cache.updateQuery<{ recipes?: Connection }>(
-        { query: RECIPES },
-        data =>
-          data?.recipes
-            ? {
-                recipes: {
-                  ...data.recipes,
-                  edges: [
-                    ...data.recipes.edges,
-                    ...connection('Recipe', ['b']).edges,
-                  ],
-                },
-              }
-            : data,
-      );
-
-      expect(list.ids()).toEqual(['a', 'b']);
-    });
-  });
-
-  describe('pantryItemBatchesConnection shared by two operations', () => {
+  describe("a stack's batchesConnection shared by two operations", () => {
     // A detail write selecting no pageInfo strips it off the shared field, and
     // the history read goes permanently incomplete: offline it renders empty
     // over a cache holding every batch.
@@ -804,20 +495,20 @@ describe('cache pagination integration', () => {
   });
 
   describe('a page of rows the device has never held, each selecting its parent', () => {
-    it.each([
-      ['a list (itemsConnectionFieldPolicy)', listRows, { shoppingList: LIST }],
-      ['a home (mergeConnectionByNodeId)', homeRows, { home: HOME }],
-    ])('appends them on %s', (_name, open, parent) => {
-      const conn = open();
-      const rows = (ids: string[]) => ids.map(id => ({ id, ...parent }));
-      conn.write(rows(['a', 'b']), { hasNextPage: true, totalCount: 4 });
-      conn.write(rows(['c', 'd']), { after: 'after-b', totalCount: 4 });
+    it.each([['a home (mergeConnectionByNodeId)', homeRows, { home: HOME }]])(
+      'appends them on %s',
+      (_name, open, parent) => {
+        const conn = open();
+        const rows = (ids: string[]) => ids.map(id => ({ id, ...parent }));
+        conn.write(rows(['a', 'b']), { hasNextPage: true, totalCount: 4 });
+        conn.write(rows(['c', 'd']), { after: 'after-b', totalCount: 4 });
 
-      expect(conn.state()).toEqual({
-        ids: ['a', 'b', 'c', 'd'],
-        hasNextPage: false,
-        endCursor: 'after-d',
-      });
-    });
+        expect(conn.state()).toEqual({
+          ids: ['a', 'b', 'c', 'd'],
+          hasNextPage: false,
+          endCursor: 'after-d',
+        });
+      },
+    );
   });
 });

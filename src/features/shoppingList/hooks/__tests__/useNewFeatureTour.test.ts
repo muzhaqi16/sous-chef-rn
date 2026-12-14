@@ -1,11 +1,7 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useNewFeatureTour } from '../useNewFeatureTour';
-
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
 
 const RELEASED = '2026-10-20T00:00:00Z';
 
@@ -22,14 +18,12 @@ const signIn = (createdAt?: string) =>
     });
   });
 
-const allowed = () =>
-  renderHook(() =>
-    useNewFeatureTour({ introducedOn: RELEASED, flag: 'storeMode' }),
+/** Whether the tour may show, in a build with store mode on unless `on` says not. */
+const allowed = (on = true) =>
+  renderHookOnDevice(
+    () => useNewFeatureTour({ introducedOn: RELEASED, flag: 'storeMode' }),
+    { buildFlags: { storeMode: on } },
   ).result.current;
-
-beforeEach(() => {
-  jest.mocked(useFeatureFlag).mockReturnValue(true);
-});
 
 describe('useNewFeatureTour', () => {
   it('An existing user updates: the feature’s tour may show', () => {
@@ -49,7 +43,6 @@ describe('useNewFeatureTour', () => {
 
   it('The feature is switched off: its tour never shows', () => {
     signIn('2026-09-01T12:00:00Z');
-    jest.mocked(useFeatureFlag).mockReturnValue(false);
-    expect(allowed()).toBe(false);
+    expect(allowed(false)).toBe(false);
   });
 });

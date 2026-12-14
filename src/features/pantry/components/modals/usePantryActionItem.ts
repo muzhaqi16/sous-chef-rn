@@ -1,44 +1,22 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
-  GetPantryActionItemDocument,
-  PantryActionModal_PantryItemFragmentDoc,
-  type PantryActionModal_PantryItemFragment,
-} from '#features/pantry/components/modals/PantryActionModal.generated';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+  withItsUnit,
+  type StackWithUnit,
+} from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 
-/**
- * The item an open action modal acts on, read LIVE so a cache update reaches
- * the modal without re-snapshotting state. The query guarantees the full read
- * shape however the item arrived — `cache-first` is a no-op when the cache
- * satisfies it, so partial entries self-heal.
- */
+/** The stack an open action modal acts on, read live from the device. */
 export function usePantryActionItem(pantryItemId: string | null | undefined): {
-  pantryItem: PantryActionModal_PantryItemFragment | null;
-  loading: boolean;
+  pantryItem: StackWithUnit | null;
   state: DataState;
   retry: () => void;
 } {
-  const { loading, error, refetch } = useQuery(
-    GetPantryActionItemDocument,
-    pantryItemId
-      ? {
-          variables: { id: pantryItemId },
-          fetchPolicy: 'cache-first',
-          errorPolicy: 'all',
-        }
-      : skipToken,
-  );
-
-  const { data, complete } = useFragment({
-    fragment: PantryActionModal_PantryItemFragmentDoc,
-    fragmentName: 'PantryActionModal_pantryItem',
-    from: pantryItemId ? { __typename: 'PantryItem', id: pantryItemId } : null,
-  });
-
-  const pantryItem = pantryItemId && complete ? data : null;
+  const held = usePantryItem(pantryItemId ?? null);
+  // An action works in the stack's unit, which can land after the stack.
+  const pantryItem = withItsUnit(held);
   const state = useDataState({
-    loading,
-    error,
+    loading: !!held && !pantryItem,
     hasResult: !!pantryItem,
     isEmpty: false,
     skipped: !pantryItemId,
@@ -46,10 +24,9 @@ export function usePantryActionItem(pantryItemId: string | null | undefined): {
 
   return {
     pantryItem,
-    loading,
     state,
     retry: () => {
-      void refetch();
+      feedEngine.catchUp();
     },
   };
 }

@@ -4,7 +4,7 @@ import { View, Platform } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { CartesianChart, Line, Area } from 'victory-native';
 import { matchFont, Circle } from '@shopify/react-native-skia';
-import type { TimeSeriesDataPoint } from '#graphql/generated/schemaTypes';
+import type { TrendPoint } from '#features/pantry/domain/analytics';
 import { Text } from '#components/atoms/Text';
 import { typography } from '#theme/foundations/typography';
 import { motion } from '#theme/motion';
@@ -23,7 +23,7 @@ const axisFont = matchFont({
 
 interface TrendLineChartProps {
   /** One point per day: how many rows it holds. */
-  data: readonly Pick<TimeSeriesDataPoint, 'date' | 'count'>[];
+  data: readonly TrendPoint[];
   height?: number;
   showArea?: boolean;
   color?: string;

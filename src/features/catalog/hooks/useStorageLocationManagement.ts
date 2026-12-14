@@ -1,28 +1,22 @@
 import { toastService } from '#services/toastService';
-import { useDataState } from '#hooks/data/useDataState';
-import { skipToken, useQuery } from '@apollo/client/react';
-import {
-  GetStorageLocationsDocument,
-  type GetStorageLocationsQuery,
-} from '#features/catalog/graphql/storageLocation.generated';
+import { useDataState } from '#hooks/app/useDataState';
 import type {
-  LocationFieldsInputs,
-  RemoveLocationInputs,
-} from '#features/catalog/offline/localWrites';
-import type { UpdateStorageLocationInput } from '#graphql/generated/schemaTypes';
-import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
+  StorageLocation,
+  StorageLocationChanges,
+} from '#entities/storageLocation/domain/storageLocation';
+import { useStorageLocationsRead } from './useStorageLocationsRead';
+import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';
+import { useUpdateStorageLocation } from '#features/catalog/offline/storageLocationData';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useTranslation } from '#i18n';
 import {
   deleteStorageLocationWrite,
   markStorageLocationAsDefaultWrite,
-  updateStorageLocationWrite,
 } from '#features/catalog/offline/localWrites';
 
-/** Flat storage-location node as returned by `GetStorageLocations`. */
-type FlatStorageLocation =
-  GetStorageLocationsQuery['storageLocations']['edges'][number]['node'];
+/** Flat storage-location node, as the replica holds it. */
+type FlatStorageLocation = StorageLocation;
 
 /** Flat node augmented with the nested children built by {@link buildTreeFromFlatList}. */
 type StorageLocationTreeNode = FlatStorageLocation & {
@@ -80,46 +74,19 @@ function buildTreeFromFlatList(
  * Hook for managing storage locations in a home
  * Follows the same pattern as useShoppingListManagement and usePantryManagement
  */
-export function useStorageLocationManagement(
-  homeId: string | undefined,
-  pantryId?: string,
-) {
+export function useStorageLocationManagement(homeId: string | undefined) {
   const { t } = useTranslation();
-  const {
-    data: result,
-    variables,
-    loading,
-    error,
-    refetch,
-  } = useQuery(
-    GetStorageLocationsDocument,
-    homeId
-      ? {
-          variables: { homeId },
-          // `'all'` keeps cached data beside the error. `'ignore'` never sets
-          // `error` for either a GraphQL or a transport failure, so the error
-          // state below could not render.
-          errorPolicy: 'all',
-        }
-      : skipToken,
-  );
-  // `skipToken` keeps the last run's variables AND data, so a result for a
-  // previous home is dropped.
-  const data = variables.homeId === homeId ? result : undefined;
+  const { locations: held, loading, refetch } = useStorageLocationsRead(homeId);
 
-  // Reuse the lightweight create hook — it handles both ROOT_QUERY and
-  // Pantry.storageLocationsConnection cache updates so PantryMain tabs sync instantly.
-  const { createLocation, creating } = useCreateStorageLocation(
-    homeId,
-    pantryId,
-  );
+  // The home's one list is what the pantry tabs read too, so they sync at once.
+  const { createLocation, creating } = useCreateStorageLocation(homeId);
 
   // Every write here replays safely: update and set-default write absolute
   // fields on an existing `id`, and a delete converges server-side (`converged:
   // true` once gone, `NotFoundError` only for a row that never existed).
 
   // Each write below settles its own failure and toasts it — no `onError`.
-  const update = useLocalWrite(updateStorageLocationWrite, {
+  const update = useUpdateStorageLocation({
     fallback: t('errors.codes.genericRetry'),
     present: 'toast',
     // Else the stale version stays held and every retry conflicts again.
@@ -145,20 +112,19 @@ export function useStorageLocationManagement(
 
   const updateLocation = async (
     id: string,
-    input: Omit<UpdateStorageLocationInput, 'id'>,
+    changes: StorageLocationChanges,
   ) => {
-    // Input names ARE the StorageLocation field names except `parentLocationId`:
+    // Change names ARE the location's field names except `parentLocationId`:
     // the tree builder and delete guard read the nested `parentLocation`, so
     // writing the flat field alone moves nothing.
-    const { parentLocationId, ...directFields } = input;
+    const { parentLocationId, ...directFields } = changes;
     const nextParent =
       parentLocationId === undefined
         ? undefined
         : locations.find(location => location.id === parentLocationId) ?? null;
 
-    // Identity only: `writeEntityFields` normalizes `__typename`+`id` into a
-    // reference, so the child points AT the parent (a copy would strand its
-    // sub-label on a rename) and cannot clobber the parent's record.
+    // Identity only: the child names its parent, whose own row holds its
+    // label, so a rename of the parent reaches every child.
     const fields = {
       ...directFields,
       ...(nextParent !== undefined && {
@@ -172,7 +138,7 @@ export function useStorageLocationManagement(
     // for exactly this reason; ticking Default in the EDIT sheet has to as well,
     // or two rows read as default until the next fetch.
     const displaced =
-      input.isDefault === true
+      changes.isDefault === true
         ? locations.find(location => location.isDefault && location.id !== id)
         : undefined;
 
@@ -181,20 +147,14 @@ export function useStorageLocationManagement(
       fields,
       displacedId: displaced?.id,
     };
-    // The lock: an edit that crossed another answers VERSION_CONFLICT.
-    const version = locations.find(location => location.id === id)?.version;
-    const settled = await update.send(
-      { input: { ...input, id, ...(version !== undefined && { version }) } },
-      inputs,
-    );
+    const settled = await update.updateLocation(id, changes, inputs);
     // Covers BOTH outcomes that keep the edit: the server confirmed it, or the
     // queue took it. The only consumer reads truthiness.
     return !settled.failure;
   };
 
   const deleteLocation = async (id: string) => {
-    const inputs: RemoveLocationInputs = { pantryId };
-    const settled = await remove.send({ input: { id } }, inputs);
+    const settled = await remove.send({ input: { id } });
     if (settled.failure) return false;
 
     toastService.success(t('success.storageLocationDeleted'));
@@ -216,19 +176,15 @@ export function useStorageLocationManagement(
     return !settled.failure;
   };
 
-  // Preserve data even when query fails to prevent cascade failures
-  const locations = usePreservedNodes(data?.storageLocations, homeId ?? '');
+  const locations = held ?? [];
 
-  // The tree derives from the flat list, which the create/update/delete cache
-  // updaters keep fresh; no mutation touches `storageLocationTree`. Keyed on
-  // ids, so same-name locations under different parents stay distinct.
+  // Keyed on ids, so same-name locations under different parents stay distinct.
   const tree = buildTreeFromFlatList(locations);
   // A failed or offline read is never "no locations": the screen would offer
   // to add one the household may already have.
   const state = useDataState({
     loading,
-    error,
-    hasResult: !!data,
+    hasResult: held !== undefined,
     isEmpty: locations.length === 0,
     skipped: !homeId,
   });
@@ -239,13 +195,13 @@ export function useStorageLocationManagement(
     tree,
     state,
     creating,
-    updating: update.sending,
+    updating: update.updating,
 
     // Actions
     createLocation,
     updateLocation,
     deleteLocation,
     setDefaultLocation,
-    refetch: () => (homeId ? refetch() : Promise.resolve()),
+    refetch,
   };
 }

@@ -59,12 +59,11 @@ export const createHeldFieldLink = () =>
         if (!('data' in result) || !result.data || !result.errors?.length) {
           return result;
         }
-        const held = operation.client.cache.readQuery<Record<string, unknown>>({
+        const held: unknown = operation.client.cache.readQuery({
           query: operation.query,
           variables: operation.variables,
-          optimistic: false,
         });
-        if (!held) return result;
+        if (!isRecord(held)) return result;
         const data = result.errors.reduce<unknown>(
           (answer, { path }) => (path ? restored(answer, held, path) : answer),
           result.data,

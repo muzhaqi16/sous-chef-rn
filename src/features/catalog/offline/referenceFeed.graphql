@@ -1,0 +1,70 @@
+# The REFERENCE scope's rows, the feed alone filling them: each entity's `_row` fragment.
+query ReferenceFeedChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on OfflineLimits {
+        ...offlineLimits_row
+      }
+      ... on Unit {
+        ...unit_row
+      }
+      ... on Currency {
+        ...currency_row
+      }
+      ... on Category {
+        ...category_row
+      }
+      ... on StoreChain {
+        ...storeChain_row
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query ReferenceFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
+    endCursor
+    hasMore
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on OfflineLimits {
+          ...offlineLimits_row
+        }
+        ... on Unit {
+          ...unit_row
+        }
+        ... on Currency {
+          ...currency_row
+        }
+        ... on Category {
+          ...category_row
+        }
+        ... on StoreChain {
+          ...storeChain_row
+        }
+      }
+    }
+  }
+}

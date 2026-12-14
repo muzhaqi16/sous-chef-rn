@@ -3,6 +3,7 @@ import { useTutorialSequence, type TutorialStep } from '../useTutorialSequence';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 
 import { useStore } from '#store';
+import { replayTipsFor } from '#store/tipAccessors';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import {
@@ -20,19 +21,14 @@ const hints = () => useStore.getState().featureHintsShown;
 let mockTutorialsOn = true;
 let mockUserId = 'user-1';
 jest.mock('#store/useAppStore', () => ({
+  ...jest.requireActual('#store/useAppStore'),
   useUserId: () => mockUserId,
   useShowTutorials: () => mockTutorialsOn,
-  useAppStore: (select: (state: unknown) => unknown) =>
-    select(jest.requireActual('#store').useStore.getState()),
 }));
 
 let mockOverlayOpen = false;
 jest.mock('#components/providers/OverlayBackdropProvider', () => ({
   useOverlayOpen: () => mockOverlayOpen,
-}));
-
-jest.mock('#hooks/ui/useTutorialResetSignal', () => ({
-  useTutorialResetSignal: () => false,
 }));
 
 const rect: TargetRect = { x: 0, y: 0, width: 10, height: 10 };
@@ -53,7 +49,11 @@ const renderSequence = () =>
   );
 
 beforeEach(() => {
-  useStore.setState({ featureHintsShown: {}, lastUnpromptedTipAt: {} });
+  useStore.setState({
+    featureHintsShown: {},
+    lastUnpromptedTipAt: {},
+    toursMetElsewhere: {},
+  });
   startTutorialSession();
   mockTutorialsOn = true;
   mockUserId = 'user-1';
@@ -440,6 +440,33 @@ describe('useTutorialSequence — unprompted tips are rationed', () => {
     expect(
       renderTour({ startedByUser: true }).result.current.currentStep?.title,
     ).toBe('A');
+  });
+});
+
+describe('useTutorialSequence — tours met on another device', () => {
+  it('shows none unasked, and runs one the user starts', () => {
+    useStore.setState({ toursMetElsewhere: { 'user-1': true } });
+
+    expect(renderTour().result.current.currentStep).toBeNull();
+    expect(
+      renderTour({ startedByUser: true }).result.current.currentStep?.title,
+    ).toBe('A');
+  });
+});
+
+describe('useTutorialSequence — Replay tips', () => {
+  it('a tour put away mid-way shows again from its first step', () => {
+    const { result } = renderTour();
+    act(() => result.current.advanceInPlace());
+    act(() => result.current.pause());
+    expect(result.current.currentStep).toBeNull();
+
+    act(() => {
+      tutorialSession.replay();
+      replayTipsFor('user-1');
+    });
+
+    expect(result.current.currentStep?.title).toBe('A');
   });
 });
 

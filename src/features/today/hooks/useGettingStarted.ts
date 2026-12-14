@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { storeApi } from '#store';
-import { useAppStore, useSelectedHomeId, useUser } from '#store/useAppStore';
+import {
+  hideGettingStarted,
+  markGettingStartedDone,
+  retireGettingStarted,
+} from '#store/accessors';
+import {
+  useGettingStartedRecord,
+  useSelectedHomeId,
+  useUser,
+} from '#store/useAppStore';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
@@ -10,6 +18,7 @@ import { onTutorialEvent } from '#domain/tutorialEvents';
 import { Telemetry } from '#services/telemetry';
 import type { GuideItem } from '#domain/guides';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
+import { useHomeHasPlannedMeal } from '#entities/mealPlan/mealPlanData';
 import { GettingStartedDocument } from './useGettingStarted.generated';
 
 /** The first things worth doing, in the order the card lists them. */
@@ -45,9 +54,7 @@ export function useGettingStarted({
   const user = useUser();
   const userId = user?.id;
   const flagOn = useFeatureFlag('gettingStarted');
-  const record = useAppStore(state =>
-    userId ? state.gettingStarted[userId] : undefined,
-  );
+  const record = useGettingStartedRecord(userId);
   const homeId = useSelectedHomeId();
   const isFocused = useIsScreenFocused();
   const { canAddItems } = usePantryPermissions();
@@ -66,9 +73,8 @@ export function useGettingStarted({
   // failed read leaves each item as the device holds it, never undone.
   const { data, error } = useQuery(
     GettingStartedDocument,
-    showing && !acknowledging && isFocused && homeId
+    showing && !acknowledging && isFocused
       ? {
-          variables: { homeId },
           fetchPolicy: 'cache-and-network',
           nextFetchPolicy: 'cache-first',
         }
@@ -77,10 +83,7 @@ export function useGettingStarted({
   useApolloErrorLogger(GettingStartedDocument, error);
 
   const seen = new Set(record?.done ?? []);
-  const plannedMeal =
-    data?.mealPlans.edges.some(
-      ({ node }) => (node.mealPlanItemsConnection.totalCount ?? 0) > 0,
-    ) ?? false;
+  const plannedMeal = useHomeHasPlannedMeal(showing ? homeId : null);
   const doneNow: Record<GettingStartedItem, boolean> = {
     stock: (pantryItemCount ?? 0) > 0,
     shop: false,
@@ -99,7 +102,7 @@ export function useGettingStarted({
   useEffect(() => {
     if (!userId || newlyDone === '') return;
     const done = newlyDone.split(',');
-    storeApi.getState().markGettingStartedDone(userId, done);
+    markGettingStartedDone(userId, done);
     for (const item of done) {
       Telemetry.trackEvent('getting_started_item_done', { item });
     }
@@ -110,7 +113,7 @@ export function useGettingStarted({
     if (!userId || !eligible) return;
     return onTutorialEvent(event => {
       if (event === 'list.movedToPantry') {
-        storeApi.getState().markGettingStartedDone(userId, ['shop']);
+        markGettingStartedDone(userId, ['shop']);
       }
     });
   }, [userId, eligible]);
@@ -123,7 +126,7 @@ export function useGettingStarted({
   if (acknowledging && !isFocused) setAcknowledging(false);
   useEffect(() => {
     if (acknowledging && userId) {
-      storeApi.getState().retireGettingStarted(userId);
+      retireGettingStarted(userId);
     }
   }, [acknowledging, userId]);
 
@@ -137,7 +140,7 @@ export function useGettingStarted({
       : null,
     /** Hidden on this device until Replay tips. */
     hide: () => {
-      if (userId) storeApi.getState().hideGettingStarted(userId);
+      if (userId) hideGettingStarted(userId);
     },
   };
 }

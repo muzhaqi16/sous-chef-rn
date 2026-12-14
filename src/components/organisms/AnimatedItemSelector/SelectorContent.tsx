@@ -20,7 +20,7 @@ import { Text } from '#components/atoms/Text';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { motion } from '#theme/motion';
 import { EmptyState } from '#components/molecules/EmptyState';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 interface SelectorContentProps<T extends SelectableItem> {
   config: SelectorConfig<T>;
@@ -57,7 +57,12 @@ const LoadMoreRow = ({
   }
   if (offline) {
     return (
-      <PaginationFooter hasMore isFetchingMore={false} itemCount={itemCount} />
+      <PaginationFooter
+        hasMore
+        isFetchingMore={false}
+        itemCount={itemCount}
+        networkWithheld={offline}
+      />
     );
   }
   return (

@@ -1,0 +1,45 @@
+# Sets App Settings > Navigation Labels to SHOWN ("true" or "false") and
+# returns to the Today tab. A no-op when the switch already matches.
+appId: dev.souschef.app
+name: Set navigation labels (subflow)
+tags:
+  - subflow
+---
+- tapOn:
+    id: tab-today
+- tapOn:
+    id: tab-profile
+- scrollUntilVisible:
+    element:
+      id: profile-menu-appSettings
+- tapOn:
+    id: profile-menu-appSettings
+- scrollUntilVisible:
+    element:
+      id: settings-navigation-labels-switch
+- runFlow:
+    when:
+      true: ${SHOWN == 'true'}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: settings-navigation-labels-switch
+              checked: false
+          commands:
+            - tapOn:
+                id: settings-navigation-labels-switch
+- runFlow:
+    when:
+      true: ${SHOWN == 'false'}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: settings-navigation-labels-switch
+              checked: true
+          commands:
+            - tapOn:
+                id: settings-navigation-labels-switch
+- back
+- back

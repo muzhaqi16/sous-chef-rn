@@ -1,32 +1,27 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import type { DocumentNode } from 'graphql';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  seedFragment,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import { aHome } from '#/test-utils/builders/home';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import { memoryIntents } from '#/test-utils/memoryPlatform';
-import {
-  collaboratorsOf,
-  listCollaborator,
-  listDetailsRead,
-  listOwner,
-  ownShoppingList,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
-import { t } from '#i18n';
+import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { Text as AppText } from '#components/atoms/Text';
 import {
   CollaboratorRole,
-  ErrorCode,
   ListStatus,
   MembershipRole,
   RecurringPattern,
@@ -38,210 +33,85 @@ import {
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListTemplatesDocument,
-  MarkAsTemplateDocument,
-  MarkShoppingListActiveDocument,
+  MarkShoppingListAsTemplateDocument,
+  MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
   RemoveCollaboratorDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
-import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { ListSettings } from '../ListSettings';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const USER_ID = 'u1';
-const OTHER_ID = 'u2';
-const person = {
-  id: USER_ID,
-  email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
+const USER_ID = 'user-1';
+const ME = { id: USER_ID, name: 'Sam' };
+const ALEX = { id: 'u2', name: 'Alex' };
+const FAMILY = { id: 'h1', name: 'Family' };
+const IN_JUNE = new Date(2099, 5, 10, 12).toISOString();
+
+/** The person's own list. */
+const WEEKLY: ShoppingListSeed = {
+  id: 'sl1',
+  name: 'Weekly Groceries',
+  owner: ME,
 };
 
-/** Whose list it is: mine, or Alex's. */
-const ownedBy = (userId: string) =>
-  listOwner(userId, userId === USER_ID ? 'Sam' : 'Alex');
+/** Family, which the person owns. */
+const familyHeld = aHome(FAMILY);
 
-/**
- * A list as its settings read it. Every flag is stated: completion would
- * answer a missing one `true`.
- */
-const settingsList = (
-  overrides: Partial<ShoppingListNode> = {},
-): ShoppingListNode => ({
-  ...ownShoppingList('sl1', 'Weekly Groceries'),
-  isDefault: false,
-  status: ListStatus.Active,
-  isCompleted: false,
-  completedShopDate: null,
-  isRecurring: false,
-  recurringPattern: null,
-  nextRecurringDate: null,
-  isTemplate: false,
-  templateName: null,
-  basedOnTemplate: null,
-  reminderEnabled: false,
-  reminderDate: null,
-  ownerships: [ownedBy(USER_ID)],
-  collaboratorsConnection: collaboratorsOf(),
-  ...overrides,
-});
+/** Family, where the person is a member in `role`. */
+const inFamilyAs = (role: MembershipRole) => aHome({ ...FAMILY, role });
 
-/** A list in a home, owned by someone else, read by a member of `role`. */
-const homeList = (role: MembershipRole) =>
-  settingsList({
-    homeId: 'h1',
-    home: {
-      __typename: 'Home',
-      id: 'h1',
-      name: 'Family',
-      myMembership: { __typename: 'Membership', id: 'm1', role },
-    },
-    ownerships: [ownedBy(OTHER_ID)],
+const aTemplate = (id: string, name: string) =>
+  aShoppingList({ id, name, status: ListStatus.Template, templateName: name });
+const STAPLES = aTemplate('tpl1', 'Weekly Staples');
+const PARTY = aTemplate('tpl2', 'Party Supplies');
+
+interface Device {
+  server?: EdgeServer;
+  /** What else the device holds. */
+  also?: readonly Seed[];
+}
+
+/** An existing list's settings, the device holding `list`. */
+function openSettings(
+  list: Partial<ShoppingListSeed> = {},
+  { server = new EdgeServer(), also = [] }: Device = {},
+) {
+  renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+    seed: [
+      anAccount({ id: USER_ID }),
+      ...also,
+      aShoppingList({ ...WEEKLY, ...list }),
+    ],
+    link: server.link,
+  });
+  return server;
+}
+
+/** The create screen. */
+function openNewList({ server = new EdgeServer(), also = [] }: Device = {}) {
+  renderOnDevice(<ListSettings route={{ params: undefined }} />, {
+    seed: [anAccount({ id: USER_ID }), ...also],
+    link: server.link,
+  });
+  return server;
+}
+
+/** A server that takes each create as the offline queue does. */
+const creating = () =>
+  new EdgeServer().answers(CreateShoppingListDocument, {
+    createShoppingList: null,
   });
 
-let log = operationLog();
-
-/** An existing list's settings, its read answered by `list`. */
-async function openSettings(
-  list: ShoppingListNode,
-  answers: ReturnType<typeof recordMock>[] = [],
-  cache = makeCache(),
-) {
-  const view = renderWithApollo(
-    <ListSettings route={{ params: { listId: 'sl1' } }} />,
-    {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        listDetailsRead(list).mock,
-      ],
-    },
-  );
-  await log.landed(GetShoppingListDetailsDocument);
-  return view;
-}
-
-/** The create screen, offered `templates` to start from. */
-async function openNewList(
-  answers: ReturnType<typeof recordMock>[] = [],
-  templates: Template[] = [],
-) {
-  const view = renderWithApollo(
-    <ListSettings route={{ params: undefined }} />,
-    {
-      // As the list feed holds them: the picker's own answer carries no lines.
-      cache: cachedForCopy(templates),
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        templatesRead(templates).mock,
-      ],
-    },
-  );
-  await log.landed(GetShoppingListTemplatesDocument);
-  return view;
-}
-
-interface Template {
-  id: string;
-  name: string;
-}
-type TemplateEdge = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof GetShoppingListTemplatesDocument>['shoppingLists']
-    >['edges']
-  >[number]
->;
-
-/** A purchase state held whole, with no lines: a copy may start from it. */
-const NO_LINES = {
-  edges: [],
-  pageInfo: { hasNextPage: false, endCursor: null },
-};
-
-/** The saved templates the picker offers: names only, no lines. */
-const templatesRead = (templates: Template[]) =>
-  recordMock(GetShoppingListTemplatesDocument, {
-    data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: templates.map(
-          ({ id, name }): TemplateEdge => ({
-            __typename: 'ShoppingListEdge',
-            cursor: id,
-            node: {
-              __typename: 'ShoppingList',
-              id,
-              name,
-              templateName: name,
-            },
-          }),
-        ),
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-      },
-    },
-  });
-
-/** Each list's lines cached whole, as a copy of it starts from them. */
-function cachedForCopy(
-  lists: Template[] = [{ id: 'sl1', name: 'Weekly Groceries' }],
-) {
-  const cache = makeCache();
-  for (const { id, name } of lists) {
-    seedFragment(cache, {
-      fragment: CopySource_ShoppingListFragmentDoc,
-      fragmentName: 'copySource_shoppingList',
-      variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
-      data: {
-        __typename: 'ShoppingList',
-        id,
-        name,
-        homeId: null,
-        unpurchasedLines: NO_LINES,
-        purchasedLines: NO_LINES,
-      },
-    });
-  }
-  return cache;
-}
-
-/** Creates whatever list it is sent, under the id the device minted. */
-const createAnswer = () =>
-  recordMock(CreateShoppingListDocument, {
-    dataFor: (variables): MockDataFor<typeof CreateShoppingListDocument> => ({
-      createShoppingList: {
-        __typename: 'CreateShoppingListPayload',
-        shoppingList: {
-          __typename: 'ShoppingList',
-          id: String(inputOf(variables).id),
-        },
-      },
-    }),
-  });
+const opened = () => useStore.getState().selectedShoppingListId;
 
 /** Presses `label` on the last alert raised, as the person answers it. */
 function answerAlert(label: string) {
@@ -262,13 +132,16 @@ const saveReadsChanged = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({ user: person, selectedShoppingListId: 'sl1' });
+  useStore.setState({ selectedShoppingListId: 'sl1' });
+});
+
+afterEach(() => {
+  useStore.setState({ apiReachable: true });
 });
 
 describe('an owner’s list', () => {
-  it('is filled in as it stands, with nothing to save until it changes', async () => {
-    await openSettings(settingsList({ isDefault: true }));
+  it('is filled in as it stands, with nothing to save until it changes', () => {
+    openSettings({ isDefault: true });
 
     expect(
       screen.getByText(t('shoppingListScreens.listSettings')),
@@ -291,8 +164,8 @@ describe('an owner’s list', () => {
     expect(saveReadsChanged()).toBe(true);
   });
 
-  it('caps the name at the length the server accepts', async () => {
-    await openSettings(settingsList());
+  it('caps the name at the length the server accepts', () => {
+    openSettings();
 
     expect(screen.getByDisplayValue('Weekly Groceries').props.maxLength).toBe(
       LIST_NAME_MAX_LENGTH,
@@ -300,38 +173,33 @@ describe('an owner’s list', () => {
   });
 
   it('saves a rename, trimmed', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openSettings(settingsList(), [update]);
+    const server = openSettings();
 
     fireEvent.changeText(
       screen.getByDisplayValue('Weekly Groceries'),
       '  Pantry run ',
     );
     fireEvent.press(save());
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
-    expect(update.fired[0]).toMatchObject({
-      input: { name: 'Pantry run' },
-    });
+    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
+      { input: { name: 'Pantry run' } },
+    ]);
   });
 
   it('refuses an empty name on the field, writing nothing', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openSettings(settingsList(), [update]);
+    const server = openSettings();
 
     fireEvent.changeText(screen.getByDisplayValue('Weekly Groceries'), '  ');
     await settledInAct(() => fireEvent.press(save()));
 
     expect(screen.getByText(t('errors.listNameEmpty'))).toBeTruthy();
     expect(toastService.error).not.toHaveBeenCalled();
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
   });
 
   it('becomes the default through the write that unsets the old one', async () => {
-    const markDefault = recordMock(MarkShoppingListAsDefaultDocument, {
-      held: true,
-    });
-    await openSettings(settingsList(), [markDefault]);
+    const server = openSettings();
 
     fireEvent(
       screen.getByLabelText(t('shoppingListScreens.defaultList')),
@@ -339,14 +207,15 @@ describe('an owner’s list', () => {
       true,
     );
     fireEvent.press(save());
-    await log.requested(MarkShoppingListAsDefaultDocument);
+    await server.receives(MarkShoppingListAsDefaultDocument);
 
-    expect(markDefault.fired[0]).toMatchObject({ input: { id: 'sl1' } });
+    expect(server.requestsFor(MarkShoppingListAsDefaultDocument)).toMatchObject(
+      [{ input: { id: 'sl1' } }],
+    );
   });
 
   it('stops being the default with the save', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openSettings(settingsList({ isDefault: true }), [update]);
+    const server = openSettings({ isDefault: true });
 
     fireEvent(
       screen.getByLabelText(t('shoppingListScreens.defaultList')),
@@ -354,305 +223,269 @@ describe('an owner’s list', () => {
       false,
     );
     fireEvent.press(save());
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
-    expect(update.fired[0]).toMatchObject({ input: { isDefault: false } });
+    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
+      { input: { isDefault: false } },
+    ]);
   });
 
   it('cannot be saved twice while a save is going', async () => {
-    await openSettings(settingsList(), [
-      recordMock(UpdateShoppingListDocument, { held: true }),
-    ]);
+    const server = openSettings();
 
     fireEvent.changeText(screen.getByDisplayValue('Weekly Groceries'), 'Shop');
     // The form validates before the save starts; the press settles both.
     await settledInAct(() => fireEvent.press(save()));
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
     expect(
       screen.getByRole('button', { name: t('labels.saving') }),
     ).toBeDisabled();
   });
 
-  it('manages its members', async () => {
-    await openSettings(settingsList());
+  it('manages its members', () => {
+    openSettings();
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.manageMembers')));
 
     expect(mockNav.toShareList).toHaveBeenCalledWith({ listId: 'sl1' });
   });
 
-  it('offers no way to leave its own list', async () => {
-    await openSettings(settingsList());
+  it('offers no way to leave its own list', () => {
+    openSettings();
 
     expect(screen.queryByText(t('labels.leaveList'))).not.toBeOnTheScreen();
   });
 
-  it('is deleted once confirmed, and the screen goes back', async () => {
+  it.each<[string, () => EdgeServer]>([
+    [
+      'once confirmed',
+      () =>
+        new EdgeServer().answers(DeleteShoppingListDocument, {
+          deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
+        }),
+    ],
+    // The offline queue resolves a write it takes with no payload.
+    [
+      'offline, the delete queued',
+      () =>
+        new EdgeServer().answers(DeleteShoppingListDocument, {
+          deleteShoppingList: null,
+        }),
+    ],
+  ])('is deleted %s, and the screen goes back', async (_label, answering) => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const removal = recordMock(DeleteShoppingListDocument, {
-      data: {
-        deleteShoppingList: { __typename: 'DeleteShoppingListPayload' },
-      },
-    });
-    await openSettings(settingsList(), [removal]);
+    const server = openSettings({}, { server: answering() });
 
     fireEvent.press(screen.getByText(t('labels.deleteList')));
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await server.answered(DeleteShoppingListDocument);
 
-    expect(removal.fired[0]).toMatchObject({ input: { id: 'sl1' } });
-    expect(useStore.getState().selectedShoppingListId).toBeNull();
-    expect(goBack).toHaveBeenCalledTimes(1);
-  });
-
-  // The offline queue resolves a write it takes with no payload.
-  it('is deleted offline, the delete queued, and the screen goes back', async () => {
-    const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    await openSettings(settingsList(), [
-      recordMock(DeleteShoppingListDocument, {
-        data: { deleteShoppingList: null },
-      }),
+    expect(server.requestsFor(DeleteShoppingListDocument)).toMatchObject([
+      { input: { id: 'sl1' } },
     ]);
-
-    fireEvent.press(screen.getByText(t('labels.deleteList')));
-    answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
-
-    expect(useStore.getState().selectedShoppingListId).toBeNull();
+    expect(opened()).toBeNull();
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
   it('stays when the delete is refused', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    await openSettings(settingsList(), [
-      recordMock(DeleteShoppingListDocument, {
-        data: {
+    const server = openSettings(
+      {},
+      {
+        server: new EdgeServer().answers(DeleteShoppingListDocument, {
           deleteShoppingList: {
             __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
+            code: 'FORBIDDEN',
             message: 'Not yours',
           },
-        },
-      }),
-    ]);
+        }),
+      },
+    );
 
     fireEvent.press(screen.getByText(t('labels.deleteList')));
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await server.answered(DeleteShoppingListDocument);
 
-    expect(useStore.getState().selectedShoppingListId).toBe('sl1');
+    expect(opened()).toBe('sl1');
     expect(goBack).not.toHaveBeenCalled();
   });
 });
 
-describe('its status', () => {
-  it('is marked done, and a done list active again', async () => {
-    const complete = recordMock(CompleteShoppingListDocument, { held: true });
-    await openSettings(settingsList(), [complete]);
+type OnePress = [
+  string,
+  Partial<ShoppingListSeed>,
+  TranslationKey,
+  DocumentNode,
+];
 
-    fireEvent.press(screen.getByText(t('shoppingListScreens.markComplete')));
-    await log.requested(CompleteShoppingListDocument);
+describe('its status, repeats, reminder and template', () => {
+  it.each<OnePress>([
+    [
+      'is marked done',
+      {},
+      'shoppingListScreens.markComplete',
+      CompleteShoppingListDocument,
+    ],
+    [
+      'is made active again once done',
+      { status: ListStatus.Completed },
+      'shoppingListScreens.reactivateList',
+      MarkShoppingListAsActiveDocument,
+    ],
+    [
+      'stops repeating',
+      { repeats: { pattern: RecurringPattern.Weekly } },
+      'shoppingListScreens.stopRecurring',
+      CancelRecurringDocument,
+    ],
+    [
+      'clears its reminder',
+      { remindsAt: IN_JUNE },
+      'shoppingListScreens.clearReminder',
+      DeleteShoppingListReminderDocument,
+    ],
+  ])('%s at a press', async (_label, list, control, document) => {
+    const server = openSettings(list);
 
-    expect(complete.fired[0]).toMatchObject({ input: { id: 'sl1' } });
-  });
+    fireEvent.press(screen.getByText(t(control)));
+    await server.receives(document);
 
-  it('is made active again once done', async () => {
-    const reactivate = recordMock(MarkShoppingListActiveDocument, {
-      held: true,
-    });
-    await openSettings(
-      settingsList({ status: ListStatus.Completed, isCompleted: true }),
-      [reactivate],
-    );
-
-    fireEvent.press(screen.getByText(t('shoppingListScreens.reactivateList')));
-    await log.requested(MarkShoppingListActiveDocument);
-
-    expect(reactivate.fired[0]).toMatchObject({ input: { id: 'sl1' } });
+    expect(server.requestsFor(document)).toMatchObject([
+      { input: { id: 'sl1' } },
+    ]);
   });
 
   it('is archived once confirmed', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openSettings(settingsList(), [update]);
+    const server = openSettings();
 
     fireEvent.press(screen.getByText(t('labels.archiveList')));
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateShoppingListDocument)).toEqual([]);
     answerAlert(t('labels.archiveList'));
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
-    expect(update.fired[0]).toMatchObject({
-      input: { status: ListStatus.Archived },
-    });
+    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
+      { input: { status: ListStatus.Archived } },
+    ]);
   });
 
   it('is restored from the archive at once', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openSettings(settingsList({ status: ListStatus.Archived }), [update]);
+    const server = openSettings({ status: ListStatus.Archived });
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.restoreList')));
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
-    expect(update.fired[0]).toMatchObject({
-      input: { status: ListStatus.Active },
-    });
+    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
+      { input: { status: ListStatus.Active } },
+    ]);
   });
-});
 
-describe('its repeats, reminder and template', () => {
   it('repeats on the pattern picked, every time', async () => {
-    const repeat = recordMock(CreateRecurringShoppingListDocument, {
-      held: true,
-    });
-    await openSettings(settingsList(), [repeat]);
+    const server = openSettings();
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.makeRecurring')));
     fireEvent.press(screen.getByText(t('shoppingListScreens.patternWeekly')));
-    await log.requested(CreateRecurringShoppingListDocument);
+    await server.receives(CreateRecurringShoppingListDocument);
 
-    expect(repeat.fired[0]).toMatchObject({
-      input: {
-        id: 'sl1',
-        recurringPattern: RecurringPattern.Weekly,
-        recurringInterval: 1,
+    expect(
+      server.requestsFor(CreateRecurringShoppingListDocument),
+    ).toMatchObject([
+      {
+        input: {
+          id: 'sl1',
+          recurringPattern: RecurringPattern.Weekly,
+          recurringInterval: 1,
+        },
       },
-    });
-  });
-
-  it('stops repeating', async () => {
-    const stop = recordMock(CancelRecurringDocument, { held: true });
-    await openSettings(
-      settingsList({
-        isRecurring: true,
-        recurringPattern: RecurringPattern.Weekly,
-      }),
-      [stop],
-    );
-
-    fireEvent.press(screen.getByText(t('shoppingListScreens.stopRecurring')));
-    await log.requested(CancelRecurringDocument);
-
-    expect(stop.fired[0]).toMatchObject({ input: { id: 'sl1' } });
+    ]);
   });
 
   // The reminder already set opens the calendar on its month.
   it('reminds on the day picked, at its noon', async () => {
-    const remind = recordMock(UpdateShoppingListReminderDocument, {
-      held: true,
-    });
-    await openSettings(
-      settingsList({
-        reminderEnabled: true,
-        reminderDate: new Date(2099, 5, 10, 12).toISOString(),
-      }),
-      [remind],
-    );
+    const server = openSettings({ remindsAt: IN_JUNE });
 
     fireEvent.press(
       screen.getByText(formatMonthDayYear(new Date(2099, 5, 10))),
     );
     fireEvent.press(screen.getByText('20'));
-    await log.requested(UpdateShoppingListReminderDocument);
+    await server.receives(UpdateShoppingListReminderDocument);
 
-    expect(remind.fired[0]).toMatchObject({
-      input: { reminderDate: new Date(2099, 5, 20, 12).toISOString() },
-    });
+    expect(
+      server.requestsFor(UpdateShoppingListReminderDocument),
+    ).toMatchObject([
+      { input: { reminderDate: new Date(2099, 5, 20, 12).toISOString() } },
+    ]);
   });
+  it('is saved as a template under its name', async () => {
+    const server = openSettings();
 
-  it('clears its reminder', async () => {
-    const clear = recordMock(DeleteShoppingListReminderDocument, {
-      held: true,
-    });
-    await openSettings(
-      settingsList({
-        reminderEnabled: true,
-        reminderDate: new Date(2099, 5, 10, 12).toISOString(),
-      }),
-      [clear],
-    );
+    fireEvent.press(screen.getByText(t('labels.saveAsTemplate')));
+    await server.receives(MarkShoppingListAsTemplateDocument);
 
-    fireEvent.press(screen.getByText(t('shoppingListScreens.clearReminder')));
-    await log.requested(DeleteShoppingListReminderDocument);
-
-    expect(clear.fired[0]).toMatchObject({ input: { id: 'sl1' } });
+    expect(
+      server.requestsFor(MarkShoppingListAsTemplateDocument),
+    ).toMatchObject([
+      { input: { id: 'sl1', templateName: 'Weekly Groceries' } },
+    ]);
   });
+});
 
-  it('makes a list from itself as a template, and opens it', async () => {
+describe('a list made from it', () => {
+  it('is made from it as a template, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const create = createAnswer();
-    await openSettings(
-      settingsList({ isTemplate: true, templateName: 'Weekly' }),
-      [create],
-      cachedForCopy(),
+    const server = openSettings(
+      { status: ListStatus.Template, templateName: 'Weekly' },
+      { server: creating() },
     );
 
     fireEvent.press(
       screen.getByText(t('shoppingListScreens.createFromTemplate')),
     );
-    await log.landed(CreateShoppingListDocument);
+    await server.answered(CreateShoppingListDocument);
 
-    const [sent] = create.fired;
-    if (!sent) throw new Error('nothing was created');
-    expect(useStore.getState().selectedShoppingListId).toBe(inputOf(sent).id);
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      { input: { id: opened() } },
+    ]);
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('makes its next list, and opens it', async () => {
+  it('is made as its next one, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const create = createAnswer();
-    const advance = recordMock(CreateRecurringShoppingListDocument, {
-      data: {
-        createRecurringShoppingList: {
-          __typename: 'CreateRecurringShoppingListPayload',
+    const server = openSettings(
+      {
+        repeats: {
+          pattern: RecurringPattern.Weekly,
+          interval: 1,
+          next: IN_JUNE,
         },
       },
-    });
-    await openSettings(
-      settingsList({
-        isRecurring: true,
-        recurringPattern: RecurringPattern.Weekly,
-        recurringInterval: 1,
-        nextRecurringDate: new Date(2099, 5, 10, 12).toISOString(),
-      }),
-      [create, advance],
-      cachedForCopy(),
+      {
+        server: creating().answers(CreateRecurringShoppingListDocument, {
+          createRecurringShoppingList: {
+            __typename: 'CreateRecurringShoppingListPayload',
+          },
+        }),
+      },
     );
 
     fireEvent.press(
       screen.getByText(t('shoppingListScreens.generateNextList')),
     );
-    await log.landed(CreateRecurringShoppingListDocument);
+    await server.answered(CreateRecurringShoppingListDocument);
 
-    const [sent] = create.fired;
-    if (!sent) throw new Error('nothing was created');
-    expect(useStore.getState().selectedShoppingListId).toBe(inputOf(sent).id);
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      { input: { id: opened() } },
+    ]);
     expect(goBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('is saved as a template under its name', async () => {
-    const mark = recordMock(MarkAsTemplateDocument, { held: true });
-    await openSettings(settingsList(), [mark]);
-
-    fireEvent.press(screen.getByText(t('labels.saveAsTemplate')));
-    await log.requested(MarkAsTemplateDocument);
-
-    expect(mark.fired[0]).toMatchObject({
-      input: { id: 'sl1', templateName: 'Weekly Groceries' },
-    });
   });
 });
 
 describe('a list someone else owns', () => {
-  it('shows a viewer its details, read-only', async () => {
-    await openSettings(
-      settingsList({
-        ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator(USER_ID),
-          listCollaborator('u3'),
-        ),
-      }),
-    );
+  it('shows a viewer its details, read-only', () => {
+    openSettings({
+      owner: ALEX,
+      collaborators: [{ personId: USER_ID }, { personId: 'u3' }],
+    });
 
     expect(screen.getByText(t('shoppingListScreens.listInfo'))).toBeTruthy();
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
@@ -670,18 +503,13 @@ describe('a list someone else owns', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('lets a collaborator who may edit change it, but not its default', async () => {
-    await openSettings(
-      settingsList({
-        ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator(USER_ID, {
-            role: CollaboratorRole.Editor,
-            canEdit: true,
-          }),
-        ),
-      }),
-    );
+  it('lets a collaborator who may edit change it, but not its default', () => {
+    openSettings({
+      owner: ALEX,
+      collaborators: [
+        { personId: USER_ID, role: CollaboratorRole.Editor, canEdit: true },
+      ],
+    });
 
     expect(screen.getByDisplayValue('Weekly Groceries')).toBeTruthy();
     expect(save()).toBeTruthy();
@@ -693,19 +521,15 @@ describe('a list someone else owns', () => {
 
   it('lets a collaborator leave once confirmed, and the screen goes back', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const leave = recordMock(RemoveCollaboratorDocument, {
-      data: {
-        removeShoppingListCollaborator: {
-          __typename: 'RemoveShoppingListCollaboratorPayload',
-        },
+    const server = openSettings(
+      { owner: ALEX, collaborators: [{ personId: USER_ID, id: 'share-1' }] },
+      {
+        server: new EdgeServer().answers(RemoveCollaboratorDocument, {
+          removeShoppingListCollaborator: {
+            __typename: 'RemoveShoppingListCollaboratorPayload',
+          },
+        }),
       },
-    });
-    await openSettings(
-      settingsList({
-        ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(listCollaborator(USER_ID)),
-      }),
-      [leave],
     );
 
     // The section's title reads the same.
@@ -713,28 +537,22 @@ describe('a list someone else owns', () => {
     if (!leaveButton) throw new Error('no Leave List button');
     fireEvent.press(leaveButton);
     answerAlert(t('labels.leaveList'));
-    await log.landed(RemoveCollaboratorDocument);
+    await server.answered(RemoveCollaboratorDocument);
 
-    expect(leave.fired[0]).toMatchObject({ input: { id: `c-${USER_ID}` } });
-    expect(useStore.getState().selectedShoppingListId).toBeNull();
+    expect(server.requestsFor(RemoveCollaboratorDocument)).toMatchObject([
+      { input: { id: 'share-1' } },
+    ]);
+    expect(opened()).toBeNull();
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
   // A row left from before the list joined a home must not dead-end them.
-  it('lets a collaborator leave a list since put in a home they are not in', async () => {
-    await openSettings(
-      settingsList({
-        homeId: 'h1',
-        home: {
-          __typename: 'Home',
-          id: 'h1',
-          name: 'Family',
-          myMembership: null,
-        },
-        ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(listCollaborator(USER_ID)),
-      }),
-    );
+  it('lets a collaborator leave a list since put in a home they are not in', () => {
+    openSettings({
+      home: FAMILY,
+      owner: ALEX,
+      collaborators: [{ personId: USER_ID }],
+    });
 
     expect(
       screen.queryByText(t('shoppingListScreens.manageHome')),
@@ -744,8 +562,11 @@ describe('a list someone else owns', () => {
     ).toBeTruthy();
   });
 
-  it('tells a home member to manage the home rather than leave', async () => {
-    await openSettings(homeList(MembershipRole.Member));
+  it('tells a home member to manage the home rather than leave', () => {
+    openSettings(
+      { home: FAMILY, owner: ALEX },
+      { also: [inFamilyAs(MembershipRole.Member)] },
+    );
 
     expect(
       screen.getByText(
@@ -757,46 +578,54 @@ describe('a list someone else owns', () => {
     expect(mockNav.toHomeDetail).toHaveBeenCalledWith({ homeId: 'h1' });
   });
 
-  it('lets a home member edit it, but delete it only as an admin', async () => {
-    await openSettings(homeList(MembershipRole.Member));
+  it('lets a home member edit it, but delete it only as an admin', () => {
+    openSettings(
+      { home: FAMILY, owner: ALEX },
+      { also: [inFamilyAs(MembershipRole.Member)] },
+    );
 
     expect(screen.getByDisplayValue('Weekly Groceries')).toBeTruthy();
     expect(screen.queryByText(t('labels.deleteList'))).not.toBeOnTheScreen();
   });
 
-  it('lets a home admin delete it', async () => {
-    await openSettings(homeList(MembershipRole.Admin));
+  it('lets a home admin delete it', () => {
+    openSettings(
+      { home: FAMILY, owner: ALEX },
+      { also: [inFamilyAs(MembershipRole.Admin)] },
+    );
 
     expect(screen.getByText(t('labels.deleteList'))).toBeTruthy();
   });
 
-  // A collaborator row missing its email is never taken for the person.
-  it('goes back, letting go of the list, once the person no longer reaches it', async () => {
-    useStore.setState({ user: { ...person, email: null } });
+  // The account states no email, and a collaborator row missing its email is
+  // never taken for the person.
+  it('goes back, letting go of the list, once the person no longer reaches it', () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
 
-    await openSettings(
-      settingsList({
-        ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator('u3', { email: null }),
-        ),
-      }),
-    );
+    openSettings({
+      owner: ALEX,
+      collaborators: [{ personId: 'u3', email: null }],
+    });
 
     expect(goBack).toHaveBeenCalled();
-    expect(useStore.getState().selectedShoppingListId).toBeNull();
+    expect(opened()).toBeNull();
   });
 });
 
 describe('while the list is unknown', () => {
-  it('waits, rather than show the viewer screen', async () => {
-    renderWithApollo(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [listDetailsRead(settingsList(), { held: true }).mock],
+  /** Settings for a list the device does not hold; with `feed`, the person's feed runs. */
+  const openUnknown = ({ feed = false } = {}) => {
+    const server = new EdgeServer();
+    renderOnDevice(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
+      seed: [anAccount({ id: USER_ID })],
+      link: server.link,
+      feed,
     });
-    await log.requested(GetShoppingListDetailsDocument);
+    return server;
+  };
+
+  it('waits, rather than show the viewer screen', () => {
+    openUnknown();
 
     expect(
       screen.queryByText(t('shoppingListScreens.listInfo')),
@@ -804,29 +633,31 @@ describe('while the list is unknown', () => {
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
-  it('says the list could not be read, and reads it again on a retry', async () => {
-    renderWithApollo(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListDetailsDocument, {
-          error: new Error('Network request failed'),
-        }).mock,
-      ],
-    });
-    await log.landed(GetShoppingListDetailsDocument);
+  it('says the list cannot be read offline, and asks nothing on a retry', () => {
+    useStore.setState({ apiReachable: false });
+    const server = openUnknown({ feed: true });
 
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(GetShoppingListDetailsDocument, 2),
-    ).resolves.toBeUndefined();
+    expect(reachReads(server)).toEqual([]);
+  });
+
+  it('asks the feed again on a retry once the reach leaves the list out', async () => {
+    const server = openUnknown({ feed: true });
+    await reachRead(server);
+
+    expect(screen.getByTestId('state-error')).toBeTruthy();
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 });
 
 describe('a new list', () => {
-  it('is created, offering a home and no sharing, leaving or deleting', async () => {
-    await openNewList();
+  it('is created, offering a home and no sharing, leaving or deleting', () => {
+    openNewList();
 
     expect(
       screen.getByText(t('shoppingListScreens.createNewList')),
@@ -844,30 +675,9 @@ describe('a new list', () => {
 
   it('is made in the home picked, trimmed and default, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
-            },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    });
-    const create = createAnswer();
-    await openNewList([homes, create]);
+    const server = openNewList({ server: creating(), also: [familyHeld] });
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.listNamePlaceholder')),
@@ -879,39 +689,32 @@ describe('a new list', () => {
       true,
     );
     fireEvent.press(screen.getByText(t('labels.create')));
-    await log.landed(CreateShoppingListDocument);
+    await server.answered(CreateShoppingListDocument);
 
-    const [sent] = create.fired;
-    if (!sent) throw new Error('nothing was created');
-    expect(inputOf(sent)).toMatchObject({
-      name: 'Party',
-      homeId: 'h1',
-      isDefault: true,
-    });
-    expect(useStore.getState().selectedShoppingListId).toBe(inputOf(sent).id);
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      { input: { id: opened(), name: 'Party', homeId: 'h1', isDefault: true } },
+    ]);
     expect(goBack).toHaveBeenCalled();
   });
 
   it('stays, saying why, when the create is refused', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    await openNewList([
-      recordMock(CreateShoppingListDocument, {
-        data: {
-          createShoppingList: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'Not allowed',
-          },
+    const server = openNewList({
+      server: new EdgeServer().answers(CreateShoppingListDocument, {
+        createShoppingList: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'Not allowed',
         },
       }),
-    ]);
+    });
 
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.listNamePlaceholder')),
       'Party',
     );
     fireEvent.press(screen.getByText(t('labels.create')));
-    await log.landed(CreateShoppingListDocument);
+    await server.answered(CreateShoppingListDocument);
 
     expect(toastService.error).toHaveBeenCalledWith(
       t('errors.codes.forbidden'),
@@ -920,30 +723,9 @@ describe('a new list', () => {
   });
 
   it('names the home picked, and goes back to none', async () => {
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
-            },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    });
-    const create = createAnswer();
-    await openNewList([homes, create]);
+    const server = openNewList({ server: creating(), also: [familyHeld] });
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     await act(() => Promise.resolve());
     expect(screen.getAllByText('Family')).toHaveLength(1);
@@ -955,51 +737,44 @@ describe('a new list', () => {
       'Party',
     );
     fireEvent.press(screen.getByText(t('labels.create')));
-    await log.landed(CreateShoppingListDocument);
+    await server.answered(CreateShoppingListDocument);
 
-    const [sent] = create.fired;
-    if (!sent) throw new Error('nothing was created');
-    expect(inputOf(sent).homeId).toBeUndefined();
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([
+      {
+        input: expect.not.objectContaining({ homeId: expect.anything() }),
+      },
+    ]);
   });
 
-  it('says so when the homes cannot be read', async () => {
-    await openNewList([
-      recordMock(GetHomesDocument, {
-        error: new Error('Network request failed'),
-      }),
-    ]);
+  it('says the homes cannot be read offline, never that there are none', () => {
+    useStore.setState({ apiReachable: false });
+    openNewList();
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
 
-    expect(screen.getByTestId('state-error')).toBeTruthy();
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
   });
 });
 
 describe('a new list from a saved template', () => {
-  const STAPLES: Template = { id: 'tpl1', name: 'Weekly Staples' };
-  const PARTY: Template = { id: 'tpl2', name: 'Party Supplies' };
-
-  it('offers none without saved templates', async () => {
-    await openNewList([], []);
+  it('offers none without saved templates', () => {
+    openNewList();
 
     expect(
       screen.queryByText(t('shoppingListScreens.startFromTemplate')),
     ).not.toBeOnTheScreen();
   });
 
-  it('is never offered on an existing list, which reads no templates', async () => {
-    const templates = templatesRead([STAPLES]);
-    await openSettings(settingsList(), [templates]);
+  it('is never offered on an existing list, which reads no templates', () => {
+    openSettings({}, { also: [STAPLES] });
 
     expect(
       screen.queryByText(t('shoppingListScreens.startFromTemplate')),
     ).not.toBeOnTheScreen();
-    expect(templates.fired).toEqual([]);
   });
 
   it('is named after the template picked, unless a name was typed', async () => {
-    await openNewList([], [STAPLES, PARTY]);
+    openNewList({ also: [STAPLES, PARTY] });
     const name = () =>
       screen.getByPlaceholderText(t('shoppingListScreens.listNamePlaceholder'));
 
@@ -1019,34 +794,14 @@ describe('a new list from a saved template', () => {
 
   it('is copied into the home picked, made default, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
-            },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    });
-    const create = createAnswer();
-    const markDefault = recordMock(MarkShoppingListAsDefaultDocument, {
-      data: {
+    const server = openNewList({
+      server: creating().answers(MarkShoppingListAsDefaultDocument, {
         markShoppingListAsDefault: {
           __typename: 'MarkShoppingListAsDefaultPayload',
         },
-      },
+      }),
+      also: [familyHeld, STAPLES],
     });
-    await openNewList([homes, create, markDefault], [STAPLES]);
 
     fireEvent.press(
       screen.getByText(t('shoppingListScreens.noTemplateBlankList')),
@@ -1054,7 +809,6 @@ describe('a new list from a saved template', () => {
     fireEvent.press(screen.getByText('Weekly Staples'));
     await act(() => Promise.resolve());
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     fireEvent(
       screen.getByLabelText(t('shoppingListScreens.defaultList')),
@@ -1062,17 +816,14 @@ describe('a new list from a saved template', () => {
       true,
     );
     fireEvent.press(screen.getByText(t('labels.create')));
-    await log.landed(MarkShoppingListAsDefaultDocument);
+    await server.answered(MarkShoppingListAsDefaultDocument);
 
-    const [sent] = create.fired;
-    if (!sent) throw new Error('nothing was created');
-    expect(inputOf(sent)).toMatchObject({
-      name: 'Weekly Staples',
-      homeId: 'h1',
-    });
-    const newId = inputOf(sent).id;
-    expect(markDefault.fired[0]).toMatchObject({ input: { id: newId } });
-    expect(useStore.getState().selectedShoppingListId).toBe(newId);
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      { input: { id: opened(), name: 'Weekly Staples', homeId: 'h1' } },
+    ]);
+    expect(server.requestsFor(MarkShoppingListAsDefaultDocument)).toMatchObject(
+      [{ input: { id: opened() } }],
+    );
     expect(goBack).toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ import { isRecord } from '#utils/isRecord';
 import type { OperationVariables } from '@apollo/client';
 import { getApolloClient } from '#apollo/clientRegistry';
 import type {
+  NarrowedEntry,
   QueuedMutation,
   ReplayReconcilerTable,
   RowAdoption,
@@ -89,7 +90,7 @@ export const settleConvergedReplay = (
 export function narrowToRefusedRows(
   mutation: QueuedMutation,
   payload: unknown,
-): Pick<QueuedMutation, 'variables' | 'pendingWrite'> | null {
+): NarrowedEntry | null {
   const narrow = REFUSED_ROW_NARROWERS[mutation.operationName];
   if (!narrow) return null;
   try {

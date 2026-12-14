@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 interface StorePickerState {
@@ -11,7 +12,7 @@ interface StorePickerState {
 }
 
 export const useStorePickerStore = create<StorePickerState>()(
-  persist(
+  persistStore(
     set => ({
       lastZip: null,
       setLastZip: zip => set({ lastZip: zip }),
@@ -32,3 +33,12 @@ hydrateWhenStarted(useStorePickerStore);
 registerSessionScopedStore('storePicker', () =>
   useStorePickerStore.setState({ lastZip: null }),
 );
+
+/** The zip the picker last listed stores near, and the action that keeps one. */
+export const useLastZip = () =>
+  useStorePickerStore(
+    useShallow(state => ({
+      lastZip: state.lastZip,
+      setLastZip: state.setLastZip,
+    })),
+  );

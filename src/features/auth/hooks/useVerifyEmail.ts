@@ -1,14 +1,14 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import { useMutation } from '@apollo/client/react';
 import {
   VerifyEmailDocument,
   ResendVerificationEmailDocument,
 } from '#operations/auth/auth.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
-import { SignedInEmailVerificationDocument } from '#features/auth/hooks/useVerifyEmail.generated';
+import { useRereadAccount } from '#entities/account/accountData';
 
 /**
  * `refused`: the server ruled against this code or link, so the reader can act
@@ -36,22 +36,17 @@ export function useVerifyEmail() {
   const [resendVerificationEmail] = useMutation(
     ResendVerificationEmailDocument,
   );
-  const client = useApolloClient();
+  const rereadAccount = useRereadAccount();
   const signedInUserId = useUserId();
 
-  // The signed-in account, when the server holds it verified now.
+  // The signed-in account, when the server holds it verified now. A failed
+  // read cannot show the account verified.
   const verifiedSignedInUserId = async (): Promise<string | null> => {
     if (!signedInUserId) return null;
-    // A failed read, resolved or thrown, cannot show the account verified.
-    const read = await client
-      .query({
-        query: SignedInEmailVerificationDocument,
-        fetchPolicy: 'network-only',
-      })
-      .catch((error: unknown) => ({ data: undefined, error }));
-    if (read.error) return null;
-    const me = read.data?.me;
-    return me?.id === signedInUserId && me.emailVerified ? me.id : null;
+    const account = await rereadAccount();
+    return account?.id === signedInUserId && account.emailVerified
+      ? account.id
+      : null;
   };
 
   return {

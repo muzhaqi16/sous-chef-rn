@@ -2,21 +2,20 @@ import React, { useState } from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import { View, Dimensions } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { alertService } from '#services/alertService';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
-import { useImageUpload } from '#hooks/data/useImageUpload';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
 import type { ImageFile } from '#types/media';
-import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
-import { useStore } from '#store';
+import { Button } from '#components/molecules/Button';
+import { useTakePendingCroppedImage } from '#store/useAppStore';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
+import { useProfilePhotoUpload } from '#features/profile/hooks/useProfilePhotoUpload';
 
 const { width: screenWidth } = Dimensions.get('window');
 const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
@@ -24,7 +23,8 @@ const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
 export const ProfilePhotoUploadScreen: React.FC = () => {
   const { t } = useTranslation();
   const { goBack, toImageCrop } = useAppNavigation();
-  const { uploadProfileImage, updateProfileAvatarUrl } = useImageUpload();
+  const { uploadProfilePhoto } = useProfilePhotoUpload();
+  const takePendingCroppedImage = useTakePendingCroppedImage();
 
   const [selectedImage, setSelectedImage] = useState<ImageFile | null>(null);
   const [croppedImage, setCroppedImage] = useState<ImageFile | null>(null);
@@ -32,7 +32,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
   // Collect whatever the crop screen left, once.
   useFocusEffect(() => {
-    const pending = useStore.getState().takePendingCroppedImage();
+    const pending = takePendingCroppedImage();
     if (pending) {
       setCroppedImage(pending);
     }
@@ -61,22 +61,8 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
     void executeWithLoadingState(
       async () => {
-        const imageUrl = await uploadProfileImage(
-          imageToUpload,
-          ImageUploadPurpose.ProfileAvatar,
-          // No `onError`: `uploadProfileImage` already alerts, with copy it
-          // resolved from the error's code. A second alert here showed the
-          // same failure twice, and showed it from an Error whose message the
-          // hook had already localized — so this could only repeat or regress
-          // it.
-          {},
-        );
-
-        if (imageUrl) {
-          // Update the profile avatar URL in the database
-          await updateProfileAvatarUrl(imageUrl);
-          goBack();
-        }
+        // A failed upload is alerted where it failed, with copy from its code.
+        if (await uploadProfilePhoto(imageToUpload)) goBack();
       },
       setIsUploading,
       () => {
@@ -141,53 +127,34 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
 
         {selectedImage ? (
           <View style={styles.buttonContainer}>
-            <AppPressable
+            <Button
               onPress={handleUpload}
-              style={styles.btn}
+              loading={isUploading}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnText}>
-                {isUploading
-                  ? t('loading.uploading')
-                  : t('profile.uploadPhoto')}
-              </Text>
-            </AppPressable>
-
-            <AppPressable
+              title={
+                isUploading ? t('loading.uploading') : t('profile.uploadPhoto')
+              }
+            />
+            <Button
+              variant="outline"
               onPress={handleRetake}
-              style={styles.btnSecondary}
               disabled={isUploading}
-            >
-              <Text
-                role="heading"
-                tone="accent"
-                style={styles.btnSecondaryText}
-              >
-                {t('profile.chooseDifferentPhoto')}
-              </Text>
-            </AppPressable>
+              title={t('profile.chooseDifferentPhoto')}
+            />
           </View>
         ) : (
           <View style={styles.buttonContainer}>
-            <AppPressable
+            <Button
               onPress={handleTakePhoto}
-              style={styles.btn}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnText}>
-                {t('labels.takePhoto')}
-              </Text>
-            </AppPressable>
-
-            <AppPressable
+              title={t('labels.takePhoto')}
+            />
+            <Button
+              variant="outline"
               onPress={handleSelectPhoto}
-              style={styles.btnSecondary}
               disabled={isUploading}
-            >
-              <Text role="heading" style={styles.btnSecondaryText}>
-                {t('profile.selectPhoto')}
-              </Text>
-            </AppPressable>
+              title={t('profile.selectPhoto')}
+            />
           </View>
         )}
       </View>
@@ -241,35 +208,6 @@ const styles = StyleSheet.create(theme => ({
   },
   buttonContainer: {
     gap: theme.spacing.base,
-  },
-  btn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radii.pill,
-    borderCurve: 'continuous',
-    paddingVertical: theme.spacing.smPlus,
-    paddingHorizontal: theme.spacing.lg,
-    borderWidth: theme.borderWidth.hairline,
-    backgroundColor: theme.colors.primary,
-  },
-  btnText: {
-    color: theme.colors.background,
-  },
-  btnSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radii.pill,
-    borderCurve: 'continuous',
-    paddingVertical: theme.spacing.smPlus,
-    paddingHorizontal: theme.spacing.lg,
-    borderWidth: theme.borderWidth.medium,
-    backgroundColor: 'transparent',
-    borderColor: theme.colors.primary,
-  },
-  btnSecondaryText: {
-    color: theme.colors.secondary,
   },
 }));
 

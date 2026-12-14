@@ -3,6 +3,7 @@ import { useTranslation } from '#i18n';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { getTabBarBottomPadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 import { formatFullWeekdayMonthDay } from '#utils/formatters/date';
 
 interface EmptyDayStateProps {
@@ -18,13 +19,16 @@ export const EmptyDayState: React.FC<EmptyDayStateProps> = ({
 }) => {
   const { t } = useTranslation();
   const { bottom: safeBottom } = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
   return (
     <EmptyState
       icon="restaurant-outline"
       title={t('emptyDay.title')}
       description={formatFullWeekdayMonthDay(selectedDate)}
       hint={canAdd ? t('emptyDay.addHint') : undefined}
-      style={{ paddingBottom: getTabBarBottomPadding(safeBottom) }}
+      style={{
+        paddingBottom: getTabBarBottomPadding(safeBottom, tabBarHeight),
+      }}
     />
   );
 };

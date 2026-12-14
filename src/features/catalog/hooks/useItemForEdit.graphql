@@ -53,12 +53,6 @@ fragment useItemForEdit_item on Item {
   canSuggest
   displayUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
   }
   brands {
     id

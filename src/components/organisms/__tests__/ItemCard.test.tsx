@@ -1,8 +1,13 @@
 import React from 'react';
+import { useSharedValue } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { SwipeableItemProps } from '#components/organisms/SwipeableItem/types';
 import { ItemCard } from '../ItemCard';
+
+const { useAnimatedStyle } = jest.requireMock<{
+  useAnimatedStyle: jest.Mock<object, []>;
+}>('react-native-reanimated');
 
 type MockListItemProps = {
   title?: string;
@@ -40,19 +45,6 @@ jest.mock('../../molecules/ListItem', () => {
     ),
   };
 });
-
-jest.mock('#components/atoms/ThemeEpochSentinel', () => {
-  const { View } = require('react-native');
-  return { ThemeEpochSentinel: () => <View testID="theme-epoch-sentinel" /> };
-});
-
-const mockUseSlideAnimation = jest.fn(() => ({
-  animatedSlideStyle: {},
-  triggerSlide: jest.fn((_: number, cb?: () => void) => cb?.()),
-}));
-jest.mock('#hooks/animations/useSlideAnimation', () => ({
-  useSlideAnimation: () => mockUseSlideAnimation(),
-}));
 
 describe('ItemCard', () => {
   const defaultProps = {
@@ -124,12 +116,9 @@ describe('ItemCard', () => {
   });
 
   // A card left outside the slide stays on screen, empty, as its row leaves.
-  it('slides the whole card, its theme kept by a sentinel', () => {
+  it('slides the whole card', () => {
     const slide = { transform: [{ translateX: 7 }] };
-    mockUseSlideAnimation.mockReturnValueOnce({
-      animatedSlideStyle: slide,
-      triggerSlide: jest.fn(),
-    });
+    useAnimatedStyle.mockReturnValueOnce(slide);
     render(
       <ItemCard
         {...defaultProps}
@@ -153,7 +142,6 @@ describe('ItemCard', () => {
       node = node.parent;
     }
     expect(node).not.toBeNull();
-    expect(within(node!).getByTestId('theme-epoch-sentinel')).toBeTruthy();
   });
 
   it('renders without SwipeableItem when no swipe actions provided', () => {
@@ -161,29 +149,11 @@ describe('ItemCard', () => {
     expect(screen.queryByTestId('item-swipeable')).toBeNull();
   });
 
-  it('skips the reanimated slide hook on the lightweight (no-action) path', () => {
+  it('spins up no reanimated values on the lightweight (no-action) path', () => {
     // Non-interactive rows (e.g. recipe discovery) must NOT spin up per-row
-    // reanimated shared values — the hook only mounts for swipeable rows.
+    // reanimated shared values: only a swipeable row slides.
     render(<ItemCard {...defaultProps} testID="item" />);
-    expect(mockUseSlideAnimation).not.toHaveBeenCalled();
-  });
-
-  it('mounts the reanimated slide hook only when a swipe action is provided', () => {
-    render(
-      <ItemCard
-        {...defaultProps}
-        rightActions={[
-          {
-            key: 'delete',
-            icon: 'trash-outline',
-            labelKey: 'labels.delete',
-            onPress: jest.fn(),
-          },
-        ]}
-        testID="item"
-      />,
-    );
-    expect(mockUseSlideAnimation).toHaveBeenCalledTimes(1);
+    expect(useSharedValue).not.toHaveBeenCalled();
   });
 
   it('renders right element when provided', () => {

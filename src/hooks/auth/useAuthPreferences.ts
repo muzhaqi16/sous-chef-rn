@@ -1,10 +1,8 @@
-import { useAppStore, useUser } from '#store/useAppStore';
+import { useNavigationUtils, useUser } from '#store/useAppStore';
 
 export const useAuthPreferences = () => {
   const user = useUser();
-  const setUserNavigationState = useAppStore(
-    state => state.setUserNavigationState,
-  );
+  const { setUserNavigationState } = useNavigationUtils();
 
   const markBiometricDeclined = (userId?: string) => {
     const targetUserId = userId ?? user?.id;

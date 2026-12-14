@@ -22,6 +22,7 @@
       "insufficientQuantity": "Kjo është më shumë se sa ka mbetur nga ky artikull në qilar",
       "rateLimitExceeded": "Shumë kërkesa. Provoni sërish më vonë",
       "reconnecting": "Po rilidhet... Mund të shihni të dhëna të ruajtura.",
+      "needsConnection": "Për këtë duhet lidhje me internetin. Provo sërish kur të kesh lidhje.",
       "resourceConflict": "Ka një konflikt me këtë veprim",
       "resourceNotFound": "Artikulli i kërkuar nuk u gjet",
       "serviceUnavailable": "Po hasim probleme. Provoni sërish së shpejti.",
@@ -301,7 +302,6 @@
     "changePassword": "Ndrysho fjalëkalimin",
     "clear": "Pastro",
     "clearAll": "Pastro të gjitha",
-    "check": "Kontrollo",
     "clearInput": "Pastro fushën",
     "clearRead": "Pastro të lexuarat",
     "close": "Mbyll",
@@ -451,6 +451,7 @@
     "remainingWeight": "Pesha e mbetur",
     "remove": "Hiq",
     "rename": "Riemërto",
+    "resetDeviceData": "Rivendos të dhënat e pajisjes",
     "restockTo": "Riplotëso deri në",
     "retake": "Rifoto",
     "retry": "Provo sërish",
@@ -645,7 +646,7 @@
     "storeModeDesc": "Bëni pazarin e një liste korridor pas korridori nga ikona e dyqanit te lista e blerjeve",
     "budgetAndPricesDesc": "Çmimet, vlerësimet dhe buxhetet në listat dhe në qilarin tuaj, me buxhetin e çdo liste te ikona e portofolit. Joaktiv, çmimet fshihen; një shtypje e gjatë mbi një artikull të listës regjistron prapë sa paguat.",
     "shareUsageData": "Ndaj të dhënat e përdorimit",
-    "shareUsageDataDesc": "Ndihmo të përmirësojmë {{appName}} duke ndarë statistika anonime",
+    "shareUsageDataDesc": "Ndihmo të përmirësojmë {{appName}} duke ndarë cilat ekrane hap dhe cilat veprime kryen",
     "resetSection": "Rivendos",
     "resetToDefaults": "Rivendos parazgjedhjet",
     "resetToDefaultsDesc": "Rivendos të gjitha cilësimet te vlerat e tyre të parazgjedhura",
@@ -666,8 +667,6 @@
     "placeholder": "Kërko…"
   },
   "settingRow": {
-    "enabled": "aktivizuar",
-    "disabled": "çaktivizuar",
     "notSet": "nuk është caktuar",
     "tapToDisable": "Trokit për të çaktivizuar {{label}}",
     "tapToEnable": "Trokit për të aktivizuar {{label}}",
@@ -697,8 +696,6 @@
     "failedBody": "Diçka shkoi keq gjatë ngarkimit të imazhit. Provo përsëri.",
     "invalidTypeBody": "Zgjidh një skedar imazhi JPEG, PNG ose WebP.",
     "profileTooLargeBody": "Imazhi është shumë i madh. Imazhet e profilit duhet të jenë nën {{size}}MB.",
-    "updateFailedTitle": "Përditësimi dështoi",
-    "avatarUpdateFailedBody": "Nuk u përditësua dot avatari i profilit",
     "itemImageUpdateFailedBody": "Nuk u përditësua dot imazhi i artikullit",
     "itemTooLargeBody": "Imazhi është shumë i madh. Fotot e artikujve duhet të jenë nën {{size}} MB.",
     "unreadableBody": "Nuk arritëm ta lexojmë atë skedar imazhi. Provo një tjetër.",
@@ -712,10 +709,19 @@
     "passwordRequired": "Fjalëkalimi është i detyrueshëm",
     "passwordMin": "Fjalëkalimi duhet të ketë të paktën 8 karaktere",
     "passwordMax": "Fjalëkalimi duhet të ketë maksimumi 72 karaktere",
+    "passwordMaxBytes": "Fjalëkalimi është shumë i gjatë. Shkronjat me theks dhe simbolet e tjera numërohen si më shumë se një karakter.",
     "passwordLowercase": "Kërkohet të paktën një shkronjë e vogël",
     "passwordUppercase": "Kërkohet të paktën një shkronjë e madhe",
     "passwordNumber": "Kërkohet të paktën një numër",
-    "nameMin": "Emri duhet të ketë të paktën 2 karaktere"
+    "nameMin": "Emri duhet të ketë të paktën 2 karaktere",
+    "numberType": "Shkruaj një numër",
+    "numberMin": "Shkruaj {{min}} ose më shumë",
+    "numberMax": "Shkruaj {{max}} ose më pak",
+    "numberMoreThan": "Shkruaj më shumë se {{more}}",
+    "numberLessThan": "Shkruaj më pak se {{less}}",
+    "numberPositive": "Shkruaj më shumë se 0",
+    "numberNegative": "Shkruaj më pak se 0",
+    "numberInteger": "Shkruaj një numër të plotë"
   },
   "quantityBadge": {
     "a11yLabel": "Sasia: {{quantity}}",
@@ -737,7 +743,9 @@
     "errorBody": "Diçka shkoi keq gjatë ngarkimit. Kontrollo lidhjen dhe provo sërish.",
     "offlineBody": "Je pa internet dhe kjo nuk është shkarkuar ende. Rilidhu për ta ngarkuar.",
     "partialTitle": "Pjesa tjetër kërkon lidhje",
-    "partialBody": "Kaq ka pajisja jote për momentin."
+    "partialBody": "Kaq ka pajisja jote për momentin.",
+    "unavailableTitle": "Hapësira ruajtëse e pajisjes nuk është e disponueshme",
+    "unavailableBody": "Listat, qilarët dhe shtëpitë nuk hapen dot në këtë pajisje. Rivendosja fshin vetëm kopjen e kësaj pajisjeje."
   },
   "tabBar": {
     "actionButtonHint": "Hap veprimin për skedën aktuale",
@@ -833,7 +841,7 @@
     "checkLabel": "Kontrollo gjithmonë etiketën: të dhënat e produktit mund të jenë të paplota.",
     "stale": "U kontrollua më parë; mund të mos jetë i përditësuar.",
     "needsConnection": "Lidhu me internetin për ta kontrolluar për shtëpinë tënde.",
-    "checkFailed": "Nuk u kontrollua dot për shtëpinë tënde tani. Provo sërish më vonë."
+    "checkFailed": "Nuk u kontrollua dot për shtëpinë tënde tani."
   },
   "countries": {
     "AD": "Andorrë",

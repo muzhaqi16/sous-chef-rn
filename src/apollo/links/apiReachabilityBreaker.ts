@@ -1,5 +1,9 @@
 import { requirePlatform } from '#platform/install';
-import { useStore } from '#store';
+import {
+  apiReachability,
+  isDeviceOnline,
+  recordApiReachability,
+} from '#store/networkAccessors';
 import { queueManager } from '../offlineQueue/queueManager';
 import { probeApiHealth } from './apiHealthProbe';
 import { logger } from '#utils/environment';
@@ -48,7 +52,7 @@ class ApiReachabilityBreaker {
     this.circuitState = 'closed';
     // Unconditional write — repairs any store/breaker desync (the setter
     // no-ops when the value is unchanged, so this is free in steady state).
-    useStore.getState().setApiReachable(true);
+    recordApiReachability(true);
     if (wasOpen) {
       logger.info(
         `🔌 API reachable — circuit closed by ${
@@ -109,9 +113,7 @@ class ApiReachabilityBreaker {
     // is dropped by the flag/counter guards in `probe()`.
     this.probeInFlight = false;
     this.circuitState = 'closed';
-    useStore
-      .getState()
-      .setApiReachable(useStore.getState().isOnline ? true : null);
+    recordApiReachability(isDeviceOnline() ? true : null);
   }
 
   /**
@@ -131,15 +133,20 @@ class ApiReachabilityBreaker {
    */
   onAppForeground(): void {
     this.consecutiveFailures = 0;
-    if (
-      this.circuitState === 'open' ||
-      useStore.getState().apiReachable === false
-    ) {
+    if (this.circuitState === 'open' || apiReachability() === false) {
       logger.info(
         `🔌 app foregrounded while unreachable (circuit ${this.circuitState}) — probing /health now`,
       );
       void this.probe();
     }
+  }
+
+  /**
+   * A write was refused on the app's offline decision: probe now, so the next
+   * try meets a fresh one rather than the decision a stale link left.
+   */
+  checkNow(): void {
+    void this.probe();
   }
 
   /** @internal test-only — current circuit state. */
@@ -150,7 +157,7 @@ class ApiReachabilityBreaker {
   private open(): void {
     this.circuitState = 'open';
     this.probeAttempt = 0;
-    useStore.getState().setApiReachable(false);
+    recordApiReachability(false);
     logger.warn(
       `🔌 API unreachable — circuit open (serving cache, queueing). Tripped by: ${this.recentFailures.join(
         ' | ',
@@ -190,10 +197,7 @@ class ApiReachabilityBreaker {
       return;
     }
 
-    if (
-      useStore.getState().apiReachable === false ||
-      this.consecutiveFailures > 0
-    ) {
+    if (apiReachability() === false || this.consecutiveFailures > 0) {
       // The probe confirmed a failure seen while closed (a stuck flag, or
       // recordFailure's arbiter probe): open so the probe loop owns recovery.
       // A result landing after reset() fails both guards and is dropped.
@@ -204,7 +208,7 @@ class ApiReachabilityBreaker {
     // With the device link down no traffic can open the circuit, so this loop
     // is all that notices a recovery; opening here would be wrong, since a
     // failed probe with no link says nothing about the API.
-    if (!useStore.getState().isOnline) {
+    if (!isDeviceOnline()) {
       this.probeAttempt += 1;
       this.scheduleProbe();
     }

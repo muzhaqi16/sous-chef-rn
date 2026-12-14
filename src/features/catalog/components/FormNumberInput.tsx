@@ -65,7 +65,7 @@ export const FormNumberInput: React.FC<FormNumberInputProps> = ({
 const styles = StyleSheet.create(theme => ({
   input: {
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,

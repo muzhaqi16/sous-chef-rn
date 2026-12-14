@@ -10,7 +10,7 @@ import {
   settleMutation,
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { t } from '#i18n';
 
 /** What the builder reads off a mutate call: `data`, and a resolved `error`. */

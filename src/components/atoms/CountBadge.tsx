@@ -10,11 +10,17 @@ interface CountBadgeProps {
 
 /**
  * A count over a control's top-right corner, such as active filters. Its parent
- * positions it, so it sits inside a view with no clip.
+ * positions it, so it sits inside a view with no clip. It is drawn only: the
+ * control's own label carries the count to a screen reader.
  */
 export const CountBadge: React.FC<CountBadgeProps> = ({ count }) =>
   count !== undefined && count > 0 ? (
-    <View style={styles.badge} pointerEvents="none">
+    <View
+      style={styles.badge}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Text role="caption" tone="onPrimary" style={styles.badgeText}>
         {String(count)}
       </Text>

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 interface StockCheckEntryState {
@@ -11,7 +11,7 @@ interface StockCheckEntryState {
 }
 
 export const useStockCheckEntryStore = create<StockCheckEntryState>()(
-  persist(
+  persistStore(
     set => ({
       putAwayOn: null,
       putAwayFor: day => set({ putAwayOn: day }),
@@ -28,6 +28,14 @@ export const useStockCheckEntryStore = create<StockCheckEntryState>()(
 );
 
 hydrateWhenStarted(useStockCheckEntryStore);
+
+/** The household's day the stock check was last put away; null if never. */
+export const useStockCheckPutAwayOn = () =>
+  useStockCheckEntryStore(state => state.putAwayOn);
+
+/** Puts the stock check away for the rest of the given day. */
+export const usePutStockCheckAway = () =>
+  useStockCheckEntryStore(state => state.putAwayFor);
 
 // What one person put away is theirs: the next person sees the check.
 registerSessionScopedStore('stockCheckEntry', () =>

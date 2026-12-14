@@ -29,6 +29,7 @@
   "include": [
     "src/platform/**/*",
     "src/apollo/**/*",
+    "src/replica/**/*",
     "src/bootstrap/**/*",
     "src/domain/**/*",
     "src/entities/**/*",
@@ -41,7 +42,6 @@
     "src/services/auth/**/*",
     "src/services/authService.ts",
     "src/services/subscriptions/**/*",
-    "src/services/spoonacular/**/*",
     "src/services/telemetry/**/*",
     "src/services/alertService.ts",
     "src/services/destructiveConfirm.ts",
@@ -59,6 +59,7 @@
     "src/hooks/subscriptions/**/*",
     "src/theme/foundations/**/*",
     "src/features/*/utils/**/*",
+    "src/features/*/domain/**/*",
     "src/features/*/graphql/**/*",
     "src/features/*/cache/**/*",
     "src/features/*/hooks/**/*",

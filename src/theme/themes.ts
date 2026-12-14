@@ -146,6 +146,10 @@ export const lightTheme = {
     border: colors.neutral[300],
     borderLight: colors.neutral[200],
     divider: colors.neutral[200],
+    // The edge that alone shows a control is there: an empty input, an
+    // unchecked box, a switch's off track. 3:1 on what it sits on (WCAG 1.4.11).
+    controlBorder: colors.neutral[500],
+    switchThumb: colors.neutral[0],
 
     // Semantic
     success: lightSemantic.success,
@@ -263,12 +267,17 @@ export const darkTheme = {
     // Input specific
     inputBackground: colors.neutral[800],
     inputText: colors.neutral[50],
-    inputPlaceholder: colors.neutral[400],
+    // Between `neutral[400]` (4.16:1 on `surfaceVariant`) and `textSecondary`,
+    // so a hint on the lightest dark ground stays at AA and still reads as one.
+    inputPlaceholder: '#C8C3B9',
 
     // Borders
     border: colors.neutral[600],
     borderLight: colors.neutral[700],
     divider: colors.neutral[700],
+    controlBorder: colors.neutral[500],
+    // Light on dark: `surface` here is the row's own colour.
+    switchThumb: colors.neutral[100],
 
     // Semantic
     success: darkSemantic.success,

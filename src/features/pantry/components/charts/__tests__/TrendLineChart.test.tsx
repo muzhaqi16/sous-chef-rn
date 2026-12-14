@@ -85,11 +85,4 @@ describe('TrendLineChart', () => {
     expect(screen.getByText('No Data Chart')).toBeTruthy();
     expect(screen.getByText('No data available')).toBeTruthy();
   });
-
-  it('renders with custom height', () => {
-    const { toJSON } = render(
-      <TrendLineChart data={sampleData} height={300} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
 });

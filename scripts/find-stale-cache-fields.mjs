@@ -3,10 +3,9 @@
  * partial write, so a field it does not return keeps its old value.
  *
  * A mutation returns what the app's queries read on each entity it returns
- * (via the generated `<Type>Readers`) and on the collection whose totals it
- * moves (`PARENT_FIELDS`), on the payload wherever the payload offers it. A
- * removal returns only the removed key. Connections and views are owed by no
- * mutation (`isOwnedElsewhere`).
+ * (via the generated `<Type>Readers`). A removal returns only the removed key. Connections and views are owed by no
+ * mutation (`isOwnedElsewhere`), nor is a type the local replica holds: its
+ * rows are its one copy, filled by its feed.
  *
  * It exits non-zero on any gap and on a stale readers file.
  *
@@ -33,22 +32,11 @@ import {
   loadSchema,
 } from './lib/graphqlDocuments.mjs';
 import { readersDirOf, staleReadersFiles } from './lib/readersFragments.mjs';
+import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
 
 /** Fields whose value is derived from other rows; listed first in the report. */
 const DERIVED =
   /count|total|sum|rate|average|avg|stats|summary|last[A-Z]|recent|remaining|completed|previously|has[A-Z]|is[A-Z].*ed$|progress|balance|score/i;
-
-/**
- * A member's fields that lead to the collection whose totals, counts or
- * summaries a change to the member moves. A mutation returning the member owes
- * the collection too — through its payload or through these fields.
- */
-const PARENT_FIELDS = {
-  ShoppingListItem: ['shoppingList'],
-  ShoppingListCollaborator: ['shoppingList'],
-  PantryItem: ['pantry', 'storageLocation'],
-  SavedRecipe: ['recipe'],
-};
 
 /** The payload types a mutation answers with on success. */
 function successPayloads(field) {
@@ -65,6 +53,9 @@ const roots = documentRoots();
 const [coreRoot] = roots;
 const schema = loadSchema('find-stale-cache-fields');
 const documents = loadDocuments(roots);
+const REPLICA_TYPES = new Set(
+  REPLICA_SCOPES.flatMap(scope => scope.tables.map(table => table.typename)),
+);
 const { fragments, operations } = documents;
 
 /** Replaces every fragment spread with its selections, guarding cycles. */
@@ -151,70 +142,11 @@ function returnedEntities(definition) {
   return found;
 }
 
-/**
- * The parent collections a payload offers but the operation leaves unselected:
- * a parent the payload states is read there, resolved after the whole write,
- * not through a member.
- */
-function unselectedPayloadParents(definition, parents) {
-  const root = inlineSpreads(definition, new Set()).selectionSet.selections[0];
-  const payloadField = schema.getMutationType().getFields()[root.name.value];
-  const unselected = [];
-  for (const sel of root.selectionSet.selections) {
-    if (sel.kind !== 'InlineFragment' || !sel.typeCondition) continue;
-    const payload = schema.getType(sel.typeCondition.name.value);
-    if (!isObjectType(payload) || !payload.name.endsWith('Payload')) continue;
-    const selected = new Set(
-      sel.selectionSet.selections
-        .filter(s => s.kind === 'Field')
-        .map(s => s.name.value),
-    );
-    for (const field of Object.values(payload.getFields())) {
-      const type = getNamedType(field.type).name;
-      if (parents.has(type) && !selected.has(field.name)) {
-        unselected.push({ type, field: `${payload.name}.${field.name}` });
-      }
-    }
-  }
-  return payloadField ? unselected : [];
-}
-
 /** The fields selected directly in an inlined selection set. */
 const fieldNames = selectionSet =>
   selectionSet.selections.flatMap(sel =>
     sel.kind === 'Field' ? [sel.name.value] : fieldNames(sel.selectionSet),
   );
-
-/** The collection type a member's parent field leads to; a typo fails loudly. */
-function parentType(member, fieldName) {
-  const field = schema.getType(member)?.getFields()[fieldName];
-  if (!field) {
-    console.error(
-      `✗ PARENT_FIELDS names ${member}.${fieldName}, which the schema lacks.`,
-    );
-    process.exit(2);
-  }
-  return getNamedType(field.type).name;
-}
-
-/**
- * Aggregates a payload states that no member reaches: the caller's badge, which
- * every notification write returns, removals included; and the recipe, plan or
- * template whose totals a review or item write moves, which the item does not name.
- */
-const PAYLOAD_PARENTS = [
-  'NotificationSummary',
-  'Recipe',
-  'MealPlan',
-  'MealTemplate',
-];
-
-const parentTypes = new Set([
-  ...Object.entries(PARENT_FIELDS).flatMap(([member, fields]) =>
-    fields.map(field => parentType(member, field)),
-  ),
-  ...PAYLOAD_PARENTS,
-]);
 
 /**
  * Payloads a write that is not a removal answers with. A removal-named mutation
@@ -244,13 +176,9 @@ for (const op of operations) {
   const writes = successPayloads(
     schema.getMutationType().getFields()[rootField],
   ).some(payload => writePayloads.has(payload));
-  const removed = new Set(
-    noun && !writes
-      ? [...returned].filter(type => type === noun || !parentTypes.has(type))
-      : [],
-  );
+  const removed = new Set(noun && !writes ? returned : []);
   for (const { type, selectionSet } of entities) {
-    if (!removed.has(type)) continue;
+    if (!removed.has(type) || REPLICA_TYPES.has(type)) continue;
     const extra = fieldNames(selectionSet).filter(f => !KEY_FIELDS.has(f));
     if (extra.length) {
       findings.push({
@@ -263,36 +191,16 @@ for (const op of operations) {
     }
   }
 
-  for (const { type, field } of unselectedPayloadParents(op.ast, parentTypes)) {
-    if (removed.has(type)) continue;
-    findings.push({
-      mutation: op.name,
-      type,
-      payloadField: field,
-      missing: [field],
-      file,
-    });
-  }
-
-  const owed = new Map(); // type -> the member it is owed as the parent of, or null
-  for (const type of returned) if (!removed.has(type)) owed.set(type, null);
   for (const type of returned) {
-    for (const fieldName of PARENT_FIELDS[type] ?? []) {
-      const parent = parentType(type, fieldName);
-      if (!owed.has(parent)) owed.set(parent, type);
-    }
-  }
-  for (const [type, parentOf] of owed) {
+    if (removed.has(type)) continue;
     const read = readByType.get(type);
-    if (!read) continue;
+    if (!read || REPLICA_TYPES.has(type)) continue;
     const fields = written.get(type) ?? new Set();
     const missing = [...read].filter(f => !fields.has(f));
     if (!missing.length) continue;
     findings.push({
       mutation: op.name,
       type,
-      parentOf,
-      notReturned: !written.has(type),
       missing: [
         ...missing.filter(f => DERIVED.test(f)),
         ...missing.filter(f => !DERIVED.test(f)),
@@ -316,13 +224,7 @@ requireNonEmptyScan({
 
 const describe = f =>
   `${f.mutation} → ${f.type}${
-    f.removal
-      ? ' (removal; returns more than the key)'
-      : f.payloadField
-      ? ' (on the payload, not selected)'
-      : f.parentOf
-      ? ` (parent of ${f.parentOf}${f.notReturned ? ', not returned' : ''})`
-      : ''
+    f.removal ? ' (removal; returns more than the key)' : ''
   }`;
 const gaps = findings;
 const { stale } = staleReadersFiles(schema, documents, readersDirOf(coreRoot));

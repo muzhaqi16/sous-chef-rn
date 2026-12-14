@@ -6,37 +6,32 @@ import { Icon } from '#components/atoms/Icon';
 import { HomeMemberCard } from './HomeMemberCard';
 import { HomeInviteCard } from './HomeInviteCard';
 import { Text } from '#components/atoms/Text';
-import {
-  InviteStatus,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
-import type { MembershipPermissionKey } from '#features/home/types';
+import type {
+  HomeInvite,
+  HomeMember,
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import {
   canManageHome,
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
-import type { HomeDetailScreen_HomeFragment } from '#features/home/screens/HomeDetailScreen.generated';
 import { RowGroup } from '#components/atoms/RowGroup';
 
-type MemberNode =
-  HomeDetailScreen_HomeFragment['membersConnection']['edges'][number]['node'];
-type InviteNode =
-  HomeDetailScreen_HomeFragment['invitesConnection']['edges'][number]['node'];
-
 interface HomeMembersSectionProps {
-  members: ReadonlyArray<MemberNode>;
-  invites: ReadonlyArray<InviteNode>;
+  members: readonly HomeMember[];
+  invites: readonly HomeInvite[];
   /** The current user's own membership: decides which actions render. */
   viewer: HomeViewer | null;
   /** The current user's id: whoever sent an invite may withdraw it. */
   viewerUserId: string | undefined;
   /** Resolve a member's label (display name + isCurrentUser flag). The screen
    *  owns the user-store dependency so this component stays presentational. */
-  resolveMemberLabel: (member: MemberNode) => {
+  resolveMemberLabel: (member: HomeMember) => {
     isCurrentUser: boolean;
     displayName: string;
   };
-  resolveInviteLabel: (invite: InviteNode) => string;
+  resolveInviteLabel: (invite: HomeInvite) => string;
   onChangeRole: (membershipId: string, role: MembershipRole) => void;
   onRemove: (membershipId: string, name: string) => void;
   onTransferOwnership: (memberUserId: string, name: string) => void;
@@ -44,18 +39,13 @@ interface HomeMembersSectionProps {
   transferringOwnership?: boolean;
   onUpdatePermission: (
     membershipId: string,
-    permission: MembershipPermissionKey,
+    permission: MemberPermission,
     value: boolean,
   ) => void;
   onRevokeInvite: (inviteId: string, email: string) => void;
 }
 
-/**
- * HomeMembersSection - Members + pending invites for HomeDetailScreen.
- *
- * Each row passes its node down as a fragment ref; the row component runs its
- * own `useFragment` so cells refresh independently when their entity changes.
- */
+/** HomeMembersSection - Members + pending invites for HomeDetailScreen. */
 export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   members,
   invites,
@@ -71,9 +61,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   onRevokeInvite,
 }) => {
   const { t } = useTranslation();
-  const pendingInvites = invites.filter(
-    inv => inv.status !== InviteStatus.Accepted,
-  );
+  const pendingInvites = invites.filter(inv => inv.status !== 'ACCEPTED');
 
   return (
     <View>
@@ -86,7 +74,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
             return (
               <HomeMemberCard
                 key={member.id}
-                memberRef={member}
+                memberId={member.id}
                 displayName={displayName}
                 isCurrentUser={isCurrentUser}
                 viewer={viewer}
@@ -125,11 +113,11 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
           {pendingInvites.map(invite => (
             <HomeInviteCard
               key={invite.id}
-              inviteRef={invite}
+              invite={invite}
               displayName={resolveInviteLabel(invite)}
               canRevoke={
                 canManageHome(viewer) ||
-                (!!viewerUserId && invite.inviter?.id === viewerUserId)
+                (!!viewerUserId && invite.inviterId === viewerUserId)
               }
               onRevoke={() => onRevokeInvite(invite.id, invite.email)}
             />

@@ -1,6 +1,6 @@
 import { useTranslation } from '#i18n';
 import { useMutation } from '@apollo/client/react';
-import { MarkPrimaryItemImageDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
+import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 
@@ -12,7 +12,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 export function useMarkPrimaryItemImage() {
   const { t } = useTranslation();
   const [markPrimaryItemImage, { loading }] = useMutation(
-    MarkPrimaryItemImageDocument,
+    MarkItemImageAsPrimaryDocument,
   );
 
   /**
@@ -21,9 +21,9 @@ export function useMarkPrimaryItemImage() {
    */
   const markPrimary = async (imageId: string): Promise<boolean> => {
     const settled = await settleMutation(
-      () => markPrimaryItemImage({ variables: { input: { imageId } } }),
+      () => markPrimaryItemImage({ variables: { input: { id: imageId } } }),
       {
-        document: MarkPrimaryItemImageDocument,
+        document: MarkItemImageAsPrimaryDocument,
         fallback: t('itemPhotos.setPrimary.failedBody'),
         title: t('labels.couldnTSetThatPhoto'),
         copy: {

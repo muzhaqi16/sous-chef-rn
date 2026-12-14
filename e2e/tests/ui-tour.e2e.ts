@@ -9,6 +9,7 @@ import {
   bootstrapAuthenticatedSession,
   dismissBiometricPromptIfPresent,
 } from '../helpers/auth';
+import { tapBarBack } from '../helpers/actions';
 import { kitTestIDs } from '../../src/components/testIDs';
 import { mealPlanTestIDs } from '../../src/features/mealPlan/testIDs';
 import { pantryTestIDs } from '../../src/features/pantry/testIDs';
@@ -123,7 +124,7 @@ describe('UI Tour', () => {
       await settle(800);
       await shoot('06-profile');
       // Profile is pushed over the tabs, which come back with Back.
-      await element(by.id(kitTestIDs.headerBackButton)).tap();
+      await tapBarBack();
     });
 
     await safe('Pantry add sheet', async () => {

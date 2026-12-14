@@ -4,6 +4,7 @@ mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
   createReceiptParse(input: $input) {
     __typename
     ... on CreateReceiptParsePayload {
+      converged
       receiptParse {
         id
         status
@@ -16,7 +17,9 @@ mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -38,7 +41,6 @@ query ReceiptParse($id: ID!) {
       }
       purchasedOn
       purchaseTime
-      currency
       lines {
         text
         kind
@@ -51,14 +53,15 @@ query ReceiptParse($id: ID!) {
         # The printed unit as a known unit, to show in the app's language.
         measureUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
-        unitPrice
-        amount
+        unitPrice {
+          amount
+          currencyCode
+        }
+        amount {
+          amount
+          currencyCode
+        }
         appliesTo
         # A size the product prints, checked in as that many packages of it.
         packages {
@@ -68,11 +71,6 @@ query ReceiptParse($id: ID!) {
             unit
             measureUnit {
               id
-              symbol
-              localizedSymbolForms {
-                one
-                other
-              }
             }
           }
         }

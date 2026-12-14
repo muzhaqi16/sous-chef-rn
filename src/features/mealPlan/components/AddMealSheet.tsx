@@ -16,14 +16,11 @@ import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
-import { PaginationFooter } from '#components/atoms/PaginationFooter';
-import { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
-import {
-  useSavedRecipes,
-  type SavedRecipeNode,
-} from '#features/recipes/screens/useSavedRecipes';
+import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
+import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
 import { RecipePickerRow } from './RecipePickerRow';
 import { RecipePreviewSheet } from './RecipePreviewSheet';
@@ -39,11 +36,12 @@ import {
 } from '#features/recipes/hooks/useRecipeTextSearch';
 import { toastService } from '#services/toastService';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
-import { filterByTerm } from '#hooks/search/useLocalSearch';
+import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { EmptyState } from '#components/molecules/EmptyState';
-import { Loading } from '#components/molecules/Loading';
+import { DataStateView } from '#components/organisms/DataStateView';
+import { useMealTypeNow } from '#features/today/hooks/useMealIsOver';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 interface AddMealSheetProps {
@@ -68,7 +66,7 @@ type Previewed =
 
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
-const keyExtractor = (savedRecipe: SavedRecipeNode) => savedRecipe.id;
+const keyExtractor = (recipe: RecipeCard) => recipe.id;
 
 type AddMealContentProps = Omit<AddMealSheetProps, 'visible'>;
 
@@ -81,9 +79,13 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [selectedMealType, setSelectedMealType] = useState<MealType>(
-    initialMealType ?? MealType.Dinner,
+  // The meal asked for, else the one whose part of the day it is, until one
+  // is picked.
+  const mealTypeNow = useMealTypeNow();
+  const [pickedMealType, setSelectedMealType] = useState<MealType | null>(
+    initialMealType ?? null,
   );
+  const selectedMealType = pickedMealType ?? mealTypeNow ?? 'DINNER';
   const [searchQuery, setSearchQuery] = useState('');
   const hasQuery = searchQuery.trim().length > 0;
   // A catalog search can be a metered Spoonacular call under a hard cap, so it
@@ -93,9 +95,10 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
     searchedQuery !== '' && searchedQuery === searchQuery.trim();
   const canSearchCatalog = searchQuery.trim().length >= MIN_QUERY_LENGTH;
   const {
-    state: { recipes, hasMore, isLoadingMore, isLoadingRemainingPages },
-    actions: { loadMore },
-  } = useSavedRecipes({ loadAllPages: hasQuery });
+    saves,
+    dataState: savesState,
+    refetch: readSavesAgain,
+  } = useSavedRecipes();
 
   const {
     results: searchResults,
@@ -179,26 +182,18 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
     else if (previewed) handleSelectSearchResult(previewed.result);
   };
 
-  // `loadMore` guards re-entry synchronously (usePagination's isFetchingMoreRef),
-  // so onEndReached firing repeatedly during a fling is safe.
-  const handleEndReached = () => {
-    if (hasMore) {
-      void loadMore();
-    }
-  };
-
   // Filtering moved up from the row so the list's item count matches what is
   // actually rendered — a virtualized list can't absorb rows that return null.
   // An unpublished recipe (`recipe: null`) cannot be planned, so it is left out.
-  const filteredRecipes = filterByTerm(
-    recipes.filter(r => r.recipe !== null),
+  const filteredRecipes = useLocalSearch(
+    saves.flatMap(saved => (saved.recipe ? [saved.recipe] : [])),
     searchQuery,
-    [r => r.recipe?.name],
+    ['name'],
   );
   // A saved recipe the search also finds is listed once: with the saved ones
   // when its name matches, else with the results, which the API matches by
   // more than the name.
-  const savedIds = new Set(filteredRecipes.map(r => r.recipe?.id));
+  const savedIds = new Set(filteredRecipes.map(recipe => recipe.id));
   const otherResults = catalogSearched
     ? searchResults.filter(
         item =>
@@ -266,7 +261,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         getItemType={getItemType}
         renderItem={({ item }) => (
           <SavedRecipeRow
-            savedRecipeRef={item}
+            recipe={item}
             onOpen={recipe =>
               setPreviewed({
                 source: 'saved',
@@ -281,10 +276,6 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={
-          FLASHLIST_DEFAULTS.bottomSheet.onEndReachedThreshold
-        }
         drawDistance={FLASHLIST_DEFAULTS.bottomSheet.drawDistance}
         maxItemsInRecyclePool={
           FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
@@ -314,19 +305,6 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         }
         ListFooterComponent={
           <View style={styles.listFooter}>
-            <PaginationFooter
-              hasMore={hasMore}
-              isFetchingMore={!hasQuery && isLoadingMore}
-              itemCount={filteredRecipes.length}
-            />
-            {hasQuery && isLoadingRemainingPages ? (
-              <Loading
-                size="small"
-                message={t('recipes.savedRecipesSearchingAll')}
-                style={styles.loadingRemaining}
-              />
-            ) : null}
-
             {canSearchCatalog && !catalogSearched && !noMatch.heldOnly ? (
               <TextLink
                 label={t('addMealSheet.searchAllRecipes', {
@@ -372,18 +350,23 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               </RowGroup>
             ) : null}
 
-            {/* Empty state */}
-            {!hasQuery && recipes.length === 0 ? (
-              <EmptyState
-                size="compact"
-                title={t('addMealSheet.noSavedRecipes')}
+            {/* Saves not held yet, unreadable, or none */}
+            {!hasQuery ? (
+              <DataStateView
+                state={savesState}
+                onRetry={() => {
+                  void readSavesAgain();
+                }}
+                empty={{
+                  size: 'compact',
+                  title: t('addMealSheet.noSavedRecipes'),
+                }}
               />
             ) : null}
 
             {hasQuery &&
             (catalogSearched || !canSearchCatalog || noMatch.heldOnly) &&
             filteredRecipes.length === 0 &&
-            !isLoadingRemainingPages &&
             !searchingCatalog &&
             otherResults.length === 0 ? (
               <EmptyState
@@ -461,10 +444,6 @@ const styles = StyleSheet.create(theme => ({
   },
   listFooter: {
     gap: theme.layout.stackGap,
-  },
-  loadingRemaining: {
-    flex: 0,
-    paddingVertical: theme.spacing.md,
   },
   centeredSpinner: {
     alignItems: 'center',

@@ -15,6 +15,7 @@ import { useStore } from '#store';
 
 let mockRouteName = 'Receipt';
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useRoute: () => ({ name: mockRouteName }),
 }));
 

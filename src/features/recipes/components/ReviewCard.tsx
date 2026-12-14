@@ -2,23 +2,18 @@ import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import {
-  RecipeReviewFragmentDoc,
-  type RecipeReviewFragment,
-} from '#features/recipes/graphql/recipeFragments.generated';
+import type { RecipeReview } from '#entities/recipe/domain/recipe';
 import { formatRelativeToNow } from '#utils/formatters/date';
-import { personName } from '#utils/formatters/memberFormatters';
 import { useUser } from '#store/useAppStore';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface ReviewCardProps {
-  review: RecipeReviewFragment;
+  review: RecipeReview;
   isOwn: boolean;
   hasVotedHelpful: boolean;
   onToggleHelpful: () => void;
@@ -29,7 +24,7 @@ interface ReviewCardProps {
 }
 
 export const ReviewCard: React.FC<ReviewCardProps> = ({
-  review: reviewSource,
+  review,
   isOwn,
   hasVotedHelpful,
   onToggleHelpful,
@@ -39,24 +34,12 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const viewer = useUser();
-  // Re-renders only when this review's fragment fields change, and falls back
-  // to the prop on a cache miss so a list cell never blanks.
-  const fragmentResult = useFragment({
-    fragment: RecipeReviewFragmentDoc,
-    fragmentName: 'RecipeReviewFragment',
-    from: reviewSource,
-  });
-  const review = fragmentResult.complete ? fragmentResult.data : reviewSource;
-
-  // User fields are inlined in RecipeReviewFragment, so direct field reads.
-  // `user` is null once the author permanently deletes their account — the
-  // review stays and still counts toward the recipe's rating totals.
-  const user = review.user;
-  const displayName = user
-    ? personName(user) ?? t('labels.someone')
+  const { author } = review;
+  const displayName = author
+    ? author.name ?? t('labels.someone')
     : t('labels.deletedUser');
-  const avatar = user?.profile?.avatar;
-  const authorId = user?.id;
+  const avatar = author?.avatarUrl;
+  const authorId = author?.id;
   const reportable =
     !!onReport && !!viewer && !!authorId && authorId !== viewer.id;
 
@@ -76,7 +59,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             <Text role="label" numberOfLines={1}>
               {displayName}
             </Text>
-            {!!review.verified && (
+            {!!review.isVerified && (
               <Icon name="checkmark-circle" size="2xsPlus" tone="success" />
             )}
           </View>
@@ -153,8 +136,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           role="caption"
           tone={hasVotedHelpful ? 'onPrimaryLight' : 'secondary'}
         >
-          {review.helpful > 0
-            ? t('recipes.helpfulWithCount', { count: review.helpful })
+          {review.helpfulCount > 0
+            ? t('recipes.helpfulWithCount', { count: review.helpfulCount })
             : t('recipes.helpful')}
         </Text>
       </AppPressable>

@@ -1,0 +1,69 @@
+import { eq } from 'drizzle-orm';
+import { readPlanMeals } from '#entities/mealPlan/heldScopes';
+import {
+  mealPlanItemRows,
+  mealPlanRows,
+  type MealPlanItemRow,
+  type MealPlanRow,
+} from '#entities/mealPlan/mealPlanRows.generated';
+import {
+  mealTemplateItemRows,
+  type MealTemplateItemRow,
+  type MealTemplateRow,
+} from '#entities/mealPlan/mealTemplateRows.generated';
+import { readTemplate } from '#entities/mealPlan/templateReads';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+
+const NO_PLAN_MEALS: MealPlanItemRow[] = [];
+
+const readPlan = (store: RowStore, id: string): MealPlanRow | null =>
+  rowDb(store)
+    .select()
+    .from(mealPlanRows)
+    .where(eq(mealPlanRows.id, id))
+    .get() ?? null;
+
+const readPlanMeal = (store: RowStore, id: string): MealPlanItemRow | null =>
+  rowDb(store)
+    .select()
+    .from(mealPlanItemRows)
+    .where(eq(mealPlanItemRows.id, id))
+    .get() ?? null;
+
+/** A plan as the replica holds it now, outside React. */
+export const heldMealPlan = (id: string): MealPlanRow | null => {
+  const store = heldReplica();
+  return store ? readPlan(store, id) : null;
+};
+
+/** A plan's meal as the replica holds it now, outside React. */
+export const heldPlanMeal = (id: string): MealPlanItemRow | null => {
+  const store = heldReplica();
+  return store ? readPlanMeal(store, id) : null;
+};
+
+/** A plan's meals as the replica holds them now, outside React. */
+export const heldPlanMeals = (planId: string): MealPlanItemRow[] => {
+  const store = heldReplica();
+  return store ? readPlanMeals(store, planId) : NO_PLAN_MEALS;
+};
+
+/** A template as the replica holds it now, outside React. */
+export const heldMealTemplate = (id: string): MealTemplateRow | null => {
+  const store = heldReplica();
+  return store ? readTemplate(store, id) : null;
+};
+
+/** A template's meal as the replica holds it now, outside React. */
+export const heldTemplateMeal = (id: string): MealTemplateItemRow | null => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select()
+        .from(mealTemplateItemRows)
+        .where(eq(mealTemplateItemRows.id, id))
+        .get() ?? null
+    : null;
+};

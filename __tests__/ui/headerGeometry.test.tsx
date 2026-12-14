@@ -12,22 +12,17 @@ import {
 import { applyAppearanceToRuntime } from '#theme/applyAppearance';
 import { DensityPreference } from '#store/slices/preferenceTypes';
 import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
-import {
-  CollapsingHeroDetail,
-  HEADER_BAND_HEIGHT,
-} from '#components/templates/CollapsingHeroDetail';
 import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';
 import { lightTheme, type Theme } from '#theme/themes';
 
 /**
- * Every bar puts its back glyph where the page content starts, so moving
- * between a settings screen and a hero detail never moves the arrow. The glyph
- * sits centred in its touch target, so the bar inset plus the target's slack
- * must equal the gutter.
+ * The kit's bar, a sheet's and a screen's outside a navigator, puts its back
+ * glyph where the page content starts. The glyph sits centred in its touch
+ * target, so the bar inset plus the target's slack must equal the gutter.
  */
 
-const { layout, sizes, spacing } = lightTheme;
+const { layout, sizes } = lightTheme;
 const GLYPH_SLACK = (sizes.touchTarget.md - sizes.icon.md) / 2;
 
 const flat = (style: unknown): ViewStyle =>
@@ -58,30 +53,6 @@ describe('header bars put the back glyph on the page gutter', () => {
 
     expect(target.minWidth).toBe(sizes.touchTarget.md);
     expect(Number(bar.paddingHorizontal) + GLYPH_SLACK).toBe(layout.pageGutter);
-    expect(Number(bar.paddingVertical) * 2 + Number(target.minHeight)).toBe(
-      HEADER_BAND_HEIGHT,
-    );
-  });
-
-  it('CollapsingHeroDetail', () => {
-    render(
-      <CollapsingHeroDetail
-        onBack={jest.fn()}
-        actions={[]}
-        renderHero={() => null}
-      >
-        {null}
-      </CollapsingHeroDetail>,
-    );
-    const back = screen.getByLabelText('Go Back');
-    const target = flat(back.props.style);
-    const bar = barOf(back);
-
-    // A whole target at the floor, over a chip drawn at its own size.
-    expect(target.width).toBe(sizes.touchTarget.min);
-    expect(back.props.hitSlop).toBeUndefined();
-    expect(Number(bar.paddingHorizontal) + GLYPH_SLACK).toBe(layout.pageGutter);
-    expect(HEADER_BAND_HEIGHT).toBe(spacing.sm * 2 + sizes.touchTarget.md);
   });
 });
 
@@ -160,9 +131,9 @@ describe('bar actions put their outermost glyph on the page gutter', () => {
     const gapOf = () =>
       Number(ancestorStyleWith(screen.getByTestId('icon-action'), 'gap').gap);
 
-    const header = render(<Header title="Title" rightActions={ACTIONS} />);
+    render(<Header title="Title" rightActions={ACTIONS} />);
     const barGap = gapOf();
-    header.unmount();
+    screen.unmount();
     render(<TabScreenHeader title="Title" actions={ACTIONS} />);
 
     expect(barGap + 2 * GLYPH_SLACK).toBe(

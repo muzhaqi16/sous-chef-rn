@@ -1,7 +1,14 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import DocumentScanner from 'react-native-document-scanner-plugin';
+import { launchImageLibrary } from 'react-native-image-picker';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { TextRecognition } from '#native/TextRecognition';
+import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { useCapturePhotos, MAX_CAPTURE_PHOTOS } from '../useCapturePhotos';
 
 jest.mock('#native/TextRecognition', () => ({
@@ -10,14 +17,6 @@ jest.mock('#native/TextRecognition', () => ({
     deletePhotos: jest.fn(() => Promise.resolve()),
   },
 }));
-const mockUploadUnconfirmed = jest.fn();
-jest.mock('#hooks/data/useImageUpload', () => ({
-  useImageUpload: () => ({ uploadUnconfirmed: mockUploadUnconfirmed }),
-}));
-const mockPickPhoto = jest.fn();
-jest.mock('#hooks/device/usePhotoCapture', () => ({
-  usePhotoCapture: () => ({ pickPhoto: mockPickPhoto }),
-}));
 
 const scanned = (...uris: string[]) =>
   jest.mocked(DocumentScanner.scanDocument).mockResolvedValueOnce({
@@ -25,15 +24,49 @@ const scanned = (...uris: string[]) =>
     scannedImages: uris,
   } as Awaited<ReturnType<typeof DocumentScanner.scanDocument>>);
 
+/** Photos the library gives, as the picker answers them. */
+const picked = (...uris: string[]) =>
+  jest.mocked(launchImageLibrary).mockResolvedValueOnce({
+    assets: uris.map(uri => ({
+      uri,
+      type: 'image/jpeg',
+      fileName: 'page.jpg',
+      fileSize: 900,
+    })),
+  });
+
+/** The API presigns each page in turn: the n-th goes up as `key-<n>`. */
+const presigning = () => {
+  let presigned = 0;
+  return new EdgeServer().answersFrom(CreateImageUploadUrlDocument, () => ({
+    createImageUploadUrl: {
+      __typename: 'CreateImageUploadUrlPayload',
+      url: 'https://storage.example/recipes',
+      key: `key-${++presigned}`,
+      fields: [],
+    },
+  }));
+};
+
+let server: EdgeServer;
+let storage: ObjectStorage;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  server = presigning();
+  storage = new ObjectStorage();
 });
+
+afterEach(() => storage.restore());
+
+const renderCapture = () =>
+  renderHookOnDevice(() => useCapturePhotos(), { link: server.link });
 
 describe('useCapturePhotos', () => {
   it('keeps at most three pages, deleting the rest', async () => {
     scanned('p1', 'p2');
-    mockPickPhoto.mockResolvedValueOnce([{ uri: 'p3' }, { uri: 'p4' }]);
-    const { result } = renderHook(() => useCapturePhotos());
+    picked('p3', 'p4');
+    const { result } = renderCapture();
 
     await act(async () => {
       await result.current.scan();
@@ -52,7 +85,7 @@ describe('useCapturePhotos', () => {
     jest
       .mocked(DocumentScanner.scanDocument)
       .mockRejectedValueOnce(new Error('no scanner'));
-    const { result } = renderHook(() => useCapturePhotos());
+    const { result } = renderCapture();
 
     await act(async () => {
       await result.current.scan();
@@ -67,10 +100,7 @@ describe('useCapturePhotos', () => {
       { uri: 'prepared-1', fileSize: 100 },
       { uri: 'prepared-2', fileSize: 120 },
     ]);
-    mockUploadUnconfirmed
-      .mockResolvedValueOnce('key-1')
-      .mockResolvedValueOnce('key-2');
-    const { result } = renderHook(() => useCapturePhotos());
+    const { result } = renderCapture();
     await act(async () => {
       await result.current.scan();
     });
@@ -84,11 +114,15 @@ describe('useCapturePhotos', () => {
     expect(TextRecognition.preparePhotos).toHaveBeenCalledWith(['p1', 'p2'], {
       keepPages: true,
     });
-    expect(mockUploadUnconfirmed).toHaveBeenCalledWith(
-      expect.objectContaining({ uri: 'prepared-1' }),
-      ImageUploadPurpose.RecipePhoto,
-      expect.anything(),
-    );
+    expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual([
+      {
+        input: { mime: 'image/jpeg', purpose: ImageUploadPurpose.RecipePhoto },
+      },
+      {
+        input: { mime: 'image/jpeg', purpose: ImageUploadPurpose.RecipePhoto },
+      },
+    ]);
+    expect(storage.posted).toHaveBeenCalledTimes(2);
     expect(TextRecognition.deletePhotos).toHaveBeenCalledWith([
       'prepared-1',
       'prepared-2',
@@ -100,8 +134,8 @@ describe('useCapturePhotos', () => {
     jest
       .mocked(TextRecognition.preparePhotos)
       .mockResolvedValueOnce([{ uri: 'prepared-1', fileSize: 100 }]);
-    mockUploadUnconfirmed.mockResolvedValueOnce(null);
-    const { result } = renderHook(() => useCapturePhotos());
+    storage.answersNext(400);
+    const { result } = renderCapture();
     await act(async () => {
       await result.current.scan();
     });
@@ -117,7 +151,7 @@ describe('useCapturePhotos', () => {
 
   it('deletes every page when discarded', async () => {
     scanned('p1', 'p2');
-    const { result } = renderHook(() => useCapturePhotos());
+    const { result } = renderCapture();
     await act(async () => {
       await result.current.scan();
     });

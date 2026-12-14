@@ -4,9 +4,9 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { Header } from '../Header';
 
 describe('Header', () => {
-  it('renders title text', () => {
+  it('announces its title as a heading', () => {
     render(<Header title="My Screen" />);
-    expect(screen.getByText('My Screen')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'My Screen' })).toBeOnTheScreen();
   });
 
   it('does not render title when not provided', () => {
@@ -112,7 +112,9 @@ describe('Header', () => {
         ]}
       />,
     );
-    expect(screen.getByText('5')).toBeTruthy();
+    // Drawn only: the action's own label carries a count to a screen reader.
+    expect(screen.getByText('5', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('5')).toBeNull();
   });
 
   it('does not render badge when badge is 0', () => {

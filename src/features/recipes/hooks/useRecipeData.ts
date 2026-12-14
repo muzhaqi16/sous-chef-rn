@@ -1,33 +1,19 @@
 import { errorCopy } from '#services/errorService';
 import { useTranslation } from '#i18n';
-import type { ApolloClient } from '@apollo/client';
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import {
-  UseRecipeData_HeldRecipeFragmentDoc,
-  UseRecipeData_RecipeFragmentDoc,
-  type UseRecipeData_RecipeFragment,
-} from './useRecipeData.generated';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { extractNodes } from '#utils/connectionUtils';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import type {
+  CatalogFetchStatus,
+  Recipe,
+  RecipeIngredient,
+  RecipeStatus,
+  RecipeStep,
+  SavedRecipe,
+} from '#entities/recipe/domain/recipe';
+import { useRecipeRead } from '#features/recipes/offline/recipeData';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { knownEntry } from '#utils/closedEnum';
-import {
-  Diet,
-  ExternalSyncStatus,
-  Intolerance,
-  RecipeRevisionStatus,
-  type RecipeStatus,
-} from '#graphql/generated/schemaTypes';
-import type { RecipeRowHint } from './useOpenCatalogRecipe';
+import type { RecipeRowHint } from '#features/recipes/domain/recipeTarget';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { DataAttributionValue } from '#types/attribution';
-
-export type MaterializedRecipe = UseRecipeData_RecipeFragment;
-
-export type DisplayIngredient = NonNullable<
-  MaterializedRecipe['ingredientsConnection']['edges'][number]['node']
->;
 
 /**
  * How much of a recipe there is to show. A catalog recipe the API has not
@@ -42,11 +28,11 @@ export type RecipeDetails =
   | 'unavailable'
   | 'held';
 
-const DETAILS_BY_SYNC_STATUS: Record<ExternalSyncStatus, RecipeDetails> = {
-  [ExternalSyncStatus.Synced]: 'complete',
-  [ExternalSyncStatus.ClientSupplied]: 'complete',
-  [ExternalSyncStatus.Pending]: 'pending',
-  [ExternalSyncStatus.NotFound]: 'unavailable',
+const DETAILS_BY_FETCH: Record<CatalogFetchStatus, RecipeDetails> = {
+  SYNCED: 'complete',
+  CLIENT_SUPPLIED: 'complete',
+  PENDING: 'pending',
+  NOT_FOUND: 'unavailable',
 };
 
 export interface RecipeDisplayData {
@@ -56,8 +42,8 @@ export interface RecipeDisplayData {
   readyInMinutes?: number;
   healthScore?: number;
   summary?: string;
-  ingredients: DisplayIngredient[];
-  instructions?: MaterializedRecipe['instructions'];
+  ingredients: RecipeIngredient[];
+  instructions?: readonly RecipeStep[];
   vegetarian?: boolean;
   vegan?: boolean;
   glutenFree?: boolean;
@@ -75,13 +61,11 @@ export interface RecipeDisplayData {
   hasPendingRevision: boolean;
   /** Why the author's last edit to a published recipe was rejected. */
   revisionRejectionNote?: string;
-  publishedAt?: string;
-  forkedFromId?: string;
   forkedFromName?: string;
   originalAuthor?: string;
   tips?: string;
   videoUrl?: string;
-  tags?: string[];
+  tags?: readonly string[];
   details: RecipeDetails;
 }
 
@@ -98,7 +82,13 @@ export interface UseRecipeDataResult {
   loading: boolean;
   /** Localized: why there is no recipe to show. */
   error: string | null;
-  backendRecipe: MaterializedRecipe | undefined;
+  backendRecipe: Recipe | undefined;
+  /** Its lines, as `displayData` shows them. */
+  lines: RecipeIngredient[];
+  /** The device has part of the list: a recipe over the ingredient limit. */
+  linesUnread: boolean;
+  /** The person's save, from the device. */
+  savedDetails: SavedRecipe | null;
   /** Settles when the recipe has been read again, so a pull can wait on it. */
   refetch: () => Promise<unknown>;
 }
@@ -121,8 +111,10 @@ function authorBesidesSource(author: string | null, source: string | null) {
   return repeatsSource ? undefined : author;
 }
 
-function buildDisplayData(recipe: MaterializedRecipe): RecipeDisplayData {
-  const syncStatus = recipe.sourceMapping?.syncStatus;
+function buildDisplayData(
+  recipe: Recipe,
+  ingredients: RecipeIngredient[],
+): RecipeDisplayData {
   return {
     title: recipe.name,
     image: recipe.imageUrl ?? undefined,
@@ -130,49 +122,38 @@ function buildDisplayData(recipe: MaterializedRecipe): RecipeDisplayData {
     readyInMinutes: recipe.totalTimeMinutes ?? undefined,
     healthScore: recipe.healthScore ?? undefined,
     summary: recipe.description ?? undefined,
-    ingredients: extractNodes(recipe.ingredientsConnection),
+    ingredients,
     instructions: recipe.instructions,
-    vegetarian: recipe.diets.includes(Diet.Vegetarian),
-    vegan: recipe.diets.includes(Diet.Vegan),
-    glutenFree: recipe.diets.includes(Diet.GlutenFree),
-    dairyFree: recipe.freeOf.includes(Intolerance.Dairy),
+    vegetarian: recipe.isVegetarian,
+    vegan: recipe.isVegan,
+    glutenFree: recipe.isGlutenFree,
+    dairyFree: recipe.isDairyFree,
     sourceName: recipe.source ?? undefined,
     sourceUrl: recipe.sourceUrl ?? undefined,
     dataAttributions: recipe.dataAttributions,
     caloriesPerServing: recipe.caloriesPerServing ?? undefined,
-    nutrition: recipe.nutritionPerServing ?? null,
+    nutrition: recipe.nutritionPerServing,
     status: recipe.status,
     reviewNote: recipe.reviewNote ?? undefined,
-    hasPendingRevision: !!recipe.pendingRevision,
+    hasPendingRevision: recipe.hasPendingRevision,
     revisionRejectionNote:
-      recipe.latestRevision?.status === RecipeRevisionStatus.Rejected
+      recipe.latestRevision?.status === 'REJECTED'
         ? recipe.latestRevision.reviewNote ?? undefined
         : undefined,
-    publishedAt: recipe.publishedAt ?? undefined,
-    forkedFromId: recipe.forkedFromId ?? undefined,
-    forkedFromName: recipe.forkedFrom?.name ?? undefined,
+    forkedFromName: recipe.forkedFromName ?? undefined,
     originalAuthor: authorBesidesSource(recipe.originalAuthor, recipe.source),
     tips: recipe.tips ?? undefined,
     videoUrl: recipe.videoUrl ?? undefined,
     tags: recipe.tags,
     // A status newer than this build shows what the recipe carries.
-    details: syncStatus
-      ? knownEntry(DETAILS_BY_SYNC_STATUS, syncStatus) ?? 'complete'
+    details: recipe.catalogFetch
+      ? knownEntry(DETAILS_BY_FETCH, recipe.catalogFetch) ?? 'complete'
       : 'complete',
   };
 }
 
-/** Holds a recipe as this hook reads it; one already held costs nothing. */
-export const warmRecipe = (client: ApolloClient, id: string) =>
-  client.query({
-    query: GetRecipeDocument,
-    variables: { id, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-    fetchPolicy: 'cache-first',
-    errorPolicy: 'none',
-  });
-
 /**
- * The recipe the screen shows, always the API's `Recipe`. A catalog recipe
+ * The recipe the screen shows, row first (`useRecipeRead`). A catalog recipe
  * still being opened shows the row's name and image until its id arrives.
  */
 export function useRecipeData({
@@ -181,46 +162,31 @@ export function useRecipeData({
   openFailure,
 }: UseRecipeDataParams): UseRecipeDataResult {
   const { t } = useTranslation();
-  // One page is the whole list: a recipe holds no more ingredients than it.
-  const { data, loading, error, refetch, variables } = useQuery(
-    GetRecipeDocument,
-    recipeId
-      ? {
-          variables: {
-            id: recipeId,
-            ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-          },
-        }
-      : skipToken,
-  );
-  // `skipToken` keeps the last run's variables, data and error: a result for
-  // another recipe is not this one's.
-  const current = !!recipeId && variables.id === recipeId;
-
-  // Live: a save changes only fields behind the query's mask, which leaves
-  // `data.recipe` the same object.
-  const recipe = useFragment({
-    fragment: UseRecipeData_RecipeFragmentDoc,
-    fragmentName: 'useRecipeData_recipe',
-    from: current ? data?.recipe ?? null : null,
-  });
-  const backendRecipe = recipe.complete ? recipe.data : undefined;
+  const {
+    recipe,
+    listed,
+    lines,
+    linesUnread,
+    saved: savedDetails,
+    loading,
+    error,
+    refetch,
+  } = useRecipeRead(recipeId);
+  const backendRecipe = recipe ?? undefined;
 
   const opening = !recipeId && !!hint && !openFailure;
 
-  const heldRecipe = useFragment({
-    fragment: UseRecipeData_HeldRecipeFragmentDoc,
-    fragmentName: 'useRecipeData_heldRecipe',
-    from: recipeId ? { __typename: 'Recipe', id: recipeId } : null,
-  });
-  const row = heldRecipe.complete
-    ? { name: heldRecipe.data.name, image: heldRecipe.data.imageUrl }
+  const row = listed
+    ? { name: listed.name, image: listed.imageUrl }
     : { name: hint?.name, image: hint?.imageUrl };
+  // Offline, one the device does not hold shows what its row showed.
   const offlineRowName =
-    useIsApiUnavailable() && !backendRecipe && !opening ? row.name : undefined;
+    useIsApiUnavailable() && recipe === undefined && !opening
+      ? row.name
+      : undefined;
 
   const displayData: RecipeDisplayData | null = backendRecipe
-    ? buildDisplayData(backendRecipe)
+    ? buildDisplayData(backendRecipe, lines)
     : opening && hint.name
     ? {
         title: hint.name,
@@ -242,11 +208,11 @@ export function useRecipeData({
     : null;
 
   const resolveError = () => {
-    if (offlineRowName) return null;
+    if (backendRecipe || offlineRowName) return null;
     if (openFailure) return openFailure;
-    if (current && error) {
-      return errorCopy(error, t, t('recipes.loadFailed'));
-    }
+    // Deleted here or by the server: its scope is held, and the row gone.
+    if (recipe === null) return t('recipes.recipeNotFound');
+    if (error) return errorCopy(error, t, t('recipes.loadFailed'));
     if (!recipeId && !hint) return t('recipes.recipeNotFound');
     return null;
   };
@@ -256,6 +222,9 @@ export function useRecipeData({
     loading: opening || loading,
     error: resolveError(),
     backendRecipe,
-    refetch: () => (recipeId ? refetch() : Promise.resolve()),
+    lines,
+    linesUnread,
+    savedDetails,
+    refetch,
   };
 }

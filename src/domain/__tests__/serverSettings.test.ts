@@ -4,21 +4,20 @@ import {
   refusedMirror,
   settingsInput,
 } from '#domain/serverSettings';
-import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
 
 describe('settingsInput', () => {
   it('puts each setting in the group updateSettings takes it in', () => {
     expect(
       settingsInput({
-        theme: AppTheme.Dark,
+        theme: 'DARK',
         showTutorials: false,
-        preferredUnitSystem: UnitSystem.Metric,
+        preferredUnitSystem: 'METRIC',
         storeMode: false,
         budgetAndPrices: true,
       }),
     ).toEqual({
-      ui: { theme: AppTheme.Dark, showTutorials: false },
-      regional: { preferredUnitSystem: UnitSystem.Metric },
+      ui: { theme: 'DARK', showTutorials: false },
+      regional: { preferredUnitSystem: 'METRIC' },
       shopping: { storeMode: false, budgetAndPrices: true },
     });
   });

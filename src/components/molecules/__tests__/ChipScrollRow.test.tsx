@@ -70,11 +70,9 @@ describe('ChipScrollRow', () => {
     ).toBeTruthy();
   });
 
-  it('renders without crashing with empty options', () => {
-    const { toJSON } = render(
-      <ChipScrollRow options={[]} selected="" onSelect={mockOnSelect} />,
-    );
-    expect(toJSON()).toBeTruthy();
+  it('shows no chips with no options', () => {
+    render(<ChipScrollRow options={[]} selected="" onSelect={mockOnSelect} />);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
   it('renders with single option', () => {

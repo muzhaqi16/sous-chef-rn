@@ -1,31 +1,28 @@
-import { StoreDepartment } from '#graphql/generated/schemaTypes';
-import { shoppingListRowItem } from '#/test-utils/fixtures/shoppingListRowItem';
 import { groupByAisle, linesInAisle } from '../aisleRows';
+import type { ShoppingListRowItem } from '../types';
+
+/** A line to buy, under the aisle the server names. */
+const line = (id: string, storeDepartment: string): ShoppingListRowItem => ({
+  id,
+  isPurchased: false,
+  sortOrder: id,
+  storeDepartment,
+});
 
 const ids = (entries: ReturnType<typeof groupByAisle>) =>
   entries.map(entry => entry.id);
 
 describe('groupByAisle', () => {
-  const milk = shoppingListRowItem('milk', {
-    storeDepartment: StoreDepartment.DairyEggs,
-  });
-  const apples = shoppingListRowItem('apples', {
-    storeDepartment: StoreDepartment.Produce,
-  });
-  const soap = shoppingListRowItem('soap', {
-    storeDepartment: StoreDepartment.Other,
-  });
-  const peas = shoppingListRowItem('peas', {
-    storeDepartment: StoreDepartment.Frozen,
-  });
-  const yogurt = shoppingListRowItem('yogurt', {
-    storeDepartment: StoreDepartment.DairyEggs,
-  });
+  const milk = line('milk', 'DAIRY_EGGS');
+  const apples = line('apples', 'PRODUCE');
+  const soap = line('soap', 'OTHER');
+  const peas = line('peas', 'FROZEN');
+  const yogurt = line('yogurt', 'DAIRY_EGGS');
 
   it("puts each aisle's lines under its heading, in the route's walk", () => {
     const grouped = groupByAisle(
       [milk, apples, yogurt],
-      [StoreDepartment.Produce, StoreDepartment.DairyEggs],
+      ['PRODUCE', 'DAIRY_EGGS'],
     );
 
     expect(ids(grouped)).toEqual([
@@ -40,10 +37,7 @@ describe('groupByAisle', () => {
 
   // Offline with no cached route, or a route naming fewer aisles than the list.
   it('follows the route with the aisles it leaves out, in list order, OTHER last', () => {
-    const grouped = groupByAisle(
-      [soap, peas, milk, apples],
-      [StoreDepartment.DairyEggs],
-    );
+    const grouped = groupByAisle([soap, peas, milk, apples], ['DAIRY_EGGS']);
 
     expect(ids(grouped)).toEqual([
       'aisle:DAIRY_EGGS',
@@ -58,10 +52,7 @@ describe('groupByAisle', () => {
   });
 
   it('places OTHER where the route walks it', () => {
-    const grouped = groupByAisle(
-      [milk, soap],
-      [StoreDepartment.Other, StoreDepartment.DairyEggs],
-    );
+    const grouped = groupByAisle([milk, soap], ['OTHER', 'DAIRY_EGGS']);
 
     expect(ids(grouped)).toEqual([
       'aisle:OTHER',
@@ -73,14 +64,8 @@ describe('groupByAisle', () => {
 
   it('reads a department, or a route stop, this build does not know as OTHER', () => {
     const grouped = groupByAisle(
-      [
-        // A department this build was compiled without arrives as a plain string.
-        shoppingListRowItem('wipes', {
-          storeDepartment: 'HARDWARE' as StoreDepartment,
-        }),
-        milk,
-      ],
-      ['HARDWARE', StoreDepartment.DairyEggs],
+      [line('wipes', 'HARDWARE'), milk],
+      ['HARDWARE', 'DAIRY_EGGS'],
     );
 
     expect(ids(grouped)).toEqual([
@@ -94,7 +79,7 @@ describe('groupByAisle', () => {
   // FlashList re-renders every cell whose item changes identity.
   it('hands back the same entries for the same lines and route', () => {
     const rows = [milk, apples];
-    const route = [StoreDepartment.Produce];
+    const route = ['PRODUCE'];
 
     expect(groupByAisle(rows, route)).toBe(groupByAisle(rows, route));
     expect(groupByAisle(rows, route)).not.toBe(groupByAisle(rows, null));
@@ -102,31 +87,22 @@ describe('groupByAisle', () => {
 });
 
 describe('linesInAisle', () => {
-  const milk = shoppingListRowItem('milk', {
-    storeDepartment: StoreDepartment.DairyEggs,
-  });
-  const apples = shoppingListRowItem('apples', {
-    storeDepartment: StoreDepartment.Produce,
-  });
-  const yogurt = shoppingListRowItem('yogurt', {
-    storeDepartment: StoreDepartment.DairyEggs,
-  });
+  const milk = line('milk', 'DAIRY_EGGS');
+  const apples = line('apples', 'PRODUCE');
+  const yogurt = line('yogurt', 'DAIRY_EGGS');
   const grouped = groupByAisle(
     [milk, apples, yogurt],
-    [StoreDepartment.Produce, StoreDepartment.DairyEggs],
+    ['PRODUCE', 'DAIRY_EGGS'],
   );
 
   it("hands back one aisle's lines without its heading", () => {
-    expect(linesInAisle(grouped, StoreDepartment.DairyEggs)).toEqual([
-      milk,
-      yogurt,
-    ]);
-    expect(linesInAisle(grouped, StoreDepartment.Frozen)).toEqual([]);
+    expect(linesInAisle(grouped, 'DAIRY_EGGS')).toEqual([milk, yogurt]);
+    expect(linesInAisle(grouped, 'FROZEN')).toEqual([]);
   });
 
   it('hands back the same lines for the same list and aisle', () => {
-    expect(linesInAisle(grouped, StoreDepartment.Produce)).toBe(
-      linesInAisle(grouped, StoreDepartment.Produce),
+    expect(linesInAisle(grouped, 'PRODUCE')).toBe(
+      linesInAisle(grouped, 'PRODUCE'),
     );
   });
 });

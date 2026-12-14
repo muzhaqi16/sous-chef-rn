@@ -1,7 +1,8 @@
 import Fraction from 'fraction.js';
 import { formatNumberForInput } from '#utils/formatters/number';
-import type { PluralForms } from '#graphql/generated/schemaTypes';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { parseStoredQuantityText } from '#domain/quantityText';
+import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage } from '#i18n';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
@@ -81,22 +82,6 @@ export interface QuantityDisplayOptions {
 }
 
 /**
- * Reads text the API was sent or returned (`1.250`, `1 1/4`). Its separator is
- * a period whatever the device uses, so it never goes through the device-aware
- * parser, which reads `1.250` as a thousand on a comma device. Null if unreadable.
- */
-export function parseStoredQuantityText(text: string): number | null {
-  const trimmed = text.trim();
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
-  if (!trimmed) return null;
-  try {
-    return new Fraction(trimmed).valueOf();
-  } catch {
-    return null;
-  }
-}
-
-/**
  * The one way a stored quantity reaches the screen. Text no parser can read is
  * the user's own note ("a pinch") and is kept as written; '' when there is
  * nothing to show, so a caller can pick its own placeholder.
@@ -128,7 +113,11 @@ export interface UnitLabelSource {
   localizedNameForms?: LabelForms | null;
 }
 
-type LabelForms = Partial<Pick<PluralForms, 'one' | 'other'>>;
+/** A unit's label by plural category, as the API states it. */
+interface LabelForms {
+  one?: string;
+  other?: string;
+}
 
 export interface UnitLabelOptions {
   /** `name` shows the unit's name in place of its short form. */
@@ -171,9 +160,17 @@ function readsAsOne(
   return rules ? rules.select(size) === 'one' : size === 1;
 }
 
-/** Whether a unit holds the forms its label is picked from. */
-export const carriesLabelForms = (unit: UnitLabelSource): boolean =>
-  unit.localizedSymbolForms != null;
+/** A unit's symbol labels alone, without what the answer carrying them adds. */
+export const symbolLabels = ({
+  localizedSymbol,
+  localizedSymbolForms: { one, other },
+}: {
+  readonly localizedSymbol: string;
+  readonly localizedSymbolForms: {
+    readonly one: string;
+    readonly other: string;
+  };
+}) => ({ localizedSymbol, localizedSymbolForms: { one, other } });
 
 /**
  * How a unit reads on screen, in the app's language. A blank localized field
@@ -213,6 +210,22 @@ export function formatQuantityWithUnit(
 ): string {
   const label = unitLabel(unit, { quantity, notation: options.notation });
   return `${formatQuantityForDisplay(quantity, options)} ${label}`.trim();
+}
+
+/** A reading's unit's own notation; a count as every count reads. */
+export function readingNotation(
+  reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
+): QuantityNotation {
+  return reading.type === 'COUNT'
+    ? 'mixed'
+    : resolveQuantityNotation(reading.displayAsFraction);
+}
+
+/** "3 lb", "1 1/2 cup", "1 1/2 can": a measure in its unit's own notation. */
+export function formatReading(reading: MeasureReadingShape): string {
+  return formatQuantityWithUnit(reading.value, reading, {
+    notation: readingNotation(reading),
+  });
 }
 
 const NO_BREAK_SPACE = String.fromCharCode(0xa0);

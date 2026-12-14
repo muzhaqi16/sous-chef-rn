@@ -2,19 +2,16 @@
 fragment ReceiptParseReaders on ReceiptParse {
   id
   receipt {
-    currency
     lines {
-      amount
+      amount {
+        amount
+        currencyCode
+      }
       appliesTo
       code
       kind
       measureUnit {
         id
-        localizedSymbolForms {
-          one
-          other
-        }
-        symbol
       }
       name
       packages {
@@ -22,11 +19,6 @@ fragment ReceiptParseReaders on ReceiptParse {
         size {
           measureUnit {
             id
-            localizedSymbolForms {
-              one
-              other
-            }
-            symbol
           }
           quantity
           unit
@@ -36,7 +28,10 @@ fragment ReceiptParseReaders on ReceiptParse {
       quantity
       text
       unit
-      unitPrice
+      unitPrice {
+        amount
+        currencyCode
+      }
     }
     merchant {
       address

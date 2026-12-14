@@ -1,0 +1,76 @@
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+
+/** What kind of place a storage location is. */
+export type StorageType =
+  | 'BASEMENT'
+  | 'BOAT_STORAGE'
+  | 'CABINET'
+  | 'CLOSET'
+  | 'COUNTER'
+  | 'CUSTOM'
+  | 'DRAWER'
+  | 'FREEZER'
+  | 'GARAGE'
+  | 'OUTDOOR'
+  | 'PANTRY_SHELF'
+  | 'REFRIGERATOR'
+  | 'RV_STORAGE';
+
+/** Every kind of place, in the order a picker offers them. */
+export const STORAGE_TYPES: readonly StorageType[] = [
+  'REFRIGERATOR',
+  'FREEZER',
+  'PANTRY_SHELF',
+  'CABINET',
+  'DRAWER',
+  'COUNTER',
+  'BASEMENT',
+  'GARAGE',
+  'CLOSET',
+  'OUTDOOR',
+  'BOAT_STORAGE',
+  'RV_STORAGE',
+  'CUSTOM',
+];
+
+/** A home's storage location, as the app reads it. */
+export interface StorageLocation {
+  readonly id: string;
+  readonly homeId: string;
+  readonly name: string;
+  readonly type: StorageType;
+  readonly isDefault: boolean;
+  readonly temperature: StorageState | null;
+  readonly description: string | null;
+  readonly color: string | null;
+  readonly capacity: number | null;
+  readonly capacityUnit: string | null;
+  readonly isClimateControlled: boolean;
+  readonly sortOrder: number;
+  /** The location it sits in, if any. */
+  readonly parentLocation: { readonly id: string } | null;
+  /** Its parent's name, as the parent's row holds it. */
+  readonly parentName: string | null;
+  /** The stacks held in it, in any of the home's pantries. */
+  readonly itemCount: number;
+}
+
+/** What an edit of a location changes; a field left out stays as it is. */
+export interface StorageLocationChanges {
+  readonly name?: string;
+  readonly type?: StorageType;
+  readonly parentLocationId?: string | null;
+  readonly description?: string | null;
+  readonly temperature?: StorageState | null;
+  readonly color?: string | null;
+  readonly isClimateControlled?: boolean | null;
+  readonly capacity?: number | null;
+  readonly capacityUnit?: string | null;
+  readonly isDefault?: boolean | null;
+}
+
+/** What a person states of a location they add. */
+export interface NewStorageLocation extends StorageLocationChanges {
+  readonly name: string;
+  readonly type: StorageType;
+}

@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { FormInput } from '#components/atoms/FormInput';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
 import {
@@ -13,13 +12,17 @@ import {
 } from '#features/catalog/hooks/useResolveUnit';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import {
-  CorrectPackageSizeModal_BatchFragmentDoc,
-  CorrectPackageSizeModal_PantryItemFragmentDoc,
-} from './CorrectPackageSizeModal.generated';
+  usePantryItem,
+  usePantryItemBatch,
+} from '#entities/pantryItem/pantryItemData';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
+import {
+  formatNetWeightDisplay,
+  unitLabel,
+  formatReading,
+} from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -33,7 +36,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { currentReading, formatReading } from '#domain/measure';
+import { currentReading } from '#domain/measure';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 interface CorrectPackageSizeModalProps {
@@ -52,20 +55,11 @@ interface CorrectPackageSizeModalProps {
 export const CorrectPackageSizeModal: React.FC<
   CorrectPackageSizeModalProps
 > = ({ visible, pantryItemId, batchId, onClose, onConfirm }) => {
-  const itemRead = useFragment({
-    fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
-  });
-  const batchRead = useFragment({
-    fragment: CorrectPackageSizeModal_BatchFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_batch',
-    from: batchId ? { __typename: 'PantryItemBatch', id: batchId } : null,
-  });
+  const heldItem = usePantryItem(pantryItemId);
+  const heldBatch = usePantryItemBatch(batchId);
   // Shown once the stack and batch are read, so each opening seeds its form
   // once: a cache update to the batch while it is open keeps what was typed.
-  const presented =
-    visible && !!batchId && itemRead.complete && batchRead.complete;
+  const presented = visible && !!batchId && !!heldItem && !!heldBatch;
   const opening = useOpening(presented, batchId);
 
   return (
@@ -96,18 +90,8 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const itemFragment = useFragment({
-    fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
-  });
-  const batchFragment = useFragment({
-    fragment: CorrectPackageSizeModal_BatchFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_batch',
-    from: { __typename: 'PantryItemBatch', id: batchId },
-  });
-  const pantryItem = itemFragment.complete ? itemFragment.data : null;
-  const batch = batchFragment.complete ? batchFragment.data : null;
+  const pantryItem = usePantryItem(pantryItemId);
+  const batch = usePantryItemBatch(batchId);
   const readingSystem = useReadingSystem();
   const netWeightUnitId = pantryItem?.netWeightUnit?.id;
   const sizeReading = currentReading(
@@ -155,7 +139,7 @@ const CorrectPackageSizeForm: React.FC<
     setValue('selectedUnitType', unitType);
     setValue(
       'definesCount',
-      unitType === UnitType.Count && unitId !== pantryItem?.portionUnitId,
+      unitType === 'COUNT' && unitId !== pantryItem?.portionUnitId,
     );
     // The reason rule reads `definesCount`; `setValue` re-runs only what it writes.
     if (getFieldState('reason').invalid) void trigger('reason');
@@ -237,7 +221,7 @@ const CorrectPackageSizeForm: React.FC<
         <>
           <View style={commonStyles.bottomSheetItemInfo}>
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
-              {pantryItem.itemName}
+              {pantryItem.name}
             </Text>
             <View style={commonStyles.bottomSheetItemRow}>
               <Text role="body" tone="secondary">

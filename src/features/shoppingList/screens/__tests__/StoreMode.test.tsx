@@ -1,37 +1,28 @@
 import React from 'react';
 import { RefreshControl } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { controlNear } from '#/test-utils/controlNear';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  collaboratorsOf,
-  homeShoppingList,
-  listCollaborator,
-  listDetailsRead,
-  listLine,
-  listLinesRead,
-  ownShoppingList,
-  type ListLine,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import { useStore } from '#store';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
+import { controlNear } from '#/test-utils/controlNear';
 import { t } from '#i18n';
 import { kitTestIDs } from '#components/testIDs';
 import {
-  StoreDepartment,
-  StoreRouteSource,
-} from '#graphql/generated/schemaTypes';
-import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ListCostToGoDocument } from '#features/shoppingList/hooks/useListCostToGo.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
+import { useStore } from '#store';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { StoreMode } from '../StoreMode';
 
@@ -46,71 +37,64 @@ const mockNav = jest
   .useAppNavigation();
 
 const ID = 'sl1';
-const GROCERIES = homeShoppingList(ID, 'Groceries');
+const ME = { id: 'u1', name: 'Sam' };
 
-const APPLES = listLine('line-1', 'Apples', {
-  storeDepartment: StoreDepartment.Produce,
+const APPLES = aListLine({
+  id: 'line-1',
+  name: 'Apples',
+  itemAisle: 'PRODUCE',
 });
-const MILK = listLine('line-2', 'Milk', {
-  storeDepartment: StoreDepartment.DairyEggs,
-});
-const OATS = listLine('line-3', 'Oats', {
+const MILK = aListLine({ id: 'line-2', name: 'Milk', itemAisle: 'DAIRY_EGGS' });
+const OATS = aListLine({
+  id: 'line-3',
+  name: 'Oats',
   bought: true,
-  storeDepartment: StoreDepartment.BreakfastCereal,
+  itemAisle: 'BREAKFAST_CEREAL',
 });
 
-/** The walk the store's route reads: produce, then dairy. */
-const routeRead = () =>
-  recordMock(AisleViewRouteDocument, {
-    data: {
-      shoppingList: {
-        __typename: 'ShoppingList',
-        id: ID,
-        storeRoute: {
-          __typename: 'StoreRoute',
-          departments: [StoreDepartment.Produce, StoreDepartment.DairyEggs],
-          source: StoreRouteSource.Default,
-          store: null,
-        },
+/** The person's own list, which they may do anything to. */
+const GROCERIES: ShoppingListSeed = { id: ID, name: 'Groceries', owner: ME };
+
+/** A server that walks the store produce first, then dairy. */
+const walkingProduceThenDairy = () =>
+  new EdgeServer().answers(AisleViewRouteDocument, {
+    shoppingList: {
+      __typename: 'ShoppingList',
+      id: ID,
+      storeRoute: {
+        __typename: 'StoreRoute',
+        departments: ['PRODUCE', 'DAIRY_EGGS'],
+        source: 'DEFAULT',
+        store: null,
       },
     },
   });
 
-let log = operationLog();
-
 interface Trip {
-  list?: ShoppingListNode;
-  lines?: ListLine[];
-  answers?: ReturnType<typeof recordMock>[];
-  /** What the device holds from an earlier trip. */
-  cache?: ReturnType<typeof makeCache>;
+  list?: Partial<ShoppingListSeed>;
+  lines?: readonly ShoppingListLineSeed[];
+  server?: EdgeServer;
+  /** The person's change feed runs against the server. */
+  feed?: boolean;
 }
 
-/** Store mode on a list, its reads answered. */
+/** Store mode on the person's list, once the store's walk is read. */
 async function openTrip({
-  list = GROCERIES,
+  list = {},
   lines = [APPLES, MILK, OATS],
-  answers = [],
-  cache = makeCache(),
+  server = walkingProduceThenDairy(),
+  feed = false,
 }: Trip = {}) {
-  const view = renderWithApollo(
-    <StoreMode route={{ params: { listId: ID } }} />,
-    {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        listDetailsRead(list).mock,
-        listLinesRead(ID, lines).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
-    },
-  );
-  await log.landed(GetShoppingListDetailsDocument);
-  await log.landed(GetShoppingListItemsFilteredDocument, 2);
-  await log.landed(AisleViewRouteDocument);
-  return view;
+  renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
+    seed: [
+      anAccount({ id: ME.id, pricesOn: true }),
+      aShoppingList({ ...GROCERIES, lines, ...list }),
+    ],
+    link: server.link,
+    feed,
+  });
+  await server.answered(AisleViewRouteDocument);
+  return server;
 }
 
 const tab = (id: string) =>
@@ -119,32 +103,12 @@ const tab = (id: string) =>
   );
 const rowOf = (lineId: string) =>
   screen.getByTestId(shoppingListTestIDs.itemRow(lineId));
-
-/** A tick answered as the server takes it. */
-const tickTaken = () =>
-  recordMock(UpdateShoppingListItemDocument, {
-    data: {
-      updateShoppingListItem: {
-        __typename: 'UpdateShoppingListItemPayload',
-        shoppingListItem: { __typename: 'ShoppingListItem', id: 'line-1' },
-      },
-    },
-  });
+const lineSent = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListItemDocument);
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({
-    user: {
-      id: 'u1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    budgetAndPrices: true,
-    isOnline: true,
-    apiReachable: true,
-  });
 });
 
 describe('the trip', () => {
@@ -159,18 +123,28 @@ describe('the trip', () => {
   it('shows one aisle’s lines on its tab', async () => {
     await openTrip();
 
-    fireEvent.press(tab(StoreDepartment.DairyEggs));
+    fireEvent.press(tab('DAIRY_EGGS'));
 
     expect(screen.getByLabelText('Milk')).toBeTruthy();
     expect(screen.queryByLabelText('Apples')).not.toBeOnTheScreen();
   });
 
   it('opens the next aisle on the walk once the open one is done', async () => {
-    await openTrip({ answers: [tickTaken()] });
-    fireEvent.press(tab(StoreDepartment.Produce));
+    const server = await openTrip({
+      server: walkingProduceThenDairy().answers(
+        UpdateShoppingListItemDocument,
+        {
+          updateShoppingListItem: {
+            __typename: 'UpdateShoppingListItemPayload',
+            shoppingListItem: { __typename: 'ShoppingListItem', id: 'line-1' },
+          },
+        },
+      ),
+    });
+    fireEvent.press(tab('PRODUCE'));
 
     fireEvent.press(screen.getByLabelText('Apples'));
-    await log.landed(UpdateShoppingListItemDocument);
+    await server.answered(UpdateShoppingListItemDocument);
 
     expect(screen.getByLabelText('Milk')).toBeTruthy();
   });
@@ -214,27 +188,13 @@ describe('the trip', () => {
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('prices what is left, as the list’s cost to go reads it', async () => {
+  it('prices what is left from the lines still to buy', async () => {
     await openTrip({
-      answers: [
-        recordMock(ListCostToGoDocument, {
-          data: {
-            shoppingList: {
-              __typename: 'ShoppingList',
-              id: ID,
-              costToGo: {
-                __typename: 'ShoppingListCostToGo',
-                amount: 12.5,
-                currency: 'USD',
-                pricedLines: 2,
-                lines: 2,
-              },
-            },
-          },
-        }),
+      lines: [
+        aListLine({ id: 'priced-1', estimate: usd(5) }),
+        aListLine({ id: 'priced-2', estimate: usd(7.5) }),
       ],
     });
-    await log.landed(ListCostToGoDocument);
 
     expect(screen.getByText(/12\.50/)).toBeTruthy();
   });
@@ -242,30 +202,18 @@ describe('the trip', () => {
 
 describe('a line', () => {
   it('is ticked into the cart', async () => {
-    const tick = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openTrip({ answers: [tick] });
+    const server = await openTrip();
 
     fireEvent.press(screen.getByLabelText('Apples'));
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.receives(UpdateShoppingListItemDocument);
 
-    expect(tick.fired[0]).toMatchObject({
-      input: { id: 'line-1', purchaseTracking: { isPurchased: true } },
-    });
+    expect(lineSent(server)).toMatchObject([
+      { input: { id: 'line-1', purchaseTracking: { isPurchased: true } } },
+    ]);
   });
 
   it('records what it cost from a long-press, ticking nothing first', async () => {
-    const purchase = recordMock(UpdateShoppingListItemDocument, {
-      held: true,
-    });
-    await openTrip({
-      lines: [
-        listLine('line-1', 'Apples', {
-          quantity: 2,
-          storeDepartment: StoreDepartment.Produce,
-        }),
-      ],
-      answers: [purchase],
-    });
+    const server = await openTrip({ lines: [{ ...APPLES, quantity: 2 }] });
 
     fireEvent(rowOf('line-1'), 'longPress');
     const quantity = screen.getByTestId(
@@ -279,14 +227,16 @@ describe('a line', () => {
         t('labels.save'),
       ),
     );
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.receives(UpdateShoppingListItemDocument);
 
-    expect(purchase.fired[0]).toMatchObject({
-      input: {
-        id: 'line-1',
-        purchaseTracking: { isPurchased: true, purchasedQuantity: 3 },
+    expect(lineSent(server)).toMatchObject([
+      {
+        input: {
+          id: 'line-1',
+          purchaseTracking: { isPurchased: true, purchasedQuantity: 3 },
+        },
       },
-    });
+    ]);
   });
 
   it('opens its detail', async () => {
@@ -301,30 +251,28 @@ describe('a line', () => {
   });
 
   it('moves to another aisle from its swipe', async () => {
-    const move = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openTrip({ answers: [move] });
+    const server = await openTrip();
 
     fireEvent(rowOf('line-1'), 'accessibilityAction', {
       nativeEvent: { actionName: 'aisle' },
     });
     fireEvent.press(
-      screen.getByText(
-        t(`shoppingListScreens.aisles.department.${StoreDepartment.Bakery}`),
-      ),
+      screen.getByText(t('shoppingListScreens.aisles.department.BAKERY')),
     );
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.receives(UpdateShoppingListItemDocument);
 
-    expect(move.fired[0]).toMatchObject({
-      input: {
-        id: 'line-1',
-        storePrefs: { storeDepartmentOverride: StoreDepartment.Bakery },
+    expect(lineSent(server)).toMatchObject([
+      {
+        input: {
+          id: 'line-1',
+          storePrefs: { storeDepartmentOverride: 'BAKERY' },
+        },
       },
-    });
+    ]);
   });
 
   it('in the cart has no aisle to move to', async () => {
-    const move = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openTrip({ answers: [move] });
+    const server = await openTrip();
     fireEvent.press(tab('cart'));
 
     fireEvent(rowOf('line-3'), 'accessibilityAction', {
@@ -332,11 +280,9 @@ describe('a line', () => {
     });
 
     expect(
-      screen.queryByText(
-        t(`shoppingListScreens.aisles.department.${StoreDepartment.Bakery}`),
-      ),
+      screen.queryByText(t('shoppingListScreens.aisles.department.BAKERY')),
     ).not.toBeOnTheScreen();
-    expect(move.fired).toEqual([]);
+    expect(lineSent(server)).toEqual([]);
   });
 });
 
@@ -354,11 +300,7 @@ describe('the scan', () => {
 
   it('is not offered to someone who cannot tick lines', async () => {
     await openTrip({
-      list: {
-        ...ownShoppingList(ID, 'Groceries'),
-        ownerships: [],
-        collaboratorsConnection: collaboratorsOf(listCollaborator('u1')),
-      },
+      list: { owner: undefined, collaborators: [{ personId: ME.id }] },
     });
 
     expect(
@@ -368,46 +310,35 @@ describe('the scan', () => {
 });
 
 describe('the store', () => {
-  const atCornerShop: ShoppingListNode = {
-    ...GROCERIES,
-    targetStore: { __typename: 'Store', id: 'store-1', name: 'Corner Shop' },
-  };
-
   it('is named, and its own walk is read', async () => {
-    const route = routeRead();
-    await openTrip({ list: atCornerShop, answers: [route] });
+    const server = await openTrip({
+      list: { store: { id: 'store-1', name: 'Corner Shop' } },
+    });
 
     expect(
       screen.getByText(
         t('shoppingListScreens.storeMode.atStore', { store: 'Corner Shop' }),
       ),
     ).toBeTruthy();
-    expect(route.fired).toContainEqual({ id: ID, storeId: 'store-1' });
+    expect(server.requestsFor(AisleViewRouteDocument)).toContainEqual({
+      id: ID,
+      storeId: 'store-1',
+    });
   });
 
   it('is chosen for the list by whoever may edit it', async () => {
-    const update = recordMock(UpdateShoppingListDocument, { held: true });
-    await openTrip({
-      answers: [
-        update,
-        recordMock(SearchStoresDocument, {
-          data: {
-            stores: {
-              __typename: 'StoreConnection',
-              edges: [
-                {
-                  __typename: 'StoreEdge',
-                  node: {
-                    __typename: 'Store',
-                    id: 'store-2',
-                    name: 'Market Hall',
-                  },
-                },
-              ],
+    const server = await openTrip({
+      server: walkingProduceThenDairy().answers(SearchStoresDocument, {
+        stores: {
+          __typename: 'StoreConnection',
+          edges: [
+            {
+              __typename: 'StoreEdge',
+              node: { __typename: 'Store', id: 'store-2', name: 'Market Hall' },
             },
-          },
-        }),
-      ],
+          ],
+        },
+      }),
     });
 
     fireEvent.press(
@@ -417,26 +348,22 @@ describe('the store', () => {
       screen.getByTestId(shoppingListTestIDs.storeModeStoreField),
       'Mar',
     );
-    await log.landed(SearchStoresDocument);
+    await server.answered(SearchStoresDocument);
     fireEvent.press(screen.getByText('Market Hall'));
-    await log.requested(UpdateShoppingListDocument);
+    await server.receives(UpdateShoppingListDocument);
 
-    expect(update.fired[0]).toMatchObject({
-      input: { planning: { targetStoreId: 'store-2' } },
-    });
+    expect(server.requestsFor(UpdateShoppingListDocument)).toMatchObject([
+      { input: { planning: { targetStoreId: 'store-2' } } },
+    ]);
   });
 
   it('is not chosen by someone who edits only its lines', async () => {
     await openTrip({
       list: {
-        ...ownShoppingList(ID, 'Groceries'),
-        ownerships: [],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator('u1', {
-            canEditItems: true,
-            canMarkPurchased: true,
-          }),
-        ),
+        owner: undefined,
+        collaborators: [
+          { personId: ME.id, canEditItems: true, canMarkPurchased: true },
+        ],
       },
     });
 
@@ -446,99 +373,36 @@ describe('the store', () => {
   });
 });
 
-describe('when the lines cannot be read', () => {
-  it('says so, and reads again on a retry', async () => {
-    const linesFail = recordMock(GetShoppingListItemsFilteredDocument, {
-      error: new Error('Network request failed'),
-      held: true,
-    });
-    renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        linesFail.mock,
-        listDetailsRead(GROCERIES).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
-    });
-    await log.landed(GetShoppingListDetailsDocument);
-    await log.landed(AisleViewRouteDocument);
-    linesFail.release();
-    // To buy, then the cart: both fail.
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
+describe('when the lines are not held', () => {
+  afterEach(() => {
+    useStore.setState({ apiReachable: true });
+  });
 
+  it('says so offline, and asks nothing on a retry', () => {
+    useStore.setState({ apiReachable: false });
+    const server = new EdgeServer();
+    renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
+      seed: [anAccount({ id: ME.id })],
+      link: server.link,
+      feed: true,
+    });
+
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(GetShoppingListItemsFilteredDocument, 3),
-    ).resolves.toBeUndefined();
+    expect(reachReads(server)).toEqual([]);
   });
 
-  // Held until the rest is in: a failed read holding nothing is asked again
-  // whenever another read writes the list.
-  it('keeps the lines it holds when the cart cannot be read', async () => {
-    const cartFails = recordMock(GetShoppingListItemsFilteredDocument, {
-      error: new Error('Network request failed'),
-      match: variables => variables.isPurchased === true,
-      held: true,
-    });
-    renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        cartFails.mock,
-        listDetailsRead(GROCERIES).mock,
-        listLinesRead(ID, [APPLES]).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
-    });
-    await log.landed(GetShoppingListDetailsDocument);
-    await log.landed(GetShoppingListItemsFilteredDocument);
-    await log.landed(AisleViewRouteDocument);
-
-    cartFails.release();
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
-
-    expect(screen.getByLabelText('Apples')).toBeTruthy();
-    expect(screen.queryByTestId('state-error')).not.toBeOnTheScreen();
-  });
-
-  it('opens again on the lines it holds while it reads them again', async () => {
-    const cache = makeCache();
-    const earlier = await openTrip({ cache });
-    earlier.unmount();
-    log = operationLog();
-
-    renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListItemsFilteredDocument, { held: true }).mock,
-        listDetailsRead(GROCERIES).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
-    });
-    await log.requested(GetShoppingListItemsFilteredDocument);
-
-    expect(screen.getByLabelText('Apples')).toBeTruthy();
-  });
-
-  it('keeps its lines on screen while a pull reads them again', async () => {
-    await openTrip({
-      answers: [
-        listLinesRead(ID, [APPLES, MILK, OATS], { maxUsageCount: 2 }),
-        recordMock(GetShoppingListItemsFilteredDocument, { held: true }),
-      ],
-    });
+  it('keeps its lines on screen while a pull asks the feed again', async () => {
+    const server = await openTrip({ feed: true });
+    await reachRead(server);
 
     act(() => {
       screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
-    await log.requested(GetShoppingListItemsFilteredDocument, 3);
 
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 });

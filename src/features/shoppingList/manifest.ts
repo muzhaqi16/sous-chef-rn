@@ -7,7 +7,7 @@ export const shoppingListFeature: FeatureManifest = {
     screenName: 'ShoppingList',
     titleKey: 'navigation.tabs.shoppingList',
     order: 20,
-    icon: { active: 'list', inactive: 'list-outline' },
+    icon: 'list',
     mainScreen: 'ShoppingListMain',
     stack: ShoppingListStack,
   },

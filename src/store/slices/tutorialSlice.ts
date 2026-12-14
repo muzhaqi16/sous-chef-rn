@@ -25,6 +25,14 @@ export const featureHintKey = (userId: string | undefined, featureId: string) =>
     ? `${FEATURE_HINT_PREFIX}${userId}_${featureId}`
     : `${FEATURE_HINT_PREFIX}${featureId}`;
 
+/** What an account has done that a tip, or activation, waits for. */
+export type TipFact =
+  | 'recipeSaved'
+  | 'recipeAdded'
+  | 'recipeOpened'
+  | 'datedItem'
+  | 'activationReached';
+
 export interface TutorialState {
   /** `featureHintKey(userId, featureId)` → shown. */
   featureHintsShown: Record<string, boolean>;

@@ -1,3 +1,4 @@
+// Kept rule test (launch): docs/rules/README.md § Kept rule tests.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { costLimitRule } from '@escape.tech/graphql-armor-cost-limit';
@@ -19,14 +20,13 @@ import {
   ListFeedSnapshotDocument,
 } from '#features/shoppingList/offline/listFeed.generated';
 import {
-  PantryFeedChangesDocument,
-  PantryFeedSnapshotDocument,
-} from '#features/pantry/offline/pantryFeed.generated';
+  PantryReplicaChangesDocument,
+  PantryReplicaSnapshotDocument,
+} from '#features/pantry/offline/pantryReplica.generated';
 import {
-  HomeFeedChangesDocument,
-  HomeFeedSnapshotDocument,
-  HomeFeedSummaryDocument,
-} from '#features/home/offline/homeFeed.generated';
+  HomeReplicaChangesDocument,
+  HomeReplicaSnapshotDocument,
+} from '#features/home/offline/homeReplica.generated';
 
 /**
  * The feed's rows carry every field a list cell reads, so these documents grow
@@ -127,11 +127,10 @@ function countOf(document: DocumentNode, count: 'alias' | 'directive'): number {
 describe.each([
   ['a list pull', ListFeedChangesDocument],
   ['a list full read', ListFeedSnapshotDocument],
-  ['a pantry pull', PantryFeedChangesDocument],
-  ['a pantry full read', PantryFeedSnapshotDocument],
-  ['a home pull', HomeFeedChangesDocument],
-  ['a home full read', HomeFeedSnapshotDocument],
-  ['a home summary', HomeFeedSummaryDocument],
+  ['a pantry pull', PantryReplicaChangesDocument],
+  ['a pantry full read', PantryReplicaSnapshotDocument],
+  ['a home pull', HomeReplicaChangesDocument],
+  ['a home full read', HomeReplicaSnapshotDocument],
 ])('%s', (_name, document) => {
   const text = print(document);
 

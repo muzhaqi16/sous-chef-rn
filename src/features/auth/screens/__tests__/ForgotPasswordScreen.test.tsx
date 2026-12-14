@@ -1,267 +1,148 @@
-import { toastService } from '#services/toastService';
 import React from 'react';
 import {
-  ErrorCode,
-  PasswordActionStatus,
-} from '#graphql/generated/schemaTypes';
-import { act, screen, userEvent } from '@testing-library/react-native';
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
-import { renderWithApollo, recordMock } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { RequestPasswordResetDocument } from '#operations/auth/auth.generated';
+import { toastService } from '#services/toastService';
+import { authTestIDs } from '#features/auth/testIDs';
 import { ForgotPasswordScreen } from '../ForgotPasswordScreen';
 
-// --- Mocks ---
+jest.mock('#hooks/navigation/useAppNavigation');
+jest.mock('#services/errorService');
 
 const TEST_EMAIL = 'ada@example.com';
 
-const mockNavigateToLogin = jest.fn();
+/** The API answers SENT whether or not the address has an account. */
+const sending = () =>
+  new EdgeServer().answers(RequestPasswordResetDocument, {
+    requestPasswordReset: {
+      __typename: 'RequestPasswordResetPayload',
+      status: 'SENT',
+    },
+  });
 
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => ({
-    navigateToLogin: mockNavigateToLogin,
-  }),
-}));
+function open(server = sending()) {
+  renderOnDevice(<ForgotPasswordScreen />, { link: server.link });
+  return server;
+}
 
-const mockToastError = jest.mocked(toastService.error);
-jest.mock('#services/errorService');
+/** Types the address and sends the form. */
+function send() {
+  fireEvent.changeText(
+    screen.getByTestId(authTestIDs.forgotPasswordEmailInput),
+    TEST_EMAIL,
+  );
+  fireEvent.press(screen.getByTestId(authTestIDs.forgotPasswordSubmitButton));
+}
 
-// A real (permissive) schema, not `{}` — yupResolver has to be able to run it,
-// or handleSubmit routes every press to the validation-error branch and the
-// mutation never fires. AuthFormTemplate is mocked below, so the email field
-// never renders; the transform stands in for what the user would have typed.
-jest.mock('#utils/validation/auth', () => {
-  const yup = require('yup');
-  return {
-    forgotPasswordSchema: yup.object({
-      email: yup.string().transform((value: string) => value || TEST_EMAIL),
-    }),
-  };
-});
-
-jest.mock('#features/auth/components/AuthWrapper', () => {
-  const { View } = require('react-native');
-  return {
-    AuthWrapper: ({
-      children,
-      testID,
-    }: {
-      children?: React.ReactNode;
-      testID?: string;
-    }) => <View testID={testID}>{children}</View>,
-  };
-});
-
-jest.mock('#features/auth/components/AuthFormTemplate', () => {
-  const { View, Text, Pressable } = require('react-native');
-  return {
-    AuthFormTemplate: ({
-      title,
-      subtitle,
-      submitText,
-      submitButtonTestID,
-      onSubmit,
-      footerText,
-      footerLinkText,
-      footerLinkTestID,
-      onFooterLinkPress,
-      footerLinkDisabled,
-      footerLinkCountdown,
-    }: {
-      title?: string;
-      subtitle?: string | React.ReactNode;
-      submitText?: string;
-      submitButtonTestID?: string;
-      onSubmit?: () => void;
-      footerText?: string;
-      footerLinkText?: string;
-      footerLinkTestID?: string;
-      onFooterLinkPress?: () => void;
-      footerLinkDisabled?: boolean;
-      footerLinkCountdown?: number;
-    }) => (
-      <View testID="auth-form-template">
-        <Text>{title}</Text>
-        {subtitle ? <Text>{subtitle}</Text> : null}
-        <Pressable testID={submitButtonTestID} onPress={onSubmit}>
-          <Text>{submitText}</Text>
-        </Pressable>
-        {footerText ? <Text>{footerText}</Text> : null}
-        {footerLinkText ? (
-          <Pressable
-            testID={footerLinkTestID}
-            onPress={onFooterLinkPress}
-            disabled={footerLinkDisabled}
-          >
-            <Text>{footerLinkText}</Text>
-            <Text testID="footer-link-disabled">
-              {String(!!footerLinkDisabled)}
-            </Text>
-            <Text testID="footer-link-countdown">{footerLinkCountdown}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/EmailInput', () => ({
-  EmailInput: 'EmailInput',
-}));
-
-// --- Helpers ---
-
-const sentPayload: MockDataFor<typeof RequestPasswordResetDocument> = {
-  requestPasswordReset: {
-    __typename: 'RequestPasswordResetPayload',
-    status: PasswordActionStatus.Sent,
-  },
-};
-
-const submit = async (user: ReturnType<typeof userEvent.setup>) =>
-  user.press(screen.getByTestId('forgot-password-submit-button'));
+const resendLink = () =>
+  screen.getByTestId(authTestIDs.forgotPasswordResendLink);
 
 beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
+  jest.clearAllMocks();
 });
 
 describe('ForgotPasswordScreen', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  it('asks for the address, with a way back to sign in', async () => {
+    const user = userEvent.setup();
+    open();
 
-  it('renders the form with title, subtitle, submit and sign-in link', () => {
-    renderWithApollo(<ForgotPasswordScreen />);
-    expect(screen.getByTestId('forgot-password-screen')).toBeTruthy();
     expect(screen.getByText('Forgot password')).toBeTruthy();
     expect(screen.getByText('Enter your email to reset')).toBeTruthy();
     expect(screen.getByText('Send Reset Link')).toBeTruthy();
-    expect(screen.getByText('Remembered it?')).toBeTruthy();
-    expect(screen.getByText('Sign In')).toBeTruthy();
+    expect(
+      screen.getByTestId(authTestIDs.forgotPasswordLoginLink),
+    ).toHaveTextContent(/^Remembered it\? /);
+    await user.press(screen.getByTestId(authTestIDs.forgotPasswordLoginLink));
+
+    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
   });
 
-  it('navigates to login when the Sign In footer link is pressed', async () => {
+  it('confirms the send and stays, with a way back to sign in', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<ForgotPasswordScreen />);
-    await user.press(screen.getByTestId('forgot-password-login-link'));
-    expect(mockNavigateToLogin).toHaveBeenCalledTimes(1);
-  });
+    const server = open();
 
-  it('confirms the send instead of navigating away on success', async () => {
-    const user = userEvent.setup();
-    const { mock } = recordMock(RequestPasswordResetDocument, {
-      data: sentPayload,
-    });
-    renderWithApollo(<ForgotPasswordScreen />, { operationMocks: [mock] });
+    send();
+    await server.answered(RequestPasswordResetDocument);
+    await act(async () => undefined);
 
-    await submit(user);
-
-    // The headline fix: the user gets confirmation and stays put, rather than
-    // being bounced to sign-in with no feedback either way.
-    await drainTimers();
+    // The user gets confirmation and stays put, rather than being bounced to
+    // sign-in with no feedback either way.
+    expect(server.requestsFor(RequestPasswordResetDocument)).toEqual([
+      { input: { email: TEST_EMAIL } },
+    ]);
     expect(screen.getByText('Check your email')).toBeTruthy();
     expect(screen.getByText(TEST_EMAIL)).toBeTruthy();
-    expect(mockNavigateToLogin).not.toHaveBeenCalled();
-  });
-
-  it('offers a manual way back to sign in once the link is sent', async () => {
-    const user = userEvent.setup();
-    const { mock } = recordMock(RequestPasswordResetDocument, {
-      data: sentPayload,
-    });
-    renderWithApollo(<ForgotPasswordScreen />, { operationMocks: [mock] });
-
-    await submit(user);
-    await drainTimers();
-    expect(screen.getByText('Back to Sign In')).toBeTruthy();
+    expect(useAppNavigation().toLogin).not.toHaveBeenCalled();
 
     await user.press(
-      screen.getByTestId('forgot-password-back-to-login-button'),
+      screen.getByTestId(authTestIDs.forgotPasswordBackToLoginButton),
     );
-    expect(mockNavigateToLogin).toHaveBeenCalledTimes(1);
+    expect(useAppNavigation().toLogin).toHaveBeenCalledTimes(1);
   });
 
   it('stays on the form and toasts when the server refuses', async () => {
-    const user = userEvent.setup();
-    const { mock } = recordMock(RequestPasswordResetDocument, {
-      data: {
+    const server = open(
+      new EdgeServer().answers(RequestPasswordResetDocument, {
         requestPasswordReset: {
           __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
+          code: 'VALIDATION_FAILED',
           message: 'Email is invalid.',
         },
-      },
-    });
-    renderWithApollo(<ForgotPasswordScreen />, { operationMocks: [mock] });
+      }),
+    );
 
-    await submit(user);
+    send();
+    await server.answered(RequestPasswordResetDocument);
+    await act(async () => undefined);
 
-    // A union refusal resolves 200 with no transport error, so a
-    // presence-only check reports it as a successful send. The toast carries
-    // the LOCALIZED resolution of the payload, never its `message` — that
-    // sentence is unlocalizable English by construction.
-    await drainTimers();
-    expect(mockToastError).toHaveBeenCalledWith(
+    // A union refusal resolves 200 with no transport error. The toast carries
+    // the localized resolution of the payload, never its English `message`.
+    expect(toastService.error).toHaveBeenCalledWith(
       'Something went wrong. Please try again.',
     );
-    expect(mockToastError).not.toHaveBeenCalledWith('Email is invalid.');
+    expect(toastService.error).not.toHaveBeenCalledWith('Email is invalid.');
     expect(screen.getByText('Forgot password')).toBeTruthy();
     expect(screen.queryByText('Check your email')).toBeNull();
-    expect(mockNavigateToLogin).not.toHaveBeenCalled();
   });
 
-  it('locks the resend link behind a countdown after sending', async () => {
-    const user = userEvent.setup();
-    const { mock } = recordMock(RequestPasswordResetDocument, {
-      data: sentPayload,
-      maxUsageCount: 2,
-    });
-    renderWithApollo(<ForgotPasswordScreen />, {
-      operationMocks: [{ ...mock, delay: 0 }],
+  describe('resending', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
     });
 
-    // Stops at the answer: a drain runs the countdown out.
-    await submit(user);
-    await act(() => jest.advanceTimersByTimeAsync(0));
-    expect(screen.getByText('Resend link')).toBeTruthy();
-
-    // First send opens the 30s window, so an immediate resend is refused.
-    expect(screen.getByTestId('footer-link-disabled')).toHaveTextContent(
-      'true',
-    );
-    expect(screen.getByTestId('footer-link-countdown')).toHaveTextContent('30');
-  });
-
-  it('resends to the same address the link was sent to', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-    const { mock, fired } = recordMock(RequestPasswordResetDocument, {
-      data: sentPayload,
-      maxUsageCount: 2,
+    afterEach(() => {
+      jest.useRealTimers();
     });
-    renderWithApollo(<ForgotPasswordScreen />, { operationMocks: [mock] });
 
-    await submit(user);
-    await drainTimers();
-    expect(screen.getByText('Resend link')).toBeTruthy();
+    it('locks the resend link for 30 seconds, then resends to the same address', async () => {
+      const server = open();
 
-    // Let the 30s cooldown elapse, then resend.
-    jest.advanceTimersByTime(31000);
-    await drainTimers();
-    expect(screen.getByTestId('footer-link-disabled')).toHaveTextContent(
-      'false',
-    );
+      send();
+      // Stops at the answer: a drain would run the countdown out.
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(resendLink()).toBeDisabled();
+      expect(screen.getByText('Resend link (30s)')).toBeTruthy();
 
-    await user.press(screen.getByTestId('forgot-password-resend-link'));
+      await act(() => jest.advanceTimersByTimeAsync(31_000));
+      expect(resendLink()).not.toBeDisabled();
+      fireEvent.press(resendLink());
+      await act(() => jest.advanceTimersByTimeAsync(0));
 
-    await drainTimers();
-    expect(fired).toHaveLength(2);
-    // The resend targets the address the link already went to, rather than
-    // re-reading a form that is off screen by this point.
-    expect(fired[0]).toEqual({ input: { email: TEST_EMAIL } });
-    expect(fired[1]).toEqual(fired[0]);
+      // The resend targets the address the link already went to, rather than
+      // re-reading a form that is off screen by this point.
+      expect(server.requestsFor(RequestPasswordResetDocument)).toEqual([
+        { input: { email: TEST_EMAIL } },
+        { input: { email: TEST_EMAIL } },
+      ]);
+    });
   });
 });

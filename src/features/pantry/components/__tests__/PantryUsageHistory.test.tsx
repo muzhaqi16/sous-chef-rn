@@ -1,13 +1,8 @@
 'use no memo';
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
-import { UsagePurpose } from '#graphql/generated/schemaTypes';
 import { PantryUsageHistory } from '../PantryUsageHistory';
 import type { UsageRecord } from '#features/pantry/types';
-
-jest.mock('#features/pantry/hooks/usePantryItemTransformation', () => ({
-  formatDate: jest.fn((d: string) => `formatted:${d}`),
-}));
 
 const makeRecord = (
   id: string,
@@ -15,9 +10,9 @@ const makeRecord = (
 ): { node: UsageRecord } => ({
   node: {
     id,
-    usedAt: `2024-01-0${id}`,
+    usedAt: `2024-01-0${id}T12:00:00Z`,
     quantityUsed: 1,
-    purpose: UsagePurpose.General,
+    purpose: 'GENERAL',
     adjustmentReason: null,
     usageUnit: { symbol: 'L' },
     ...overrides,
@@ -50,9 +45,9 @@ describe('PantryUsageHistory', () => {
     expect(screen.getByText('Usage History')).toBeTruthy();
     // The server's total, not the handful the detail query fetched.
     expect(screen.getByText('87')).toBeTruthy();
-    expect(screen.getByText('formatted:2024-01-01')).toBeTruthy();
+    expect(screen.getByText('Jan 1, 2024')).toBeTruthy();
     // No second row: this is a summary.
-    expect(screen.queryByText('formatted:2024-01-02')).toBeNull();
+    expect(screen.queryByText('Jan 2, 2024')).toBeNull();
   });
 
   it('falls back to the fetched count when the server sent no total', () => {

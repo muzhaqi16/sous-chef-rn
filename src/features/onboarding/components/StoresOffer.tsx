@@ -18,7 +18,7 @@ const NAMES_SHOWN = 3;
 export const StoresOffer = ({ homeId }: { homeId: string }) => {
   const { t } = useTranslation();
   const { navigateWithinStep } = useOnboardingNavigation();
-  const { stores } = useUsualStores(homeId, { fetchPolicy: 'cache-first' });
+  const { stores } = useUsualStores(homeId);
   const names = [
     ...new Set(stores?.map(({ choice }) => storeChoiceName(choice, t))),
   ];

@@ -1,176 +1,75 @@
 import React from 'react';
-import { makeCache } from '#apollo/cache';
 import { screen, userEvent } from '@testing-library/react-native';
-import {
-  renderWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
-import { HomeCard } from '../HomeCard';
-import {
-  HomeCard_HomeFragmentDoc,
-  type HomeCard_HomeFragment,
-} from '../HomeCard.generated';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { HomeCard } from '../HomeCard';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
+type CardProps = React.ComponentProps<typeof HomeCard>;
 
-jest.mock('#constants/animations', () => ({}));
-
-jest.mock('../MembersList', () => {
-  const { View, Text, Pressable } = require('react-native');
-  return {
-    MembersList: ({
-      members,
-      onInvite,
-    }: React.ComponentProps<typeof import('../MembersList').MembersList>) => (
-      <View testID="members-list">
-        {members.map(m => (
-          <Text key={m.id}>{m.displayName || m.id}</Text>
-        ))}
-        {onInvite ? (
-          <Pressable onPress={onInvite} testID="invite-btn">
-            <Text>Invite</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
-
-function buildHome(
-  overrides: { name?: string; memberCount?: number; pantryCount?: number } = {},
-): HomeCard_HomeFragment {
-  const members: HomeCard_HomeFragment['membersConnection']['edges'] = [
-    {
-      __typename: 'MembershipEdge',
-      node: {
-        __typename: 'Membership',
-        id: 'm1',
-        role: MembershipRole.Admin,
-        userId: 'u1',
-        displayName: 'Alice',
-        user: {
-          __typename: 'User',
-          id: 'u1',
-          email: 'alice@example.com',
-          displayName: 'Alice',
-        },
-      },
-    },
-    {
-      __typename: 'MembershipEdge',
-      node: {
-        __typename: 'Membership',
-        id: 'm2',
-        role: MembershipRole.Member,
-        userId: 'u2',
-        displayName: 'Bob',
-        user: {
-          __typename: 'User',
-          id: 'u2',
-          email: 'bob@example.com',
-          displayName: 'Bob',
-        },
-      },
-    },
-  ];
-
-  return {
-    __typename: 'Home',
-    id: 'home-1',
-    name: overrides.name ?? 'My Kitchen',
-    membersConnection: {
-      __typename: 'MembershipConnection',
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-      totalCount: overrides.memberCount ?? 2,
-      edges: members.slice(0, overrides.memberCount ?? members.length),
-    },
-    invitesConnection: {
-      __typename: 'HomeInviteConnection',
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-      totalCount: 0,
-      edges: [],
-    },
-    pantriesConnection: {
-      __typename: 'PantryConnection',
-      totalCount: overrides.pantryCount ?? 1,
-    },
-  };
-}
-
-function buildCache(home: HomeCard_HomeFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: home.__typename, id: home.id }) ??
-      `Home:${home.id}`,
-    fragment: HomeCard_HomeFragmentDoc,
-    fragmentName: 'HomeCard_home',
-    data: home,
-  });
-  return cache;
-}
-
-function renderCard(props: Partial<React.ComponentProps<typeof HomeCard>>) {
-  const home = buildHome();
-  return renderWithApollo(
+/** My Kitchen, with one pantry; Bob joins the signed-in person unless alone. */
+function renderCard(props: Partial<CardProps> = {}, { alone = false } = {}) {
+  return renderOnDevice(
     <HomeCard
-      homeId={home.id}
+      homeId="home-1"
       isDefault={false}
       isCurrent
       canInvite
-      onPress={props.onPress ?? jest.fn()}
-      onSetDefault={props.onSetDefault ?? jest.fn()}
-      onInvite={props.onInvite ?? jest.fn()}
+      onPress={jest.fn()}
+      onSetDefault={jest.fn()}
+      onInvite={jest.fn()}
       {...props}
     />,
-    { cache: buildCache(home) },
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({
+          id: 'home-1',
+          name: 'My Kitchen',
+          pantries: ['pantry-1'],
+          members: alone ? [] : [{ userId: 'user-2', name: 'Bob' }],
+        }),
+      ],
+    },
   );
 }
 
 describe('HomeCard', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  it('names the home, its people, and how many people and pantries it has', () => {
+    renderCard();
 
-  it('renders home name', () => {
-    renderCard({});
     expect(screen.getByText('My Kitchen')).toBeTruthy();
-  });
-
-  it('renders member and pantry counts', () => {
-    renderCard({});
+    expect(screen.getByText('Bob')).toBeTruthy();
+    expect(screen.getByText(t('homeDetail.youLabel'))).toBeTruthy();
     expect(screen.getByText(/2 members/)).toBeTruthy();
     expect(screen.getByText(/1 pantry/)).toBeTruthy();
   });
 
-  it('renders "Default" badge when isDefault is true', () => {
-    renderCard({ isDefault: true });
-    expect(screen.getByText('Default')).toBeTruthy();
-  });
+  it('counts one person in the singular', () => {
+    renderCard({}, { alone: true });
 
-  it('does not render "Default" badge when isDefault is false', () => {
-    renderCard({ isDefault: false });
-    expect(screen.queryByText('Default')).toBeNull();
+    expect(screen.getByText(/1 member\b/)).toBeTruthy();
   });
 
   // Where the badge sits on the default home, another home offers the star.
   it('offers a star to make another home the default, without text', async () => {
     const onSetDefault = jest.fn();
-    const user = userEvent.setup();
     renderCard({ onSetDefault });
 
-    await user.press(screen.getByLabelText(t('labels.setDefault')));
+    expect(screen.queryByText('Default')).toBeNull();
+    await userEvent
+      .setup()
+      .press(screen.getByLabelText(t('labels.setDefault')));
 
     expect(onSetDefault).toHaveBeenCalledWith('home-1');
     expect(screen.queryByText(t('labels.setDefault'))).toBeNull();
   });
 
-  it('offers no star on the default home', () => {
+  it('badges the default home, and offers it no star', () => {
     renderCard({ isDefault: true });
+
+    expect(screen.getByText('Default')).toBeTruthy();
     expect(screen.queryByLabelText(t('labels.setDefault'))).toBeNull();
   });
 
@@ -185,40 +84,17 @@ describe('HomeCard', () => {
     expect(onSetDefault).toHaveBeenCalledWith('home-1');
   });
 
-  it('calls onInvite with home id', async () => {
+  it('invites to the home whoever may, and nobody else', async () => {
     const onInvite = jest.fn();
-    const user = userEvent.setup();
-    renderCard({ onInvite });
-    await user.press(screen.getByTestId('invite-btn'));
+    const { unmount } = renderCard({ onInvite });
+
+    await userEvent
+      .setup()
+      .press(screen.getByLabelText(t('labels.inviteMemberToHome')));
     expect(onInvite).toHaveBeenCalledWith('home-1');
-  });
+    unmount();
 
-  it('offers no invite to whoever may not', () => {
     renderCard({ canInvite: false });
-    expect(screen.queryByTestId('invite-btn')).toBeNull();
-  });
-
-  it('renders members list', () => {
-    renderCard({});
-    expect(screen.getByTestId('members-list')).toBeTruthy();
-    expect(screen.getByText('Alice')).toBeTruthy();
-    expect(screen.getByText('Bob')).toBeTruthy();
-  });
-
-  it('uses singular "member" for single member', () => {
-    const home = buildHome({ memberCount: 1 });
-    renderWithApollo(
-      <HomeCard
-        homeId={home.id}
-        isDefault={false}
-        isCurrent
-        canInvite
-        onPress={jest.fn()}
-        onSetDefault={jest.fn()}
-        onInvite={jest.fn()}
-      />,
-      { cache: buildCache(home) },
-    );
-    expect(screen.getByText(/1 member/)).toBeTruthy();
+    expect(screen.queryByLabelText(t('labels.inviteMemberToHome'))).toBeNull();
   });
 });

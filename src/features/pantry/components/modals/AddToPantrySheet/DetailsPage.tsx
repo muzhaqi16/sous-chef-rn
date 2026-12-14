@@ -9,7 +9,7 @@ import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAut
 import { FieldRow } from '#components/atoms/FieldRow';
 import { DropdownStack } from '#components/atoms/DropdownStack';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 
 export interface DetailsPageProps {
   quantityInput: string;

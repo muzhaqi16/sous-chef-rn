@@ -6,6 +6,7 @@ mutation RegisterDevice($input: RegisterDeviceInput!) {
   registerDevice(input: $input) {
     __typename
     ... on RegisterDevicePayload {
+      converged
       device {
         id
       }
@@ -16,7 +17,9 @@ mutation RegisterDevice($input: RegisterDeviceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -27,6 +30,7 @@ mutation UpdateDevice($input: UpdateDeviceInput!) {
   updateDevice(input: $input) {
     __typename
     ... on UpdateDevicePayload {
+      converged
       device {
         id
       }
@@ -37,7 +41,9 @@ mutation UpdateDevice($input: UpdateDeviceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

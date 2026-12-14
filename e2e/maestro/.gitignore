@@ -1,0 +1,2 @@
+# A failed assertScreenshot writes its diff beside the reference.
+references/*_diff.png

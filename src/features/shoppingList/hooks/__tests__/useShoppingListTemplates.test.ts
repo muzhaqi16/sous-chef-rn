@@ -1,87 +1,42 @@
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetShoppingListTemplatesDocument,
-  type GetShoppingListTemplatesQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { useShoppingListTemplates } from '../useShoppingListTemplates';
 
-type TemplateEdge = MockPart<
-  GetShoppingListTemplatesQuery['shoppingLists']['edges'][number]
->;
-
-function buildTemplate(
-  id: string,
-  name: string,
-  templateName: string | null,
-  totalItems = 0,
-): TemplateEdge {
-  return {
-    __typename: 'ShoppingListEdge',
-    cursor: id,
-    node: {
-      __typename: 'ShoppingList',
-      id,
-      name,
-      templateName,
-      totalItems,
-    },
-  };
-}
-
-const templatesMock: MockFor<typeof GetShoppingListTemplatesDocument> = {
-  request: {
-    query: GetShoppingListTemplatesDocument,
-    // No line limit: the picker asks for no lines (`copySource.ts`).
-    variables: { first: 50 },
-  },
-  result: {
-    data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        totalCount: 2,
-        edges: [
-          buildTemplate('tpl-1', 'Weekly Groceries', 'Weekly Staples', 12),
-          buildTemplate('tpl-2', 'Party List', null, 5),
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-      },
-    },
-  },
-};
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** Two templates, one saved under a name of its own, beside a list in use. */
+const seed = [
+  aShoppingList({
+    id: 'tpl-1',
+    name: 'Weekly Groceries',
+    status: ListStatus.Template,
+    templateName: 'Weekly Staples',
+    lines: [aListLine({ id: 'line-1' }), aListLine({ id: 'line-2' })],
+  }),
+  aShoppingList({
+    id: 'tpl-2',
+    name: 'Party List',
+    status: ListStatus.Template,
+    lines: [aListLine({ id: 'line-3' })],
+  }),
+  aShoppingList({ id: 'list-1', name: 'This week' }),
+];
 
 describe('useShoppingListTemplates', () => {
-  it('returns each template with its saved name, falling back to the list name', async () => {
-    const { result } = renderHookWithApollo(() => useShoppingListTemplates(), {
-      operationMocks: [templatesMock],
+  it('lists each template by its saved name, else the list name, with its count', () => {
+    const { result } = renderHookOnDevice(() => useShoppingListTemplates(), {
+      seed,
     });
 
-    await drainTimers();
-    expect(result.current.templates).toHaveLength(2);
-
     expect(result.current.templates).toEqual([
-      { id: 'tpl-1', displayName: 'Weekly Staples', totalItems: 12 },
-      { id: 'tpl-2', displayName: 'Party List', totalItems: 5 },
+      { id: 'tpl-1', displayName: 'Weekly Staples', totalItems: 2 },
+      { id: 'tpl-2', displayName: 'Party List', totalItems: 1 },
     ]);
   });
 
-  it('returns nothing when skipped', () => {
-    const { result } = renderHookWithApollo(
+  it('lists nothing when skipped', () => {
+    const { result } = renderHookOnDevice(
       () => useShoppingListTemplates({ skip: true }),
-      { operationMocks: [templatesMock] },
+      { seed },
     );
 
     expect(result.current.templates).toEqual([]);

@@ -6,12 +6,11 @@ import UserNotifications
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-  // The scene's window. LogBox re-keys `delegate.window` when it dismisses.
+  // The scene's window. Reanimated's keyboard observer reads `delegate.window`.
   var window: UIWindow?
 
   var reactNativeDelegate: ReactNativeDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
-  var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
   func application(
     _ application: UIApplication,
@@ -23,7 +22,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
-    self.launchOptions = launchOptions
 
     // Receive notification-tap and foreground-presentation callbacks so pushes
     // route into RNCPushNotificationIOS.
@@ -101,11 +99,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     else { return }
 
     // A reconnected scene takes over the running app's window: starting React
-    // Native again would boot a second host.
+    // Native again would boot a second host. Its link reaches the running app.
     if let window = appDelegate.window {
       window.windowScene = windowScene
       window.makeKeyAndVisible()
       self.window = window
+      RCTLinkingManager.scene(scene, openURLContexts: connectionOptions.urlContexts)
+      connectionOptions.userActivities.forEach { RCTLinkingManager.scene(scene, continue: $0) }
       return
     }
 
@@ -115,55 +115,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.reactNativeFactory?.startReactNative(
       withModuleName: "SousChef",
       in: window,
-      launchOptions: Self.launchOptions(appDelegate.launchOptions, adding: connectionOptions)
+      connectionOptions: connectionOptions
     )
   }
 
-  // Handle custom URL scheme (souschef://)
+  // RCTLinkingManager's `application(…)` handlers do nothing in a scene app.
+  // Custom URL scheme (souschef://)
   func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-    guard let context = URLContexts.first else { return }
-    var options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-    options[.sourceApplication] = context.options.sourceApplication
-    options[.annotation] = context.options.annotation
-    _ = RCTLinkingManager.application(UIApplication.shared, open: context.url, options: options)
+    RCTLinkingManager.scene(scene, openURLContexts: URLContexts)
   }
 
-  // Handle universal links (https://app.souschef.dev)
+  // Universal links (https://app.souschef.dev)
   func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-    _ = RCTLinkingManager.application(
-      UIApplication.shared,
-      continue: userActivity,
-      restorationHandler: { _ in }
-    )
-  }
-
-  // A cold-start link arrives in the connection options, but
-  // `Linking.getInitialURL()` reads it from the launch options.
-  private static func launchOptions(
-    _ base: [UIApplication.LaunchOptionsKey: Any]?,
-    adding connectionOptions: UIScene.ConnectionOptions
-  ) -> [UIApplication.LaunchOptionsKey: Any] {
-    var options = base ?? [:]
-    if let url = connectionOptions.urlContexts.first?.url {
-      options[.url] = url
-    }
-    if let activity = connectionOptions.userActivities.first(where: {
-      $0.activityType == NSUserActivityTypeBrowsingWeb
-    }) {
-      options[.userActivityDictionary] = [
-        UIApplication.LaunchOptionsKey.userActivityType.rawValue: activity.activityType,
-        "UIApplicationLaunchOptionsUserActivityKey": activity,
-      ]
-    }
-    return options
+    RCTLinkingManager.scene(scene, continue: userActivity)
   }
 }
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-  override func sourceURL(for bridge: RCTBridge) -> URL? {
-    self.bundleURL()
-  }
-
   override func bundleURL() -> URL? {
 #if DEBUG
     RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")

@@ -1,4 +1,5 @@
-import { number, object, string, type ObjectSchema } from 'yup';
+import { object, string, type ObjectSchema } from 'yup';
+import { number } from '#utils/validation/number';
 import { lazyMessage } from '#utils/validation/common';
 
 export interface ReviewFormValues {

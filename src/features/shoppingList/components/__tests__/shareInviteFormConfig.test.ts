@@ -3,7 +3,7 @@ import {
   shareInviteDefaults,
   shareInviteSchema,
 } from '../shareInviteFormConfig';
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import { COLLABORATOR_ROLES } from '#entities/shoppingList/domain/collaborator';
 
 /**
  * The address is a field the person can fix, so its refusal renders under the
@@ -44,7 +44,7 @@ describe('the share-invite schema', () => {
   });
 
   it('takes every invitable role', async () => {
-    for (const role of Object.values(CollaboratorRole)) {
+    for (const role of COLLABORATOR_ROLES) {
       await expect(
         shareInviteSchema.validate({ ...filled, role }),
       ).resolves.toBeTruthy();

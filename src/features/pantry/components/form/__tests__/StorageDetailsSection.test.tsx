@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react-native';
 import { useForm, type FieldValues } from 'react-hook-form';
 import { StorageDetailsSection } from '../StorageDetailsSection';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
-import type { PantryItemFormData } from '../PantryItemForm';
+import type { PantryItemFormValues } from '../pantryItemFormConfig';
 import { StorageState, ItemCondition } from '#graphql/generated/schemaTypes';
 
 jest.mock('#components/molecules/DynamicFormFields', () => {
@@ -48,7 +48,7 @@ function Wrapper(
   const {
     control,
     formState: { errors },
-  } = useForm<PantryItemFormData>({
+  } = useForm<PantryItemFormValues>({
     defaultValues: {
       location: '',
       notes: '',

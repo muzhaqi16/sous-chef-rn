@@ -1,0 +1,7 @@
+# A food an avoid restriction names, as the cache holds it, so the restriction
+# shows before its answer without stating a name or version the server didn't.
+fragment useDietaryProfile_heldItem on Item {
+  id
+  name
+  version
+}

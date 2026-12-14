@@ -1,5 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
-import { localFirstFragment, type FieldsEntityRef } from './localFirstFields';
+import { isRecord } from '#utils/isRecord';
+import { fieldsFragment, type FieldsEntityRef } from './fieldsFragment';
 
 // Per cache, so a client torn down with a write in flight holds up no other.
 const tails = new WeakMap<ApolloCache, Map<string, Promise<void>>>();
@@ -10,14 +11,17 @@ const cachedVersion = (
   cache: ApolloCache,
   id: string,
   typename: string,
-): number | undefined =>
-  cache.readFragment<{ version?: number | null }>({
+): number | undefined => {
+  const held: unknown = cache.readFragment({
     id,
-    fragment: localFirstFragment(typename, 'version'),
-    optimistic: true,
-  })?.version ?? undefined;
+    fragment: fieldsFragment(typename, 'version'),
+  });
+  return isRecord(held) && typeof held.version === 'number'
+    ? held.version
+    : undefined;
+};
 
-/** The `version` the cache holds for a row, layers included. */
+/** The `version` the cache holds for a row. */
 export function readVersion(
   cache: ApolloCache,
   entity: FieldsEntityRef,
@@ -52,27 +56,10 @@ export function chainEntityWrite<T>(
   return sent;
 }
 
-/** An edit of a row whose version the cache does not hold. */
+/** An edit of a row whose version the device does not hold. */
 export class UnreadVersionError extends Error {
   constructor(typename: string) {
-    super(`${typename}: no cached version to state on this edit`);
+    super(`${typename}: no held version to state on this edit`);
     this.name = 'UnreadVersionError';
   }
-}
-
-/**
- * {@link chainEntityWrite} for an input whose `version` is REQUIRED. The API
- * refuses an edit that states none, so a row the cache holds no version of is
- * not sent: the write rejects, and `settleMutation` reports it as failed.
- */
-export function chainVersionedWrite<T>(
-  cache: ApolloCache,
-  entity: FieldsEntityRef,
-  send: (version: number) => Promise<T>,
-): Promise<T> {
-  return chainEntityWrite(cache, entity, version =>
-    version === undefined
-      ? Promise.reject(new UnreadVersionError(entity.__typename))
-      : send(version),
-  );
 }

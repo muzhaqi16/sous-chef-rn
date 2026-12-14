@@ -1,11 +1,11 @@
-import { InviteStatus } from '#graphql/generated/schemaTypes';
 import type { TextTone } from '#components/atoms/Text';
+import type { InviteStatus } from '#entities/home/domain/home';
 
 export const INVITE_STATUS_TONE: Record<InviteStatus, TextTone> = {
-  [InviteStatus.Pending]: 'warning',
-  [InviteStatus.Accepted]: 'success',
-  [InviteStatus.Declined]: 'danger',
-  [InviteStatus.Expired]: 'tertiary',
-  [InviteStatus.Revoked]: 'tertiary',
-  [InviteStatus.Used]: 'tertiary',
+  PENDING: 'warning',
+  ACCEPTED: 'success',
+  DECLINED: 'danger',
+  EXPIRED: 'tertiary',
+  REVOKED: 'tertiary',
+  USED: 'tertiary',
 };

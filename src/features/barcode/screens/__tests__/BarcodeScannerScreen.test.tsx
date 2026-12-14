@@ -24,23 +24,20 @@ const mockCamera: { props: CameraProps; devices: { position: string }[] } = {
   props: {},
   devices: [{ position: 'back' }],
 };
+/** The native code scanner: what the screen hands it to call on a read. */
+const mockScanner: {
+  onObjectsScanned?: (objects: { type: string; value: string }[]) => void;
+} = {};
 jest.mock('react-native-vision-camera', () => ({
   Camera: (props: CameraProps) => {
     mockCamera.props = props;
     return null;
   },
   useCameraDevices: () => mockCamera.devices,
-}));
-
-/** The native code scanner: what the screen hands it to call on a read. */
-const mockScanner: {
-  onBarcodeScanned?: (code: { value: string; format: string }) => void;
-} = {};
-jest.mock('../useBarcodeOutput', () => ({
-  useBarcodeOutput: (options: {
-    onBarcodeScanned: (code: { value: string; format: string }) => void;
+  useObjectOutput: (options: {
+    onObjectsScanned: (objects: { type: string; value: string }[]) => void;
   }) => {
-    mockScanner.onBarcodeScanned = options.onBarcodeScanned;
+    mockScanner.onObjectsScanned = options.onObjectsScanned;
     return {};
   },
 }));
@@ -97,9 +94,10 @@ const refocus = async () => {
   });
 };
 
-const scan = (value: string, format = 'ean-13') => {
+/** The camera reads an EAN-13 code. */
+const scan = (value: string) => {
   act(() => {
-    mockScanner.onBarcodeScanned?.({ value, format });
+    mockScanner.onObjectsScanned?.([{ type: 'ean-13', value }]);
   });
 };
 
@@ -155,11 +153,12 @@ describe('the scanner', () => {
     expect(screen.getByText(t('errors.noCameraDevice'))).toBeTruthy();
   });
 
-  it('wakes the camera on focus', async () => {
+  it('wakes the camera on focus, and says it is scanning', async () => {
     await openScanner();
     await refocus();
 
     expect(mockCamera.props.isActive).toBe(true);
+    expect(screen.getByText(t('status.scanning'))).toBeTruthy();
   });
 
   it('opens what it reads, once, carrying where it was opened from', async () => {

@@ -11,16 +11,12 @@ import {
 export const homeTypePolicies: TypePolicies = {
   Home: {
     fields: {
-      membersConnection: mergeConnectionByNodeId([]),
       invitesConnection: mergeConnectionByNodeId(),
-      pantriesConnection: mergeConnectionByNodeId([]),
-      shoppingListsConnection: mergeConnectionByNodeId([]),
       purchasesConnection: mergeConnectionByNodeId(),
     },
   },
   Query: {
     fields: {
-      homes: mergeConnectionByNodeId([]),
       home: readByIdFromCache('Home'),
     },
   },

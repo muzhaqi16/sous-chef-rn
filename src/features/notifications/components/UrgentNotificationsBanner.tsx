@@ -3,11 +3,11 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import type { DisplayNotification as NotificationItem } from '#features/notifications/utils/toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { Text } from '#components/atoms/Text';
 
 interface UrgentNotificationsBannerProps {
-  urgentNotifications: NotificationItem[];
+  urgentNotifications: readonly Notification[];
 }
 
 export const UrgentNotificationsBanner: React.FC<

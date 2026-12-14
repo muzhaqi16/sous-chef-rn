@@ -1,46 +1,59 @@
 import React from 'react';
 import { View } from 'react-native';
-import { act, render } from '@testing-library/react-native';
-import type { OnboardingSetupOutcome } from '#features/onboarding/hooks/useOnboardingSetup';
-import type { DataState } from '#hooks/data/useDataState';
+import { act } from '@testing-library/react-native';
+import { noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { noShoppingLists } from '#/test-utils/builders/shoppingList';
+import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
+import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import { OwedAccountSetup } from '../OwedAccountSetup';
-
-const mockRun = jest.fn<
-  Promise<OnboardingSetupOutcome>,
-  [{ createMissingHome: boolean }]
->();
-const mockSetOwed = jest.fn();
-let mockSetup: { loading: boolean; hasHome: boolean; readState: DataState };
-let mockInvites: { invites: { id: string }[]; state: DataState };
-
-let mockAnswer = () => {};
-
-jest.mock('#features/onboarding/hooks/useOnboardingSetup', () => ({
-  useOnboardingSetup: () => {
-    const [, setAnswers] = require('react').useState(0);
-    mockAnswer = () => setAnswers((answers: number) => answers + 1);
-    return { ...mockSetup, run: mockRun, setOwed: mockSetOwed };
-  },
-}));
-jest.mock('#features/onboarding/screens/useOnboardingInvites', () => ({
-  useOnboardingInvites: () => ({ ...mockInvites, loading: false }),
-}));
 
 const USER = {
   id: 'user-1',
-  email: 'test@souschef.dev',
+  email: 'maya@example.com',
   emailVerified: true,
   onBoarded: false,
 };
 
+const invitesOf = (count: number) => ({
+  me: {
+    id: USER.id,
+    pendingHomeInvitesConnection: {
+      edges: Array.from({ length: count }, (_, index) => ({
+        node: { id: `invite-${index + 1}` },
+      })),
+    },
+  },
+});
+
+/** No invitations; each local-first create is queued, with no payload. */
+const answering = () =>
+  new EdgeServer()
+    .answers(GetMyPendingInvitesDocument, invitesOf(0))
+    .answers(CreateHomeDocument, { createHome: null })
+    .answers(CreatePantryDocument, { createPantry: null })
+    .answers(CreateShoppingListDocument, { createShoppingList: null });
+
+const NEW_ACCOUNT: readonly Seed[] = [noHomes, noShoppingLists];
+
 // It renders nothing, and a renderer needs a tree to hold.
-const mount = () =>
-  render(
+async function mount(seed: readonly Seed[], server = answering()) {
+  renderOnDevice(
     <View>
       <OwedAccountSetup />
     </View>,
+    { seed, link: server.link },
   );
+  await act(async () => undefined);
+  return server;
+}
 
 const owe = (accountSetupOwed: boolean) =>
   useStore.setState({
@@ -50,74 +63,95 @@ const owe = (accountSetupOwed: boolean) =>
     },
   });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockRun.mockResolvedValue({ status: 'done' });
-  mockSetup = { loading: false, hasHome: false, readState: 'empty' };
-  mockInvites = { invites: [], state: 'empty' };
+const owed = () =>
+  useStore.getState().userPreferences[USER.id]?.accountSetupOwed;
+
+afterEach(() => {
+  useStore.setState({
+    user: null,
+    userPreferences: {},
+    apiReachable: true,
+    isOnline: true,
+  });
 });
 
 describe('OwedAccountSetup', () => {
-  it('does nothing while no setup is owed', () => {
+  it('reads and sends nothing while no setup is owed', async () => {
     owe(false);
 
-    mount();
+    const server = await mount(NEW_ACCOUNT);
 
-    expect(mockRun).not.toHaveBeenCalled();
+    expect(server.received).toEqual([]);
   });
 
-  it.each<DataState>(['offline', 'error'])(
-    'waits while the account reads %s',
-    readState => {
-      owe(true);
-      mockSetup.readState = readState;
-
-      mount();
-
-      expect(mockRun).not.toHaveBeenCalled();
-    },
-  );
-
-  it('waits for the invitations too, which may be the answer', () => {
+  it('waits while the account is unread offline', async () => {
     owe(true);
-    mockInvites.state = 'offline';
+    useStore.setState({ apiReachable: false, isOnline: false });
 
-    mount();
+    const server = await mount([noShoppingLists]);
 
-    expect(mockRun).not.toHaveBeenCalled();
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
+    expect(owed()).toBe(true);
+  });
+
+  it('waits for the invitations too, which may be the answer', async () => {
+    owe(true);
+
+    const server = await mount(
+      NEW_ACCOUNT,
+      answering().fails(GetMyPendingInvitesDocument, new Error('down')),
+    );
+    await server.answered(GetMyPendingInvitesDocument);
+    await act(async () => undefined);
+
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
+    expect(owed()).toBe(true);
   });
 
   it('finishes setup once the server has answered, then owes nothing', async () => {
     owe(true);
-    mockSetup.readState = 'offline';
-    mount();
+    const server = await mount(
+      NEW_ACCOUNT,
+      answering().holds(GetMyPendingInvitesDocument),
+    );
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
 
-    mockSetup.readState = 'empty';
-    await act(async () => {
-      mockAnswer();
-    });
+    await server.release(GetMyPendingInvitesDocument);
+    await server.answered(CreateShoppingListDocument);
+    await act(async () => undefined);
 
-    expect(mockRun).toHaveBeenCalledTimes(1);
-    expect(mockRun).toHaveBeenCalledWith({ createMissingHome: true });
-    expect(mockSetOwed).toHaveBeenCalledWith(false);
+    expect(server.requestsFor(CreateHomeDocument)).toHaveLength(1);
+    expect(owed()).toBe(false);
   });
 
   it('leaves the home to an invitation the account was sent', async () => {
     owe(true);
-    mockInvites = { invites: [{ id: 'invite-1' }], state: 'ready' };
 
-    mount();
+    const server = await mount(
+      NEW_ACCOUNT,
+      answering().answers(GetMyPendingInvitesDocument, invitesOf(1)),
+    );
+    await server.answered(CreateShoppingListDocument);
 
-    expect(mockRun).toHaveBeenCalledWith({ createMissingHome: false });
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([]);
   });
 
   it('stays owed when setup fails, for the next launch', async () => {
     owe(true);
-    mockRun.mockResolvedValue({ status: 'failed', message: 'no' });
 
-    mount();
-    await act(() => mockRun.mock.results[0]?.value);
+    const server = await mount(
+      NEW_ACCOUNT,
+      answering().answers(CreateHomeDocument, {
+        createHome: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'Home limit reached',
+        },
+      }),
+    );
+    await server.answered(CreateHomeDocument);
+    await act(async () => undefined);
 
-    expect(mockSetOwed).not.toHaveBeenCalled();
+    expect(owed()).toBe(true);
   });
 });

@@ -169,7 +169,8 @@ describe('SettingRow', () => {
     expect(screen.getByText('Profile')).toBeTruthy();
   });
 
-  it('renders accessibility label for switch type', () => {
+  // The row is the switch: one element to a screen reader, its state checked.
+  it('is a switch row that a screen reader meets once', () => {
     const item: SettingItem = {
       key: 'notifications',
       label: 'Notifications',
@@ -178,8 +179,28 @@ describe('SettingRow', () => {
       icon: <Text>N</Text>,
     };
     render(<SettingRow item={item} isFirst={true} isLast={true} />);
-    const row = screen.getByLabelText('Notifications, enabled');
-    expect(row).toBeTruthy();
+
+    const row = screen.getByRole('switch', { name: 'Notifications' });
+    expect(row).toBeChecked();
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(row).toHaveProp('testID', 'profile-notifications-switch');
+  });
+
+  it('toggles a switch row pressed anywhere, its label included', async () => {
+    const user = userEvent.setup();
+    const onPress = jest.fn();
+    const item: SettingItem = {
+      key: 'notifications',
+      label: 'Notifications',
+      type: 'switch',
+      value: false,
+      onPress,
+    };
+    render(<SettingRow item={item} isFirst={true} isLast={true} />);
+
+    await user.press(screen.getByText('Notifications'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   // The row's label stands in for everything inside it, the subtitle too.

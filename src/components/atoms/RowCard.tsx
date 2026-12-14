@@ -42,7 +42,6 @@ const HighlightTint: React.FC<{ lit: boolean }> = ({ lit }) => {
   // Reanimated's CSS transitions ignore reduce motion.
   const motionEnabled = useMotionEnabled();
   const animatedTheme = useAnimatedTheme();
-  // A theme-only worklet: the animated node takes no themed style.
   const tintThemeStyle = useAnimatedStyle(() => ({
     backgroundColor: animatedTheme.get().colors.primaryLight,
   }));

@@ -1,4 +1,4 @@
-import { object, string, ref } from 'yup';
+import { object, string } from 'yup';
 import {
   emailRule,
   lazyMessage,
@@ -67,9 +67,13 @@ export const resetPasswordSchema = object({
 // 6) change-password (current password + new password + confirm)
 export const changePasswordSchema = object({
   currentPassword: string().required(msg('currentPasswordRequired')),
-  newPassword: newPasswordRule.notOneOf(
-    [ref('currentPassword')],
+  // A test, not `notOneOf`: yup checks `notOneOf` before `required`, so two
+  // empty fields would read as "must be different".
+  newPassword: newPasswordRule.test(
+    'differsFromCurrent',
     msg('newPasswordMustDiffer'),
+    (value, context: { parent: { currentPassword?: string } }) =>
+      !value || value !== context.parent.currentPassword,
   ),
   confirmPassword: string()
     .required(msg('newPasswordConfirmRequired'))

@@ -113,7 +113,7 @@ async function signIn() {
     `mutation EchoCheckLogin($input: LoginInput!) {
        login(input: $input) {
          __typename
-         ... on AuthPayload { accessToken user { id email } }
+         ... on AuthPayload { session { accessToken } user { id email } }
          ... on Error { code message }
        }
      }`,
@@ -124,7 +124,7 @@ async function signIn() {
     die(`Login failed for ${EMAIL}: ${JSON.stringify(auth.login)}`);
   }
   const session = {
-    accessToken: auth.login.accessToken,
+    accessToken: auth.login.session.accessToken,
     userId: auth.login.user.id,
     email: auth.login.user.email,
   };
@@ -179,13 +179,13 @@ async function main() {
 
   const listData = await gql(
     `query EchoCheckLists {
-       shoppingLists(first: 1) { edges { node { id name version } } }
+       me { id shoppingListsConnection(first: 1) { edges { node { id name version } } } }
      }`,
     {},
     DEVICE_A,
     token,
   );
-  const list = listData.shoppingLists?.edges?.[0]?.node;
+  const list = listData.me?.shoppingListsConnection?.edges?.[0]?.node;
   if (!list) {
     die('No shopping list on the test account — create one and re-run.');
   }
@@ -224,18 +224,19 @@ async function main() {
 
   const pantryData = await gql(
     `query EchoCheckPantry {
-       homes(first: 1) {
+       me { id homesConnection(first: 1) {
          edges { node { id
            pantriesConnection(first: 1) { edges { node { id
              itemsConnection(first: 1) { edges { node { id itemName version } } } } } } } }
-       }
+       } }
      }`,
     {},
     DEVICE_A,
     token,
   );
   const pantry =
-    pantryData.homes?.edges?.[0]?.node?.pantriesConnection?.edges?.[0]?.node;
+    pantryData.me?.homesConnection?.edges?.[0]?.node?.pantriesConnection
+      ?.edges?.[0]?.node;
   const pantryItem = pantry?.itemsConnection?.edges?.[0]?.node;
   if (!pantryItem) {
     die('No pantry item on the test account — add one and re-run.');

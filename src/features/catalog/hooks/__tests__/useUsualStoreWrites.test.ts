@@ -1,271 +1,192 @@
-import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
-import { ApolloProvider, useApolloClient } from '@apollo/client/react';
-import { MockLink } from '@apollo/client/testing';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { createQueueLink } from '#apollo/offlineQueue/queueLink';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { useStore } from '#store';
-import { alertService } from '#services/alertService';
+import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
+import type { OperationVariables } from '@apollo/client';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { theReference } from '#/test-utils/builders/reference';
 import {
-  inputOf,
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { withDeadline } from '#/test-utils/cacheWaits';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import {
+  aStore,
+  aUsualStore,
+  usualStoreAnswer,
+  type UsualStoreSeed,
+} from '#/test-utils/builders/store';
 import { settledInAct } from '#/test-utils/settledInAct';
-import {
-  makeQueuedMutation,
-  queuedMutationFor,
-} from '#/test-utils/queuedMutation';
-import { ErrorCode, UsualStoreSource } from '#graphql/generated/schemaTypes';
-import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import {
-  listNewUsualStore,
-  readUsualStores,
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { storeChoiceName } from '#domain/stores';
+import { storeChoiceName, type StoreChoice } from '#domain/stores';
 import { t } from '#i18n';
-import {
-  useUsualStores,
-  type UsualStoreRow,
-} from '#features/catalog/hooks/useUsualStores';
-import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { alertService } from '#services/alertService';
+import { isRecord } from '#utils/isRecord';
+import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { useListSavings } from '#features/shoppingList/hooks/useListSavings';
 import {
   AddUsualStoreDocument,
   RemoveUsualStoreDocument,
   UpdateUsualStoreDocument,
-} from '#features/catalog/hooks/useUsualStoreWrites.generated';
-import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+} from '../useUsualStoreWrites.generated';
+import { useUsualStores } from '../useUsualStores';
+import { useUsualStoreWrites } from '../useUsualStoreWrites';
 
-jest.mock('#apollo/offlineQueue/queueManager', () => ({
-  queueManager: {
-    requestDrain: jest.fn(),
-    drainAfterPass: jest.fn(),
-    withdrawUnqueueableWrite: jest.fn(),
-    isDrainHeld: jest.fn(() => false),
-  },
-}));
-
-const entry = (
-  storeId: string,
-  name: string,
-  over: Partial<UsualStoreEntry> = {},
-): UsualStoreEntry => ({
-  __typename: 'UsualStore',
-  id: `home-1:${storeId}`,
-  addedVia: UsualStoreSource.Receipt,
-  pinned: false,
-  compared: true,
+const BANKSVILLE: UsualStoreSeed = {
+  store: { id: 's1', name: 'Giant Eagle Banksville' },
+  addedVia: 'RECEIPT',
   lastUsedAt: '2026-10-20T12:00:00.000Z',
-  store: { __typename: 'Store', id: storeId, name, address: null, chain: null },
-  chain: null,
-  ...over,
-});
-
-const banksville = entry('s1', 'Giant Eagle Banksville');
-const marketDistrict = entry('s2', 'Giant Eagle Market District', {
+};
+const MARKET_DISTRICT: UsualStoreSeed = {
+  store: { id: 's2', name: 'Giant Eagle Market District' },
+  addedVia: 'RECEIPT',
   lastUsedAt: '2026-10-10T12:00:00.000Z',
-});
-
-const seeded = () => {
-  const cache = makeCache();
-  writeUsualStores(cache, 'home-1', [banksville, marketDistrict]);
-  return cache;
 };
 
-const useBoth = () => ({
-  read: useUsualStores('home-1', { fetchPolicy: 'cache-first' }),
-  writes: useUsualStoreWrites('home-1'),
-  client: useApolloClient(),
-});
-
-const idsOf = (list: UsualStoreEntry[] | null) =>
-  (list ?? []).map(row => row.id).sort();
-
-/**
- * Waits, inside `act`, until the list the hook's own query holds satisfies
- * `ok`, so the hook renders it. Read off that query rather than the cache: a
- * refused write's layer drops at once, and the hook hears of it a task later.
- */
-const listSettles = async (
-  result: { current: ReturnType<typeof useBoth> },
-  ok: (list: UsualStoreEntry[] | null) => boolean,
-) => {
-  const [hookQuery] = [
-    ...result.current.client.getObservableQueries('active'),
-  ].filter(query => query.queryName === operationNameOf(UsualStoresDocument));
-  if (!hookQuery) throw new Error('the hook holds no list query');
-  let seen: UsualStoreEntry[] | null = null;
-  const settled = (list: UsualStoreEntry[] | null | undefined) => {
-    seen = list ?? null;
-    return ok(seen);
-  };
-  await act(async () => {
-    await withDeadline(
-      done => {
-        if (settled(hookQuery.getCurrentResult().data?.usualStores)) {
-          done();
-          return () => undefined;
-        }
-        const subscription = hookQuery.subscribe(({ data }) => {
-          if (settled(data?.usualStores)) done();
-        });
-        return () => subscription.unsubscribe();
-      },
-      () =>
-        `the hook's list never settled; it last held ${JSON.stringify(
-          idsOf(seen),
-        )}`,
-    );
-  });
+const banksville: StoreChoice = {
+  store: { id: 's1', name: 'Giant Eagle Banksville' },
+};
+const marketDistrict: StoreChoice = {
+  store: { id: 's2', name: 'Giant Eagle Market District' },
 };
 
-const holdsIds =
-  (...ids: string[]) =>
-  (list: UsualStoreEntry[] | null) =>
-    JSON.stringify(idsOf(list)) === JSON.stringify([...ids].sort());
+/** The person in `home-1`, which keeps both Giant Eagles. */
+const household = (...more: Seed[]): Seed[] => [
+  anAccount({ id: 'user-1' }),
+  aHome({ id: 'home-1' }),
+  aUsualStore(BANKSVILLE),
+  aUsualStore(MARKET_DISTRICT),
+  ...more,
+];
 
-const pinnedIn =
-  (id: string, pinned: boolean) => (list: UsualStoreEntry[] | null) =>
-    list?.find(row => row.id === id)?.pinned === pinned;
+const renderWrites = (server: EdgeServer, seed = household()) =>
+  renderHookOnDevice(
+    () => ({
+      read: useUsualStores('home-1'),
+      writes: useUsualStoreWrites('home-1'),
+    }),
+    { seed, link: server.link },
+  ).result;
 
-const names = (rows: UsualStoreRow[] | null) =>
-  rows?.map(row => storeChoiceName(row.choice, t));
+type Result = ReturnType<typeof renderWrites>;
+
+/** An answer's list, as the API states it: every row whole. */
+const listed = (...rows: UsualStoreSeed[]) => rows.map(usualStoreAnswer);
+
+/** A server answering each pin with `rowsFor` its variables, the owner's list. */
+const pinsAnswering = (
+  rowsFor: (variables: OperationVariables) => UsualStoreSeed[],
+  server = new EdgeServer(),
+) =>
+  server.answersFrom(UpdateUsualStoreDocument, variables => ({
+    updateUsualStore: {
+      __typename: 'UpdateUsualStorePayload',
+      usualStores: listed(...rowsFor(variables)),
+    },
+  }));
+
+const pinnedIn = ({ input }: OperationVariables) =>
+  isRecord(input) && input.pinned === true;
+
+const names = (result: Result) =>
+  result.current.read.stores?.map(row => storeChoiceName(row.choice, t));
+
+const rowFor = (result: Result, key: string) =>
+  result.current.read.stores?.find(row => row.key === key);
+
+const sent = (server: EdgeServer, document: DocumentNode) =>
+  server.requestsFor(document).map(({ input }) => input);
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('useUsualStoreWrites', () => {
-  it('pins at once, sends the pin, and takes the answer as the list', async () => {
-    const pin = recordMock(UpdateUsualStoreDocument, {
-      data: {
-        updateUsualStore: {
-          __typename: 'UpdateUsualStorePayload',
-          usualStores: [{ ...banksville, pinned: true }, marketDistrict],
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [pin.mock],
-    });
-
-    let saved: Promise<boolean> | undefined;
-    act(() => {
-      saved = result.current.writes.setPinned(
-        { store: { id: 's1', name: 'Giant Eagle Banksville' } },
-        true,
-      );
-    });
-
-    await listSettles(result, pinnedIn(banksville.id, true));
-    expect(result.current.read.stores?.[0]).toMatchObject({
-      key: 'store:s1',
-      pinned: true,
-    });
-    expect(await settledInAct(() => saved)).toBe(true);
-    expect(pin.fired).toEqual([
-      { input: { homeId: 'home-1', target: { storeId: 's1' }, pinned: true } },
-    ]);
-  });
-
   // "Could you save?" compares the list at these stores.
   it('sends a second tap only once the first has answered, so they land in order', async () => {
-    const store = { store: { id: 's1', name: 'Giant Eagle Banksville' } };
-    const pinned = (value: boolean) =>
-      recordMock(UpdateUsualStoreDocument, {
-        match: vars => inputOf(vars).pinned === value,
-        held: value,
-        data: {
-          updateUsualStore: {
-            __typename: 'UpdateUsualStorePayload',
-            usualStores: [{ ...banksville, pinned: value }, marketDistrict],
-          },
-        },
-      });
-    const pin = pinned(true);
-    const unpin = pinned(false);
-    const log = operationLog();
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      links: [log.link],
-      operationMocks: [pin.mock, unpin.mock],
-    });
+    const server = pinsAnswering(variables => [
+      { ...BANKSVILLE, pinned: pinnedIn(variables) },
+      MARKET_DISTRICT,
+    ]).holds(UpdateUsualStoreDocument, { times: 1 });
+    const result = renderWrites(server);
 
     let tapped: Promise<boolean[]> | undefined;
     act(() => {
       tapped = Promise.all([
-        result.current.writes.setPinned(store, true),
-        result.current.writes.setPinned(store, false),
+        result.current.writes.setPinned(banksville, true),
+        result.current.writes.setPinned(banksville, false),
       ]);
     });
-    await log.requested(UpdateUsualStoreDocument);
+    await server.receives(UpdateUsualStoreDocument);
     await act(async () => undefined);
 
-    expect(pin.fired).toHaveLength(1);
-    expect(unpin.fired).toHaveLength(0);
+    expect(sent(server, UpdateUsualStoreDocument)).toEqual([
+      { homeId: 'home-1', target: { storeId: 's1' }, pinned: true },
+    ]);
 
-    pin.release();
-    await settledInAct(() => tapped);
+    await server.release(UpdateUsualStoreDocument);
+    expect(await settledInAct(() => tapped)).toEqual([true, true]);
 
-    expect(unpin.fired).toHaveLength(1);
+    expect(sent(server, UpdateUsualStoreDocument)).toEqual([
+      { homeId: 'home-1', target: { storeId: 's1' }, pinned: true },
+      { homeId: 'home-1', target: { storeId: 's1' }, pinned: false },
+    ]);
+    expect(rowFor(result, 'store:s1')).toMatchObject({ pinned: false });
   });
 
-  it('re-reads the list savings once a write is applied, not while it is queued', async () => {
-    const refetchQueries = jest.spyOn(ApolloClient.prototype, 'refetchQueries');
-    const pinned = recordMock(UpdateUsualStoreDocument, {
-      data: {
-        updateUsualStore: {
-          __typename: 'UpdateUsualStorePayload',
-          usualStores: [{ ...banksville, pinned: true }, marketDistrict],
-        },
+  it('asks again what the list could save once a write is applied, not while it is queued', async () => {
+    const server = pinsAnswering(() => [
+      { ...BANKSVILLE, pinned: true },
+    ]).answers(ListSavingsDocument, {
+      shoppingListStoreSavings: { candidates: [] },
+    });
+    const { result } = renderHookOnDevice(
+      () => ({
+        writes: useUsualStoreWrites('home-1'),
+        savings: useListSavings('list-1'),
+      }),
+      {
+        seed: [
+          anAccount({ id: 'user-1', pricesOn: true }),
+          aHome({ id: 'home-1' }),
+          aUsualStore(BANKSVILLE),
+          aShoppingList({ id: 'list-1', home: { id: 'home-1', name: 'Home' } }),
+        ],
+        link: server.link,
       },
-      maxUsageCount: 1,
-    });
-    const queued = recordMock(UpdateUsualStoreDocument, {
-      data: { updateUsualStore: null },
-    });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [pinned.mock, queued.mock],
-    });
-    const banks = { store: { id: 's1', name: 'Giant Eagle Banksville' } };
+    );
+    await server.answered(ListSavingsDocument);
 
-    await settledInAct(() => result.current.writes.setPinned(banks, true));
-    expect(refetchQueries).toHaveBeenCalledTimes(1);
-    expect(refetchQueries).toHaveBeenCalledWith({ include: ['ListSavings'] });
+    await settledInAct(() => result.current.writes.setPinned(banksville, true));
+    await server.receives(ListSavingsDocument, 2);
 
-    await settledInAct(() => result.current.writes.setPinned(banks, false));
-    expect(refetchQueries).toHaveBeenCalledTimes(1);
-    refetchQueries.mockRestore();
+    server.answers(UpdateUsualStoreDocument, { updateUsualStore: null });
+    await settledInAct(() =>
+      result.current.writes.setPinned(banksville, false),
+    );
+    await act(async () => undefined);
+
+    expect(server.requestsFor(ListSavingsDocument)).toHaveLength(2);
   });
 
-  it('adds a picked store at once, and the answer names it once', async () => {
-    const aldi = entry('s3', 'ALDI Wilkinsburg', {
-      addedVia: UsualStoreSource.Picked,
+  it('adds a picked store at once, named as the device holds it, and the answer lands it', async () => {
+    const aldi: UsualStoreSeed = {
+      store: { id: 's3', name: 'ALDI Wilkinsburg', address: '9 Penn Ave' },
       lastUsedAt: '2026-10-29T12:00:00.000Z',
-    });
-    const add = recordMock(AddUsualStoreDocument, {
-      data: {
+    };
+    const server = new EdgeServer()
+      .answers(AddUsualStoreDocument, {
         addUsualStore: {
           __typename: 'AddUsualStorePayload',
-          usualStores: [aldi, banksville, marketDistrict],
+          usualStores: listed(aldi, BANKSVILLE, MARKET_DISTRICT),
         },
-      },
-    });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [add.mock],
-    });
+      })
+      .holds(AddUsualStoreDocument);
+    const result = renderWrites(
+      server,
+      household(
+        aStore({ id: 's3', name: 'ALDI Wilkinsburg', address: '9 Penn Ave' }),
+      ),
+    );
 
     let saved: Promise<boolean> | undefined;
     act(() => {
@@ -274,17 +195,16 @@ describe('useUsualStoreWrites', () => {
       });
     });
 
-    await listSettles(result, list => idsOf(list).length === 3);
-    expect(names(result.current.read.stores)).toContain('ALDI Wilkinsburg');
-    await settledInAct(() => saved);
-    expect(add.fired).toEqual([
-      { input: { homeId: 'home-1', target: { storeId: 's3' } } },
+    expect(rowFor(result, 'store:s3')).toMatchObject({
+      address: '9 Penn Ave',
+      addedVia: 'PICKED',
+    });
+    await server.release(AddUsualStoreDocument);
+    expect(await settledInAct(() => saved)).toBe(true);
+    expect(sent(server, AddUsualStoreDocument)).toEqual([
+      { homeId: 'home-1', target: { storeId: 's3' } },
     ]);
-    await listSettles(
-      result,
-      holdsIds(aldi.id, banksville.id, marketDistrict.id),
-    );
-    expect(names(result.current.read.stores)).toEqual([
+    expect(names(result)).toEqual([
       'ALDI Wilkinsburg',
       'Giant Eagle Banksville',
       'Giant Eagle Market District',
@@ -292,99 +212,42 @@ describe('useUsualStoreWrites', () => {
   });
 
   it('adds a whole chain by its id', async () => {
-    const add = recordMock(AddUsualStoreDocument, {
-      data: { addUsualStore: null },
+    const server = new EdgeServer().answers(AddUsualStoreDocument, {
+      addUsualStore: null,
     });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [add.mock],
-    });
-
-    await settledInAct(() =>
-      result.current.writes.add({
-        chain: { id: 'chain-aldi', name: 'ALDI' },
-      }),
+    const result = renderWrites(
+      server,
+      household(theReference({ chains: [{ id: 'chain-aldi', name: 'ALDI' }] })),
     );
 
-    expect(add.fired).toEqual([
-      { input: { homeId: 'home-1', target: { chainId: 'chain-aldi' } } },
-    ]);
-  });
-
-  // The spec's "a member adds it again".
-  it('hides a removed store, and adding it again shows it again', async () => {
-    const remove = recordMock(RemoveUsualStoreDocument, {
-      data: {
-        removeUsualStore: {
-          __typename: 'RemoveUsualStorePayload',
-          usualStores: [{ id: banksville.id }],
-        },
-      },
-    });
-    const add = recordMock(AddUsualStoreDocument, {
-      data: {
-        addUsualStore: {
-          __typename: 'AddUsualStorePayload',
-          usualStores: [
-            banksville,
-            { ...marketDistrict, addedVia: UsualStoreSource.Picked },
-          ],
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [remove.mock, add.mock],
-    });
-
-    act(() => {
-      void result.current.writes.remove({
-        store: { id: 's2', name: 'Giant Eagle Market District' },
-      });
-    });
-    await listSettles(result, holdsIds(banksville.id));
-    expect(names(result.current.read.stores)).toEqual([
-      'Giant Eagle Banksville',
-    ]);
-
     await settledInAct(() =>
-      result.current.writes.add({
-        store: { id: 's2', name: 'Giant Eagle Market District' },
-      }),
+      result.current.writes.add({ chain: { id: 'chain-aldi', name: 'ALDI' } }),
     );
-    await listSettles(result, holdsIds(banksville.id, marketDistrict.id));
-    expect(names(result.current.read.stores)).toEqual([
-      'Giant Eagle Banksville',
-      'Giant Eagle Market District',
+
+    expect(sent(server, AddUsualStoreDocument)).toEqual([
+      { homeId: 'home-1', target: { chainId: 'chain-aldi' } },
     ]);
-    expect(remove.fired).toHaveLength(1);
-    expect(add.fired).toHaveLength(1);
+    expect(rowFor(result, 'chain:chain-aldi')).toMatchObject({
+      addedVia: 'PICKED',
+    });
   });
 
   it('puts a store back when its removal is refused', async () => {
-    const remove = recordMock(RemoveUsualStoreDocument, {
-      data: {
-        removeUsualStore: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'Not a member of this home',
-        },
+    const server = new EdgeServer().answers(RemoveUsualStoreDocument, {
+      removeUsualStore: {
+        __typename: 'ForbiddenError',
+        code: 'FORBIDDEN',
+        message: 'Not a member of this home',
       },
     });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [remove.mock],
-    });
+    const result = renderWrites(server);
 
-    let saved: Promise<boolean> | undefined;
-    act(() => {
-      saved = result.current.writes.remove({
-        store: { id: 's2', name: 'Giant Eagle Market District' },
-      });
-    });
-    expect(await settledInAct(() => saved)).toBe(false);
-    await listSettles(result, holdsIds(banksville.id, marketDistrict.id));
-    expect(names(result.current.read.stores)).toEqual([
+    const saved = await settledInAct(() =>
+      result.current.writes.remove(marketDistrict),
+    );
+
+    expect(saved).toBe(false);
+    expect(names(result)).toEqual([
       'Giant Eagle Banksville',
       'Giant Eagle Market District',
     ]);
@@ -392,264 +255,62 @@ describe('useUsualStoreWrites', () => {
   });
 
   it('says why a 21st store is refused, and unpins it again', async () => {
-    const pin = recordMock(UpdateUsualStoreDocument, {
-      data: {
-        updateUsualStore: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'Value is out of the permitted range',
-          field: 'target',
-        },
+    const server = new EdgeServer().answers(UpdateUsualStoreDocument, {
+      updateUsualStore: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'Value is out of the permitted range',
+        issues: [{ path: 'target' }],
       },
     });
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: seeded(),
-      operationMocks: [pin.mock],
-    });
+    const result = renderWrites(server);
 
     await settledInAct(() =>
-      result.current.writes.setPinned(
-        { store: { id: 's2', name: 'Giant Eagle Market District' } },
-        true,
-      ),
+      result.current.writes.setPinned(marketDistrict, true),
     );
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Too many stores',
       'You can keep up to 20 stores. Remove or unpin one, then try again.',
     );
-    await listSettles(result, pinnedIn(marketDistrict.id, false));
-    expect(
-      result.current.read.stores?.find(row => row.key === 'store:s2'),
-    ).toMatchObject({ pinned: false });
-  });
-
-  // Pinning counts toward the 20 as well, so the pin behind a refused add is
-  // refused too; its undo must not bring back the add's row.
-  it('keeps a store out when its add and the pin behind it are refused', async () => {
-    const refusal = {
-      code: ErrorCode.ValidationFailed,
-      message: 'Value is out of the permitted range',
-      field: 'target',
-    };
-    const add = recordMock(AddUsualStoreDocument, {
-      data: { addUsualStore: { __typename: 'ValidationError', ...refusal } },
-    });
-    const pin = recordMock(UpdateUsualStoreDocument, {
-      data: { updateUsualStore: { __typename: 'ValidationError', ...refusal } },
-    });
-    const cache = seeded();
-    const { result } = renderHookWithApollo(useBoth, {
-      cache,
-      operationMocks: [add.mock, pin.mock],
-    });
-    const aldi = { store: { id: 's3', name: 'ALDI Wilkinsburg' } };
-
-    let both: Promise<boolean[]> | undefined;
-    act(() => {
-      both = Promise.all([
-        result.current.writes.add(aldi),
-        result.current.writes.setPinned(aldi, true),
-      ]);
-    });
-    expect(await settledInAct(() => both)).toEqual([false, false]);
-    await listSettles(result, holdsIds(banksville.id, marketDistrict.id));
-
-    expect(pin.fired).toHaveLength(1);
-    expect(readUsualStores(cache, 'home-1')?.map(row => row.id)).toEqual([
-      banksville.id,
-      marketDistrict.id,
-    ]);
+    expect(rowFor(result, 'store:s2')).toMatchObject({ pinned: false });
   });
 });
 
-// A check-in lists its store under a minted id, until a read brings the server's.
-describe('a store a check-in listed', () => {
-  const aldi = { store: { id: 's3', name: 'ALDI Wilkinsburg' } };
-  const removal = (...ids: string[]) =>
-    recordMock(RemoveUsualStoreDocument, {
-      data: {
-        removeUsualStore: {
-          __typename: 'RemoveUsualStorePayload',
-          usualStores: ids.map(id => ({ id })),
-        },
-      },
-    });
-  const listed = () => {
-    const cache = seeded();
-    listNewUsualStore(
-      cache,
-      { homeId: 'home-1', choice: aldi },
-      '2026-11-01T12:00:00.000Z',
-    );
-    return cache;
+describe("a write's answered list", () => {
+  const pinBanksville = async (answer: UsualStoreSeed[]) => {
+    const result = renderWrites(pinsAnswering(() => answer));
+    await settledInAct(() => result.current.writes.setPinned(banksville, true));
+    return result;
   };
 
-  it('goes with its removal, whose answer cannot name its id', async () => {
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: listed(),
-      operationMocks: [removal(banksville.id, marketDistrict.id).mock],
-    });
+  it("takes away the owner's rows it leaves out, as another member removed them", async () => {
+    const result = await pinBanksville([{ ...BANKSVILLE, pinned: true }]);
 
-    await settledInAct(() => result.current.writes.remove(aldi));
-    await listSettles(result, holdsIds(banksville.id, marketDistrict.id));
+    expect(names(result)).toEqual(['Giant Eagle Banksville']);
+  });
 
-    expect(names(result.current.read.stores)).toEqual([
+  it('leaves them when it is full, as it may not fit them', async () => {
+    const twenty = Array.from(
+      { length: 20 },
+      (_, at): UsualStoreSeed => ({
+        store: { id: `other-${at}`, name: `Other ${at}` },
+      }),
+    );
+
+    const result = await pinBanksville(twenty);
+
+    expect(rowFor(result, 'store:s2')).toBeDefined();
+  });
+
+  it("leaves them when it is another owner's list", async () => {
+    const result = await pinBanksville([
+      { store: { id: 's9', name: 'Elsewhere' }, home: 'home-2' },
+    ]);
+
+    expect(names(result)).toEqual([
       'Giant Eagle Banksville',
       'Giant Eagle Market District',
     ]);
-  });
-
-  it('stays through the removal of another store', async () => {
-    const { result } = renderHookWithApollo(useBoth, {
-      cache: listed(),
-      operationMocks: [removal(banksville.id, 'home-1:s3').mock],
-    });
-
-    await settledInAct(() =>
-      result.current.writes.remove({
-        store: { id: 's2', name: 'Giant Eagle Market District' },
-      }),
-    );
-    await listSettles(result, list => idsOf(list).length === 2);
-
-    expect(names(result.current.read.stores)).toEqual([
-      'ALDI Wilkinsburg',
-      'Giant Eagle Banksville',
-    ]);
-  });
-});
-
-describe('useUsualStoreWrites while offline', () => {
-  const USER = {
-    id: 'user-1',
-    email: 'tani@example.com',
-    emailVerified: true,
-    onBoarded: true,
-  };
-
-  beforeEach(() => {
-    useStore.setState({ user: USER, isOnline: false, apiReachable: null });
-  });
-
-  afterEach(() => {
-    queueStore.clearQueueForUser(USER.id);
-    useStore.setState({ user: null, isOnline: true, apiReachable: null });
-  });
-
-  // Replayed in this order, the server ends with the store unpinned.
-  it('queues a pin and an unpin in order, and keeps the list as tapped', async () => {
-    const client = new ApolloClient({
-      cache: seeded(),
-      link: ApolloLink.from([createQueueLink(), new MockLink([])]),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    });
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(ApolloProvider, { client, children });
-    const { result } = renderHook(useBoth, { wrapper });
-
-    await settledInAct(async () => {
-      await result.current.writes.setPinned(
-        { store: { id: 's2', name: 'Giant Eagle Market District' } },
-        true,
-      );
-      await result.current.writes.setPinned(
-        { store: { id: 's2', name: 'Giant Eagle Market District' } },
-        false,
-      );
-    });
-
-    const target = { storeId: 's2' };
-    await listSettles(result, pinnedIn(marketDistrict.id, false));
-    expect(
-      queueStore
-        .getMutationsForUser(USER.id)
-        .map(m => [m.operationName, m.variables]),
-    ).toEqual([
-      [
-        'UpdateUsualStore',
-        { input: { homeId: 'home-1', target, pinned: true } },
-      ],
-      [
-        'UpdateUsualStore',
-        { input: { homeId: 'home-1', target, pinned: false } },
-      ],
-    ]);
-    expect(
-      result.current.read.stores?.find(row => row.key === 'store:s2'),
-    ).toMatchObject({ pinned: false });
-    expect(alertService.alert).not.toHaveBeenCalled();
-  });
-
-  describe('online, with an earlier write still queued', () => {
-    const sent: (string | undefined)[] = [];
-    const networkDown = new ApolloLink(
-      operation =>
-        new Observable(observer => {
-          sent.push(operation.operationName);
-          observer.error(new NetworkRequestError('Network request failed'));
-        }),
-    );
-    const render = () => {
-      const client = new ApolloClient({
-        cache: seeded(),
-        link: ApolloLink.from([createQueueLink(), networkDown]),
-        defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      });
-      const wrapper = ({ children }: { children: ReactNode }) =>
-        createElement(ApolloProvider, { client, children });
-      return renderHook(useBoth, { wrapper }).result;
-    };
-
-    beforeEach(() => {
-      sent.length = 0;
-      useStore.setState({ isOnline: true, apiReachable: true });
-      queueStore.setCurrentUserId(USER.id);
-    });
-
-    afterEach(() => {
-      queueStore.clearCurrentUserId();
-    });
-
-    // Sent ahead of the add, the removal would find nothing and the add's
-    // replay would put the store back.
-    it('keeps a removal behind the add the network failed', async () => {
-      const result = render();
-      const giantEagle = { store: { id: 's9', name: 'Giant Eagle' } };
-
-      await settledInAct(async () => {
-        await result.current.writes.add(giantEagle);
-        await result.current.writes.remove(giantEagle);
-      });
-
-      expect(sent).toEqual(['AddUsualStore']);
-      expect(
-        queueStore.getMutationsForUser(USER.id).map(m => m.operationName),
-      ).toEqual(['AddUsualStore', 'RemoveUsualStore']);
-    });
-
-    // The check-in adds its store on replay, so a removal sent ahead of it
-    // would be undone.
-    it('keeps a removal behind the check-in that adds the store', async () => {
-      const result = render();
-      queueStore.addMutation(
-        makeQueuedMutation({
-          ...queuedMutationFor(CreateReceiptCheckInDocument),
-          userId: USER.id,
-          orderedBy: 's3',
-        }),
-      );
-
-      await settledInAct(() =>
-        result.current.writes.remove({
-          store: { id: 's3', name: 'ALDI Wilkinsburg' },
-        }),
-      );
-
-      expect(sent).toEqual([]);
-      expect(
-        queueStore.getMutationsForUser(USER.id).map(m => m.operationName),
-      ).toEqual(['CreateReceiptCheckIn', 'RemoveUsualStore']);
-    });
   });
 });

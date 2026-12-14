@@ -1,8 +1,10 @@
 import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import type { NotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
+import type {
+  ExpirationFrequency,
+  NotificationSettings,
+} from '#features/notifications/domain/notificationSettings';
 import { EXPIRATION_THRESHOLD_DAYS } from '#features/notifications/utils/expirationLadder';
-import { ExpirationFrequency } from '#graphql/generated/schemaTypes';
 
 /** The notification settings screen's rows, grouped by section. */
 export interface SettingDef {
@@ -102,26 +104,28 @@ export const QUIET_HOURS_SETTINGS: SettingDef[] = [
   },
 ];
 
-export const getFrequencyOptions = (t: Translate) => [
+export const getFrequencyOptions = (
+  t: Translate,
+): { label: string; value: ExpirationFrequency }[] => [
   {
     label: t('notifications.frequencyRealTime'),
-    value: ExpirationFrequency.RealTime,
+    value: 'REAL_TIME',
   },
   {
     label: t('notifications.frequencyDailyMorning'),
-    value: ExpirationFrequency.DailyMorning,
+    value: 'DAILY_MORNING',
   },
   {
     label: t('notifications.frequencyDailyEvening'),
-    value: ExpirationFrequency.DailyEvening,
+    value: 'DAILY_EVENING',
   },
   {
     label: t('labels.weeklyDigest'),
-    value: ExpirationFrequency.WeeklyDigest,
+    value: 'WEEKLY_DIGEST',
   },
   {
     label: t('labels.never'),
-    value: ExpirationFrequency.Never,
+    value: 'NEVER',
   },
 ];
 
@@ -138,9 +142,3 @@ export const getThresholdOptions = (t: Translate) =>
     label: thresholdLabel(t, days),
     value: String(days),
   }));
-
-// The API reads the threshold only for the daily and real-time ladder: a weekly
-// digest spans its own 7-day window, and NEVER sends nothing.
-export const thresholdApplies = (frequency: ExpirationFrequency): boolean =>
-  frequency !== ExpirationFrequency.WeeklyDigest &&
-  frequency !== ExpirationFrequency.Never;

@@ -1,13 +1,15 @@
-import { PriceBasis } from '#graphql/generated/schemaTypes';
 import type { Translate } from '#i18n/types';
-import { useAppStore } from '#store/useAppStore';
-import { DEFAULT_CURRENCY, formatCurrency } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { DEFAULT_CURRENCY } from '#domain/currency';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
-/** The shape of every denominated field (`PantryItem.costCurrency`, `Purchase.currency`, …). */
-export interface FigureCurrency {
-  code: string;
+/** An amount and the currency it is in, as the API states every amount. */
+export interface Money {
+  readonly amount: number;
+  readonly currencyCode: string;
 }
+
+/** What a shelf price is per. */
+type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
 
 /**
  * A figure's own currency wins: a cost paid in euros stays euros. Only an
@@ -15,11 +17,11 @@ export interface FigureCurrency {
  * denominates new costs with.
  */
 export function resolveCurrency(
-  figureCurrency: FigureCurrency | null | undefined,
+  code: string | null | undefined,
   preferred: string,
 ): string {
   // Intl rejects a blank code rather than falling back.
-  return firstNonBlank(figureCurrency?.code, preferred) ?? DEFAULT_CURRENCY;
+  return firstNonBlank(code, preferred) ?? DEFAULT_CURRENCY;
 }
 
 /**
@@ -43,38 +45,6 @@ export type FormatCurrency = (
 ) => string;
 
 /**
- * Money at its currency's `decimalPlaces`, the precision the server stores it
- * in, so every client and the admin show the same digits. Until the device
- * holds the currency table, Intl's own digits for the code.
- */
-export function useFormatCurrency(): FormatCurrency {
-  const decimals = useAppStore(state => state.currencyDecimals);
-  return (amount, code) =>
-    formatCurrency(amount, code, code ? decimals[code] : undefined);
-}
-
-/** The account's currency, mirrored from `UserSettings.preferredCurrency`. */
-export function usePreferredCurrency(): string {
-  return useAppStore(state => state.preferredCurrency) || DEFAULT_CURRENCY;
-}
-
-/**
- * A figure in its own currency, else the account's. An absent amount reads as
- * the unknown marker; a caller that would rather omit its row tests the value.
- */
-export type FormatMoney = (
-  amount: number | null | undefined,
-  figureCurrency?: FigureCurrency | null,
-) => string;
-
-export function useMoney(): FormatMoney {
-  const preferred = usePreferredCurrency();
-  const format = useFormatCurrency();
-  return (amount, figureCurrency) =>
-    format(amount, resolveCurrency(figureCurrency, preferred));
-}
-
-/**
  * A formatted price per kilogram, litre or piece; null for a basis this build
  * predates, which the caller shows without one rather than as a blank label.
  */
@@ -84,11 +54,11 @@ export function pricePerBasis(
   price: string,
 ): string | null {
   switch (basis) {
-    case PriceBasis.PerKg:
+    case 'PER_KG':
       return t('labels.pricePer.kg', { price });
-    case PriceBasis.PerL:
+    case 'PER_L':
       return t('labels.pricePer.l', { price });
-    case PriceBasis.Each:
+    case 'EACH':
       return t('labels.pricePer.each', { price });
     default:
       return null;

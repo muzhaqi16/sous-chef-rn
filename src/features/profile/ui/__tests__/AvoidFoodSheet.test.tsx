@@ -2,7 +2,10 @@
 
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { RestrictionSeverity } from '#graphql/generated/schemaTypes';
@@ -14,17 +17,16 @@ jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));
 
-const searchMock = () =>
-  recordMock(SearchAvoidableFoodsDocument, {
-    data: {
-      searchItems: {
-        edges: [
-          { node: { id: 'bacon', name: 'Bacon' } },
-          { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },
-        ],
-      },
+/** A server finding two bacons for any term. */
+const findingBacon = () =>
+  new EdgeServer().answers(SearchAvoidableFoodsDocument, {
+    searchItems: {
+      edges: [
+        { node: { id: 'bacon', name: 'Bacon' } },
+        { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },
+      ],
     },
-  });
+  }).link;
 
 const sheet = (
   visible: boolean,
@@ -47,9 +49,7 @@ const searchFor = async (term: string) => {
 const renderSheet = async (added: boolean) => {
   const onDismiss = jest.fn();
   const onPick = jest.fn().mockResolvedValue(added);
-  renderWithApollo(sheet(true, onPick, onDismiss), {
-    operationMocks: [searchMock().mock],
-  });
+  renderOnDevice(sheet(true, onPick, onDismiss), { link: findingBacon() });
   await searchFor('bacon');
   return { onDismiss, onPick };
 };
@@ -93,8 +93,8 @@ describe('AvoidFoodSheet', () => {
 
   it('opens again at the mildest severity', async () => {
     const onPick = jest.fn().mockResolvedValue(true);
-    const { rerender } = renderWithApollo(sheet(true, onPick), {
-      operationMocks: [searchMock().mock],
+    const { rerender } = renderOnDevice(sheet(true, onPick), {
+      link: findingBacon(),
     });
     fireEvent.press(
       screen.getByText(t('dietaryProfile.avoidSeverity.allergy')),

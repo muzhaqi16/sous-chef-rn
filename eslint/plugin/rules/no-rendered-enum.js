@@ -8,6 +8,7 @@ const {
   DISPLAY_FUNCTION,
 } = require('../../i18n');
 const { isDeveloperFacing } = require('../developerFacing');
+const { readCodegenEnums } = require('../codegenEnums');
 
 const SCHEMA_TYPES = `${path.sep}src${path.sep}graphql${path.sep}generated${path.sep}schemaTypes.ts`;
 
@@ -57,30 +58,48 @@ module.exports = {
     const typeOf = node =>
       checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
 
-    const isSchemaEnumMember = type => {
-      if ((type.flags & ts.TypeFlags.EnumLiteral) === 0) return undefined;
-      const symbol = type.getSymbol();
-      const declaration = symbol?.declarations?.[0];
-      if (!declaration?.getSourceFile().fileName.endsWith(SCHEMA_TYPES)) {
+    // `value → [enum names]`, from codegen's const-object enums.
+    const enumsByValue = new Map();
+    for (const [name, members] of readCodegenEnums()) {
+      for (const { value } of members) {
+        enumsByValue.set(value, [...(enumsByValue.get(value) ?? []), name]);
+      }
+    }
+
+    const declaredInSchemaTypes = symbol =>
+      symbol?.declarations?.[0]
+        ?.getSourceFile()
+        .fileName.endsWith(SCHEMA_TYPES) === true;
+
+    /**
+     * The generated enum a value is typed as, nullish parts aside: its alias
+     * when it keeps one, else the enum whose values hold every literal part.
+     * An enum is a union of string literals (`enumsAsConst`), so a domain union
+     * over the same API values is matched too.
+     */
+    const schemaEnumOf = node => {
+      if (node.type === 'Literal' || node.type === 'TemplateLiteral') {
         return undefined;
       }
-      return declaration.parent.name.text;
-    };
-
-    /** The generated enum a value is typed as, nullish parts aside. */
-    const schemaEnumOf = node => {
       const type = typeOf(node);
+      const alias = type.aliasSymbol;
+      if (declaredInSchemaTypes(alias) && readCodegenEnums().has(alias.name)) {
+        return alias.name;
+      }
       const parts = (type.isUnion() ? type.types : [type]).filter(
         part => (part.flags & NULLISH) === 0,
       );
       if (parts.length === 0) return undefined;
-      let enumName;
+      let candidates;
       for (const part of parts) {
-        const name = isSchemaEnumMember(part);
-        if (!name || (enumName && name !== enumName)) return undefined;
-        enumName = name;
+        if (!part.isStringLiteral()) return undefined;
+        const names = enumsByValue.get(part.value) ?? [];
+        candidates = candidates
+          ? candidates.filter(name => names.includes(name))
+          : names;
+        if (candidates.length === 0) return undefined;
       }
-      return enumName;
+      return candidates[0];
     };
 
     const reported = new Set();

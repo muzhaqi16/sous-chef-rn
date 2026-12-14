@@ -1,4 +1,5 @@
 import React from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 
 import { Pressable } from '#components/atoms/themedComponents';
@@ -18,6 +19,7 @@ import { Text } from '#components/atoms/Text';
 import type { TabIconPair } from '#features/types';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
+import { TAB_BAR_HEIGHT } from '#constants/layout';
 
 /** Shown when a route arrives with no appearance entry — a wiring mistake, not
  *  a state the app should reach, so it renders as one rather than crashing. */
@@ -41,10 +43,14 @@ interface TabItemProps {
   titleKey?: TranslationKey;
   showLabel: boolean;
   /**
-   * The label may outgrow its tab, so it shrinks to fit. Only then: asked
-   * always, Android shrinks the caption role's labels even where they fit.
+   * The share of its size every label is drawn at, so all five match: `null`
+   * until each tab has measured its label.
    */
-  fitLabel: boolean;
+  labelScale: number | null;
+  /** The width this tab gives its label. */
+  onLabelRoom: (width: number) => void;
+  /** The label's width at its full size. */
+  onLabelWidth: (width: number) => void;
   activeTabIndex: SharedValue<number>;
   tabIndex: number;
 }
@@ -57,7 +63,9 @@ export const TabItem: React.FC<TabItemProps> = ({
   icon = UNKNOWN_TAB_ICON,
   titleKey,
   showLabel,
-  fitLabel,
+  labelScale,
+  onLabelRoom,
+  onLabelWidth,
   activeTabIndex,
   tabIndex,
 }) => {
@@ -100,6 +108,10 @@ export const TabItem: React.FC<TabItemProps> = ({
 
   // Resolving the manifest's key here is what re-labels the tab on a language change.
   const label = titleKey ? t(titleKey) : route.name;
+  const measureRoom = (event: LayoutChangeEvent) =>
+    onLabelRoom(event.nativeEvent.layout.width);
+  const measureLabel = (event: LayoutChangeEvent) =>
+    onLabelWidth(event.nativeEvent.layout.width);
   // `tone` routes through withUnistyles(Ionicons), so a theme change re-renders
   // only the Icon, not the whole tab.
   const renderIcon = () => (
@@ -115,23 +127,46 @@ export const TabItem: React.FC<TabItemProps> = ({
       testID={kitTestIDs.tab(route.name)}
       accessibilityRole="button"
       accessibilityState={isFocused ? { selected: true } : {}}
-      accessibilityLabel={options.tabBarAccessibilityLabel}
+      // Named even when Navigation Labels hides the caption.
+      accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
       onPress={handlePress}
       style={styles.tabItem}
     >
       <Animated.View style={animatedIconStyle}>{renderIcon()}</Animated.View>
       {!!showLabel && (
-        <Text
-          role="caption"
-          numberOfLines={1}
-          // Under the 1.6 font ceiling a long label shrinks to fit its tab
-          // rather than truncating ("Meal Pl…" at 360 dp).
-          adjustsFontSizeToFit={fitLabel}
-          minimumFontScale={0.65}
-          style={[styles.tabLabel, isFocused && styles.tabLabelFocused]}
+        <View style={styles.labelSlot} onLayout={measureRoom}>
+          <Text
+            role="caption"
+            numberOfLines={1}
+            style={[
+              styles.tabLabel,
+              styles.tabLabelSize(labelScale ?? 1),
+              labelScale === null && styles.tabLabelPending,
+              isFocused && styles.tabLabelFocused,
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+      )}
+      {!!showLabel && (
+        // The label at its full size: ten tabs wide, a row lays it out whole
+        // where its tab would clip it.
+        <View
+          style={styles.labelMeasure}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
         >
-          {label}
-        </Text>
+          <Text
+            role="caption"
+            numberOfLines={1}
+            style={styles.tabLabel}
+            onLayout={measureLabel}
+          >
+            {label}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
@@ -144,16 +179,18 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    height: '100%',
+    minHeight: TAB_BAR_HEIGHT,
     minWidth: theme.sizes.touchTarget.sm,
+    // Labels that fill their tabs keep a gap, and enlarged text that grows the
+    // bar keeps its icons off the edge.
+    paddingHorizontal: theme.spacing['2xs'],
+    paddingVertical: theme.spacing.sm,
   },
   tabLabel: {
     color: theme.colors.onNavigation,
     marginTop: theme.spacing.xs,
     // A label too wide to fit takes the full tab width, where the default left
-    // alignment puts it off to one side of its own icon — so centre it. The call
-    // site's `numberOfLines={1}` is the other half: a wrapping label would grow
-    // the tab's content height and lift its icon above the other three.
+    // alignment puts it off to one side of its own icon — so centre it.
     textAlign: 'center',
     // The shared `body` variant's 24px leading is twice the glyph height at the
     // 12px tab font, padding the box and pushing the group upward. The 1.3 ratio
@@ -162,5 +199,25 @@ const styles = StyleSheet.create(theme => ({
   },
   tabLabelFocused: {
     color: theme.colors.primaryText,
+  },
+  // Size and leading together, so every label sits on one baseline.
+  tabLabelSize: (scale: number) => ({
+    fontSize: theme.type.caption.fontSize * scale,
+    lineHeight: theme.type.caption.lineHeight * scale,
+  }),
+  tabLabelPending: {
+    opacity: 0,
+  },
+  labelSlot: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  labelMeasure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '1000%',
+    flexDirection: 'row',
+    opacity: 0,
   },
 }));

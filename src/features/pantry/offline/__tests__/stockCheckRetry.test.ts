@@ -14,7 +14,6 @@ const queued = (overwrites: boolean) =>
       today: '2026-11-25',
       input: {
         pantryId: 'pantry-1',
-        idempotencyKey: 'own-key',
         entries: [
           { pantryItemId: 'eggs', answer: 'ALL_GONE', expectedVersion: 5 },
         ],
@@ -35,7 +34,6 @@ describe('a refused stock check', () => {
 
     expect(variables.input).toEqual({
       pantryId: 'pantry-1',
-      idempotencyKey: 'own-key',
       entries: [{ pantryItemId: 'eggs', answer: 'ALL_GONE' }],
     });
   });

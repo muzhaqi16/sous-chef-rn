@@ -1,14 +1,15 @@
 import { CommonActions, StackActions } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { storeApi } from '#store';
+import { selectedPantryId } from '#store/accessors';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { logger } from '#utils/environment';
 import type { OnboardingStackParams } from '#navigation/stacks/OnboardingStack';
 import {
   recordReachedStep,
   setupExpectsPantry,
+  onboardingSetupStatus,
   storedResumableStep,
-  useOnboardingSetupStore,
+  useOnboardingSetupStatus,
   type ResumableOnboardingStep,
 } from '#features/onboarding/store/onboardingProgressStore';
 
@@ -85,15 +86,14 @@ const isResumable = (id: OnboardingStepId): id is ResumableOnboardingStep =>
  * setup is still making counts, so the step total does not change under them.
  */
 export function useOnboardingStepContext(): OnboardingStepContext {
-  const setup = useOnboardingSetupStore(state => state.setup);
+  const setup = useOnboardingSetupStatus();
   return { hasPantry: !!useSelectedPantryId() || setupExpectsPantry(setup) };
 }
 
 /** The same, read outside React at the moment of a navigation. */
 const currentStepContext = (): OnboardingStepContext => ({
   hasPantry:
-    !!storeApi.getState().selectedPantryId ||
-    setupExpectsPantry(useOnboardingSetupStore.getState().setup),
+    !!selectedPantryId() || setupExpectsPantry(onboardingSetupStatus()),
 });
 
 /**

@@ -1,4 +1,3 @@
-import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { resolveFeatureFlags } from '#config/featureFlags';
 import { isServerOwned, serverFlagsOf } from '#config/serverFeatureFlags';
 
@@ -10,10 +9,7 @@ describe('resolveFeatureFlags', () => {
       deviceReceiptModel: false,
       deviceReceiptReading: true,
       gettingStarted: true,
-      homeChangeFeed: true,
       ingredientPaste: true,
-      listChangeFeed: true,
-      pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
       receiptParsing: true,
@@ -69,10 +65,7 @@ describe('resolveFeatureFlags', () => {
       deviceReceiptModel: false,
       deviceReceiptReading: true,
       gettingStarted: true,
-      homeChangeFeed: true,
       ingredientPaste: true,
-      listChangeFeed: true,
-      pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
       receiptParsing: true,
@@ -90,8 +83,8 @@ describe('serverFlagsOf', () => {
   it("reads the server's answer as the client's flags", () => {
     expect(
       serverFlagsOf([
-        { flag: FeatureFlagName.RecipeCaptureUrl, enabled: true },
-        { flag: FeatureFlagName.IngredientPaste, enabled: false },
+        { flag: 'RECIPE_CAPTURE_URL', enabled: true },
+        { flag: 'INGREDIENT_PASTE', enabled: false },
       ]),
     ).toEqual({ recipeCaptureUrl: true, ingredientPaste: false });
   });

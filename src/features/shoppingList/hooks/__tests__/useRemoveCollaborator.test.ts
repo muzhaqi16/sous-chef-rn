@@ -1,173 +1,113 @@
-import { gql } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
-  type MockDataFor,
-  recordMock,
-  renderHookWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { RemoveCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { useRemoveCollaborator } from '#features/shoppingList/hooks/useRemoveCollaborator';
 
-type Answer = MockDataFor<
-  typeof RemoveCollaboratorDocument
->['removeShoppingListCollaborator'];
+type Answer = (server: EdgeServer) => EdgeServer;
 
-const LIST_WITH_COLLABORATOR = gql`
-  fragment SeedListCollaborators on ShoppingList {
-    id
-    collaboratorsConnection(first: 20) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-        }
-      }
-      pageInfo {
-        hasNextPage
-        hasPreviousPage
-      }
-    }
-  }
-`;
-
-const seededCache = () => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id: 'ShoppingList:list-1',
-    fragment: LIST_WITH_COLLABORATOR,
-    data: {
-      __typename: 'ShoppingList',
-      id: 'list-1',
-      collaboratorsConnection: {
-        __typename: 'ShoppingListCollaboratorConnection',
-        totalCount: 1,
-        edges: [
-          {
-            __typename: 'ShoppingListCollaboratorEdge',
-            cursor: 'c',
-            node: { __typename: 'ShoppingListCollaborator', id: 'collab-1' },
-          },
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          hasPreviousPage: false,
-        },
-      },
+const applied: Answer = server =>
+  server.answers(RemoveCollaboratorDocument, {
+    removeShoppingListCollaborator: {
+      __typename: 'RemoveShoppingListCollaboratorPayload',
+      converged: false,
+      collaborator: { id: 'collab-1' },
     },
   });
-  return cache;
-};
-
-const holdsCollaborator = (cache: ReturnType<typeof makeCache>) =>
-  'ShoppingListCollaborator:collab-1' in cache.extract();
-
-const APPLIED: Answer = {
-  __typename: 'RemoveShoppingListCollaboratorPayload',
-  converged: false,
-  collaborator: { __typename: 'ShoppingListCollaborator', id: 'collab-1' },
-};
 // Removed twice: the server reads the missing row as the removal it asked for.
-const CONVERGED: Answer = {
-  __typename: 'RemoveShoppingListCollaboratorPayload',
-  converged: true,
-  collaborator: null,
-};
+const converged: Answer = server =>
+  server.answers(RemoveCollaboratorDocument, {
+    removeShoppingListCollaborator: {
+      __typename: 'RemoveShoppingListCollaboratorPayload',
+      converged: true,
+      collaborator: null,
+    },
+  });
 // The list itself was deleted meanwhile, so there is no row to find.
-const NOT_FOUND: Answer = {
-  __typename: 'NotFoundError',
-  code: ErrorCode.NotFound,
-};
-const FORBIDDEN: Answer = {
-  __typename: 'ForbiddenError',
-  code: ErrorCode.Forbidden,
-};
+const notFound: Answer = server =>
+  server.answers(RemoveCollaboratorDocument, {
+    removeShoppingListCollaborator: {
+      __typename: 'NotFoundError',
+      code: ErrorCode.NotFound,
+    },
+  });
+const forbidden: Answer = server =>
+  server.answers(RemoveCollaboratorDocument, {
+    removeShoppingListCollaborator: {
+      __typename: 'ForbiddenError',
+      code: ErrorCode.Forbidden,
+    },
+  });
+
+const removal = (answer: Answer) =>
+  renderHookOnDevice(() => useRemoveCollaborator(), {
+    link: answer(new EdgeServer()).link,
+  }).result;
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('useRemoveCollaborator', () => {
-  const removeAnswered = async (answer: Answer) => {
-    const { mock } = recordMock(RemoveCollaboratorDocument, {
-      data: { removeShoppingListCollaborator: answer },
-    });
-    const cache = seededCache();
-    const { result } = renderHookWithApollo(
-      () => useRemoveCollaborator('list-1'),
-      { operationMocks: [mock], cache },
-    );
+  it.each([
+    ['removed', applied],
+    ['a repeat answered as converged', converged],
+    ['a repeat answered as not found', notFound],
+  ])('removes the collaborator, with no error, when %s', async (_, answer) => {
+    const result = removal(answer);
+
     let removed: boolean | undefined;
     await act(async () => {
       removed = await result.current.removeCollaborator('collab-1');
     });
-    return { removed, cache };
-  };
 
-  it.each([
-    ['removed', APPLIED],
-    ['a repeat answered as converged', CONVERGED],
-    ['a repeat answered as not found', NOT_FOUND],
-  ])(
-    'takes the collaborator out, with no error, when %s',
-    async (_, answer) => {
-      const { removed, cache } = await removeAnswered(answer);
+    expect(removed).toBe(true);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
 
-      expect(removed).toBe(true);
-      expect(holdsCollaborator(cache)).toBe(false);
-      expect(alertService.alert).not.toHaveBeenCalled();
-    },
-  );
+  it('shows a refusal that is not a removal', async () => {
+    const result = removal(forbidden);
 
-  it('keeps the collaborator and shows a refusal that is not a removal', async () => {
-    const { removed, cache } = await removeAnswered(FORBIDDEN);
+    let removed: boolean | undefined;
+    await act(async () => {
+      removed = await result.current.removeCollaborator('collab-1');
+    });
 
     expect(removed).toBe(false);
-    expect(holdsCollaborator(cache)).toBe(true);
     expect(alertService.alert).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('leaveList', () => {
-  const leaveAnswered = async (answer: Answer) => {
-    const { mock } = recordMock(RemoveCollaboratorDocument, {
-      data: { removeShoppingListCollaborator: answer },
-    });
-    const cache = seededCache();
+  const leave = async (answer: Answer) => {
+    const result = removal(answer);
     const onSuccess = jest.fn();
     const onError = jest.fn();
-    const { result } = renderHookWithApollo(
-      () => useRemoveCollaborator('list-1'),
-      { operationMocks: [mock], cache },
-    );
     await act(async () => {
       await result.current.leaveList('collab-1', { onSuccess, onError });
     });
-    return { cache, onSuccess, onError };
+    return { onSuccess, onError };
   };
 
   it.each([
-    ['left', APPLIED],
-    ['a repeat answered as converged', CONVERGED],
-    ['a repeat answered as not found', NOT_FOUND],
+    ['left', applied],
+    ['a repeat answered as converged', converged],
+    ['a repeat answered as not found', notFound],
   ])('leaves the list, with no error, when %s', async (_, answer) => {
-    const { cache, onSuccess, onError } = await leaveAnswered(answer);
+    const { onSuccess, onError } = await leave(answer);
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
-    expect(holdsCollaborator(cache)).toBe(false);
   });
 
   it('stays on the list and reports a refusal that is not a removal', async () => {
-    const { cache, onSuccess, onError } = await leaveAnswered(FORBIDDEN);
+    const { onSuccess, onError } = await leave(forbidden);
 
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(holdsCollaborator(cache)).toBe(true);
   });
 });

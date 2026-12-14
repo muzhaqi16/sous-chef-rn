@@ -1,13 +1,12 @@
-import { toastService } from '#services/toastService';
 import { act } from '@testing-library/react-native';
-import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
 import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import { toastService } from '#services/toastService';
 import { useIngredientPaste } from '../useIngredientPaste';
 
 jest.mock('#utils/deviceLocale', () => ({
@@ -18,10 +17,10 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/** What `parseLines` resolves to for `lines`, answered by `answer`. */
-async function parsedRows(answer: MockedResponse, lines: string[]) {
-  const { result } = renderHookWithApollo(() => useIngredientPaste(), {
-    operationMocks: [answer],
+/** What `parseLines` resolves to for `lines`, as `server` answers. */
+async function parsedRows(server: EdgeServer, lines: string[]) {
+  const { result } = renderHookOnDevice(() => useIngredientPaste(), {
+    link: server.link,
   });
   let rows: Awaited<ReturnType<typeof result.current.parseLines>> = [];
   await act(async () => {
@@ -30,25 +29,25 @@ async function parsedRows(answer: MockedResponse, lines: string[]) {
   return rows;
 }
 
+const PARSED: AnswerOf<typeof ParseIngredientLinesDocument> = {
+  parseIngredientLines: {
+    lines: [
+      { name: 'flour', originalText: '2 cups flour' },
+      { name: 'salt', originalText: 'salt, to taste' },
+    ],
+  },
+};
+
 describe('useIngredientPaste', () => {
   it('turns the lines into rows in the order sent, with the device locale', async () => {
-    const parse = recordMock(ParseIngredientLinesDocument, {
-      data: {
-        parseIngredientLines: {
-          lines: [
-            { name: 'flour', originalText: '2 cups flour' },
-            { name: 'salt', originalText: 'salt, to taste' },
-          ],
-        },
-      },
-    });
+    const server = new EdgeServer().answers(
+      ParseIngredientLinesDocument,
+      PARSED,
+    );
 
-    const rows = await parsedRows(parse.mock, [
-      '2 cups flour',
-      'salt, to taste',
-    ]);
+    const rows = await parsedRows(server, ['2 cups flour', 'salt, to taste']);
 
-    expect(parse.fired).toEqual([
+    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([
       {
         input: {
           lines: ['2 cups flour', 'salt, to taste'],
@@ -71,29 +70,28 @@ describe('useIngredientPaste', () => {
   it.each([
     {
       name: 'says it could not read them, and adds nothing, when the request fails',
-      error: new Error('network down'),
+      server: () =>
+        new EdgeServer().fails(
+          ParseIngredientLinesDocument,
+          new Error('network down'),
+        ),
       copy: "Couldn't read those ingredients. Try again.",
     },
     {
       name: 'says a plan is needed, and adds nothing, when the server refuses for one',
-      error: new CombinedGraphQLErrors({
-        errors: [
-          {
-            message: 'refused',
-            extensions: {
-              code: TopLevelErrorCode.PremiumRequired,
-              feature: 'INGREDIENT_PASTE',
-              plan: 'PREMIUM',
-            },
+      server: () =>
+        new EdgeServer().fails(ParseIngredientLinesDocument, {
+          message: 'refused',
+          extensions: {
+            code: TopLevelErrorCode.PremiumRequired,
+            feature: 'INGREDIENT_PASTE',
+            plan: 'PREMIUM',
           },
-        ],
-      }),
+        }),
       copy: 'This needs a Premium plan.',
     },
-  ])('$name', async ({ error, copy }) => {
-    const parse = recordMock(ParseIngredientLinesDocument, { error });
-
-    expect(await parsedRows(parse.mock, ['2 cups flour'])).toBeNull();
-    expect(jest.mocked(toastService.error)).toHaveBeenCalledWith(copy);
+  ])('$name', async ({ server, copy }) => {
+    expect(await parsedRows(server(), ['2 cups flour'])).toBeNull();
+    expect(toastService.error).toHaveBeenCalledWith(copy);
   });
 });

@@ -11,7 +11,7 @@ import {
 } from '#context/TabBarActionsContext';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { toastService } from '#services/toastService';
-import { useStore } from '#store';
+import { dropPendingTabAdd, pendingTabAdd } from '#store/accessors';
 import { usePendingTabAdd } from '#store/useAppStore';
 import type { PendingTabAdd } from '#store/slices/uiSlice';
 
@@ -80,12 +80,11 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
     const focused = focusedTab(navigation);
     setTab(focused);
     // An add asked of another tab was for a tab the user did not reach.
-    const { pendingTabAdd, clearPendingTabAdd } = useStore.getState();
-    if (pendingTabAdd && pendingTabAdd.tab !== focused) clearPendingTabAdd();
+    const asked = pendingTabAdd();
+    if (asked && asked.tab !== focused) dropPendingTabAdd();
     return () => {
       // Leaving the tab drops its own add, still waiting or not.
-      const left = useStore.getState();
-      if (left.pendingTabAdd?.tab === focused) left.clearPendingTabAdd();
+      if (pendingTabAdd()?.tab === focused) dropPendingTabAdd();
       setAddMenuOpen(false);
     };
   });
@@ -103,11 +102,11 @@ export const useTabBarAddMenu = (actions: readonly TabBarAddAction[]) => {
   // whenever the actions change, so one that was loading runs once it can. The
   // store is read here, not `handedOver`: a re-run must not start it twice.
   useEffect(() => {
-    const pending = useStore.getState().pendingTabAdd;
+    const pending = pendingTabAdd();
     if (!isFocused || !tab || pending?.tab !== tab) return;
     const outcome = startPendingAdd(pending, actions, () =>
       setAddMenuOpen(true),
     );
-    if (outcome === 'done') useStore.getState().clearPendingTabAdd();
+    if (outcome === 'done') dropPendingTabAdd();
   }, [isFocused, tab, handedOver, actions, setAddMenuOpen]);
 };

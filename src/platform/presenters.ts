@@ -42,6 +42,17 @@ export function toastHoldMs({ message, detail, action }: ToastOptions): number {
   return Math.min(Math.max(hold, MIN_HOLD_MS), MAX_HOLD_MS);
 }
 
+/**
+ * Whether a toast stays until the person dismisses it: one with an action,
+ * under a screen reader, which reaches that action at its own pace.
+ */
+export function toastAwaitsPerson(
+  { action }: ToastOptions,
+  screenReaderOn: boolean,
+): boolean {
+  return screenReaderOn && action !== undefined;
+}
+
 export type AlertButtonStyle = 'default' | 'cancel' | 'destructive';
 
 export interface AlertButton {

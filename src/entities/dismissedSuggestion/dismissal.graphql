@@ -1,0 +1,8 @@
+# A suggestion the person dismissed, under the id they compute from its item
+# and surface.
+fragment dismissal_row on DismissedSuggestion {
+  id
+  itemId
+  surface
+  createdAt
+}

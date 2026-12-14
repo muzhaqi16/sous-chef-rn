@@ -6,10 +6,11 @@ import {
 } from '../useCommitTracking';
 import { Telemetry } from '#services/telemetry';
 
-jest.mock('#services/performance/performanceStore', () => ({
+const mockRecordComponentRender = jest.fn();
+jest.mock('#store/performanceStore', () => ({
   usePerformanceStore: {
     getState: jest.fn(() => ({
-      recordComponentRender: jest.fn(),
+      recordComponentRender: mockRecordComponentRender,
     })),
   },
 }));
@@ -54,6 +55,7 @@ describe('useCommitTracking', () => {
       10,
       { component: 'TestComponent' },
     );
+    expect(mockRecordComponentRender).toHaveBeenCalledWith('TestComponent', 10);
   });
 
   it('reports in production builds, not only in __DEV__', () => {

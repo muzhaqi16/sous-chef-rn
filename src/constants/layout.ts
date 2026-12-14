@@ -2,9 +2,9 @@ import { Dimensions, Platform } from 'react-native';
 import { sizes } from '#theme/foundations/sizes';
 
 /**
- * The floating tab bar's height, labels shown or hidden: M3 Expressive's
- * floating toolbar is 64dp, and platform tab bars keep their height and centre
- * the icons when labels hide.
+ * The floating tab bar's least height, labels shown or hidden: M3 Expressive's
+ * floating toolbar is 64dp. A label wrapping at large text grows it; what
+ * clears the bar reads its laid-out height (`useTabBarHeight`).
  */
 export const TAB_BAR_HEIGHT = 64;
 
@@ -21,8 +21,11 @@ export const getTabBarBottomOffset = (safeBottom: number): number =>
 export const FLOATING_BUTTON_GAP = 12;
 
 /** Bottom padding that clears the floating tab bar and the safe area. */
-export const getTabBarBottomPadding = (safeBottom: number): number =>
-  Math.max(safeBottom, getTabBarBottomOffset(safeBottom)) + TAB_BAR_HEIGHT + 16;
+export const getTabBarBottomPadding = (
+  safeBottom: number,
+  barHeight: number,
+): number =>
+  Math.max(safeBottom, getTabBarBottomOffset(safeBottom)) + barHeight + 16;
 
 /**
  * Bottom padding for a SCROLLING list, which has to clear the action button
@@ -32,8 +35,11 @@ export const getTabBarBottomPadding = (safeBottom: number): number =>
  * In landscape the button sits in the bar's row (`FloatingTabBar`), so only the
  * bar is cleared: the extra row of slack would hide the last row on a short screen.
  */
-export const getScrollClearancePadding = (safeBottom: number): number => {
+export const getScrollClearancePadding = (
+  safeBottom: number,
+  barHeight: number,
+): number => {
   const { width, height } = Dimensions.get('window');
   const buttonAbove = width > height ? 0 : sizes.fab.md + FLOATING_BUTTON_GAP;
-  return getTabBarBottomPadding(safeBottom) + buttonAbove;
+  return getTabBarBottomPadding(safeBottom, barHeight) + buttonAbove;
 };

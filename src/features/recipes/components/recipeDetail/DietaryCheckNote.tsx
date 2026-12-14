@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Card } from '#components/atoms/Card';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import type { HouseholdCheck } from '#domain/dietary';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
@@ -12,6 +13,8 @@ interface DietaryCheckNoteProps {
   flagged: boolean;
   /** Whether a restriction can alert, so a stale empty answer is worth noting. */
   restrictionsApply: boolean;
+  /** Asks again after a failed check. */
+  onRetry: () => void;
 }
 
 /**
@@ -23,6 +26,7 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
   check,
   flagged,
   restrictionsApply,
+  onRetry,
 }) => {
   const { t } = useTranslation();
 
@@ -36,6 +40,9 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
               : 'dietaryAlerts.needsConnection',
           )}
         </Text>
+        {check === 'failed' ? (
+          <TextLink label={t('labels.tryAgain')} onPress={onRetry} />
+        ) : null}
       </Card>
     );
   }
@@ -53,5 +60,7 @@ export const DietaryCheckNote: React.FC<DietaryCheckNoteProps> = ({
 const styles = StyleSheet.create(theme => ({
   card: {
     padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
+    alignItems: 'flex-start',
   },
 }));

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
+import { HeaderShownContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import { ScreenBoundary } from './ScreenBoundary';
@@ -12,12 +13,14 @@ import { ScreenBoundary } from './ScreenBoundary';
  */
 export function TopInsetLayout({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
+  // Under the platform's header the header takes the status bar's inset.
+  const top = React.use(HeaderShownContext) ? 0 : insets.top;
   return (
     <View
       style={[
         styles.fill,
         {
-          paddingTop: insets.top,
+          paddingTop: top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         },

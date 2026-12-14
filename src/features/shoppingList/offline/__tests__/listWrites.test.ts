@@ -1,0 +1,687 @@
+import { ApolloClient } from '@apollo/client';
+import { act } from '@testing-library/react-native';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
+import {
+  BulkRemoveItemsFromShoppingListDocument,
+  RemoveItemFromShoppingListDocument,
+  UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { alertService } from '#services/alertService';
+import { DEFAULT_CURRENCY } from '#domain/currency';
+import {
+  useEditList,
+  usePurchaseListLine,
+  useRemoveListLines,
+} from '../listWrites';
+import { useRowList } from '../useRowListReads';
+
+type Write = ReturnType<typeof usePurchaseListLine>;
+
+/** Milk on a list priced in euros, as the server holds it at version 3. */
+const milk = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
+  aShoppingList({
+    id: 'list-1',
+    currency: 'EUR',
+    lines: [aListLine({ id: 'line-1', name: 'Milk', version: 3, ...line })],
+  });
+
+/** The list's two tabs as its screen shows them, and the purchase writes. */
+function onList(server: EdgeServer, seed: readonly Seed[] = [milk()]) {
+  return renderHookOnDevice(
+    () => {
+      const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+      return {
+        toBuy: state.unpurchased.items.map(line => line.id),
+        bought: state.purchased.items,
+        write: usePurchaseListLine(),
+      };
+    },
+    { seed, link: server.link },
+  ).result;
+}
+
+const sent = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListItemDocument).map(({ input }) => input);
+
+const queuing = () =>
+  new EdgeServer().answers(UpdateShoppingListItemDocument, {
+    updateShoppingListItem: null,
+  });
+
+/** A purchase the line cannot be recorded against: it has no name. */
+const refusing = () =>
+  new EdgeServer().answers(UpdateShoppingListItemDocument, {
+    updateShoppingListItem: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      message: 'This item has no name to record a purchase against.',
+      issues: [{ path: 'itemName' }],
+    },
+  });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('a tick', () => {
+  it('moves the line to the bought at once, sending the flag alone at the version held as it sends', async () => {
+    const server = new EdgeServer();
+    const list = onList(server);
+    act(() => {
+      seedDevice(milk({ version: 5 }));
+    });
+
+    act(() => {
+      void list.current.write.toggleBought('line-1');
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        id: 'line-1',
+        version: 5,
+        purchaseTracking: { isPurchased: true },
+      },
+    ]);
+    expect(list.current.toBuy).toEqual([]);
+    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+  });
+
+  // The server refuses amounts beside an un-tick.
+  it('puts a bought line back to buy with the flag alone', async () => {
+    const server = new EdgeServer();
+    const list = onList(server, [milk({ bought: true })]);
+
+    act(() => {
+      void list.current.write.toggleBought('line-1');
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      expect.objectContaining({ purchaseTracking: { isPurchased: false } }),
+    ]);
+    expect(list.current.toBuy).toEqual(['line-1']);
+  });
+
+  it('keeps a queued tick, and says it stands', async () => {
+    const list = onList(queuing());
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await list.current.write.toggleBought('line-1');
+    });
+
+    expect(stands).toBe(true);
+    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+  });
+
+  it('drops a refused tick, saying why on the field it names', async () => {
+    const list = onList(refusing());
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await list.current.write.toggleBought('line-1');
+    });
+
+    expect(stands).toBe(false);
+    expect(list.current.toBuy).toEqual(['line-1']);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.anything(),
+      t('errors.field.itemName'),
+    );
+  });
+});
+
+describe("store mode's mark", () => {
+  it('puts an open line in the cart, naming the product bought', async () => {
+    const server = new EdgeServer();
+    const list = onList(server);
+
+    act(() => {
+      void list.current.write.markBought('line-1', { variationId: 'var-1' });
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      expect.objectContaining({
+        purchaseTracking: {
+          isPurchased: true,
+          purchasedItem: { variation: 'var-1' },
+        },
+      }),
+    ]);
+    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+  });
+
+  // Another member may have ticked it: a mark never takes it back out.
+  it('keeps a line already in the cart there, however often it is sent', async () => {
+    const server = queuing();
+    const list = onList(server, [milk({ bought: true })]);
+
+    await act(async () => {
+      await list.current.write.markBought('line-1');
+    });
+    await act(async () => {
+      await list.current.write.markBought('line-1');
+    });
+
+    expect(sent(server)).toEqual([
+      expect.objectContaining({ purchaseTracking: { isPurchased: true } }),
+      expect.objectContaining({ purchaseTracking: { isPurchased: true } }),
+    ]);
+    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+    expect(list.current.toBuy).toEqual([]);
+  });
+});
+
+describe('a recorded purchase', () => {
+  it("sends the amounts and the product, priced in the list's currency, showing the line bought while it is sent", async () => {
+    const server = new EdgeServer();
+    const list = onList(server);
+
+    act(() => {
+      void list.current.write.recordPurchase(
+        'line-1',
+        { purchasedQuantity: 2, purchasedPrice: 4.5 },
+        { variationId: 'var-1' },
+      );
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        id: 'line-1',
+        version: 3,
+        purchaseTracking: {
+          isPurchased: true,
+          purchasedQuantity: 2,
+          purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+          purchasedItem: { variation: 'var-1' },
+        },
+      },
+    ]);
+    expect(list.current.bought.map(line => line.id)).toEqual(['line-1']);
+  });
+
+  it('shows the amounts the server recorded, and says it stands', async () => {
+    const server = new EdgeServer().answers(UpdateShoppingListItemDocument, {
+      updateShoppingListItem: {
+        __typename: 'UpdateShoppingListItemPayload',
+        shoppingListItem: {
+          id: 'line-1',
+          version: 4,
+          shoppingList: { id: 'list-1' },
+          purchaseInfo: {
+            isPurchased: true,
+            movedToPantryAt: null,
+            purchasedQuantity: 2,
+            purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
+          },
+          unit: null,
+          unitName: null,
+          amount: null,
+        },
+        shoppingList: { id: 'list-1' },
+      },
+    });
+    const list = onList(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await list.current.write.recordPurchase('line-1', {
+        purchasedQuantity: 2,
+        purchasedPrice: 4.5,
+      });
+    });
+
+    expect(stands).toBe(true);
+    expect(list.current.bought[0]?.purchaseInfo).toMatchObject({
+      purchasedQuantity: 2,
+      purchasedPrice: { amount: 4.5 },
+    });
+  });
+
+  it('sends no price when none was paid, and drops a refused record, saying why', async () => {
+    const server = refusing();
+    const list = onList(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await list.current.write.recordPurchase('line-1', {
+        purchasedQuantity: 2,
+        purchasedPrice: null,
+      });
+    });
+
+    expect(stands).toBe(false);
+    expect(sent(server)).toEqual([
+      expect.objectContaining({
+        purchaseTracking: { isPurchased: true, purchasedQuantity: 2 },
+      }),
+    ]);
+    expect(list.current.toBuy).toEqual(['line-1']);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      expect.anything(),
+      t('errors.field.itemName'),
+    );
+  });
+});
+
+describe('a line the device does not hold', () => {
+  it.each([
+    ['a tick', (write: Write) => write.toggleBought('line-1')],
+    [
+      'a record',
+      (write: Write) =>
+        write.recordPurchase('line-1', {
+          purchasedQuantity: 1,
+          purchasedPrice: 3,
+        }),
+    ],
+  ])('says so for %s, sending nothing', async (_, change) => {
+    const server = new EdgeServer();
+    const list = onList(server, []);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await change(list.current.write);
+    });
+
+    expect(stands).toBe(false);
+    expect(sent(server)).toEqual([]);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('errors.updateItemFailed'),
+    );
+  });
+});
+
+type Edit = ReturnType<typeof useEditList>;
+type Shown = ReturnType<typeof useRowList>['list'];
+
+/** Groceries, as the server holds the list at version 1. */
+const groceries = (list: Omit<ShoppingListSeed, 'id'> = {}) =>
+  aShoppingList({ id: 'list-1', name: 'Groceries', version: 1, ...list });
+
+/** The list as the device shows it, and its settings writes. */
+function onSettings(server: EdgeServer, seed: readonly Seed[] = [groceries()]) {
+  return renderHookOnDevice(
+    () => ({ list: useRowList('list-1').list, edit: useEditList() }),
+    { seed, link: server.link },
+  ).result;
+}
+
+const listSent = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListDocument).map(({ input }) => input);
+
+const listQueuing = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: null,
+  });
+
+const listApplying = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: {
+      __typename: 'UpdateShoppingListPayload',
+      shoppingList: { id: 'list-1', name: 'Weekly Run', version: 2 },
+    },
+  });
+
+const listRefusing = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      message: 'This list cannot take that.',
+      issues: [{ path: 'name' }],
+    },
+  });
+
+/** A change, how the list shows it, and what it shows once made. */
+type ListChange = [
+  string,
+  (edit: Edit) => Promise<boolean>,
+  (list: Shown) => unknown,
+  unknown,
+];
+
+const rename: ListChange = [
+  'a rename',
+  edit => edit.saveDetails('list-1', { name: 'Weekly Run' }),
+  list => list?.name,
+  'Weekly Run',
+];
+
+const stopTrackingPrices: ListChange = [
+  'price tracking',
+  edit => edit.setPriceTracking('list-1', false),
+  list => list?.tracksPrices,
+  false,
+];
+
+describe("a list's settings", () => {
+  it.each<[...ListChange, Record<string, unknown>]>([
+    [...rename, { name: 'Weekly Run' }],
+    [...stopTrackingPrices, { settings: { priceTracking: false } }],
+  ])(
+    'keep %s queued, sent at the version held, and it stands',
+    async (_, change, read, shown, input) => {
+      const server = listQueuing();
+      const settings = onSettings(server);
+
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await change(settings.current.edit);
+      });
+
+      expect(stands).toBe(true);
+      expect(read(settings.current.list)).toEqual(shown);
+      expect(listSent(server)).toEqual([
+        { id: 'list-1', version: 1, ...input },
+      ]);
+    },
+  );
+
+  // Its caller says it once, in its own words.
+  it.each<[...ListChange, unknown]>([
+    [...rename, 'Groceries'],
+    [...stopTrackingPrices, true],
+  ])(
+    'put %s back when refused, saying nothing itself',
+    async (_, change, read, _shown, before) => {
+      const settings = onSettings(listRefusing());
+
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await change(settings.current.edit);
+      });
+
+      expect(stands).toBe(false);
+      expect(read(settings.current.list)).toEqual(before);
+      expect(alertService.alert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("show the server's list once applied, and lock the next write at its version", async () => {
+    const server = listApplying();
+    const settings = onSettings(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await settings.current.edit.saveDetails('list-1', {
+        name: 'Weekly Run',
+      });
+    });
+    await act(async () => {
+      await settings.current.edit.setPriceTracking('list-1', false);
+    });
+
+    expect(stands).toBe(true);
+    expect(settings.current.list?.name).toBe('Weekly Run');
+    expect(listSent(server)).toEqual([
+      expect.objectContaining({ version: 1 }),
+      expect.objectContaining({ version: 2 }),
+    ]);
+  });
+
+  it("price a budget on a list with no currency in the account's, sending none", async () => {
+    const server = listQueuing();
+    const settings = onSettings(server);
+
+    await act(async () => {
+      await settings.current.edit.setBudget('list-1', 75);
+    });
+
+    expect(settings.current.list?.budget).toMatchObject({
+      amount: 75,
+      currencyCode: DEFAULT_CURRENCY,
+    });
+    expect(listSent(server)).toEqual([
+      {
+        id: 'list-1',
+        version: 1,
+        planning: {
+          budgetAmount: { amount: 75, currencyCode: DEFAULT_CURRENCY },
+        },
+      },
+    ]);
+  });
+
+  // The trip's store is where a ticked line's price is recorded.
+  it('show a picked store by name, send it as the list’s store, and clear it with null', async () => {
+    const server = listQueuing();
+    const settings = onSettings(server);
+
+    await act(async () => {
+      await settings.current.edit.pickStore('list-1', {
+        id: 'store-1',
+        name: 'Costco',
+      });
+    });
+    expect(settings.current.list?.targetStore).toMatchObject({
+      id: 'store-1',
+      name: 'Costco',
+    });
+    await act(async () => {
+      await settings.current.edit.pickStore('list-1', null);
+    });
+
+    expect(settings.current.list?.targetStore).toBeNull();
+    expect(listSent(server)).toEqual([
+      { id: 'list-1', version: 1, planning: { targetStoreId: 'store-1' } },
+      { id: 'list-1', version: 1, planning: { targetStoreId: null } },
+    ]);
+  });
+
+  // The list's store prices every line's suggestion and is what the savings
+  // compare against; the feed reports only the list.
+  describe("what the list's store prices", () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each<[string, () => EdgeServer, unknown[], unknown[]]>([
+      [
+        'read again once the change is applied',
+        listApplying,
+        [[SyncScopeKind.ShoppingList, 'list-1']],
+        [[{ include: [ListSavingsDocument] }]],
+      ],
+      ['not asked while the change waits in the queue', listQueuing, [], []],
+    ])('is %s', async (_, answering, refreshes, refetches) => {
+      const refresh = jest.spyOn(feedEngine, 'refresh').mockReturnValue();
+      const refetch = jest.spyOn(ApolloClient.prototype, 'refetchQueries');
+      const settings = onSettings(answering());
+
+      await act(async () => {
+        await settings.current.edit.pickStore('list-1', {
+          id: 'store-1',
+          name: 'Costco',
+        });
+      });
+
+      expect(refresh.mock.calls).toEqual(refreshes);
+      expect(refetch.mock.calls).toEqual(refetches);
+    });
+  });
+
+  it('send nothing for a list the device does not hold, and it does not stand', async () => {
+    const server = new EdgeServer();
+    const settings = onSettings(server, []);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await settings.current.edit.setPriceTracking('list-1', false);
+    });
+
+    expect(stands).toBe(false);
+    expect(listSent(server)).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('removing lines', () => {
+  /** Milk and eggs to buy, and oats bought. */
+  const stocked = groceries({
+    lines: [
+      aListLine({ id: 'line-1', name: 'Milk' }),
+      aListLine({ id: 'line-2', name: 'Eggs' }),
+      aListLine({ id: 'line-9', name: 'Oats', bought: true }),
+    ],
+  });
+
+  /** The lines the list shows, to buy then bought, and the removals. */
+  const onLines = (server: EdgeServer) =>
+    renderHookOnDevice(
+      () => {
+        const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+        return {
+          shown: [...state.unpurchased.items, ...state.purchased.items].map(
+            line => line.id,
+          ),
+          write: useRemoveListLines(),
+        };
+      },
+      { seed: [stocked], link: server.link },
+    ).result;
+
+  it('takes a line off the list at once, sending its id', async () => {
+    const server = new EdgeServer();
+    const lines = onLines(server);
+
+    act(() => {
+      void lines.current.write.removeLine('list-1', 'line-1');
+    });
+    await server.receives(RemoveItemFromShoppingListDocument);
+
+    expect(server.requestsFor(RemoveItemFromShoppingListDocument)).toEqual([
+      { input: expect.objectContaining({ id: 'line-1' }) },
+    ]);
+    expect(lines.current.shown).toEqual(['line-2', 'line-9']);
+  });
+
+  it.each([
+    [
+      'queued while the server is out of reach',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: null,
+        }),
+    ],
+    [
+      'the server no longer holds',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: {
+            __typename: 'NotFoundError',
+            code: ErrorCode.NotFound,
+            message: 'Shopping list item not found',
+          },
+        }),
+    ],
+    [
+      'another removal got to first',
+      (server: EdgeServer) =>
+        server.answers(RemoveItemFromShoppingListDocument, {
+          removeItemFromShoppingList: {
+            __typename: 'RemoveItemFromShoppingListPayload',
+            shoppingListItem: null,
+            shoppingList: null,
+          },
+        }),
+    ],
+  ])('keeps a removal %s, and says nothing', async (_, answer) => {
+    const lines = onLines(answer(new EdgeServer()));
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLine('list-1', 'line-1');
+    });
+
+    expect(stands).toBe(true);
+    expect(lines.current.shown).toEqual(['line-2', 'line-9']);
+    expect(alertService.alert).not.toHaveBeenCalled();
+  });
+
+  it('puts a refused line back, and says so once', async () => {
+    const lines = onLines(
+      new EdgeServer().answers(RemoveItemFromShoppingListDocument, {
+        removeItemFromShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'You cannot change this list',
+        },
+      }),
+    );
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLine('list-1', 'line-1');
+    });
+
+    expect(stands).toBe(false);
+    expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+  });
+
+  // A replay removes only these, never a line another member added since.
+  it('takes the lines named off the list at once, sending exactly those', async () => {
+    const server = new EdgeServer();
+    const lines = onLines(server);
+
+    act(() => {
+      void lines.current.write.removeLines('list-1', ['line-1', 'line-9']);
+    });
+    await server.receives(BulkRemoveItemsFromShoppingListDocument);
+
+    expect(server.requestsFor(BulkRemoveItemsFromShoppingListDocument)).toEqual(
+      [
+        {
+          input: expect.objectContaining({
+            shoppingListId: 'list-1',
+            ids: ['line-1', 'line-9'],
+          }),
+        },
+      ],
+    );
+    expect(lines.current.shown).toEqual(['line-2']);
+  });
+
+  it('puts refused lines back, and says so once', async () => {
+    const lines = onLines(
+      new EdgeServer().answers(BulkRemoveItemsFromShoppingListDocument, {
+        bulkRemoveItemsFromShoppingList: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
+          message: 'nope',
+          issues: [{ path: 'ids' }],
+        },
+      }),
+    );
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await lines.current.write.removeLines('list-1', ['line-1']);
+    });
+
+    expect(stands).toBe(false);
+    expect(lines.current.shown).toEqual(['line-1', 'line-2', 'line-9']);
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+  });
+});

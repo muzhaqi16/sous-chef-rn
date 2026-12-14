@@ -9,8 +9,25 @@ query GetMyPendingInvites {
           version
           id
           role
-          ...InviteCard_invite
+          inviterName
+          home {
+            version
+            id
+            name
+          }
+          inviter {
+            id
+            email
+            displayName
+            profile {
+              id
+              displayName
+            }
+          }
         }
+      }
+      pageInfo {
+        hasNextPage
       }
     }
   }

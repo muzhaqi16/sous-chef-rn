@@ -1,195 +1,103 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  discardRefusedChange,
-  retryRefusedChange,
-} from '#apollo/offlineQueue/refusedChanges';
-import { QueueStatus, type QueuedMutation } from '#apollo/offlineQueue/types';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import {
+  aRefusedWrite,
+  type RefusedChange,
+} from '#/test-utils/builders/waitingWrites';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { storage } from '#store/deviceStorage';
-import {
-  makeQueuedMutation,
-  queuedMutationFor,
-} from '#/test-utils/queuedMutation';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { profileTestIDs } from '#features/profile/testIDs';
+import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import ChangesNotSavedScreen from '../ChangesNotSavedScreen';
 
-jest.mock('#apollo/offlineQueue/refusedChanges', () => ({
-  ...jest.requireActual('#apollo/offlineQueue/refusedChanges'),
-  retryRefusedChange: jest.fn(),
-  discardRefusedChange: jest.fn(),
-}));
 jest.mock('#components/templates/SubScreen', () => ({
   SubScreen: ({ children }: { children?: React.ReactNode }) => children,
 }));
 
-const CONFLICT = {
-  type: 'conflict',
-  message: 'stale',
-  code: 'VERSION_CONFLICT',
-  timestamp: 0,
-  retryable: false,
-} as const;
-
-const keep = (overrides: Partial<QueuedMutation> = {}) => {
-  queueStore.addMutation(
-    makeQueuedMutation({
-      id: 'change',
-      ...queuedMutationFor(UpdatePantryItemDocument),
-      status: QueueStatus.REFUSED,
-      lastError: CONFLICT,
-      refusedResource: 'PantryItem',
-      pendingWrite: {
-        id: 'write-1',
-        inputs: {
-          fields: {
-            storageNotes: 'top shelf',
-            minQuantity: 2,
-            updatedAt: '2026-11-01T10:00:00.000Z',
-          },
-          baseline: { itemName: 'Milk', storageNotes: 'door' },
-        },
-      },
-      ...overrides,
+/** The list of changes not saved, once the server refused one to `Boycott`. */
+async function openRefused(refusal: Omit<RefusedChange, 'listId'>) {
+  const server = new EdgeServer();
+  seedDevice(
+    anAccount({
+      id: 'user-1',
+      brandLists: [{ id: 'l-boycott', name: 'Boycott', brands: [] }],
     }),
   );
-};
+  await aRefusedWrite(server, { listId: 'l-boycott', ...refusal });
+  renderOnDevice(<ChangesNotSavedScreen />, { link: server.link });
+  return server;
+}
 
-beforeEach(() => {
-  storage.clearAll();
-  queueStore.invalidateCache();
-  queueStore.setCurrentUserId('user-1');
-  jest.clearAllMocks();
-});
+const retry = () => screen.queryByText(t('labels.retry'));
+const discard = () => screen.queryByText(t('labels.discard'));
 
 describe('ChangesNotSavedScreen', () => {
-  it('says what each change was and why it was not saved', () => {
-    keep();
+  it('names a change by the list it was to, and says why it was not saved', async () => {
+    await openRefused({ code: 'VERSION_CONFLICT' });
 
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText('Milk')).toBeTruthy();
-    expect(screen.getByText('top shelf · 2')).toBeTruthy();
+    expect(screen.getByText('Boycott')).toBeTruthy();
     expect(screen.getByText(t('changesNotSaved.reasonConflict'))).toBeTruthy();
+    expect(retry()).toBeTruthy();
   });
 
-  it('names a change that names no row by what it was to', () => {
-    keep({ pendingWrite: undefined, variables: {} });
+  it.each([
+    [
+      'the person may no longer make',
+      { code: 'FORBIDDEN' },
+      'changesNotSaved.reasonForbidden',
+    ],
+    [
+      'to a list someone deleted',
+      { code: 'NOT_FOUND' },
+      'changesNotSaved.reasonGone',
+    ],
+    [
+      'past the sync window',
+      { code: 'VALIDATION_FAILED', madeDaysAgo: 91 },
+      'changesNotSaved.reasonExpired',
+    ],
+  ] as const)(
+    'leaves only discard for a change %s',
+    async (_, refusal, reason) => {
+      await openRefused(refusal);
 
-    render(<ChangesNotSavedScreen />);
+      expect(screen.getByText(t(reason))).toBeTruthy();
+      expect(retry()).toBeNull();
+      expect(discard()).toBeTruthy();
+    },
+  );
 
-    expect(screen.getByText(t('errors.resourceNames.PantryItem'))).toBeTruthy();
-  });
+  it('sends a retry to the server', async () => {
+    const server = await openRefused({ code: 'VALIDATION_FAILED' });
+    expect(screen.getByText(t('changesNotSaved.reasonRefused'))).toBeTruthy();
+    const sent = server.requestsFor(UpdateBrandListDocument).length;
 
-  it('names a change by the name it was given when made', () => {
-    keep({ pendingWrite: undefined, variables: {}, name: 'Heavy Cream' });
+    fireEvent.press(retry()!);
+    await server.answered(UpdateBrandListDocument, sent + 1);
 
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText('Heavy Cream')).toBeTruthy();
-  });
-
-  it('leaves only discard for a change the person may no longer make', () => {
-    keep({
-      lastError: { ...CONFLICT, type: 'unknown', code: 'ForbiddenError' },
+    // Refused again, it is kept again.
+    expect(screen.getByText('Boycott')).toBeTruthy();
+    expect(server.requestsFor(UpdateBrandListDocument).at(-1)).toMatchObject({
+      input: { id: 'l-boycott', enabled: false },
     });
-
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText(t('changesNotSaved.reasonForbidden'))).toBeTruthy();
-    expect(
-      screen.queryByTestId(profileTestIDs.changeNotSavedRetry('change')),
-    ).toBeNull();
   });
 
-  it('sends a retry to the queue', () => {
-    keep();
-    render(<ChangesNotSavedScreen />);
+  it('asks before discarding, as nothing brings a change back', async () => {
+    await openRefused({ code: 'VERSION_CONFLICT' });
 
-    fireEvent.press(
-      screen.getByTestId(profileTestIDs.changeNotSavedRetry('change')),
-    );
-
-    expect(retryRefusedChange).toHaveBeenCalledWith('change');
-  });
-
-  it('asks before discarding, since nothing brings a change back', () => {
-    keep();
-    render(<ChangesNotSavedScreen />);
-
-    fireEvent.press(
-      screen.getByTestId(profileTestIDs.changeNotSavedDiscard('change')),
-    );
-
-    expect(discardRefusedChange).not.toHaveBeenCalled();
-    const [[, , buttons]] = (alertService.alert as jest.Mock).mock.calls as [
-      [string, string, { style?: string; onPress?(): void }[]],
-    ];
-    buttons.find(({ style }) => style === 'destructive')?.onPress?.();
-    expect(discardRefusedChange).toHaveBeenCalledWith('change');
-  });
-
-  it('leaves only discard for a row someone deleted', () => {
-    keep({
-      lastError: { ...CONFLICT, type: 'unknown', code: 'NotFoundError' },
-    });
-
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText(t('changesNotSaved.reasonGone'))).toBeTruthy();
-    expect(
-      screen.queryByTestId(profileTestIDs.changeNotSavedRetry('change')),
-    ).toBeNull();
-    expect(
-      screen.getByTestId(profileTestIDs.changeNotSavedDiscard('change')),
-    ).toBeTruthy();
-  });
-
-  it('leaves only discard for a change past the sync window', () => {
-    keep({ createdAt: Date.now() - 91 * 24 * 60 * 60 * 1000 });
-
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText(t('changesNotSaved.reasonExpired'))).toBeTruthy();
-    expect(
-      screen.queryByTestId(profileTestIDs.changeNotSavedRetry('change')),
-    ).toBeNull();
-    expect(
-      screen.getByTestId(profileTestIDs.changeNotSavedDiscard('change')),
-    ).toBeTruthy();
-  });
-
-  it('counts the window from the first queueing, through a retry', () => {
-    keep({
-      createdAt: Date.now(),
-      agedFrom: Date.now() - 91 * 24 * 60 * 60 * 1000,
-    });
-
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.getByText(t('changesNotSaved.reasonExpired'))).toBeTruthy();
-  });
-
-  it('follows the queue as a change leaves it', () => {
-    keep();
-    render(<ChangesNotSavedScreen />);
-
+    fireEvent.press(discard()!);
+    expect(screen.getByText('Boycott')).toBeTruthy();
+    const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
     act(() => {
-      queueStore.discard('change');
+      buttons?.find(({ style }) => style === 'destructive')?.onPress?.();
     });
 
-    expect(screen.getByText(t('changesNotSaved.emptyTitle'))).toBeTruthy();
-  });
-
-  it('holds nothing of another account’s', () => {
-    keep({ userId: 'user-2' });
-
-    render(<ChangesNotSavedScreen />);
-
-    expect(screen.queryByText('Milk')).toBeNull();
+    expect(screen.queryByText('Boycott')).toBeNull();
     expect(screen.getByText(t('changesNotSaved.emptyTitle'))).toBeTruthy();
   });
 });

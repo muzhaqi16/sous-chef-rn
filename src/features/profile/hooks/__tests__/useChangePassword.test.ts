@@ -1,10 +1,9 @@
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { ChangePasswordDocument } from '#operations/auth/auth.generated';
-import { PasswordActionStatus } from '#graphql/generated/schemaTypes';
 import {
   registerSessionHost,
   type SessionHost,
@@ -45,15 +44,17 @@ const INPUT = { currentPassword: 'OldPass1', newPassword: 'NewPass1' };
 const changed = (
   session: { accessToken: string; refreshToken: string } | null,
 ) =>
-  recordMock(ChangePasswordDocument, {
-    data: {
-      changePassword: {
-        __typename: 'ChangePasswordPayload',
-        status: PasswordActionStatus.Completed,
-        session: session && { __typename: 'SessionTokens', ...session },
-      },
+  new EdgeServer().answers(ChangePasswordDocument, {
+    changePassword: {
+      __typename: 'ChangePasswordPayload',
+      status: 'COMPLETED',
+      session: session && { __typename: 'SessionTokens', ...session },
     },
-  }).mock;
+  });
+
+/** The hook on a device whose server answers as `server` does. */
+const changing = (server: EdgeServer) =>
+  renderHookOnDevice(() => useChangePassword(), { link: server.link }).result;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -78,11 +79,9 @@ beforeEach(() => {
 describe('useChangePassword', () => {
   // The change refuses every earlier token, this device's included.
   it('keeps this device signed in on the session the server returns', async () => {
-    const { result } = renderHookWithApollo(() => useChangePassword(), {
-      operationMocks: [
-        changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
-      ],
-    });
+    const result = changing(
+      changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
+    );
 
     const outcome = await drained(() => result.current.changePassword(INPUT));
 
@@ -106,11 +105,9 @@ describe('useChangePassword', () => {
           finishRenewal = resolve;
         }),
     );
-    const { result } = renderHookWithApollo(() => useChangePassword(), {
-      operationMocks: [
-        changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
-      ],
-    });
+    const result = changing(
+      changed({ accessToken: NEW_ACCESS, refreshToken: 'new-refresh' }),
+    );
 
     let settled = false;
     const pending = result.current.changePassword(INPUT).then(outcome => {
@@ -129,11 +126,40 @@ describe('useChangePassword', () => {
     });
   });
 
+  // Signed out, or another person signed in, while the change was on its way.
+  it('adopts no session for a sender no longer signed in', async () => {
+    const server = changed({
+      accessToken: NEW_ACCESS,
+      refreshToken: 'new-refresh',
+    }).holds(ChangePasswordDocument);
+    const result = changing(server);
+
+    const pending = result.current.changePassword(INPUT);
+    await server.receives(ChangePasswordDocument);
+    const other = token('other');
+    useStore.getState().setAuth(
+      {
+        id: 'user-2',
+        email: 'sam@example.com',
+      } as unknown as LoginUserFragment,
+      other,
+      'other-refresh',
+    );
+    await server.release(ChangePasswordDocument);
+    await drainTimers();
+
+    expect(await pending).toEqual({
+      status: 'completed',
+      staysSignedIn: false,
+      storedSignInDropped: false,
+    });
+    expect(useStore.getState().accessToken).toBe(other);
+    expect(renewStoredSignIn).not.toHaveBeenCalled();
+  });
+
   // An older server, or a session it could not issue: today's behaviour.
   it('leaves the session alone when no new one comes back', async () => {
-    const { result } = renderHookWithApollo(() => useChangePassword(), {
-      operationMocks: [changed(null)],
-    });
+    const result = changing(changed(null));
 
     const outcome = await drained(() => result.current.changePassword(INPUT));
 
@@ -147,19 +173,15 @@ describe('useChangePassword', () => {
   });
 
   it('reports a refused change and keeps the session', async () => {
-    const { result } = renderHookWithApollo(() => useChangePassword(), {
-      operationMocks: [
-        recordMock(ChangePasswordDocument, {
-          data: {
-            changePassword: {
-              __typename: 'ChangePasswordPayload',
-              status: PasswordActionStatus.InvalidOrExpired,
-              session: null,
-            },
-          },
-        }).mock,
-      ],
-    });
+    const result = changing(
+      new EdgeServer().answers(ChangePasswordDocument, {
+        changePassword: {
+          __typename: 'ChangePasswordPayload',
+          status: 'INVALID_OR_EXPIRED',
+          session: null,
+        },
+      }),
+    );
 
     const outcome = await drained(() => result.current.changePassword(INPUT));
 

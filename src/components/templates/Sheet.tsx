@@ -25,6 +25,19 @@ import { SheetCloseGuardProvider, useSheetCloseGuard } from './SheetCloseGuard';
 
 export type SheetMode = 'view' | 'form' | 'list';
 
+/** The content's own style: its sides are the sheet's, on the page gutter. */
+type SheetContentStyle = ViewStyle & {
+  padding?: never;
+  paddingHorizontal?: never;
+  paddingLeft?: never;
+  paddingRight?: never;
+  paddingStart?: never;
+  paddingEnd?: never;
+  paddingInline?: never;
+  paddingInlineStart?: never;
+  paddingInlineEnd?: never;
+};
+
 /**
  * The sheet's bar in gorhom's handle slot, which gorhom measures into a
  * content-sized sheet's height and holds above the content's scroll. gorhom
@@ -56,7 +69,7 @@ export type SheetModalOptions = Pick<
   | 'enableContentPanningGesture'
 >;
 
-export interface SheetProps
+interface SheetFrameProps
   extends Omit<UseStandardBottomSheetOptions, 'snapPoints'> {
   children: React.ReactNode;
   /** The sheet's stops. Without them it sizes to its content. */
@@ -73,7 +86,7 @@ export interface SheetProps
    * Style for the content container; the standard bottom inset is appended
    * automatically. Ignored by `list`, whose child owns its own container.
    */
-  contentContainerStyle?: StyleProp<ViewStyle>;
+  contentContainerStyle?: StyleProp<SheetContentStyle>;
   /** Outer style for the scroll view. Ignored by `list`. */
   style?: StyleProp<ViewStyle>;
   /** Ignored by `list`. Default `false`. */
@@ -96,6 +109,26 @@ export interface SheetProps
    */
   bottomInset?: 'container' | 'content';
 }
+
+type SnapPoint = UseStandardBottomSheetOptions['snapPoints'][number];
+
+/**
+ * A form sheet names no stops: sized to its content, gorhom lifts it whole
+ * above the keyboard. One that extends for the keyboard has one stop: gorhom
+ * locks the content below its top stop, so from a lower one it moves the sheet,
+ * and a keyboard-aware scroll that measured the field first overshoots.
+ */
+type SheetStops =
+  | { mode: 'form'; snapPoints?: [] }
+  | {
+      mode?: 'view' | 'list';
+      keyboardBehavior: 'extend';
+      snapPoints: [SnapPoint];
+    }
+  | { keyboardBehavior?: 'fillParent' | 'interactive'; snapPoints?: [] }
+  | { mode?: 'view' | 'list'; keyboardBehavior?: 'fillParent' | 'interactive' };
+
+export type SheetProps = SheetFrameProps & SheetStops;
 
 /**
  * Structural wrapper for the common `visible`-boolean bottom sheet: runs

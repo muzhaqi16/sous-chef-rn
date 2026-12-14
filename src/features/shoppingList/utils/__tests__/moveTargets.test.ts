@@ -1,4 +1,4 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { initialMoveTarget, moveTargets } from '../moveTargets';
 
 const home = (
@@ -10,18 +10,16 @@ const home = (
   id,
   name: `Home ${id}`,
   myMembership: { role, canAddItems },
-  pantriesConnection: {
-    edges: pantries.map(p => ({ node: { ...p, name: `Pantry ${p.id}` } })),
-  },
+  pantries: pantries.map(p => ({ ...p, name: `Pantry ${p.id}` })),
 });
 
 describe('moveTargets', () => {
   const homes = [
-    home('a', MembershipRole.Member, true, [
+    home('a', 'MEMBER', true, [
       { id: 'a1', isDefault: true },
       { id: 'a2', isDefault: false },
     ]),
-    home('b', MembershipRole.Owner, false, [{ id: 'b1', isDefault: true }]),
+    home('b', 'OWNER', false, [{ id: 'b1', isDefault: true }]),
   ];
 
   it("offers only the selected home's pantries", () => {
@@ -38,7 +36,7 @@ describe('moveTargets', () => {
 
   it('names the home when the caller cannot add to it', () => {
     const guestHome = [
-      home('g', MembershipRole.Guest, false, [{ id: 'g1', isDefault: true }]),
+      home('g', 'GUEST', false, [{ id: 'g1', isDefault: true }]),
     ];
 
     expect(moveTargets(guestHome, 'g')).toEqual({
@@ -48,7 +46,7 @@ describe('moveTargets', () => {
   });
 
   it('reports a home with no pantry, or no home selected', () => {
-    const empty = [home('e', MembershipRole.Owner, true, [])];
+    const empty = [home('e', 'OWNER', true, [])];
 
     expect(moveTargets(empty, 'e')).toEqual({ status: 'noPantry' });
     expect(moveTargets(homes, null)).toEqual({ status: 'noPantry' });

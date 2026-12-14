@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { useAccount } from '#entities/account/accountData';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { useStore } from '#store';
-import { useSelectedShoppingListId, useUser } from '#store/useAppStore';
+import { mirroredSettings } from '#store/accessors';
+import { useSelectedShoppingListId } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
+import { useUpdateSettings } from '#entities/account/accountData';
 import { useTranslation } from '#i18n';
 import { PricePromptReadinessDocument } from './usePricePrompt.generated';
 
@@ -18,15 +18,10 @@ import { PricePromptReadinessDocument } from './usePricePrompt.generated';
  */
 export function usePricePrompt(): void {
   const { t } = useTranslation();
-  const user = useUser();
   const offered = useFeatureFlag('budgetAndPrices');
   const listId = useSelectedShoppingListId();
   // The account's own answer, not the mirror's default before it is read.
-  const { data } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-only' } : skipToken,
-  );
-  const unanswered = data?.me?.settings?.budgetAndPrices === null;
+  const unanswered = useAccount().account?.settings?.budgetAndPrices === null;
   const readiness = useQuery(
     PricePromptReadinessDocument,
     offered && unanswered && listId ? { variables: { id: listId } } : skipToken,
@@ -37,10 +32,10 @@ export function usePricePrompt(): void {
   const { updateSettings } = useUpdateSettings();
   const asked = useRef(false);
 
-  const due = offered && unanswered && enough;
+  const due = unanswered && enough;
   useEffect(() => {
     // A carry-over in this same commit may have answered already.
-    if (!due || asked.current || useStore.getState().budgetAndPrices !== null) {
+    if (!due || asked.current || mirroredSettings().budgetAndPrices !== null) {
       return;
     }
     asked.current = true;

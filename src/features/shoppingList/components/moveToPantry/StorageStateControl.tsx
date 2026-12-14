@@ -1,13 +1,13 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import { StorageState } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 
-// Excludes `StorageState.None`: it has no label, so it renders as a blank segment.
+// Excludes `NONE`: it has no label, so it renders as a blank segment.
 const STORAGE_STATE_OPTIONS: readonly StorageState[] = [
-  StorageState.Ambient,
-  StorageState.Frozen,
-  StorageState.Refrigerated,
+  'AMBIENT',
+  'FROZEN',
+  'REFRIGERATED',
 ];
 
 interface StorageStateControlProps {
@@ -22,10 +22,10 @@ export const StorageStateControl: React.FC<StorageStateControlProps> = ({
   const { t } = useTranslation();
 
   const storageStateLabel: Record<StorageState, string> = {
-    [StorageState.Ambient]: t('labels.storageAmbient'),
-    [StorageState.Refrigerated]: t('storageState.REFRIGERATED'),
-    [StorageState.Frozen]: t('labels.storageFrozen'),
-    [StorageState.None]: '',
+    AMBIENT: t('labels.storageAmbient'),
+    REFRIGERATED: t('storageState.REFRIGERATED'),
+    FROZEN: t('labels.storageFrozen'),
+    NONE: '',
   };
 
   return (

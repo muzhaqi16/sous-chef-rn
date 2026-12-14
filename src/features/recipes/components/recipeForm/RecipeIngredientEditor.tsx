@@ -18,7 +18,7 @@ import { FieldRow } from '#components/atoms/FieldRow';
 import { Chip } from '#components/molecules/Chip';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { generateId } from '#utils/generateId';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import type { IngredientFormState } from '#features/recipes/types';
 import { Text } from '#components/atoms/Text';
 import { parseFractionalInput } from '#utils/fractionUtils';

@@ -6,9 +6,13 @@ import {
   type HouseholdAlert,
   type HouseholdCheck,
 } from '#domain/dietary';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
+import {
+  useSelectedHomeId,
+  useUser,
+  useIsApiUnavailable,
+} from '#store/useAppStore';
 import {
   ProductDietaryAlertsDocument,
   UseProductDietaryAlerts_ItemFragmentDoc,
@@ -32,9 +36,10 @@ export function useProductDietaryAlerts(itemId: string) {
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();
   const restrictionsInPlay = useRestrictionsInPlay(homeId);
+  const members = useHomeMembers(homeId);
   // The scan's lookup stores these with the item, so this asks only for an
   // item that came another way.
-  const { loading, error } = useQuery(
+  const { loading, error, refetch } = useQuery(
     ProductDietaryAlertsDocument,
     homeId
       ? { variables: { itemId, homeId }, fetchPolicy: 'cache-first' }
@@ -48,7 +53,7 @@ export function useProductDietaryAlerts(itemId: string) {
   });
   const item = complete ? data : undefined;
   const alerts: HouseholdAlert[] = (item?.dietaryAlerts ?? []).map(alert =>
-    toHouseholdAlert(alert, t, currentUserId),
+    toHouseholdAlert(alert, members, t, currentUserId),
   );
   const alternatives: DietaryAlternative[] = (
     item?.dietaryAlternatives ?? []
@@ -72,5 +77,14 @@ export function useProductDietaryAlerts(itemId: string) {
   const caveat =
     answered && (alerts.length > 0 || restrictionsInPlay !== false);
 
-  return { check, alerts, alternatives, caveat };
+  return {
+    check,
+    alerts,
+    alternatives,
+    caveat,
+    /** Asks again after a failed check. */
+    retry: () => {
+      void refetch();
+    },
+  };
 }

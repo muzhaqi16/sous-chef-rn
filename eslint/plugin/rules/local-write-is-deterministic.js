@@ -1,4 +1,4 @@
-const IN_LOCAL_WRITE = 'Property[key.name=/^(apply|commit)$/]';
+const IN_ROW_MUTATOR = 'Property[key.name="apply"]';
 
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
@@ -6,45 +6,34 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        "A local write's `apply` and `commit` read only their write and the cache, and hide a row without `evict` or `gc`.",
+        "A row mutator's `apply` reads only its write and the rows it edits.",
       url: 'docs/rules/local-write-is-deterministic.md',
     },
     schema: [],
     messages: {
       outsideInput:
-        '`{{name}}` gives another answer on the next rebuild: a local write re-runs whenever the server data under it changes, and after a restart. Read it once in `capture`, and from `write.inputs` here.',
-      evictsInLayer:
-        '`{{name}}` in a layer leaves a row the server data holds. Hide it with `cache.modify` and `DELETE`, or filter it from its lists (__tests__/apollo/pendingLayerProbe.test.ts).',
+        '`{{name}}` gives another answer when the write is applied again: a row mutator re-runs whenever the server copy under it changes, and after a restart. Read it once in `capture`, and from `write.inputs` here (src/replica/__tests__/rowWrites.test.ts).',
     },
   },
   create(context) {
     const outsideInput = (node, name) =>
       context.report({ node, messageId: 'outsideInput', data: { name } });
     return {
-      [`${IN_LOCAL_WRITE} NewExpression[callee.name='Date']`](node) {
+      [`${IN_ROW_MUTATOR} NewExpression[callee.name='Date']`](node) {
         outsideInput(node, 'new Date');
       },
-      [`${IN_LOCAL_WRITE} MemberExpression[object.name='Date']`](node) {
+      [`${IN_ROW_MUTATOR} MemberExpression[object.name='Date']`](node) {
         outsideInput(node, 'Date');
       },
-      [`${IN_LOCAL_WRITE} CallExpression[callee.name=/^(generateEntityId|generateId|requirePlatform)$/]`](
+      [`${IN_ROW_MUTATOR} CallExpression[callee.name=/^(generateEntityId|generateId|requirePlatform)$/]`](
         node,
       ) {
         outsideInput(node, node.callee.name);
       },
-      [`${IN_LOCAL_WRITE} MemberExpression[object.name=/^(useStore|storeApi)$/]`](
+      [`${IN_ROW_MUTATOR} MemberExpression[object.name=/^(useStore|storeApi)$/]`](
         node,
       ) {
         outsideInput(node, node.object.name);
-      },
-      [`${IN_LOCAL_WRITE} CallExpression[callee.property.name=/^(evict|gc)$/]`](
-        node,
-      ) {
-        context.report({
-          node,
-          messageId: 'evictsInLayer',
-          data: { name: node.callee.property.name },
-        });
       },
     };
   },

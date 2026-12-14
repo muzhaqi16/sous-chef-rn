@@ -6,18 +6,7 @@ fragment MealTemplateReaders on MealTemplate {
   defaultServings
   description
   durationDays
-  home {
-    id
-    myMembership {
-      id
-      role
-      version
-    }
-    name
-    version
-  }
   homeId
-  lastUsedAt
   name
   tags
   updatedAt
@@ -25,4 +14,5 @@ fragment MealTemplateReaders on MealTemplate {
   user {
     id
   }
+  version
 }

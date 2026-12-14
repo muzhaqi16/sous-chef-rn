@@ -12,7 +12,7 @@ Select `id` beside the spread: `pantryItem(id: $id) { id ...ItemDetail_pantryIte
 
 ## Why
 
-Under `dataMasking` a named spread is hidden from the selection that holds it, which sees only its own fields plus `__typename`. An object selected only through a spread therefore reaches its consumer without `id`, and the first `cache.identify`, `useFragment` or `readFragment` on it throws `Missing field 'id' while extracting keyFields`. `@graphql-eslint/require-selections` follows the spread into the fragment and accepts the `id` it finds there, so it cannot see this.
+Under `dataMasking` a named spread is hidden from the selection that holds it, which sees only its own fields plus `__typename`. An object selected only through a spread therefore reaches its consumer without `id`, and `cache.identify` on it logs a development warning and returns `undefined`, while `useFragment` answers `{}` marked complete, so even a strict reader renders an empty row. Probe: `src/apollo/__tests__/maskedResultIdentity.library.test.ts`. `@graphql-eslint/require-selections` follows the spread into the fragment and accepts the `id` it finds there, so it cannot see this.
 
 ## Exempt
 

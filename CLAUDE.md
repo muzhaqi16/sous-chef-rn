@@ -1,38 +1,61 @@
 # Sous Chef RN — project instructions
 
-React Native 0.87 (New Architecture) · React 19.2 + React Compiler · Apollo
-Client 4.2 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
-React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land in
-the cache immediately and replay through an offline queue.
+React Native 0.88 (New Architecture) · React 19.3 + React Compiler · Apollo
+Client 4.3 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
+React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land on
+the device's rows immediately and replay through an offline queue.
 
 ## How rules are held
 
-- **Lint and tests carry most rules, and report them where you break them.**
-  Every file an agent edits is linted at once and the findings come back as a
-  blocking result; a stop runs `typecheck`. `docs/rules/README.md` indexes every
-  `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
-  `no-restricted-syntax` entry, each message naming the replacement. This file
-  holds what NO gate catches, and names the enforcer where one exists.
-- **Loosening a gate is the user's decision.** Lint and TS configs, ratchet
-  baselines, git hooks, workflows and `.claude/` hooks are `ask`-gated; a command
-  that skips git hooks (`--no-verify`, `-n`, `HUSKY=0`, `core.hooksPath`) is
-  refused. A disable comment is an error; a justified exemption is a file-scoped
-  override in `eslint/project.js`. Never allowlist a finding — fix it.
-- **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
-  that runs the installed package, so an upgrade that changes the behaviour fails
-  CI. What only a device shows is stated at the code it shapes. A pinned version
-  names its reason and the test that lifts it (`docs/development.md`
-  § Pinned dependencies).
-- **A new rule is a lint entry or a Jest test**, never another check script.
+- **Lint and typecheck carry most rules, and report them where you break them.**
+  A hook in `.claude/hooks/` lints every `.ts`, `.tsx`, `.js`, `.mjs` or
+  `.graphql` file an agent edits once the edit lands and hands back the findings
+  (`.claude/` tracks its `rules/`, `agents/`, `hooks/` and `settings.json`; the
+  rest stays local). At commit, lint-staged lints every staged file
+  `npm run lint` covers and runs the tests related to staged app TypeScript;
+  `typecheck` runs before each push and in CI. `docs/rules/README.md` indexes
+  every `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
+  `no-restricted-syntax` entry, each message naming the replacement. What no
+  gate catches is a review rule (§ Area rules).
+- **Loosening a gate is the user's decision.** Edits to `eslint/`,
+  `eslint.config.js`, the three tsconfigs, `knip.json`, `.madgerc`,
+  `commitlint.config.js`, `lint-staged.config.js`, `.husky/`, workflows and
+  `.claude/` settings and hooks are `ask`-gated; a command that skips git hooks
+  (`--no-verify`, `commit -n` or `am -n`, `HUSKY=0`, `core.hooksPath`) is
+  refused. A disable comment names its rules and says why (`-- reason`),
+  never a `react-hooks` rule; a set of files is exempted in `eslint/project.js`.
+  A new rule's findings too many for one change are recorded with
+  `eslint --suppress-rule`, and `eslint-suppressions.json` only shrinks
+  (`eslintSuppressions.library.test.ts`).
+- **A rule resting on a library's behaviour names its probe**: a test that runs
+  the installed package, so an upgrade that changes the behaviour fails CI.
+  What only a device shows is stated at the code it shapes. An exact version
+  names its reason and the test that lifts it (`docs/development.md` § Pinned
+  dependencies); every other dependency takes a `^` range.
+- **A new rule takes the first gate that can hold it**: make the bad state
+  impossible, then a type or compiler option, then an installed tool's config
+  (a boundaries policy, `no-restricted-imports` or `no-restricted-syntax`, an
+  installed rule's options, knip's or madge's), then a custom lint rule for a
+  mechanical rule no config can express, else review: the
+  `.claude/rules/<area>.md` whose `paths:` cover the code, or this file if
+  every session needs it. A check script or a test that reads the source holds
+  only what no lint rule can see — `docs/rules/README.md` § Which gate.
+- **A test checks behaviour**, the app's or an installed library's (a probe).
+  The only rule tests are the lint config's specs and the guards of data loss,
+  launch, release or security (`docs/rules/README.md` § Kept rule tests).
+- **A bug fix gets a regression test, seen failing before the fix**: a case in
+  the owning module's behaviour test where that test exercises the real
+  behaviour, else a new test at the lowest level that reproduces the bug. A
+  bug fixed along the way gets one too.
 
 ## Commands
 
 ```bash
 npm start / npm run ios / npm run android    # dev loop
-npm run codegen      # re-pull schema + regenerate types (after any .graphql change)
+npm run codegen      # schema (local API; else, and in CI, @muzhaqi16/api-schema) + types; after any .graphql change
 npm run typecheck    # app (tests included), core AND e2e tsconfigs
-npm run lint         # ESLint incl. every .graphql vs the pulled schema; --max-warnings 0
-npm test             # full suite, unfiltered (~830 suites)
+npm run lint         # ESLint incl. every .graphql vs the checked-in schema; --max-warnings 0
+npm test             # full suite, unfiltered (~1,170 test files)
 
 # after a change, before pushing
 npm run typecheck && npm run lint && npm test
@@ -49,504 +72,127 @@ Every other whole-tree gate and which hook or workflow runs it:
   `stash`, `reset --hard`, `checkout .`.
 - **The API repo (`sous-chef-api`) is read-only**: read it to verify a contract,
   align the client to it, never edit it.
+- **The API deploys to production before the client ships**, so a client change
+  on new API behaviour needs no release-order gate; never infer production's
+  state from the local API repo's tags.
 - **After every codegen, diff `src/graphql/generated/schema.graphql`** and commit
-  it on its own. Its doc comments are the only record of BEHAVIOUR changes, so a
-  doc-only diff can be a contract change.
+  it with the change it came with, whichever source codegen took (it prints
+  which). Never start the API for it. Its doc comments record BEHAVIOUR
+  changes, so a doc-only diff can be a contract change; the package's
+  `offline-classes.json` and the API's `docs/api/client-*.md` record the rest.
 - Conventional Commits (commitlint); PR guidance in `CONTRIBUTING.md`.
 - **Measurement decides what to change.** Numbers from a release build, acted on
-  from a device (an emulator understates, an iOS simulator overstates), with a
-  control run first. The full protocol: `docs/performance-monitoring.md`
-  § Measurement protocol.
+  from a device (an emulator and an iOS simulator both run faster than a
+  phone), with a control run first. The full protocol:
+  `docs/performance-monitoring.md` § Measurement protocol.
+- **A turn that edits code is reviewed as it stops**: a Stop hook runs
+  `.claude/agents/rn-senior-code-reviewer.md` on the files the turn edited and
+  hands back its findings but nits; fix each, or say why it is wrong. Run that
+  agent yourself, with the request, on a change no session edited.
 
-## Structure & boundaries
+## Area rules
 
-Map and reasoning: `docs/architecture.md`.
+A rule for one part of the code lives in `.claude/rules/<area>.md`, which loads
+when you read a file its `paths:` cover. Each rule ends with its kind: `choice`
+is this project's convention, its reason in the doc its section names; `fact`
+is library behaviour, with the version it was seen on and its probe, or "no
+probe" where none exists yet.
 
-- `src/features/<name>/` holds all fourteen features, auth and onboarding included;
-  `src/screens/` holds only `SplashScreen` and `NotFoundScreen`. Feature shape:
-  `manifest.ts` (`id` = dir name), `screens/` (+ `registration.ts`), `hooks/`,
-  `components/`, colocated `.graphql`.
-- **The registry split is load-bearing.** Navigation iterates `registry.ts`;
-  launch-path code reads `registry.static.ts` (i18n, push routes) and
-  `registry.cache.ts` (type policies); the write kernel reads `registry.data.ts`
-  and the feed engine `registry.feed.ts`. Shell wiring goes in
-  `manifest.static.ts`, never an import of `registry.ts` — § Five registries.
-  Its gates hold it (`staticFeatureRegistry.test.ts`, `launchPathWeight.test.ts`,
-  the layer policies, `check:import-cycles`), not a measured launch time.
-- **Feature API boundary** (`boundaries/dependencies`; `BOUNDARY_ELEMENTS` in
-  `eslint/boundaries.js` is the one statement): a feature's `context/`,
-  `utils/`, `components/`, `cache/`, `hooks/mutations/`, `offline/` and
-  `graphql/` are internal; everything else — `screens/`, top-level `hooks/`, `ui/`, `testIDs.ts`,
-  `*Fragments.generated.ts` types — is importable. `catalog/` owns the grocery `Item`,
-  pickers and storage locations; its `ui/` is the shared grocery-item UI. Tests are exempt.
-- **Kit** (`src/hooks/`, `src/components/`): only what 2+ features use, no
-  `#features/*` import, no `.graphql`. `src/components/` has six tiers (atoms,
-  molecules, organisms, templates, providers, performance), placed by what a
-  component RENDERS (`atoms/README.md`). Review holds "no domain-named kit file" and "no kernel
-  module named after a feature" (navigation stacks exempt).
-- `src/entities/<entity>/` is an entity 2+ features write (its cache writers,
-  write descriptors and the documents they write to); it imports no feature.
-- `src/domain/` is logic 2+ features share and imports no feature, a type
-  included; `src/app/` is the composition root;
-  `src/bootstrap/` (core) is what every host runs to start the core.
-- **Two layers, by folder** (`scripts/lib/layers.js`): **core** runs without
-  React Native and loads with nothing installed; **mobile** is the React Native
-  app; the web host's plan is `docs/web-host-decision.md`. Core imports only core and `CORE_EXTERNALS` (`boundaries/dependencies`),
-  and the `core-portability` Jest project loads every core file in node. A file
-  that mixes layers moves; the map grows no exception. In a feature, a hook that
-  renders, picks an icon or reaches a device sits beside its UI, and a shape
-  both sides read goes in its `types.ts`.
+| File            | Covers                                                                        |
+| --------------- | ----------------------------------------------------------------------------- |
+| `data-layer.md` | Apollo, the replica, fragments, local-first writes, reads and loading, resync |
+| `ui.md`         | screens, sheets, rows, spacing, Unistyles, motion, gestures, lists, forms     |
+| `react.md`      | React, the compiler, hooks                                                    |
+| `state.md`      | stores and contexts                                                           |
+| `domain.md`     | domain rules and the API contracts they encode                                |
+| `navigation.md` | navigation                                                                    |
+| `i18n.md`       | copy and translation                                                          |
+| `session.md`    | session end and token rotation                                                |
+| `testing.md`    | tests and probes                                                              |
+| `platform.md`   | hosts, ports, start-up, the feature registries                                |
+| `tooling.md`    | build, CI, lint config, docs                                                  |
+
+## Architecture
+
+Storage and the API are details behind the app's own types, so swapping one
+stays inside the data layer; UI libraries are used directly. New code follows
+the rules below; old code moves when a change touches it. Map, folder roles and
+reasoning: `docs/architecture.md`.
+
+- **Dependencies point toward the domain**: presentation → hooks → domain ←
+  data layer, where presentation may also read an entity data module's read
+  hooks and a hook its feature's `offline/`. The data layer is `offline/`,
+  `cache/`, `graphql/`, all of `src/entities/<entity>/` but its `domain/`,
+  generated files, `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/` and
+  `src/apollo/`. Every `src/` file has exactly one role
+  (`eslint/dependencyRoles.js`: the first role whose globs match it, `support`
+  for the rest), and lint names what each role may import.
+- **A type the UI reads is the app's**, written in a feature's or entity's
+  `domain/` (`src/domain/` when 2+ features share it) under the app's name,
+  matching the API's only where the two coincide. Generated GraphQL and row
+  types stay in the data layer, which maps them.
+- **A business rule is a pure function in `domain/`**.
+- **Reuse before you write.** Search for the component, hook or helper that
+  exists and use or generalise it. One piece of knowledge, such as a rule, a
+  format or a mapping, has one home, so a second feature that needs it moves it
+  into the kit, `src/domain/`, an entity or `catalog/ui/` (the shared
+  grocery-item UI). Code that only looks alike is extracted at the third copy
+  (the rule of three): a wrong abstraction costs more than a duplicate.
+- **Where shared code lives.** The kit (`src/hooks/`, `src/components/`) holds
+  only what 2+ features use, with no `#features/*` import, no `.graphql`, no
+  domain-named file and no kernel module named after a feature (navigation
+  stacks exempt). `src/entities/<entity>/` is an entity 2+ features write and
+  imports no feature. `src/domain/` is logic 2+ features share and imports no
+  feature, a type included. `src/app/` is the composition root; `src/bootstrap/`
+  (core) is what every host runs to start the core.
+- **A shared mechanism changes on one feature first**, and its contract is fixed
+  before the rest move.
+- **Two layers, by folder**: **core** is every path `tsconfig.core.json`
+  includes (`scripts/lib/layers.js` reads it), runs without React Native and
+  loads with nothing installed; **mobile** is every other `src/` file. Core
+  imports only core and `CORE_EXTERNALS`, and the `core-portability` Jest
+  project loads every core file in node. A file that mixes layers moves; the
+  list grows no exception.
 - **Core reaches the device only through a port** (`requirePlatform`,
   `src/platform/`), read where it is used and never while a module loads
   (`coreLoadsWithNothingInstalled.test.ts`, `installEvaluatesEagerly.test.ts`,
-  `platformInstallOrder.test.ts`); persisted stores hydrate when the host
-  starts them (`startPersistedStores`). A host registers its presenters,
-  its session steps (`registerSessionHost`) and its start-up steps (`StartupHost`).
-- **One list of source roots** (`scripts/lib/sourceRoots.js`): codegen, the
-  manifest, readers, GraphQL lint and the scanner tests read it, so a new
-  scanner takes its roots from there and a host's root is added there only.
+  `platformInstallOrder.test.ts`).
 - **A capability a fork or build may switch off is a `FeatureFlag`**
   (`src/config/featureFlags.ts`), read only through `useFeatureFlag`; with it off
   its feature works as before, so it plugs in through an optional prop or a
-  selector hook, never a branch inside existing code — `docs/architecture.md`.
-- **Aliases** are added ONLY in `tsconfig.json` `paths`. Each top-level `src/`
-  folder is `#<name>`; irregular: `#operations`, `#generated`,
-  `#/test-utils/*` → `__tests__/helpers/*`.
-- **A `src/` module or export needs a PRODUCTION importer** (`check:dead-modules`):
-  a test or `jest.mock()` does not count, so dead code goes with its test; a
-  deliberate test seam is tagged `@internal`.
-- **Every member a hook returns is read by production code**
-  (`hookMembersAreConsumed.test.ts`). An unread one is a gap to wire or code to
-  delete, never an allowlist entry.
-
-## State ownership
-
-- **Server owns it → Apollo; else Zustand** via `#store/useAppStore`'s named
-  hooks, never a whole-store subscription; a context only for what a subtree
-  passes down.
-- **A feature store calls `registerSessionScopedStore(name, reset)`**
-  (`sessionEndLeavesNoData.test.ts`).
-- **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
-  is `Query.notificationSummary` (`NotificationSummary:<userId>`), stated by
-  every notification write's payload; a local write moves it by a delta only
-  until the response lands, never after one; a server event re-reads
-  `notificationSummary`; `addNotificationToFeed` scopes with
-  `skipUnmatchedFilterVariants` — `docs/apollo-client-patterns.md` § Server
-  events, the unread badge, and write scoping.
+  selector hook, never a branch inside existing code.
+- **Server owns it → the replica's rows for a scope it holds, Apollo for the
+  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
+  whole-store subscription. A context only for what a subtree passes down.
 
 ## TypeScript & comments
 
-- **Types come from codegen**, never hand-written.
-- **A condition the types say cannot matter is an error** (`no-unnecessary-condition`,
-  all production `src/`). **Never delete a runtime guard to satisfy it**: delete a
-  dead branch, or widen the type where DECLARED — annotate the receiving variable
-  (not a destructured binding, which CFA re-narrows), or `switch` + `default` over
-  a closed enum. `docs/architecture.md` § Type-level gates.
+- **Transport and storage types come from codegen**, never hand-written; the
+  app's domain types are written in `domain/`.
+- **Never hard-code an operation, `__typename`, entity, field name or error
+  code**: derive it from the generated `*Document`, `schemaTypes`, `ErrorCode`
+  or `TopLevelErrorCode`, in fixtures too.
+- **A condition the types say cannot matter is an error**
+  (`no-unnecessary-condition`, all production `src/`). **Never delete a runtime
+  guard to satisfy it**: delete a dead branch, or widen the type where DECLARED
+  — annotate the receiving variable with a non-union type such as
+  `{ data?: T }` (a union annotation, like a destructured binding, is narrowed
+  back by the assignment), or `switch` + `default` over a closed enum.
+  `docs/architecture.md` § Type-level gates.
 - **`noUncheckedIndexedAccess` is on**: bind and guard
-  (`const [first] = xs; if (!first) return;`); `!` only in tests. A lookup table
-  is keyed by its real key type (`sous-chef/no-string-keyed-lookup`).
+  (`const [first] = xs; if (!first) return;`); `!` only in tests. A lookup
+  table is keyed by its real key type (`sous-chef/no-string-keyed-lookup`).
+- **Prefer inference**: delete the hand-written or `unknown` type that blocks
+  it; no generic, annotation or cast at the call site. Write a type only for a
+  return contract, an untyped `DocumentNode` or an empty literal. A type
+  argument that loosens a check (`seedFragment<Record<string, unknown>>`) is a
+  cast: give the value its real type.
+- **A finding is fixed at its defect.** A rewrite that only quiets the rule
+  (`Record<string, V>` → `satisfies`) is no fix; with no real fix, leave the
+  code and say so.
 - **A comment says only what code cannot** — a library gotcha, an invariant an
   edit would silently break. Present tense; one to three lines, no run over six;
   under half the code in a 60+ line file; no `@param` echoing the signature.
   Rationale goes in the PR or `docs/`, history in git — `docs/architecture.md`
-  § Comments.
-
-## GraphQL & Apollo
-
-Deep dive: `docs/apollo-client-patterns.md`; offline model:
-`docs/local-first-architecture.md`.
-
-- **What renders gets data from a data hook**, as plain values and callbacks: its
-  feature's `hooks/`, or a `use*.ts` beside the UI that owns a display query
-  (`COLOCATED_DATA_HOOKS`). **A write is a core hook's**: no mobile-layer module
-  imports `useMutation` (`mobileIssuesNoWrites.test.ts`); a host's device
-  services write about the device through the client. The `src/apollo` import
-  zone and `sous-chef/hook-returns-no-library-type` hold part of the rest; a
-  screen or component calling `useQuery` or the client directly is caught only
-  by review. `useFragment` and masking types stay allowed.
-- **Fragments**: a component or hook owns a sibling `<Consumer>_<entity>`
-  fragment; screens spread children's, queries the screen's. A core document
-  spreads only core fragments (`documentOwnership.test.ts`), so a list a core
-  hook runs spreads `<entity>_listed` and its cells read their fragment by id
-  (`listedFragmentsCoverCells.test.ts`).
-- **Never `readFragment` while rendering**: a masked result keeps its identity
-  when only masked fields change, so the read freezes. `useFragment`
-  (`from: x ?? null`), or `useFragmentList` for a list (`renderTimeReadFragment`).
-  Probe: `maskedResultIdentity.library.test.ts`.
-- **A mutation returns what the queries read** (`find-stale-cache-fields`,
-  strict): it spreads the generated `...<Type>Readers` (`src/graphql/readers/`,
-  `npm run codegen:readers`) on each entity it returns and on the collection
-  whose totals it moves, plus its hook's own fragment. A removal returns only
-  the key; connections stay with their edge writers.
-- **A response that states a count settles it**: no handler adjusts on top
-  (`carriesListTotals`, `carriesPantryCount`).
-- **A local-first write is one `LocalWrite`**, bound to its document by
-  `bindLocalWrite` beside it (a feature's `offline/localWrites.ts`; shared documents'
-  `sharedWrites.ts`) and sent through `useLocalWrite(binding, settle)` (its core
-  `sendLocalWrite` outside a hook), which checks the inputs against the write; held
-  as an optimistic layer (`localWriteCoverage.test.ts`): the root holds
-  only what the server said, and a refusal just drops the layer. `apply` re-runs, so it
-  is deterministic (`sous-chef/local-write-is-deterministic`). **`commit` writes what
-  the answer does NOT state**, so read the mutation's selection first; no gate catches
-  a `commit` that misses one — `docs/local-first-architecture.md` § 2.
-- **A refusal keeps the change** (`QueueStatus.REFUSED`, the Changes not saved list):
-  a `LocalWrite` declaring `conflict` settles a `VERSION_CONFLICT` from the row
-  (`conflictOutcome`), and `recoverable: false` is only for a flow with its own
-  retry — `docs/local-first-architecture.md` § Offline queue.
-- **A local-first create writes its row with `writeLocalEntity`** over a row
-  fragment spreading the entity's readers: known, else held, else the SDL
-  neutral (`generate-optimistic-fillers`). A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
-  and 1+ hook. List cells are **strict** (`null` on `!complete`); detail panels and
-  sheets **resilient** with guarded scalar reads. A detail screen offline falls back
-  to a complete smaller fragment, read with `useFragment` by entity, never to a
-  partial read; an edit form reads its fragment by entity, and the row carries it.
-- **A selection that spreads a fragment on a type with an `id` selects `id`
-  directly** — masking hides the spread's `id` and `cache.identify` throws
-  (`sous-chef/selects-key-field-directly`).
-- **`Unmasked<>` only where Apollo's signature carries it**: an
-  `optimisticResponse` return, or data a cache writer round-trips through
-  `readFragment`/`writeFragment`. Never a prop, state or render-facing return;
-  never `@unmask`.
-- **`errorPolicy: 'all'` is the default: a failed mutation RESOLVES
-  `{ data: undefined, error }`** — handle failure on the result, not only in a `catch`.
-- **Settle a write with `settleMutation`** (`applied | queued | failed`; queued
-  is never a failure) and narrow with `appliedPayload(data)`
-  (`writesSettleThroughOneMechanism.test.ts`).
-- **`localFirst` goes on the `useMutation` options**, which `useLocalWrite` sets; a
-  per-call context object replaces the hook's, so extra keys use the callback form
-  (`sous-chef/queueable-write-is-local-first`).
-- **Pick a mutation pattern from `docs/apollo-client-patterns.md` § Choosing a pattern** (no `update` callback by
-  default, `refetchQueries` last); build optimistic responses from
-  `cache.readFragment` + spread, never hand-rolled shapes.
-- **A field with a write-time invariant goes through its ONE writer** —
-  `cache.writeFragment` (`writePurchaseInfo`), never `cache.modify`.
-- **An optimistic entity is COMPLETE for every query reading it**: a new read
-  field reaches every connection writer (builder, create and its replay,
-  move/restock, subscription read-back) — `optimisticEntityCompleteness.test.ts`.
-- **Suspense hooks are not adopted** (`docs/apollo-client-patterns.md`
-  § Apollo Client 4.x Notes).
-- **Gate a screen on `loading && !data`, NEVER `loading`** — it is true on every
-  mount, warm cache or not. A defaults-filling hook returns a flag
-  (`hasLoadedSettings`); the loading branch stays inside the header wrapper.
-- **A query that must not run yet takes `skipToken`**, never `skip:` with
-  placeholder variables. `skipToken` keeps the last run's data, so a hook whose
-  subject can change while skipped checks `result.variables` first. Probe:
-  `useShoppingListItemsQuery.test.ts`.
-- **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Probe: `loadingOnMount.library.test.ts`.
-- **A read in flight never undoes a local-first write** (`localWritePrecedenceLink`):
-  the write answers it from the cache and its late answer lands under the write's
-  layer, so no hook refetches for this. Probe: `inflightReadVsLocalWrite.test.ts`.
-- **A field `merge` identifies a row by its reference** (`readEdgeNodeId`,
-  `fieldPolicyReadsRowId`): a row selecting its parent is not stored yet when the
-  parent's merge runs. Probe: `normalizedRowMergeProbe.test.ts`.
-- **Every network read of a versioned row selects `version`** (`sous-chef/network-read-selects-version`;
-  a removal's key is no read),
-  and an answer's older copy never replaces a newer row (`answerOrderingLink`). Never invent or
-  default a version: a write sends it as the lock. Probe: `normalizedRowMergeProbe.test.ts`.
-- **Offline has one meaning**: `useIsApiUnavailable` (`isApiUnavailable` outside
-  React), the decision the read path acts on. Raw `isOnline` is transport's: it
-  reads as online through an API outage on working Wi-Fi
-  (`offlineHasOneMeaning.test.ts`).
-- **A miss offline is never an answer**: data the device does not hold is
-  `useDataState`'s `offline`, never "none", "not found" or empty days, and a
-  search with no held match says so through `useNoMatchCopy`. No gate holds this;
-  each screen classifies its own read.
-- **Resync is `RefetchEventManager`** (`src/apollo/refetchEvents.ts`): app
-  foreground, API reachable, socket reconnect, after the queue drains. Never add
-  a refetch listener; a search, preview or analytics query sets `refetchOn: false`
-  (`transientQueriesDeclineResync.test.ts`), and a lazy query re-issued to refresh
-  sets `nextFetchPolicy: 'network-only'`. Probe:
-  `lazyReexecuteFetchPolicy.test.tsx`.
-- **Envelope + `node { id }` event subscriptions run `fetchPolicy: 'no-cache'`**
-  (`eventSubscriptionFetchPolicy.test.ts`); **every `useSubscription` is followed
-  by `useSubscriptionTransportRecovery`** (`transportRecoveryCoverage.test.ts`);
-  **a WebSocket close is judged by code** (`src/apollo/links/wsCloseCodes.ts`),
-  never reason.
-
-## Session end & token rotation
-
-Mechanism: `docs/session-and-transport.md`. No gate holds these.
-
-- **`authService.logout()` is the only sign-out**; `SESSION_SCOPED_STATE` lists
-  what it removes (`sessionEndLeavesNoData.test.ts`).
-- **Never `client.stop()`**: one client serves every session, and `stop()` ends
-  its watched queries and disconnects resync for good; `clearStore` cancels what
-  is in flight (`sessionEndKeepsResync.test.ts`).
-- **A session end STOPS things before clearing**: `runSessionTeardown()` first,
-  the sign-out gate is one counted `whileSessionEnds` scope held through the
-  store reset, `queueManager.onLogout()` only on deliberate sign-out, `/health`
-  keeps probing.
-- **A session end mints nothing**: `setTokens` refuses a pair inside the scope,
-  and a refresh that outlives its session is discarded (`refreshToken.ts`) —
-  `/revoke` retires the whole token family, its successor included.
-- **Push delivery follows the session**: every session end revokes its refresh
-  token (`POST /revoke`, parked in the keychain until the API answers), never
-  the push token. `login`/`register` await `ensureDeviceId()` or the session is
-  bound to no device.
-- **A session end DROPS the socket client** (`disposeWebSocket()`), not just
-  disposes it; no second reconnect loop; reconnect pacing goes in `url()`.
-- **`AUTH_REFRESH_TOKEN_SUPERSEDED` ≠ `_INVALID`** — never sign out on the first;
-  retry only once a different token is stored (`retryWithSuccessorToken`).
-- **Only ONE transport presents the refresh token** (`registerRefreshInFlightCheck`);
-  **never send on a dead access token** — await `proactiveTokenRefresh()`.
-- **`getDeviceId()` is sync and never mints; `ensureDeviceId()` is the async
-  single-flight resolver** (`singleDeviceIdentity.test.ts`).
-- **Setting a password uses `newPasswordRule`; signing in uses `passwordRule`**,
-  each mirroring the server (`auth.test.ts`).
-
-## UI layer
-
-Mechanism, evidence and traps for everything below: `docs/ui-layer.md`.
-
-### One mechanism per concern
-
-Each concern is solved once; an import ban or `sous-chef/*` rule names the
-replacement when you reach past it — a growing list (`FlashList`), an image
-(`CachedImage`), a modal (`useStandardBottomSheet` / `alertService`), a date or
-quantity (`src/utils` formatters), money (`useMoney`, at its currency's
-`decimalPlaces`), device storage (a Zustand slice), loading
-(`Loading`), a toast (`toastService`), navigation (`useAppNavigation`), text
-(`<Text role>` + `tone`), inputs (`ThemedTextInput`), icons (`<Icon tone>`),
-colour and spacing (`theme.*`), elevation (`theme.shadows`), text on a fill (its
-`on*` token), local search (`useLocalSearch`), and nothing for reduce motion or
-memoization. A screen is `Screen` or a preset over it (`SubScreen` for a pushed
-screen, `FormScreen`, `DetailTemplate`, …) and never assembles its own header,
-back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
-`headerGeometry.test.tsx`). No gate holds these:
-
-- **A sheet is `Sheet`; a centred dialog is `Dialog`; a full-screen form is
-  `FormScreen`.**
-- **A list row is a `RowCard` + `rowSurface` + `rowContent`**: its own card
-  (the primitives carry no gap, radius or shadow), the `theme.layout.row*`
-  steps, `rowType` for its text, `StatusLine` for its status, and its photo or
-  nothing (no placeholder or stand-in icon).
-- **A control that switches what a screen shows is `ModeTabs`**, with the
-  view's actions in `trailing`; a choice inside a form is a `SegmentedControl`.
-- **Radius and z-index are `theme.*` tokens; a duration, spring or curve is
-  `theme.motion`.**
-- **A shared actions bag is `createActionsContext`**; a value read while
-  rendering is `createValueContext`.
-- **A form is react-hook-form + a yup schema beside it**; a write's outcome is
-  `settleMutation`.
-
-### Screens, sheets, rows
-
-- **`Screen` never applies the top inset** — the navigator does. A bare
-  `<SafeAreaView>` (no `edges`) insets all four sides.
-- **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
-  handle slot; `view` and `form` scroll their content, a form sized to it.
-  A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).
-- **A `Dialog` stays mounted and is driven by `visible`**: unmounting it skips
-  the fade-out and can orphan its scrim on Android. Content goes in
-  `DialogBody`, actions in `DialogFooter`.
-- **Spacing: no component carries an outer margin; the parent's `gap` spaces
-  blocks** — `pageTop` under every header (`Screen` `leadIn`), `sectionGap`
-  between a page's sections, `stackGap` within a form, sheet or section;
-  rows outside a list sit in `RowGroup`; a touch target is pulled so space is
-  measured to what is drawn; controls fixed above a list are `ListWithControls`,
-  whose gap to the rows does not scroll (`componentRootsCarryNoOuterMargin.test.ts`,
-  `rowsOutsideListsAreGrouped.test.ts`, `listUnderControlsTakesNoLeadIn.test.ts`;
-  `docs/ui-layer.md` § Spacing).
-- **A row thumbnail carries no margin** (`rowContent`'s `gap` spaces it). **A
-  skeleton row uses the same primitives; its container adds NO gap**, and owns
-  the gutter only when it is a standalone sibling list.
-
-### Unistyles
-
-- **`StyleSheet.create(theme => …)`** styles RN primitives; runtime flags go
-  through `const variantStyles = styles.useVariants(…)`, read from what it returns
-  (`sous-chef/use-variants-return-is-read`); a per-element value is a dynamic
-  function style. Merge a caller style as `style={[styles.x, callerStyle]}`. An element that can't take a
-  typography `role` spreads `...theme.type.<role>`. Switches use `BaseSwitch`.
-- **`withUnistyles(Component)`** themes a third-party component's props. A wrapper
-  2+ files use lives in `src/components/atoms/themedComponents.tsx`; a single-use
-  one stays beside its user.
-- **Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`**: it
-  replaces a function-style `style` with `{}`, by design upstream. RN's needs no
-  wrapper.
-- **A node reanimated animates takes no themed Unistyles style**
-  (`sous-chef/animated-node-takes-no-themed-style`): the React commit after a
-  theme change puts the old values back at and under a Reanimated view. Themed
-  values go in a theme-only `useAnimatedStyle` over `useAnimatedTheme()`, or on
-  a non-animated parent. A Reanimated container with a scroll-driven style and
-  themed descendants renders `<ThemeEpochSentinel />` (`CollapsingHeroDetail`).
-- **`useUnistyles()` only for runtime metadata** (`rt.*`); a `theme.*` read
-  re-renders on every theme change. The cross-library exceptions are listed in
-  `docs/ui-layer.md`.
-- **Unistyles runs through `withUnistylesConfig`, outermost in `metro.config.js`**,
-  with no Babel plugin (having both throws). A StyleSheet records what it reads
-  at runtime, and RN components are swapped inside `node_modules` too; a raw one
-  is imported from `react-native/index.js`. A config change needs `--reset-cache`.
-
-### Theme: elevation, colour, motion
-
-- **The shadow ramp is PER THEME**; `src/theme/foundations/shadows.ts` is the only
-  place a `boxShadow` geometry is written, except a shadow whose colour is the point.
-- **The motion scale stops at 300 ms**; a loop's longer period stays a literal.
-- **Never branch an animation on reduce motion** — Reanimated applies it.
-  `useMotionEnabled()` is the ONE read, for what a zero duration can't stop. Probe: `reanimatedReduceMotion.library.test.ts`.
-- **State moving one node is a Reanimated CSS transition; a self-running loop is a CSS
-  animation**, both gated by `useMotionEnabled()` (CSS ignores reduce motion). Shared
-  values are for gestures, scroll, live values and orchestrated motion — `docs/reanimated.md`.
-
-### Gestures & scroll hosts
-
-- **The default `Pressable` comes from `#components/atoms/themedComponents`.** Inside a
-  `Swipeable`, a `GestureDetector` chain or `RectButton`-style coordination, use
-  RNGH's. Use RNGH's `ScrollView` only when RNGH gestures sit inside it.
-- **A FlashList whose rows carry RNGH gestures renders
-  `renderScrollComponent={SwipeAwareScrollComponent}`**: RNGH's refresh control needs
-  it, and RNGH's own takeover cancellation is measured on one list only. A list with
-  no RNGH rows may be exempted in `eslint/project.js`
-  (`sous-chef/flashlist-declares-scroll-component`). Probe: `rnghNestedScroll.library.test.ts`.
-- **Pull-to-refresh matches its host** (`sous-chef/rngh-refresh-control-matches-host`):
-  an RNGH host takes an explicit `refreshControl={<ThemedRefreshControl … />}`
-  (a bare `onRefresh` builds RN's control, which drops RNGH's gesture); a plain
-  RN host takes `PlainScrollRefreshControl`; a standalone RNGH scroller renders
-  `SwipeAwareScrollComponent`, never a hand-rolled RNGH `<ScrollView>`, or the
-  Android spinner parks. Probe: `withUnistylesPropPassthrough.library.test.ts`.
-- **`SwipeAwareScrollComponent`'s `nestedScrollEnabled={false}` stays** until a
-  real-finger A/B measures it. Probe: `rnghNestedScroll.library.test.ts`.
-
-### Bottom sheets
-
-- **Drive a sheet with `visible` + `onDismiss`**; never inline `BottomSheet`,
-  which conflicts with the global backdrop.
-- **A sheet opens fresh**: its form state lives in its content, which gorhom
-  unmounts on dismiss, so no `prevVisible` reset; what a sheet deliberately
-  keeps lives in its parent.
-- **Every text input inside a sheet resolves to gorhom's `BottomSheetTextInput`**:
-  a text input is only ever `ThemedTextInput`, which asks gorhom where it renders
-  (`useInBottomSheet`); gorhom's throws outside a sheet.
-- **A form sheet names no stops** (`sheetStops.test.ts`): a `Sheet` without
-  `snapPoints` sizes to its content, and gorhom's `interactive` lift raises it
-  above the keyboard; its scroll view is plain, never keyboard-aware, which would
-  scroll for the keyboard while gorhom moves the sheet. A sheet set to `extend`
-  has one stop. Never hardcode `bottomOffset` or pass it `undefined` (it
-  defaults to `theme.spacing.md`); it measures from the input's bottom edge.
-- **A scrollable in a sheet sits in a `View style={{ flex: 1 }}`, never in
-  `BottomSheetView`**, which is absolute with no height
-  (`sous-chef/no-scrollable-in-bottom-sheet-view`).
-
-### Lists (FlashList v2)
-
-- **A FlashList is `flexBasis: 0`, so its host gives it a height**
-  (`sous-chef/recycling-list-host-is-bounded`). No `estimatedItemSize` workalike.
-- **Never feed FlashList `data` from `useDeferredValue` or inside
-  `startTransition`**: production fatal `not enough layouts` —
-  `docs/flashlist-layout-index-race.md`.
-- **A list using `useFlashListPerformance` passes `perfCallbacks.CellRendererComponent`
-  AND `onCommitLayoutEffect`**; the renderer is per-session sampled, so
-  `undefined` is normal — `docs/flashlist-performance-analysis.md`.
-- **A skeleton over a mounting FlashList releases on `hasContentLayout`**, never
-  on loading flags or `onLoad`; its cover exists from the list's FIRST commit,
-  and a settled EMPTY list releases on `rowCount: 0`.
-- **`InteractionManager` is gone from React Native** (reading it throws in development); use `requestIdleCallback`.
-
-### Pickers, row actions, forms
-
-- **Autocomplete hooks use `useAutocompleteSearch`** (`src/features/catalog/hooks/`):
-  `localFirst: true` only for a complete reference set; offline, a network picker
-  answers from its `fallbackItems` by itself, and staleness is handled centrally.
-  `InlineAutocomplete` caps at 6,
-  else a modal picker; a stacked picker sets `stackBehavior="push"`.
-- **Wrap vertically stacked form content in `DropdownStack`**; never hand-roll
-  zIndex chains — the failure is device-only.
-- **A swipeable row takes `leftActions` / `rightActions` of `SwipeAction`
-  descriptors**; `key` is also the accessibility action name. Edit and delete
-  builders live in `SwipeableItem/commonActions.ts`; `removesRow` is read by the
-  row renderer.
-- **`DynamicFormFields` renders a `component` NAME through the registry** that
-  `FieldRendererProvider` supplies in `App.tsx`; callbacks travel in `props`; an
-  entry rendering its own message sets `ownsErrorDisplay`.
-- **A field the user can fix is reported ON the field**; alerts are for
-  submission failures.
-- **Validation is a yup schema beside the form** via `yupResolver`, `Controller`
-  and `handleSubmit(onValid, reportValidationErrors)`; the submit hook does not
-  validate. Messages resolve LAZILY (`key => () => t(key)`,
-  `src/utils/validation/common.ts`).
-- **A cross-field rule needs an explicit `trigger()`**, or `rules={{ deps }}` where
-  a `Controller` owns the write; a field a rule reads lives IN the form
-  (`validationMessagesAreRendered.test.ts`). A paged form maps field → page
-  (`FIELD_PAGE`) and navigates before reporting.
-- **`dirtyFields` omits clean fields**: read it for truthiness, assert `toBeUndefined()`.
-- **An editable quantity is seeded by `formatQuantityForInput`**: a cooking
-  fraction only where it equals the value to three places, else the number
-  rounded to three, in the device's decimal separator (`notation: 'decimal'` when
-  the keypad has no `/`). Display rounds to at most three decimals (1/8 is 0.125).
-  **`quantityInput` is re-formatted, never shown verbatim** — the API echoes it as a float string.
-
-### Navigation
-
-- **Navigators default to `inactiveBehavior: 'pause'`; only `HomeTabs` and the
-  root `Home` screen set `'none'`** (`HomeTabs.test.tsx`, `RootNavigator.test.tsx`).
-- **Under `'none'`, a secondary consumer of another tab's query stands its watcher
-  down while blurred**: `skip: !isFocused` via `useFocusEffect`, plus
-  `fetchPolicy: 'cache-first'` (load-bearing), plus `usePreservedConnection`.
-  Reference: `useRecipeDiscovery`.
-
-## React Compiler & worklets
-
-- **No `useMemo`/`useCallback`/`React.memo`** until a profile shows a re-render
-  on unchanged props, noted in a comment. Hook returns and inline `renderItem`s
-  are already memoized; a dependency-array reference is a module-scope function
-  (`syncAsAccountDefault`, `useDefaultHome.ts`). Memoization skips re-renders,
-  never a mount: a slow `(mount)` needs fewer elements.
-- **`check-compiler-bailouts` holds production `src` to zero bailouts and zero
-  `'use no memo'`.**
-- **A `finally` (or catch-less `try`), or a value block (`?.` `??` `&&` `||`
-  ternary) inside a `try` body, bails the whole function** — move the conditional
-  after the `try`; `src/utils/finallyHelpers.ts` for `finally`. Probe: `compilerTryShapes.library.test.ts`.
-- **Never read or write `ref.current` during render** — adjust state during render.
-- **A `scheduleOnRN` callback is defined in RN scope with only primitive extra
-  args** (capture functions by closure) — `docs/rules/restricted-syntax.md`.
-
-## i18n
-
-Mechanism: `docs/i18n-architecture.md`. Lint holds the module-level `t`, `t`
-defaults, prose literals, rendered enums, number–noun concatenation, and server
-`message` text reaching the screen.
-
-- **A feature owns its copy** (`src/features/<name>/locales/`, registered via
-  `manifest.static.ts` and `src/i18n/localeTypes.ts` —
-  `featureLocaleRegistration.test.ts`); `src/i18n/locales/` is shared copy, whose
-  `errors.*`, `empty.*`, `labels.*` are the one home (`canonicalVocabulary.test.ts`).
-- **The product name is `{{appName}}`** (`appNameInterpolation.test.ts`).
-- **Keys are typed** (`TranslationKey`, `KeyUnder<'prefix'>`; `isTranslationKey`
-  for server data). Never cast a string to a key.
-- **Plural categories are derived** (`completePluralCategories`); a missing one
-  falls to `fallbackLng`. Probe: `pluralCategories.test.ts`.
-- **Never inflect for the reader's gender** (`addresseeGender.test.ts`); an
-  interpolated `{{resource}}`/`{{entity}}` takes a frame nothing agrees with
-  (`entityLabelAgreement.test.ts`).
-- No guard proves completeness: prose under a name none of them reads passes all of them.
-
-## Testing
-
-Patterns: `docs/development.md` § Testing.
-
-- Assert a mutation on the **cache**; drive a failure with a mock carrying
-  `error`, never a stubbed throw.
-- A mock's `data` is completed from the SDL: state only what you assert on;
-  `partial: true` opts out. `operationMocks: []` is not "answer from the schema".
-  A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`).
-- **`Environment` and `Telemetry` are auto-mocked** (`jest.setup.js`): override
-  with `mockReturnValue`, never a partial `jest.mock` factory.
-- Never stub a react-hook-form form with an object: use the real hook, and pair
-  `mockImplementation` with `jest.restoreAllMocks()`.
-
-## Bundled credentials
-
-Classify every credential-shaped `KEYS` var `PUBLIC_BY_DESIGN` (never an
-infrastructure credential) or `ACCEPTED_FINDINGS` (`check-bundled-secrets.mjs`).
-Launch-argument auth is gated on the signed artifact (`check-launch-arg-auth.mjs`).
-`docs/bundled-credentials-decision.md`.
-
-## Documentation
-
-`docs/README.md` indexes every doc. Most used: `docs/architecture.md` ·
-`docs/apollo-client-patterns.md` · `docs/local-first-architecture.md` ·
-`docs/session-and-transport.md` · `docs/ui-layer.md` ·
-`docs/development.md` ·
-`docs/i18n-architecture.md` · `docs/rules/README.md`.
+  § Comments. A decision record keeps its own history
+  (`.claude/rules/tooling.md`).

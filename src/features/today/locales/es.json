@@ -9,6 +9,8 @@
     "openMealPlan": "Abre tu plan de comidas",
     "itemsLeft_one": "Queda {{count}} artículo por comprar",
     "itemsLeft_other": "Quedan {{count}} artículos por comprar",
+    "unreadCount_one": "{{count}} sin leer",
+    "unreadCount_other": "{{count}} sin leer",
     "householdHint": "Cambia o gestiona tus hogares",
     "tutorialHouseholdTitle": "Toca para gestionar hogares",
     "tutorialHouseholdSubtitle": "Cambia entre hogares o gestiona la configuración del hogar",

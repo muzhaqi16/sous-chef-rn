@@ -1,8 +1,7 @@
-import { useAppStore, useUser } from '#store/useAppStore';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import { useHoldsSessionTokens, useUser } from '#store/useAppStore';
 
 export const useIsLoggedOut = () => {
   const user = useUser();
-  const holdsTokens = useAppStore(holdsSessionTokens);
+  const holdsTokens = useHoldsSessionTokens();
   return !user && !holdsTokens;
 };

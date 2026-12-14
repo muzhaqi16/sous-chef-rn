@@ -1,4 +1,4 @@
-import { RecurringPattern } from '#graphql/generated/schemaTypes';
+import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import {
   listFromTemplate,
   type CopyableList,
@@ -22,20 +22,20 @@ const byDays =
  * when the pattern names no larger period.
  */
 const RECURRENCE_ADVANCE = {
-  [RecurringPattern.Daily]: byDays(1),
-  [RecurringPattern.Weekly]: byDays(7),
-  [RecurringPattern.Biweekly]: byDays(14),
-  [RecurringPattern.Custom]: byDays(1),
-  [RecurringPattern.Monthly]: (from: Date, interval: number) => {
+  DAILY: byDays(1),
+  WEEKLY: byDays(7),
+  BIWEEKLY: byDays(14),
+  CUSTOM: byDays(1),
+  MONTHLY: (from: Date, interval: number) => {
     const next = new Date(from);
     next.setMonth(from.getMonth() + interval);
     return next;
   },
-} satisfies Record<RecurringPattern, RecurrenceAdvance>;
+} satisfies Record<RepeatPattern, RecurrenceAdvance>;
 
 /** A list with no pattern advances by days, as the server's null arm does. */
 export function advanceRecurringDate(
-  pattern: RecurringPattern | null | undefined,
+  pattern: RepeatPattern | null | undefined,
   interval: number,
   from: Date,
 ): Date {
@@ -48,11 +48,13 @@ export interface DerivedRecurringList extends DerivedList {
 }
 
 interface RollOptions {
-  pattern: RecurringPattern | null | undefined;
+  pattern: RepeatPattern | null | undefined;
   /** Absent counts as zero, matching the server's `?? 0`. */
   interval: number | null | undefined;
   /** Already resolved and localized by the caller. */
   name: string;
+  /** The new list's currency: its creator's preferred. */
+  currency: string;
   now?: Date;
   mintId?: () => string;
 }
@@ -71,6 +73,7 @@ export function nextRecurringList(
   return {
     ...listFromTemplate(source, {
       name: options.name,
+      currency: options.currency,
       ...(options.mintId && { mintId: options.mintId }),
     }),
     nextRecurringDate: advanceRecurringDate(

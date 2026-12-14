@@ -1,9 +1,6 @@
-# Moves a stack onto another catalog item. The payload's stack is the whole
-# entry, so the list row and the detail settle from it with no refetch.
-mutation ChangePantryItemItem(
-  $input: ChangePantryItemItemInput!
-  $today: LocalDate!
-) {
+# Moves a stack onto another catalog item, answering the stack whole so the
+# relink lands on the pantry's rows.
+mutation ChangePantryItemItem($input: ChangePantryItemItemInput!) {
   changePantryItemItem(input: $input) {
     __typename
     ... on ChangePantryItemItemPayload {
@@ -12,15 +9,6 @@ mutation ChangePantryItemItem(
       pantryItem {
         id
         ...PantryItemReaders
-      }
-      pantry {
-        id
-        ...PantryReaders
-      }
-      storageLocation {
-        version
-        id
-        ...StorageLocationReaders
       }
     }
     ... on DuplicatePantryItemError {
@@ -32,7 +20,9 @@ mutation ChangePantryItemItem(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

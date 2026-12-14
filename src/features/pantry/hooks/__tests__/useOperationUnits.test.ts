@@ -1,623 +1,152 @@
-import { renderHook } from '@testing-library/react-native';
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
 import {
-  ConsumptionUnitsForPantryItemDocument,
-  RestockUnitsForPantryItemDocument,
-  type ConsumptionUnitsForPantryItemQuery,
-} from '#features/pantry/graphql/pantry.generated';
-import { UnitType, UnitRole, UnitSource } from '#graphql/generated/schemaTypes';
-import { createApolloTestWrapper } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  aPantry,
+  aPantryItem,
+  type RankedUnitSeed,
+} from '#/test-utils/builders/pantry';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { useOperationUnits, PantryOperation } from '../useOperationUnits';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
-type RankedUnit =
-  ConsumptionUnitsForPantryItemQuery['consumptionUnitsForPantryItem'][number];
+const STACK = 'pantry-item-1';
 
-function makeRankedUnit(
-  overrides: MockPart<RankedUnit> = {},
-): MockPart<RankedUnit> {
-  return {
-    __typename: 'RankedUnit',
-    rank: 1,
-    source: UnitSource.Auto,
-    defaultIncrement: null,
-    commonFractions: null,
-    isWholeContainer: false,
-    unit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'unit-1',
-      name: 'gram',
-      symbol: 'g',
-      type: UnitType.Weight,
-      unitRole: UnitRole.Measurement,
-      commonFractions: null,
-      displayAsFraction: false,
-      hasStandardCountFactor: false,
-    }),
-    ...overrides,
-  };
-}
+/** A stack counted in grams, used and restocked in the units given. */
+const stackUsedIn = (
+  useUnits: readonly RankedUnitSeed[],
+  restockUnits: readonly RankedUnitSeed[] = [],
+): Seed =>
+  aPantry({
+    id: 'p1',
+    items: [
+      aPantryItem({
+        id: STACK,
+        unit: { symbol: 'g', type: 'WEIGHT' },
+        useUnits,
+        restockUnits,
+      }),
+    ],
+  });
 
-function consumptionMock(
-  units: ReturnType<typeof makeRankedUnit>[],
-  variables = { pantryItemId: 'pantry-item-1' },
-): MockFor<typeof ConsumptionUnitsForPantryItemDocument> {
-  return {
-    request: { query: ConsumptionUnitsForPantryItemDocument, variables },
-    result: { data: { consumptionUnitsForPantryItem: units } },
-  };
-}
+const GRAMS: RankedUnitSeed = { symbol: 'g', type: 'WEIGHT' };
 
-function consumptionErrorMock(
-  variables = { pantryItemId: 'pantry-item-1' },
-): MockFor<typeof ConsumptionUnitsForPantryItemDocument> {
-  return {
-    request: { query: ConsumptionUnitsForPantryItemDocument, variables },
-    error: new Error('Query failed'),
-  };
-}
+const unitsOf = (
+  operation: PantryOperation,
+  seed: Seed[] = [],
+  options: { consumeUnitId?: string; pantryItemId?: string } = {},
+) =>
+  renderHookOnDevice(
+    () =>
+      useOperationUnits({
+        pantryItemId: STACK,
+        trackingUnitId: 'unit-g',
+        trackingUnitType: 'WEIGHT',
+        operation,
+        ...options,
+      }),
+    { seed },
+  ).result.current;
 
-function restockMock(
-  units: ReturnType<typeof makeRankedUnit>[],
-  variables = { pantryItemId: 'pantry-item-1' },
-): MockFor<typeof RestockUnitsForPantryItemDocument> {
-  return {
-    request: { query: RestockUnitsForPantryItemDocument, variables },
-    result: { data: { restockUnitsForPantryItem: units } },
-  };
-}
-
-function restockErrorMock(
-  variables = { pantryItemId: 'pantry-item-1' },
-): MockFor<typeof RestockUnitsForPantryItemDocument> {
-  return {
-    request: { query: RestockUnitsForPantryItemDocument, variables },
-    error: new Error('Restock query failed'),
-  };
-}
-
-const defaultOptions = {
-  pantryItemId: 'pantry-item-1',
-  trackingUnitId: 'unit-1',
-  trackingUnitType: UnitType.Weight,
-};
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+const ids = (units: readonly { unitId: string }[]) =>
+  units.map(unit => unit.unitId);
 
 describe('useOperationUnits', () => {
-  describe('query routing', () => {
-    it('uses consumption query when operation is Consume', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionMock([makeRankedUnit()])],
-          }),
-        },
-      );
+  describe("the stack's own list", () => {
+    const usedOrBought = stackUsedIn([GRAMS], [{ symbol: 'bag' }]);
 
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits).toHaveLength(1);
-    });
+    it.each([PantryOperation.Consume, PantryOperation.Waste])(
+      '%s offers the units a use takes',
+      operation => {
+        const units = unitsOf(operation, [usedOrBought]);
 
-    it('uses consumption query when operation is Waste', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Waste,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionMock([makeRankedUnit()])],
-          }),
-        },
-      );
+        expect(units.loading).toBe(false);
+        expect(ids(units.allUnits)).toEqual(['unit-g']);
+      },
+    );
 
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits).toHaveLength(1);
-    });
-
-    it('offers the measured unit the stack profile earns, keyed by the stack alone', async () => {
-      // A bag with a net weight is consumable in grams only because the
-      // SERVER reads the stack's net weight; the client sends nothing but the
-      // stack id, so a profile field it does not hold still reaches the picker.
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            trackingUnitId: 'bag',
-            trackingUnitType: UnitType.Count,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [
-              consumptionMock([makeRankedUnit({ rank: 2 })], {
-                pantryItemId: 'pantry-item-1',
-              }),
-            ],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      const weight = result.current.groups.find(
-        group => group.type === UnitType.Weight,
-      );
-      expect(weight?.units.map(unit => unit.unit.symbol)).toEqual(['g']);
-    });
-
-    it('uses restock query when operation is Restock', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Restock,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [restockMock([makeRankedUnit({ rank: 1 })])],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits).toHaveLength(1);
+    it('a restock offers the units a restock takes', () => {
+      expect(
+        ids(unitsOf(PantryOperation.Restock, [usedOrBought]).allUnits),
+      ).toEqual(['unit-bag']);
     });
   });
 
-  describe('loading state', () => {
-    it('returns empty groups while loading', () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionMock([makeRankedUnit()])],
-          }),
-        },
-      );
+  it('waits for a stack the device does not hold, and for nothing with no stack', () => {
+    const waiting = unitsOf(PantryOperation.Consume);
+    expect(waiting.loading).toBe(true);
+    expect(waiting.groups).toEqual([]);
+    expect(waiting.defaultUnit).toBeNull();
 
-      expect(result.current.loading).toBe(true);
-      expect(result.current.groups).toEqual([]);
-      expect(result.current.allUnits).toEqual([]);
-      expect(result.current.defaultUnit).toBeNull();
+    const none = unitsOf(PantryOperation.Consume, [], {
+      pantryItemId: undefined,
     });
+    expect(none.loading).toBe(false);
+    expect(none.allUnits).toEqual([]);
   });
 
-  describe('skip behavior', () => {
-    it('skips consumption query when pantryItemId is undefined (no mock consumed)', () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            pantryItemId: undefined,
-            operation: PantryOperation.Consume,
-          }),
-        { wrapper: createApolloTestWrapper({ operationMocks: [] }) },
-      );
+  it("groups units by type, as ranked, the tracking unit's type first", () => {
+    const { groups } = unitsOf(PantryOperation.Consume, [
+      stackUsedIn([
+        { symbol: 'ml', type: 'VOLUME' },
+        GRAMS,
+        { symbol: 'pc' },
+        { symbol: 'oz', type: 'WEIGHT' },
+      ]),
+    ]);
 
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits).toEqual([]);
-    });
-
-    it('skips restock query when pantryItemId is undefined', () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            pantryItemId: undefined,
-            operation: PantryOperation.Restock,
-          }),
-        { wrapper: createApolloTestWrapper({ operationMocks: [] }) },
-      );
-
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits).toEqual([]);
-    });
-  });
-
-  describe("the server's per-stack list", () => {
-    const countUnit = (
-      id: string,
-      hasStandardCountFactor: boolean,
-      source = UnitSource.Auto,
-    ) =>
-      makeRankedUnit({
-        source,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id,
-          name: id,
-          symbol: id,
-          type: UnitType.Count,
-          unitRole: UnitRole.Portion,
-          commonFractions: null,
-          displayAsFraction: false,
-          hasStandardCountFactor,
-        }),
-      });
-
-    const renderConsume = (units: ReturnType<typeof makeRankedUnit>[]) =>
-      renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            trackingUnitType: UnitType.Count,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionMock(units)],
-          }),
-        },
-      );
-
-    it('offers an AUTO portion unit the server lists, universal factor or not', async () => {
-      // The server lists bulb for a garlic stack and accepts it.
-      const { result } = renderConsume([
-        countUnit('dozen', true),
-        countUnit('bulb', false),
-      ]);
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits.map(u => u.unitId)).toEqual([
-        'dozen',
-        'bulb',
-      ]);
-    });
-
-    it('keeps a CURATED count unit', async () => {
-      const { result } = renderConsume([
-        countUnit('clove', false, UnitSource.Curated),
-      ]);
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits.map(u => u.unitId)).toEqual(['clove']);
-    });
-
-    it('keeps the tracking unit', async () => {
-      const { result } = renderConsume([
-        countUnit('head', false, UnitSource.TrackingUnit),
-      ]);
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.allUnits.map(u => u.unitId)).toEqual(['head']);
-    });
-  });
-
-  describe('grouping', () => {
-    it('correctly groups units by UnitType with tracking type first', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [
-              consumptionMock([
-                makeRankedUnit({
-                  rank: 1,
-                  unit: asAbbreviation({
-                    __typename: 'Unit',
-                    id: 'u-g',
-                    name: 'gram',
-                    symbol: 'g',
-                    type: UnitType.Weight,
-                    unitRole: UnitRole.Measurement,
-                    commonFractions: null,
-                    displayAsFraction: false,
-                  }),
-                }),
-                makeRankedUnit({
-                  rank: 2,
-                  unit: asAbbreviation({
-                    __typename: 'Unit',
-                    id: 'u-ml',
-                    name: 'milliliter',
-                    symbol: 'ml',
-                    type: UnitType.Volume,
-                    unitRole: UnitRole.Measurement,
-                    commonFractions: null,
-                    displayAsFraction: false,
-                  }),
-                }),
-                makeRankedUnit({
-                  rank: 3,
-                  unit: asAbbreviation({
-                    __typename: 'Unit',
-                    id: 'u-piece',
-                    name: 'piece',
-                    symbol: 'pc',
-                    type: UnitType.Count,
-                    unitRole: UnitRole.Portion,
-                    commonFractions: null,
-                    displayAsFraction: false,
-                  }),
-                }),
-                makeRankedUnit({
-                  rank: 4,
-                  unit: asAbbreviation({
-                    __typename: 'Unit',
-                    id: 'u-oz',
-                    name: 'ounce',
-                    symbol: 'oz',
-                    type: UnitType.Weight,
-                    unitRole: UnitRole.Measurement,
-                    commonFractions: null,
-                    displayAsFraction: false,
-                  }),
-                }),
-              ]),
-            ],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-
-      expect(result.current.groups).toHaveLength(3);
-      expect(result.current.groups[0]!.type).toBe(UnitType.Weight);
-      expect(result.current.groups[0]!.label).toBe('Weight');
-      expect(result.current.groups[0]!.units).toHaveLength(2);
-      expect(result.current.groups[1]!.type).toBe(UnitType.Volume);
-      expect(result.current.groups[1]!.units).toHaveLength(1);
-      expect(result.current.groups[2]!.type).toBe(UnitType.Count);
-      expect(result.current.groups[2]!.units).toHaveLength(1);
-      expect(result.current.allUnits).toHaveLength(4);
-    });
+    expect(groups.map(group => [group.label, ids(group.units)])).toEqual([
+      ['Weight', ['unit-g', 'unit-oz']],
+      ['Volume', ['unit-ml']],
+      ['Count', ['unit-pc']],
+    ]);
   });
 
   describe('default unit', () => {
-    it('resolves default unit to first ranked unit', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [
-              consumptionMock([
-                makeRankedUnit({ rank: 1, source: UnitSource.TrackingUnit }),
-                makeRankedUnit({
-                  rank: 2,
-                  unit: asAbbreviation({
-                    __typename: 'Unit',
-                    id: 'u-ml',
-                    name: 'milliliter',
-                    symbol: 'ml',
-                    type: UnitType.Volume,
-                    unitRole: UnitRole.Measurement,
-                    commonFractions: null,
-                    displayAsFraction: false,
-                  }),
-                }),
-              ]),
-            ],
-          }),
-        },
-      );
+    it('opens on the first ranked, with its increment and fractions', () => {
+      const units = unitsOf(PantryOperation.Consume, [
+        stackUsedIn([
+          { ...GRAMS, increment: 50, fractions: [0.25, 0.5, 0.75] },
+          { symbol: 'ml', type: 'VOLUME' },
+        ]),
+      ]);
 
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-
-      expect(result.current.defaultUnit).toEqual({
-        unitId: 'unit-1',
-        unit: expect.objectContaining({ symbol: 'g', name: 'gram' }),
-        unitType: UnitType.Weight,
+      expect(units.defaultUnit).toEqual({
+        unitId: 'unit-g',
+        unit: expect.objectContaining({ symbol: 'g' }),
+        unitType: 'WEIGHT',
         isTrackingUnit: true,
         conversionRatio: null,
         conversionConfidence: null,
       });
+      expect(units.defaultIncrement).toBe(50);
+      expect(units.defaultCommonFractions).toEqual([0.25, 0.5, 0.75]);
     });
 
-    // Honey held in jars of grams, used by the tablespoon.
-    // The server leads with the unit once it has it, so this is a use it has
-    // not answered yet: offline, on this device.
+    it('is null with no units', () => {
+      const units = unitsOf(PantryOperation.Consume, [stackUsedIn([])]);
+
+      expect(units.defaultUnit).toBeNull();
+      expect(units.defaultIncrement).toBeNull();
+      expect(units.defaultCommonFractions).toBeNull();
+    });
+
+    // Honey held in grams, used by the tablespoon. The server leads with the
+    // unit once it has it, so this is a use it has not answered yet.
     describe('a stack last used in tablespoons', () => {
-      const grams = makeRankedUnit({ rank: 1 });
-      const tbsp = makeRankedUnit({
-        rank: 2,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u-tbsp',
-          name: 'tablespoon',
-          symbol: 'tbsp',
-          type: UnitType.Volume,
-          unitRole: UnitRole.Measurement,
-          commonFractions: null,
-          displayAsFraction: true,
-        }),
+      const TBSP: RankedUnitSeed = { symbol: 'tbsp', type: 'VOLUME' };
+      const defaultFor = (operation: PantryOperation, units = [GRAMS, TBSP]) =>
+        unitsOf(operation, [stackUsedIn(units)], { consumeUnitId: 'unit-tbsp' })
+          .defaultUnit?.unitId;
+
+      it('opens the next use on it, ahead of the first rank', () => {
+        expect(defaultFor(PantryOperation.Consume)).toBe('unit-tbsp');
       });
 
-      const defaultFor = async (
-        operation: PantryOperation,
-        units = [grams, tbsp],
-      ) => {
-        const { result } = renderHook(
-          () =>
-            useOperationUnits({
-              ...defaultOptions,
-              consumeUnitId: 'u-tbsp',
-              operation,
-            }),
-          {
-            wrapper: createApolloTestWrapper({
-              operationMocks: [consumptionMock(units)],
-            }),
-          },
-        );
-        await drainTimers();
-        expect(result.current.loading).toBe(false);
-        return result.current.defaultUnit?.unitId;
-      };
-
-      it('opens the next use on it, ahead of the first rank', async () => {
-        expect(await defaultFor(PantryOperation.Consume)).toBe('u-tbsp');
+      it('leaves waste on the first rank', () => {
+        expect(defaultFor(PantryOperation.Waste)).toBe('unit-g');
       });
 
-      it('leaves waste on the first rank', async () => {
-        expect(await defaultFor(PantryOperation.Waste)).toBe('unit-1');
+      it('falls back once the stack no longer takes it', () => {
+        expect(defaultFor(PantryOperation.Consume, [GRAMS])).toBe('unit-g');
       });
-
-      it('falls back once the stack no longer takes it', async () => {
-        expect(await defaultFor(PantryOperation.Consume, [grams])).toBe(
-          'unit-1',
-        );
-      });
-    });
-
-    it('opens a restock on the first ranked', async () => {
-      const bag = makeRankedUnit({
-        rank: 1,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u-bag',
-          name: 'bag',
-          symbol: 'bag',
-          type: UnitType.Count,
-          unitRole: UnitRole.Container,
-          commonFractions: null,
-          displayAsFraction: true,
-        }),
-      });
-      const grams = makeRankedUnit({ rank: 2 });
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Restock,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [restockMock([bag, grams])],
-          }),
-        },
-      );
-      await drainTimers();
-
-      expect(result.current.defaultUnit?.unitId).toBe('u-bag');
-    });
-
-    it('exposes defaultIncrement and commonFractions from default unit', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [
-              consumptionMock([
-                makeRankedUnit({
-                  rank: 1,
-                  defaultIncrement: 50,
-                  commonFractions: [0.25, 0.5, 0.75],
-                }),
-              ]),
-            ],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-
-      expect(result.current.defaultIncrement).toBe(50);
-      expect(result.current.defaultCommonFractions).toEqual([0.25, 0.5, 0.75]);
-    });
-
-    it('returns null defaultIncrement and defaultCommonFractions when no units', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionMock([])],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-
-      expect(result.current.defaultUnit).toBeNull();
-      expect(result.current.defaultIncrement).toBeNull();
-      expect(result.current.defaultCommonFractions).toBeNull();
-    });
-  });
-
-  // A failed read hides the picker; the modal falls back to the tracking unit.
-  describe('failed read', () => {
-    it('settles with no groups or default after a consumption query error', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Consume,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [consumptionErrorMock()],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.groups).toEqual([]);
-      expect(result.current.defaultUnit).toBeNull();
-    });
-
-    it('settles with no groups or default after a restock query error', async () => {
-      const { result } = renderHook(
-        () =>
-          useOperationUnits({
-            ...defaultOptions,
-            operation: PantryOperation.Restock,
-          }),
-        {
-          wrapper: createApolloTestWrapper({
-            operationMocks: [restockErrorMock()],
-          }),
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.groups).toEqual([]);
-      expect(result.current.defaultUnit).toBeNull();
     });
   });
 });

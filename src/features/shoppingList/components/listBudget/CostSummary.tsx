@@ -5,7 +5,8 @@ import { Text } from '#components/atoms/Text';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
-import { useFormatCurrency } from '#domain/money';
+import type { Money } from '#domain/money';
+import { useFormatCurrency, useMoney } from '#hooks/settings/useMoney';
 import {
   formatCostToGo,
   type ListCostToGo,
@@ -13,10 +14,9 @@ import {
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 interface CostSummaryProps {
-  currency: string | null;
-  budgetAmount: number | null;
+  budgetAmount: Money | null;
   /** What was spent on bought lines. */
-  totalCost: number | null;
+  totalCost: Money | null;
   /** Null until the list is read. */
   costToGo: ListCostToGo | null;
   /** Points an editor at the budget field below. */
@@ -28,7 +28,6 @@ interface CostSummaryProps {
  * spent, and what that leaves of the budget.
  */
 export const CostSummary: React.FC<CostSummaryProps> = ({
-  currency,
   budgetAmount,
   totalCost,
   costToGo,
@@ -36,7 +35,7 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
 }) => {
   const { t } = useTranslation();
   const format = useFormatCurrency();
-  const money = (amount: number | null) => format(amount, currency);
+  const money = useMoney();
   const price = costToGo ? formatCostToGo(costToGo, format) : null;
 
   const toGoText = () => {
@@ -60,7 +59,14 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
         />
       );
     }
-    const remaining = budgetAmount - (totalCost ?? 0) - (costToGo?.amount ?? 0);
+    // What is left is in the budget's currency; an amount in another is left
+    // out, as an unknown one is: a sum across currencies is not a value.
+    const inBudget = (amount: Money | null | undefined) =>
+      amount?.currencyCode === budgetAmount.currencyCode ? amount.amount : 0;
+    const remaining =
+      budgetAmount.amount - inBudget(totalCost) - inBudget(costToGo?.total);
+    const inBudgetCurrency = (amount: number) =>
+      format(amount, budgetAmount.currencyCode);
     return (
       <InfoRow
         label={t('shoppingListScreens.costSummary.budget')}
@@ -75,10 +81,10 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
         >
           {remaining < 0
             ? t('shoppingListScreens.budget.over', {
-                amount: money(-remaining),
+                amount: inBudgetCurrency(-remaining),
               })
             : t('shoppingListScreens.costSummary.leftOf', {
-                amount: money(remaining),
+                amount: inBudgetCurrency(remaining),
                 budget: money(budgetAmount),
               })}
         </Text>

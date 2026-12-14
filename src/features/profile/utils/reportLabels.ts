@@ -1,16 +1,16 @@
-import { ReportType } from '#graphql/generated/schemaTypes';
+import type { ReportReason } from '#features/profile/domain/report';
 import type { TranslationKey } from '#i18n';
 
-/** Keyed by the enum, so a reason the schema gains fails to compile until it is labelled. */
-export const REPORT_TYPE_LABEL_KEYS: Record<ReportType, TranslationKey> = {
-  [ReportType.Spam]: 'reports.reason.spam',
-  [ReportType.InappropriateContent]: 'reports.reason.inappropriateContent',
-  [ReportType.Harassment]: 'reports.reason.harassment',
-  [ReportType.HateSpeech]: 'reports.reason.hateSpeech',
-  [ReportType.FakeInformation]: 'reports.reason.fakeInformation',
-  [ReportType.ScamFraud]: 'reports.reason.scamFraud',
-  [ReportType.Impersonation]: 'reports.reason.impersonation',
-  [ReportType.PrivacyViolation]: 'reports.reason.privacyViolation',
-  [ReportType.Copyright]: 'reports.reason.copyright',
-  [ReportType.Other]: 'itemType.OTHER',
+/** Keyed by the reason, so a reason the app gains fails to compile until it is labelled. */
+export const REPORT_TYPE_LABEL_KEYS: Record<ReportReason, TranslationKey> = {
+  SPAM: 'reports.reason.spam',
+  INAPPROPRIATE_CONTENT: 'reports.reason.inappropriateContent',
+  HARASSMENT: 'reports.reason.harassment',
+  HATE_SPEECH: 'reports.reason.hateSpeech',
+  FAKE_INFORMATION: 'reports.reason.fakeInformation',
+  SCAM_FRAUD: 'reports.reason.scamFraud',
+  IMPERSONATION: 'reports.reason.impersonation',
+  PRIVACY_VIOLATION: 'reports.reason.privacyViolation',
+  COPYRIGHT: 'reports.reason.copyright',
+  OTHER: 'itemType.OTHER',
 };

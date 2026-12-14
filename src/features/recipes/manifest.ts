@@ -8,12 +8,12 @@ export const recipesFeature: FeatureManifest = {
     // `labels.recipes`, not `navigation.tabs.recipes`: the tab namespace exists
     // for labels that must be SHORTER than the canonical noun (shoppingList is
     // "List" there, "Shopping List" in labels). Recipes needs no short form, and
-    // adding one would duplicate a canonical string —
-    // `__tests__/i18n/canonicalVocabulary.test.ts` rejects that without a
-    // per-locale grammatical reason, which this does not have.
+    // adding one would duplicate a canonical string, which the shared-copy rule
+    // (`.claude/rules/i18n.md`) refuses without a per-locale grammatical
+    // reason, which this does not have.
     titleKey: 'labels.recipes',
     order: 30,
-    icon: { active: 'book', inactive: 'book-outline' },
+    icon: 'book',
     mainScreen: 'RecipeMain',
     stack: RecipeStack,
   },

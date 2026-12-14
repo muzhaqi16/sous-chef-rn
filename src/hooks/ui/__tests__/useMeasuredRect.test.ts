@@ -1,14 +1,12 @@
 import { renderHook } from '@testing-library/react-native';
 import type { ViewInstance } from 'react-native';
+import { domRect } from '#/test-utils/builders/layout';
 import { useMeasuredRect } from '../useMeasuredRect';
 
-type MeasureCallback = Parameters<ViewInstance['measure']>[0];
-
-// A view at page (10, 30) measuring width x height.
+// A view at window (10, 30) measuring width x height.
 const viewMeasuring = (width: number, height: number) =>
   ({
-    measure: (callback: MeasureCallback) =>
-      callback(0, 0, width, height, 10, 30),
+    getBoundingClientRect: () => domRect({ x: 10, y: 30, width, height }),
   } as unknown as ViewInstance);
 
 beforeEach(() => {
@@ -81,8 +79,8 @@ describe('useMeasuredRect', () => {
     );
     const positions = [300, 160, 40, 10, 10];
     result.current.ref.current = {
-      measure: (callback: MeasureCallback) =>
-        callback(0, 0, 40, 20, positions.shift() ?? 10, 30),
+      getBoundingClientRect: () =>
+        domRect({ x: positions.shift() ?? 10, y: 30, width: 40, height: 20 }),
     } as unknown as ViewInstance;
 
     rerender({ receiver: onMeasure });
@@ -97,22 +95,26 @@ describe('useMeasuredRect', () => {
   });
 
   it('leaves a receiver present from mount to its layout', () => {
-    const measure = jest.fn();
+    const getBoundingClientRect = jest.fn();
     const { result, rerender } = renderHook(() => useMeasuredRect(jest.fn()));
-    result.current.ref.current = { measure } as unknown as ViewInstance;
+    result.current.ref.current = {
+      getBoundingClientRect,
+    } as unknown as ViewInstance;
 
     rerender({});
 
-    expect(measure).not.toHaveBeenCalled();
+    expect(getBoundingClientRect).not.toHaveBeenCalled();
   });
 
   it('measures nothing without a receiver', () => {
-    const measure = jest.fn();
+    const getBoundingClientRect = jest.fn();
     const { result } = renderHook(() => useMeasuredRect(undefined));
-    result.current.ref.current = { measure } as unknown as ViewInstance;
+    result.current.ref.current = {
+      getBoundingClientRect,
+    } as unknown as ViewInstance;
 
     result.current.measure();
 
-    expect(measure).not.toHaveBeenCalled();
+    expect(getBoundingClientRect).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { todayKey } from '#utils/dateUtils';
 
 /** Enough distinct days to tell a returning user from a first visit. */
@@ -21,7 +21,7 @@ export interface ReviewPromptState {
 }
 
 export const useReviewPromptStore = create<ReviewPromptState>()(
-  persist(
+  persistStore(
     set => ({
       activeDays: [],
       lastRequestedAt: null,

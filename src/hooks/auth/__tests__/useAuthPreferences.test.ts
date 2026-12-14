@@ -1,33 +1,20 @@
 import { renderHook, act } from '@testing-library/react-native';
-import type { RootState } from '#store';
+import { useStore } from '#store';
 import { useAuthPreferences } from '../useAuthPreferences';
 
-type MockUser = RootState['user'];
-type MockStoreState = {
-  user: MockUser;
-  setUserNavigationState: RootState['setUserNavigationState'];
-};
-
-const mockSetUserNavigationState = jest.fn();
-
-let mockUser: MockUser = { id: 'u1', email: 'test@test.com' } as MockUser;
-
-jest.mock('#store/useAppStore', () => {
-  const getState = (): MockStoreState => ({
-    user: mockUser,
-    setUserNavigationState: mockSetUserNavigationState,
-  });
-  return {
-    useAppStore: (selector: (state: MockStoreState) => unknown) =>
-      selector(getState()),
-    useUser: () => getState().user,
-    useUserId: () => getState().user?.id,
-  };
-});
+const navigationOf = (userId: string) =>
+  useStore.getState().getUserNavigationState(userId);
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockUser = { id: 'u1', email: 'test@test.com' } as MockUser;
+  useStore.setState({
+    user: {
+      id: 'u1',
+      email: 'test@test.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    userNavigationStates: {},
+  });
 });
 
 describe('useAuthPreferences', () => {
@@ -39,7 +26,7 @@ describe('useAuthPreferences', () => {
         result.current.markBiometricDeclined();
       });
 
-      expect(mockSetUserNavigationState).toHaveBeenCalledWith('u1', {
+      expect(navigationOf('u1')).toEqual({
         biometricDeclinedPermanently: true,
       });
     });
@@ -51,20 +38,21 @@ describe('useAuthPreferences', () => {
         result.current.markBiometricDeclined('u2');
       });
 
-      expect(mockSetUserNavigationState).toHaveBeenCalledWith('u2', {
+      expect(navigationOf('u2')).toEqual({
         biometricDeclinedPermanently: true,
       });
+      expect(navigationOf('u1')).toBeNull();
     });
 
     it('does nothing when no user and no userId', () => {
-      mockUser = null;
+      useStore.setState({ user: null });
       const { result } = renderHook(() => useAuthPreferences());
 
       act(() => {
         result.current.markBiometricDeclined();
       });
 
-      expect(mockSetUserNavigationState).not.toHaveBeenCalled();
+      expect(useStore.getState().userNavigationStates).toEqual({});
     });
   });
 
@@ -73,10 +61,11 @@ describe('useAuthPreferences', () => {
       const { result } = renderHook(() => useAuthPreferences());
 
       act(() => {
+        result.current.markBiometricDeclined();
         result.current.markBiometricEnabled();
       });
 
-      expect(mockSetUserNavigationState).toHaveBeenCalledWith('u1', {
+      expect(navigationOf('u1')).toEqual({
         biometricDeclinedPermanently: false,
       });
     });
@@ -90,9 +79,7 @@ describe('useAuthPreferences', () => {
         result.current.markCredentialPromptDeclined();
       });
 
-      expect(mockSetUserNavigationState).toHaveBeenCalledWith('u1', {
-        credentialPromptDeclined: true,
-      });
+      expect(navigationOf('u1')).toEqual({ credentialPromptDeclined: true });
     });
   });
 });

@@ -7,8 +7,6 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { t } from '#i18n';
-import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { MealPlanType, MembershipRole } from '#graphql/generated/schemaTypes';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
 
 jest.mock('#components/atoms/Icon', () => ({
@@ -23,46 +21,11 @@ jest.mock('#components/atoms/Icon', () => ({
 }));
 
 describe('DuplicatePlanSheet', () => {
-  const mockMealPlan: MealPlanDisplayFragment = {
-    __typename: 'MealPlan',
+  const mockMealPlan = {
     id: 'mp-1',
     name: 'Weekly Plan',
-    description: null,
-    planType: MealPlanType.Weekly,
     startDate: '2025-03-01',
     endDate: '2025-03-07',
-    servings: 4,
-    totalCalories: null,
-    totalProtein: null,
-    totalCarbs: null,
-    totalFat: null,
-    actualCost: 0,
-    budgetAmount: null,
-    homeId: null,
-    version: 1,
-    createdAt: '2025-03-01T00:00:00.000Z',
-    updatedAt: '2025-03-01T00:00:00.000Z',
-    home: {
-      __typename: 'Home',
-      version: 1,
-      id: 'home-1',
-      name: 'Test Home',
-      myMembership: {
-        __typename: 'Membership',
-        version: 1,
-        id: 'm-1',
-        role: MembershipRole.Owner,
-      },
-    },
-    user: {
-      __typename: 'User',
-      id: 'user-1',
-    },
-    createdBy: {
-      __typename: 'User',
-      id: 'user-1',
-      profile: null,
-    },
   };
 
   const defaultProps = {
@@ -187,7 +150,7 @@ describe('DuplicatePlanSheet', () => {
     expect(sent.newStartDate).toBe('2025-03-08');
   });
 
-  const confirmWith = (mealPlan: MealPlanDisplayFragment) => {
+  const confirmWith = (mealPlan: typeof mockMealPlan) => {
     const user = userEvent.setup();
     render(<DuplicatePlanSheet {...defaultProps} mealPlan={mealPlan} />);
     return user;

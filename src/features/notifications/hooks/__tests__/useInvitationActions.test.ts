@@ -1,19 +1,15 @@
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { useApolloClient } from '@apollo/client/react';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type RecordedMock,
-} from '#/test-utils/apolloMockProvider';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
-  GetHomesDocument,
 } from '#operations/home/home.generated';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
+import { useOnboardingInvites } from '#features/onboarding/screens/useOnboardingInvites';
 import type { InvitationData } from '#features/notifications/types';
 import { useInvitationActions } from '../useInvitationActions';
 
@@ -28,186 +24,139 @@ const invitation: InvitationData = {
   data: null,
 };
 
-type Refusal = 'ConflictError' | 'ForbiddenError';
+interface Refusal {
+  __typename: 'ConflictError' | 'ForbiddenError';
+  code: 'CONFLICT' | 'FORBIDDEN' | 'HOME_MEMBER_LIMIT_REACHED';
+  message: string;
+}
 
-const refusedAccept = (typename: Refusal, code: ErrorCode) =>
-  recordMock(AcceptHomeInviteDocument, {
-    data: { acceptHomeInvite: { __typename: typename, code } },
-  });
+const refusal = (
+  __typename: Refusal['__typename'],
+  code: Refusal['code'],
+): Refusal => ({ __typename, code, message: 'Refused.' });
 
-const refusedDecline = (typename: Refusal, code: ErrorCode) =>
-  recordMock(DeclineHomeInviteDocument, {
-    data: { declineHomeInvite: { __typename: typename, code } },
-  });
+/** Each answer to an invite, and the server refusing it. */
+const ANSWERS = [
+  {
+    answer: 'an accept',
+    action: 'acceptHome',
+    document: AcceptHomeInviteDocument,
+    refuses: (server: EdgeServer, refused: Refusal) =>
+      server.answers(AcceptHomeInviteDocument, { acceptHomeInvite: refused }),
+  },
+  {
+    answer: 'a decline',
+    action: 'declineHome',
+    document: DeclineHomeInviteDocument,
+    refuses: (server: EdgeServer, refused: Refusal) =>
+      server.answers(DeclineHomeInviteDocument, { declineHomeInvite: refused }),
+  },
+] as const;
 
-/** The hook over a cache already holding two pending invites, `inv-1` first. */
-async function withPendingInvites(write: RecordedMock) {
-  const cache = makeCache();
-  const pending = recordMock(GetMyPendingInvitesDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: USER_ID,
-        pendingHomeInvitesConnection: {
-          edges: [
-            { node: { __typename: 'HomeInvite', id: 'inv-1' } },
-            { node: { __typename: 'HomeInvite', id: 'inv-2' } },
-          ],
-        },
+/** The person's two pending invites, `inv-1` first, as the setup screen reads them. */
+async function withPendingInvites(server: EdgeServer) {
+  server.answers(GetMyPendingInvitesDocument, {
+    me: {
+      __typename: 'User',
+      id: USER_ID,
+      pendingHomeInvitesConnection: {
+        edges: [
+          { node: { __typename: 'HomeInvite', id: 'inv-1' } },
+          { node: { __typename: 'HomeInvite', id: 'inv-2' } },
+        ],
       },
     },
   });
-  const { result } = renderHookWithApollo(
+  const { result } = renderHookOnDevice(
     () => ({
-      client: useApolloClient(),
+      pending: useOnboardingInvites().invites.map(invite => invite.id),
       actions: useInvitationActions(invitation, USER_ID),
     }),
-    { cache, operationMocks: [pending.mock, write.mock] },
+    { seed: [anAccount({ id: USER_ID })], link: server.link },
   );
-  await act(async () => {
-    await result.current.client.query({ query: GetMyPendingInvitesDocument });
-  });
-  expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-  return { cache, actions: result.current.actions };
+  await server.answered(GetMyPendingInvitesDocument);
+  expect(result.current.pending).toEqual(['inv-1', 'inv-2']);
+  return result;
 }
 
-const pendingIds = (cache: InMemoryCache) =>
-  cache
-    .readQuery({ query: GetMyPendingInvitesDocument })
-    ?.me?.pendingHomeInvitesConnection.edges.map(edge => edge.node.id);
+describe('useInvitationActions: a home invite the server refuses', () => {
+  it.each(ANSWERS)(
+    'drops an invite $answer finds already spent',
+    async ({ action, document, refuses }) => {
+      const server = new EdgeServer();
+      refuses(server, refusal('ConflictError', 'CONFLICT'));
+      const result = await withPendingInvites(server);
 
-const holdsInvite = (cache: InMemoryCache, id: string) =>
-  Object.keys(cache.extract()).includes(
-    cache.identify({ __typename: 'HomeInvite', id }) ?? '',
+      const outcome = await act(() => result.current.actions[action](TOKEN));
+
+      expect(server.requestsFor(document)).toEqual([
+        { input: { token: TOKEN } },
+      ]);
+      expect(outcome).toEqual({
+        status: 'failed',
+        failure: expect.objectContaining({ code: 'CONFLICT' }),
+      });
+      expect(result.current.pending).toEqual(['inv-2']);
+    },
   );
 
-describe('useInvitationActions: a home invite the server refuses', () => {
-  it('drops an invite an accept finds already spent', async () => {
-    const accept = refusedAccept('ConflictError', ErrorCode.Conflict);
-    const { cache, actions } = await withPendingInvites(accept);
-
-    let outcome: Awaited<ReturnType<typeof actions.acceptHome>> | undefined;
-    await act(async () => {
-      outcome = await actions.acceptHome(TOKEN);
-    });
-
-    expect(accept.fired).toEqual([{ input: { token: TOKEN } }]);
-    expect(outcome).toEqual({
-      status: 'failed',
-      failure: expect.objectContaining({ code: ErrorCode.Conflict }),
-    });
-    expect(pendingIds(cache)).toEqual(['inv-2']);
-    expect(holdsInvite(cache, 'inv-1')).toBe(false);
-  });
-
-  it('drops an invite a decline finds already spent', async () => {
-    const decline = refusedDecline('ConflictError', ErrorCode.Conflict);
-    const { cache, actions } = await withPendingInvites(decline);
-
-    let outcome: Awaited<ReturnType<typeof actions.declineHome>> | undefined;
-    await act(async () => {
-      outcome = await actions.declineHome(TOKEN);
-    });
-
-    expect(decline.fired).toEqual([{ input: { token: TOKEN } }]);
-    expect(outcome).toEqual({
-      status: 'failed',
-      failure: expect.objectContaining({ code: ErrorCode.Conflict }),
-    });
-    expect(pendingIds(cache)).toEqual(['inv-2']);
-    expect(holdsInvite(cache, 'inv-1')).toBe(false);
-  });
-
   // Signed in as somebody else: the invite is still there for its invitee.
-  it('keeps an invite pending when the accept is forbidden', async () => {
-    const { cache, actions } = await withPendingInvites(
-      refusedAccept('ForbiddenError', ErrorCode.Forbidden),
-    );
+  it.each(ANSWERS)(
+    'keeps an invite pending when $answer is forbidden',
+    async ({ action, refuses }) => {
+      const server = new EdgeServer();
+      refuses(server, refusal('ForbiddenError', 'FORBIDDEN'));
+      const result = await withPendingInvites(server);
 
-    await act(async () => {
-      await actions.acceptHome(TOKEN);
-    });
+      await act(() => result.current.actions[action](TOKEN));
 
-    expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-    expect(holdsInvite(cache, 'inv-1')).toBe(true);
-  });
-
-  it('keeps an invite pending when the decline is forbidden', async () => {
-    const { cache, actions } = await withPendingInvites(
-      refusedDecline('ForbiddenError', ErrorCode.Forbidden),
-    );
-
-    await act(async () => {
-      await actions.declineHome(TOKEN);
-    });
-
-    expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-  });
+      expect(result.current.pending).toEqual(['inv-1', 'inv-2']);
+    },
+  );
 
   // The API refuses a seat in a full home as a ConflictError member coded
   // HOME_MEMBER_LIMIT_REACHED and rolls the accept back, so the invite is
   // still PENDING and can be accepted once a member leaves.
   it('keeps an invite pending when the home is full', async () => {
-    const { cache, actions } = await withPendingInvites(
-      refusedAccept('ConflictError', ErrorCode.HomeMemberLimitReached),
-    );
-
-    let outcome: Awaited<ReturnType<typeof actions.acceptHome>> | undefined;
-    await act(async () => {
-      outcome = await actions.acceptHome(TOKEN);
+    const server = new EdgeServer().answers(AcceptHomeInviteDocument, {
+      acceptHomeInvite: refusal('ConflictError', 'HOME_MEMBER_LIMIT_REACHED'),
     });
+    const result = await withPendingInvites(server);
+
+    const outcome = await act(() => result.current.actions.acceptHome(TOKEN));
 
     expect(outcome).toEqual({
       status: 'failed',
       failure: expect.objectContaining({
-        code: ErrorCode.HomeMemberLimitReached,
+        code: 'HOME_MEMBER_LIMIT_REACHED',
         body: 'This home has reached its member limit',
       }),
     });
-    expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-    expect(holdsInvite(cache, 'inv-1')).toBe(true);
+    expect(result.current.pending).toEqual(['inv-1', 'inv-2']);
   });
 });
 
 // The accept-invite screen answers a link this way: no notification, only the
 // token, and the home it joins must still reach the homes list.
 describe('useInvitationActions: a home invite answered by link alone', () => {
-  it('writes the joined home into the homes list', async () => {
-    const cache = makeCache();
-    const homes = recordMock(GetHomesDocument, {
-      data: { homes: { edges: [], totalCount: 0 } },
-    });
-    const accept = recordMock(AcceptHomeInviteDocument, {
-      data: {
-        acceptHomeInvite: {
-          __typename: 'AcceptHomeInvitePayload',
-          membership: { homeId: 'home-9', home: { id: 'home-9' } },
+  it('answers the home it joined', async () => {
+    const server = new EdgeServer().answers(AcceptHomeInviteDocument, {
+      acceptHomeInvite: {
+        __typename: 'AcceptHomeInvitePayload',
+        membership: {
+          __typename: 'Membership',
+          home: { __typename: 'Home', id: 'home-9' },
         },
+        landingShoppingList: null,
       },
     });
-    const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        actions: useInvitationActions(null, USER_ID),
-      }),
-      { cache, operationMocks: [homes.mock, accept.mock] },
+    const { result } = renderHookOnDevice(
+      () => useInvitationActions(null, USER_ID),
+      { seed: [anAccount({ id: USER_ID })], link: server.link },
     );
-    await act(async () => {
-      await result.current.client.query({ query: GetHomesDocument });
-    });
 
-    let outcome:
-      | Awaited<ReturnType<typeof result.current.actions.acceptHome>>
-      | undefined;
-    await act(async () => {
-      outcome = await result.current.actions.acceptHome(TOKEN);
-    });
+    const outcome = await act(() => result.current.acceptHome(TOKEN));
 
     expect(outcome).toEqual({ status: 'done', acceptedHomeId: 'home-9' });
-    expect(
-      cache
-        .readQuery({ query: GetHomesDocument })
-        ?.homes.edges.map(edge => edge.node.id),
-    ).toEqual(['home-9']);
   });
 });

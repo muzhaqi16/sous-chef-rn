@@ -97,6 +97,19 @@ describe('InviteUserModal', () => {
     expect(defaultProps.onClose).toHaveBeenCalled();
   });
 
+  it('announces the roles as radios, the picked one checked', () => {
+    render(<InviteUserModal {...defaultProps} />);
+    const member = () => screen.getByRole('radio', { name: /^Member/ });
+    const admin = () => screen.getByRole('radio', { name: /^Admin/ });
+    expect(member()).toBeChecked();
+    expect(admin()).not.toBeChecked();
+
+    fireEvent.press(admin());
+
+    expect(admin()).toBeChecked();
+    expect(member()).not.toBeChecked();
+  });
+
   it('shows role descriptions', () => {
     render(<InviteUserModal {...defaultProps} />);
     expect(screen.getByText('Can add and edit items in pantry')).toBeTruthy();

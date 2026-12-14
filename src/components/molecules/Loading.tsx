@@ -1,10 +1,15 @@
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type {
+  ActivityIndicatorProps,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { View, ActivityIndicator } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { Text } from '#components/atoms/Text';
 import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
+import { useTranslation } from '#i18n';
 
 export interface LoadingProps {
   /** Primary loading message. The brand spinner draws it in its own banner. */
@@ -37,16 +42,43 @@ export const Loading: React.FC<LoadingProps> = ({
   style,
   testID,
 }) => {
+  const { t } = useTranslation();
   const brand = spinnerKind === 'brand';
+  // Without a message the spinner is what a screen reader finds; with one, the
+  // message is read and the spinner stays decorative.
+  const spinnerAccessibility: Pick<
+    ActivityIndicatorProps,
+    'accessible' | 'accessibilityRole' | 'accessibilityLabel'
+  > = message
+    ? {}
+    : {
+        accessible: true,
+        accessibilityRole: 'progressbar',
+        accessibilityLabel: t('labels.loading'),
+      };
 
   return (
-    <View style={[styles.container, style]} testID={testID}>
+    <View
+      style={[styles.container, style]}
+      testID={testID}
+      // Android reads what appears here; iOS reads it when focus reaches it.
+      accessibilityLiveRegion="polite"
+    >
       {brand ? (
         <SousChefLoader size="small" showBrand={false} message={message} />
       ) : color != null ? (
-        <ActivityIndicator size={size} color={color} style={styles.spinner} />
+        <ActivityIndicator
+          size={size}
+          color={color}
+          style={styles.spinner}
+          {...spinnerAccessibility}
+        />
       ) : (
-        <ThemedActivityIndicator size={size} style={styles.spinner} />
+        <ThemedActivityIndicator
+          size={size}
+          style={styles.spinner}
+          {...spinnerAccessibility}
+        />
       )}
       {/* The brand spinner already draws the message in its banner. */}
       {!brand && !!message && (

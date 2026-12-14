@@ -13,19 +13,28 @@ import path from 'path';
 const ROOT = path.join(__dirname, '..', '..');
 const CHECK = path.join(ROOT, 'scripts', 'find-stale-cache-fields.mjs');
 
-/** What a screen reads: a list's name and total, and each line's name and amount. */
-const LIST_SCREEN = `
-  query FixtureList($id: ID!) {
-    shoppingList(id: $id) {
+/** What a screen reads: an item's name and photo. */
+const ITEM_SCREEN = `
+  query FixtureItem($id: ID!) {
+    item(id: $id) {
       id
       name
-      totalItems
-      itemsConnection(first: 5) {
+      imageUrl
+    }
+  }
+`;
+
+/** What a screen reads of a home's invitations. */
+const INVITES_SCREEN = `
+  query FixtureInvites($id: ID!) {
+    home(id: $id) {
+      id
+      invitesConnection(first: 20) {
         edges {
           node {
             id
-            itemName
-            quantity
+            email
+            role
           }
         }
       }
@@ -33,12 +42,11 @@ const LIST_SCREEN = `
   }
 `;
 
-// A tick: the line's one update door, which also moves its list's totals.
-const toggle = (selection: string) => `
-  mutation FixtureToggle($input: UpdateShoppingListItemInput!) {
-    updateShoppingListItem(input: $input) {
+const update = (selection: string) => `
+  mutation FixtureUpdate($input: UpdateItemInput!) {
+    updateItem(input: $input) {
       __typename
-      ... on UpdateShoppingListItemPayload {
+      ... on UpdateItemPayload {
         ${selection}
       }
     }
@@ -46,24 +54,24 @@ const toggle = (selection: string) => `
 `;
 
 const remove = (selection: string) => `
-  mutation FixtureRemove($input: RemoveItemFromShoppingListInput!) {
-    removeItemFromShoppingList(input: $input) {
+  mutation FixtureRemove($input: DeleteHomeInviteInput!) {
+    deleteHomeInvite(input: $input) {
       __typename
-      ... on RemoveItemFromShoppingListPayload {
+      ... on DeleteHomeInvitePayload {
         ${selection}
       }
     }
   }
 `;
 
-const LINE = 'shoppingListItem { id itemName quantity }';
-const LIST = 'shoppingList { id name totalItems }';
-
 /** Runs the check over a tree holding the screen and `mutation`. */
-function check(mutation: string): { code: number; output: string } {
+function check(
+  mutation: string,
+  screen = ITEM_SCREEN,
+): { code: number; output: string } {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'stale-cache-fields-'));
   try {
-    fs.writeFileSync(path.join(src, 'screen.graphql'), LIST_SCREEN);
+    fs.writeFileSync(path.join(src, 'screen.graphql'), screen);
     fs.writeFileSync(path.join(src, 'write.graphql'), mutation);
     try {
       const output = execFileSync('node', [CHECK, '--src', src], {
@@ -90,69 +98,58 @@ function check(mutation: string): { code: number; output: string } {
 
 describe('find-stale-cache-fields', () => {
   it('passes a write that returns what the screen reads, and says what it examined', () => {
-    const { code, output } = check(toggle(`${LINE} ${LIST}`));
+    const { code, output } = check(update('item { id name imageUrl }'));
 
     expect(code).toBe(0);
     expect(output).toContain('Examined 2 operations · 0 gap(s)');
   });
 
   it('names the write and the field when a field the screen reads is not returned', () => {
-    const { code, output } = check(
-      toggle(`shoppingListItem { id itemName } ${LIST}`),
-    );
+    const { code, output } = check(update('item { id name }'));
 
     expect(code).toBe(1);
-    expect(output).toMatch(/FixtureToggle → ShoppingListItem\n\s+quantity/);
+    expect(output).toMatch(/FixtureUpdate → Item\n\s+imageUrl/);
   });
 
-  it('fails a member change that leaves its collection out', () => {
-    const { code, output } = check(toggle(LINE));
+  it('asks a removal for the key, nothing more', () => {
+    expect(check(remove('homeInvite { id }'), INVITES_SCREEN).code).toBe(0);
 
-    expect(code).toBe(1);
-    expect(output).toContain(
-      'FixtureToggle → ShoppingList (on the payload, not selected)',
-    );
-    expect(output).toContain(
-      'FixtureToggle → ShoppingList (parent of ShoppingListItem, not returned)',
-    );
-  });
-
-  it('asks a removal for the key and the collection it left, nothing more', () => {
-    expect(check(remove(`shoppingListItem { id } ${LIST}`)).code).toBe(0);
-
-    const returnsMore = check(
-      remove(`shoppingListItem { id itemName } ${LIST}`),
-    );
+    const returnsMore = check(remove('homeInvite { id email }'), INVITES_SCREEN);
     expect(returnsMore.code).toBe(1);
     expect(returnsMore.output).toMatch(
-      /FixtureRemove → ShoppingListItem \(removal; returns more than the key\)\n\s+itemName/,
+      /FixtureRemove → HomeInvite \(removal; returns more than the key\)\n\s+email/,
     );
-
-    const leavesListOut = check(remove('shoppingListItem { id }'));
-    expect(leavesListOut.code).toBe(1);
-    expect(leavesListOut.output).toContain('FixtureRemove → ShoppingList');
   });
 
   // `deleteHomeItemPhoto` clears a value and answers with the payload
-  // `updateHomeItemPhoto` does: its lines are written, so it owes them in full.
+  // `updateHomeItemPhoto` does: its item is written, so it owes it in full.
   it('checks a removal-named mutation that answers with a write’s payload as a write', () => {
-    const clearPhoto = (line: string) => `
+    const itemScreen = `
+      query FixtureItem($id: ID!) {
+        item(id: $id) {
+          id
+          name
+          imageUrl
+        }
+      }
+    `;
+    const clearPhoto = (item: string) => `
       mutation FixtureClearPhoto($input: DeleteHomeItemPhotoInput!) {
         deleteHomeItemPhoto(input: $input) {
           __typename
           ... on HomeItemPhotoPayload {
-            shoppingListItems { ${line} ${LIST} }
+            item { ${item} }
           }
         }
       }
     `;
 
-    expect(check(clearPhoto('id itemName quantity')).code).toBe(0);
+    expect(check(clearPhoto('id name imageUrl'), itemScreen).code).toBe(0);
 
-    const leavesQuantityOut = check(clearPhoto('id itemName'));
-    expect(leavesQuantityOut.code).toBe(1);
-    expect(leavesQuantityOut.output).toMatch(
-      /FixtureClearPhoto → ShoppingListItem\n\s+quantity/,
+    const leavesImageOut = check(clearPhoto('id name'), itemScreen);
+    expect(leavesImageOut.code).toBe(1);
+    expect(leavesImageOut.output).toMatch(
+      /FixtureClearPhoto → Item\n\s+imageUrl/,
     );
   });
 });

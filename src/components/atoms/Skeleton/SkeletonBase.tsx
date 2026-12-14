@@ -52,8 +52,6 @@ export const SkeletonBase: React.FC<SkeletonBaseProps> = ({
         style,
       ]}
     >
-      {/* The sweep never rests, so its colour sits on a child: the animated
-          node takes no themed style. */}
       {!!shouldAnimate && (
         <View style={styles.shimmer}>
           <Animated.View style={[styles.shimmer, SWEEP]}>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { RowReflowContext } from '#hooks/animations/useRowReflow';
 import {
@@ -13,13 +13,13 @@ describe('createMountedCellRenderer', () => {
     const registry = new MountedCellRegistry();
     const Cell = createMountedCellRenderer(registry);
 
-    const { rerender, unmount } = render(<Cell index={3} />);
+    render(<Cell index={3} />);
     expect(registry.values()).toEqual([3]);
 
-    rerender(<Cell index={7} />);
+    screen.rerender(<Cell index={7} />);
     expect(registry.values()).toEqual([7]);
 
-    unmount();
+    screen.unmount();
     expect(registry.size).toBe(0);
 
     // The unmount scheduled a flush; drop it so no frame fires after the test.
@@ -38,7 +38,7 @@ describe('createMountedCellRenderer', () => {
       registry.setOnChange(onChange);
       const Cell = createMountedCellRenderer(registry);
 
-      const { unmount } = render(
+      render(
         <>
           {Array.from({ length: 12 }, (_, i) => (
             <Cell key={i} index={i} />
@@ -53,7 +53,7 @@ describe('createMountedCellRenderer', () => {
       jest.runOnlyPendingTimers();
       expect(onChange).toHaveBeenCalledTimes(1);
 
-      unmount();
+      screen.unmount();
       registry.dispose();
     } finally {
       jest.useRealTimers();
@@ -127,14 +127,14 @@ describe('the unsampled cell renderer', () => {
     // a cell renderer that renders one, or layout animations on cells stop
     // working. Handing FlashList `undefined` in an unsampled session costs ~95%
     // of release sessions every cell layout animation.
-    const tree = render(
+    render(
       <PlainAnimatedCellRenderer index={0} testID="cell">
         <View testID="row" />
       </PlainAnimatedCellRenderer>,
     );
 
-    expect(tree.getByTestId('cell')).toBeTruthy();
-    expect(tree.getByTestId('row')).toBeTruthy();
+    expect(screen.getByTestId('cell')).toBeTruthy();
+    expect(screen.getByTestId('row')).toBeTruthy();
   });
 
   it('does not touch the registry', () => {
@@ -166,7 +166,7 @@ describe('the cell reflow transition', () => {
     ({ Cell }) => {
       const cellStyle = (reflowing: boolean | null) => {
         const cell = <Cell index={0} testID="cell" style={{ top: 40 }} />;
-        const tree = render(
+        render(
           reflowing === null ? (
             cell
           ) : (
@@ -176,7 +176,7 @@ describe('the cell reflow transition', () => {
           ),
         );
         // The cell's own style, or it followed by the transition.
-        return [tree.getByTestId('cell').props.style].flat();
+        return [screen.getByTestId('cell').props.style].flat();
       };
       const transition = expect.objectContaining({ transitionProperty: 'top' });
 

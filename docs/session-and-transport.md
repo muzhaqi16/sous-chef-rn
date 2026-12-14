@@ -1,7 +1,7 @@
 # Session end & transport
 
 How a session ends, how tokens rotate, and how WebSocket close codes are read.
-The short rules live in [CLAUDE.md](../CLAUDE.md); this file carries the
+The short rules live in [`.claude/rules/session.md`](../.claude/rules/session.md); this file carries the
 mechanisms and the reasoning. The canonical, test-pinned record of the close
 codes is `src/apollo/links/wsCloseCodes.ts` +
 `src/apollo/links/__tests__/wsCloseCodes.library.test.ts`, which drives the
@@ -94,7 +94,9 @@ app calls from `App.tsx` before the first sign-in
 - `afterSignIn` registers the device for push, on idle
   (`src/services/device/deviceRegistration.ts`);
 - `postSignInGate` decides, before auth state changes, whether a password
-  sign-in goes on to biometric enrolment or the remember-me offer;
+  sign-in goes on to the set-up step (`PostLoginBiometricScreen`), which offers
+  biometric enrolment, or on a device without biometrics, remembering the
+  sign-in;
 - `forgetStoredSignIn` is a sign-out's first step: it revokes the device
   credential while the session can still authorise that, then deletes the
   biometric slot (`src/services/biometric/`);
@@ -187,7 +189,12 @@ presenting the same token makes one of them a loser, and recovering costs a
 round trip and a superseded rotation in the server's log. A dial in that window
 is refused 4403; the next carries both, the refresh having stored its pair by
 then. The server spends the token only when the access token has actually
-expired, so an ordinary connect still costs nothing.
+expired, so an ordinary connect still costs nothing. A dial holding an access
+token that has already expired (a launch after a long absence) has HTTP rotate
+the pair first, in `url()` before the socket opens, since the API closes a
+socket whose init has not come within 3 s; it then dials on the new token and
+presents no refresh token. The handshake's rotation is left for a token that
+expires mid-dial.
 
 **A request is never sent with an access token that has already expired.**
 `authLink` tells "expires in four minutes" from "expired an hour ago": the
@@ -259,8 +266,9 @@ costs one extra dial and drops none, and a requested re-dial skips the backoff.
 its own 4004/4005 before reaching it — and a rethrow errors every active
 subscription's sink. Apollo's `useSubscription` has no auto-restart, so those
 subscriptions are finished until something re-subscribes.
-`useSubscriptionTransportRecovery` is what does, on the line after every
-`useSubscription`; `isLibraryFatalCloseCode` records the list, and the library
+`useSubscriptionTransportRecovery` is what does, inside
+`useRecoveringSubscription`, the one door to `useSubscription`;
+`isLibraryFatalCloseCode` records the list, and the library
 test pins it to the installed package's actual behaviour.
 
 **A server end a retry can get past is restarted too.** The server can end one

@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
 import { Text } from '#components/atoms/Text';
 import { RowCard } from '#components/atoms/RowCard';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
@@ -14,19 +13,17 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
-import { useMovePantryItem } from '#features/pantry/hooks/mutations/useMovePantryItem';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import { alertService } from '#services/alertService';
-import { toastService } from '#services/toastService';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { commonStyles } from '#styles/commonStyles';
 import { RowGroup } from '#components/atoms/RowGroup';
+import { useRelinkItem } from '#features/pantry/components/useRelinkItem';
 
 interface RelinkItemSheetProps {
   visible: boolean;
   onDismiss: () => void;
   /** The stack being moved, as the detail last read it. */
-  stack: { id: string; version: number; itemId: string; itemName: string };
+  stack: { id: string; itemId: string; itemName: string };
   /** Re-reads the stack after a version conflict. */
   onConflictRefresh: () => void;
 }
@@ -78,7 +75,12 @@ const RelinkContent: React.FC<
   const { t } = useTranslation();
   const autocomplete = useItemAutocomplete({ debounceMs: 0 });
   const { handleSearchTermChange } = autocomplete;
-  const { moveToItem, moving } = useMovePantryItem();
+  const { pick, moving } = useRelinkItem({
+    stackId: stack.id,
+    onDismiss,
+    onConflictRefresh,
+    onOpenExisting,
+  });
 
   useEffect(() => {
     handleSearchTermChange(stack.itemName);
@@ -90,32 +92,6 @@ const RelinkContent: React.FC<
   const searched =
     autocomplete.searchTerm.length >= 2 && !autocomplete.isLoading;
   const noMatch = useNoMatchCopy(autocomplete.searchTerm);
-
-  const handlePick = async (picked: ItemSuggestion) => {
-    const outcome = await moveToItem(stack, picked.id, onConflictRefresh);
-    if (outcome.status === 'failed') return;
-    onDismiss();
-    if (outcome.status === 'moved') {
-      toastService.success(
-        outcome.receiptCorrectionRecorded
-          ? t('relinkItem.movedLearned', { name: picked.name })
-          : t('relinkItem.moved', { name: picked.name }),
-      );
-      return;
-    }
-    // Refused, not merged: the stack already there is where its stock goes.
-    alertService.alert(
-      t('duplicateItem.title'),
-      t('relinkItem.duplicateBody', { name: picked.name }),
-      [
-        { text: t('labels.cancel'), style: 'cancel' },
-        {
-          text: t('relinkItem.openExisting'),
-          onPress: () => onOpenExisting(outcome.existingPantryItemId),
-        },
-      ],
-    );
-  };
 
   return (
     <View testID={pantryTestIDs.relinkSheet} style={styles.content}>
@@ -147,7 +123,7 @@ const RelinkContent: React.FC<
                 subtitle={item.category?.name ?? undefined}
                 leftElement={<RowThumbnail uri={resolveImageUrl(item)} />}
                 onPress={() => {
-                  void handlePick(item);
+                  void pick(item);
                 }}
                 accessibilityLabel={t('relinkItem.moveTo', {
                   name: item.name,

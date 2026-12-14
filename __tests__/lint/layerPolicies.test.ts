@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * The layer boundary, exercised through the config that ships: a core
  * file imports only core and the allowed packages, type imports included, and
@@ -15,7 +16,8 @@ type Case = {
 };
 
 const VALUE_USE = 'export const y: unknown = x;\n';
-const CORE_FILE = 'src/i18n/featureLocales.ts';
+const CORE_FILE = 'src/utils/formatQuantity.ts';
+const STATIC_MANIFEST = 'src/features/pantry/manifest.static.ts';
 const MOBILE_FILE = 'src/app/useAppLifecycle.ts';
 
 const CASES: Case[] = [
@@ -101,6 +103,54 @@ const CASES: Case[] = [
     label: 'globalThis, in core',
     filePath: CORE_FILE,
     code: 'export const y: unknown = globalThis;\n',
+    blocked: false,
+  },
+  {
+    label: 'a screen, from a static manifest',
+    filePath: STATIC_MANIFEST,
+    code: `import { PantryMain as x } from './screens/PantryMain';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'React, from the launch path',
+    filePath: STATIC_MANIFEST,
+    code: `import { useState as x } from 'react';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'a core module off the launch path, from a static manifest',
+    filePath: STATIC_MANIFEST,
+    code: `import { cacheFieldPolicies as x } from '#apollo/cacheFieldPolicies';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: 'the generated schema types, from i18n init',
+    filePath: 'src/i18n/featureLocales.ts',
+    code: "import type { Unit as X } from '#graphql/generated/schemaTypes';\nexport type Y = X;\n",
+    blocked: true,
+  },
+  {
+    label: "a static manifest's own copy",
+    filePath: STATIC_MANIFEST,
+    code: `import x from './locales/en.json';\n${VALUE_USE}`,
+    blocked: false,
+  },
+  {
+    label: 'a file of a folder no layer entry names, from core',
+    filePath: CORE_FILE,
+    code: `import { PANTRY_TEST_IDS as x } from '#features/pantry/testIDs';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "Apollo's useMutation, from a mobile file",
+    filePath: MOBILE_FILE,
+    code: `import { useMutation as x } from '@apollo/client/react';\n${VALUE_USE}`,
+    blocked: true,
+  },
+  {
+    label: "Apollo's useMutation, from core",
+    filePath: CORE_FILE,
+    code: `import { useMutation as x } from '@apollo/client/react';\n${VALUE_USE}`,
     blocked: false,
   },
 ];

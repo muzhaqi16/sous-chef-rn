@@ -1,130 +1,112 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { UnitType } from '#graphql/generated/schemaTypes';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
+import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { usePurchaseAmountModal } from '../usePurchaseAmountModal';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
-const makeItem = (
-  overrides: Partial<ShoppingListItemDisplayFragment> = {},
-): ShoppingListItemDisplayFragment => ({
-  __typename: 'ShoppingListItem',
-  id: 'item-1',
-  shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
-  itemName: 'Milk',
+/** Two litres of milk to buy, estimated at 1.20 a litre. */
+const milk = aListLine({
+  id: 'line-1',
+  name: 'Milk',
   quantity: 2,
-  quantityInput: '2',
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  category: null,
-  notes: null,
-  unitName: 'L',
-  sortOrder: '1',
-  purchaseInfo: {
-    __typename: 'ShoppingListItemPurchaseInfo',
-    movedToPantryAt: null,
-    isPurchased: false,
-  },
-  unit: asAbbreviation({
-    __typename: 'Unit',
-    id: 'u1',
-    name: 'Liter',
-    symbol: 'L',
-    type: UnitType.Volume,
-  }),
-  item: null,
-  ...overrides,
+  unit: 'L',
+  estimate: { amount: 1.2, currencyCode: 'USD' },
 });
 
-// No cache is seeded, so useFragment stays `complete: false` and the hook reads
-// the item from the passed `items` snapshot — exactly the open path under test.
-const setup = (
-  items: ShoppingListItemDisplayFragment[],
-  recordPurchase = jest.fn().mockResolvedValue(true),
-) =>
-  renderHookWithApollo(() => usePurchaseAmountModal({ items, recordPurchase }));
+/** The sheet over the lines the list shows. */
+function onList(
+  lines = [milk],
+  recordPurchase: (
+    lineId: string,
+    amounts: PurchaseAmounts,
+  ) => Promise<boolean> = jest.fn().mockResolvedValue(true),
+) {
+  return renderHookOnDevice(
+    () => {
+      const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+      return usePurchaseAmountModal({
+        items: state.unpurchased.items,
+        recordPurchase,
+      });
+    },
+    { seed: [aShoppingList({ id: 'list-1', lines })] },
+  ).result;
+}
 
 describe('usePurchaseAmountModal', () => {
-  it('is closed with no selection initially', () => {
-    const { result } = setup([makeItem()]);
-    expect(result.current.visible).toBe(false);
-    expect(result.current.selectedItem).toBeNull();
-  });
-
-  it('opens for an item and populates selectedItem from the snapshot', () => {
-    const { result } = setup([makeItem()]);
+  it('opens on a line, filled from it', () => {
+    const sheet = onList();
+    expect(sheet.current.visible).toBe(false);
 
     act(() => {
-      result.current.openForItem('item-1');
+      sheet.current.openForItem('line-1');
     });
 
-    expect(result.current.visible).toBe(true);
-    expect(result.current.selectedItem).toEqual(
-      expect.objectContaining({
-        id: 'item-1',
-        itemName: 'Milk',
-        requestedQuantity: 2,
-        unitName: 'L',
-        estimatedPrice: null,
-      }),
-    );
+    expect(sheet.current.visible).toBe(true);
+    expect(sheet.current.selectedItem).toEqual({
+      id: 'line-1',
+      itemName: 'Milk',
+      requestedQuantity: 2,
+      unitName: 'L',
+      estimatedPrice: 1.2,
+    });
   });
 
-  it('does not open for an unknown item id', () => {
-    const { result } = setup([makeItem()]);
+  it('opens on no line the list does not show', () => {
+    const sheet = onList();
 
     act(() => {
-      result.current.openForItem('does-not-exist');
+      sheet.current.openForItem('line-9');
     });
 
-    expect(result.current.visible).toBe(false);
-    expect(result.current.selectedItem).toBeNull();
+    expect(sheet.current.visible).toBe(false);
+    expect(sheet.current.selectedItem).toBeNull();
   });
 
-  it('confirm records the quantity and the per-unit price derived from the total, then closes', async () => {
+  it('records the amount and the price of one from the total paid, then closes', async () => {
     const recordPurchase = jest.fn().mockResolvedValue(true);
-    const { result } = setup([makeItem()], recordPurchase);
+    const sheet = onList([milk], recordPurchase);
 
     act(() => {
-      result.current.openForItem('item-1');
+      sheet.current.openForItem('line-1');
     });
     await act(async () => {
-      // 3 units for a total of 7.50 — the API stores the per-unit 2.50.
-      await result.current.confirm(3, 7.5);
+      // 3 for 7.50 in all: the API stores 2.50 for one.
+      await sheet.current.confirm(3, 7.5);
     });
 
-    expect(recordPurchase).toHaveBeenCalledWith('item-1', {
+    expect(recordPurchase).toHaveBeenCalledWith('line-1', {
       purchasedQuantity: 3,
       purchasedPrice: 2.5,
     });
-    expect(result.current.visible).toBe(false);
-    expect(result.current.selectedItem).toBeNull();
-    expect(result.current.isLoading).toBe(false);
+    expect(sheet.current.visible).toBe(false);
+    expect(sheet.current.isLoading).toBe(false);
   });
 
-  it('close (skip / dismiss) resets state without recording', () => {
+  it('closes without recording when skipped', () => {
     const recordPurchase = jest.fn();
-    const { result } = setup([makeItem()], recordPurchase);
+    const sheet = onList([milk], recordPurchase);
 
     act(() => {
-      result.current.openForItem('item-1');
+      sheet.current.openForItem('line-1');
     });
     act(() => {
-      result.current.close();
+      sheet.current.close();
     });
 
-    expect(result.current.visible).toBe(false);
-    expect(result.current.selectedItem).toBeNull();
+    expect(sheet.current.visible).toBe(false);
+    expect(sheet.current.selectedItem).toBeNull();
     expect(recordPurchase).not.toHaveBeenCalled();
   });
 
-  it("falls back to the localized 'Item' name when itemName is empty", () => {
-    const { result } = setup([makeItem({ itemName: '' })]);
+  it('names a line with no name an item', () => {
+    const sheet = onList([aListLine({ id: 'line-1', name: '' })]);
 
     act(() => {
-      result.current.openForItem('item-1');
+      sheet.current.openForItem('line-1');
     });
 
-    expect(result.current.selectedItem?.itemName).toBe('Item');
+    expect(sheet.current.selectedItem?.itemName).toBe('Item');
   });
 });

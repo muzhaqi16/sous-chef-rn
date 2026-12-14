@@ -1,4 +1,4 @@
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 
 interface OfflineAwareError<E> {
   /** A genuine failure worth reporting. Undefined when `offline` is true. */

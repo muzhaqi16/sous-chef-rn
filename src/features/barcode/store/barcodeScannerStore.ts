@@ -51,10 +51,20 @@ registerSessionScopedStore('barcodeScanner', () =>
 );
 
 /*
- * Grouped selector. `useShallow` because it returns a fresh object — without it
- * every store write re-renders every consumer, which on the scanner is every
- * frame the camera produces a candidate.
+ * Grouped selectors. `useShallow` because each returns a fresh object —
+ * without it every store write re-renders every consumer, which on the
+ * scanner is every frame the camera produces a candidate.
  */
+
+/** Whether the camera scans, and the actions that start, stop and reset it. */
+export const useScanningState = () =>
+  useBarcodeScannerStore(
+    useShallow(state => ({
+      isScanning: state.isScanning,
+      setScanning: state.setScanning,
+      resetScanner: state.resetScanner,
+    })),
+  );
 
 /** The scanner result sheet's visibility and the actions that move it. */
 export const useBottomSheetState = () =>

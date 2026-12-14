@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  pantryRows,
-  seedPantry,
-  type PantryItemFixture,
-} from '#/test-utils/fixtures/pantryFixtures';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
 import { t } from '#i18n';
 
 import {
@@ -22,18 +22,9 @@ import {
 } from '#components/providers/OverlayBackdropProvider';
 
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import type { PantryListNode } from '../pantryDisplay/renderItem';
 import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
-
-/** The rows the screen hands over, each readable by its card from the cache. */
-function stocked(rows: PantryItemFixture[]) {
-  const cache = makeCache();
-  seedPantry(cache, { id: 'p1', items: rows });
-  const items: PantryListNode[] = pantryRows(cache, 'p1', false);
-  return { cache, items };
-}
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {
@@ -52,29 +43,52 @@ const props = (over: Partial<PantryContentProps> = {}): PantryContentProps => ({
   ...over,
 });
 
+interface ContentProps {
+  over: Partial<PantryContentProps>;
+  /** The held stacks the screen hands over, by id; all of them unless said. */
+  shown?: readonly string[];
+  sheetOpen: boolean;
+}
+
 /** The content as the pantry tab mounts it, under the app's backdrop. */
-function renderContent(
-  over: Partial<PantryContentProps> = {},
-  rows: PantryItemFixture[] = [],
-) {
-  const { cache, items } = stocked(rows);
-  const ui = (next: Partial<PantryContentProps>, sheetOpen = false) => (
+function Content({ over, shown, sheetOpen }: ContentProps) {
+  const held = usePantryItemsIn('p1') ?? [];
+  const items = shown ? held.filter(({ id }) => shown.includes(id)) : held;
+  return (
     <OverlayBackdropProvider>
       <Sheet open={sheetOpen} />
-      <PantryContent {...props({ items, ...over, ...next })} />
+      <PantryContent {...props({ items, ...over })} />
     </OverlayBackdropProvider>
   );
-  const view = renderWithApollo(ui({}), { cache });
+}
+
+function renderContent(
+  over: Partial<PantryContentProps> = {},
+  stacks: readonly PantryItemSeed[] = [],
+) {
+  const ui = (
+    next: Partial<PantryContentProps>,
+    sheetOpen = false,
+    shown?: readonly string[],
+  ) => (
+    <Content over={{ ...over, ...next }} shown={shown} sheetOpen={sheetOpen} />
+  );
+  const view = renderOnDevice(ui({}), {
+    seed: [aPantry({ id: 'p1', items: stacks })],
+  });
   return {
-    items,
     /** The same content with props the screen has since changed. */
-    update: (next: Partial<PantryContentProps>, sheetOpen = false) => {
-      view.rerender(ui(next, sheetOpen));
+    update: (
+      next: Partial<PantryContentProps>,
+      sheetOpen = false,
+      shown?: readonly string[],
+    ) => {
+      view.rerender(ui(next, sheetOpen, shown));
     },
   };
 }
 
-const MILK: PantryItemFixture[] = [{ id: 'i1', itemName: 'Milk' }];
+const MILK = [aPantryItem({ id: 'i1', name: 'Milk' })];
 
 const shownNames = () =>
   screen
@@ -125,22 +139,13 @@ describe('waiting on rows', () => {
     expect(skeletonShown()).toBe(false);
     expect(screen.getByTestId(pantryTestIDs.emptyState)).toBeTruthy();
   });
-
-  it('waits on skeletons until a server search answers', () => {
-    const { update } = renderContent({ locationCounts: { all: 1 } }, MILK);
-
-    update({ searching: true, items: [], searchQuery: 'mil' });
-
-    expect(skeletonShown()).toBe(true);
-    expect(screen.queryByTestId(pantryTestIDs.emptyState)).toBeNull();
-  });
 });
 
 describe('the order of the rows', () => {
-  const unsorted: PantryItemFixture[] = [
-    { id: 'i1', itemName: 'Rice' },
-    { id: 'i2', itemName: 'Beans' },
-    { id: 'i3', itemName: 'Apples' },
+  const unsorted = [
+    aPantryItem({ id: 'i1', name: 'Rice' }),
+    aPantryItem({ id: 'i2', name: 'Beans' }),
+    aPantryItem({ id: 'i3', name: 'Apples' }),
   ];
   const byName = {
     initialSortOption: PantrySortOption.NAME,
@@ -151,12 +156,6 @@ describe('the order of the rows', () => {
     renderContent(byName, unsorted);
 
     expect(shownNames()).toEqual(['Apples', 'Beans', 'Rice']);
-  });
-
-  it("keeps the server's order when the server sorts", () => {
-    renderContent({ ...byName, useServerSort: true }, unsorted);
-
-    expect(shownNames()).toEqual(['Rice', 'Beans', 'Apples']);
   });
 
   it('names the sort on the sort button', () => {
@@ -172,9 +171,8 @@ describe('the order of the rows', () => {
   });
 });
 
-// A tab arrives from its data hook with its own rows or with none, never the
-// tab it left (`usePantryQueryFilterSwitch.test.ts`), so the list shows what it
-// is handed, while the network checks it too.
+// A tab arrives from its data hook with its own rows, never the tab it left,
+// so the list shows what it is handed.
 describe('switching what the list shows', () => {
   const counts = { all: 1, fridge: 1, freezer: 0, pantry: 0 };
 
@@ -201,24 +199,22 @@ describe('switching what the list shows', () => {
 
 // Each write behind a sheet would re-render every mounted row unseen.
 describe('rows behind a sheet', () => {
-  const twoRows: PantryItemFixture[] = [
-    { id: 'i1', itemName: 'Milk' },
-    { id: 'i2', itemName: 'Rice' },
+  const twoRows = [
+    aPantryItem({ id: 'i1', name: 'Milk' }),
+    aPantryItem({ id: 'i2', name: 'Rice' }),
   ];
 
   it('hold still while a sheet covers them, and catch up once it closes', () => {
-    const { items, update } = renderContent({}, twoRows);
-    const [milk] = items;
-    if (!milk) throw new Error('no first row');
+    const { update } = renderContent({}, twoRows);
 
-    update({ items }, true);
-    update({ items: [milk] }, true);
+    update({}, true);
+    update({}, true, ['i1']);
     expect(shownNames()).toEqual(['Milk', 'Rice']);
 
-    update({ items: [milk] }, false);
+    update({}, false, ['i1']);
     expect(shownNames()).toEqual(['Milk']);
 
-    update({ items: [milk] }, true);
+    update({}, true, ['i1']);
     expect(shownNames()).toEqual(['Milk']);
   });
 });
@@ -268,33 +264,7 @@ describe('the chrome', () => {
   });
 });
 
-describe('a partial list offline', () => {
-  it('says a narrowed tab may miss rows the device never loaded', () => {
-    renderContent(
-      { mayHoldMore: true, onRefresh: jest.fn(), locationFilter: 'fridge' },
-      MILK,
-    );
-
-    expect(screen.getByTestId(pantryTestIDs.listPartial)).toBeTruthy();
-  });
-
-  it('says nothing on the whole pantry, whose rows are all it claims', () => {
-    renderContent({ mayHoldMore: true, onRefresh: jest.fn() }, MILK);
-
-    expect(screen.queryByTestId(pantryTestIDs.listPartial)).toBeNull();
-  });
-});
-
 describe('the rows', () => {
-  it('asks for the next page at the end of the list', () => {
-    const onEndReached = jest.fn();
-    renderContent({ onEndReached }, MILK);
-
-    fireEvent(screen.getByTestId(pantryTestIDs.list), 'endReached');
-
-    expect(onEndReached).toHaveBeenCalledTimes(1);
-  });
-
   it('deletes a row once it has slid away', async () => {
     const deleted = new Promise<string>(resolve => {
       renderContent({ onItemDelete: resolve }, MILK);

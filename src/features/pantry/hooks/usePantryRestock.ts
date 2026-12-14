@@ -1,35 +1,26 @@
-import { useApolloClient } from '@apollo/client/react';
-import { inTrackingUnit } from '#entities/pantryItem/stock';
+import {
+  readStackUnit,
+  useInTrackingUnit,
+} from '#entities/pantryItem/pantryItemData';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
-import { readStackUnit } from '#features/pantry/utils/pantryCacheReaders';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
+import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
-import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
 import type {
   PackageSizeInput,
-  PantryItemSourceInput,
   RestockPantryItemInput,
   StockAmountInput,
 } from '#graphql/generated/schemaTypes';
-import { UnitType } from '#graphql/generated/schemaTypes';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 
-/**
- * A restock's variables. `input.today` dates its default expiry; the key
- * dedupes the restock ledger row on replay.
- */
-function restockVariables(
-  input: Omit<RestockPantryItemInput, 'today' | 'idempotencyKey'>,
-) {
-  const today = todayKey();
-  return {
-    today,
-    input: { ...input, today, idempotencyKey: generateEntityId() },
-  };
+/** A restock's variables. `input.today` dates its default expiry. */
+function restockVariables(input: Omit<RestockPantryItemInput, 'today'>) {
+  return { input: { ...input, today: todayKey() } };
 }
 
 export type PantryRestockOutcome =
@@ -58,7 +49,7 @@ interface Bought {
    * The product, for an add when nothing sizes the packages. `itemId` is the
    * catalog item's, for the row shown meanwhile when `source` names a variation.
    */
-  item: { source: PantryItemSourceInput; name: string; itemId?: string };
+  item: { source: NewStackItem; name: string; itemId?: string };
 }
 
 /** What went in: an amount as stated, or a count bought (`boughtAmountOf`). */
@@ -81,7 +72,7 @@ type PantryRestockOptions = Stated & {
  */
 export function usePantryRestock(pantryId: string | undefined) {
   const { t } = useTranslation();
-  const client = useApolloClient();
+  const inTrackingUnit = useInTrackingUnit();
   const intake = usePantryIntake(pantryId);
 
   const restockPantryItem = useLocalWrite(restockPantryItemWrite, {
@@ -99,7 +90,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       ...details
     }: PantryRestockOptions,
   ): Promise<PantryRestockOutcome> => {
-    const heldUnit = readStackUnit(client.cache, pantryItemId);
+    const heldUnit = readStackUnit(pantryItemId);
     const amount =
       stated ??
       resolveIntakeDraft({
@@ -115,16 +106,16 @@ export function usePantryRestock(pantryId: string | undefined) {
     if (!amount)
       return { status: 'rejected', sizeRefusal: t('errors.invalidQuantity') };
     // A restock refuses a count in a unit the stack is not counted in. An add
-    // with `forceAdd` takes it, but names no stack: the server joins it to one
+    // (always forced) takes it, but names no stack: the server joins it to one
     // its unit restates into, else makes a stack of its own.
-    const { packages } = amount;
+    const { measured, packages } = amount;
     const inOtherUnit =
       packages?.unitId != null && packages.unitId !== heldUnit?.id;
     if (bought && packages && inOtherUnit) {
       const { itemId } = bought.item;
       const outcome = await intake.addItem(
         bought.item.name,
-        { item: bought.item.source, amount, forceAdd: true },
+        { item: bought.item.source, amount },
         {
           present,
           fallback: refusal,
@@ -135,15 +126,14 @@ export function usePantryRestock(pantryId: string | undefined) {
         ? { status: 'restocked' }
         : { status: 'rejected', sizeRefusal: null };
     }
-    const added = amount.measured
-      ? inTrackingUnit(
-          client.cache,
-          pantryItemId,
-          amount.measured.quantity,
-          amount.measured.unitId,
-        )
-      : packages &&
-        heldUnit?.type === UnitType.Count &&
+    const measuredQuantity = measured
+      ? flexibleQuantityValue(measured.quantity)
+      : null;
+    const added = measured
+      ? measuredQuantity === null
+        ? null
+        : inTrackingUnit(pantryItemId, measuredQuantity, measured.unitId)
+      : heldUnit?.type === 'COUNT' &&
         (!packages.unitId || packages.unitId === heldUnit.id)
       ? packages.count
       : null;

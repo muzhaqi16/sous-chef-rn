@@ -27,10 +27,12 @@ export interface BaseInputProps extends TextInputProps {
   containerStyle?: StyleProp<ViewStyle>;
   errorMessage?: string;
   /**
-   * An error a form shows itself (`DynamicFormFields`): announced on the input,
-   * never drawn here as well.
+   * An error a form shows itself (`DynamicFormFields`): announced on the input
+   * and drawn on its border, never written under it here as well.
    */
   error?: string;
+  /** Spoken with the name; the label draws no mark for it. */
+  required?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   showClearIcon?: boolean;
@@ -63,24 +65,24 @@ export const BaseInput: React.FC<BaseInputProps> = ({
   isLoading = false,
   accessibilityLabel,
   accessibilityHint,
+  required = false,
   ...textInputProps
 }) => {
   const { t } = useTranslation();
+  const fieldError = errorMessage ?? error;
   const fieldAccessibility = useFieldAccessibility({
     label,
-    error: errorMessage ?? error,
+    required,
+    error: fieldError,
     accessibilityLabel,
     accessibilityHint,
   });
   const [isFocused, setIsFocused] = useState(false);
-  const hasError = Boolean(errorMessage);
   const showClear = showClearIcon && (value === undefined || value.length > 0);
 
-  // Use variants for theme-aware styling
   const variantStyles = styles.useVariants({
     focused: isFocused,
-    error: hasError,
-    visible: hasError,
+    error: Boolean(fieldError),
     rightIcon: rightIcon != null,
   });
 
@@ -120,6 +122,9 @@ export const BaseInput: React.FC<BaseInputProps> = ({
           <ThemedActivityIndicator
             size="small"
             style={variantStyles.leftIconWrapper}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('labels.loading')}
           />
         )}
         {!isLoading && !!showClear && (
@@ -139,7 +144,7 @@ export const BaseInput: React.FC<BaseInputProps> = ({
           <View style={variantStyles.rightIconWrapper}>{rightIcon}</View>
         )}
       </View>
-      {!!hasError && (
+      {!!errorMessage && (
         <Animated.View
           entering={FadeIn.duration(motion.timing.FAST)}
           exiting={FadeOut.duration(motion.timing.FAST)}

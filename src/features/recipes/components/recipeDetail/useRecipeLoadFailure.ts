@@ -1,7 +1,7 @@
 import { useTranslation } from '#i18n';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 
 interface RecipeLoadFailureInput {
   error: string | null;

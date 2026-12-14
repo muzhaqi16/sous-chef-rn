@@ -1,13 +1,14 @@
 import React from 'react';
 import { View, ScrollView } from 'react-native';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { moneyByCurrency, useFormatCurrency } from '#domain/money';
+import { moneyByCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { ChartSection } from '#features/pantry/components/analytics/ChartSection';
-import { PeriodGranularity } from '#graphql/generated/schemaTypes';
+import type { PeriodGranularity } from '#features/pantry/domain/analytics';
 import { safeParseDate } from '#utils/dateUtils';
 import { formatMonthDay, formatMonthYear } from '#utils/formatters/date';
 import {
@@ -36,7 +37,7 @@ const formatPeriod = (
 ): string => {
   const date = safeParseDate(label);
   if (!date) return '';
-  return granularity === PeriodGranularity.Monthly
+  return granularity === 'MONTHLY'
     ? formatMonthYear(date)
     : formatMonthDay(date);
 };
@@ -87,17 +88,17 @@ export const LedgerTab: React.FC<
     ledgerData?.topRestockedItems ?? [],
   ).map(item => ({ label: item.itemName, value: item.count }));
 
-  const granularityOptions = [
+  const granularityOptions: { value: PeriodGranularity; label: string }[] = [
     {
-      value: PeriodGranularity.Daily,
+      value: 'DAILY',
       label: t('pantryAnalytics.granularityDaily'),
     },
     {
-      value: PeriodGranularity.Weekly,
+      value: 'WEEKLY',
       label: t('labels.weekly'),
     },
     {
-      value: PeriodGranularity.Monthly,
+      value: 'MONTHLY',
       label: t('labels.monthly'),
     },
   ];
@@ -207,7 +208,10 @@ export const LedgerTab: React.FC<
           {!!onlyUnitCost && (
             <AnalyticsSummaryCard
               title={t('labels.avgCostPerUnit')}
-              value={money(onlyUnitCost.amount, onlyUnitCost.currencyCode)}
+              value={money(
+                onlyUnitCost.cost.amount,
+                onlyUnitCost.cost.currencyCode,
+              )}
               icon="calculator-outline"
               uniProps={theme => ({ color: theme.colors.warning })}
               subtitle={
@@ -232,11 +236,11 @@ export const LedgerTab: React.FC<
           <View style={styles.unitBreakdownList}>
             {unitCosts.map(cost => (
               <View
-                key={`${cost.currencyCode}:${cost.unitSymbol ?? ''}`}
+                key={`${cost.cost.currencyCode}:${cost.unitSymbol ?? ''}`}
                 style={styles.unitBreakdownItem}
               >
                 <Text role="bodyStrong">
-                  {money(cost.amount, cost.currencyCode)}
+                  {money(cost.cost.amount, cost.cost.currencyCode)}
                 </Text>
                 {!!costUnitOf(cost) && (
                   <Text role="caption" tone="secondary">

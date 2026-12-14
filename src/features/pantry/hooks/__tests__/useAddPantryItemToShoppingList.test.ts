@@ -1,60 +1,40 @@
+import { act } from '@testing-library/react-native';
 import {
-  renderHookWithApollo,
-  recordMock,
-} from '#/test-utils/apolloMockProvider';
-import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useAddPantryItemToShoppingList } from '#features/pantry/hooks/useAddPantryItemToShoppingList';
+import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
-/**
- * `item` is an @oneOf `ItemRefInput` the server resolves as a CATALOG item, so
- * a PantryItem id there is refused for every user on every attempt. Exercised
- * through the real operation — the harness completes the payload from the SDL
- * and rejects a fixture the schema cannot produce, which a mock at the hook
- * boundary would not.
- */
-const LIST_ID = 'list-1';
-const CATALOG_ITEM_ID = '694b605f8d1b03f97d92dd42';
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+const CATALOG_ITEM_ID = 'catalog-tomatoes';
 
 describe('useAddPantryItemToShoppingList', () => {
-  it('sends the id it is given as a catalog item reference', async () => {
-    const add = recordMock(AddItemToShoppingListDocument, {
-      data: {
-        addItemsToShoppingList: {
-          __typename: 'AddItemsToShoppingListPayload',
-        },
+  // `item` is a oneOf reference the server resolves as a CATALOG item, so a
+  // pantry stack's id there is refused on every attempt.
+  it('sends the id it is given as a catalog item reference, apart from the row id', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => useAddPantryItemToShoppingList(),
+      { seed: [aShoppingList({ id: 'list-1' })], link: server.link },
+    );
+
+    act(() => {
+      void result.current.addToList('list-1', CATALOG_ITEM_ID, {
+        itemName: 'tomatoes',
+      });
+    });
+    await server.receives(AddItemToShoppingListDocument);
+
+    const [sent] = server.requestsFor(AddItemToShoppingListDocument);
+    expect(sent).toMatchObject({
+      input: {
+        shoppingListId: 'list-1',
+        items: [{ item: { itemId: CATALOG_ITEM_ID } }],
       },
     });
-
-    const { result } = renderHookWithApollo(
-      () => useAddPantryItemToShoppingList(),
-      { operationMocks: [add.mock] },
-    );
-    await drainTimers();
-    expect(result.current.addToList).toBeDefined();
-
-    await drained(() =>
-      result.current.addToList(LIST_ID, CATALOG_ITEM_ID, {
-        itemName: 'tomatoes',
-      }),
-    );
-    expect(add.fired.length).toBe(1);
-    const input = add.fired[0]?.input as {
-      shoppingListId: string;
-      items: { id: string; item: { itemId: string } }[];
-    };
-    expect(input.shoppingListId).toBe(LIST_ID);
-    // The catalog id travels in `item.itemId`, and the row's own client id is a
-    // SEPARATE field — conflating them is the defect this pins.
-    expect(input.items[0]!.item).toEqual({ itemId: CATALOG_ITEM_ID });
-    expect(input.items[0]!.id).not.toBe(CATALOG_ITEM_ID);
+    expect(sent).not.toMatchObject({
+      input: { items: [{ id: CATALOG_ITEM_ID }] },
+    });
   });
 });

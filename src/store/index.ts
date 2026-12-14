@@ -7,11 +7,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { enableMapSet } from 'immer';
-import {
-  createJSONStorage,
-  persist,
-  subscribeWithSelector,
-} from 'zustand/middleware';
+import { createJSONStorage, subscribeWithSelector } from 'zustand/middleware';
 
 enableMapSet();
 import type { AuthState } from './slices/authSlice';
@@ -45,7 +41,7 @@ import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { setTelemetryStateSource } from '#services/telemetry/telemetryState';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 
 const secureStore = () => requirePlatform('secureStore');
 
@@ -228,8 +224,6 @@ const PERSISTED_KEYS = classifyKeys(
   // WITH `user`: restoring the session without it renders a EUR account's costs
   // under the USD default until something re-reads the account.
   'preferredCurrency',
-  // The currencies' precision, the same table for every account.
-  'currencyDecimals',
 
   // Entity selections + navigation memory
   'selectedHomeId',
@@ -238,18 +232,6 @@ const PERSISTED_KEYS = classifyKeys(
   'selectedMealPlanId',
   'navigationState',
   'userNavigationStates',
-
-  // Offline reference caches + freshness stamps (autocomplete warmth)
-  'cachedUnits',
-  'cachedCategories',
-  'cachedBrands',
-  'cachedStores',
-  // Usage LRU, not a fetched catalog slice — hence no freshness stamp.
-  'cachedItemSuggestions',
-  'lastUnitsFetchedAt',
-  'lastCategoriesFetchedAt',
-  'lastBrandsFetchedAt',
-  'lastStoresFetchedAt',
 
   // Tutorials, per account: hints seen, login count, the Getting started
   // card, the unasked-tip clock, the push ask, tours met on another device and
@@ -269,6 +251,22 @@ const PERSISTED_KEYS = classifyKeys(
 type PersistedKey = (typeof PERSISTED_KEYS)[number];
 
 export { PERSISTED_KEYS };
+
+// What `partialize` may write: the allowlist, and the token pair while the
+// keychain copy is unconfirmed.
+const STORED_KEYS: ReadonlySet<string> = new Set<string>([
+  ...PERSISTED_KEYS,
+  'accessToken',
+  'refreshToken',
+]);
+
+/** A stored blob's fields the store still persists; a dropped key stays behind. */
+const storedFields = (stored: unknown): Partial<RootState> =>
+  typeof stored === 'object' && stored !== null
+    ? Object.fromEntries(
+        Object.entries(stored).filter(([key]) => STORED_KEYS.has(key)),
+      )
+    : {};
 
 const pickPersisted = (
   state: RootState,
@@ -292,7 +290,7 @@ const assignKey = <K extends PersistedKey>(
 
 export const useStore = create<RootState>()(
   subscribeWithSelector(
-    persist(
+    persistStore(
       immer(
         // Wrap this in zustand's `logger(...)` to trace every state change.
         (set, get, store) => {
@@ -318,6 +316,9 @@ export const useStore = create<RootState>()(
         onRehydrateStorage: () => handleStoreRehydration,
         // Hydrated by `startPersistedStores()`: creating the store reads nothing.
         skipHydration: true,
+        // zustand's default merge restores every stored key, a dropped one
+        // included, until the next write leaves it out.
+        merge: (stored, current) => ({ ...current, ...storedFields(stored) }),
         partialize: state => {
           // Only PERSISTED_KEYS data fields enter the blob; actions and
           // unclassified keys cannot leak in.

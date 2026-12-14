@@ -5,13 +5,7 @@ import type { LocalPantryItem } from './writeLocalPantryItem';
 /** What an add states, as the row it shows before the server answers reads it. */
 export type IntakeStatement = Pick<
   CreatePantryItemInput,
-  | 'item'
-  | 'quantity'
-  | 'unit'
-  | 'amount'
-  | 'storage'
-  | 'purchase'
-  | 'measurementProfile'
+  'item' | 'amount' | 'storage' | 'purchase' | 'measurementProfile'
 >;
 
 /**
@@ -27,20 +21,16 @@ export function localIntakeRow(
 ): LocalPantryItem {
   const { portionUnitId, portionsPerTrackingUnit } =
     input.measurementProfile ?? {};
+  const { measured, packages } = input.amount;
   return {
     pantryId,
     itemName,
     itemId: input.item.id ?? input.item.inline?.id ?? null,
-    quantity:
-      input.quantity ??
-      (input.amount ? localQuantity(input.amount) : undefined),
-    unitId:
-      input.unit?.id ??
-      input.amount?.measured?.unitId ??
-      input.amount?.packages?.unitId,
+    quantity: localQuantity(input.amount),
+    unitId: measured?.unit?.id ?? measured?.unitId ?? packages?.unitId,
     storageState: input.storage?.storageState,
     acquisitionMethod: input.purchase?.acquisitionMethod,
-    packageSize: input.amount?.packages?.size,
+    packageSize: packages?.size,
     portions:
       portionUnitId && portionsPerTrackingUnit
         ? { unitId: portionUnitId, perPackage: portionsPerTrackingUnit }

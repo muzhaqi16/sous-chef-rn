@@ -1,14 +1,12 @@
 import React, { useRef } from 'react';
 import { useTranslation } from '#i18n';
-import type { ShoppingListSuggestionItem } from '#features/shoppingList/hooks/useShoppingListSuggestions';
+import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
 import {
   useShoppingListSuggestions,
   SHOPPING_SUGGESTIONS_LIMIT,
 } from '#features/shoppingList/hooks/useShoppingListSuggestions';
 import { toastService } from '#services/toastService';
 import { useAddToShoppingList } from '#features/shoppingList/hooks/useAddToShoppingList';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
-import { SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
@@ -40,12 +38,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   onItemAdded,
 }) => {
   const { t } = useTranslation();
-  const { addItem, removeSuggestion, restoreSuggestion } = useAddToShoppingList(
-    {
-      shoppingListId,
-      suggestionsLimit: SHOPPING_SUGGESTIONS_LIMIT,
-    },
-  );
+  const { addItem } = useAddToShoppingList({ shoppingListId });
   const showImages = useShowShoppingListImages();
   const guide = useFirstShopTourContext()?.guide;
 
@@ -64,12 +57,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   });
 
   // Dismiss a junk/unwanted suggestion from the SHOPPING surface.
-  const { dismissSuggestion } = useSuggestionDismissal(
-    SuggestionSurface.Shopping,
-    shoppingListId
-      ? { __typename: 'ShoppingList', id: shoppingListId }
-      : undefined,
-  );
+  const { dismissSuggestion } = useSuggestionDismissal('SHOPPING');
 
   // Items whose add is in flight: a second tap on the same one is dropped, a
   // tap on another goes ahead.
@@ -99,7 +87,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   }) => {
     if (!shoppingListId || pendingItemIds.current.has(item.itemId)) return;
     pendingItemIds.current.add(item.itemId);
-    const removal = removeSuggestion(item.itemId);
+    suggestionsResult.takeOut(item.itemId);
     toastService.success(
       t(shoppingListSheetConfig.quickAdd.toastMessageKey, { name: item.name }),
     );
@@ -112,21 +100,15 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
     pendingItemIds.current.delete(item.itemId);
     if (outcome === 'reverted') {
       // Put the tile back and correct the toast that already fired.
-      restoreSuggestion(removal);
+      suggestionsResult.putBack(item.itemId);
       toastService.error(t('errors.addItemFailedRetry'));
       return;
     }
+    suggestionsResult.settle(item.itemId);
     onItemAdded?.();
   };
 
-  const handleQuickAddSearchSuggestion = (item: ItemSuggestion) =>
-    quickAdd({
-      itemId: item.id,
-      name: item.name,
-      unitId: item.defaultUnit?.id,
-    });
-
-  const handleQuickAddSuggestion = (shoppingItem: ShoppingListSuggestionItem) =>
+  const handleQuickAddSuggestion = (shoppingItem: ListSuggestion) =>
     quickAdd({
       itemId: shoppingItem.itemId,
       name: shoppingItem.name,
@@ -134,7 +116,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
       unitId: shoppingItem.defaultUnitId ?? undefined,
     });
 
-  const handleDismissSuggestion = (item: ShoppingListSuggestionItem) => {
+  const handleDismissSuggestion = (item: ListSuggestion) => {
     dismissSuggestion({ itemId: item.itemId, name: item.name });
   };
 
@@ -161,7 +143,13 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
       onClose={onClose}
       config={shoppingListSheetConfig}
       suggestions={suggestionsResult}
-      onQuickAddSearchSuggestion={handleQuickAddSearchSuggestion}
+      onQuickAddSearchSuggestion={item =>
+        quickAdd({
+          itemId: item.id,
+          name: item.name,
+          unitId: item.defaultUnit?.id,
+        })
+      }
       onQuickAddSuggestion={handleQuickAddSuggestion}
       onDismissSuggestion={handleDismissSuggestion}
       startStep={startStep}

@@ -1,6 +1,9 @@
 import { object, mixed } from 'yup';
 import { emailRule } from '#utils/validation/common';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import {
+  MEMBERSHIP_ROLES,
+  type MembershipRole,
+} from '#entities/home/domain/home';
 
 export interface InviteUserFormValues {
   email: string;
@@ -14,5 +17,5 @@ export interface InviteUserFormValues {
  */
 export const inviteUserSchema = object({
   email: emailRule,
-  role: mixed<MembershipRole>().oneOf(Object.values(MembershipRole)).required(),
+  role: mixed<MembershipRole>().oneOf(MEMBERSHIP_ROLES).required(),
 });

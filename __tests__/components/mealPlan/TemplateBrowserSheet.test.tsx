@@ -1,63 +1,34 @@
-'use no memo';
-
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { TemplateBrowserSheet } from '../../../src/features/mealPlan/components/TemplateBrowserSheet';
+import { screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealTemplate, noMealTemplates } from '#/test-utils/builders/mealPlan';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
+import { t } from '#i18n';
 
-jest.mock('../../../src/features/mealPlan/hooks/useMealTemplates', () => ({
-  useMealTemplates: () => ({
-    state: {
-      templates: [],
-      loading: false,
-      error: undefined,
-      // A response arrived — separates an empty result from a fetch that
-      // never answered, which must not render the same way.
-      hasResult: true,
-      hasMore: false,
-      searchQuery: '',
-      selectedCategory: undefined,
-    },
-    actions: {
-      refetch: jest.fn(),
-      loadMore: jest.fn(),
-      setSearchQuery: jest.fn(),
-      setSelectedCategory: jest.fn(),
-    },
-  }),
-}));
-jest.mock('../../../src/features/mealPlan/components/TemplateCard', () => ({
-  TemplateCard: () => null,
-}));
-jest.mock('../../../src/components/molecules/ChipScrollRow', () => ({
-  ChipScrollRow: () => null,
-}));
+const openBrowser = (...seed: Seed[]) =>
+  renderOnDevice(
+    <TemplateBrowserSheet
+      visible
+      onClose={jest.fn()}
+      onSelectTemplate={jest.fn()}
+    />,
+    { seed: [anAccount({ id: 'user-1' }), ...seed] },
+  );
 
 describe('TemplateBrowserSheet', () => {
-  const defaultProps = {
-    visible: true,
-    onClose: jest.fn(),
-    onSelectTemplate: jest.fn(),
-  };
+  it('lists the templates the device holds, under its title and search', () => {
+    openBrowser(aMealTemplate({ id: 't1', name: 'Weeknights' }));
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
+    expect(screen.getByText('Browse Templates')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
+    expect(screen.getByText('Weeknights')).toBeTruthy();
   });
 
-  it('shows Browse Templates title', () => {
-    const { getByText } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(getByText('Browse Templates')).toBeTruthy();
-  });
+  it('says there are none once every template is held', () => {
+    openBrowser(noMealTemplates);
 
-  it('shows empty state when no templates', () => {
-    const { getByText } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(getByText('No templates found')).toBeTruthy();
-  });
-
-  it('renders search input placeholder', () => {
-    const { getByPlaceholderText } = render(
-      <TemplateBrowserSheet {...defaultProps} />,
-    );
-    expect(getByPlaceholderText('Search templates...')).toBeTruthy();
+    expect(screen.getByText(t('templateBrowser.noTemplates'))).toBeTruthy();
   });
 });

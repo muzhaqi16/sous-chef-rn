@@ -1,8 +1,8 @@
 /**
  * A shopping-list replay the server answered with a row other than the one
- * minted: the writes queued behind it move onto that row. The rest is `commit`.
+ * minted: the writes queued behind it move onto that row. The rows settle the rest.
  */
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 import { isRecord } from '#utils/isRecord';
 
@@ -59,4 +59,42 @@ export const reconcileShoppingCreateReplay: Reconciler = (
   const payload: unknown = extractMutationPayload(data);
   if (!isRecord(payload) || !Array.isArray(payload.itemResults)) return;
   adoptMergedLines(adopt, input.items, payload.itemResults);
+};
+
+/** The stack each line sent was minted, by the line. */
+const mintedStacks = (lines: unknown[]): Map<string, string> =>
+  new Map(
+    lines.flatMap((line: unknown): [string, string][] =>
+      isRecord(line) &&
+      typeof line.shoppingListItemId === 'string' &&
+      typeof line.pantryItemId === 'string'
+        ? [[line.shoppingListItemId, line.pantryItemId]]
+        : [],
+    ),
+  );
+
+/**
+ * A batch move whose line restocked a stack the pantry held: its minted id
+ * names the batch it added, and the stack is the one the pantry held.
+ */
+export const reconcileBatchMoveReplay: Reconciler = (
+  _cache,
+  variables,
+  data,
+  adopt,
+) => {
+  const input: unknown = variables.input;
+  if (!isRecord(input) || !Array.isArray(input.lines)) return;
+  const payload: unknown = extractMutationPayload(data);
+  if (!isRecord(payload) || !Array.isArray(payload.results)) return;
+  const minted = mintedStacks(input.lines);
+  payload.results.forEach((result: unknown) => {
+    if (!isRecord(result) || typeof result.shoppingListItemId !== 'string') {
+      return;
+    }
+    const mintedId = minted.get(result.shoppingListItemId);
+    const stack = serverRow(result.pantryItem);
+    if (!mintedId || !stack || stack.id === mintedId) return;
+    adopt?.({ mintedId, survivingId: stack.id, version: stack.version });
+  });
 };

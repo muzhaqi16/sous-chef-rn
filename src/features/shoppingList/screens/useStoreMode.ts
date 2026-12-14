@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useFormatCurrency, type FormatCurrency } from '#domain/money';
+import type { FormatCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { toastService } from '#services/toastService';
 import { useUser } from '#store/useAppStore';
 import {
@@ -8,18 +9,18 @@ import {
   type ShoppingListEntry,
   type ShoppingListRowItem,
 } from '#features/shoppingList/components/SortableShoppingList/types';
-import { aisleAfter, type AisleTab } from '#features/shoppingList/utils/aisles';
+import { aisleAfter, type AisleTab } from '#entities/shoppingList/domain/aisle';
 import { linesInAisle } from '#features/shoppingList/components/SortableShoppingList/aisleRows';
 import {
   formatCostToGo,
-  useLiveCostToGo,
+  useListCostToGo,
   type ListCostToGo,
 } from '../hooks/useListCostToGo';
 import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
 import { useShoppingListPermissions } from '../hooks/useShoppingListPermissions';
 import { useShoppingListActions } from '../hooks/useShoppingListActions';
-import { useUpdateShoppingList } from '../hooks/mutations/useUpdateShoppingList';
+import { useEditList } from '../offline/listWrites';
 import { useAisleView } from './useAisleView';
 
 /** An aisle, every aisle, or what is already in the cart. */
@@ -78,15 +79,9 @@ export function useStoreMode(listId: string) {
     toggleItem,
     recordPurchase,
     refetch,
-  } = useShoppingListManagement(listId, { loadEveryUnpurchasedPage: true });
+  } = useShoppingListManagement(listId);
 
-  // The lines it prices; ticking, editing or a server answer changes the key.
-  const costToGo = useLiveCostToGo(
-    listId,
-    rawUnpurchasedItems
-      .map(line => `${line.id}:${line.version}:${line.quantity}`)
-      .join(),
-  );
+  const costToGo = useListCostToGo(listId);
   const { unpurchasedItems: lines, purchasedItems: cart } =
     useShoppingListTransformMulti({ rawUnpurchasedItems, rawPurchasedItems });
   const { aisleEntries, routeNote } = useAisleView(
@@ -118,13 +113,9 @@ export function useStoreMode(listId: string) {
 
   const { t } = useTranslation();
   const money = useFormatCurrency();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { pickStore } = useEditList();
   const chooseStore = async (store: { id: string; name: string }) => {
-    try {
-      await updateShoppingList(listId, { targetStore: store });
-    } catch {
+    if (!(await pickStore(listId, store))) {
       toastService.error(t('errors.saveSettingsFailed'));
     }
   };

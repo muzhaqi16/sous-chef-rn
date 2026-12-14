@@ -116,7 +116,7 @@ const styles = StyleSheet.create(theme => ({
   input: {
     flex: 1,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,

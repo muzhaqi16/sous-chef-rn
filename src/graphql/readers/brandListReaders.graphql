@@ -2,16 +2,6 @@
 fragment BrandListReaders on BrandList {
   id
   enabled
-  entries {
-    id
-    brand {
-      id
-      name
-      version
-    }
-    reason
-    version
-  }
   name
   version
 }

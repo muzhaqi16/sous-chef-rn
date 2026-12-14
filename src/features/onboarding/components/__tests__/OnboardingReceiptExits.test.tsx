@@ -1,9 +1,11 @@
 'use no memo';
 import React from 'react';
+import { CommonActions } from '@react-navigation/native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useStore } from '#store';
 import { useReceiptFlowExits } from '#features/receipts/screens/receiptFlowExits';
 import {
   initialOnboardingProgress,
@@ -12,16 +14,6 @@ import {
 import { OnboardingReceiptExits } from '../OnboardingReceiptExits';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-
-const mockNavigateToNextStep = jest.fn();
-const mockNavigateWithinStep = jest.fn();
-jest.mock('#features/onboarding/screens/useOnboardingNavigation', () => ({
-  useOnboardingNavigation: () => ({
-    navigateToNextStep: mockNavigateToNextStep,
-    navigateToPreviousStep: jest.fn(),
-    navigateWithinStep: mockNavigateWithinStep,
-  }),
-}));
 
 /** Stands in for the scan and review screens, which call these exits. */
 function Scanner() {
@@ -54,7 +46,11 @@ const renderExits = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   useOnboardingProgressStore.setState({ ...initialOnboardingProgress });
+  // The receipt step is shown only with a pantry to fill.
+  useStore.setState({ selectedPantryId: 'pantry-1' });
 });
+
+afterEach(() => useStore.setState({ selectedPantryId: null }));
 
 describe('OnboardingReceiptExits', () => {
   it("pushes onboarding's own review", async () => {
@@ -63,8 +59,9 @@ describe('OnboardingReceiptExits', () => {
 
     await user.press(screen.getByText('review'));
 
-    expect(mockNavigateWithinStep).toHaveBeenCalledWith(
+    expect(CommonActions.navigate).toHaveBeenCalledWith(
       'OnboardingReceiptReview',
+      undefined,
     );
   });
 
@@ -93,6 +90,10 @@ describe('OnboardingReceiptExits', () => {
 
     await user.press(screen.getByText('finish'));
 
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Receipt');
+    // The summary replaces the stack: there is no going back into the scan.
+    expect(CommonActions.reset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: 'OnboardingComplete' }],
+    });
   });
 });

@@ -30,12 +30,6 @@ fragment RecipeCaptureReaders on RecipeCapture {
       section
       unit {
         id
-        localizedSymbolForms {
-          one
-          other
-        }
-        name
-        symbol
       }
     }
     name
@@ -43,8 +37,8 @@ fragment RecipeCaptureReaders on RecipeCapture {
     servings
     sourceName
     steps {
+      number
       section
-      step
       text
     }
   }
@@ -55,7 +49,6 @@ fragment RecipeCaptureReaders on RecipeCapture {
   }
   recipe {
     id
-    name
     version
   }
   source

@@ -62,7 +62,7 @@ export const ChartSection: React.FC<ChartSectionProps> = ({
 
   return (
     <View style={styles.container}>
-      <Text role="heading" style={styles.title}>
+      <Text role="heading" accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
       {renderContent()}

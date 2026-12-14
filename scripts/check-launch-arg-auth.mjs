@@ -182,8 +182,8 @@ if (platform) {
     // The ARTIFACT is judged first, the environment flag second. Reversed, an
     // early "✓ off, nothing to check" exit skips the signing inspection for
     // every artifact whose capability comes from `__DEV__` rather than the flag,
-    // and affirmatively reports it safe. CLAUDE.md: "Launch-argument auth is
-    // gated on the ARTIFACT, not the environment."
+    // and affirmatively reports it safe. Launch-argument auth is gated on
+    // the artifact (`docs/bundled-credentials-decision.md`).
     const capabilityLive = enabled || devBundle === true;
 
     if (distributable && capabilityLive) {

@@ -8,9 +8,10 @@ export const feedTypePolicies: TypePolicies = {
   Query: {
     fields: {
       syncChanges: { keyArgs: false, merge: false },
-      syncSnapshot: { keyArgs: false, merge: false },
+      syncSnapshots: { keyArgs: false, merge: false },
     },
   },
   SyncScope: { keyFields: false },
+  SyncScopeSnapshot: { keyFields: false },
   SyncRemoval: { keyFields: false },
 };

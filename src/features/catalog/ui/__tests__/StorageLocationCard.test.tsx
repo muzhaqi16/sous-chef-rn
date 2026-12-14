@@ -27,7 +27,7 @@ describe('StorageLocationCard', () => {
   const defaultLocation = {
     name: 'Kitchen Fridge',
     type: StorageType.Refrigerator,
-    currentItemCount: 12,
+    itemCount: 12,
     parentLocation: null,
   };
 
@@ -68,7 +68,7 @@ describe('StorageLocationCard', () => {
     render(
       <StorageLocationCard
         {...defaultProps}
-        location={{ ...defaultLocation, currentItemCount: 1 }}
+        location={{ ...defaultLocation, itemCount: 1 }}
       />,
     );
     expect(screen.getByText(/1 item/)).toBeTruthy();

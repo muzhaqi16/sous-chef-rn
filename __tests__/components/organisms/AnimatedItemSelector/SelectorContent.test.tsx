@@ -1,16 +1,10 @@
 'use no memo';
 
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { SelectorContent } from '../../../../src/components/organisms/AnimatedItemSelector/SelectorContent';
 import type { SelectorConfig } from '../../../../src/components/organisms/AnimatedItemSelector/types';
 
-jest.mock(
-  '../../../../src/components/organisms/AnimatedItemSelector/SelectorItemContainer',
-  () => ({
-    SelectorItemContainer: () => null,
-  }),
-);
 jest.mock(
   '../../../../src/components/organisms/AnimatedItemSelector/ActionButtons',
   () => ({
@@ -29,34 +23,38 @@ describe('SelectorContent', () => {
   };
 
   it('renders loading state', () => {
-    const { getByText } = render(
-      <SelectorContent config={{ ...baseConfig, loading: true }} />,
-    );
-    expect(getByText('Loading...')).toBeTruthy();
+    render(<SelectorContent config={{ ...baseConfig, loading: true }} />);
+    expect(screen.getByText('Loading...')).toBeTruthy();
   });
 
   it('renders empty state with default message', () => {
-    const { getByText } = render(<SelectorContent config={baseConfig} />);
-    expect(getByText('No items yet')).toBeTruthy();
+    render(<SelectorContent config={baseConfig} />);
+    expect(screen.getByText('No items yet')).toBeTruthy();
   });
 
   it('renders empty state with custom message', () => {
-    const { getByText } = render(
+    render(
       <SelectorContent
         config={{ ...baseConfig, emptyMessage: 'Nothing here' }}
       />,
     );
-    expect(getByText('Nothing here')).toBeTruthy();
+    expect(screen.getByText('Nothing here')).toBeTruthy();
   });
 
-  it('renders items when data is provided', () => {
+  it('lists each item by its display property, the chosen one selected', () => {
     const data = [
       { id: '1', name: 'Item 1' },
       { id: '2', name: 'Item 2' },
     ];
-    const { toJSON } = render(
-      <SelectorContent config={{ ...baseConfig, data }} />,
+    render(
+      <SelectorContent config={{ ...baseConfig, data, selectedId: '2' }} />,
     );
-    expect(toJSON()).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Item 1', selected: false }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Item 2', selected: true }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText('No items yet')).toBeNull();
   });
 });

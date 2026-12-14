@@ -1,7 +1,5 @@
 import {
   hasNutritionData,
-  formatServing,
-  extractMacroSummary,
   generateHighlights,
   formatNutritionValue,
   formatCalories,
@@ -10,6 +8,10 @@ import {
   getCategoryLabel,
   type NutritionFactsValues,
 } from '#domain/nutrition';
+import {
+  formatServing,
+  extractMacroSummary,
+} from '#utils/formatters/nutrition';
 import type { NutrientCategory } from '#types/nutrition';
 import { getI18n } from '#i18n/config';
 

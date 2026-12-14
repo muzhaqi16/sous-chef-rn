@@ -261,20 +261,11 @@ describe('environment', () => {
   });
 
   describe('logger', () => {
-    it('has all log methods', () => {
-      expect(typeof logger.debug).toBe('function');
-      expect(typeof logger.info).toBe('function');
-      expect(typeof logger.warn).toBe('function');
-      expect(typeof logger.error).toBe('function');
-      expect(typeof logger.production).toBe('function');
-    });
-
-    it('does not throw when calling log methods', () => {
-      expect(() => logger.debug('test')).not.toThrow();
-      expect(() => logger.info('test')).not.toThrow();
-      expect(() => logger.warn('test')).not.toThrow();
-      expect(() => logger.error('test')).not.toThrow();
-      expect(() => logger.production('test')).not.toThrow();
-    });
+    it.each(['debug', 'info', 'warn', 'error', 'production'] as const)(
+      'logs at %s without throwing',
+      level => {
+        expect(() => logger[level]('test')).not.toThrow();
+      },
+    );
   });
 });

@@ -2,12 +2,18 @@ import { transformSync } from '@babel/core';
 import reactCompiler, { type LoggerEvent } from 'babel-plugin-react-compiler';
 
 /**
- * Pins which `try` shapes make the INSTALLED React Compiler skip a whole hook
- * or component: a finalizer (a catch-less `try` included), or a value block
- * (`?.` `??` `&&` `||` ternary) inside the `try` body. A `try/catch` over plain
- * statements compiles. CLAUDE.md's `try` rule, `src/utils/finallyHelpers.ts`
- * and `check-compiler-bailouts` rest on it; lint sees only the finalizer half.
+ * Pins which shapes make the INSTALLED React Compiler skip a whole hook or
+ * component: a finalizer (a catch-less `try` included), a value block (`?.`
+ * `??` `&&` `||` ternary) inside the `try` body, or a comment disabling a
+ * React hooks rule. A `try/catch` over plain statements compiles, and so does
+ * a comment disabling any other rule. `react.md`'s `try` rule,
+ * `src/utils/finallyHelpers.ts`, `check-compiler-bailouts` and the
+ * `eslint-comments/no-restricted-disable` entry in `eslint/project.js` rest on
+ * it; lint sees only the finalizer half of the `try` shapes.
  */
+
+const SUPPRESSED_REACT_RULE =
+  'React Compiler has skipped optimizing this component because one or more React ESLint rules were disabled';
 
 const VALUE_BLOCK_IN_TRY =
   'Support value blocks (conditional, logical, optional chaining, etc) within a try/catch statement';
@@ -158,5 +164,29 @@ describe('the installed React Compiler and `try`', () => {
     ],
   ])('bails out of the whole function on %s', (_shape, source, reason) => {
     expect(compile(source)).toEqual({ compiled: [], bailouts: [reason] });
+  });
+});
+
+describe('the installed React Compiler and a disable comment', () => {
+  const disabling = (rule: string) =>
+    hookWith(
+      `// eslint-disable-next-line ${rule} -- why\n    d = items.map(i => i * n);`,
+    );
+
+  it.each(['react-hooks/exhaustive-deps', 'react-hooks/rules-of-hooks'])(
+    'bails out of the whole function on one disabling %s',
+    rule => {
+      expect(compile(disabling(rule))).toEqual({
+        compiled: [],
+        bailouts: [SUPPRESSED_REACT_RULE],
+      });
+    },
+  );
+
+  it('compiles a function whose comment disables another rule', () => {
+    expect(compile(disabling('no-console'))).toEqual({
+      compiled: ['useThing'],
+      bailouts: [],
+    });
   });
 });

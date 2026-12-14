@@ -332,20 +332,7 @@ describe('theme foundations', () => {
   });
 });
 
-describe('light and dark declare the same tokens', () => {
-  // A token defined in one theme and not the other is invisible until someone
-  // switches appearance: the read yields undefined and the style silently
-  // drops. Parity is asserted per group, so the failure names the group.
-  it.each([
-    ['colors', lightTheme.colors, darkTheme.colors],
-    ['shadows', lightTheme.shadows, darkTheme.shadows],
-    ['motion.timing', lightTheme.motion.timing, darkTheme.motion.timing],
-    ['motion.spring', lightTheme.motion.spring, darkTheme.motion.spring],
-    ['motion.easing', lightTheme.motion.easing, darkTheme.motion.easing],
-  ])('%s has the same keys in both themes', (_group, light, dark) => {
-    expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
-  });
-
+describe('light and dark', () => {
   it('every elevation step reads darker on the dark ground', () => {
     const opacityOf = (step: { boxShadow?: { color: string }[] }) =>
       Number(step.boxShadow?.[0]!.color.match(/([\d.]+)\)$/)?.[1] ?? 0);

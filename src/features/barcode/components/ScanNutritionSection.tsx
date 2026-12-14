@@ -7,12 +7,12 @@ import { Card } from '#components/atoms/Card';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import {
-  extractMacroSummary,
   formatCalories,
   formatNutritionValue,
   hasNutritionData,
   type ShownNutritionValues,
 } from '#domain/nutrition';
+import { extractMacroSummary } from '#utils/formatters/nutrition';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 
 interface ScanNutritionSectionProps {

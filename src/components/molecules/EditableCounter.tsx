@@ -110,34 +110,9 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
     <View>
       <View style={variantStyles.labelled}>
         {label ? <Label required={required}>{label}</Label> : null}
-        <View
-          style={variantStyles.container}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={t('a11y.counterValue', {
-            label: label ?? t('labels.quantity'),
-            value,
-          })}
-          accessibilityValue={{
-            min: min,
-            now: parseFractionalInput(value) ?? 0,
-            text: value,
-          }}
-          accessibilityActions={[
-            { name: 'increment', label: t('editableCounter.increase') },
-            { name: 'decrement', label: t('editableCounter.decrease') },
-          ]}
-          onAccessibilityAction={event => {
-            switch (event.nativeEvent.actionName) {
-              case 'increment':
-                handleIncrement();
-                break;
-              case 'decrement':
-                handleDecrement();
-                break;
-            }
-          }}
-        >
+        {/* Not one accessible element: that hides the field from VoiceOver,
+            so a value could only be stepped, never typed. */}
+        <View style={variantStyles.container}>
           <IconButton
             name="remove-outline"
             size="xs"

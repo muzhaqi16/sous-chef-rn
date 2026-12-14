@@ -13,6 +13,7 @@ import type {
 } from '../SortableShoppingList/types';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { ShoppingListItemSkeleton } from '#features/shoppingList/components/skeletons/ShoppingListItemSkeleton';
 
 interface StaggeredTabContentProps {
@@ -72,6 +73,7 @@ export const StaggeredTabContent: React.FC<StaggeredTabContentProps> = ({
   listHeaderComponent,
   onFirstContentLayout,
 }) => {
+  const networkWithheld = useIsApiUnavailable();
   const footerComponent = (
     <PaginationFooter
       hasMore={!!hasMore}
@@ -79,6 +81,7 @@ export const StaggeredTabContent: React.FC<StaggeredTabContentProps> = ({
       itemCount={items.length}
       SkeletonComponent={ShoppingListItemSkeleton}
       skeletonCount={3}
+      networkWithheld={networkWithheld}
     />
   );
 

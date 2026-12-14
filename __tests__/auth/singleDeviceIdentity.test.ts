@@ -3,17 +3,13 @@
 // them diverging is invisible to typecheck and to every other suite — each one
 // keeps passing against its own id.
 
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
 
-import { print } from 'graphql';
-import { recordMock } from '#/test-utils/apolloMockProvider';
-import { registerTestClient } from '#/test-utils/registeredClient';
+import { getOperationAST, print } from 'graphql';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { useStore } from '#store';
 import { ensureDeviceId, getDeviceId } from '#services/auth/deviceId';
@@ -30,6 +26,7 @@ import {
 const EMAIL = 'chef@example.com';
 
 let thisDevice = '';
+let server: EdgeServer;
 
 beforeAll(async () => {
   thisDevice = (await ensureDeviceId()) ?? '';
@@ -44,6 +41,8 @@ beforeEach(() => {
     apiReachable: true,
     biometricRetryAt: 0,
   });
+  server = new EdgeServer();
+  deviceClient({ server });
 });
 
 describe('every identity surface presents one value', () => {
@@ -53,52 +52,43 @@ describe('every identity surface presents one value', () => {
   });
 
   it('issuing a device credential binds it to the same device', async () => {
-    const issue = recordMock(IssueDeviceCredentialDocument, {
-      data: {
-        issueDeviceCredential: {
-          __typename: 'DeviceCredentialPayload',
-          credential: 'issued',
-        },
+    server.answers(IssueDeviceCredentialDocument, {
+      issueDeviceCredential: {
+        __typename: 'DeviceCredentialPayload',
+        credential: 'issued',
       },
     });
-    registerTestClient([issue]);
 
     await biometricService.enrolDeviceCredential(EMAIL);
 
-    expect(issue.fired).toEqual([{ input: { deviceId: thisDevice } }]);
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([
+      { input: { deviceId: thisDevice } },
+    ]);
   });
 
   it('exchanging a device credential presents the same device', async () => {
-    const exchange = recordMock(ExchangeDeviceCredentialDocument, {
-      data: {
-        exchangeDeviceCredential: {
-          __typename: 'AuthenticationError',
-          code: ErrorCode.AuthCredentialsInvalid,
-          disposition: ErrorDisposition.Fail,
-          message: 'Refused',
-        },
+    server.answers(ExchangeDeviceCredentialDocument, {
+      exchangeDeviceCredential: {
+        __typename: 'AuthenticationError',
+        code: ErrorCode.AuthCredentialsInvalid,
+        disposition: ErrorDisposition.Fail,
+        message: 'Refused',
       },
     });
-    registerTestClient([exchange]);
 
     await biometricService.signInWithDeviceCredential(EMAIL);
 
-    expect(exchange.fired).toEqual([
+    expect(server.requestsFor(ExchangeDeviceCredentialDocument)).toEqual([
       { input: { credential: 'secret', deviceId: thisDevice } },
     ]);
   });
 
   it('revoking finds this device by the same value', async () => {
-    const revoke = recordMock(RevokeDeviceCredentialDocument, {
-      data: {
-        revokeDeviceCredential: {
-          __typename: 'RevokeDeviceCredentialPayload',
-        },
-      },
-    });
-    registerTestClient([
-      recordMock(MyDeviceCredentialsDocument, {
-        data: {
+    server
+      .answers(MyDeviceCredentialsDocument, {
+        me: {
+          __typename: 'User',
+          id: 'user-1',
           deviceCredentials: [
             {
               __typename: 'DeviceCredential',
@@ -112,18 +102,24 @@ describe('every identity surface presents one value', () => {
             },
           ],
         },
-      }),
-      revoke,
-    ]);
+      })
+      .answers(RevokeDeviceCredentialDocument, {
+        revokeDeviceCredential: { __typename: 'RevokeDeviceCredentialPayload' },
+      });
 
     await biometricService.revokeDeviceCredentialForThisDevice();
 
-    expect(revoke.fired).toEqual([{ input: { id: 'mine' } }]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([
+      { input: { id: 'mine' } },
+    ]);
   });
 });
 
 describe('the sign-in input carries no device field', () => {
+  // The operation only: the answer's `...UserReaders` selects the account's
+  // devices, which is a read, not a field of the input.
   it('travels in the header only', () => {
-    expect(print(LoginDocument)).not.toMatch(/deviceId/);
+    const operation = getOperationAST(LoginDocument);
+    expect(operation && print(operation)).not.toMatch(/deviceId/);
   });
 });

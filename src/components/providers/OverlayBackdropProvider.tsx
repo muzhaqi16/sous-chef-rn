@@ -6,6 +6,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { View, type ViewProps } from 'react-native';
 import Animated, {
   cancelAnimation,
   makeMutable,
@@ -19,6 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { StyleSheet } from 'react-native-unistyles';
 import { SHEET } from '#constants/animations';
 import { Pressable } from '#components/atoms/themedComponents';
+import { kitTestIDs } from '#components/testIDs';
 import { logger } from '#utils/environment';
 
 export interface BackdropClaimOptions {
@@ -349,18 +351,47 @@ export const GlobalBackdrop: React.FC = () => {
     return null;
   }
 
-  // The animated node takes no themed style, so the colour sits one level down.
+  // iOS hit-testing skips a view under 0.01 alpha with all it holds, so the
+  // touch layer sits beside the dim: a claim takes the tap at any opacity.
+  // With no claim it is not mounted: a full-screen press target stays in the
+  // accessibility tree even when it takes no touches.
   return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, animatedStyle]}
-      pointerEvents={isVisible ? 'auto' : 'none'}
+    <>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, animatedStyle]}
+        pointerEvents="none"
+      >
+        <View style={styles.scrim} />
+      </Animated.View>
+      {isVisible ? (
+        <Pressable
+          testID={kitTestIDs.overlayBackdrop}
+          style={StyleSheet.absoluteFill}
+          onPress={handlePress}
+          accessible={false}
+        />
+      ) : null}
+    </>
+  );
+};
+
+/**
+ * The app's content. While a claim is live the backdrop takes every touch meant
+ * for it, so screen readers leave it too: a sheet is modal to both.
+ */
+export const BackdropCoveredView: React.FC<ViewProps> = ({
+  children,
+  ...props
+}) => {
+  const covered = useOverlayBackdropPresence();
+  return (
+    <View
+      {...props}
+      importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={covered}
     >
-      <Pressable
-        style={styles.scrim}
-        onPress={handlePress}
-        accessible={false}
-      />
-    </Animated.View>
+      {children}
+    </View>
   );
 };
 

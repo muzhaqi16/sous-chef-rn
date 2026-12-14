@@ -54,7 +54,9 @@ const RenameHomeForm = ({
   return (
     <>
       <DialogBody>
-        <Text role="title">{t('onBoarding.renameHomeTitle')}</Text>
+        <Text role="title" accessibilityRole="header">
+          {t('onBoarding.renameHomeTitle')}
+        </Text>
         <Controller
           control={form.control}
           name="name"

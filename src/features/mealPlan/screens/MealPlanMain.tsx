@@ -9,7 +9,7 @@ import {
   type MealPlanSheet,
 } from '#features/mealPlan/components/MealPlanSheets';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { AnimatedItemSelector } from '#components/organisms/AnimatedItemSelector/AnimatedItemSelector';
 import type { ItemSelectorRef } from '#components/organisms/AnimatedItemSelector/types';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -17,10 +17,8 @@ import { useTabBarAddMenu } from '#hooks/navigation/useTabBarAddMenu';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useActiveSheet } from '#hooks/ui/useActiveSheet';
-import {
-  useMealPlanDisplay,
-  useMealPlans,
-} from '#features/mealPlan/hooks/useMealPlans';
+import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
+import { useMealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useActiveMealPlan } from './useActiveMealPlan';
 import { useMealPlanItemHandlers } from './useMealPlanItemHandlers';
 import { useMealPlanGuide } from './useMealPlanGuide';
@@ -35,40 +33,86 @@ import {
 import { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { MealPlanSkeleton } from '#features/mealPlan/components/skeletons/MealPlanSkeleton';
-import { useAppStore } from '#store/useAppStore';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import {
+  useSelectedMealPlanId,
+  useSetSelectedMealPlanId,
+} from '#store/useAppStore';
+import {
+  useHeldMealPlan,
+  usePlannedMeals,
+} from '#entities/mealPlan/mealPlanData';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
+const noop = () => {};
+
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
- *  again while the plan list is still arriving. */
-const MealPlanMainFallback: React.FC = () => {
+ *  again while the plan list is still arriving; only the second is the screen. */
+const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
   const { t } = useTranslation();
+  // The loaded header and strip over the plan it opens on: the pick, else the
+  // current plan (`useActiveMealPlan`).
+  const selectedMealPlanId = useSelectedMealPlanId();
+  const { currentPlan } = useMealPlans();
+  const { plan } = useHeldMealPlan(
+    selectedMealPlanId ?? currentPlan?.id ?? null,
+  );
+  const meals = usePlannedMeals(plan?.id ?? null);
+  const { canGenerateShoppingList } = useMealPlanPermissions(plan);
+  const headerActions: BarAction[] = [];
+  if (canGenerateShoppingList) {
+    headerActions.push({
+      icon: 'cart-outline',
+      onPress: noop,
+      accessibilityLabel: t('mealPlanMain.generateShoppingListLabel'),
+    });
+  }
+  headerActions.push({
+    icon: 'ellipsis-vertical',
+    onPress: noop,
+    accessibilityLabel: t('mealPlanMain.planSettingsLabel'),
+  });
   return (
     <Screen
-      testID={mealPlanTestIDs.screen}
-      header={{
-        variant: 'tab',
-        title: t('labels.mealPlan'),
-      }}
+      testID={testID}
+      header={
+        plan
+          ? {
+              variant: 'tab',
+              title: plan.name,
+              switchable: { onPress: noop },
+              actions: headerActions,
+            }
+          : { variant: 'tab', title: t('labels.mealPlan') }
+      }
       scroll="list"
       gutter="none"
     >
-      <MealPlanSkeleton />
+      <MealPlanSkeleton daysWithMeals={new Set(meals.map(meal => meal.date))} />
     </Screen>
   );
 };
 
 /** Gates the heavy work behind DeferredScreen: the skeleton paints instantly and
  *  MealPlanMainInner mounts on the deferred re-render. */
-export const MealPlanMain: React.FC = () => (
-  <DeferredScreen
-    fallback={<MealPlanMainFallback />}
-    component={MealPlanMainInner}
-  />
-);
+export const MealPlanMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <HeldDataGate
+      header={{ variant: 'tab', title: t('labels.mealPlan') }}
+      testID={mealPlanTestIDs.screen}
+    >
+      <DeferredScreen
+        fallback={<MealPlanMainFallback />}
+        component={MealPlanMainInner}
+      />
+    </HeldDataGate>
+  );
+};
 
 /**
  * Inner component that runs all heavy hooks.
@@ -80,7 +124,7 @@ const MealPlanMainInner: React.FC = () => {
   const { setOverlayOpen } = useTabBarSetters();
 
   // Plan selector state
-  const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
+  const setSelectedMealPlanId = useSetSelectedMealPlanId();
   const selectorRef = useRef<ItemSelectorRef>(null);
 
   const { handleOpenSelector, handleOverlayOpen, handleOverlayClose } =
@@ -90,64 +134,56 @@ const MealPlanMainInner: React.FC = () => {
   const openAddMeal = (mealType?: MealType) =>
     sheets.open({ type: 'addMeal', mealType });
 
-  // Fetch meal plans and resolve active plan
+  // The held plans, and the one the screen opens on.
   const {
-    state: {
-      currentPlan,
-      mealPlans,
-      loading: plansLoading,
-      initialLoading: plansInitialLoading,
-      error: plansError,
-      hasResult: plansHasResult,
-      skipped: plansSkipped,
-      hasMore: plansHaveMore,
-      loadingMore: plansLoadingMore,
-    },
-    actions: { loadMore: loadMorePlans, refetch: refetchPlans },
+    currentPlan,
+    mealPlans,
+    loading: plansLoading,
+    hasResult: plansHasResult,
+    skipped: plansSkipped,
+    refetch: refetchPlans,
   } = useMealPlans();
 
-  // Resolves and fetches the active plan, and owns the fallback when the
-  // selected one turns out to be deleted or unshared.
+  // Resolves the active plan, and owns the fallback when the selected one
+  // turns out to be deleted or unshared.
   const plan = useActiveMealPlan({
     currentPlanId: currentPlan?.id ?? null,
-    planIds: mealPlans.map(p => p.id),
+    planIds: mealPlans.map(held => held.id),
   });
-  const { activePlanId, mealPlan: activeMealPlan, items, refetch } = plan;
+  const { activePlanId, mealPlan: activeMealPlan, meals, refetch } = plan;
+  const figures = useMealPlanFigures(activePlanId);
 
   // Lifecycle: perf tracking
   useTabScreenLifecycle({
     screenName: 'MealPlanMain',
     telemetryProperties: () => ({
       plan_id: activePlanId,
-      item_count: items.length,
+      item_count: meals.length,
       has_plans: mealPlans.length > 0,
     }),
   });
 
-  // Pull-to-refresh re-reads the shown plan and the list the selector offers.
+  // Pull-to-refresh asks the feed for what changed, and the plan's figures.
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = () =>
     executeRefreshWithFinally(
-      () => Promise.allSettled([refetch(), refetchPlans()]),
+      () => Promise.allSettled([refetch(), figures.refetch()]),
       setRefreshing,
     );
-  // With no plan on screen there is no plan query; the failed one is the list.
   const handleRetryPlans = () =>
     executeRefreshWithFinally(refetchPlans, setRefreshing);
 
   const plansState = useDataState({
-    loading: plansInitialLoading,
-    error: plansError,
+    loading: plansLoading,
     hasResult: plansHasResult,
     skipped: plansSkipped,
     isEmpty: mealPlans.length === 0,
   });
 
-  // A plan listed but never read holds no meals on the device, which is not
+  // A plan named but not held yet has no meals on the device, which is not
   // the same as a plan with empty days.
   const planState = useDataState({
     loading: plan.loading,
-    error: plan.error,
     hasResult: !!activeMealPlan,
     isEmpty: false,
     skipped: !activePlanId,
@@ -155,10 +191,6 @@ const MealPlanMainInner: React.FC = () => {
   const planUnavailable = planState === 'error' || planState === 'offline';
 
   const permissions = useMealPlanPermissions(activeMealPlan);
-
-  // The active plan in the list's own shape: `activeMealPlan` is the masked
-  // detail read, which is not a `MealPlanDisplayFragment`.
-  const activePlanForDisplay = useMealPlanDisplay(activePlanId);
 
   const calendar = useMealPlanCalendar({
     minDate: activeMealPlan?.startDate
@@ -168,7 +200,7 @@ const MealPlanMainInner: React.FC = () => {
       ? parseISO(activeMealPlan.endDate)
       : undefined,
   });
-  const day = useDailyMeals(items, calendar.selectedDate);
+  const day = useDailyMeals(meals, calendar.selectedDate);
   const itemHandlers = useMealPlanItemHandlers({
     plan,
     selectedDate: calendar.selectedDate,
@@ -207,12 +239,7 @@ const MealPlanMainInner: React.FC = () => {
   );
 
   const planConfig = useMealPlanSelectorConfig({
-    plans: {
-      mealPlans,
-      hasMore: plansHaveMore,
-      loadingMore: plansLoadingMore,
-      loadMore: loadMorePlans,
-    },
+    plans: mealPlans,
     filters: planFilters,
     selectedMealPlanId: activePlanId,
     loading: plansLoading,
@@ -244,17 +271,16 @@ const MealPlanMainInner: React.FC = () => {
     <MealPlanSheets
       sheets={sheets}
       plan={plan}
-      display={activePlanForDisplay}
+      figures={figures}
       permissions={permissions}
       items={itemHandlers}
     />
   );
 
-  // Cold start, nothing cached: the skeleton holds until the plan list arrives,
-  // not a calendar for a plan that may not exist. A refetch keeps
-  // `initialLoading` false, so it never covers content.
-  if (plansInitialLoading) {
-    return <MealPlanMainFallback />;
+  // First launch, nothing held: the skeleton holds until the feed brings the
+  // plans, not a calendar for a plan that may not exist.
+  if (plansState === 'loading') {
+    return <MealPlanMainFallback testID={mealPlanTestIDs.screen} />;
   }
 
   // No plans on screen. Which of the three reasons it is decides what to show:
@@ -291,14 +317,12 @@ const MealPlanMainInner: React.FC = () => {
     if (permissions.canGenerateShoppingList) {
       headerActions.push({
         icon: 'cart-outline',
-        tone: 'primary',
         onPress: () => sheets.open({ type: 'shoppingList' }),
         accessibilityLabel: t('mealPlanMain.generateShoppingListLabel'),
       });
     }
     headerActions.push({
       icon: 'ellipsis-vertical',
-      tone: 'textSecondary',
       onPress: () => sheets.open({ type: 'settings' }),
       accessibilityLabel: t('mealPlanMain.planSettingsLabel'),
     });
@@ -309,8 +333,7 @@ const MealPlanMainInner: React.FC = () => {
       testID={mealPlanTestIDs.screen}
       header={{
         ...tabHeader,
-        title:
-          activeMealPlan?.name ?? activePlanForDisplay?.name ?? tabHeader.title,
+        title: activeMealPlan?.name ?? tabHeader.title,
         switchable: { onPress: handleOpenSelector },
         actions: headerActions,
       }}
@@ -321,7 +344,7 @@ const MealPlanMainInner: React.FC = () => {
         <DataStateView state={planState} onRetry={handleRefresh} />
       ) : (
         <MealPlanDayView
-          plan={plan}
+          figures={figures}
           calendar={calendar}
           day={day}
           items={itemHandlers}

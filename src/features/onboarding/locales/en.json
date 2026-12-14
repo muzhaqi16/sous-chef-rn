@@ -28,7 +28,7 @@
     "nothingSetUp": "You skipped setup for now. Add a home, a shopping list and pantry items whenever you like.",
     "completeInfo": "You can manage everything from the app's settings at any time.",
     "completeOnboardingError": "Failed to complete onboarding. Please try again.",
-    "userNotFoundError": "User not found. Please try logging in again.",
+    "userNotFoundError": "User not found. Please try signing in again.",
     "createdDuringOnboarding": "Created during onboarding",
     "defaultPantryDescription": "Default pantry",
     "householdTitle": "Who's at your table?",

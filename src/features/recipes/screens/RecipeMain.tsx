@@ -30,16 +30,17 @@ import { InlineTourHint } from '#components/molecules/InlineTourHint';
 import { useTutorialSequence } from '#hooks/ui/useTutorialSequence';
 import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
-import { hasTipFact } from '#hooks/settings/useFeatureHint';
-import { useUserId } from '#store/useAppStore';
+import { hasTipFact } from '#store/tipAccessors';
+import { useUserId, useIsApiUnavailable } from '#store/useAppStore';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { IngredientSelectorSheet } from '#features/recipes/components/recipeSearch/IngredientSelectorSheet';
 import { useRecipeScreen } from '#features/recipes/screens/useRecipeScreen';
 import { RecipeFilterSheet } from '#features/recipes/components/RecipeFilterSheet';
 import { ActiveFilterChipsRow } from '#features/recipes/components/ActiveFilterChipsRow';
 import { Text } from '#components/atoms/Text';
+import { RecipeDiscoveryHeader } from '#features/recipes/components/RecipeDiscoveryHeader';
+import { useDiscoveryPantry } from '#features/recipes/hooks/useCatalogDiscovery';
 import { Screen } from '#components/templates/Screen';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import type { BarAction } from '#components/molecules/BarActions';
@@ -199,9 +200,6 @@ const RecipeMainInner: React.FC = () => {
 
   useTabScreenLifecycle({
     screenName: 'RecipeMain',
-    // No recipe entity persists optimistic field markers — favorites survive a
-    // restart through the raw MMKV Apollo cache (savedRecipesConnection edges),
-    // not this per-field restore path.
     telemetryProperties: () => ({
       discovery_count: screen.discovery.rows.length,
       view: 'discovery',
@@ -282,57 +280,33 @@ const RecipeMainInner: React.FC = () => {
   const headerActions: BarAction[] = [
     {
       icon: 'bookmark-outline',
-      tone: 'textSecondary',
       onPress: toSavedRecipes,
       accessibilityLabel: t('recipes.savedRecipes'),
       onMeasure: rect => setButtonRect('savedButton', rect),
     },
     {
       icon: 'create-outline',
-      tone: 'textSecondary',
       onPress: toMyRecipes,
       accessibilityLabel: t('recipes.myRecipes'),
       onMeasure: rect => setButtonRect('myRecipesButton', rect),
     },
   ];
 
-  const DiscoveryHeader = (() => {
-    if (!screen.showDiscovery) return null;
-    const isPantry = screen.discovery.mode === 'pantry';
-    const busy = screen.discovery.loading || screen.discovery.refreshing;
-    return (
-      <View
-        ref={discoveryRef}
-        collapsable={false}
-        onLayout={measureDiscovery}
-        style={styles.suggestedHeader}
-      >
-        <View style={styles.suggestedTitleRow}>
-          <Text role="heading" style={styles.suggestedTitle}>
-            {isPantry
-              ? t('recipes.basedOnPantry')
-              : t('recipes.needInspiration')}
-          </Text>
-          <IconButton
-            name="refresh"
-            size="sm"
-            tone={busy ? 'textSecondary' : 'primary'}
-            onPress={screen.discovery.refresh}
-            accessibilityLabel={t('recipes.refreshSuggestions')}
-            accessibilityRole="button"
-            disabled={busy}
-            filled={{ size: 'md', tone: 'background' }}
-            pulled
-          />
-        </View>
-        <Text role="caption" tone="secondary">
-          {isPantry
-            ? t('recipes.recipesYouCanMake')
-            : t('recipes.recipeIdeasToTry')}
-        </Text>
-      </View>
-    );
-  })();
+  // `measured` for the one copy the cook guide points at: the list's cover
+  // repeats the header, and two views cannot share one ref.
+  const discoveryHeader = (measured: boolean) =>
+    screen.showDiscovery ? (
+      <RecipeDiscoveryHeader
+        fromPantry={screen.discovery.mode === 'pantry'}
+        busy={screen.discovery.loading || screen.discovery.refreshing}
+        onRefresh={screen.discovery.refresh}
+        measured={
+          measured
+            ? { ref: discoveryRef, measure: measureDiscovery }
+            : undefined
+        }
+      />
+    ) : null;
 
   const SearchResultsHeader = (() => {
     if (!screen.showSearchResults) return null;
@@ -362,13 +336,7 @@ const RecipeMainInner: React.FC = () => {
     );
   })();
 
-  const ListHeader = screen.showSearchResults
-    ? SearchResultsHeader
-    : screen.showDiscovery
-    ? DiscoveryHeader
-    : null;
-
-  const recipeListHeader = (
+  const recipeListHeader = (measured: boolean) => (
     <>
       {capture.enabled ? <CaptureRows /> : null}
       {/* Only text search takes filters, so the active-filter row shows only
@@ -380,7 +348,9 @@ const RecipeMainInner: React.FC = () => {
           onClearAll={screen.clearFiltersAndSearchAgain}
         />
       ) : null}
-      {ListHeader}
+      {screen.showSearchResults
+        ? SearchResultsHeader
+        : discoveryHeader(measured)}
       {cookGuide.inlineStep ? (
         <InlineTourHint
           text={cookGuide.inlineStep.title}
@@ -459,10 +429,11 @@ const RecipeMainInner: React.FC = () => {
         (screen.discovery.loading &&
           !screen.showSearchResults &&
           screen.items.length === 0) ? (
-          <RecipeSkeleton header={recipeListHeader} />
+          <RecipeSkeleton header={recipeListHeader(true)} />
         ) : (
           <ItemList
             items={screen.items}
+            cover={<RecipeSkeleton header={recipeListHeader(false)} />}
             onItemPress={handleItemPress}
             onRefresh={screen.handleRefresh}
             emptyState={screen.emptyStateConfig}
@@ -473,7 +444,7 @@ const RecipeMainInner: React.FC = () => {
             onMomentumScrollEnd={momentumEndHandler}
             scrollEventThrottle={16}
             ListHeaderComponent={
-              <View style={styles.listHeader}>{recipeListHeader}</View>
+              <View style={styles.listHeader}>{recipeListHeader(true)}</View>
             }
             onEndReached={
               screen.searchHasMore
@@ -485,12 +456,11 @@ const RecipeMainInner: React.FC = () => {
             ListFooterComponent={
               <PaginationFooter
                 hasMore={screen.searchHasMore || screen.discoveryHasMore}
-                isFetchingMore={
-                  screen.searchLoadingMore || screen.pantryLoadingMore
-                }
+                isFetchingMore={screen.searchLoadingMore}
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}
+                networkWithheld={offline}
               />
             }
           />
@@ -580,29 +550,66 @@ const RecipeMainInner: React.FC = () => {
 
 const noop = () => {};
 
+// The loaded screen's chrome, read from the same pantry, so nothing moves when
+// it mounts; discovery is assumed to answer, as it does online.
 const RecipeMainFallback: React.FC = () => {
   const { t } = useTranslation();
+  const { pantryItems, ingredients } = useDiscoveryPantry();
   return (
     <Screen
-      testID={recipesTestIDs.recipesScreen}
       header={{
         variant: 'tab',
         title: t('labels.recipes'),
+        actions: [
+          {
+            icon: 'bookmark-outline',
+            onPress: noop,
+            accessibilityLabel: t('recipes.savedRecipes'),
+          },
+          {
+            icon: 'create-outline',
+            onPress: noop,
+            accessibilityLabel: t('recipes.myRecipes'),
+          },
+        ],
       }}
       scroll="list"
       gutter="none"
     >
       <ListWithControls
         controls={
-          <SearchBar
-            value=""
-            onChangeText={noop}
-            placeholder={t('recipes.searchPlaceholder')}
-            editable={false}
-          />
+          <>
+            {pantryItems.length > 0 ? (
+              <ModeTabs<RecipeSearchMode>
+                options={SEARCH_MODES}
+                value="name"
+                onChange={noop}
+                formatLabel={mode => t(SEARCH_MODE_LABEL[mode])}
+              />
+            ) : null}
+            <SearchBar
+              value=""
+              onChangeText={noop}
+              placeholder={t('recipes.searchPlaceholder')}
+              editable={false}
+              accessory={{
+                icon: 'options-outline',
+                onPress: noop,
+                accessibilityLabel: t('recipes.dietaryRestrictions'),
+              }}
+            />
+          </>
         }
       >
-        <RecipeSkeleton />
+        <RecipeSkeleton
+          header={
+            <RecipeDiscoveryHeader
+              fromPantry={ingredients.length > 0}
+              busy={false}
+              onRefresh={noop}
+            />
+          }
+        />
       </ListWithControls>
     </Screen>
   );
@@ -621,23 +628,6 @@ const styles = StyleSheet.create(theme => ({
   listHeader: {
     paddingBottom: theme.layout.rowGap,
     gap: theme.layout.rowGap,
-  },
-  // On the rows' inset, so its text lines up with theirs; the subtitle takes
-  // the card's whole width under the heading and its refresh.
-  suggestedHeader: {
-    paddingHorizontal: theme.layout.rowInsetHorizontal,
-    paddingVertical: theme.layout.rowInset,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-  },
-  suggestedTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  suggestedTitle: {
-    flex: 1,
   },
   searchResultsHeader: {
     flexDirection: 'row',

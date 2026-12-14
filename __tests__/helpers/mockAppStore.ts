@@ -4,6 +4,7 @@ import {
   type MirroredSettings,
 } from '#domain/serverSettings';
 import type { RootState } from '#store/index';
+import { isApiUnavailable } from '#store/slices/networkSlice';
 
 /**
  * Creates a mock module for `jest.mock('#store/useAppStore', () => mockAppStore({...}))`.
@@ -39,11 +40,13 @@ export function mockAppStore(state: Partial<RootState>) {
 
     // ── Atomic hooks ─────────────────────────────────────────────────────
     useUser: jest.fn(() => state.user),
+    useUserId: jest.fn(() => state.user?.id),
     useSelectedHomeId: jest.fn(() => state.selectedHomeId),
     useSelectedPantryId: jest.fn(() => state.selectedPantryId),
     useSelectedShoppingListId: jest.fn(() => state.selectedShoppingListId),
     useIsHydrated: jest.fn(() => state.isHydrated),
     useIsOnline: jest.fn(() => state.isOnline),
+    useIsApiUnavailable: jest.fn(() => isApiUnavailable(state as RootState)),
     useMirroredSetting: jest.fn(
       (key: keyof MirroredSettings) =>
         ({ ...MIRRORED_SETTINGS, ...state }[key]),
@@ -54,7 +57,6 @@ export function mockAppStore(state: Partial<RootState>) {
     useCanAccessDevTools: jest.fn(() => state.user?.canAccessDevTools === true),
     useIsHomeSelectionReady: jest.fn(() => state.isHomeSelectionReady),
     useSetIsHomeSelectionReady: jest.fn(() => state.setIsHomeSelectionReady),
-    useSetIsPantryQueryComplete: jest.fn(() => state.setIsPantryQueryComplete),
     useSetHomeAndPantry: jest.fn(() => state.setHomeAndPantry),
 
     // ── Grouped hooks ────────────────────────────────────────────────────

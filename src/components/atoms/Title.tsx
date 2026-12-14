@@ -9,7 +9,7 @@ interface TitleProps {
 
 export const Title: React.FC<TitleProps> = ({ children, style }) => {
   return (
-    <Text role="title" style={style}>
+    <Text role="title" accessibilityRole="header" style={style}>
       {children}
     </Text>
   );

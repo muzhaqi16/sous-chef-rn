@@ -1,14 +1,6 @@
-import { renderHook } from '@testing-library/react-native';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useMirroredSetting } from '#store/useAppStore';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { useStore } from '#store';
 import { useBudgetAndPricesEnabled } from '../useBudgetAndPricesEnabled';
-
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(),
-}));
-jest.mock('#store/useAppStore', () => ({
-  useMirroredSetting: jest.fn(),
-}));
 
 const given = ({
   offered,
@@ -17,9 +9,10 @@ const given = ({
   offered: boolean;
   answer: boolean | null;
 }) => {
-  jest.mocked(useFeatureFlag).mockReturnValue(offered);
-  jest.mocked(useMirroredSetting).mockReturnValue(answer);
-  return renderHook(() => useBudgetAndPricesEnabled()).result.current;
+  useStore.setState({ budgetAndPrices: answer });
+  return renderHookOnDevice(() => useBudgetAndPricesEnabled(), {
+    buildFlags: { budgetAndPrices: offered },
+  }).result.current;
 };
 
 describe('useBudgetAndPricesEnabled', () => {

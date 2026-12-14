@@ -85,7 +85,7 @@ export const isEntity = type =>
  * (`connection-field-integrity`) since returning a page would replace the list
  * a screen holds; a computed view (analytics, suggestions, a store's learned
  * route, a household's dietary alerts and needs, paid prices, substitutes,
- * similar products' shelf prices, a product's price comparison, a store's
+ * an item's and similar products' shelf prices, a product's price comparison, a store's
  * collected prices or stand-in, brand-list matches, a list's price readiness
  * or its cost to go, which the server re-prices on every read; a stack's
  * stock confidence and the stacks worth a check, judged on the viewer's day)
@@ -94,7 +94,7 @@ export const isEntity = type =>
  * race.
  */
 const VIEWS =
-  /Analytics$|^suggestions$|^storeRoute$|^dietaryAlerts$|^dietaryAlternatives$|^dietaryNeeds$|^householdPriceSummary$|^origin$|^brandOwner$|^substitutes$|^similarStorePrices$|^priceComparison$|^hasCollectedPrices$|^priceStandIn$|^listMatches$|^priceReadiness$|^costToGo$|^stockConfidence$|^stockToConfirm$/;
+  /Analytics$|^suggestions$|^storeRoute$|^dietaryAlerts$|^dietaryAlternatives$|^dietaryNeeds$|^householdPriceSummary$|^origin$|^brandOwner$|^substitutes$|^storePrices$|^similarStorePrices$|^priceComparison$|^hasCollectedPrices$|^priceStandIn$|^listMatches$|^priceReadiness$|^costToGo$|^stockConfidence$|^stockToConfirm$/;
 const OWNED_BY_WRITER = new Set([
   // Follows the given pantry's stacks, which pantry writes change; read only by
   // the barcode lookup, under its own route's pantry.

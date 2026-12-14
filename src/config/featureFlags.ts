@@ -8,10 +8,7 @@ export type FeatureFlag =
   | 'deviceReceiptModel'
   | 'deviceReceiptReading'
   | 'gettingStarted'
-  | 'homeChangeFeed'
   | 'ingredientPaste'
-  | 'listChangeFeed'
-  | 'pantryChangeFeed'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
   | 'receiptParsing'
@@ -37,16 +34,8 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   deviceReceiptReading: true,
   // Today's Getting started card for a new account; off, Today shows its tiles.
   gettingStarted: true,
-  // A home's members, pending invites and storage locations kept current by the
-  // same feed; off, the home's reads and its subscription do it.
-  homeChangeFeed: true,
   // Pasted ingredient lines read by the API's `parseIngredientLines`.
   ingredientPaste: true,
-  // A shopping list kept current by the API's change feed; off, its screens
-  // refresh through their own reads and no feed request is sent.
-  listChangeFeed: true,
-  // A pantry kept current by the same feed; off, its subscription and reads do it.
-  pantryChangeFeed: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
   // The stock check, a use of one package and the reviewed cook (the API's
@@ -63,7 +52,7 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   storeMode: true,
   // A list's walking order learned from trips (`ShoppingList.storeRoute`).
   storeRoutes: true,
-  // An item's shelf price at each store (`Item.storePricesConnection`); off,
+  // An item's shelf price at each store (`Item.storePrices`); off,
   // a list line's detail and store mode's scan card show no shelf prices.
   storeShelfPrices: true,
 };

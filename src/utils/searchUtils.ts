@@ -21,7 +21,7 @@ export const shoppingListItemSearch = <
   query: string,
 ): boolean => matchesEveryWord([item.itemName, item.category], query);
 
-export const pantryItemSearch = <T extends { itemName?: string | null }>(
+export const pantryItemSearch = <T extends { name: string }>(
   item: T,
   query: string,
-): boolean => matchesEveryWord([item.itemName], query);
+): boolean => matchesEveryWord([item.name], query);

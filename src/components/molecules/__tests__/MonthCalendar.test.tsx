@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { StyleSheet, UnistyleDependency } from 'react-native-unistyles';
 import { kitTestIDs } from '#components/testIDs';
 import { MonthCalendar } from '../MonthCalendar';
 
@@ -7,10 +8,12 @@ const CALENDAR = 'calendar';
 const press = (testID: string) => fireEvent.press(screen.getByTestId(testID));
 const title = () => screen.getByTestId(kitTestIDs.calendarTitle(CALENDAR));
 
-let mockThemeEpoch = 0;
-jest.mock('#hooks/ui/useThemeEpoch', () => ({
-  useThemeEpoch: () => mockThemeEpoch,
-}));
+/** Unistyles' native side reports a theme commit to what listens for one. */
+const commitThemeChange = () => {
+  const [listening] = jest.mocked(StyleSheet.addChangeListener).mock.calls;
+  if (!listening) throw new Error('Nothing listens for theme commits');
+  act(() => listening[0]([UnistyleDependency.Theme]));
+};
 
 describe('MonthCalendar', () => {
   it('stays on the month paged to when a theme change remounts it', () => {
@@ -19,13 +22,12 @@ describe('MonthCalendar', () => {
       onSelectDate: jest.fn(),
       testID: CALENDAR,
     };
-    const { rerender } = render(<MonthCalendar {...props} />);
+    render(<MonthCalendar {...props} />);
     press(kitTestIDs.calendarNext(CALENDAR));
     press(kitTestIDs.calendarNext(CALENDAR));
     expect(screen.getByText('December 2026')).toBeTruthy();
 
-    mockThemeEpoch += 1;
-    rerender(<MonthCalendar {...props} />);
+    commitThemeChange();
 
     expect(screen.getByText('December 2026')).toBeTruthy();
   });

@@ -1,33 +1,43 @@
-import type { ApolloCache } from '@apollo/client';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import { StorageType } from '#graphql/generated/schemaTypes';
+import type { RowRead } from '#replica/rowWrites';
 import { generateEntityId } from '#utils/generateEntityId';
-import {
-  LocalStorageLocation_StorageLocationFragmentDoc,
-  type LocalStorageLocation_StorageLocationFragment,
-} from './localStorageLocation.generated';
 
-// What a pending edit shows for a nested record: complete for every row that
-// reads it, or a row with a hole reads as missing. The values live in the
-// write's layer, so the answer replaces them.
+/** The location a stack row names, as it shows on that row. */
+type ShownStorageLocation = NonNullable<PantryItemFields['storageLocation']>;
 
-/** A picked location as held, else a typed name the server will find or create. */
+/**
+ * A picked location, else a typed name the server will find or create under
+ * an id of its own. A picked one shows as its row holds it once the edit
+ * applies (`heldStorageLocation`).
+ */
 export function localStorageLocation(
-  cache: ApolloCache,
   picked: { id: string; name: string; type: StorageType } | null | undefined,
   name: string,
-): LocalStorageLocation_StorageLocationFragment {
-  const id = picked?.id ?? generateEntityId();
-  const held = cache.readFragment({
-    id: cache.identify({ __typename: 'StorageLocation', id }),
-    fragment: LocalStorageLocation_StorageLocationFragmentDoc,
-    fragmentName: 'localStorageLocation_storageLocation',
-    optimistic: true,
-  });
+): ShownStorageLocation {
   return {
     __typename: 'StorageLocation',
-    id,
+    id: picked?.id ?? generateEntityId(),
     name: picked?.name ?? name,
     type: picked?.type ?? StorageType.Custom,
-    version: held?.version ?? 0,
+    version: 0,
   };
+}
+
+/** A location as its home row holds it, or null for one the replica lacks. */
+export function heldStorageLocation(
+  read: RowRead,
+  id: string,
+): ShownStorageLocation | null {
+  const location = read.read(STORAGE_LOCATION_TABLE, id);
+  return location
+    ? {
+        __typename: 'StorageLocation',
+        id: location.id,
+        name: location.name,
+        type: location.type,
+        version: location.version,
+      }
+    : null;
 }

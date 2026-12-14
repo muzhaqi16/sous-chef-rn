@@ -1,6 +1,6 @@
 # Reanimated
 
-What applies to Reanimated in this app beyond the CLAUDE.md rules.
+What applies to Reanimated in this app beyond the rules in `.claude/rules/ui.md` § Motion.
 
 ## CSS for state and loops, shared values for the rest
 
@@ -25,8 +25,11 @@ orchestrated together".
     `SegmentedControl`);
   - motion orchestrated across nodes, springs or a completion callback (the add menu,
     `AlertProvider`, `Chip`, `CompletionHero`).
-- Themed values stay off a CSS-animated node as they do off any Reanimated node: a
-  theme-only `useAnimatedStyle` over `useAnimatedTheme()`, or a child.
+- **A resting position is derived, never set once.** An indicator's spot is read
+  live in `useAnimatedStyle` or a `useDerivedValue` over the layout state
+  (`SegmentedControl`). A one-shot `sv.set()` after `onLayout` can be dropped
+  while the UI runtime warms up on a cold boot, and nothing repeats it. Keep the
+  view mounted, hidden by opacity until measured, and check on a true cold start.
 - Curves come from `motion.cssEasing`, which mirrors `motion.easing` (Reanimated's
   `Easing.ease` is CSS `ease-in`).
 - A worklet callback passed to a Reanimated hook, an animation's callback or an RNGH
@@ -38,6 +41,16 @@ orchestrated together".
 Reanimated's new layout-animation engine is the default, and the app runs on it. The app
 has 54 `entering`/`exiting`/`layout` props in 18 files. The ones that break visibly when the
 engine regresses are listed under [Device checks](#device-checks).
+
+### `exiting` runs when an ancestor unmounts
+
+Removing a subtree starts the `exiting` of every descendant that has one, and
+keeps the removed ancestors mounted as ghosts until those finish (Reanimated
+4.8, `LayoutAnimationsProxy`), so the content that replaces them lays out under
+them. A conditional swap whose outgoing side has rows with `exiting` wraps them
+in `<LayoutAnimationConfig skipExiting>` (`AddItemSheet`). The wrapped child must
+reach the native tree: a style-less `View` is flattened away and its mark never
+read, so give it `collapsable={false}`.
 
 ### Fallback flag
 
@@ -67,7 +80,7 @@ Android SIGSEGV in `MountingCoordinator::pullTransaction` that is still open.
   are native: run `pod install`, then rebuild iOS and Android.
 - **Run the Babel gate:** `npm run check:compiler-bailouts`. It compiles through the Worklets
   Babel plugin, which has to stay last.
-- **Run the library test:** `npx jest src/theme/__tests__/reanimatedReduceMotion.library.test.ts`.
+- **Re-check reduce motion on a device:** with the OS setting on, a `withTiming`, `withSpring`, `withRepeat` and an entering builder finish at once (no probe: under Jest, worklets' mock never reduces an animation).
 - **Check the deep imports into Reanimated.** `react-native-gesture-handler` imports
   `react-native-reanimated/src/createAnimatedComponent/NativeEventsManager`, and
   `@shopify/react-native-skia` imports `react-native-reanimated/lib/typescript/commonTypes`.

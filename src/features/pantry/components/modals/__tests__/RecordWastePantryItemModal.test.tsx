@@ -1,63 +1,108 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   screen,
   userEvent,
   within,
 } from '@testing-library/react-native';
-import { alertService } from '#services/alertService';
-import { RecordWastePantryItemModal } from '#features/pantry/components/modals/RecordWastePantryItemModal';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
 import {
-  ACTION_ITEM_ID,
-  actionItemCache,
-  rankedUnit,
-  emptyActionItem,
-} from '#/test-utils/fixtures/pantryActionFixtures';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
-import { localizeNumericHint } from '#utils/formatters/number';
+  aPantry,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { Button } from '#components/molecules/Button';
+import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
+import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
+import {
+  PantryModalsProvider,
+  usePantryModals,
+} from '#features/pantry/context/PantryModalsContext';
+import {
+  CreatePantryItemUsageDocument,
+  WastePantryItemBatchDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import { t } from '#i18n';
+import { alertService } from '#services/alertService';
+import { todayKey } from '#utils/dateUtils';
+import { localizeNumericHint } from '#utils/formatters/number';
+import { RecordWastePantryItemModal } from '../RecordWastePantryItemModal';
 
-type Props = React.ComponentProps<typeof RecordWastePantryItemModal>;
+/** Five pounds of flour, used by the pound. */
+const FLOUR: PantryItemSeed = {
+  id: 'flour',
+  name: 'Flour',
+  quantity: 5,
+  unit: { symbol: 'lbs', type: 'WEIGHT' },
+  useUnits: [{ symbol: 'lbs', type: 'WEIGHT' }],
+};
 
-const POUNDS = rankedUnit(
-  { id: 'u1', symbol: 'lbs', name: 'Pounds', type: UnitType.Weight },
-  0,
-);
+const nothing = () => Promise.resolve();
 
-let log = operationLog();
-
-const onClose = jest.fn();
-const onConfirm = jest.fn();
-
-const sheet = (over: Partial<Props> = {}) => (
-  <RecordWastePantryItemModal
-    visible
-    pantryItemId={ACTION_ITEM_ID}
-    onClose={onClose}
-    onConfirm={onConfirm}
-    {...over}
-  />
-);
-
-/** The sheet over five pounds of flour, once its units are read. */
-async function openWaste(over: Partial<Props> = {}, cache = actionItemCache()) {
-  const view = renderWithApollo(sheet(over), {
-    cache,
-    links: [log.link],
-    operationMocks: [
-      recordMock(ConsumptionUnitsForPantryItemDocument, {
-        data: { consumptionUnitsForPantryItem: [POUNDS] },
-      }).mock,
-    ],
-  });
-  await log.landed(ConsumptionUnitsForPantryItemDocument);
-  return view;
+/** A control on the pantry that opens the waste sheet on the flour. */
+function WasteOpener() {
+  const { handleWasteItem } = usePantryModals();
+  return <Button title="Open" onPress={() => handleWasteItem('flour')} />;
 }
 
-/** The amount field's wrapper, by the label a user reads; it holds the error. */
+/** The batch history's waste sheet, and a control that opens it on `b1`. */
+function BatchWaste() {
+  const batches = usePantryItemBatches('flour');
+  const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
+    useBatchWaste();
+  return (
+    <>
+      <Button title="Open" onPress={() => setWastingBatchId('b1')} />
+      <BatchWasteSheet
+        pantryItemId="flour"
+        batches={batches}
+        wastingBatchId={wastingBatchId}
+        onClose={() => setWastingBatchId(null)}
+        onConfirm={confirmBatchWaste}
+      />
+    </>
+  );
+}
+
+/** `ui` over a pantry holding `stack`, its waste sheet opened. */
+function open(ui: React.ReactElement, stack: PantryItemSeed) {
+  const server = new EdgeServer();
+  renderOnDevice(ui, {
+    seed: [aPantry({ id: 'p1', items: [stack] })],
+    link: server.link,
+  });
+  fireEvent.press(screen.getByText('Open'));
+  return server;
+}
+
+const openWaste = () =>
+  open(
+    <PantryModalsProvider
+      pantryId="p1"
+      removeItem={nothing}
+      navigateTo={{ pantryItem: () => undefined }}
+      createLocation={nothing}
+      creatingLocation={false}
+    >
+      <WasteOpener />
+    </PantryModalsProvider>,
+    FLOUR,
+  );
+
+/** The flour's batch `b1`, holding two of its five pounds. */
+const openOnBatch = () =>
+  open(<BatchWaste />, {
+    ...FLOUR,
+    batches: [aPantryItemBatch({ id: 'b1', quantity: 2 })],
+  });
+
+/** The amount field's wrapper, by the label read; it holds the error. */
 const amountField = () => {
   const [wrapper] = screen.getAllByLabelText(t('recordWaste.wasteAmount'));
   if (!wrapper) throw new Error('no waste amount field');
@@ -67,6 +112,8 @@ const amountInput = () =>
   within(amountField()).getByPlaceholderText(
     localizeNumericHint(t('labels.eG1114Or15')),
   );
+const notesInput = () =>
+  screen.getByPlaceholderText(t('recordWaste.notesPlaceholder'));
 
 const typeAmount = (text: string) => fireEvent.changeText(amountInput(), text);
 // The form checks as it confirms, and re-checks a field edited after a
@@ -81,190 +128,178 @@ const retypeAmount = async (text: string) => {
   await user.type(amountInput(), text);
 };
 
+/** Taps Discard on what a close of a sheet holding input asks. */
+const discard = () => {
+  const buttons = jest.mocked(alertService.alert).mock.lastCall?.[2];
+  act(() => {
+    buttons?.find(({ text }) => text === t('labels.discard'))?.onPress?.();
+  });
+};
+
 const MORE_THAN_HELD = (amount = '5') =>
   t('deduction.exceedsAvailableWaste', { amount, unit: 'lbs' });
 
-/** A waste as the sheet states it, nothing changed but `over`. */
-const stated = (over: Record<string, unknown> = {}) => ({
-  quantity: 5,
-  all: false,
-  wasteReason: WasteReason.Expired,
-  isComposted: false,
-  isRecycled: false,
-  notes: '',
-  usageUnitId: 'u1',
-  ...over,
+/** A waste as the server receives it: all the flour, expired, unless said. */
+const wasted = (over: Record<string, unknown> = {}) => ({
+  input: {
+    pantryItemId: 'flour',
+    amount: { quantity: 5 },
+    usageUnitId: 'unit-lbs',
+    purpose: 'WASTE',
+    wasteReason: 'EXPIRED',
+    isComposted: false,
+    isRecycled: false,
+    today: todayKey(),
+    ...over,
+  },
 });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
 });
 
-describe('RecordWastePantryItemModal', () => {
-  it('renders with title Record Waste', async () => {
-    await openWaste();
-    expect(screen.getByText('Record Waste')).toBeTruthy();
+it('records all the stack holds when nothing is typed, and closes as it is sent', async () => {
+  const server = openWaste();
+  expect(screen.getByText('Record Waste')).toBeOnTheScreen();
+
+  expect(amountInput()).toHaveDisplayValue('5');
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([wasted()]);
+  expect(screen.queryByText('Record Waste')).toBeNull();
+});
+
+it('records the reason, what was kept from the bin, and the notes', async () => {
+  const user = userEvent.setup();
+  const server = openWaste();
+  // Collapsed, the reason shows only the one chosen.
+  expect(screen.getByText('Expired')).toBeOnTheScreen();
+  expect(screen.getByText('Recycled (packaging)')).toBeOnTheScreen();
+
+  typeAmount('2');
+  await user.press(screen.getByText('Waste Reason *'));
+  await user.press(screen.getByText('Spoiled'));
+  fireEvent.press(screen.getByText('Composted'));
+  fireEvent.changeText(notesInput(), 'went mouldy');
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+    wasted({
+      amount: { quantity: 2 },
+      wasteReason: 'SPOILED',
+      isComposted: true,
+      notes: 'went mouldy',
+    }),
+  ]);
+});
+
+// An amount the person can fix is shown where they fix it, never as an alert.
+it('says on the amount field that it is more than is held, until it is not, and sends nothing', async () => {
+  const server = openWaste();
+
+  typeAmount('15');
+  await confirm();
+
+  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+  expect(alertService.alert).not.toHaveBeenCalled();
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([]);
+  expect(screen.getByText('Record Waste')).toBeOnTheScreen();
+  await retypeAmount('12');
+  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+  await retypeAmount('5');
+  expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
+});
+
+it('starts fresh each time it opens, with no error left from the last', async () => {
+  const server = openWaste();
+  fireEvent.press(screen.getByText('Composted'));
+  fireEvent.changeText(notesInput(), 'half a bag');
+  typeAmount('15');
+  await confirm();
+  expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
+
+  fireEvent.press(screen.getByLabelText(t('labels.close')));
+  discard();
+  fireEvent.press(screen.getByText('Open'));
+
+  expect(amountInput()).toHaveDisplayValue('5');
+  expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
+  await confirm();
+  await server.receives(CreatePantryItemUsageDocument);
+  expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([wasted()]);
+});
+
+// Sent, the waste is off the stock the sheet reads while it closes.
+it('holds the amount to the stock no more once the waste is sent', async () => {
+  renderOnDevice(
+    <RecordWastePantryItemModal
+      visible
+      pantryItemId="flour"
+      onClose={() => undefined}
+      onConfirm={() => {
+        seedDevice(aPantry({ id: 'p1', items: [{ ...FLOUR, quantity: 0 }] }));
+        return Promise.resolve('applied');
+      }}
+    />,
+    { seed: [aPantry({ id: 'p1', items: [FLOUR] })] },
+  );
+
+  typeAmount('5');
+  await confirm();
+
+  expect(screen.queryByText(MORE_THAN_HELD('0'))).toBeNull();
+  expect(
+    screen.queryByText(
+      t('deduction.exceedsAvailable', { amount: '0', unit: 'lbs' }),
+    ),
+  ).toBeNull();
+});
+
+describe('from one batch', () => {
+  it('throws the batch out whole when nothing is typed, and closes as it is sent', async () => {
+    const server = openOnBatch();
+
+    expect(amountInput()).toHaveDisplayValue('2');
+    await confirm();
+    await server.receives(WastePantryItemBatchDocument);
+
+    expect(server.requestsFor(WastePantryItemBatchDocument)).toEqual([
+      {
+        input: {
+          id: 'b1',
+          wasteReason: 'EXPIRED',
+          isComposted: false,
+          isRecycled: false,
+        },
+      },
+    ]);
+    expect(screen.queryByText('Record Waste')).toBeNull();
   });
 
-  it('shows waste reason options when expanded', async () => {
-    const user = userEvent.setup();
-    await openWaste();
-    // Collapsed by default — only selected value visible in header
-    expect(screen.getByText('Expired')).toBeTruthy();
-    // Expand the collapsible picker
-    await user.press(screen.getByText('Waste Reason *'));
-    expect(screen.getByText('Spoiled')).toBeTruthy();
-  });
+  it('holds the amount to what the batch holds', async () => {
+    const server = openOnBatch();
 
-  it('shows sustainability checkboxes', async () => {
-    await openWaste();
-    expect(screen.getByText('Composted')).toBeTruthy();
-    expect(screen.getByText('Recycled (packaging)')).toBeTruthy();
-  });
-
-  // The caller closes it as the waste is sent.
-  it('records all the stack holds when nothing is typed', async () => {
-    await openWaste();
-
-    expect(amountInput()).toHaveDisplayValue('5');
+    typeAmount('3');
     await confirm();
 
-    expect(onConfirm).toHaveBeenCalledWith(stated());
-    expect(onClose).not.toHaveBeenCalled();
+    expect(within(amountField()).getByText(MORE_THAN_HELD('2'))).toBeTruthy();
+    expect([
+      ...server.requestsFor(WastePantryItemBatchDocument),
+      ...server.requestsFor(CreatePantryItemUsageDocument),
+    ]).toEqual([]);
   });
 
-  // Its local write takes the waste off the stack before the server answers,
-  // and the sheet reads that stock while it closes.
-  it('holds the amount to the stock no more once the waste is sent', async () => {
-    const cache = actionItemCache();
-    onConfirm.mockImplementationOnce(() => {
-      emptyActionItem(cache);
-      return Promise.resolve('applied');
-    });
-    await openWaste({}, cache);
+  it('records part of the batch as a waste drawn from it', async () => {
+    const server = openOnBatch();
 
-    typeAmount('5');
+    typeAmount('1');
     await confirm();
+    await server.receives(CreatePantryItemUsageDocument);
 
-    expect(onConfirm).toHaveBeenCalledWith(stated());
-    expect(screen.queryByText(MORE_THAN_HELD('0'))).toBeNull();
-    expect(
-      screen.queryByText(
-        t('deduction.exceedsAvailable', { amount: '0', unit: 'lbs' }),
-      ),
-    ).toBeNull();
-  });
-
-  it('records the reason, what was kept from the bin, and the notes', async () => {
-    const user = userEvent.setup();
-    await openWaste();
-
-    typeAmount('2');
-    await user.press(screen.getByText('Waste Reason *'));
-    await user.press(screen.getByText('Spoiled'));
-    fireEvent.press(screen.getByText('Composted'));
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('recordWaste.notesPlaceholder')),
-      'went mouldy',
-    );
-    await confirm();
-
-    expect(onConfirm).toHaveBeenCalledWith(
-      stated({
-        quantity: 2,
-        wasteReason: WasteReason.Spoiled,
-        isComposted: true,
-        notes: 'went mouldy',
-      }),
-    );
-  });
-
-  // An amount the person can fix is shown where they fix it, never as an alert.
-  it('says on the amount field that it is more than is held', async () => {
-    await openWaste();
-
-    typeAmount('15');
-    await confirm();
-
-    expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(onConfirm).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('keeps saying so while the amount is still more than is held', async () => {
-    await openWaste();
-    typeAmount('15');
-    await confirm();
-
-    await retypeAmount('12');
-
-    expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
-  });
-
-  it('clears the amount error once the amount is edited', async () => {
-    await openWaste();
-    typeAmount('15');
-    await confirm();
-    expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
-
-    await retypeAmount('5');
-
-    expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
-  });
-
-  it('starts fresh each time it opens, with no error left from the last', async () => {
-    const view = await openWaste();
-    fireEvent.press(screen.getByText('Composted'));
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('recordWaste.notesPlaceholder')),
-      'half a bag',
-    );
-    typeAmount('15');
-    await confirm();
-    expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
-
-    view.rerender(sheet({ visible: false }));
-    view.rerender(sheet());
-
-    expect(amountInput()).toHaveDisplayValue('5');
-    expect(within(amountField()).queryByText(MORE_THAN_HELD())).toBeNull();
-    await confirm();
-    expect(onConfirm).toHaveBeenCalledWith(stated());
-  });
-
-  describe('from one batch', () => {
-    const batch = { quantity: 2, remainingNetWeight: null };
-
-    it('throws the batch out whole when nothing is typed', async () => {
-      await openWaste({ batch });
-
-      expect(amountInput()).toHaveDisplayValue('2');
-      await confirm();
-
-      expect(onConfirm).toHaveBeenCalledWith(
-        stated({ quantity: 2, all: true }),
-      );
-    });
-
-    it('holds the amount to what the batch holds', async () => {
-      await openWaste({ batch });
-
-      typeAmount('3');
-      await confirm();
-
-      expect(within(amountField()).getByText(MORE_THAN_HELD('2'))).toBeTruthy();
-      expect(onConfirm).not.toHaveBeenCalled();
-    });
-
-    it('records part of the batch as part of it', async () => {
-      await openWaste({ batch });
-
-      typeAmount('1');
-      await confirm();
-
-      expect(onConfirm).toHaveBeenCalledWith(stated({ quantity: 1 }));
-    });
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+      wasted({ amount: { quantity: 1 }, targetBatchId: 'b1' }),
+    ]);
   });
 });

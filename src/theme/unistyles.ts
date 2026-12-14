@@ -2,8 +2,10 @@ import { StyleSheet, UnistylesRuntime } from 'react-native-unistyles';
 import { lightTheme, darkTheme } from './themes';
 import { breakpoints } from './foundations/breakpoints';
 
+// Each theme is checked against the other's type, so a token one of them lacks
+// fails to compile rather than reading undefined in that appearance.
 const appThemes: { light: typeof lightTheme; dark: typeof lightTheme } = {
-  light: lightTheme,
+  light: lightTheme satisfies typeof darkTheme,
   dark: darkTheme,
 };
 

@@ -1,5 +1,4 @@
 import { resolveIntakeDraft } from '../intakeDraft';
-import { pantryTrackingExamples as examples } from '#/test-utils/fixtures/pantryTrackingFixtures';
 
 it('IN-02 states the six contained cans once, without expanding them again', () => {
   const result = resolveIntakeDraft({
@@ -13,7 +12,6 @@ it('IN-02 states the six contained cans once, without expanding them again', () 
     packages: { count: 6, size: { netWeight: 250, netWeightUnitId: 'ml' } },
   });
   expect(result.unresolved).toEqual([]);
-  expect(examples['IN-02'].expected.remainingMl).toBe(1500);
 });
 it('IN-03 states a measured purchase as weighed', () => {
   expect(

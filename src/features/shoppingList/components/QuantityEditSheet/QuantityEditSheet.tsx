@@ -21,7 +21,7 @@ import {
 import { Text } from '#components/atoms/Text';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { quantityCapMessage } from '#utils/validation/common';
-import { MAX_QUANTITY } from '#utils/validation/entryLimits';
+import { MAX_QUANTITY } from '#domain/entryLimits';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -50,8 +50,6 @@ interface QuantityEditSheetItem {
   unitName?: string | null;
   unitId?: string | null;
   category?: string | null;
-  imageUrl?: string | null;
-  version: number;
   itemUnits?: ItemUnit[];
 }
 
@@ -248,12 +246,13 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
               style={variantStyles.counterButton}
             />
 
-            <AppPressable
-              testID={shoppingListTestIDs.quantityEditValue}
-              style={variantStyles.quantityDisplay}
-              onPress={handleQuantityPress}
-            >
-              {isEditing ? (
+            {/* The field is never inside the button: a press is one
+                accessible element, which hides the field from VoiceOver. */}
+            {isEditing ? (
+              <View
+                testID={shoppingListTestIDs.quantityEditValue}
+                style={variantStyles.quantityDisplay}
+              >
                 <ThemedTextInput
                   ref={inputRef}
                   style={variantStyles.quantityInput}
@@ -267,10 +266,16 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
                   maxLength={10}
                   testID={shoppingListTestIDs.quantityEditInput}
                 />
-              ) : (
+              </View>
+            ) : (
+              <AppPressable
+                testID={shoppingListTestIDs.quantityEditValue}
+                style={variantStyles.quantityDisplay}
+                onPress={handleQuantityPress}
+              >
                 <Text role="display">{quantityInput || '0'}</Text>
-              )}
-            </AppPressable>
+              </AppPressable>
+            )}
 
             <IconButton
               name="add"

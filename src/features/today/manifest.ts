@@ -7,7 +7,7 @@ export const todayFeature: FeatureManifest = {
     screenName: 'Today',
     titleKey: 'labels.today',
     order: 5,
-    icon: { active: 'sunny', inactive: 'sunny-outline' },
+    icon: 'sunny',
     mainScreen: 'TodayMain',
     stack: TodayStack,
   },

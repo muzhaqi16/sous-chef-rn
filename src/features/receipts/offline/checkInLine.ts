@@ -1,0 +1,164 @@
+import type {
+  PantryItemSourceInput,
+  ReceiptCheckInLineInput,
+} from '#graphql/generated/schemaTypes';
+import type { HeldUnit } from '#domain/stockAmount';
+import type { LocalMoveArgs } from '#entities/shoppingList/localMove';
+import { openSeen } from '#apollo/pendingWrites/seen';
+import { toCents } from '../utils/money';
+import type {
+  CheckInLineIds,
+  ReceiptLineChoice,
+} from '../store/receiptDraftStore';
+import type { ReceiptCandidate } from '../domain/receiptMatch';
+import type { PickedPurchase } from '../domain/earlierPurchase';
+import type { ReceiptReviewLine } from '../utils/receiptReviewLines';
+import {
+  receiptLineAmount,
+  type ListLineAmount,
+} from '../utils/receiptLineAmount';
+
+/**
+ * What a line still lacks before the API can record it; `purchase`, the
+ * earlier purchase it fills picked again.
+ */
+export type CheckInLineNeed =
+  | 'item'
+  | 'unit'
+  | 'sizeUnit'
+  | 'amount'
+  | 'quantity'
+  | 'price'
+  | 'purchase';
+
+type CheckInLine =
+  | { input: ReceiptCheckInLineInput }
+  | { needs: CheckInLineNeed };
+
+/** An open list line a receipt line ticks off. */
+export type CheckInListLine = ListLineAmount &
+  LocalMoveArgs['item'] & { id: string };
+
+/** A confirmed line, as the check-in sends it and the device shows it. */
+export interface CheckInLineToSend {
+  index: number;
+  /** The name its pantry row shows until the server answers. */
+  itemName: string;
+  /** Whether it adds to the pantry, else only records what was paid. */
+  stocked: boolean;
+  /** The open list line it ticks off. */
+  listLine?: CheckInListLine;
+  input: ReceiptCheckInLineInput;
+}
+
+interface CheckInLineSource {
+  line: Pick<ReceiptReviewLine, 'index' | 'printed' | 'discount'>;
+  choice: ReceiptLineChoice;
+  ids: CheckInLineIds;
+  /** The open list line it ticks off. */
+  listLine?: CheckInListLine;
+  heldUnit: HeldUnit;
+  /** What the API proposed for the line: its product, else only a suggestion. */
+  proposed?: Pick<ReceiptCandidate, 'itemId' | 'method'> & {
+    preselected: boolean;
+  };
+  /** The receipt's currency, which every amount of its check-in states. */
+  currencyCode: string;
+}
+
+// A typed name is created, or matched, under the line's minted item id.
+const itemOf = (
+  choice: ReceiptLineChoice,
+  { newItemId }: CheckInLineIds,
+): PantryItemSourceInput | null => {
+  if (choice.itemId) return { id: choice.itemId };
+  const name = choice.itemName.trim();
+  return name ? { inline: { id: newItemId, name } } : null;
+};
+
+// Sent at the version it was picked at, so one changed since is refused.
+const filledPurchase = ({ id, seen }: PickedPurchase) => {
+  const lock = openSeen(seen, id);
+  return lock && { id, version: lock.version };
+};
+
+/**
+ * The check-in's input for one confirmed line, or what it still needs. The
+ * total is what was paid after the line's discounts, which it states apart, so
+ * the API records the original price; a line its discount made free is paid 0.
+ * A total the receipt left unread goes unstated: the API records an unknown
+ * price, never zero.
+ */
+function checkInLineOf({
+  line,
+  choice,
+  ids,
+  listLine,
+  heldUnit,
+  proposed,
+  currencyCode,
+}: CheckInLineSource): CheckInLine {
+  const item = itemOf(choice, ids);
+  if (!item) return { needs: 'item' };
+  const bought = receiptLineAmount(choice, listLine, heldUnit);
+  if ('needs' in bought) return { needs: bought.needs };
+  const { amount } = bought;
+  const discount =
+    line.discount !== undefined && toCents(line.discount) > 0
+      ? line.discount
+      : undefined;
+  const { price, existingPurchase } = choice;
+  if (price !== null && toCents(price) <= 0 && discount === undefined) {
+    return { needs: 'price' };
+  }
+  const filled = existingPurchase
+    ? filledPurchase(existingPurchase)
+    : undefined;
+  if (filled === null) return { needs: 'purchase' };
+  return {
+    input: {
+      purchaseId: ids.purchaseId,
+      // A line that stocks nothing names no stack.
+      ...(choice.notStocked
+        ? { stock: false }
+        : { pantryItemId: ids.pantryItemId }),
+      item,
+      amount,
+      ...(price === null ? {} : { totalPaid: { amount: price, currencyCode } }),
+      ...(discount === undefined
+        ? {}
+        : { discount: { amount: discount, currencyCode } }),
+      // The receipt for a purchase already stocked fills it in, and ticks no
+      // list line: that purchase already did.
+      ...(filled
+        ? { existingPurchase: filled }
+        : listLine
+        ? { shoppingListItemId: listLine.id }
+        : {}),
+      rawText: line.printed,
+      resolvedBy: proposed?.method ?? null,
+      // Only a preselected product is accepted; a pick among suggestions is a
+      // choice, which the API learns from.
+      edited: !proposed?.preselected || proposed.itemId !== choice.itemId,
+    },
+  };
+}
+
+/** A confirmed line ready to send, or what it still needs. */
+export function checkInLineToSend(
+  source: CheckInLineSource,
+): { line: CheckInLineToSend } | { needs: CheckInLineNeed } {
+  const built = checkInLineOf(source);
+  if ('needs' in built) return built;
+  const { input } = built;
+  const { line, choice, listLine } = source;
+  return {
+    line: {
+      index: line.index,
+      itemName: choice.itemName,
+      stocked: input.stock !== false,
+      ...(listLine && input.shoppingListItemId ? { listLine } : {}),
+      input,
+    },
+  };
+}

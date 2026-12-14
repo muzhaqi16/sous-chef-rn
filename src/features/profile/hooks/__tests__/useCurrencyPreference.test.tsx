@@ -1,23 +1,14 @@
-import React, { type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { MockLink } from '@apollo/client/testing';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { act } from '@testing-library/react-native';
 import {
-  completeMockedResponse,
-  recordMock,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { theReference } from '#/test-utils/builders/reference';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
-import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { useCurrencyPreference } from '../useCurrencyPreference';
@@ -47,90 +38,68 @@ afterEach(() => {
   useStore.setState({ user: null, preferredCurrency: DEFAULT_CURRENCY });
 });
 
-type UpdateData = MockDataFor<typeof UpdateUserPreferencesDocument>;
+/** How the server takes the settings write. */
+type Update = 'applied' | 'refused' | 'unreachable';
 
-const CURRENCIES: MockDataFor<typeof GetCurrenciesDocument> = {
+/** Two currencies anyone may choose, and one retired. */
+const CURRENCIES = theReference({
   currencies: [
     {
-      __typename: 'Currency',
       id: 'c-usd',
       code: 'USD',
       name: 'US Dollar',
       symbol: '$',
+      isActive: true,
     },
-    {
-      __typename: 'Currency',
-      id: 'c-eur',
-      code: 'EUR',
-      name: 'Euro',
-      symbol: '€',
-    },
+    { id: 'c-eur', code: 'EUR', name: 'Euro', symbol: '€', isActive: true },
+    { id: 'c-ltl', code: 'LTL', name: 'Litas', symbol: 'Lt', isActive: false },
   ],
-};
+});
 
-const APPLIED: UpdateData = {
-  updateSettings: {
-    __typename: 'UpdateSettingsPayload',
-    userSettings: {
-      __typename: 'UserSettings',
-      id: 'settings-1',
-      preferredCurrency: 'EUR',
-    },
-  },
-};
-
-const REFUSED: UpdateData = {
-  updateSettings: {
-    __typename: 'ValidationError',
-    code: ErrorCode.ValidationFailed,
-    message: 'Unknown currency',
-    field: 'regional.preferredCurrency',
-  },
-};
-
-/** How the server answers the settings write: its data, or a transport error. */
-type UpdateOutcome = { data: UpdateData } | { error: Error };
-
-interface SentWrite {
-  context: Record<string, unknown>;
-  variables: Record<string, unknown>;
+/** A server taking the settings write as `update`. */
+function serverFor(update: Update): EdgeServer {
+  const server = new EdgeServer();
+  if (update === 'unreachable') {
+    return server.fails(
+      UpdateUserPreferencesDocument,
+      new Error('Network request failed'),
+    );
+  }
+  return server.answers(
+    UpdateUserPreferencesDocument,
+    update === 'applied'
+      ? {
+          updateSettings: {
+            __typename: 'UpdateSettingsPayload',
+            userSettings: {
+              __typename: 'UserSettings',
+              id: 'settings-1',
+              preferredCurrency: 'EUR',
+            },
+          },
+        }
+      : {
+          updateSettings: {
+            __typename: 'ValidationError',
+            code: 'VALIDATION_FAILED',
+            message: 'Unknown currency',
+            issues: [{ path: 'regional.preferredCurrency' }],
+          },
+        },
+  );
 }
 
-/**
- * Renders the hook over the real store and a real link chain: a leading tap
- * link records the `context` and `variables` each settings write was sent
- * with, then forwards to a `MockLink` serving the supplied responses.
- */
-function renderCurrency(outcome: UpdateOutcome) {
-  const sent: SentWrite[] = [];
-  const tapLink = new ApolloLink((operation, forward) => {
-    if (
-      operation.operationName === operationNameOf(UpdateUserPreferencesDocument)
-    ) {
-      sent.push({
-        context: operation.getContext(),
-        variables: operation.variables,
-      });
-    }
-    return forward(operation);
+/** The hook on a device whose server takes the settings write as `update`. */
+function renderCurrency(update: Update) {
+  const server = serverFor(update);
+  const rendered = renderHookOnDevice(() => useCurrencyPreference(), {
+    link: server.link,
+    seed: [CURRENCIES],
   });
-  const mocks = [
-    recordMock(GetCurrenciesDocument, { data: CURRENCIES }).mock,
-    recordMock(UpdateUserPreferencesDocument, outcome).mock,
-  ];
-  const client = new ApolloClient({
-    cache: makeCache(),
-    link: ApolloLink.from([
-      tapLink,
-      new MockLink(mocks.map(completeMockedResponse)),
-    ]),
-    defaultOptions: APOLLO_DEFAULT_OPTIONS,
-  });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <ApolloProvider client={client}>{children}</ApolloProvider>
-  );
-  const rendered = renderHook(() => useCurrencyPreference(), { wrapper });
-  return { ...rendered, sent };
+  return {
+    ...rendered,
+    sent: () => server.requestsFor(UpdateUserPreferencesDocument),
+  };
 }
 
 /** Confirms the "costs keep their currency" prompt the pick opened. */
@@ -153,70 +122,52 @@ const persisted = (): { preferredCurrency?: string; user?: typeof ACCOUNT } => {
 };
 
 describe('useCurrencyPreference', () => {
-  it('says the options could not be read, and asks again', async () => {
-    const failing = jest.fn();
-    const client = new ApolloClient({
-      cache: makeCache(),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      link: new ApolloLink(
-        () =>
-          new Observable(observer => {
-            failing();
-            observer.error(new Error('no route to host'));
-          }),
-      ),
-    });
-    const { result } = renderHook(() => useCurrencyPreference(), {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <ApolloProvider client={client}>{children}</ApolloProvider>
-      ),
-    });
+  it.each([
+    ['loading', true],
+    ['offline', false],
+  ] as const)(
+    'reads as %s until the device holds the currencies',
+    (state, isOnline) => {
+      useStore.setState({ isOnline, apiReachable: null });
+      const { result } = renderHookOnDevice(() => useCurrencyPreference());
 
-    await act(() =>
-      client.query({ query: GetCurrenciesDocument }).catch(() => undefined),
-    );
-    expect(result.current.optionsState).toBe('error');
+      expect(result.current.optionsState).toBe(state);
+      useStore.setState({ isOnline: true });
+    },
+  );
 
-    act(() => result.current.retryOptions());
-
-    expect(failing.mock.calls.length).toBeGreaterThan(1);
-  });
-
-  it('offers the active currencies and labels the one the account holds', async () => {
-    const { result } = renderCurrency({ data: APPLIED });
-
-    await drainTimers();
-    expect(result.current.options).toHaveLength(2);
+  it('offers the active currencies and labels the one the account holds', () => {
+    const { result } = renderCurrency('applied');
 
     expect(result.current.preferredCurrency).toBe('USD');
     expect(result.current.currentLabel).toBe('USD ($)');
     expect(result.current.options).toEqual([
-      { value: 'USD', label: 'USD — US Dollar ($)' },
       { value: 'EUR', label: 'EUR — Euro (€)' },
+      { value: 'USD', label: 'USD — US Dollar ($)' },
     ]);
   });
 
   it('asks nothing and sends nothing when the pick is the current currency', () => {
-    const { result, sent } = renderCurrency({ data: APPLIED });
+    const { result, sent } = renderCurrency('applied');
 
     act(() => result.current.selectCurrency('USD'));
 
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(sent).toEqual([]);
+    expect(sent()).toEqual([]);
   });
 
   it('sends nothing until the pick is confirmed', () => {
-    const { result, sent } = renderCurrency({ data: APPLIED });
+    const { result, sent } = renderCurrency('applied');
 
     act(() => result.current.selectCurrency('EUR'));
 
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(sent).toEqual([]);
+    expect(sent()).toEqual([]);
     expect(mirror()).toBe('USD');
   });
 
   it('writes the pick to the settings, and a saved pick reaches the record a relaunch restores', async () => {
-    const { result, sent } = renderCurrency({ data: APPLIED });
+    const { result, sent } = renderCurrency('applied');
 
     act(() => result.current.selectCurrency('EUR'));
     act(() => {
@@ -230,13 +181,10 @@ describe('useCurrencyPreference', () => {
     await drainTimers();
     expect(record()).toBe('EUR');
 
-    // The settings' own currency, sent as is: never `localFirst`, so it is
-    // never queued behind money shown in a currency the account lacks.
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.variables).toEqual({
-      input: { regional: { preferredCurrency: 'EUR' } },
-    });
-    expect(sent[0]?.context.localFirst).toBeUndefined();
+    // The settings' own currency, sent as is.
+    expect(sent()).toEqual([
+      { input: { regional: { preferredCurrency: 'EUR' } } },
+    ]);
 
     expect(mirror()).toBe('EUR');
     expect(result.current.preferredCurrency).toBe('EUR');
@@ -249,7 +197,7 @@ describe('useCurrencyPreference', () => {
   });
 
   it('restores the mirror and leaves the record alone when the server refuses the pick', async () => {
-    const { result, sent } = renderCurrency({ data: REFUSED });
+    const { result, sent } = renderCurrency('refused');
 
     act(() => result.current.selectCurrency('EUR'));
     act(() => confirmPick());
@@ -258,7 +206,7 @@ describe('useCurrencyPreference', () => {
     await drainTimers();
     expect(alertService.alert).toHaveBeenCalledTimes(2);
 
-    expect(sent).toHaveLength(1);
+    expect(sent()).toHaveLength(1);
     expect(mirror()).toBe('USD');
     expect(record()).toBe('USD');
     expect(result.current.preferredCurrency).toBe('USD');
@@ -266,9 +214,7 @@ describe('useCurrencyPreference', () => {
   });
 
   it('restores the mirror and leaves the record alone when the write cannot be sent', async () => {
-    const { result, sent } = renderCurrency({
-      error: new Error('Network request failed'),
-    });
+    const { result, sent } = renderCurrency('unreachable');
 
     act(() => result.current.selectCurrency('EUR'));
     act(() => confirmPick());
@@ -276,7 +222,7 @@ describe('useCurrencyPreference', () => {
     await drainTimers();
     expect(alertService.alert).toHaveBeenCalledTimes(2);
 
-    expect(sent).toHaveLength(1);
+    expect(sent()).toHaveLength(1);
     expect(mirror()).toBe('USD');
     expect(record()).toBe('USD');
     expect(alertService.alert).toHaveBeenLastCalledWith(

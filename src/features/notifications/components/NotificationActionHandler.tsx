@@ -1,24 +1,26 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { StockCheckSheet } from '#features/pantry/ui/StockCheckSheet';
 import { InvitationAcceptanceModal } from './InvitationAcceptanceModal';
 import type { InvitationData } from '#features/notifications/types';
-import type { DisplayNotification as NotificationItem } from '#features/notifications/utils/toDisplayNotification';
-import { reminderStackIds } from '#features/notifications/utils/notificationHelpers';
+import {
+  reminderStackIds,
+  type Notification,
+  type NotificationData,
+} from '#features/notifications/domain/notification';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useAppStore } from '#store/useAppStore';
+import { useSetHomeAndPantry } from '#store/useAppStore';
 import { useNotificationActionData } from '#features/notifications/hooks/useNotificationActionData';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** What answering an invite reads from its notification; null for any other. */
-const readInvite = (data: NotificationItem['data']) => {
-  if (data?.__typename === 'HomeInvitationNotificationData') {
+const readInvite = (data: NotificationData) => {
+  if (data.kind === 'homeInvitation') {
     return { ...data, entityName: data.homeName };
   }
-  if (data?.__typename === 'CollaborationInviteNotificationData') {
+  if (data.kind === 'collaborationInvite') {
     return { ...data, entityName: data.listName };
   }
   return null;
@@ -26,9 +28,7 @@ const readInvite = (data: NotificationItem['data']) => {
 
 interface NotificationActionHandlerProps {
   children: (props: {
-    showInvitationModal: (notification: NotificationItem) => void;
-    handleNotificationAction: (notification: NotificationItem) => void;
-    openReminder: (notification: NotificationItem) => void;
+    handleNotificationAction: (notification: Notification) => void;
   }) => React.ReactElement;
 }
 
@@ -46,49 +46,43 @@ export const NotificationActionHandler: React.FC<
   // The stacks a reminder named, kept while its check closes.
   const [reminderStacks, setReminderStacks] = useState<readonly string[]>([]);
   const [reminderOpen, setReminderOpen] = useState(false);
-  const {
-    toPantryMain,
-    toPantryItemDetail,
-    toShoppingListMain,
-    toNotifications,
-  } = useAppNavigation();
+  const { toPantryMain, toPantryItemDetail, toShoppingListMain } =
+    useAppNavigation();
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
-  const setHomeAndPantry = useAppStore(state => state.setHomeAndPantry);
+  const setHomeAndPantry = useSetHomeAndPantry();
   const { removeNotification } = useNotificationActionData();
-  const showInvitationModal = (notification: NotificationItem) => {
+  const showInvitationModal = (notification: Notification) => {
+    const { action } = notification;
     if (
-      notification.actionType === 'ACCEPT_HOME_INVITE' ||
-      notification.actionType === 'ACCEPT_SHOPPING_LIST_INVITE'
+      action !== 'ACCEPT_HOME_INVITE' &&
+      action !== 'ACCEPT_SHOPPING_LIST_INVITE'
     ) {
-      const invitationType =
-        notification.actionType === 'ACCEPT_HOME_INVITE'
-          ? 'HOME_INVITE'
-          : 'SHOPPING_LIST_INVITE';
-
-      const invite = readInvite(notification.data);
-      const invitation: InvitationData = {
-        type: invitationType,
-        // The server's source correlation names the invite; the notification's
-        // own data names it for one minted before the source fields existed.
-        id: firstNonBlank(notification.sourceId, invite?.inviteId) ?? '',
-        inviteId: invite?.inviteId,
-        inviterName: invite?.inviterName,
-        entityName: invite?.entityName ?? '',
-        token: invite?.token,
-        data: notification.data,
-      };
-
-      setCurrentInvitation(invitation);
-      setCurrentNotificationId(notification.id);
-      setInvitationModalVisible(true);
+      return;
     }
+    const invite = readInvite(notification.data);
+    setCurrentInvitation({
+      type:
+        action === 'ACCEPT_HOME_INVITE'
+          ? 'HOME_INVITE'
+          : 'SHOPPING_LIST_INVITE',
+      // The server's source correlation names the invite; the notification's
+      // own data names it for one minted before the source fields existed.
+      id: firstNonBlank(notification.sourceId, invite?.inviteId) ?? '',
+      inviteId: invite?.inviteId,
+      inviterName: invite?.inviterName,
+      entityName: invite?.entityName ?? '',
+      token: invite?.token,
+      data: notification.data,
+    });
+    setCurrentNotificationId(notification.id);
+    setInvitationModalVisible(true);
   };
 
   /**
    * A reminder opens the stock check of the stacks it names. With stock checks
    * off it opens the one stack it names, or the pantry for several.
    */
-  const openReminder = (notification: NotificationItem) => {
+  const openReminder = (notification: Notification) => {
     const stacks = reminderStackIds(notification);
     const [only, ...more] = stacks;
     if (!only) return;
@@ -101,38 +95,17 @@ export const NotificationActionHandler: React.FC<
     setReminderOpen(true);
   };
 
-  const handleNotificationAction = (notification: NotificationItem) => {
-    if (!notification.requiresAction || !notification.actionType) {
-      return;
-    }
-
-    switch (notification.actionType) {
+  const handleNotificationAction = (notification: Notification) => {
+    switch (notification.action) {
       case 'ACCEPT_HOME_INVITE':
       case 'ACCEPT_SHOPPING_LIST_INVITE':
         showInvitationModal(notification);
         break;
-
       case 'VIEW_EXPIRING_ITEMS':
         openReminder(notification);
         break;
-
-      default:
-        // Unknown action, show alert
-        alertService.alert(
-          t('notifications.actionRequiredTitle'),
-          t('notifications.actionRequiredBody', {
-            action: notification.actionType,
-          }),
-          [
-            { text: t('labels.ok') },
-            {
-              text: t('notifications.goToNotifications'),
-              onPress: () => {
-                toNotifications();
-              },
-            },
-          ],
-        );
+      case null:
+        break;
     }
   };
 
@@ -183,9 +156,7 @@ export const NotificationActionHandler: React.FC<
   return (
     <>
       {children({
-        showInvitationModal,
         handleNotificationAction,
-        openReminder,
       })}
 
       <InvitationAcceptanceModal

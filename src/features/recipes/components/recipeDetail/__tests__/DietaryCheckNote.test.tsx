@@ -1,13 +1,20 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { DietaryCheckNote } from '../DietaryCheckNote';
 
+const retry = jest.fn();
+
 describe('DietaryCheckNote', () => {
   it('says a never-checked recipe needs a connection, never showing nothing', () => {
     render(
-      <DietaryCheckNote check="unchecked" flagged={false} restrictionsApply />,
+      <DietaryCheckNote
+        check="unchecked"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
 
     expect(screen.getByTestId(recipesTestIDs.householdUnchecked)).toBeTruthy();
@@ -16,35 +23,76 @@ describe('DietaryCheckNote', () => {
 
   it('says the check failed, not that it needs a connection, when online', () => {
     render(
-      <DietaryCheckNote check="failed" flagged={false} restrictionsApply />,
+      <DietaryCheckNote
+        check="failed"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
 
     expect(screen.getByTestId(recipesTestIDs.householdUnchecked)).toBeTruthy();
     expect(screen.getByText(t('dietaryAlerts.checkFailed'))).toBeTruthy();
     expect(screen.queryByText(t('dietaryAlerts.needsConnection'))).toBeNull();
+
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no retry when the check needs a connection', () => {
+    render(
+      <DietaryCheckNote
+        check="unchecked"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
+    );
+
+    expect(screen.queryByText(t('labels.tryAgain'))).toBeNull();
   });
 
   it('shows nothing on a settled check, flagged or not, never calling the recipe safe', () => {
     const { rerender } = render(
-      <DietaryCheckNote check="checked" flagged restrictionsApply />,
+      <DietaryCheckNote
+        check="checked"
+        flagged
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
     expect(screen.toJSON()).toBeNull();
 
     rerender(
-      <DietaryCheckNote check="checked" flagged={false} restrictionsApply />,
+      <DietaryCheckNote
+        check="checked"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
     expect(screen.toJSON()).toBeNull();
   });
 
   it('notes an earlier answer, whether or not it flagged anything', () => {
     const { rerender } = render(
-      <DietaryCheckNote check="stale" flagged={false} restrictionsApply />,
+      <DietaryCheckNote
+        check="stale"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
     expect(screen.getByTestId(recipesTestIDs.householdStale)).toBeTruthy();
     expect(screen.getByText(t('dietaryAlerts.stale'))).toBeTruthy();
 
     rerender(
-      <DietaryCheckNote check="stale" flagged restrictionsApply={false} />,
+      <DietaryCheckNote
+        check="stale"
+        flagged
+        restrictionsApply={false}
+        onRetry={retry}
+      />,
     );
     expect(screen.getByTestId(recipesTestIDs.householdStale)).toBeTruthy();
   });
@@ -55,6 +103,7 @@ describe('DietaryCheckNote', () => {
         check="stale"
         flagged={false}
         restrictionsApply={false}
+        onRetry={retry}
       />,
     );
 
@@ -63,12 +112,22 @@ describe('DietaryCheckNote', () => {
 
   it('shows nothing while the check is out, or with no home to check against', () => {
     const { rerender } = render(
-      <DietaryCheckNote check="loading" flagged restrictionsApply />,
+      <DietaryCheckNote
+        check="loading"
+        flagged
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
     expect(screen.toJSON()).toBeNull();
 
     rerender(
-      <DietaryCheckNote check="none" flagged={false} restrictionsApply />,
+      <DietaryCheckNote
+        check="none"
+        flagged={false}
+        restrictionsApply
+        onRetry={retry}
+      />,
     );
     expect(screen.toJSON()).toBeNull();
   });

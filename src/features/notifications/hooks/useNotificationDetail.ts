@@ -1,46 +1,51 @@
-import { useFragment, useQuery } from '@apollo/client/react';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
-import { UseNotificationsOnLaunch_NotificationFragmentDoc } from './useNotificationsOnLaunch.generated';
-import { NotificationDetailDocument } from './useNotificationDetail.generated';
+import { useEffect, useState } from 'react';
+import { useApolloClient } from '@apollo/client/react';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import type { Notification } from '#features/notifications/domain/notification';
+import { useHeldNotification } from '#features/notifications/offline/notificationData';
 import {
-  toDisplayNotification,
-  type DisplayNotification,
-} from '#features/notifications/utils/toDisplayNotification';
+  readNotification,
+  type NotificationRead,
+} from '#features/notifications/offline/notificationRead';
 
 interface NotificationDetail {
-  notification: DisplayNotification | undefined;
+  notification: Notification | null;
   /** Why there is no notification to show: still loading, offline, or none. */
   state: DataState;
   retry: () => void;
 }
 
 /**
- * The notification a detail screen shows, read LIVE so a later server answer —
- * the stack it names, its read state — reaches the open screen. The row is read
- * by id, which the query fills when the device did not hold it.
+ * The notification a detail screen shows, read from its row so a later
+ * change (its read state, the stack it names) reaches the open screen. A push
+ * can name one the feed has not brought yet: it is read from the server once
+ * and lands as its row.
  */
 export function useNotificationDetail(id: string): NotificationDetail {
-  const { data, loading, error, refetch } = useQuery(
-    NotificationDetailDocument,
-    { variables: { id }, fetchPolicy: 'cache-first' },
-  );
-  const { data: row, complete } = useFragment({
-    fragment: UseNotificationsOnLaunch_NotificationFragmentDoc,
-    fragmentName: 'useNotificationsOnLaunch_notification',
-    from: { __typename: 'Notification', id },
-  });
-  const notification = complete ? toDisplayNotification(row) : undefined;
+  const client = useApolloClient();
+  const notification = useHeldNotification(id);
+  const offline = useIsApiUnavailable();
+  const [read, setRead] = useState<{ id: string; found: NotificationRead }>();
+  const answered = read?.id === id ? read.found : undefined;
+  const asks = !notification && !offline && !answered;
+
+  useEffect(() => {
+    if (!asks) return;
+    let current = true;
+    void readNotification(client, id).then(found => {
+      if (current) setRead({ id, found });
+    });
+    return () => {
+      current = false;
+    };
+  }, [asks, client, id]);
+
   const state = useDataState({
-    loading,
-    error,
-    hasResult: data !== undefined,
+    loading: asks,
+    error: answered?.status === 'failed' ? answered.error : undefined,
+    hasResult: !!notification || answered?.status === 'none',
     isEmpty: !notification,
   });
-  return {
-    notification,
-    state,
-    retry: () => {
-      void refetch();
-    },
-  };
+  return { notification, state, retry: () => setRead(undefined) };
 }

@@ -1,65 +1,50 @@
+// Kept rule test (toolchain): docs/rules/README.md § Kept rule tests.
 /**
- * The lint toolchain moves when React Native's preset does, not before.
+ * The toolchain follows the React Native release it describes.
  *
  * `@react-native/eslint-config` supplies the base config, the parser wiring and
- * eight plugins, and it declares which ESLint majors it supports. Installing a
- * newer ESLint than that range leaves the preset unsupported — npm refuses the
- * install outright, and forcing past it means the preset's rules run against a
- * core it was never tested on.
- *
- * The flat config is a separate axis and already adopted — `eslint.config.js`
- * consumes `@react-native/eslint-config/flat`. What pins the major is the peer
- * range, and ESLint 10 is outside it in every published preset: the stable
- * release, the next release candidate, and the nightlies all peer `^8 || ^9`.
- * `eslint-plugin-import` is the other half of the same wait — it is swapped for
- * `eslint-plugin-import-x`, which does accept `^10`, when the preset moves and
- * not before, since the swap buys nothing while the preset pins the major.
- *
- * This asserts the alignment rather than describing it, so a premature bump
- * fails here with the reason instead of failing an `npm ci` in CI.
+ * eight plugins for one React Native minor; a preset from another minor carries
+ * a different plugin set than the runtime it is meant to describe. Which ESLint
+ * major the preset supports is held by npm: `.npmrc` sets `strict-peer-deps`,
+ * so an install outside its peer range fails with ERESOLVE. TypeScript
+ * replaces `lib` on `extends`, so `tsconfig.core.json` restates React Native's
+ * language level, plus the DOM.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as semver from 'semver';
+import * as ts from 'typescript';
 
 const ROOT = join(__dirname, '..', '..');
 
-const installed = (name: string): { version: string; peer?: string } => {
-  const manifest = JSON.parse(
-    readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8'),
-  ) as {
-    version: string;
-    peerDependencies?: Record<string, string>;
-  };
-  return { version: manifest.version, peer: manifest.peerDependencies?.eslint };
-};
+const installedVersion = (name: string): string =>
+  (
+    JSON.parse(
+      readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8'),
+    ) as { version: string }
+  ).version;
 
-describe('the lint toolchain follows React Native', () => {
-  const eslint = installed('eslint');
-  const preset = installed('@react-native/eslint-config');
+/** A tsconfig's own `lib`, as it is written. */
+const libOf = (file: string): string[] =>
+  (
+    ts.readConfigFile(join(ROOT, file), ts.sys.readFile).config as {
+      compilerOptions: { lib: string[] };
+    }
+  ).compilerOptions.lib;
 
-  it('reads both versions, so the check below is not vacuous', () => {
-    expect(semver.valid(eslint.version)).not.toBeNull();
-    expect(preset.peer).toBeTruthy();
-  });
-
-  it('runs an ESLint the React Native preset supports', () => {
-    expect({
-      eslint: eslint.version,
-      supportedByPreset: preset.peer,
-      satisfies: semver.satisfies(eslint.version, preset.peer!),
-    }).toEqual({
-      eslint: eslint.version,
-      supportedByPreset: preset.peer,
-      satisfies: true,
-    });
-  });
-
+describe('the toolchain follows React Native', () => {
   it('keeps the preset on the same release train as react-native', () => {
-    // A preset from a different RN minor carries a different plugin set than
-    // the runtime it is meant to describe.
-    const rn = installed('react-native').version;
-    expect(semver.major(preset.version)).toBe(semver.major(rn));
-    expect(semver.minor(preset.version)).toBe(semver.minor(rn));
+    const preset = installedVersion('@react-native/eslint-config');
+    const rn = installedVersion('react-native');
+    expect(semver.major(preset)).toBe(semver.major(rn));
+    expect(semver.minor(preset)).toBe(semver.minor(rn));
+  });
+
+  it("gives the core React Native's language level, plus the DOM", () => {
+    expect(libOf('tsconfig.core.json')).toEqual([
+      ...libOf('node_modules/@react-native/typescript-config/tsconfig.json'),
+      'dom',
+      'dom.iterable',
+    ]);
   });
 });

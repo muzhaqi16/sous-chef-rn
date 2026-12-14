@@ -6,6 +6,7 @@ import {
   DeviceKeyManager,
   type DeviceEncryptionKey,
 } from '#native/storage/deviceKey';
+import { launchStage } from '#utils/launchStage';
 
 // Used when the device key is unavailable: MMKV discards a file it cannot
 // decrypt, so a keychain outage quarantines the session here and leaves the
@@ -146,6 +147,7 @@ export const initializeSecureStorage = async (): Promise<MMKV> => {
     }
 
     secureStorageInstance = instance;
+    launchStage('storage_open');
     if (!usingRecoveryInstance) {
       scheduleRecoveryPurge();
     }

@@ -1,5 +1,0 @@
-# A local-first meal's row: everything a query reads on one.
-fragment mealPlanItem_row on MealPlanItem {
-  id
-  ...MealPlanItemReaders
-}

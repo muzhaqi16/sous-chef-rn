@@ -6,31 +6,33 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { getCollaboratorDisplayName } from '#utils/formatters/memberFormatters';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import type { Translate } from '#i18n/types';
 import { formatShortDate } from '#utils/formatters/date';
-import { CollaboratorStatus } from '#graphql/generated/schemaTypes';
+import type {
+  CollaboratorStatus,
+  ListCollaborator,
+} from '#entities/shoppingList/domain/collaborator';
 
 type StatusVariant = 'active' | 'pending' | 'removed' | 'owner';
 
 const getStatusVariant = (status: CollaboratorStatus): StatusVariant => {
   switch (status) {
-    case CollaboratorStatus.Active:
+    case 'ACTIVE':
       return 'active';
-    case CollaboratorStatus.Pending:
+    case 'PENDING':
       return 'pending';
-    case CollaboratorStatus.Removed:
+    case 'REMOVED':
       return 'removed';
   }
 };
 
 const getFormatStatus = (t: Translate) => (status: CollaboratorStatus) => {
   switch (status) {
-    case CollaboratorStatus.Active:
+    case 'ACTIVE':
       return t('shoppingListScreens.statusActive');
-    case CollaboratorStatus.Pending:
+    case 'PENDING':
       return t('shoppingListScreens.statusInvited');
-    case CollaboratorStatus.Removed:
+    case 'REMOVED':
       return t('shoppingListScreens.statusRemoved');
   }
 };
@@ -53,7 +55,7 @@ function StatusBadge({
 }
 
 interface CollaboratorMemberCardProps {
-  member: ShoppingListCollaboratorFragment;
+  member: ListCollaborator;
   currentUserId: string | undefined;
   /** When true (home-linked list), the remove button is hidden. */
   isHomeLinked: boolean;

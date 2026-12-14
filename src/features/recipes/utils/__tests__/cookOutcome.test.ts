@@ -1,13 +1,9 @@
-import {
-  pantryTrackingContext,
-  pantryTrackingExamples,
-  pantryTrackingUnits,
-} from '#/test-utils/fixtures/pantryTrackingFixtures';
 import { cookOutcome, type CookDraw, type RecordedUse } from '../cookOutcome';
 
-const { eggs, milk } = pantryTrackingContext.items;
-const { piece, fluidOunce } = pantryTrackingUnits;
-const COOK_03 = pantryTrackingExamples['COOK-03'];
+const eggs = { stackId: 'P1-eggs', name: 'Eggs' };
+const milk = { stackId: 'P1-milk', name: 'Milk' };
+const piece = { id: 'unit-piece', symbol: 'pc' };
+const fluidOunce = { id: 'unit-us-fl-oz', symbol: 'fl oz' };
 
 const draw = (
   ingredientId: string,
@@ -60,11 +56,10 @@ describe('cookOutcome', () => {
   });
 
   it('COOK-03 states the 3 eggs another use left, not the 4 asked', () => {
-    const { requestedEggs, recordedEggs } = COOK_03.shortDraw;
     const outcome = cookOutcome(
-      [draw('ing-eggs', eggs, requestedEggs, piece.id), MILK],
+      [EGGS, MILK],
       [],
-      [use(eggs, recordedEggs, piece, 0), use(milk, 16, fluidOunce, 48)],
+      [use(eggs, 3, piece, 0), use(milk, 16, fluidOunce, 48)],
       ALL_READ,
     );
 

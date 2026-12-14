@@ -8,10 +8,11 @@ jest.mock('react-native-device-info', () => ({
   getTotalMemory: jest.fn(),
 }));
 
-jest.mock('#services/performance/performanceStore', () => ({
+const mockAddMemorySnapshot = jest.fn();
+jest.mock('#store/performanceStore', () => ({
   usePerformanceStore: {
     getState: jest.fn(() => ({
-      addMemorySnapshot: jest.fn(),
+      addMemorySnapshot: mockAddMemorySnapshot,
     })),
   },
 }));
@@ -90,6 +91,7 @@ describe('MemoryMonitor', () => {
       expect(snapshot!.usagePercent).toBe(75);
       expect(snapshot!.usedBytes).toBe(750_000_000);
       expect(snapshot!.limitBytes).toBe(1_000_000_000);
+      expect(mockAddMemorySnapshot).toHaveBeenCalledWith(snapshot);
     });
 
     it('reports to Telemetry.gauge', async () => {

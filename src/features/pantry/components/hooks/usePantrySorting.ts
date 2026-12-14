@@ -9,10 +9,10 @@ import { compareExpiry } from '#domain/expiry';
 
 interface SortableItem {
   id: string;
-  itemName?: string | null;
-  expiresOn?: string | null;
+  name: string;
+  expiresOn: string | null;
   quantity: number;
-  createdAt?: string;
+  createdAt: string;
 }
 
 // Reference-identity cache: unchanged inputs must return the same array, or
@@ -24,7 +24,7 @@ let _lastSortDirection: SortDirection | null = null;
 let _lastSortResult: SortableItem[] = [];
 
 function cachedSort<T extends SortableItem>(
-  items: T[],
+  items: readonly T[],
   option: SortOption,
   direction: SortDirection,
 ): T[] {
@@ -40,10 +40,7 @@ function cachedSort<T extends SortableItem>(
   const createdMap = new Map<string, number>();
   for (const item of items) {
     if (option === PantrySortOption.RECENT) {
-      createdMap.set(
-        item.id,
-        item.createdAt ? new Date(item.createdAt).getTime() : 0,
-      );
+      createdMap.set(item.id, new Date(item.createdAt).getTime());
     }
   }
 
@@ -52,7 +49,7 @@ function cachedSort<T extends SortableItem>(
     let comparison = 0;
     switch (option) {
       case PantrySortOption.NAME:
-        comparison = (a.itemName ?? '').localeCompare(b.itemName ?? '');
+        comparison = a.name.localeCompare(b.name);
         break;
       case PantrySortOption.EXPIRY:
         comparison = compareExpiry(a.expiresOn, b.expiresOn);
@@ -88,7 +85,7 @@ interface UsePantrySortingResult<T extends SortableItem> {
   openSortModal: () => void;
   closeSortModal: () => void;
   handleSortSelect: (option: SortOption) => void;
-  sortItems: (items: T[]) => T[];
+  sortItems: (items: readonly T[]) => T[];
 }
 
 export function usePantrySorting<T extends SortableItem>(
@@ -137,7 +134,7 @@ export function usePantrySorting<T extends SortableItem>(
     setSortModalVisible(false);
   };
 
-  const sortItems = (items: T[]): T[] =>
+  const sortItems = (items: readonly T[]): T[] =>
     cachedSort(items, sortOption, sortDirection);
 
   return {

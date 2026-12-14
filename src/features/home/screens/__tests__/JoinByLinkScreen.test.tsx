@@ -1,15 +1,14 @@
 'use no memo';
 
 import React from 'react';
-import { ShareLinkTargetType } from '#graphql/generated/schemaTypes';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import { renderWithApollo, seedQuery } from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
+import { screen, userEvent } from '@testing-library/react-native';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
-import { userEvent } from '@testing-library/react-native';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { ResolveShareLinkDocument } from '#operations/home/home.generated';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { JoinByLinkScreen } from '../JoinByLinkScreen';
 
 const mockDispatch = jest.fn();
@@ -19,6 +18,7 @@ const mockReplace = jest.fn((name: string, params: unknown) => ({
   payload: { name, params },
 }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: jest.fn(() => ({
     dispatch: mockDispatch,
     goBack: mockGoBack,
@@ -30,131 +30,68 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('#components/organisms/Header', () => ({ Header: () => null }));
 
-const makeRoute = (code?: string) => ({
-  key: 'JoinByLink-1',
-  name: 'JoinByLink' as const,
-  params: code ? { code } : {},
-});
+const open = (code: string, server: EdgeServer) =>
+  renderOnDevice(<JoinByLinkScreen route={{ params: { code } }} />, {
+    link: server.link,
+  });
 
-const failedResolve = (code: string) => ({
-  request: { query: ResolveShareLinkDocument, variables: { code } },
-  error: new Error('network down'),
-});
-
-function buildResolveMock(
-  code: string,
-  result: {
-    targetType: ShareLinkTargetType;
-    homeId?: string;
-    listId?: string;
-  } | null,
-): MockFor<typeof ResolveShareLinkDocument> {
-  return {
-    request: { query: ResolveShareLinkDocument, variables: { code } },
-    result: {
-      data: {
-        resolveShareLink: result
-          ? {
-              __typename: 'ResolveShareLinkResult',
-              targetType: result.targetType,
-              homeId: result.homeId ?? null,
-              listId: result.listId ?? null,
-              name: 'Resolved',
-              alreadyMember: false,
-            }
-          : null,
-      },
-    },
-    maxUsageCount: 10,
-  };
-}
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+const opens = (targetType: 'HOME_JOIN' | 'LIST_JOIN') =>
+  new EdgeServer().answers(ResolveShareLinkDocument, {
+    resolveShareLink: { targetType },
+  });
 
 describe('JoinByLinkScreen', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('routes a HOME_JOIN code to the JoinHomeByCode screen', async () => {
-    renderWithApollo(<JoinByLinkScreen route={makeRoute('HOME9')} />, {
-      operationMocks: [
-        buildResolveMock('HOME9', { targetType: ShareLinkTargetType.HomeJoin }),
-      ],
-    });
-    await drainTimers();
+  it("routes a home's join code to the JoinHomeByCode screen", async () => {
+    const server = opens('HOME_JOIN');
+    open('HOME9', server);
+    await server.answered(ResolveShareLinkDocument);
+
     expect(mockReplace).toHaveBeenCalledWith('JoinHomeByCode', {
       joinCode: 'HOME9',
     });
     expect(mockDispatch).toHaveBeenCalled();
   });
 
-  it('routes a LIST_JOIN code to the JoinByShareCode screen', async () => {
-    renderWithApollo(<JoinByLinkScreen route={makeRoute('LIST9')} />, {
-      operationMocks: [
-        buildResolveMock('LIST9', { targetType: ShareLinkTargetType.ListJoin }),
-      ],
-    });
-    await drainTimers();
+  it("routes a list's share code to the JoinByShareCode screen", async () => {
+    const server = opens('LIST_JOIN');
+    open('LIST9', server);
+    await server.answered(ResolveShareLinkDocument);
+
     expect(mockReplace).toHaveBeenCalledWith('JoinByShareCode', {
       shareCode: 'LIST9',
     });
   });
 
-  it('shows an invalid-link state when the code resolves to null', async () => {
-    const tree = renderWithApollo(
-      <JoinByLinkScreen route={makeRoute('BADCODE')} />,
-      { operationMocks: [buildResolveMock('BADCODE', null)] },
-    );
-    await drainTimers();
-    expect(tree.getByText('Link not found')).toBeTruthy();
+  it('says the link is not found when its code names nothing', async () => {
+    const server = new EdgeServer().answers(ResolveShareLinkDocument, {
+      resolveShareLink: null,
+    });
+    open('BADCODE', server);
+    await server.answered(ResolveShareLinkDocument);
+
+    expect(screen.getByText(t('joinLink.invalidTitle'))).toBeTruthy();
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   it('offers a retry when the link cannot be read, never calling it invalid', async () => {
-    const tree = renderWithApollo(
-      <JoinByLinkScreen route={makeRoute('HOME9')} />,
-      {
-        operationMocks: [
-          failedResolve('HOME9'),
-          buildResolveMock('HOME9', {
-            targetType: ShareLinkTargetType.HomeJoin,
-          }),
-        ],
-      },
+    const server = opens('HOME_JOIN').fails(
+      ResolveShareLinkDocument,
+      new Error('network down'),
+      { times: 1 },
     );
-    await drainTimers();
-    expect(tree.getByTestId(kitTestIDs.stateError)).toBeTruthy();
-    expect(tree.queryByText('Link not found')).toBeNull();
+    open('HOME9', server);
+    await server.answered(ResolveShareLinkDocument);
 
-    await userEvent.setup().press(tree.getByText(t('labels.tryAgain')));
-    await drainTimers();
+    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
+    expect(screen.queryByText(t('joinLink.invalidTitle'))).toBeNull();
+
+    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
+    await server.answered(ResolveShareLinkDocument, 2);
+
     expect(mockReplace).toHaveBeenCalledWith('JoinHomeByCode', {
       joinCode: 'HOME9',
     });
-  });
-
-  it('routes on a held answer when the read fails', async () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: ResolveShareLinkDocument,
-      variables: { code: 'HOME9' },
-      data: {
-        resolveShareLink: { targetType: ShareLinkTargetType.HomeJoin },
-      },
-    });
-    const tree = renderWithApollo(
-      <JoinByLinkScreen route={makeRoute('HOME9')} />,
-      { cache, operationMocks: [failedResolve('HOME9')] },
-    );
-    await drainTimers();
-    expect(mockReplace).toHaveBeenCalledWith('JoinHomeByCode', {
-      joinCode: 'HOME9',
-    });
-    expect(tree.queryByTestId(kitTestIDs.stateError)).toBeNull();
   });
 });

@@ -2,35 +2,32 @@ import { testRule } from '#/test-utils/eslintRuleTester';
 
 testRule('local-write-is-deterministic', {
   valid: [
-    'export const write = { capture: () => ({ now: new Date().toISOString() }) };',
-    'export const write = { apply: (cache, { inputs }) => cache.writeFragment({ data: inputs.now }) };',
-    'const later = () => new Date(); export const write = { apply: () => {} };',
-    'export const write = { commit: cache => cache.modify({ fields: (_, { DELETE }) => DELETE }) };',
+    'export const rows = { capture: () => ({ now: new Date().toISOString() }) };',
+    'export const rows = { apply: (edit, { inputs }) => edit.patch(TABLE, inputs.id, { at: inputs.now }) };',
+    'const later = () => new Date(); export const rows = { apply: () => {} };',
+    // Runs once, as the answer lands.
+    'export const rows = { commit: () => [{ table: "t", row: { at: Date.now() } }] };',
   ],
   invalid: [
     {
-      code: 'export const write = { apply: () => new Date() };',
+      code: 'export const rows = { apply: () => new Date() };',
       errors: ['outsideInput'],
     },
     {
-      code: 'export const write = { apply: () => Date.now() };',
+      code: 'export const rows = { apply: () => Date.now() };',
       errors: ['outsideInput'],
     },
     {
-      code: 'export const write = { apply: () => generateEntityId() };',
+      code: 'export const rows = { apply: () => generateEntityId() };',
       errors: ['outsideInput'],
     },
     {
-      code: 'export const write = { commit: () => useStore.getState() };',
+      code: 'export const rows = { apply: () => useStore.getState() };',
       errors: ['outsideInput'],
     },
     {
-      code: 'export const write = { apply: cache => cache.evict({ id }) };',
-      errors: ['evictsInLayer'],
-    },
-    {
-      code: 'export const write = { commit: cache => cache.gc() };',
-      errors: ['evictsInLayer'],
+      code: 'export const rows = { apply(edit) { edit.put(TABLE, { at: new Date() }); } };',
+      errors: ['outsideInput'],
     },
   ],
 });

@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { StorageState, type UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import {
   useHeldUnitResolver,
   useResolveUnit,
 } from '#features/catalog/hooks/useResolveUnit';
-import type { MoveToPantryInput } from '#features/shoppingList/hooks/useMoveToPantry';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import {
   shownUnitPrice,
   totalFromUnitPrice,
-} from '#entities/shoppingList/purchasePrice';
+} from '#entities/shoppingList/domain/purchasePrice';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { isOwnKey } from '#utils/isOwnKey';
+import { isOwnKey } from '#domain/isOwnKey';
 import {
   parseMoneyInput,
   reportValidationErrors,
@@ -81,9 +81,9 @@ export function useMoveToPantryForm({
     ? { label: shoppingListItem.unitName, id: null, type: null }
     : purchasedUnit
     ? {
-        label: purchasedUnit.unitSymbol,
-        id: purchasedUnit.unit.id,
-        type: purchasedUnit.unit.type,
+        label: purchasedUnit.symbol,
+        id: purchasedUnit.id,
+        type: purchasedUnit.type,
       }
     : { label: '', id: null, type: null };
 
@@ -99,7 +99,7 @@ export function useMoveToPantryForm({
   } = useForm<MoveToPantryFormValues>({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
-      ...moveToPantryDefaults(StorageState.Ambient),
+      ...moveToPantryDefaults('AMBIENT'),
       quantityInput: formatQuantityForInput(seedQuantity) || '1',
       unitValue: resolvedUnit.label,
       unitId: resolvedUnit.id,
@@ -144,7 +144,7 @@ export function useMoveToPantryForm({
   // A cold start has no cached purchase, so the amounts can land a beat after
   // the sheet opens. Seed them then too — but never over something typed.
   const seedKey = `${purchasedQuantity ?? ''}|${purchasedUnitPrice ?? ''}|${
-    purchasedUnit?.unit.id ?? ''
+    purchasedUnit?.id ?? ''
   }`;
   // The amounts the form opened on are already in its defaults.
   const [prevSeed, setPrevSeed] = useState(seedKey);
@@ -154,13 +154,13 @@ export function useMoveToPantryForm({
     // the amounts rather than with the fragment.
     if (!unitId && purchasedUnit) {
       seedThisPass = {
-        unitValue: purchasedUnit.unitSymbol,
-        unitId: purchasedUnit.unit.id,
-        unitType: purchasedUnit.unit.type,
+        unitValue: purchasedUnit.symbol,
+        unitId: purchasedUnit.id,
+        unitType: purchasedUnit.type,
       };
       setSeededUnit({
-        id: purchasedUnit.unit.id,
-        label: purchasedUnit.unitSymbol,
+        id: purchasedUnit.id,
+        label: purchasedUnit.symbol,
       });
     }
     if (!amountsTouched && purchasedQuantity != null) {

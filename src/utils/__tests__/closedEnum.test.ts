@@ -1,4 +1,4 @@
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { knownEntry } from '../closedEnum';
 import { formatRole } from '../formatters/roleFormatters';
 import { t } from '#i18n';

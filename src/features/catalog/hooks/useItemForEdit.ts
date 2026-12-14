@@ -3,9 +3,10 @@ import { useQuery, useFragment } from '@apollo/client/react';
 import {
   GetItemForEditDocument,
   UseItemForEdit_ItemFragmentDoc,
-  type UseItemForEdit_ItemFragment,
 } from '#features/catalog/hooks/useItemForEdit.generated';
+import { editableItemOf } from '#features/catalog/offline/itemEditData';
 import type { EditableItemSnapshot } from '#domain/items/suggestItemChanges';
+import { useUnitIndex } from '#entities/unit/unitData';
 
 export interface UseItemForEditResult {
   /** null until the cache holds every field the diff needs. */
@@ -14,37 +15,6 @@ export interface UseItemForEditResult {
   error: unknown;
   /** Re-runs the query. `error` alone strands the caller on a spinner. */
   refetch: () => void;
-}
-
-const nullableToUndefined = <T>(value: T | null | undefined): T | undefined =>
-  value ?? undefined;
-
-function itemToEditableSnapshot(
-  item: UseItemForEdit_ItemFragment,
-): EditableItemSnapshot {
-  const primaryBrand = item.brands[0]?.brand;
-  return {
-    id: item.id,
-    version: item.version,
-    canEdit: item.canEdit,
-    canSuggest: item.canSuggest,
-    name: item.name,
-    description: nullableToUndefined(item.description),
-    type: item.type,
-    brandId: primaryBrand?.id,
-    brandName: primaryBrand?.name,
-    storageState: item.storageState,
-    tags: item.tags,
-    primaryUpc: nullableToUndefined(item.primaryUpc),
-    shelfLifeDays: nullableToUndefined(item.shelfLifeDays),
-    shelfLifeOpenedDays: nullableToUndefined(item.shelfLifeOpenedDays),
-    netWeight: nullableToUndefined(item.netWeight),
-    netWeightKind: nullableToUndefined(item.netWeightKind),
-    displayUnitId: item.displayUnit?.id,
-    displayUnitName: item.displayUnit?.name,
-    baseDimension: nullableToUndefined(item.baseDimension),
-    imageUrl: nullableToUndefined(item.imageUrl),
-  };
 }
 
 /**
@@ -65,9 +35,10 @@ export function useItemForEdit(itemId: string): UseItemForEditResult {
     fragmentName: 'useItemForEdit_item',
     from: { __typename: 'Item', id: itemId },
   });
+  const units = useUnitIndex();
 
   return {
-    snapshot: result.complete ? itemToEditableSnapshot(result.data) : null,
+    snapshot: result.complete ? editableItemOf(result.data, units) : null,
     loading,
     error,
     refetch: () => {

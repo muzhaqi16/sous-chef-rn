@@ -22,7 +22,6 @@ export function createHostScrim(
     const animatedStyle = useAnimatedStyle(() => ({
       opacity: overHost.get() ? opacity.get() : 0,
     }));
-    // The animated node takes no themed style, so the colour sits one level down.
     return (
       <Animated.View style={[style, animatedStyle]}>
         <Pressable style={styles.scrim} onPress={onPress} accessible={false} />

@@ -1,5 +1,4 @@
-import { mixed, object, string, type ObjectSchema } from 'yup';
-import { NetWeightKind, UnitType } from '#graphql/generated/schemaTypes';
+import { object, string, type ObjectSchema } from 'yup';
 import { lazyMessage, quantityRule } from '#utils/validation/common';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
@@ -8,14 +7,15 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import {
-  statedContents,
   takesContents,
   type HeldUnit,
   type PackageContents,
   type PackageContentsValues,
 } from '#domain/stockAmount';
-import type { ScanAmount, ScannedItem } from '#features/barcode/types';
-import { readingOf, type ReadingSystem } from '#domain/measure';
+import { statedContents } from '#utils/packageContents';
+import type { ScanAmount } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
+import { readingOf, type ReadingSystem, type UnitType } from '#domain/measure';
 import {
   isPickedWhenSized,
   isWholeWhenSized,
@@ -64,10 +64,8 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
       lazyMessage('barcode.amount.unitRequired'),
       value => !!value,
     ),
-  unitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
+  // Any unit type, as the size's unit takes.
+  unitType: packageContentsFields.sizeUnitType,
   ...packageContentsFields,
   sizeUnitId: string()
     .nullable()
@@ -101,7 +99,7 @@ export function packageUnitOf(
   units: readonly UnitChoice[],
 ): UnitChoice | null {
   const { trackingUnit } = item;
-  if (heldUnit?.type === UnitType.Count) {
+  if (heldUnit?.type === 'COUNT') {
     const held =
       trackingUnit?.id === heldUnit.id
         ? trackingUnit
@@ -109,14 +107,13 @@ export function packageUnitOf(
     if (held) return held;
   }
   const container = item.packs?.container;
-  if (container) return { ...container, type: UnitType.Count };
-  if (trackingUnit?.type === UnitType.Count) return trackingUnit;
+  if (container) return { ...container, type: 'COUNT' };
+  if (trackingUnit?.type === 'COUNT') return trackingUnit;
   const learned = item.suggestedPackageUnit;
-  if (learned) return { ...learned, type: UnitType.Count };
+  if (learned) return { ...learned, type: 'COUNT' };
   return (
-    units.find(
-      unit => unit.type === UnitType.Count && unit.symbol === PIECE_SYMBOL,
-    ) ?? null
+    units.find(unit => unit.type === 'COUNT' && unit.symbol === PIECE_SYMBOL) ??
+    null
   );
 }
 
@@ -135,7 +132,7 @@ function packSizeOf(item: ScannedItem, system: ReadingSystem) {
     return readingOfSize(item.packs.each, system);
   }
   if (item.packageSize) return readingOfSize(item.packageSize, system);
-  return item.netWeightKind === NetWeightKind.Package &&
+  return item.netWeightKind === 'PACKAGE' &&
     item.netWeight != null &&
     item.displayUnit
     ? { value: item.netWeight, unit: item.displayUnit }
@@ -149,7 +146,7 @@ export function packageUnitFields(
   return {
     unitDisplay: unitLabel(packageUnit),
     unitId: packageUnit?.id ?? null,
-    unitType: packageUnit ? UnitType.Count : null,
+    unitType: packageUnit ? 'COUNT' : null,
   };
 }
 
@@ -187,7 +184,7 @@ export function labelPieceOf(item: ScannedItem): PackageContents | null {
   return {
     amount: each.value,
     unitId: each.unitId,
-    unitType: each.metric.type,
+    unitType: each.metric.type ?? null,
   };
 }
 

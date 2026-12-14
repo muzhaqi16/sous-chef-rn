@@ -1,10 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useMotionEnabled } from '../useMotionEnabled';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useRowReflow } from '../useRowReflow';
 
-jest.mock('../useMotionEnabled');
-const mockUseMotionEnabled = jest.mocked(useMotionEnabled);
+// The OS "reduce motion" setting, as Reanimated reports it.
+const { useReducedMotion } = jest.requireMock<{
+  useReducedMotion: jest.Mock<boolean, []>;
+}>('react-native-reanimated');
+const reduceMotion = (on: boolean) => useReducedMotion.mockReturnValue(on);
 
 const scrollEvent = {
   nativeEvent: { contentOffset: { y: 0 } },
@@ -29,7 +31,7 @@ const setup = (onScrollBeginDrag?: () => void) => {
 
 describe('useRowReflow', () => {
   beforeEach(() => {
-    mockUseMotionEnabled.mockReturnValue(true);
+    reduceMotion(false);
   });
 
   it('attaches the transition a commit before the removal runs', () => {
@@ -122,7 +124,7 @@ describe('useRowReflow', () => {
   });
 
   it('removes at once and never attaches the transition under reduce motion', () => {
-    mockUseMotionEnabled.mockReturnValue(false);
+    reduceMotion(true);
     const { hook, order } = setup();
 
     act(() => {

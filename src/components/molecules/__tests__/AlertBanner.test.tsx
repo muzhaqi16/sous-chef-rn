@@ -18,12 +18,6 @@ describe('AlertBanner', () => {
     expect(screen.queryByText('Tap to review and remove')).toBeNull();
   });
 
-  it('renders default icon emoji', () => {
-    const { toJSON } = render(<AlertBanner title="Warning" />);
-    // Default icon is the warning emoji - just verify the component renders
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('renders custom icon emoji', () => {
     render(<AlertBanner title="Success" icon="OK" />);
     expect(screen.getByText('OK')).toBeTruthy();
@@ -40,10 +34,5 @@ describe('AlertBanner', () => {
   it('applies testID to container', () => {
     render(<AlertBanner title="Test" testID="alert-banner" />);
     expect(screen.getByTestId('alert-banner')).toBeTruthy();
-  });
-
-  it('does not wrap in Pressable when onPress not provided', () => {
-    const { toJSON } = render(<AlertBanner title="Static" />);
-    expect(toJSON()).toBeTruthy();
   });
 });

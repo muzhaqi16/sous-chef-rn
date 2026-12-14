@@ -1,25 +1,26 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { MembershipPermissionKey } from '#features/home/types';
+import type {
+  HomeMember,
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 
-/** The viewer's own membership, as `myMembership` selects it. */
-export interface HomeViewer extends Record<MembershipPermissionKey, boolean> {
-  role: MembershipRole;
-}
+/** The viewer's own membership: the role and what it grants. */
+export type HomeViewer = Pick<HomeMember, 'role' | MemberPermission>;
 
 const ROLE_RANK: Record<MembershipRole, number> = {
-  [MembershipRole.Guest]: 1,
-  [MembershipRole.Member]: 2,
-  [MembershipRole.Admin]: 3,
-  [MembershipRole.Owner]: 4,
+  GUEST: 1,
+  MEMBER: 2,
+  ADMIN: 3,
+  OWNER: 4,
 };
+
+const BELOW_OWNER: readonly MembershipRole[] = ['ADMIN', 'MEMBER', 'GUEST'];
 
 /** Editing the home and managing its roster: OWNER/ADMIN outright, below them `canManageHome`. */
 export function canManageHome(viewer: HomeViewer | null | undefined): boolean {
   if (!viewer) return false;
   return (
-    viewer.role === MembershipRole.Owner ||
-    viewer.role === MembershipRole.Admin ||
-    viewer.canManageHome
+    viewer.role === 'OWNER' || viewer.role === 'ADMIN' || viewer.canManageHome
   );
 }
 
@@ -34,10 +35,9 @@ export function canManageMember(
   isSelf: boolean,
 ): boolean {
   if (!viewer || !canManageHome(viewer)) return false;
-  if (isSelf || memberRole === MembershipRole.Owner) return false;
+  if (isSelf || memberRole === 'OWNER') return false;
   return (
-    viewer.role === MembershipRole.Owner ||
-    ROLE_RANK[memberRole] < ROLE_RANK[viewer.role]
+    viewer.role === 'OWNER' || ROLE_RANK[memberRole] < ROLE_RANK[viewer.role]
   );
 }
 
@@ -45,23 +45,17 @@ export function canManageMember(
 export function getAssignableRoles(
   viewerRole: MembershipRole,
 ): MembershipRole[] {
-  return [
-    MembershipRole.Admin,
-    MembershipRole.Member,
-    MembershipRole.Guest,
-  ].filter(
-    role =>
-      viewerRole === MembershipRole.Owner ||
-      ROLE_RANK[role] < ROLE_RANK[viewerRole],
+  return BELOW_OWNER.filter(
+    role => viewerRole === 'OWNER' || ROLE_RANK[role] < ROLE_RANK[viewerRole],
   );
 }
 
 /** Below OWNER, switching a flag on for someone else takes holding it. */
 export function canGrantFlag(
   viewer: HomeViewer,
-  flag: MembershipPermissionKey,
+  flag: MemberPermission,
 ): boolean {
-  return viewer.role === MembershipRole.Owner || viewer[flag];
+  return viewer.role === 'OWNER' || viewer[flag];
 }
 
 /**
@@ -75,23 +69,17 @@ export function getInvitableRoles(
   canInviteOthers: boolean,
 ): MembershipRole[] {
   switch (userRole) {
-    case MembershipRole.Guest:
-      return canInviteOthers ? [MembershipRole.Guest] : [];
+    case 'GUEST':
+      return canInviteOthers ? ['GUEST'] : [];
 
-    case MembershipRole.Member:
-      return canInviteOthers
-        ? [MembershipRole.Member, MembershipRole.Guest]
-        : [];
+    case 'MEMBER':
+      return canInviteOthers ? ['MEMBER', 'GUEST'] : [];
 
-    case MembershipRole.Admin:
-      return [MembershipRole.Member, MembershipRole.Guest];
+    case 'ADMIN':
+      return ['MEMBER', 'GUEST'];
 
-    case MembershipRole.Owner:
-      return [
-        MembershipRole.Guest,
-        MembershipRole.Member,
-        MembershipRole.Admin,
-      ];
+    case 'OWNER':
+      return ['GUEST', 'MEMBER', 'ADMIN'];
 
     default:
       return [];

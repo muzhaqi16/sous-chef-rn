@@ -7,8 +7,7 @@ import type { QueueError } from './types';
 
 /** The row is gone, so a retry could never land. */
 export const namesNoRow = (error: QueueError | undefined): boolean =>
-  error?.code === 'NotFoundError' ||
-  error?.code === TopLevelErrorCode.ResourceNotFound;
+  error?.code === 'NotFoundError' || error?.code === TopLevelErrorCode.NotFound;
 
 /** The person may not make this change, so a retry could never land either. */
 export const deniesAccess = (error: QueueError | undefined): boolean =>

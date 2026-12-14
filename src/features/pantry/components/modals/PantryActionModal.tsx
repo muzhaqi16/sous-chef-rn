@@ -18,15 +18,14 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import type { UnitLabelSource } from '#utils/formatQuantity';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { DataStateView } from '#components/organisms/DataStateView';
-import type { PantryActionModal_PantryItemFragment } from './PantryActionModal.generated';
+import type { StackWithUnit } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
 import {
   amountLeftOf,
   fullPackagesAfter,
   shownStock,
-} from '#entities/pantryItem/stockDisplay';
+} from '#entities/pantryItem/domain/stockDisplay';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { scopedToBatch } from '#features/pantry/utils/scopedToBatch';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';
@@ -57,7 +56,7 @@ interface PantryActionModalProps {
    */
   renderForm: (
     shared: PantryActionSharedState,
-    pantryItem: PantryActionModal_PantryItemFragment | null,
+    pantryItem: StackWithUnit | null,
   ) => React.ReactNode;
 }
 
@@ -100,7 +99,7 @@ type PantryActionFrameProps = Omit<
 > & { pantryItemId: string };
 
 /**
- * One opening: the stack, read live so a cache update reaches the open sheet,
+ * One opening: the stack, read live so a write to it reaches the open sheet,
  * and the unit the action is measured in, around the action's form.
  */
 const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
@@ -119,7 +118,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     currentQuantityLabel ?? t('pantryAction.availableDefault');
   const {
     pantryItem,
-    loading: itemQueryLoading,
     state: itemState,
     retry: retryItem,
   } = usePantryActionItem(pantryItemId);
@@ -144,7 +142,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     pantryItemId: pantryItem?.id,
     trackingUnitId,
     trackingUnitType: pantryItem?.unit.type,
-    consumeUnitId: pantryItem?.consumeUnit?.id,
+    consumeUnitId: pantryItem?.consumeUnitId,
     operation,
   });
 
@@ -209,7 +207,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     const left = amountLeftOf({
       held,
       fullPackages: fullPackagesAfter(
-        pantryItem.stockBreakdown.fullPackages,
+        pantryItem.fullPackages,
         heldQuantity,
         held,
       ),
@@ -299,7 +297,7 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
           {/* Item Info */}
           <View style={commonStyles.bottomSheetItemInfo}>
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
-              {pantryItem.itemName}
+              {pantryItem.name}
             </Text>
             <View style={commonStyles.bottomSheetItemRow}>
               <Text role="body" tone="secondary">
@@ -329,12 +327,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       )}
 
       {renderForm(held, pantryItem)}
-
-      {!pantryItem && itemQueryLoading ? (
-        <View style={commonStyles.bottomSheetLoading}>
-          <ThemedActivityIndicator />
-        </View>
-      ) : null}
 
       {itemState === 'error' || itemState === 'offline' ? (
         <DataStateView state={itemState} onRetry={retryItem} />

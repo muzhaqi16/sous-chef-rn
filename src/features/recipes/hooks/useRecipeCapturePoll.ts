@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import {
   CAPTURE_DEADLINE_MS,
   type CaptureEntry,

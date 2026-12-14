@@ -9,6 +9,8 @@
     "openMealPlan": "Open your meal plan",
     "itemsLeft_one": "{{count}} item left to buy",
     "itemsLeft_other": "{{count}} items left to buy",
+    "unreadCount_one": "{{count}} unread",
+    "unreadCount_other": "{{count}} unread",
     "householdHint": "Switch or manage households",
     "tutorialHouseholdTitle": "Tap to manage homes",
     "tutorialHouseholdSubtitle": "Switch between homes or manage home settings",

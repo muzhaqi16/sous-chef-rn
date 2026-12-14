@@ -6,7 +6,7 @@ import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
 import { InfoRow } from '#components/atoms/InfoRow';
-import type { RecurringPattern } from '#graphql/generated/schemaTypes';
+import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import { listSettingsStyles as styles } from './styles';
 
 interface RecurringSectionProps {
@@ -19,8 +19,8 @@ interface RecurringSectionProps {
   isRecurring: boolean;
   listId: string | undefined;
   nextRecurringDate: string | null;
-  patternLabel: (pattern: RecurringPattern | null) => string;
-  recurringPattern: RecurringPattern | null;
+  patternLabel: (pattern: RepeatPattern | null) => string;
+  recurringPattern: RepeatPattern | null;
   setShowPatternPicker: (show: boolean) => void;
 }
 

@@ -9,6 +9,8 @@ import React, {
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import type { IconLibrary } from '#components/atoms/Icon';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
+import { TAB_BAR_HEIGHT } from '#constants/layout';
+import { createValueContext } from '#hooks/utils/createValueContext';
 
 /**
  * The tab bar's floating scanner and add buttons, split into a stable setters
@@ -50,6 +52,8 @@ interface TabBarSettersContextType {
     actions: readonly TabBarAddAction[] | undefined,
   ) => void;
   setAddMenuOpen: (open: boolean) => void;
+  /** The bar's laid-out height, which a label wrapping at large text grows. */
+  setTabBarHeight: (height: number) => void;
   /** Written from screens' scroll worklets on the UI thread; no JS re-renders. */
   scrollTabBarHidden: SharedValue<boolean>;
 }
@@ -93,6 +97,7 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   const [activeTab, setActiveTab] = useState<string>('');
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [addButtonRect, setAddButtonRect] = useState<TargetRect | null>(null);
+  const [tabBarHeight, setTabBarHeight] = useState(TAB_BAR_HEIGHT);
 
   const scrollTabBarHidden = useSharedValue(false);
 
@@ -161,6 +166,7 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
     setAddButtonRect,
     setAddMenu,
     setAddMenuOpen: setIsAddMenuOpen,
+    setTabBarHeight,
     scrollTabBarHidden,
   };
 
@@ -190,11 +196,21 @@ export const TabBarActionsProvider: React.FC<TabBarActionsProviderProps> = ({
   return (
     <TabBarSettersContext.Provider value={settersValue}>
       <TabBarStateContext.Provider value={stateValue}>
-        {children}
+        <TabBarHeight.Provider value={tabBarHeight}>
+          {children}
+        </TabBarHeight.Provider>
       </TabBarStateContext.Provider>
     </TabBarSettersContext.Provider>
   );
 };
+
+// Its own context: a list clearing the bar re-renders only when the bar's
+// height changes, not on every tab switch the state context carries.
+const TabBarHeight = createValueContext<number>('TabBarHeight');
+
+/** The floating tab bar's height; its least height outside the tabs. */
+export const useTabBarHeight = (): number =>
+  TabBarHeight.useOptionalValue() ?? TAB_BAR_HEIGHT;
 
 export const useTabBarSetters = (): TabBarSettersContextType => {
   const context = useContext(TabBarSettersContext);

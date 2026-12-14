@@ -5,6 +5,6 @@ import { useReducedMotion } from 'react-native-reanimated';
  * cannot stop — a loop, a shimmer, an ambient illustration — or that Reanimated
  * does not collapse, a CSS transition; `withTiming`, `withSpring`, `withRepeat`
  * and the entering/exiting builders already collapse on their own
- * (`reanimatedReduceMotion.library.test.ts`).
+ * (react-native-reanimated 4.8.1; no probe).
  */
 export const useMotionEnabled = (): boolean => !useReducedMotion();

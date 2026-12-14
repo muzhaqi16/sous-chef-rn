@@ -1,5 +1,5 @@
 import { element, by, waitFor, device, expect } from 'detox';
-import { kitTestIDs } from '../../src/components/testIDs';
+import { tapBarBack } from '../helpers/actions';
 
 export abstract class BaseScreen {
   protected abstract screenID: string;
@@ -147,11 +147,7 @@ export abstract class BaseScreen {
   }
 
   async goBack() {
-    if (device.getPlatform() === 'ios') {
-      await this.tapByID(kitTestIDs.headerBackButton);
-    } else {
-      await device.pressBack();
-    }
+    await tapBarBack();
   }
 
   async takeScreenshot(suffix?: string, description?: string) {

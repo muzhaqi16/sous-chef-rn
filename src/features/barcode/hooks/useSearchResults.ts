@@ -16,28 +16,30 @@ import {
 } from './useSearchResults.generated';
 import { UpcFormat } from '#graphql/generated/schemaTypes';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
-import type { ScannedItem } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import {
-  mapFormToCreateItemInput,
-  stashPendingFormImages,
-  uploadPendingImages,
-  cleanupPendingImageStorage,
-  type AddItemFormData,
-} from '#domain/items/createItemMapping';
+import { mapFormToCreateItemInput } from '#features/barcode/graphql/createItemInput';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
-import type { AddItemFieldRefusal } from '#features/catalog/types';
+import type {
+  AddItemFieldRefusal,
+  AddItemSubmitPayload,
+  SelectedImage,
+} from '#features/catalog/types';
 import { isNetworkError } from '#utils/isNetworkError';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
-import { storeApi } from '#store';
-import { useSelectedHomeId } from '#store/useAppStore';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { useIsApiUnavailable, useSelectedHomeId } from '#store/useAppStore';
+import {
+  type CategoryIndex,
+  useCategoryIndex,
+} from '#entities/category/categoryData';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 // `format` is the scanner's normalized barcode format; an empty or unknown one
 // (a deep link's) falls through to `undefined` and the API auto-detects.
@@ -89,6 +91,7 @@ const cardImageOf = ({
  */
 const convertToScannedItem = (
   item: ResultItem,
+  { units, categories }: { units: UnitIndex; categories: CategoryIndex },
   scannedCode: string,
   brandNameOverride?: string,
 ): ScannedItem => ({
@@ -107,11 +110,18 @@ const convertToScannedItem = (
   unitId: item.units.find(u => u.isDefault)?.unitId,
   netWeight: item.netWeight ?? undefined,
   netWeightKind: item.netWeightKind ?? undefined,
-  displayUnit: item.displayUnit ?? undefined,
+  displayUnit: heldEntry(units, item.displayUnit) ?? undefined,
   packageSize: item.packageSize ?? undefined,
-  packs: item.packs ?? undefined,
-  trackingUnit: item.trackingUnit ?? undefined,
-  suggestedPackageUnit: item.suggestedPackageUnit ?? undefined,
+  packs: item.packs
+    ? {
+        count: item.packs.count,
+        each: item.packs.each,
+        container: heldEntry(units, item.packs.container),
+      }
+    : undefined,
+  trackingUnit: heldEntry(units, item.trackingUnit) ?? undefined,
+  suggestedPackageUnit:
+    heldEntry(units, item.suggestedPackageUnit) ?? undefined,
   // The brand typed into the create form is the item's; a scan's is the
   // barcode's own.
   brandName: brandNameOverride ?? item.variationBrand?.name,
@@ -124,11 +134,12 @@ const convertToScannedItem = (
   shelfLifeDays: item.shelfLifeDays ?? undefined,
   shelfLifeOpenedDays: item.shelfLifeOpenedDays ?? undefined,
   tags: item.tags,
-  categories: item.categories.map(c => ({
-    id: c.category.id,
-    name: c.category.name,
-    isPrimary: c.isPrimary,
-  })),
+  categories: item.categories.flatMap(c => {
+    const category = categories.get(c.category.id);
+    return category
+      ? [{ id: category.id, name: category.name, isPrimary: c.isPrimary }]
+      : [];
+  }),
 });
 
 /** The item the scan's form created, the code it was made for, and its brand. */
@@ -173,7 +184,6 @@ export const useSearchResults = (
         homeId,
         withHome: true,
         withPrices: !!pricesListId,
-        listId: pricesListId,
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.
@@ -188,7 +198,7 @@ export const useSearchResults = (
   } = useQuery(ItemByLookupDocument, {
     variables: {
       lookup: { upc: { code: barcode, format: upcFormat } },
-      pantry: pantryId,
+      pantryId,
       ...homeVariables,
       withShelfPrices,
     },
@@ -215,7 +225,7 @@ export const useSearchResults = (
       : {
           variables: {
             lookup: { sku: { sku: barcode } },
-            pantry: pantryId,
+            pantryId,
             ...homeVariables,
             withShelfPrices,
           },
@@ -237,11 +247,17 @@ export const useSearchResults = (
   });
 
   const found: ResultItem | undefined = upcItem ?? skuItem;
+  const reference = { units: useUnitIndex(), categories: useCategoryIndex() };
   const item: ScannedItem | null =
     createdRead.complete && created
-      ? convertToScannedItem(createdRead.data, barcode, created.brandName)
+      ? convertToScannedItem(
+          createdRead.data,
+          reference,
+          barcode,
+          created.brandName,
+        )
       : found
-      ? convertToScannedItem(found, barcode)
+      ? convertToScannedItem(found, reference, barcode)
       : null;
 
   // Before the SKU lookup answers, it is running or about to.
@@ -250,12 +266,10 @@ export const useSearchResults = (
 
   // Offline, `offlineReadLink` answers the uncached lookup itself. Read when the
   // error lands, so reconnecting doesn't relabel that answer.
+  const apiUnavailable = useIsApiUnavailable();
   const [labelled, setLabelled] = useState<LabelledError | null>(null);
   if (lookupError && labelled?.error !== lookupError) {
-    setLabelled({
-      error: lookupError,
-      neverAsked: isApiUnavailable(storeApi.getState()),
-    });
+    setLabelled({ error: lookupError, neverAsked: apiUnavailable });
   }
   const neverAsked =
     labelled !== null && labelled.error === lookupError && labelled.neverAsked;
@@ -275,21 +289,23 @@ export const useSearchResults = (
   }, [missed, showBottomSheet, hideBottomSheet]);
 
   /** Uploads the form's photos to the item it created; the card shows the first. */
-  const uploadCreatedItemImages = async (createdItem: {
-    __typename: 'Item';
-    id: string;
-    imageUrl: string | null;
-  }) => {
-    let uploaded;
+  const uploadCreatedItemImages = async (
+    createdItem: { __typename: 'Item'; id: string; imageUrl: string | null },
+    photos: SelectedImage[],
+  ) => {
+    if (photos.length === 0) return;
+    let uploaded: Array<{ imageUrl: string }> = [];
     try {
-      uploaded = await uploadPendingImages(createdItem, uploadItemImages);
+      // One batch: the presign endpoint caps at 20 a minute, and a call per
+      // photo would alert once each after the cap trips.
+      uploaded = await uploadItemImages(photos, createdItem.id);
     } catch (error) {
       errorService.reportError(error, {
         operation: 'Error handling pending image upload:',
       });
     }
-    cleanupPendingImageStorage();
-    const imageUrl = uploaded?.imageUrl;
+    const [first] = uploaded;
+    const imageUrl = first?.imageUrl;
     if (!imageUrl || imageUrl === createdItem.imageUrl) return;
     // The upload's confirm returns no item, so the card learns of the photo here.
     client.cache.modify({
@@ -299,10 +315,8 @@ export const useSearchResults = (
   };
 
   const handleAddItem = async (
-    formData: AddItemFormData,
+    formData: AddItemSubmitPayload,
   ): Promise<AddItemFieldRefusal | undefined> => {
-    stashPendingFormImages(formData);
-
     const settled = await settleMutation(
       () =>
         addNewItem({
@@ -324,12 +338,10 @@ export const useSearchResults = (
         brandName: formData.brandName,
       });
       hideBottomSheet();
-      await uploadCreatedItemImages(payload.item);
+      await uploadCreatedItemImages(payload.item, formData.selectedImages);
       return undefined;
     }
 
-    // Nothing was created for the stashed images to go to.
-    cleanupPendingImageStorage();
     const { failure } = settled;
     if (settled.status !== 'failed' || !failure) return undefined;
     // An invalid barcode is the user's to fix, so it lands on the field.

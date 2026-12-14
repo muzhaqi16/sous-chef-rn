@@ -21,7 +21,7 @@ import {
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
-import type { WasteReason } from '#graphql/generated/schemaTypes';
+import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,

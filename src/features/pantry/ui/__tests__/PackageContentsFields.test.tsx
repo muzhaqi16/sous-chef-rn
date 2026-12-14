@@ -1,16 +1,13 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { PackageContentsFields } from '../PackageContentsFields';
-
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () =>
-  require('#/test-utils/searchResultsStubs'),
-);
 
 const renderFields = (
   overrides: Partial<React.ComponentProps<typeof PackageContentsFields>> = {},
 ) => {
   const onSizeChange = jest.fn();
-  render(
+  renderOnDevice(
     <PackageContentsFields
       variant="modal"
       size="10"

@@ -2,19 +2,14 @@ import { act, renderHook } from '@testing-library/react-native';
 import { StyleSheet, UnistyleDependency } from 'react-native-unistyles';
 import { useThemeEpoch } from '../useThemeEpoch';
 
-type ChangeListener = (dependencies: UnistyleDependency[]) => void;
-
 const addChangeListener = jest.mocked(StyleSheet.addChangeListener);
 
-let emitChange: ChangeListener;
-
-beforeAll(() => {
-  // The module registers its one Unistyles listener on first read.
-  renderHook(() => useThemeEpoch()).unmount();
+/** Calls the one Unistyles listener the module registers on its first read. */
+function emitChange(dependencies: UnistyleDependency[]) {
   const [registration] = addChangeListener.mock.calls;
   if (!registration) throw new Error('useThemeEpoch registered no listener');
-  emitChange = registration[0];
-});
+  registration[0](dependencies);
+}
 
 describe('useThemeEpoch', () => {
   it('bumps on a theme commit and ignores other dependencies', () => {

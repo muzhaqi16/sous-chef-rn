@@ -20,12 +20,10 @@ query RecipeDietaryAlerts(
           id
           dietaryAlerts(homeId: $homeId) {
             state
+            # The member is read from the home's rows.
             membership {
               version
               id
-              userId
-              role
-              displayName
             }
             restriction {
               id

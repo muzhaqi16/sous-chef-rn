@@ -20,7 +20,7 @@ export interface ManageRecipeSheetProps {
   folders: string[];
   availableTags: string[];
   currentFolder?: string | null;
-  currentTags?: string[];
+  currentTags?: readonly string[];
   currentNotes?: string | null;
   currentRating?: number | null;
   onUpdateFolder: (folder: string | null) => Promise<void>;
@@ -96,7 +96,9 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text role="subheading">{t('manageRecipe.title')}</Text>
+          <Text role="subheading" accessibilityRole="header">
+            {t('manageRecipe.title')}
+          </Text>
           {!!recipeName && (
             <Text
               role="caption"
@@ -282,7 +284,7 @@ const styles = StyleSheet.create(theme => ({
   },
   notesInput: {
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     paddingHorizontal: theme.spacing.md,

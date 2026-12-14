@@ -1,96 +1,95 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { DeleteRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import {
+  DeleteRecipeDocument,
+  GetRecipeDocument,
+} from '#features/recipes/graphql/recipe.generated';
+import { useRecipeManagement } from '#features/recipes/screens/useRecipeManagement';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { useRecipeData } from '../useRecipeData';
 import { useDeleteRecipe } from '../useDeleteRecipe';
 
-const LIST_FIELD = 'recipes({"first":20})';
+const removed = {
+  deleteRecipe: {
+    __typename: 'DeleteRecipePayload',
+    converged: false,
+    recipe: { __typename: 'Recipe', id: 'recipe-1' },
+  },
+} as const;
 
-type HeldList = { edges: { node: { __ref: string } }[] };
-
-const listed = (cache: ReturnType<typeof makeCache>) => {
-  const root: { [field: string]: unknown } =
-    cache.extract(true).ROOT_QUERY ?? {};
-  const list = root[LIST_FIELD] as HeldList | undefined;
-  return list?.edges.map(edge => edge.node.__ref);
-};
-
-const seeded = () => {
-  const cache = makeCache();
-  cache.restore({
-    ROOT_QUERY: {
-      __typename: 'Query',
-      [LIST_FIELD]: {
-        __typename: 'RecipeConnection',
-        edges: [
-          {
-            __typename: 'RecipeEdge',
-            cursor: 'c1',
-            node: { __ref: 'Recipe:recipe-1' },
-          },
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: 'c1',
-        },
-      },
+/** The delete, beside My Recipes and the recipe's page as they read the device. */
+function renderDelete(server: EdgeServer) {
+  return renderHookOnDevice(
+    () => {
+      const page = useRecipeData({
+        recipeId: 'recipe-1',
+        hint: undefined,
+        openFailure: null,
+      });
+      return {
+        ...useDeleteRecipe(),
+        mine: useRecipeManagement('').recipes.map(recipe => recipe.id),
+        pageError: page.error,
+        pageLines: page.lines.map(line => line.name),
+      };
     },
-    'Recipe:recipe-1': { __typename: 'Recipe', id: 'recipe-1' },
-  });
-  return cache;
-};
+    {
+      seed: [
+        anAccount({ id: 'author-1' }),
+        aRecipe({
+          id: 'recipe-1',
+          name: 'Soup',
+          lines: [{ id: 'line-1', name: 'Leek' }],
+        }),
+        aRecipe({ id: 'recipe-2', name: 'Salad' }),
+      ],
+      link: server.link,
+    },
+  );
+}
 
 describe('useDeleteRecipe', () => {
-  it('takes the recipe off the list before the server answers', async () => {
-    const cache = seeded();
-    const held = recordMock(DeleteRecipeDocument, {
-      data: {
-        deleteRecipe: {
-          __typename: 'DeleteRecipePayload',
-          converged: false,
-          recipe: { __typename: 'Recipe', id: 'recipe-1' },
-        },
-      },
-      held: true,
-    });
-    const { result } = renderHookWithApollo(() => useDeleteRecipe(), {
-      cache,
-      operationMocks: [held.mock],
-    });
+  it('takes the recipe and its lines off everywhere before the server answers', async () => {
+    const server = new EdgeServer()
+      .answers(DeleteRecipeDocument, removed)
+      .holds(DeleteRecipeDocument);
+    const { result } = renderDelete(server);
+    expect(result.current.mine.sort()).toEqual(['recipe-1', 'recipe-2']);
+    expect(result.current.pageLines).toEqual(['Leek']);
 
     let pending: Promise<boolean> | undefined;
     act(() => {
       pending = result.current.deleteRecipe('recipe-1');
     });
-    expect(listed(cache)).toEqual([]);
+    expect(result.current.mine).toEqual(['recipe-2']);
+    // Its page reads it as gone, never as one to ask the server for.
+    expect(result.current.pageError).toBe(t('recipes.recipeNotFound'));
+    expect(result.current.pageLines).toEqual([]);
+    expect(server.requestsFor(GetRecipeDocument)).toEqual([]);
 
+    await server.release(DeleteRecipeDocument);
     await act(async () => {
-      held.release();
       await pending;
     });
-    expect(listed(cache)).toEqual([]);
+    expect(result.current.mine).toEqual(['recipe-2']);
+    expect(result.current.pageError).toBe(t('recipes.recipeNotFound'));
   });
 
-  it('ends on the server list when refused, so the recipe shows again', async () => {
-    const cache = seeded();
-    const refused = recordMock(DeleteRecipeDocument, {
-      data: {
-        deleteRecipe: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'Not yours',
-        },
+  it('puts the recipe and its lines back when refused', async () => {
+    const server = new EdgeServer().answers(DeleteRecipeDocument, {
+      deleteRecipe: {
+        __typename: 'ForbiddenError',
+        code: ErrorCode.Forbidden,
+        message: 'Not yours',
       },
     });
-    const { result } = renderHookWithApollo(() => useDeleteRecipe(), {
-      cache,
-      operationMocks: [refused.mock],
-    });
+    const { result } = renderDelete(server);
 
     let deleted: boolean | undefined;
     await act(async () => {
@@ -98,24 +97,13 @@ describe('useDeleteRecipe', () => {
     });
 
     expect(deleted).toBe(false);
-    expect(listed(cache)).toEqual(['Recipe:recipe-1']);
+    expect(result.current.mine.sort()).toEqual(['recipe-1', 'recipe-2']);
+    expect(result.current.pageLines).toEqual(['Leek']);
   });
 
-  it('keeps it off the list once the delete lands', async () => {
-    const cache = seeded();
-    const landed = recordMock(DeleteRecipeDocument, {
-      data: {
-        deleteRecipe: {
-          __typename: 'DeleteRecipePayload',
-          converged: false,
-          recipe: { __typename: 'Recipe', id: 'recipe-1' },
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(() => useDeleteRecipe(), {
-      cache,
-      operationMocks: [landed.mock],
-    });
+  it('sends the delete by its id, and keeps it gone once the delete lands', async () => {
+    const server = new EdgeServer().answers(DeleteRecipeDocument, removed);
+    const { result } = renderDelete(server);
 
     let deleted: boolean | undefined;
     await act(async () => {
@@ -123,6 +111,10 @@ describe('useDeleteRecipe', () => {
     });
 
     expect(deleted).toBe(true);
-    expect(listed(cache)).toEqual([]);
+    expect(server.requestsFor(DeleteRecipeDocument)).toEqual([
+      { input: { id: 'recipe-1' } },
+    ]);
+    expect(result.current.mine).toEqual(['recipe-2']);
+    expect(result.current.pageError).toBe(t('recipes.recipeNotFound'));
   });
 });

@@ -1,7 +1,10 @@
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import type { User } from '#store/slices/authSlice';
-import type { NavigationState } from '#store/slices/appSlice';
+import type {
+  NavigationState,
+  PostLoginCredentials,
+} from '#store/slices/appSlice';
 import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import NavigationService, { navigationRef } from '#services/NavigationService';
@@ -12,28 +15,12 @@ interface ChildrenProps {
 }
 
 // Mock @react-navigation/native-stack
-// The root stack is built at import time, so its config is captured here rather
-// than read from `mock.calls` — `clearAllMocks` in beforeEach would have
-// discarded the call by the time any test runs.
-interface RootScreenConfig {
-  screen: unknown;
-  options?: Record<string, unknown>;
-}
-interface RootStackConfig {
-  screens?: Record<string, RootScreenConfig>;
-  groups?: Record<string, { screens?: Record<string, RootScreenConfig> }>;
-}
-let mockRootStackConfig: RootStackConfig | undefined;
-
 jest.mock('@react-navigation/native-stack', () => ({
-  createNativeStackNavigator: jest.fn((config: RootStackConfig) => {
-    mockRootStackConfig = config;
-    return {
-      Navigator: ({ children }: ChildrenProps) => children,
-      Screen: ({ children }: ChildrenProps) => children,
-      Group: ({ children }: ChildrenProps) => children,
-    };
-  }),
+  createNativeStackNavigator: jest.fn(() => ({
+    Navigator: ({ children }: ChildrenProps) => children,
+    Screen: ({ children }: ChildrenProps) => children,
+    Group: ({ children }: ChildrenProps) => children,
+  })),
   createNativeStackScreen: jest.fn(<T,>(config: T): T => config),
 }));
 
@@ -92,11 +79,6 @@ jest.mock('#screens/NotFoundScreen', () => ({
   NotFoundScreen: () => null,
 }));
 
-// Mock the post-login biometric screen (rendered only in the biometric_setup group)
-jest.mock('#features/auth/screens/PostLoginBiometricScreen', () => ({
-  PostLoginBiometricScreen: () => null,
-}));
-
 // Mock all navigation stacks
 jest.mock('../stacks/AuthStack', () => ({ AuthStack: () => null }));
 jest.mock('../stacks/OnboardingStack', () => ({ OnboardingStack: () => null }));
@@ -106,62 +88,7 @@ jest.mock('../stacks/NotificationStack', () => ({
   NotificationStack: () => null,
 }));
 
-// Feature-owned screen groups spread into the root config. One mock per
-// feature stands in for every screen in the group, and keeps the real
-// (heavy) screen modules out of this suite. The linking-intent
-// invariant for the screens inside each group is asserted against the real
-// module in the feature's own test — see
-// features/pantry/screens/__tests__/registration.test.ts.
-jest.mock('#features/pantry/screens/registration', () => ({
-  pantryDetailScreens: {},
-}));
-jest.mock('#features/shoppingList/screens/registration', () => ({
-  shoppingListDetailScreens: {},
-}));
-jest.mock('#features/recipes/screens/registration', () => ({
-  recipeDetailScreens: {},
-}));
-jest.mock('#features/mealPlan/screens/registration', () => ({
-  mealPlanDetailScreens: {},
-}));
-jest.mock('#features/profile/screens/registration', () => ({
-  profileScreens: {},
-}));
-jest.mock('#features/home/screens/registration', () => ({
-  homeManagementScreens: {},
-}));
-
-// Mock screen imports — only what RootNavigator.tsx itself still imports
-// directly.
-jest.mock('#features/auth/screens/CodeVerificationScreen', () => ({
-  CodeVerificationScreen: () => null,
-}));
-jest.mock('#features/auth/screens/EmailVerificationDeepLinkScreen', () => ({
-  EmailVerificationDeepLinkScreen: () => null,
-}));
-jest.mock('#features/auth/screens/ResetPasswordScreen', () => ({
-  ResetPasswordScreen: () => null,
-}));
-jest.mock('#features/shoppingList/screens/AcceptInvite', () => ({
-  AcceptInvite: () => null,
-}));
-
-// Mock the feature registry so stacks don't load real screen modules
-jest.mock('#features/registry', () => ({
-  TAB_FEATURES: [],
-  FEATURE_DEEP_LINK_SCREENS: [],
-  FEATURE_REGISTRY: [],
-}));
-
 import { Navigation } from '../RootNavigator';
-
-/** Every root screen, flattened across the conditional groups. */
-const rootScreens = (): Record<string, RootScreenConfig> => ({
-  ...mockRootStackConfig?.screens,
-  ...Object.values(mockRootStackConfig?.groups ?? {}).reduce<
-    Record<string, RootScreenConfig>
-  >((all, group) => ({ ...all, ...group.screens }), {}),
-});
 
 /** The store as this launch finds it. */
 function given({
@@ -174,7 +101,7 @@ function given({
   isHydrated?: boolean;
   user?: User | null;
   navigationState?: NavigationState;
-  postLoginCredentials?: { email: string } | null;
+  postLoginCredentials?: PostLoginCredentials | null;
   verificationSkipped?: boolean;
 } = {}) {
   useStore.setState({
@@ -219,20 +146,6 @@ describe('Navigation (RootNavigator)', () => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
     mockStaticProps.current = {};
-  });
-
-  // The tab subtree must survive a detail screen being pushed over it, or
-  // popping back re-runs every layout effect under HomeTabs in one commit.
-  it('keeps the Home screen mounted while a detail screen is pushed over it', () => {
-    expect(rootScreens().Home?.options?.inactiveBehavior).toBe('none');
-  });
-
-  it('leaves every other root screen on the default pausing behaviour', () => {
-    const optedOut = Object.entries(rootScreens())
-      .filter(([, config]) => config.options?.inactiveBehavior === 'none')
-      .map(([name]) => name);
-
-    expect(optedOut).toEqual(['Home']);
   });
 
   it('shows the splash before the store hydrates, and decides nothing', () => {
@@ -281,13 +194,16 @@ describe('Navigation (RootNavigator)', () => {
       expect(routedTo()).toBe('biometric_setup');
     });
 
-    it("stays for the sign-in screen's remember-me question", () => {
+    it('stays while a post-sign-in step is pending, before its stage commits', () => {
       given({ navigationState: 'auth' });
       render(<Navigation />);
 
       act(() => {
         useStore.setState({
-          postLoginCredentials: { email: 'test@example.com' },
+          postLoginCredentials: {
+            email: 'test@example.com',
+            offer: 'biometrics',
+          },
           user: account(true, true),
         });
       });

@@ -11,7 +11,6 @@ import { isTokenExpiringSoon } from '#utils/tokenExpiry';
 import { retryCooldownMs } from '#utils/backoff';
 import { requirePlatform } from '#platform/install';
 import { logger } from '#utils/environment';
-import type { UserRole } from '#graphql/generated/schemaTypes';
 
 const secureStore = () => requirePlatform('secureStore');
 
@@ -50,12 +49,15 @@ export const handleTokenRefreshOnResume = async (
  * API-gated, null unless the caller is that user or an admin: read them with a
  * fallback, never assert (`firstNonBlank` where a blank must fall through).
  */
+/** What the account may do beyond its own data. */
+type AccountRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
+
 export interface User {
   id: string;
   email: string | null;
   emailVerified: boolean | null;
   onBoarded: boolean;
-  role?: UserRole | null;
+  role?: AccountRole | null;
   canAccessDevTools?: boolean;
   firstName?: string;
   lastName?: string;
@@ -234,7 +236,6 @@ export const createAuthSlice: StateCreator<
           state.selectedHomeId = null;
           state.selectedPantryId = null;
           state.selectedShoppingListId = null;
-          state.hasInitializedHomeData = false;
           state.isHomeSelectionReady = false;
         }
 

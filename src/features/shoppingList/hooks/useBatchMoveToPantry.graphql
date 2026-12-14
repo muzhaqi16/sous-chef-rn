@@ -2,16 +2,15 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
   movePurchasedItemsToPantry(input: $input) {
     __typename
     ... on MovePurchasedItemsToPantryPayload {
+      converged
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
-      # One per purchased line this call attempted. A successful line is in the
-      # pantry, whether this call moved it or found it there; `alreadyInPantry`
-      # is not selected because the cached stamp decides whether a line needs
-      # one (`markMovedLinesStocked`). Of a failure only `itemName` reaches the
-      # user: `code` and `errorId` go to telemetry, and `reason` is a server
-      # string never shown.
+      # One per purchased line this call attempted, in line-id order. A
+      # successful line answers its stack and its stamped line, whole, so they
+      # land as rows. Of a failure only `itemName` reaches the user: `code` and
+      # `errorId` go to telemetry, and `reason` is a server string never shown.
       results {
         shoppingListItemId
         success
@@ -20,6 +19,14 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
           code
           disposition
           errorId
+        }
+        pantryItem {
+          id
+          ...PantryItemReaders
+        }
+        shoppingListItem {
+          id
+          ...ShoppingListItemReaders
         }
       }
       summary {
@@ -35,7 +42,9 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { isRecord } from '#utils/isRecord';
 
@@ -28,10 +28,10 @@ const storedIds = (persisted: unknown): Record<string, string> =>
 /**
  * Opening a catalog recipe needs the API, so this is how a row opened before
  * finds the recipe the device holds when the API cannot be reached.
- * @internal Test seam: the session-end classification asks the store itself.
+ * @internal Test seam: tests reset it.
  */
 export const useOpenedCatalogRecipesStore = create<OpenedCatalogRecipesState>()(
-  persist(() => ({ recipeIds: {} }), {
+  persistStore(() => ({ recipeIds: {} }), {
     name: 'sous-chef-opened-catalog-recipes',
     storage: createJSONStorage(() => zustandStorage),
     skipHydration: true,

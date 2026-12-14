@@ -3,7 +3,7 @@ import {
   type UseConversionPreviewOptions,
 } from './useConversionPreview';
 import { snapDeductionToCap } from '#features/pantry/utils/judgeDeduction';
-import { inCountedUnit } from '#entities/pantryItem/stockDisplay';
+import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
 import type {
   PantryActionSharedState,
   ShownQuantity,

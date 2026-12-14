@@ -233,14 +233,15 @@ Start at **[`docs/README.md`](docs/README.md)** for the full index.
 | [Push notifications](docs/push-notifications.md)             | FCM/APNs setup and routing                     |
 | [CI/CD](docs/CI_CD.md)                                       | Pipelines, environments, release tagging       |
 
-`CLAUDE.md` at the repo root holds the day-to-day coding conventions that AI
-assistants and contributors are expected to follow.
+`CLAUDE.md` at the repo root holds the rules every change follows, and
+`.claude/rules/<area>.md` the rules for one part of the code; AI assistants and
+contributors are expected to follow both.
 
 ---
 
 ## Built with
 
-React Native 0.85 · React 19 + React Compiler · TypeScript · Apollo Client 4 ·
+React Native 0.88 · React 19 + React Compiler · TypeScript · Apollo Client 4 ·
 Zustand · React Navigation 8 · Unistyles 3 · Reanimated 4 · FlashList v2 ·
 Skia + Victory Native · MMKV · Vision Camera · i18next · React Hook Form + Yup ·
 Jest + React Native Testing Library · Detox

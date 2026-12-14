@@ -12,6 +12,9 @@ import type {
   ToastType,
 } from '#platform/presenters';
 import { toastHoldMs } from '#platform/presenters';
+import { requirePlatform } from '#platform/install';
+import { TOUCH_TARGET_MIN } from '#theme/touchTarget';
+import { t } from '#i18n';
 import { TOAST } from '#constants/animations';
 import { HapticService } from '#services/haptic/HapticService';
 import { _setToastsShowing } from '#services/toastService';
@@ -226,9 +229,11 @@ describe('ToastProvider', () => {
         </ToastProvider>,
       );
 
-      expect(screen.getByTestId('toast-warning').props.accessibilityLabel).toBe(
-        "You're offline, 2 changes will sync when you're back online",
-      );
+      expect(
+        screen.getByRole('alert', {
+          name: "You're offline, 2 changes will sync when you're back online",
+        }),
+      ).toBeOnTheScreen();
     });
 
     it('leaves a toast without one as it was', () => {
@@ -240,9 +245,7 @@ describe('ToastProvider', () => {
 
       expect(screen.queryByTestId('toast-detail')).toBeNull();
       expect(screen.getByTestId('toast-message')).toHaveTextContent('Saved');
-      expect(screen.getByTestId('toast-success').props.accessibilityLabel).toBe(
-        'Saved',
-      );
+      expect(screen.getByRole('alert', { name: 'Saved' })).toBeOnTheScreen();
     });
   });
 
@@ -416,6 +419,100 @@ describe('ToastProvider', () => {
     it('caps the hold of a long message', () => {
       const words = toastHoldMs({ message: 'word '.repeat(60) });
       expect(toastHoldMs({ message: 'word '.repeat(120) })).toBe(words);
+    });
+
+    it("holds a toast for the person's accessibility timeout", () => {
+      const timeout = jest
+        .spyOn(requirePlatform('screenReader'), 'recommendedTimeout')
+        .mockImplementation((_ms, listener) => {
+          listener(30_000);
+          return () => {};
+        });
+      try {
+        showToastNow({
+          message: 'Item removed',
+          type: 'success',
+          action: { label: 'Undo', onPress: jest.fn() },
+        });
+
+        expectHeldFor(30_000);
+      } finally {
+        timeout.mockRestore();
+      }
+    });
+
+    describe('under a screen reader', () => {
+      const closeButton = () =>
+        screen.queryByRole('button', { name: t('labels.close') });
+      const withReader = (run: () => void) => {
+        const reader = jest
+          .spyOn(requirePlatform('screenReader'), 'subscribe')
+          .mockImplementation(listener => {
+            listener(true);
+            return () => {};
+          });
+        try {
+          run();
+        } finally {
+          reader.mockRestore();
+        }
+      };
+
+      it('keeps a toast with an action until the person closes it', () => {
+        withReader(() => {
+          showToastNow({
+            message: 'Item removed',
+            type: 'success',
+            action: { label: 'Undo', onPress: jest.fn() },
+          });
+
+          act(() => {
+            jest.advanceTimersByTime(60_000);
+          });
+          expect(isLive()).toBe(true);
+
+          fireEvent.press(closeButton()!);
+          expect(isLive()).toBe(false);
+        });
+      });
+
+      it('lets its action dismiss it', () => {
+        withReader(() => {
+          const onPress = jest.fn();
+          showToastNow({
+            message: 'Item removed',
+            type: 'success',
+            action: { label: 'Undo', onPress },
+          });
+
+          fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+
+          expect(onPress).toHaveBeenCalledTimes(1);
+          expect(isLive()).toBe(false);
+        });
+      });
+
+      it('still lets a toast with no action leave on its own', () => {
+        withReader(() => {
+          const toast: ToastOptions = { message: 'Saved', type: 'success' };
+          showToastNow(toast);
+
+          expect(closeButton()).toBeNull();
+          expectHeldFor(toastHoldMs(toast));
+        });
+      });
+    });
+
+    it('offers no close control with no screen reader on', () => {
+      showToastNow({
+        message: 'Item removed',
+        type: 'success',
+        action: { label: 'Undo', onPress: jest.fn() },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: t('labels.close') }),
+      ).toBeNull();
     });
   });
 
@@ -661,9 +758,57 @@ describe('ToastProvider', () => {
         </ToastProvider>,
       );
 
+      const alert = screen.getByRole('alert', { name: 'Saved' });
+      expect(alert.props.accessibilityLiveRegion).toBe('polite');
+    });
+
+    // Inside an accessible card, VoiceOver never reaches the action.
+    it('keeps its action a button of its own, outside the message', () => {
+      const onPress = jest.fn();
+      render(
+        <ToastProvider>
+          <ToastTrigger
+            message="Item removed"
+            type="success"
+            action={{ label: 'Undo', onPress }}
+          />
+        </ToastProvider>,
+      );
+
       const card = screen.getByTestId('toast-success');
-      expect(card.props.accessibilityLiveRegion).toBe('polite');
-      expect(card.props.accessibilityLabel).toBe('Saved');
+      const message = screen.getByRole('alert', { name: 'Item removed' });
+      const action = screen.getByRole('button', { name: 'Undo' });
+      expect(card.props.accessible).not.toBe(true);
+      expect(message).not.toContainElement(action);
+
+      fireEvent.press(action);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it("pads its action's touch area to the platform floor", () => {
+      render(
+        <ToastProvider>
+          <ToastTrigger
+            message="Item removed"
+            type="success"
+            action={{ label: 'Undo', onPress: jest.fn() }}
+          />
+        </ToastProvider>,
+      );
+      const drawn = { width: 40, height: 32 };
+      fireEvent(screen.getByRole('button', { name: 'Undo' }), 'layout', {
+        nativeEvent: { layout: drawn },
+      });
+
+      const { top, bottom, left, right } = screen.getByRole('button', {
+        name: 'Undo',
+      }).props.hitSlop;
+      expect(drawn.height + top + bottom).toBeGreaterThanOrEqual(
+        TOUCH_TARGET_MIN,
+      );
+      expect(drawn.width + left + right).toBeGreaterThanOrEqual(
+        TOUCH_TARGET_MIN,
+      );
     });
 
     it('announces on iOS, which has no live region', () => {

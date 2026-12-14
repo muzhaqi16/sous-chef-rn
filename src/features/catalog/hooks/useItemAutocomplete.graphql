@@ -1,0 +1,54 @@
+# What an item picker lists of an item a search found: read from the answer
+# online, and from Apollo's copy of it offline for the items this device saw.
+# A typed search answers suggestions, a semantic one whole items.
+fragment ItemAutocomplete_itemSuggestion on ItemSuggestion {
+  id
+  name
+  imageUrl
+  defaultUnit {
+    id
+    name
+    symbol
+    localizedSymbol
+    localizedSymbolForms {
+      one
+      other
+    }
+  }
+  brands {
+    id
+    name
+  }
+  category {
+    id
+    name
+  }
+}
+
+fragment ItemAutocomplete_item on Item {
+  version
+  id
+  name
+  imageUrl
+  # The household's one-tap unit, as a suggestion's defaultUnit.
+  quickAddUnit {
+    id
+    localizedSymbol
+  }
+  brands {
+    id
+    brand {
+      version
+      id
+      name
+    }
+  }
+  categories {
+    id
+    isPrimary
+    category {
+      version
+      id
+    }
+  }
+}

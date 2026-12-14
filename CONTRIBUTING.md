@@ -34,7 +34,7 @@ please open an issue describing the change instead of submitting code.
 
 ### Prerequisites
 
-- Node.js `>= 22.11.0`
+- Node.js `^24.22.1` (`engines` in `package.json`)
 - React Native development environment for
   [Android](https://reactnative.dev/docs/set-up-your-environment?platform=android)
   and/or [iOS](https://reactnative.dev/docs/set-up-your-environment?platform=ios)
@@ -45,7 +45,7 @@ please open an issue describing the change instead of submitting code.
 ```bash
 git clone https://github.com/muzhaqi16/sous-chef-rn.git
 cd sous-chef-rn
-npm install            # also runs patch-package + generates src/config/env.generated.ts
+npm install            # also generates src/config/env.generated.ts
 cp .env.example .env   # then fill in your values (see comments in .env.example)
 npm run codegen        # generate GraphQL types from the schema
 ```
@@ -69,9 +69,9 @@ npm run ios        # build + run on iOS simulator (macOS only)
 npm run codegen
 ```
 
-Generated files (`**/*.generated.ts`, `src/graphql/generated/`) are
-committed. The pre-push hook regenerates them and fails if your committed
-copies are stale.
+Of codegen's output, only `src/graphql/generated/schema.graphql` is
+committed; the `*.generated.ts` files are gitignored and rebuilt. The pre-push
+hook runs codegen and fails if the committed schema is stale.
 
 ### Before opening a PR
 
@@ -86,14 +86,13 @@ All three must pass — the same checks run in CI on every pull request.
 ### Git hooks (installed automatically via husky)
 
 - **pre-commit** — lint-staged (ESLint, Prettier and related Jest tests on
-  staged files), then the sub-second whole-tree checks: i18n keys, codegen
-  orphans, version sync, startup origin, launch-arg auth.
+  staged files), then the sub-second whole-tree checks: i18n keys, version
+  sync, startup origin, launch-arg auth.
 - **commit-msg** — commit messages must follow
   [Conventional Commits](https://www.conventionalcommits.org/) (e.g.
   `fix: correct pantry item sort order`, `feat(recipes): add review sheet`).
-- **pre-push** — typecheck, compiler bailouts, Unistyles variant staleness,
-  dead modules and import cycles in parallel, then a codegen drift check.
-  Skipped for a tag-only push.
+- **pre-push** — typecheck, compiler bailouts, dead modules and import
+  cycles in parallel. Skipped for a tag-only push.
 
 Never bypass a hook (`--no-verify`, `HUSKY=0`). The full matrix and what each
 gate protects: `docs/development.md` § Git hooks.
@@ -102,13 +101,18 @@ gate protects: `docs/development.md` § Git hooks.
 
 - Target the `main` branch.
 - Keep PRs focused — one fix or feature per PR.
-- Follow the existing code conventions. `CLAUDE.md` is the index; the lint
-  rules that enforce them are catalogued in `docs/rules/README.md`, each with
-  what to use instead. `npm run lint` must pass with zero warnings — a rule is
-  never disabled inline; a justified exemption is a file override in
-  `eslint/project.js`, where review sees it.
-- Add or update tests for behavior changes. Apollo-related tests should use
-  the helpers in `__tests__/helpers/apolloMockProvider.tsx`.
+- Follow the existing code conventions. The rules lint holds are catalogued in
+  `docs/rules/README.md`, each with what to use instead; the rules review
+  holds are in `.claude/rules/<area>.md`, one file per code area, and
+  `CLAUDE.md` keeps the few every change needs. Claude Code loads the area
+  files only in a folder it trusts or one inside it: start `claude` once in a
+  new clone and accept the trust prompt. `npm run lint` must pass with zero
+  warnings. A disable comment names its rules and says why (`-- reason`),
+  never a `react-hooks` rule; a set of files is exempted in
+  `eslint/project.js`.
+- Add or update tests for behavior changes. A test asserts what the person
+  sees, what a hook returns or what the server received:
+  `docs/development.md` § Testing.
 - CI runs typecheck, lint, unit tests, the whole-tree gates and a dependency
   audit on every PR. E2E (Detox) suites
   run on the maintainer's infrastructure; workflow runs on PRs from forks

@@ -1,202 +1,183 @@
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type RecordedMock,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import { theReference } from '#/test-utils/builders/reference';
 import { useStore } from '#store';
-import { renderHook } from '@testing-library/react-native';
 import { useHeldUnitResolver, useResolveUnit } from '../useResolveUnit';
 
-const HELD = [
-  { id: 'unit-lb', name: 'pound', symbol: 'lb', type: UnitType.Weight },
+type HeldUnit = Record<string, unknown> & { id: string };
+
+const HELD: HeldUnit[] = [
+  { id: 'unit-lb', name: 'pound', symbol: 'lb', type: 'WEIGHT' },
   {
     id: 'unit-floz',
     name: 'fluid ounce',
     symbol: 'fl oz',
-    abbreviation: 'floz',
-    type: UnitType.Volume,
+    type: 'VOLUME',
   },
-  { id: 'unit-carton', name: 'carton', symbol: 'carton', type: UnitType.Count },
-  { id: 'unit-can', name: 'can', symbol: 'can', type: UnitType.Count },
-  { id: 'unit-cup', name: 'cup', symbol: 'cup', type: UnitType.Volume },
+  { id: 'unit-carton', name: 'carton', symbol: 'carton', type: 'COUNT' },
+  { id: 'unit-can', name: 'can', symbol: 'can', type: 'COUNT' },
+  { id: 'unit-cup', name: 'cup', symbol: 'cup', type: 'VOLUME' },
 ];
 
 // Held as the API names it to an Italian reader.
-const TABLESPOON_IT = {
+const TABLESPOON_IT: HeldUnit = {
   id: 'unit-tbsp',
   name: 'tablespoon',
   symbol: 'tbsp',
   localizedSymbolForms: { one: 'cucchiaio', other: 'cucchiai' },
   localizedNameForms: { one: 'cucchiaio', other: 'cucchiai' },
-  type: UnitType.Volume,
+  type: 'VOLUME',
 };
 
-let result: { current: ReturnType<typeof useResolveUnit> };
-let fired: RecordedMock['fired'];
+/** A held unit no label of which reads as `oz`: only the API's aliases name it. */
+const AVOIRDUPOIS_OUNCE: HeldUnit = {
+  id: 'api-oz',
+  name: 'avoirdupois ounce',
+  symbol: 'avdp oz',
+  type: 'WEIGHT',
+};
 
-/** Mounts the hook over the device's state, with the API answering `answer`. */
-function mountWith(
-  state: {
-    isOnline?: boolean;
-    apiReachable?: boolean | null;
-    cachedUnits?: Array<(typeof HELD)[number] | typeof TABLESPOON_IT>;
-  },
-  answer: { id: string } | null = { id: 'from-api' },
-) {
-  useStore.setState({
-    isOnline: true,
-    apiReachable: null,
-    cachedUnits: [],
-    ...state,
-  });
-  const unit = recordMock(GetUnitBySymbolDocument, {
-    data: { unitBySymbol: answer && { id: answer.id } },
-  });
-  fired = unit.fired;
-  ({ result } = renderHookWithApollo(() => useResolveUnit(), {
-    operationMocks: [unit.mock],
+/** The API: it names a unit for every symbol but `xyz`. */
+const api = () =>
+  new EdgeServer().answersFrom(GetUnitBySymbolDocument, ({ symbol }) => ({
+    unitBySymbol: symbol === 'xyz' ? null : { id: `api-${String(symbol)}` },
   }));
+
+/** The symbols the API was asked for. */
+const asked = (server: EdgeServer) =>
+  server.requestsFor(GetUnitBySymbolDocument).map(({ symbol }) => symbol);
+
+/** What `run` resolves to, once what it changed has rendered. */
+async function answered<T>(run: () => Promise<T>): Promise<T | undefined> {
+  let value: T | undefined;
+  await act(async () => {
+    value = await run();
+  });
+  return value;
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
+interface Device {
+  held?: HeldUnit[];
+  isOnline?: boolean;
+  apiReachable?: boolean | null;
+}
+
+/** The resolver on a device holding `held` units, its API at `server`. */
+function resolverOn(
+  server: EdgeServer,
+  { held = HELD, isOnline = true, apiReachable = null }: Device = {},
+) {
+  useStore.setState({ isOnline, apiReachable });
+  const { result } = renderHookOnDevice(() => useResolveUnit(), {
+    link: server.link,
+    seed: [theReference({ units: held })],
+  });
+  return {
+    id: (picked: string | null, text: string) =>
+      answered(() => result.current.resolveUnitId(picked, text)),
+    adopt: (text: string, picked: string | null = null) =>
+      answered(() => result.current.unitToAdopt(text, picked)),
+  };
+}
 
 describe('useResolveUnit', () => {
-  beforeEach(() => mountWith({}));
+  it('keeps a picked unit, and asks the API for one its labels do not name, its text trimmed', async () => {
+    const server = api();
+    const resolve = resolverOn(server, { held: [...HELD, AVOIRDUPOIS_OUNCE] });
 
-  it('returns currentUnitId if already set', async () => {
-    expect(await result.current.resolveUnitId('existing-unit-id', 'kg')).toBe(
-      'existing-unit-id',
-    );
-    expect(fired).toEqual([]);
+    expect(await resolve.id('picked-unit', 'kg')).toBe('picked-unit');
+    expect(await resolve.id(null, '   ')).toBeNull();
+    expect(await resolve.id(null, '  oz  ')).toBe('api-oz');
+    expect(await resolve.id(null, 'xyz')).toBeNull();
+    expect(asked(server)).toEqual(['oz', 'xyz']);
   });
 
-  it('returns null for empty symbol when no currentUnitId', async () => {
-    expect(await result.current.resolveUnitId(null, '   ')).toBeNull();
-    expect(fired).toEqual([]);
-  });
+  it.each([
+    ['its symbol', 'lb', 'unit-lb'],
+    ['its name, in any case', 'Pound', 'unit-lb'],
+    ['a plural', 'lbs', 'unit-lb'],
+    ['periods and spaces, as the API spells it', 'Fl. Oz.', 'unit-floz'],
+    ['its words run together', 'fl.oz.', 'unit-floz'],
+    ['its words spaced out', 'fl   oz', 'unit-floz'],
+  ])(
+    'resolves a held unit by %s without asking the API',
+    async (_how, text, id) => {
+      const server = api();
 
-  it('queries for unit by symbol and returns the id', async () => {
-    expect(await result.current.resolveUnitId(null, 'kg')).toBe('from-api');
-    expect(fired).toContainEqual({ symbol: 'kg' });
-  });
-
-  it('trims whitespace from symbol before querying', async () => {
-    await result.current.resolveUnitId(null, '  oz  ');
-
-    expect(fired).toContainEqual({ symbol: 'oz' });
-  });
-
-  it('returns null when query returns no unit', async () => {
-    mountWith({}, null);
-
-    expect(await result.current.resolveUnitId(null, 'xyz')).toBeNull();
-  });
-});
-
-describe('useResolveUnit device first', () => {
-  describe('online', () => {
-    beforeEach(() => mountWith({ cachedUnits: HELD }));
-
-    it.each([
-      ['its symbol', 'lb', 'unit-lb'],
-      ['its name, in any case', 'Pound', 'unit-lb'],
-      ['its abbreviation', 'FLOZ', 'unit-floz'],
-      ['a plural', 'lbs', 'unit-lb'],
-    ])(
-      'resolves a held unit by %s without asking the API',
-      async (_how, text, id) => {
-        expect(await result.current.resolveUnitId(null, text)).toBe(id);
-        expect(fired).toEqual([]);
-      },
-    );
-
-    it('reads a longer name typed with one letter wrong, and says what kind of unit it is', async () => {
-      expect(await result.current.unitToAdopt('cartoon', null)).toEqual({
-        id: 'unit-carton',
-        symbol: 'carton',
-        label: 'carton',
-        type: UnitType.Count,
-      });
-      expect(await result.current.unitToAdopt('pund', null)).toEqual({
-        id: 'unit-lb',
-        symbol: 'lb',
-        label: 'lb',
-        type: UnitType.Weight,
-      });
-      expect(fired).toEqual([]);
-    });
-
-    it.each([
-      ['periods and spaces', 'Fl. Oz.', 'unit-floz'],
-      ['run together', 'fl.oz.', 'unit-floz'],
-      ['spaced out', 'fl   oz', 'unit-floz'],
-    ])(
-      'reads a unit spelled with %s as the API does',
-      async (_how, text, id) => {
-        expect(await result.current.resolveUnitId(null, text)).toBe(id);
-        expect(fired).toEqual([]);
-      },
-    );
-
-    it('asks the API, online, for a unit the device does not hold', async () => {
-      expect(await result.current.resolveUnitId(null, 'tin')).toBe('from-api');
-      expect(fired).toContainEqual({ symbol: 'tin' });
-    });
-  });
-
-  it('asks the API nothing while it is down on working Wi-Fi', async () => {
-    mountWith({ cachedUnits: HELD, apiReachable: false });
-
-    expect(await result.current.resolveUnitId(null, 'tin')).toBeNull();
-    expect(fired).toEqual([]);
-  });
-
-  describe('offline', () => {
-    beforeEach(() => mountWith({ cachedUnits: HELD, isOnline: false }));
-
-    it('guesses no typo in a short text, nor between two units as close', async () => {
-      // `cap` is one letter from both can and cup, and short besides.
-      expect(await result.current.unitToAdopt('cap', null)).toBeNull();
-      expect(await result.current.unitToAdopt('cups', null)).toEqual(
-        expect.objectContaining({ id: 'unit-cup' }),
-      );
-    });
-
-    it('answers nothing offline for a unit the device does not hold', async () => {
-      expect(await result.current.resolveUnitId(null, 'tin')).toBeNull();
-      expect(fired).toEqual([]);
-    });
-  });
-});
-
-describe('useResolveUnit in the app language', () => {
-  beforeEach(() =>
-    mountWith({ cachedUnits: [...HELD, TABLESPOON_IT], isOnline: false }),
+      expect(await resolverOn(server).id(null, text)).toBe(id);
+      expect(asked(server)).toEqual([]);
+    },
   );
+
+  it('reads a longer name typed with one letter wrong, and says what kind of unit it is', async () => {
+    const server = api();
+    const resolve = resolverOn(server);
+
+    expect(await resolve.adopt('cartoon')).toEqual({
+      id: 'unit-carton',
+      symbol: 'carton',
+      label: 'carton',
+      type: 'COUNT',
+    });
+    expect(await resolve.adopt('pund')).toEqual({
+      id: 'unit-lb',
+      symbol: 'lb',
+      label: 'lb',
+      type: 'WEIGHT',
+    });
+    expect(asked(server)).toEqual([]);
+  });
+
+  it.each([
+    ['while it is down on working Wi-Fi', { apiReachable: false }],
+    ['offline', { isOnline: false }],
+  ])(
+    'asks the API nothing %s, and finds no unit the device does not hold',
+    async (_when, network) => {
+      const server = api();
+
+      expect(await resolverOn(server, network).id(null, 'tin')).toBeNull();
+      expect(asked(server)).toEqual([]);
+    },
+  );
+
+  it('guesses no typo in a short text, nor between two units as close', async () => {
+    const resolve = resolverOn(api(), { isOnline: false });
+
+    // `cap` is one letter from both can and cup, and short besides.
+    expect(await resolve.adopt('cap')).toBeNull();
+    expect(await resolve.adopt('cups')).toEqual(
+      expect.objectContaining({ id: 'unit-cup' }),
+    );
+  });
 
   it.each([
     ['its Italian name', 'cucchiaio'],
     ['its Italian plural', 'Cucchiai'],
     ['its canonical symbol', 'tbsp'],
     ['its canonical name', 'tablespoon'],
-  ])('resolves a held unit offline by %s', async (_how, text) => {
+  ])('resolves a unit held in the app language by %s', async (_how, text) => {
+    const resolve = resolverOn(api(), {
+      held: [...HELD, TABLESPOON_IT],
+      isOnline: false,
+    });
+
     // The canonical symbol is what a check compares; the label, what shows.
-    expect(await result.current.unitToAdopt(text, null)).toEqual({
+    expect(await resolve.adopt(text)).toEqual({
       id: 'unit-tbsp',
       symbol: 'tbsp',
       label: 'cucchiaio',
-      type: UnitType.Volume,
+      type: 'VOLUME',
     });
-    expect(fired).toEqual([]);
   });
 
   it('resolves the canonical symbol when the units are named in Albanian', async () => {
-    mountWith({
-      cachedUnits: [
+    const resolve = resolverOn(api(), {
+      held: [
         {
           ...TABLESPOON_IT,
           localizedSymbolForms: { one: 'lugë gjelle', other: 'lugë gjelle' },
@@ -205,60 +186,53 @@ describe('useResolveUnit in the app language', () => {
       ],
       isOnline: false,
     });
-    expect(await result.current.resolveUnitId(null, 'tbsp')).toBe('unit-tbsp');
-    expect(await result.current.resolveUnitId(null, 'lugë gjelle')).toBe(
-      'unit-tbsp',
-    );
+
+    expect(await resolve.id(null, 'tbsp')).toBe('unit-tbsp');
+    expect(await resolve.id(null, 'lugë gjelle')).toBe('unit-tbsp');
   });
-});
 
-describe('useResolveUnit before a form validates', () => {
-  beforeEach(() => mountWith({ cachedUnits: HELD, isOnline: false }));
+  describe('before a form validates', () => {
+    it('adopts the unit a typed plural names when nothing is picked, and leaves an empty field as it is', async () => {
+      const server = api();
+      const resolve = resolverOn(server, { isOnline: false });
 
-  it('adopts the unit a typed plural names when nothing is picked', async () => {
-    expect(await result.current.unitToAdopt('cans', null)).toEqual({
-      id: 'unit-can',
-      symbol: 'can',
-      label: 'can',
-      type: UnitType.Count,
+      expect(await resolve.adopt('cans')).toEqual({
+        id: 'unit-can',
+        symbol: 'can',
+        label: 'can',
+        type: 'COUNT',
+      });
+      expect(await resolve.adopt('  ')).toBeNull();
+      expect(asked(server)).toEqual([]);
     });
-  });
 
-  it('relabels a pick only where its text names that same unit', async () => {
-    expect(await result.current.unitToAdopt('cans', 'unit-can')).toEqual(
-      expect.objectContaining({ id: 'unit-can', label: 'can' }),
-    );
-    expect(await result.current.unitToAdopt('lb', 'unit-can')).toBeNull();
-    expect(await result.current.unitToAdopt('tin', 'unit-can')).toBeNull();
-  });
+    it('relabels a pick only where its text names that same unit', async () => {
+      const resolve = resolverOn(api(), { isOnline: false });
 
-  it('leaves an empty field as it is', async () => {
-    expect(await result.current.unitToAdopt('  ', null)).toBeNull();
-    expect(fired).toEqual([]);
+      expect(await resolve.adopt('cans', 'unit-can')).toEqual(
+        expect.objectContaining({ id: 'unit-can', label: 'can' }),
+      );
+      expect(await resolve.adopt('lb', 'unit-can')).toBeNull();
+      expect(await resolve.adopt('tin', 'unit-can')).toBeNull();
+    });
   });
 });
 
 describe('useHeldUnitResolver', () => {
-  const pickedOrHeld = () => {
-    useStore.setState({ cachedUnits: HELD });
-    return renderHook(() => useHeldUnitResolver()).result.current.pickedOrHeld;
-  };
+  it('keeps a pick whatever its text reads, else takes the held unit the text names', () => {
+    const { result } = renderHookOnDevice(() => useHeldUnitResolver(), {
+      seed: [theReference({ units: HELD })],
+    });
+    const { pickedOrHeld } = result.current;
 
-  it('keeps a pick whatever its text reads', () => {
-    expect(pickedOrHeld()('unit-lb', UnitType.Weight, 'cans')).toEqual({
+    expect(pickedOrHeld('unit-lb', 'WEIGHT', 'cans')).toEqual({
       id: 'unit-lb',
-      type: UnitType.Weight,
+      type: 'WEIGHT',
     });
-  });
-
-  it('takes the held unit typed text names once the pick is dropped', () => {
-    expect(pickedOrHeld()(null, null, 'cans')).toEqual({
+    expect(pickedOrHeld(null, null, 'cans')).toEqual({
       id: 'unit-can',
-      type: UnitType.Count,
+      type: 'COUNT',
     });
-  });
-
-  it('holds no unit for text naming none the device holds', () => {
-    expect(pickedOrHeld()(null, null, 'ca')).toEqual({ id: null, type: null });
+    expect(pickedOrHeld(null, null, 'ca')).toEqual({ id: null, type: null });
   });
 });

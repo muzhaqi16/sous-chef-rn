@@ -515,10 +515,11 @@ const Banner: React.FC<BannerProps> = ({
 
   const animatedTheme = useAnimatedTheme();
   const ref = useRef<ViewInstance>(null);
-  // Fabric measures synchronously here, so the art has its size before the first
-  // paint; `onLayout` follows a later change (a rotation, a new message).
+  // Read before the first paint, so the art has its size there; `onLayout`
+  // follows a later change (a rotation, a new message).
   useLayoutEffect(() => {
-    ref.current?.measure((_x, _y, width) => onWidth(width));
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) onWidth(rect.width);
   }, [onWidth]);
   const lengths = messages.map(text => text.length);
   const flowSlot = lengths.indexOf(Math.max(...lengths));

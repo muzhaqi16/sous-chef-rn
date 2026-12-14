@@ -3,7 +3,10 @@ import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextTone } from '#components/atoms/Text';
-import { GoalStatus, type GoalProgress } from '#graphql/generated/schemaTypes';
+import type {
+  GoalProgress,
+  GoalStatus,
+} from '#entities/mealPlan/domain/planFigures';
 import { ProgressBar } from '#components/atoms/ProgressBar';
 
 interface NutritionGoalProgressProps {
@@ -15,21 +18,21 @@ interface NutritionGoalProgressProps {
 }
 
 const STATUS_LABEL_KEYS: Record<GoalStatus, TranslationKey> = {
-  [GoalStatus.OnTarget]: 'nutritionGoal.statusOnTarget',
-  [GoalStatus.UnderTarget]: 'nutritionGoal.statusUnder',
-  [GoalStatus.OverTarget]: 'nutritionGoal.statusOver',
+  ON_TARGET: 'nutritionGoal.statusOnTarget',
+  UNDER_TARGET: 'nutritionGoal.statusUnder',
+  OVER_TARGET: 'nutritionGoal.statusOver',
 };
 
 const STATUS_BAR_TONE: Record<GoalStatus, 'success' | 'warning' | 'error'> = {
-  [GoalStatus.OnTarget]: 'success',
-  [GoalStatus.UnderTarget]: 'warning',
-  [GoalStatus.OverTarget]: 'error',
+  ON_TARGET: 'success',
+  UNDER_TARGET: 'warning',
+  OVER_TARGET: 'error',
 };
 
 const STATUS_TEXT_TONE: Record<GoalStatus, TextTone> = {
-  [GoalStatus.OnTarget]: 'success',
-  [GoalStatus.UnderTarget]: 'warning',
-  [GoalStatus.OverTarget]: 'danger',
+  ON_TARGET: 'success',
+  UNDER_TARGET: 'warning',
+  OVER_TARGET: 'danger',
 };
 
 function MacroProgressBar({

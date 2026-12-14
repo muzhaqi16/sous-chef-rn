@@ -4,6 +4,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextTone } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
+import { hitSlop } from '#theme/foundations/sizes';
 
 export interface PageIndicatorItem {
   label: string;
@@ -27,6 +28,9 @@ const normalize = (
 };
 
 type DotState = 'error' | 'selected' | 'idle';
+
+// A short label is narrower than the floor; the gap between pages has room.
+const SIDE_SLOP = { left: hitSlop.lg, right: hitSlop.lg };
 
 // A page with errors is flagged, not described, so its label is not error copy.
 const LABEL_TONE: Record<DotState, TextTone> = {
@@ -54,6 +58,7 @@ const PageIndicatorItemRow: React.FC<{
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
+      hitSlop={SIDE_SLOP}
       style={variantStyles.item}
     >
       <View style={variantStyles.dot} />
@@ -94,29 +99,44 @@ export const PageIndicator: React.FC<PageIndicatorProps> = ({
   );
 };
 
-const styles = StyleSheet.create(theme => ({
-  container: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: theme.spacing.xl,
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-  },
-  item: {
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: theme.radii.full,
-    variants: {
-      state: {
-        error: { backgroundColor: theme.colors.error },
-        selected: { backgroundColor: theme.colors.primary },
-        idle: { backgroundColor: theme.colors.border },
+/** The dot's side, as drawn. */
+const DOT = 8;
+
+const styles = StyleSheet.create(theme => {
+  // A page's dot and label are shorter than the platform floor; its target
+  // reaches the floor into the strip's padding, pulled so nothing moves.
+  const slack = Math.max(
+    0,
+    (theme.sizes.touchTarget.min -
+      (DOT + theme.spacing.xs + theme.type.body.lineHeight)) /
+      2,
+  );
+  return {
+    container: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: theme.spacing.xl,
+      paddingVertical: theme.spacing.md,
+      borderBottomWidth: theme.borderWidth.hairline,
+      borderBottomColor: theme.colors.border,
+    },
+    item: {
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingVertical: slack,
+      marginVertical: -slack,
+    },
+    dot: {
+      width: DOT,
+      height: DOT,
+      borderRadius: theme.radii.full,
+      variants: {
+        state: {
+          error: { backgroundColor: theme.colors.error },
+          selected: { backgroundColor: theme.colors.primary },
+          idle: { backgroundColor: theme.colors.border },
+        },
       },
     },
-  },
-}));
+  };
+});

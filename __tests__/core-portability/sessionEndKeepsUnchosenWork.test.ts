@@ -4,20 +4,16 @@
  * for the next sign-in; and a sign-out that arrives while a server end is still
  * running is still the person's choice, so it drops them once that end is done.
  */
-import { createApolloClient } from '#apollo/client';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { QueueStatus } from '#apollo/offlineQueue/types';
-import { operationNameOf } from '#apollo/utils/documentOperation';
-import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
+import { applyAccountSettings } from '#entities/account/accountData';
+import { LoginDocument } from '#operations/auth/auth.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { authService } from '#services/authService';
 import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { deviceClient, drainQueue } from '#/test-utils/builders/deviceClient';
+import { EdgeServer } from '#/test-utils/builders/edgeServer';
 
-const USER = {
-  id: 'user-1',
-  email: 'chef@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
+const SIGN_IN = { email: 'chef@example.com', password: 'Kitchen42x' };
 
 /** An access token the refresh scheduler can read, expiring in an hour. */
 const ACCESS_TOKEN = [
@@ -28,50 +24,63 @@ const ACCESS_TOKEN = [
   'signature',
 ].join('.');
 
-const realFetch = globalThis.fetch;
-
-beforeAll(() => {
-  // The refresh-token revoke every end sends finds no network and stays parked.
-  globalThis.fetch = jest.fn(() =>
-    Promise.reject(new TypeError('Network request failed')),
-  );
-});
-
-afterAll(() => {
-  globalThis.fetch = realFetch;
-});
-
 /**
- * Signed in, with one offline write waiting. A real operation: a reload of the
- * queue drops an entry whose operation this build does not send.
+ * Loses the first change of settings in transit and saves every later one, and
+ * signs the same account in again; a stated currency asks no default of it.
  */
-function signedInWithQueuedWrite() {
-  createApolloClient();
-  useStore.getState().setAuth(USER, ACCESS_TOKEN, 'refresh-token');
-  useStore.getState().setNavigationState('main_app');
-  queueStore.setCurrentUserId(USER.id);
-  queueStore.addMutation({
-    id: 'queued-1',
-    userId: USER.id,
-    operationName: operationNameOf(CreateStorageLocationDocument),
-    mutation: CreateStorageLocationDocument,
-    variables: {},
-    status: QueueStatus.PENDING,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    retryCount: 0,
-    maxRetries: 3,
-    requiresAuth: true,
-  });
-  expect(queueStore.getMutationsForUser(USER.id)).toHaveLength(1);
+const answering = () =>
+  new EdgeServer()
+    .fails(
+      UpdateUserPreferencesDocument,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    )
+    .answers(UpdateUserPreferencesDocument, {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { id: 'settings-1', user: { id: 'user-1' } },
+      },
+    })
+    .answers(LoginDocument, {
+      login: {
+        __typename: 'AuthPayload',
+        session: { accessToken: ACCESS_TOKEN, refreshToken: 'refresh-token' },
+        user: {
+          __typename: 'User',
+          id: 'user-1',
+          email: SIGN_IN.email,
+          emailVerified: true,
+          onBoarded: true,
+          settings: { preferredCurrency: 'USD' },
+        },
+      },
+    });
+
+/** Signed in, with a change of theme the transport lost waiting to be sent. */
+async function signedInWithWaitingWrite(): Promise<EdgeServer> {
+  const server = answering();
+  const client = deviceClient({ server });
+  await authService.login(SIGN_IN);
+  await applyAccountSettings(
+    client,
+    { theme: 'DARK' },
+    { fallback: '', present: 'none' },
+  );
+  return server;
 }
 
-afterEach(() => {
-  queueStore.clearQueueForUser(USER.id);
-});
+/** The same account signs in again; what its queue kept is sent. */
+async function signsBackIn(server: EdgeServer) {
+  await authService.login(SIGN_IN);
+  await drainQueue();
+  const [lost, ...sentSince] = server.requestsFor(
+    UpdateUserPreferencesDocument,
+  );
+  return { lost, sentSince };
+}
 
 it("ends the session for a reset link and keeps the account's queued writes", async () => {
-  signedInWithQueuedWrite();
+  const server = await signedInWithWaitingWrite();
 
   await authService.logout({
     keepBiometricCredentials: true,
@@ -80,20 +89,22 @@ it("ends the session for a reset link and keeps the account's queued writes", as
 
   expect(useStore.getState().user).toBeNull();
   expect(useStore.getState().navigationState).toBe('auth');
-  expect(queueStore.getMutationsForUser(USER.id)).toHaveLength(1);
+  const { lost, sentSince } = await signsBackIn(server);
+  expect(sentSince).toEqual([lost]);
 });
 
 it('keeps queued writes through a session end the server started', async () => {
-  signedInWithQueuedWrite();
+  const server = await signedInWithWaitingWrite();
 
   await useStore.getState().endSession('refresh_rejected');
 
   expect(useStore.getState().user).toBeNull();
-  expect(queueStore.getMutationsForUser(USER.id)).toHaveLength(1);
+  const { lost, sentSince } = await signsBackIn(server);
+  expect(sentSince).toEqual([lost]);
 });
 
 it('drops queued writes for a sign-out that joins a running server end', async () => {
-  signedInWithQueuedWrite();
+  const server = await signedInWithWaitingWrite();
 
   const serverEnd = useStore.getState().endSession('refresh_rejected');
   await authService.logout();
@@ -101,5 +112,6 @@ it('drops queued writes for a sign-out that joins a running server end', async (
 
   expect(useStore.getState().user).toBeNull();
   expect(useStore.getState().navigationState).toBe('auth');
-  expect(queueStore.getMutationsForUser(USER.id)).toEqual([]);
+  const { sentSince } = await signsBackIn(server);
+  expect(sentSince).toEqual([]);
 });

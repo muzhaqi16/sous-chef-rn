@@ -13,7 +13,26 @@
  * `docs/architecture.md` § The public API boundary carries the reasoning.
  */
 
-const { CORE_EXTERNALS, LAYERS } = require('../scripts/lib/layers');
+const { CORE_EXTERNALS, CORE_PATTERNS } = require('../scripts/lib/layers');
+const { babelAliases } = require('../scripts/lib/aliases');
+
+// The folders with an element of their own; every other top-level src folder
+// is `shared` once tsconfig gives it its `#<name>` alias, and a folder with
+// none is in no element, which `boundaries/no-unknown-files` reports.
+const OWN_ELEMENT_FOLDERS = [
+  'features',
+  'entities',
+  'domain',
+  'app',
+  'bootstrap',
+];
+const SHARED_FOLDERS = [
+  ...new Set(
+    Object.values(babelAliases()).flatMap(
+      target => /^\.\/src\/([^/]+)$/.exec(target)?.slice(1) ?? [],
+    ),
+  ),
+].filter(folder => !OWN_ELEMENT_FOLDERS.includes(folder));
 
 // The one statement of a feature's surface: the internal groups below are
 // private, `offline/` belongs to the shared queue, and everything else a feature
@@ -64,8 +83,7 @@ const BOUNDARY_ELEMENTS = [
   },
   {
     type: 'shared',
-    pattern:
-      'src/(components|hooks|screens|apollo|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
+    pattern: `src/(${SHARED_FOLDERS.join('|')})/**`,
     partialMatch: false,
   },
   // An entity several features write: importable by every feature, below all
@@ -114,12 +132,29 @@ const BOUNDARY_POLICIES = [
           captured: { featureName: '!{{ from.element.captured.featureName }}' },
         },
       },
-      // A type-only import of a generated fragment is a feature's data
-      // contract, not a reach into its internals.
       dependency: { kind: 'value' },
     },
     message:
-      "Cross-feature import into {{ to.element.captured.featureName }}'s internals is not allowed. Use a public hook from src/features/{{ to.element.captured.featureName }}/hooks/, or compose your own GraphQL operation. Type imports from its *Fragments.generated.ts are allowed.",
+      "Cross-feature import into {{ to.element.captured.featureName }}'s internals. Use its public API (a hook from src/features/{{ to.element.captured.featureName }}/hooks/, its screens/ or ui/), or compose your own GraphQL operation. What two features need moves into src/components/, src/hooks/, src/domain/ or an entity; never copy it. Type imports from its *Fragments.generated.ts are allowed.",
+  },
+  {
+    // A type-only import of a generated fragment is a feature's data contract;
+    // any other type from its internals is a reach into them.
+    from: {
+      element: { types: { anyOf: ['feature', ...FEATURE_INTERNALS] } },
+    },
+    disallow: {
+      to: {
+        element: {
+          types: { anyOf: FEATURE_INTERNALS },
+          captured: { featureName: '!{{ from.element.captured.featureName }}' },
+        },
+        file: { path: '!**/*Fragments.generated.ts' },
+      },
+      dependency: { kind: 'type' },
+    },
+    message:
+      "A type from {{ to.element.captured.featureName }}'s internals ties this file to them as a value import does. Take the app's type from its domain/ or a public hook; a type two features need moves into src/domain/ or an entity, never copied. Only its *Fragments.generated.ts types are importable.",
   },
   {
     from: { element: { types: { anyOf: ['shared', 'root'] } } },
@@ -172,6 +207,18 @@ const BOUNDARY_POLICIES = [
     message:
       'Domain logic sits below every feature that shares it, so it imports none of them, a type included. Take the shape it reads as its own type and map to it in the feature, or move the logic into the feature.',
   },
+  {
+    // The store loads the telemetry facade only by `import()`, once hydrated.
+    from: { file: { path: 'src/store/**' } },
+    disallow: {
+      to: {
+        file: { path: 'src/services/telemetry/{index,TelemetryService}.ts' },
+      },
+      dependency: { kind: 'value', nodeKind: '!dynamic-import' },
+    },
+    message:
+      "The store tells telemetry the person's consent through #services/telemetry/telemetryState, which imports nothing, and loads the facade only by `import()` once it has hydrated. A static import makes creating the store load the telemetry service: a cold start pays for it, and the two can close an import cycle.",
+  },
 ];
 
 const MMKV_MESSAGE =
@@ -219,7 +266,7 @@ const ONE_DOOR_POLICIES = [
       },
     },
     message:
-      'Use BottomSheetFormScrollView from #components/atoms/BottomSheetFormScrollView. The raw scroller supplies the keyboard offset but not the input context, so the sheet cannot see the keyboard. See CLAUDE.md § Bottom sheets.',
+      'Use BottomSheetFormScrollView from #components/atoms/BottomSheetFormScrollView. The raw scroller supplies the keyboard offset but not the input context, so the sheet cannot see the keyboard. See .claude/rules/ui.md § Sheets and dialogs.',
   }),
 
   // ── One sheet ──
@@ -238,13 +285,24 @@ const ONE_DOOR_POLICIES = [
     to: { file: { path: 'src/hooks/ui/useStandardBottomSheet.tsx' } },
     specifiers: ['BottomSheetModal', 'useStandardBottomSheet'],
     message:
-      'Render a sheet with Sheet from #components/templates/Sheet, driven by `visible` and `onDismiss`. It settles the backdrop, snap points, keyboard host and header; a sheet it does not fit grows it an option. See docs/ui-layer.md § Sheet.',
+      'Render a sheet with Sheet from #components/templates/Sheet, driven by `visible` and `onDismiss`. It settles the backdrop, snap points, keyboard host and header; a sheet it does not fit grows it an option. See docs/ui-layer.md § Screen scaffold and sheet shell.',
   }),
   oneDoor({
     doors: ['src/hooks/ui/useStandardBottomSheet.tsx'],
     to: { file: { path: 'src/hooks/ui/useBottomSheetBackdropClaim.ts' } },
     message:
       'useBottomSheetBackdropClaim is an internal helper for useStandardBottomSheet, which wires animatedIndex, onChange, the back handler, focus-aware dismiss-on-blur and theme styles together. Render the sheet with Sheet from #components/templates/Sheet.',
+  }),
+
+  // ── One subscription ──
+  // Apollo never restarts an errored subscription; the wrapper pairs each one
+  // with `useSubscriptionTransportRecovery`.
+  oneDoor({
+    doors: ['src/hooks/apollo/useRecoveringSubscription.ts'],
+    to: { module: { source: '@apollo/client' } },
+    specifiers: 'useSubscription',
+    message:
+      'Subscribe with `useRecoveringSubscription` from #hooks/apollo/useRecoveringSubscription. Apollo never restarts an errored subscription, so one the socket ends with a code graphql-ws will not retry delivers nothing for the rest of the session; the wrapper pairs it with `useSubscriptionTransportRecovery`.',
   }),
 
   // ── One device storage ──
@@ -270,26 +328,19 @@ const ONE_DOOR_POLICIES = [
     to: { file: { path: 'src/native/storage/keyValueStore.ts' } },
     message: MMKV_MESSAGE,
   }),
-];
 
-// ── The data layer stays out of what renders ──
-const DATA_LAYER_ZONE = {
-  target: [
-    './src/features/*/screens/**',
-    './src/features/*/components/**',
-    './src/features/*/ui/**',
-    './src/screens/**',
-    './src/components/**',
-  ],
-  from: './src/apollo',
-  message:
-    "A screen, sheet or list cell must not import the data layer. Move the cache read/write into a hook in the feature's hooks/ directory, or one beside the UI that owns its query, and return plain values and callbacks. See CLAUDE.md and openspec data-layer-boundary.",
-};
+  // ── One telemetry service ──
+  oneDoor({
+    doors: ['src/services/telemetry/index.ts'],
+    to: { file: { path: 'src/services/telemetry/TelemetryService.ts' } },
+    message:
+      'Use `Telemetry` from #services/telemetry. The facade builds the service on the first metric or log; a second importer loads it on its own schedule, so a module that must not pay for telemetry at load (the store, the startup path) can reach it by a path the facade does not see.',
+  }),
+];
 
 /**
  * A data hook beside the UI whose query it runs: a display query belongs to
- * that UI, so its hook does too. It is held to the feature-hook rules, and the
- * data-layer zone does not apply to it.
+ * that UI, so its hook does too. It is held to the feature-hook rules.
  */
 const COLOCATED_DATA_HOOKS = [
   'src/features/*/{screens,components,ui}/**/use*.{ts,tsx}',
@@ -331,35 +382,70 @@ const BOUNDARY_ZONES = [
       'A molecule composes atoms. Importing an organism inverts the composition order — move the consumer up to organisms/. See src/components/atoms/README.md.',
   },
 
-  DATA_LAYER_ZONE,
+  // ── One header: the templates ──
+  {
+    target: [
+      './src/*',
+      './src/!(components)/**',
+      './src/components/*',
+      './src/components/!(templates)/**',
+    ],
+    from: './src/components/organisms/Header.tsx',
+    message:
+      "Only the templates render the Header organism: a screen's header comes from `Screen` (or a preset over it), a sheet's from `SheetHeader`. See docs/ui-layer.md.",
+  },
+  // ── A screen's back control is its scaffold's ──
+  // The rule skips an import it cannot resolve, so this holds from the day
+  // `BackButton` exists.
+  {
+    target: './src/features/**/*.tsx',
+    from: './src/components/atoms/BackButton{,.*,/**}',
+    message:
+      'A screen takes its back control from its scaffold: `SubScreen` for a pushed screen, `Screen` with `header.back` for one whose back does something else. See docs/ui-layer.md.',
+  },
 ];
-
-/** Every zone but the data layer's, for `COLOCATED_DATA_HOOKS`. */
-const COLOCATED_DATA_HOOK_ZONES = BOUNDARY_ZONES.filter(
-  zone => zone !== DATA_LAYER_ZONE,
-);
 
 // ── Layers ──
 //
-// File categories, independent of the elements above: `core` or `mobile` for
-// every src file, from `scripts/lib/layers.js`. `docs/architecture.md` § Layers.
-const LAYER_FILES = LAYERS.flatMap(entry =>
-  entry.patterns.map(pattern => ({ category: entry.layer, pattern })),
-);
+// `core` for every src file `tsconfig.core.json` includes
+// (`scripts/lib/layers.js`), `mobile` for every other.
+// Matched by PATH: a file category makes a file known to
+// `boundaries/no-unknown-files`, which must count only elements and the
+// registries. `docs/architecture.md` § Layers.
+/** Every path outside the core; an unknown local (outside src) is never checked. */
+const OUTSIDE_CORE = `!{${CORE_PATTERNS.join(',')}}`;
 
 /** Every file category: a file takes each whose pattern it matches. */
-const BOUNDARY_FILES = [...LAYER_FILES, ...REGISTRY_FILES];
+const BOUNDARY_FILES = REGISTRY_FILES;
+
+// ── The launch path ──
+//
+// `index.js` imports `i18n/config` before the first frame, and with it the
+// static registry and every static manifest. The path imports only itself, a
+// type included, so a module a later consumer needs never rides it: that
+// consumer reads its own registry. `docs/architecture.md` § Five registries.
+const LAUNCH_PATH = [
+  'src/i18n/{config,featureLocales,localeTypes}.ts',
+  'src/i18n/locales/**',
+  'src/features/{registry.static,staticTypes}.ts',
+  'src/features/*/manifest.static.ts',
+  'src/features/*/locales/**',
+  'src/features/notifications/domain/notificationCategory.ts',
+  'src/config/{appConfig,featureFlags}.ts',
+];
 
 // No `dependency.kind`: a type import ties core to mobile as surely as a value.
 const LAYER_POLICIES = [
   {
-    from: { file: { categories: 'core' } },
-    disallow: { to: { file: { categories: 'mobile' } } },
+    from: { file: { path: CORE_PATTERNS } },
+    disallow: {
+      to: { module: { origin: 'local' }, file: { path: OUTSIDE_CORE } },
+    },
     message:
       'Core code runs without React Native and imports only core. Reach the device through a port in src/platform/, or move this file to the mobile layer. See docs/architecture.md § Layers.',
   },
   {
-    from: { file: { categories: 'core' } },
+    from: { file: { path: CORE_PATTERNS } },
     disallow: {
       to: {
         module: {
@@ -373,10 +459,37 @@ const LAYER_POLICIES = [
   },
   // `origin: 'core'` is the plugin's name for Node's built-ins, `node:` or not.
   {
-    from: { file: { categories: 'core' } },
+    from: { file: { path: CORE_PATTERNS } },
     disallow: { to: { module: { origin: 'core' } } },
     message:
       'Core code runs without Node, so it imports no Node built-in (fs, crypto, path, …). Reach the host through a port in src/platform/.',
+  },
+  // A write is a core hook's, so it behaves the same under every host.
+  {
+    from: { file: { path: OUTSIDE_CORE } },
+    disallow: {
+      to: { module: { source: '@apollo/client' } },
+      dependency: { specifiers: 'useMutation' },
+    },
+    message:
+      "A write is issued by a core hook — its feature's hooks/, or an entity's data module — so it behaves the same under every host and runs with no device. A screen, component or the hook beside them calls one; it does not import `useMutation`. See docs/architecture.md § Layers.",
+  },
+  {
+    from: { file: { path: LAUNCH_PATH } },
+    disallow: {
+      to: {
+        module: { origin: 'local' },
+        file: { path: `!{${LAUNCH_PATH.join(',')}}` },
+      },
+    },
+    message:
+      "i18n init loads this file before the first frame, and with it everything it imports, so the launch path imports only itself (LAUNCH_PATH in eslint/boundaries.js). What a later consumer needs goes on that consumer's registry (registry.cache.ts, registry.data.ts, registry.feed.ts), not on a static manifest. See docs/architecture.md § Five registries.",
+  },
+  {
+    from: { file: { path: LAUNCH_PATH } },
+    disallow: { to: { module: { source: 'react' } } },
+    message:
+      "The launch path loads no React: a static manifest declares strings and copy, and a screen or a hook is registered on its feature's manifest.ts. See docs/architecture.md § Five registries.",
   },
 ];
 
@@ -411,14 +524,9 @@ const CORE_RESTRICTED_GLOBALS = [
   ),
 ];
 
-const CORE_PATTERNS = LAYERS.filter(entry => entry.layer === 'core').flatMap(
-  entry => entry.patterns,
-);
-
 module.exports = {
   BOUNDARY_ZONES,
   COLOCATED_DATA_HOOKS,
-  COLOCATED_DATA_HOOK_ZONES,
   BOUNDARY_ELEMENTS,
   BOUNDARY_POLICIES,
   ONE_DOOR_POLICIES,

@@ -46,7 +46,6 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       <BaseInput
         secureTextEntry={true}
         autoCapitalize="none"
-        placeholder="••••••••"
         {...AUTOFILL[purpose]}
         {...props}
       />
@@ -57,7 +56,6 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       secureTextEntry={!visible}
       autoCorrect={false}
       autoCapitalize="none"
-      placeholder="••••••••"
       {...AUTOFILL[purpose]}
       rightIcon={
         <IconButton

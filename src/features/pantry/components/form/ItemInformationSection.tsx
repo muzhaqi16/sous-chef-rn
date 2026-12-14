@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
-import type { PantryItemFormData } from './PantryItemForm';
+import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 type SuggestedBrand = {
@@ -15,8 +15,8 @@ type SuggestedBrand = {
 };
 
 interface ItemInformationSectionProps {
-  control: Control<PantryItemFormData>;
-  errors: FieldErrors<PantryItemFormData>;
+  control: Control<PantryItemFormValues>;
+  errors: FieldErrors<PantryItemFormValues>;
   suggestedBrands?: SuggestedBrand[];
   onBrandSelected?: (brandId: string | null) => void;
 }
@@ -28,7 +28,7 @@ export const ItemInformationSection: React.FC<ItemInformationSectionProps> = ({
   onBrandSelected,
 }) => {
   const { t } = useTranslation();
-  const getFields = (): FieldDef<PantryItemFormData>[] => {
+  const getFields = (): FieldDef<PantryItemFormValues>[] => {
     return [
       {
         name: 'itemName',

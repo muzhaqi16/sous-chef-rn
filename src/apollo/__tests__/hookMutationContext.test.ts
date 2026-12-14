@@ -36,8 +36,7 @@ function renderWithContextTap(contexts: Array<Record<string, unknown>>) {
 
 const variables = {
   input: {
-    pantryItemId: 'item-1',
-    idempotencyKey: 'key-1',
+    id: 'item-1',
     today: '2026-09-29',
   },
   today: '2026-09-29',

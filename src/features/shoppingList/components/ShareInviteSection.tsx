@@ -9,7 +9,7 @@ import { useTranslation } from '#i18n';
 import { EmailInput } from '#components/molecules/EmailInput';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { useInviteCollaborator } from '#features/shoppingList/hooks/useInviteCollaborator';
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import type { Translate } from '#i18n/types';
@@ -48,9 +48,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
     defaultValues: shareInviteDefaults(),
   });
   const [selectedRole, setSelectedRole] = useState<CollaboratorRole>(
-    roles.includes(CollaboratorRole.Contributor)
-      ? CollaboratorRole.Contributor
-      : roles[0] ?? CollaboratorRole.Viewer,
+    roles.includes('CONTRIBUTOR') ? 'CONTRIBUTOR' : roles[0] ?? 'VIEWER',
   );
   const [sharing, setSharing] = useState(false);
 

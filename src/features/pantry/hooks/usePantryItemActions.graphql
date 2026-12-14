@@ -1,3 +1,0 @@
-fragment usePantryItemActions_id on PantryItem {
-  id
-}

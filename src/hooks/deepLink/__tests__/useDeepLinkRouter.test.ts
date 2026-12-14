@@ -1,6 +1,5 @@
-import { renderHook } from '@testing-library/react-native';
-import type { RootState } from '#store/index';
-import type { DeepLinkAction } from '#store/slices/navigationSlice';
+import { act, renderHook } from '@testing-library/react-native';
+import { useStore } from '#store';
 import type { NavigationState } from '#store/slices/appSlice';
 import { useDeepLinkRouter } from '../useDeepLinkRouter';
 import { getI18n } from '#i18n/config';
@@ -10,103 +9,118 @@ import { useInstallReferralStore } from '#store/installReferralStore';
 const mockToJoinHomeByCode = jest.spyOn(memoryIntents(), 'toJoinHomeByCode');
 const mockToJoinByShareCode = jest.spyOn(memoryIntents(), 'toJoinByShareCode');
 
-const mockClearPending = jest.fn();
-let mockIsHydrated = true;
-let mockSignedIn = true;
-let mockNavigation: NavigationState = 'main_app';
-let mockPending: DeepLinkAction | null = null;
+const SIGNED_IN = {
+  id: 'u1',
+  email: 'a@b.c',
+  emailVerified: true,
+  onBoarded: true,
+};
 
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: <T>(selector: (state: RootState) => T): T =>
-    selector({
-      user: mockSignedIn
-        ? { id: 'u1', email: 'a@b.c', emailVerified: true, onBoarded: true }
-        : null,
-      accessToken: mockSignedIn ? 'token' : null,
-      pendingDeepLinkAction: mockPending,
-      clearPendingDeepLinkAction: mockClearPending,
-    } as Partial<RootState> as RootState),
-  useIsHydrated: () => mockIsHydrated,
-  useNavigationState: () => (mockSignedIn ? mockNavigation : 'auth'),
-}));
+const pending = () => useStore.getState().pendingDeepLinkAction;
 
 describe('useDeepLinkRouter', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockIsHydrated = true;
-    mockSignedIn = true;
-    mockNavigation = 'main_app';
-    mockPending = null;
+    useStore.setState({
+      isHydrated: true,
+      user: SIGNED_IN,
+      navigationState: 'main_app',
+      pendingDeepLinkAction: null,
+    });
     useInstallReferralStore.setState({ pendingJoin: null });
   });
 
   it('replays a pending join_list once authenticated', () => {
-    mockPending = { type: 'join_list', code: 'LIST123', timestamp: Date.now() };
+    useStore.setState({
+      pendingDeepLinkAction: {
+        type: 'join_list',
+        code: 'LIST123',
+        timestamp: Date.now(),
+      },
+    });
 
     renderHook(() => useDeepLinkRouter());
 
     expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST123');
-    expect(mockClearPending).toHaveBeenCalled();
+    expect(pending()).toBeNull();
   });
 
   it('replays a pending join_home once authenticated, with its landing list', () => {
-    mockPending = {
-      type: 'join_home',
-      code: 'HOME123',
-      landingListId: 'list-7',
-      timestamp: Date.now(),
-    };
+    useStore.setState({
+      pendingDeepLinkAction: {
+        type: 'join_home',
+        code: 'HOME123',
+        landingListId: 'list-7',
+        timestamp: Date.now(),
+      },
+    });
 
     renderHook(() => useDeepLinkRouter());
 
     expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME123', 'list-7');
-    expect(mockClearPending).toHaveBeenCalled();
+    expect(pending()).toBeNull();
   });
 
   it('keeps the action queued while logged out', () => {
-    mockSignedIn = false;
-    mockPending = { type: 'join_home', code: 'HOME123', timestamp: Date.now() };
+    useStore.setState({
+      user: null,
+      pendingDeepLinkAction: {
+        type: 'join_home',
+        code: 'HOME123',
+        timestamp: Date.now(),
+      },
+    });
 
     renderHook(() => useDeepLinkRouter());
 
     expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
-    expect(mockClearPending).not.toHaveBeenCalled();
+    expect(pending()).not.toBeNull();
   });
 
   it.each<NavigationState>(['verification', 'onboarding', 'biometric_setup'])(
     'waits behind the %s gate',
     gate => {
-      mockNavigation = gate;
-      mockPending = {
-        type: 'join_home',
-        code: 'HOME123',
-        timestamp: Date.now(),
-      };
+      useStore.setState({
+        navigationState: gate,
+        pendingDeepLinkAction: {
+          type: 'join_home',
+          code: 'HOME123',
+          timestamp: Date.now(),
+        },
+      });
 
       renderHook(() => useDeepLinkRouter());
 
       expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
-      expect(mockClearPending).not.toHaveBeenCalled();
+      expect(pending()).not.toBeNull();
     },
   );
 
   it('waits for hydration', () => {
-    mockIsHydrated = false;
-    mockPending = { type: 'join_list', code: 'LIST123', timestamp: Date.now() };
+    useStore.setState({
+      isHydrated: false,
+      pendingDeepLinkAction: {
+        type: 'join_list',
+        code: 'LIST123',
+        timestamp: Date.now(),
+      },
+    });
 
     renderHook(() => useDeepLinkRouter());
 
     expect(mockToJoinByShareCode).not.toHaveBeenCalled();
-    expect(mockClearPending).not.toHaveBeenCalled();
+    expect(pending()).not.toBeNull();
   });
 
   it('discards a stale action with localized copy', () => {
     const { toastService } = jest.requireMock('#services/toastService');
-    mockPending = {
-      type: 'join_home',
-      code: 'HOME123',
-      timestamp: Date.now() - 6 * 60 * 1000,
-    };
+    useStore.setState({
+      pendingDeepLinkAction: {
+        type: 'join_home',
+        code: 'HOME123',
+        timestamp: Date.now() - 6 * 60 * 1000,
+      },
+    });
 
     renderHook(() => useDeepLinkRouter());
 
@@ -114,7 +128,7 @@ describe('useDeepLinkRouter', () => {
     expect(toastService.warning).toHaveBeenCalledWith(
       getI18n().t('joinLink.staleHome'),
     );
-    expect(mockClearPending).toHaveBeenCalled();
+    expect(pending()).toBeNull();
   });
 
   describe('a join an invite link carried through the install', () => {
@@ -130,7 +144,7 @@ describe('useDeepLinkRouter', () => {
     });
 
     it('waits for a sign-in', () => {
-      mockSignedIn = false;
+      useStore.setState({ user: null });
       useInstallReferralStore.setState({
         pendingJoin: { type: 'join_home', code: 'HOME9' },
       });
@@ -148,22 +162,30 @@ describe('useDeepLinkRouter', () => {
       useInstallReferralStore.setState({
         pendingJoin: { type: 'join_home', code: 'HOME9', landingListId: 'L7' },
       });
-      mockNavigation = 'verification';
-      const { rerender } = renderHook(() => useDeepLinkRouter());
-      mockNavigation = 'onboarding';
-      rerender({});
+      useStore.setState({ navigationState: 'verification' });
+      renderHook(() => useDeepLinkRouter());
+      act(() => {
+        useStore.setState({ navigationState: 'onboarding' });
+      });
 
       expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
 
-      mockNavigation = 'main_app';
-      rerender({});
+      act(() => {
+        useStore.setState({ navigationState: 'main_app' });
+      });
 
       expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME9', 'L7');
       expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
     });
 
     it('is replaced by a link tapped since', () => {
-      mockPending = { type: 'join_list', code: 'LIST1', timestamp: Date.now() };
+      useStore.setState({
+        pendingDeepLinkAction: {
+          type: 'join_list',
+          code: 'LIST1',
+          timestamp: Date.now(),
+        },
+      });
       useInstallReferralStore.setState({
         pendingJoin: { type: 'join_home', code: 'HOME9' },
       });

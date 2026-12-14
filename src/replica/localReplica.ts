@@ -1,0 +1,329 @@
+import { forgetPosition, heldScopes, holdPosition } from './feedPositions';
+import { requirePlatform } from '#platform/install';
+import type { RowDatabaseOpening } from '#platform/ports';
+import { errorService } from '#services/errorService';
+import { registerSessionScopedStore } from '#store/sessionScopedStores';
+import { emitHistogram } from '#utils/emitHistogram';
+import { launchStage } from '#utils/launchStage';
+import { markDuration } from '#utils/measureMarks';
+import { RowStore, type KeptAcrossSessions, type RowWriter } from './rowStore';
+import { schemaOf, type RowTable } from './rowTables';
+import { RowWrites, type RowMutatorTable } from './rowWrites';
+import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
+import { setReplicaStatus } from './replicaStatus';
+
+/**
+ * A scope the replica holds: the feed kind that fills it and its tables. The
+ * writes that change its rows are every feature's (`ROW_MUTATORS`), as a
+ * write can cross scopes.
+ */
+export interface ReplicaScope {
+  readonly kind: string;
+  readonly tables: readonly RowTable<unknown, unknown>[];
+  /** No account's data: a session end keeps its rows and positions. */
+  readonly keptAcrossSessions?: boolean;
+}
+
+/** The kinds of `scopes` a session end keeps, and their tables. */
+export const keptAcrossSessions = (
+  scopes: readonly ReplicaScope[],
+): KeptAcrossSessions => {
+  const kept = scopes.filter(scope => scope.keptAcrossSessions);
+  return {
+    kinds: kept.map(scope => scope.kind),
+    tables: kept.flatMap(scope => scope.tables.map(table => table.name)),
+  };
+};
+
+/** The one database every scope's rows are held in. */
+export const REPLICA_DATABASE = 'local-replica';
+
+/** Databases earlier builds held rows in, removed when the replica is made. */
+const RETIRED_DATABASES = ['shopping-lists'];
+
+let heldTables: readonly string[] = [];
+let keptScopes: KeptAcrossSessions = { kinds: [], tables: [] };
+/** Where the open replica's writes are shown; told null when it closes. */
+let shownThrough: ((writes: RowWrites | null) => void) | null = null;
+/** Launch's restore step, kept so a failed open can be tried again. */
+let restoring: Parameters<typeof restoreReplica> | null = null;
+
+/**
+ * Opens the replica over every scope's tables, its rows changed by
+ * `mutators`, once per process, with the positions it keeps; null when even a
+ * store in memory could not open.
+ */
+export function openReplica(
+  scopes: readonly ReplicaScope[],
+  mutators: RowMutatorTable,
+): RowStore | null {
+  const opened = heldReplica();
+  if (opened) return opened;
+  const started = performance.now();
+  const tables = scopes.flatMap(scope => scope.tables);
+  let store: RowStore | null = null;
+  let engine: RowWrites;
+  try {
+    store = RowStore.open(REPLICA_DATABASE, schemaOf(tables));
+    engine = new RowWrites(store, tables, mutators);
+    holdKeptPositions(store, scopes);
+  } catch (error) {
+    // A store that cannot open never stops a launch: its scopes' screens say so.
+    store?.close();
+    errorService.reportError(error, { operation: 'replicaOpen' });
+    reportOpen('failed', performance.now() - started);
+    return null;
+  }
+  holdReplica({ store, writes: engine });
+  heldTables = tables.map(table => table.name);
+  keptScopes = keptAcrossSessions(scopes);
+  reportOpen(
+    store.migrated ? 'migrated' : store.opening,
+    performance.now() - started,
+  );
+  emitHistogram('app_replica_size_kb', Math.round(store.bytes() / 1024));
+  if (store.created) removeRetired();
+  launchStage('held_data_ready');
+  return store;
+}
+
+/**
+ * How long the store took to open, and how it opened. Only a file holding rows
+ * can be migrated: a remade or in-memory store starts empty.
+ */
+function reportOpen(
+  outcome: RowDatabaseOpening | 'migrated' | 'failed',
+  ms: number,
+): void {
+  emitHistogram('app_replica_open_ms', ms, { outcome });
+  markDuration(`replicaOpen:${outcome}`, ms);
+}
+
+function removeRetired(): void {
+  for (const name of RETIRED_DATABASES) {
+    requirePlatform('rowDatabase').remove(name);
+  }
+}
+
+/**
+ * Launch's restore step, ahead of the pending writes: the replica opens and
+ * shows the scopes' writes from then on, handed to `show`, through which the
+ * queue reaches them. False where it did not open.
+ */
+export function restoreReplica(
+  scopes: readonly ReplicaScope[],
+  mutators: RowMutatorTable,
+  show: (writes: RowWrites | null) => void,
+): boolean {
+  restoring = [scopes, mutators, show];
+  const writes = openReplica(scopes, mutators) ? heldReplicaWrites() : null;
+  if (!writes) {
+    setReplicaStatus('failed');
+    return false;
+  }
+  show(writes);
+  shownThrough = show;
+  // Told last, so a screen it renders again finds the pending writes on the rows.
+  setReplicaStatus('open');
+  return true;
+}
+
+/** Launch's restore step again, after its open failed; true where it opened. */
+export function reopenReplica(): boolean {
+  return restoring ? restoreReplica(...restoring) : false;
+}
+
+/**
+ * Removes the replica's file, then opens it again. What the file held is the
+ * server's to send again, and the person's changes wait in the queue.
+ */
+export function resetReplica(): boolean {
+  try {
+    requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
+  } catch (error) {
+    errorService.reportError(error, { operation: 'replicaReset' });
+  }
+  return reopenReplica();
+}
+
+/**
+ * A scope's position is kept with its rows, so the replica's replace those
+ * read back from device storage for every kind it holds: a scope it keeps
+ * none for reads in full. Launch runs it as the replica opens; a seeded test
+ * device runs it again once its seeds have written their positions.
+ * @internal
+ */
+export function holdKeptPositions(
+  store: RowStore,
+  scopes: readonly ReplicaScope[],
+): void {
+  const kinds = new Set(scopes.map(scope => scope.kind));
+  const kept = store.read(
+    'SELECT scope_id, kind, cursor, snapshot_at, language FROM sync_cursor',
+  );
+  const keptIds = new Set(kept.map(({ scope_id: scopeId }) => String(scopeId)));
+  const unkept = [...heldScopes()].filter(
+    ([scopeId, { kind }]) => kinds.has(kind) && !keptIds.has(scopeId),
+  );
+  unkept.forEach(([scopeId]) => {
+    forgetPosition(scopeId);
+  });
+  for (const {
+    scope_id: scopeId,
+    kind,
+    cursor,
+    snapshot_at: at,
+    language,
+  } of kept) {
+    if (typeof cursor !== 'string' || typeof kind !== 'string') continue;
+    holdPosition(String(scopeId), {
+      kind,
+      cursor,
+      snapshotAt: typeof at === 'number' ? at : 0,
+      language: typeof language === 'string' ? language : null,
+    });
+  }
+}
+
+/** A read in full: when it was made, and the language it was asked in. */
+interface FullRead {
+  at: number;
+  language: string;
+}
+
+/**
+ * Where a scope's read reached, written in the transaction that lands its
+ * rows; a read in full also dates it and names its language.
+ */
+export function writePosition(
+  tx: RowWriter,
+  kind: string,
+  scopeId: string,
+  cursor: string,
+  full?: FullRead,
+): void {
+  tx.read(
+    'INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at, language) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(scope_id) DO UPDATE SET cursor = excluded.cursor, ' +
+      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at), ' +
+      'language = COALESCE(?, sync_cursor.language)',
+    [
+      scopeId,
+      kind,
+      cursor,
+      full?.at ?? 0,
+      full?.language ?? null,
+      full?.at ?? null,
+      full?.language ?? null,
+    ],
+  );
+}
+
+/** Forgets where a scope's read reached, in the transaction that drops its rows. */
+export function deletePosition(tx: RowWriter, scopeId: string): void {
+  tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [scopeId]);
+}
+
+/** The table a read of the reach watches: each reach read writes it. */
+export const REACH_TABLE = 'reach_read';
+
+/**
+ * The scopes of `kind` the server says the person reaches, from a read of the
+ * whole reach, and when it said so; written as the feed engine reads it.
+ */
+export function writeReach(
+  tx: RowWriter,
+  kind: string,
+  scopeIds: readonly string[],
+): void {
+  const reached = new Set(scopeIds);
+  for (const { id } of tx.read('SELECT id FROM scope_reach WHERE kind = ?', [
+    kind,
+  ])) {
+    if (!reached.has(String(id))) tx.remove('scope_reach', String(id));
+  }
+  for (const id of reached) tx.put('scope_reach', { id, kind });
+  tx.put(REACH_TABLE, { id: kind, read_at: Date.now() });
+}
+
+/** The scopes of `kind` the person reaches; null before the reach was read. */
+export function reachOf(
+  store: RowStore,
+  kind: string,
+): ReadonlySet<string> | null {
+  if (
+    store.read(`SELECT 1 FROM ${REACH_TABLE} WHERE id = ?`, [kind]).length === 0
+  ) {
+    return null;
+  }
+  return new Set(
+    store
+      .read('SELECT id FROM scope_reach WHERE kind = ?', [kind])
+      .map(({ id }) => String(id)),
+  );
+}
+
+/** Whether the feed has read scope `scopeId` in full: it holds its position. */
+export function holdsScope(store: RowStore, scopeId: string): boolean {
+  return (
+    store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [
+      scopeId,
+    ]).length > 0
+  );
+}
+
+/** The scopes of `kind` the feed has read in full. */
+export function scopesReadOf(
+  store: RowStore,
+  kind: string,
+): ReadonlySet<string> {
+  return new Set(
+    store
+      .read('SELECT scope_id FROM sync_cursor WHERE kind = ?', [kind])
+      .map(({ scope_id: scopeId }) => String(scopeId)),
+  );
+}
+
+/**
+ * Whether the replica holds every scope of `kind` the person reaches: the
+ * reach read, and each scope in it read in full. Short of that, what it holds
+ * of the kind is not the whole of it, and reads as not held, never as none.
+ */
+export function holdsKind(store: RowStore, kind: string): boolean {
+  if (reachOf(store, kind) === null) return false;
+  const [unread] = store.read(
+    'SELECT COUNT(*) AS n FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
+    [kind],
+  );
+  return unread?.n === 0;
+}
+
+// A session end empties the replica in place, but for the scopes no account
+// owns: the connection stays for the process, and the pending writes clear and
+// come back through the client's own. A file this process did not open, or held
+// in memory instead, may hold an earlier session's rows, so it is deleted, rows
+// and all, with the ones earlier builds held rows in.
+registerSessionScopedStore('localReplica', () => {
+  const opened = heldReplica();
+  opened?.empty(heldTables, keptScopes);
+  if (!opened || opened.opening === 'memory') {
+    requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
+    removeRetired();
+  }
+});
+
+/**
+ * @internal Test seam: the process ends, and its client with it. The
+ * connection closes; the database file stays, as it does on the device, so
+ * the next open finds the rows as the process left them.
+ */
+export function endReplicaProcess(): void {
+  shownThrough?.(null);
+  shownThrough = null;
+  heldReplica()?.close();
+  holdReplica(null);
+  heldTables = [];
+  keptScopes = { kinds: [], tables: [] };
+  restoring = null;
+  setReplicaStatus('unopened');
+}

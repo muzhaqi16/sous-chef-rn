@@ -1,49 +1,42 @@
 import { act } from '@testing-library/react-native';
-import { gql, type InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import {
-  inputOf,
-  recordMock,
-  renderHookWithApollo,
-  seedFragment,
-  type MockDataFor,
-  type RecordedMock,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aPantry } from '#/test-utils/builders/pantry';
+import { theReference } from '#/test-utils/builders/reference';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
-  displayedLine,
-  listLine,
-  listLineIds,
-  seedListLines,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+  usePantryItem,
+  usePantryItemsIn,
+} from '#entities/pantryItem/pantryItemData';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
+import type { MoveToPantryInput } from '#features/shoppingList/domain/moveToPantry';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
   ErrorCode,
-  PriceSource,
   StorageState,
   UnitType,
 } from '#graphql/generated/schemaTypes';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
+import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
-import { cacheShows } from '#/test-utils/cacheWaits';
-import { useMoveToPantry, type MoveToPantryInput } from '../useMoveToPantry';
-
-type Answer = MockDataFor<
-  typeof MoveShoppingItemToPantryDocument
->['moveShoppingItemToPantry'];
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
+import { useMoveToPantry } from '../useMoveToPantry';
 
 /** A bought line, as the list hands it to the move sheet. */
-const BOUGHT = displayedLine({
-  purchaseInfo: {
-    __typename: 'ShoppingListItemPurchaseInfo',
-    isPurchased: true,
-    movedToPantryAt: null,
-  },
-});
+const BOUGHT: SheetLine = {
+  id: 'line-1',
+  itemName: 'Milk',
+  quantity: 1,
+  unitName: null,
+  unit: null,
+  item: null,
+};
 
 const MOVE: MoveToPantryInput = {
   pantryId: 'pantry-1',
@@ -51,156 +44,104 @@ const MOVE: MoveToPantryInput = {
   removeFromList: true,
 };
 
-/** The server's answer, echoing the pantry row the move minted. */
-const echoed =
-  ({ expiresOn }: { expiresOn?: string } = {}) =>
-  (
-    variables: Record<string, unknown>,
-  ): MockDataFor<typeof MoveShoppingItemToPantryDocument> => ({
+/** list-1 holding Milk, bought unless stated, and the pantry it goes to. */
+const held = (bought = true): Seed[] => [
+  aShoppingList({
+    id: 'list-1',
+    lines: [aListLine({ id: 'line-1', name: 'Milk', bought })],
+  }),
+  aPantry({ id: 'pantry-1' }),
+];
+
+/** The stack id a move minted, as it sent it. */
+const pantryItemIdOf = ({ input }: Record<string, unknown>): string =>
+  isRecord(input) && typeof input.pantryItemId === 'string'
+    ? input.pantryItemId
+    : '';
+
+/** The server takes the move, echoing the stack it minted. */
+const echoes = (
+  server: EdgeServer,
+  { expiresOn }: { expiresOn?: string } = {},
+) =>
+  server.answersFrom(MoveShoppingItemToPantryDocument, variables => ({
     moveShoppingItemToPantry: {
       __typename: 'MoveShoppingItemToPantryPayload',
       pantryItem: {
         __typename: 'PantryItem',
-        id: String(inputOf(variables).pantryItemId),
+        id: pantryItemIdOf(variables),
+        pantryId: 'pantry-1',
         ...(expiresOn && { expiresOn }),
       },
     },
+  }));
+
+/** The offline queue takes the move: it answers with its payload null. */
+const queues = (server: EdgeServer) =>
+  server.answers(MoveShoppingItemToPantryDocument, {
+    moveShoppingItemToPantry: null,
   });
 
-const REFUSED: Answer = {
-  __typename: 'ConflictError',
-  code: ErrorCode.Conflict,
-  message: 'Pantry item was modified',
-};
-
-/** What a pantry holds: 63 stacks counted, none of them on the page. */
-const PANTRY = gql`
-  fragment MovePantryProbe on Pantry {
-    id
-    stats {
-      totalItems
-    }
-    itemsConnection {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-function pantryWith63(cache: InMemoryCache) {
-  seedFragment(cache, {
-    fragment: PANTRY,
-    data: {
-      __typename: 'Pantry',
-      id: 'pantry-1',
-      stats: { __typename: 'PantryStats', totalItems: 63 },
-      itemsConnection: { __typename: 'PantryItemConnection', edges: [] },
+const refuses = (server: EdgeServer) =>
+  server.answers(MoveShoppingItemToPantryDocument, {
+    moveShoppingItemToPantry: {
+      __typename: 'ConflictError',
+      code: ErrorCode.Conflict,
+      message: 'Pantry item was modified',
     },
   });
-}
 
-const pantryTotal = (cache: InMemoryCache) =>
-  cache.readFragment<{ stats: { totalItems: number } }>({
-    id: 'Pantry:pantry-1',
-    fragment: PANTRY,
-    optimistic: true,
-  })?.stats.totalItems;
-
-const rowOf = <T>(
-  cache: InMemoryCache,
-  id: string,
-  fragment: ReturnType<typeof gql>,
-) =>
-  cache.readFragment<T>({
-    id: cache.identify({ __typename: 'PantryItem', id }),
-    fragment,
-    optimistic: true,
-  });
-
-const isCached = (cache: InMemoryCache, typename: string, id: string) =>
-  `${typename}:${id}` in cache.extract(true);
-
-/** A stack as the pantry shows it, its expiry included. */
-const STACK = gql`
-  fragment MoveStackProbe on PantryItem {
-    id
-    expiresOn
-  }
-`;
-
-/**
- * Resolves once the stack reads as `ok` says. An answer reaches what the
- * pantry shows when the move's layer is next rebuilt.
- */
-const stackShows = (
-  cache: InMemoryCache,
-  id: string,
-  ok: (stack: { expiresOn: string | null } | null) => boolean,
-) =>
-  cacheShows(
-    cache,
-    { fragment: STACK, from: `PantryItem:${id}` },
-    () => rowOf<{ expiresOn: string | null }>(cache, id, STACK),
-    ok,
-  );
-
-interface Move {
-  /** The answer, or a function of what was sent; `null` is a queued move. */
-  answer?:
-    | Answer
-    | ((
-        variables: Record<string, unknown>,
-      ) => MockDataFor<typeof MoveShoppingItemToPantryDocument>);
-  error?: Error;
-  held?: boolean;
-  line?: ShoppingListItemDisplayFragment;
-  input?: Partial<MoveToPantryInput>;
-  cache?: InMemoryCache;
-}
-
-function renderMove({
-  answer = echoed(),
-  error,
-  held = false,
-  cache = makeCache(),
-}: Move = {}) {
-  const sent: RecordedMock = error
-    ? recordMock(MoveShoppingItemToPantryDocument, { error, held })
-    : typeof answer === 'function'
-    ? recordMock(MoveShoppingItemToPantryDocument, { dataFor: answer, held })
-    : recordMock(MoveShoppingItemToPantryDocument, {
-        data: { moveShoppingItemToPantry: answer },
-        held,
-      });
+/** The move, the pantry and list it changes, and the stack a detail screen opens on. */
+function onDevice(server: EdgeServer, seed = held()) {
   const onSuccess = jest.fn();
-  const { result } = renderHookWithApollo(
-    () => useMoveToPantry({ currentListId: 'list-1', onSuccess }),
-    { cache, operationMocks: [sent.mock] },
+  const detail: { id: string | null } = { id: null };
+  const { result, rerender } = renderHookOnDevice(
+    () => ({
+      mover: useMoveToPantry({ currentListId: 'list-1', onSuccess }),
+      stacks: usePantryItemsIn('pantry-1'),
+      stack: usePantryItem(detail.id),
+      unconfirmed: useIsCreateUnconfirmed(detail.id),
+      lines: usePaginatedShoppingItems({ listId: 'list-1' }).state,
+    }),
+    { seed, link: server.link },
   );
-  return { mover: result, sent, onSuccess, cache };
+  /** The stack the move minted, as a detail screen reads it. */
+  const openMinted = () => {
+    const [sent] = server.requestsFor(MoveShoppingItemToPantryDocument);
+    if (!sent) throw new Error('nothing was moved');
+    detail.id = pantryItemIdOf(sent);
+    rerender({});
+    return detail.id;
+  };
+  return { result, onSuccess, openMinted };
 }
 
 /** Moves a line once and lets the answer settle. */
-async function moveLine(move: Move = {}) {
-  const rendered = renderMove(move);
+async function moveLine(
+  server: EdgeServer,
+  {
+    line = BOUGHT,
+    input,
+    seed,
+  }: {
+    line?: SheetLine;
+    input?: Partial<MoveToPantryInput>;
+    seed?: Seed[];
+  } = {},
+) {
+  const device = onDevice(server, seed);
   let moved: boolean | undefined;
   await act(async () => {
-    moved = await rendered.mover.current.moveToPantry(move.line ?? BOUGHT, {
+    moved = await device.result.current.mover.moveToPantry(line, {
       ...MOVE,
-      ...move.input,
+      ...input,
     });
   });
-  return { ...rendered, moved };
+  return { ...device, moved };
 }
 
-function mintedId({ fired }: RecordedMock): string {
-  const [first] = fired;
-  if (!first) throw new Error('nothing was moved');
-  return String(inputOf(first).pantryItemId);
-}
+const sentInput = (server: EdgeServer) =>
+  server.requestsFor(MoveShoppingItemToPantryDocument)[0]?.input;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -208,27 +149,26 @@ beforeEach(() => {
 
 describe('moving a line to the pantry', () => {
   it('sends the line, the pantry, what was bought and the day, under a pantry id of its own', async () => {
-    const { sent, moved } = await moveLine();
+    const server = echoes(new EdgeServer());
+    const { moved } = await moveLine(server);
 
     expect(moved).toBe(true);
-    const [variables] = sent.fired;
-    expect(variables).toEqual({
-      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      input: expect.objectContaining({
-        shoppingListItemId: 'line-1',
+    expect(sentInput(server)).toEqual(
+      expect.objectContaining({
+        id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
-        idempotencyKey: expect.any(String),
         amount: { measured: { quantity: 2 } },
         removeFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
-        today: variables?.today,
+        today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
-    });
+    );
   });
 
   it('sends everything else that was said about it', async () => {
-    const { sent } = await moveLine({
+    const server = echoes(new EdgeServer());
+    await moveLine(server, {
       input: {
         amount: { packages: { count: 2 } },
         measurementProfile: { portionsPerTrackingUnit: 10 },
@@ -237,21 +177,17 @@ describe('moving a line to the pantry', () => {
         removeFromList: false,
         totalCost: 5.99,
         notes: 'Keep frozen',
-        receipt: { purchasedOn: '2024-12-01', storeId: 'store-1' },
-        priceSource: PriceSource.ReceiptScan,
       },
     });
 
-    expect(sent.fired[0]?.input).toMatchObject({
+    expect(sentInput(server)).toMatchObject({
       amount: { packages: { count: 2 } },
       measurementProfile: { portionsPerTrackingUnit: 10 },
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
       removeFromList: false,
-      totalCost: 5.99,
+      totalCost: { amount: 5.99, currencyCode: 'USD' },
       notes: 'Keep frozen',
-      receipt: { purchasedOn: '2024-12-01', storeId: 'store-1' },
-      priceSource: PriceSource.ReceiptScan,
     });
   });
 
@@ -259,7 +195,7 @@ describe('moving a line to the pantry', () => {
     const heard = jest.fn();
     const stop = onTutorialEvent(heard);
 
-    const { onSuccess } = await moveLine();
+    const { onSuccess } = await moveLine(echoes(new EdgeServer()));
     stop();
 
     expect(onSuccess).toHaveBeenCalledTimes(1);
@@ -277,7 +213,7 @@ describe('moving a line to the pantry', () => {
   // The sheet closes on `onSuccess`, so a refusal keeps what was typed. A
   // conflict is a state refusal, not a stale version: one alert, by its code.
   it('keeps the sheet open on a refusal, saying why in its own words', async () => {
-    const { moved, onSuccess } = await moveLine({ answer: REFUSED });
+    const { moved, onSuccess } = await moveLine(refuses(new EdgeServer()));
 
     expect(moved).toBe(false);
     expect(onSuccess).not.toHaveBeenCalled();
@@ -289,7 +225,11 @@ describe('moving a line to the pantry', () => {
   });
 
   it('reads as not done when it cannot be sent', async () => {
-    const { moved } = await moveLine({ error: new Error('network down') });
+    const server = new EdgeServer().fails(
+      MoveShoppingItemToPantryDocument,
+      new Error('network down'),
+    );
+    const { moved } = await moveLine(server);
 
     expect(moved).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
@@ -300,55 +240,47 @@ describe('moving a line to the pantry', () => {
 
   // A detail read on an id the server has not seen yet 404s.
   it('holds the new stack back from detail reads until the server has it', async () => {
-    const { mover, sent } = renderMove({ held: true });
+    const server = echoes(new EdgeServer()).holds(
+      MoveShoppingItemToPantryDocument,
+    );
+    const { result, openMinted } = onDevice(server);
 
     let moving: Promise<boolean> = Promise.resolve(false);
     await act(async () => {
-      moving = mover.current.moveToPantry(BOUGHT, MOVE);
+      moving = result.current.mover.moveToPantry(BOUGHT, MOVE);
     });
-    const minted = mintedId(sent);
-    expect(unconfirmedCreates.has(minted)).toBe(true);
+    await server.receives(MoveShoppingItemToPantryDocument);
+    openMinted();
+    expect(result.current.unconfirmed).toBe(true);
 
+    await server.release();
     await act(async () => {
-      sent.release();
       await moving;
     });
-    expect(unconfirmedCreates.has(minted)).toBe(false);
+    expect(result.current.unconfirmed).toBe(false);
   });
 });
 
 describe('the pantry, as the move shows it', () => {
-  it('counts the stack it adds, under the id it sent', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  const stackIds = (stacks: readonly { id: string }[] | undefined) =>
+    stacks?.map(({ id }) => id);
 
-    const { sent } = await moveLine({ cache, answer: null });
+  it('holds the stack it adds, under the id it sent', async () => {
+    const { result, openMinted } = await moveLine(queues(new EdgeServer()));
 
-    expect(pantryTotal(cache)).toBe(64);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(true);
+    expect(stackIds(result.current.stacks)).toEqual([openMinted()]);
   });
 
   it('shows the stack as a detail screen reads it, offline', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
-    const { sent } = await moveLine({
-      cache,
-      answer: null,
+    const { result, openMinted } = await moveLine(queues(new EdgeServer()), {
       input: { amount: { measured: { quantity: 5 } }, totalCost: 0.59 },
     });
+    openMinted();
 
-    expect(
-      rowOf<{ acquisitionMethod: string }>(
-        cache,
-        mintedId(sent),
-        gql`
-          fragment MoveDetailProbe on PantryItem {
-            acquisitionMethod
-          }
-        `,
-      ),
-    ).toMatchObject({ acquisitionMethod: 'SHOPPING_LIST' });
+    expect(result.current.stack).toMatchObject({
+      name: 'Milk',
+      quantity: 5,
+    });
   });
 
   // The server counts packages of a counted line in its unit, and sizes those
@@ -360,156 +292,134 @@ describe('the pantry, as the move shows it', () => {
   ])(
     'shows two packages as %s until the server answers',
     async (_, type, shownUnitId) => {
-      const cache = makeCache();
-      pantryWith63(cache);
-
-      const { sent } = await moveLine({
-        cache,
-        answer: null,
-        line: displayedLine({
-          quantity: 1,
-          unit: asAbbreviation({
-            __typename: 'Unit',
+      const { result, openMinted } = await moveLine(queues(new EdgeServer()), {
+        seed: [
+          ...held(),
+          theReference({
+            units: [{ id: 'unit-line', symbol: 'lu', type }],
+          }),
+        ],
+        line: {
+          ...BOUGHT,
+          unit: {
             id: 'unit-line',
             name: 'line unit',
             symbol: 'lu',
+            localizedSymbolForms: { one: 'lu', other: 'lu' },
             type,
-          }),
-        }),
+          },
+        },
         input: { amount: { packages: { count: 2 } }, totalCost: 3.98 },
       });
+      openMinted();
 
-      expect(
-        rowOf<{ quantity: number; unit: { id: string } }>(
-          cache,
-          mintedId(sent),
-          gql`
-            fragment MovePackagesProbe on PantryItem {
-              quantity
-              unit {
-                id
-              }
-            }
-          `,
-        ),
-      ).toMatchObject({ quantity: 2, unit: { id: shownUnitId } });
+      expect(result.current.stack).toMatchObject({
+        quantity: 2,
+        unit: { id: shownUnitId },
+      });
     },
   );
 
-  it('takes back the stack and its count when refused', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  it('takes back the stack when refused', async () => {
+    const { result, openMinted } = await moveLine(refuses(new EdgeServer()));
+    openMinted();
 
-    const { sent } = await moveLine({ cache, answer: REFUSED });
-
-    expect(pantryTotal(cache)).toBe(63);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(false);
+    expect(result.current.stack).toBeNull();
+    expect(result.current.stacks).toEqual([]);
   });
 
   // A different id means the server restocked a stack it held.
-  it('drops the stack it showed, and takes the count from the answer, when the server restocks another', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
-    const { sent } = await moveLine({
-      cache,
-      answer: {
+  it('drops the stack it showed when the server restocks another', async () => {
+    const server = new EdgeServer().answers(MoveShoppingItemToPantryDocument, {
+      moveShoppingItemToPantry: {
         __typename: 'MoveShoppingItemToPantryPayload',
-        pantryItem: { __typename: 'PantryItem', id: 'held-stack' },
-        pantry: {
-          __typename: 'Pantry',
-          id: 'pantry-1',
-          stats: { __typename: 'PantryStats', totalItems: 63 },
+        pantryItem: {
+          __typename: 'PantryItem',
+          id: 'held-stack',
+          pantryId: 'pantry-1',
         },
       },
     });
+    const { result, openMinted } = await moveLine(server);
+    openMinted();
 
-    await expect(
-      stackShows(cache, mintedId(sent), stack => stack === null),
-    ).resolves.toBeUndefined();
-    expect(pantryTotal(cache)).toBe(63);
+    expect(result.current.stack).toBeNull();
+    expect(stackIds(result.current.stacks)).toEqual(['held-stack']);
   });
 
   it("shows the server's default expiry once the answer lands", async () => {
-    const { sent, cache } = await moveLine({
-      answer: echoed({ expiresOn: '2026-10-12' }),
+    const server = echoes(new EdgeServer(), { expiresOn: '2026-10-12' });
+    const { result, openMinted } = await moveLine(server, {
       input: { removeFromList: false },
     });
+    openMinted();
 
-    await expect(
-      stackShows(
-        cache,
-        mintedId(sent),
-        stack => stack?.expiresOn === '2026-10-12',
-      ),
-    ).resolves.toBeUndefined();
+    expect(result.current.stack?.expiresOn).toBe('2026-10-12');
   });
 });
 
 describe('the list, as the move shows it', () => {
-  /** The list holding the line, ticked or not, on its two pages. */
-  function listWith(bought: boolean) {
-    const cache = makeCache();
-    seedListLines(cache, 'list-1', [listLine('line-1', 'Milk', { bought })]);
-    return cache;
-  }
+  /** The server keeps the line: bought, and stamped. */
+  const keeps = (server: EdgeServer) =>
+    server.answersFrom(MoveShoppingItemToPantryDocument, variables => ({
+      moveShoppingItemToPantry: {
+        __typename: 'MoveShoppingItemToPantryPayload',
+        pantryItem: { __typename: 'PantryItem', id: pantryItemIdOf(variables) },
+        shoppingListItem: {
+          __typename: 'ShoppingListItem',
+          id: 'line-1',
+          shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+          purchaseInfo: {
+            __typename: 'ShoppingListItemPurchaseInfo',
+            isPurchased: true,
+            movedToPantryAt: '2026-10-12T10:00:00.000Z',
+          },
+        },
+      },
+    }));
+
+  const idsOn = (
+    lines: ReturnType<typeof usePaginatedShoppingItems>['state'],
+    bought: boolean,
+  ) => (bought ? lines.purchased : lines.unpurchased).items.map(({ id }) => id);
 
   // Offline neither an answer nor a replay takes the line off; the move does,
   // and keeps the row so a refused replay can put it back.
-  it('takes the line off at once, keeping its row', async () => {
-    const cache = listWith(true);
+  it.each([
+    ['takes the line off at once', queues, []],
+    ['brings the line back when the move is refused', refuses, ['line-1']],
+  ] as const)('%s', async (_, answer, shown) => {
+    const { result } = await moveLine(answer(new EdgeServer()));
 
-    await moveLine({ cache, answer: null });
-
-    expect(listLineIds(cache, 'list-1', true)).toEqual([]);
-    expect(isCached(cache, 'ShoppingListItem', 'line-1')).toBe(true);
+    expect(idsOn(result.current.lines, true)).toEqual(shown);
   });
 
   // The API marks a kept line bought and stamps it, whatever its state; the
   // stamp stops the row offering the move. A refusal leaves it where it was.
   it.each([
-    ['an open line', false, 'done', echoed(), true],
-    ['an open line', false, 'queued', null, true],
-    ['a bought line', true, 'done', echoed(), true],
-    ['a bought line', true, 'queued', null, true],
-    ['a bought line', true, 'refused', REFUSED, false],
-    ['an open line', false, 'refused', REFUSED, false],
+    ['an open line', false, 'done', keeps, true],
+    ['an open line', false, 'queued', queues, true],
+    ['a bought line', true, 'done', keeps, true],
+    ['a bought line', true, 'queued', queues, true],
+    ['a bought line', true, 'refused', refuses, false],
+    ['an open line', false, 'refused', refuses, false],
   ] as const)(
     'keeps %s on the list once %s',
     async (_, bought, _how, answer, stamped) => {
-      const cache = listWith(bought);
       const lands = stamped || bought;
 
-      await moveLine({
-        cache,
-        answer,
-        line: displayedLine({
-          purchaseInfo: {
-            __typename: 'ShoppingListItemPurchaseInfo',
-            isPurchased: bought,
-            movedToPantryAt: null,
-          },
-        }),
+      const { result } = await moveLine(answer(new EdgeServer()), {
+        seed: held(bought),
         input: { removeFromList: false },
       });
 
-      expect(listLineIds(cache, 'list-1', lands)).toEqual(['line-1']);
-      expect(listLineIds(cache, 'list-1', !lands)).toEqual([]);
-      expect(
-        cache.readFragment<{
-          purchaseInfo: { movedToPantryAt: string | null };
-        }>({
-          id: 'ShoppingListItem:line-1',
-          fragment: gql`
-            fragment MoveStampProbe on ShoppingListItem {
-              purchaseInfo {
-                movedToPantryAt
-              }
-            }
-          `,
-          optimistic: true,
-        })?.purchaseInfo.movedToPantryAt,
-      ).toEqual(stamped ? expect.any(String) : null);
+      const { lines } = result.current;
+      expect(idsOn(lines, lands)).toEqual(['line-1']);
+      expect(idsOn(lines, !lands)).toEqual([]);
+      const [line] = (lands ? lines.purchased : lines.unpurchased).items;
+      expect(line?.purchaseInfo.movedToPantryAt).toEqual(
+        stamped ? expect.any(String) : null,
+      );
     },
   );
 });

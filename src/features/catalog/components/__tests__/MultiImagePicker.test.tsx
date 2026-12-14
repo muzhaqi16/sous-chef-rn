@@ -1,55 +1,15 @@
 'use no memo';
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { MultiImagePicker } from '#features/catalog/components/MultiImagePicker';
 import type { SelectedImage } from '#features/catalog/types';
-import type { ImageFile } from '#types/media';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('#features/catalog/components/ImagePicker', () => ({
-  ImagePicker: ({
-    children,
-    onImageSelected,
-    onMultiImageSelected,
-  }: {
-    children?: React.ReactNode;
-    onImageSelected?: (image: ImageFile) => void;
-    onMultiImageSelected?: (images: ImageFile[]) => void;
-  }) => {
-    const { Pressable } = require('react-native');
-    return (
-      <>
-        <Pressable
-          testID="image-picker"
-          onPress={() =>
-            onImageSelected?.({
-              uri: 'file://new-image.jpg',
-              type: 'image/jpeg',
-              fileName: 'new.jpg',
-            })
-          }
-        >
-          {children}
-        </Pressable>
-        <Pressable
-          testID="image-picker-multi"
-          onPress={() =>
-            onMultiImageSelected?.(
-              Array.from({ length: 4 }, (_, i) => ({
-                uri: `file://multi-${i}.jpg`,
-                type: 'image/jpeg',
-                fileName: `multi-${i}.jpg`,
-              })),
-            )
-          }
-        />
-      </>
-    );
-  },
-}));
 
 jest.mock('#components/molecules/ModalPicker', () => ({
   ModalPicker: ({
@@ -85,29 +45,62 @@ const defaultProps = {
   onImagesChanged: jest.fn(),
 };
 
+/**
+ * Picks four photos from the library through the picker's own button and
+ * resolves with what the picker hands on.
+ */
+async function addFourFromLibrary(
+  props: Partial<React.ComponentProps<typeof MultiImagePicker>> = {},
+): Promise<SelectedImage[]> {
+  jest.mocked(launchImageLibrary).mockResolvedValue({
+    assets: Array.from({ length: 4 }, (_, i) => ({
+      uri: `file://multi-${i}.jpg`,
+      type: 'image/jpeg',
+      fileName: `multi-${i}.jpg`,
+      fileSize: 120_000,
+    })),
+  });
+  const onImagesChanged = jest.fn<void, [SelectedImage[]]>();
+  const handedOn = new Promise<SelectedImage[]>(resolve => {
+    onImagesChanged.mockImplementation(resolve);
+  });
+  renderOnDevice(
+    <MultiImagePicker
+      {...defaultProps}
+      images={[]}
+      onImagesChanged={onImagesChanged}
+      {...props}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.press(screen.getByText('Add Photos'));
+  await user.press(screen.getByText('Choose from Library'));
+  return act(() => handedOn);
+}
+
 describe('MultiImagePicker', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it('renders the default label', () => {
-    render(<MultiImagePicker {...defaultProps} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} />);
     expect(screen.getByText('Product Images')).toBeTruthy();
   });
 
   it('renders a custom label', () => {
-    render(<MultiImagePicker {...defaultProps} label="Custom Label" />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} label="Custom Label" />);
     expect(screen.getByText('Custom Label')).toBeTruthy();
   });
 
   it('shows placeholder when no images selected', () => {
-    render(<MultiImagePicker {...defaultProps} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} />);
     expect(screen.getByText('Add Photos')).toBeTruthy();
     expect(screen.getByText('Select up to 6 images')).toBeTruthy();
   });
 
   it('shows custom max images in placeholder', () => {
-    render(<MultiImagePicker {...defaultProps} maxImages={3} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} maxImages={3} />);
     expect(screen.getByText('Select up to 3 images')).toBeTruthy();
   });
 
@@ -126,7 +119,7 @@ describe('MultiImagePicker', () => {
         perspective: 'back',
       },
     ];
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     expect(screen.getByText('Product Images (2/6)')).toBeTruthy();
   });
 
@@ -145,7 +138,7 @@ describe('MultiImagePicker', () => {
         perspective: 'back',
       },
     ];
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     expect(screen.getByText('Front')).toBeTruthy();
     expect(screen.getByText('Back')).toBeTruthy();
   });
@@ -159,7 +152,7 @@ describe('MultiImagePicker', () => {
         perspective: 'front',
       },
     ];
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     fireEvent.press(screen.getByLabelText('Change image perspective'));
     expect(screen.getByTestId('modal-picker')).toHaveAccessibilityValue({
       text: 'push',
@@ -175,7 +168,7 @@ describe('MultiImagePicker', () => {
         perspective: 'front',
       },
     ];
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     expect(screen.getByText('Add More')).toBeTruthy();
   });
 
@@ -186,7 +179,7 @@ describe('MultiImagePicker', () => {
       fileName: `img${i}.jpg`,
       perspective: 'front',
     }));
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     expect(screen.queryByText('Add More')).toBeNull();
   });
 
@@ -199,26 +192,16 @@ describe('MultiImagePicker', () => {
         perspective: 'front',
       },
     ];
-    render(<MultiImagePicker {...defaultProps} images={images} />);
+    renderOnDevice(<MultiImagePicker {...defaultProps} images={images} />);
     expect(screen.getByLabelText('Remove image')).toBeTruthy();
   });
 
   // Perspectives now ride the upload to confirmItemImageUpload, so a collision
   // is persisted catalog data — three photos filed as "Back" — not just a
   // mislabeled row in this picker.
-  it('assigns a distinct perspective to every image in one multi-select', () => {
-    const onImagesChanged = jest.fn();
-    render(
-      <MultiImagePicker
-        {...defaultProps}
-        images={[]}
-        onImagesChanged={onImagesChanged}
-      />,
-    );
+  it('assigns a distinct perspective to every image in one multi-select', async () => {
+    const assigned = await addFourFromLibrary();
 
-    fireEvent.press(screen.getByTestId('image-picker-multi'));
-
-    const assigned = onImagesChanged.mock.calls[0][0] as SelectedImage[];
     const perspectives = assigned.map(image => image.perspective);
     expect(perspectives).toEqual(['front', 'back', 'left', 'right']);
     expect(new Set(perspectives).size).toBe(perspectives.length);
@@ -246,25 +229,16 @@ describe('MultiImagePicker', () => {
     // The suggestion path lands photos PENDING and the server drops
     // makePrimary, so the affordance must stay off unless a host opts in.
     it('offers no star by default', () => {
-      render(<MultiImagePicker {...defaultProps} images={twoImages} />);
+      renderOnDevice(<MultiImagePicker {...defaultProps} images={twoImages} />);
       expect(screen.queryByLabelText('Set as main photo')).toBeNull();
       expect(screen.queryByLabelText('Main photo')).toBeNull();
     });
 
-    it('seeds the first image as primary when images are added', () => {
-      const onImagesChanged = jest.fn();
-      render(
-        <MultiImagePicker
-          {...defaultProps}
-          images={[]}
-          onImagesChanged={onImagesChanged}
-          allowPrimarySelection
-        />,
-      );
+    it('seeds the first image as primary when images are added', async () => {
+      const assigned = await addFourFromLibrary({
+        allowPrimarySelection: true,
+      });
 
-      fireEvent.press(screen.getByTestId('image-picker-multi'));
-
-      const assigned = onImagesChanged.mock.calls[0][0] as SelectedImage[];
       expect(assigned.map(image => !!image.isPrimary)).toEqual([
         true,
         false,
@@ -275,7 +249,7 @@ describe('MultiImagePicker', () => {
 
     it('moves the flag exclusively to the tapped image', () => {
       const onImagesChanged = jest.fn();
-      render(
+      renderOnDevice(
         <MultiImagePicker
           {...defaultProps}
           images={twoImages}
@@ -294,7 +268,7 @@ describe('MultiImagePicker', () => {
     // item silently keeps whatever hero it already had.
     it('re-seeds the flag when the primary image is removed', () => {
       const onImagesChanged = jest.fn();
-      render(
+      renderOnDevice(
         <MultiImagePicker
           {...defaultProps}
           images={twoImages}

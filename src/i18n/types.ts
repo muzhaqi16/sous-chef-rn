@@ -1,4 +1,7 @@
-import type { TranslateFn } from './index';
+import type { TranslateFn, TranslationKey as CopyKey } from './index';
+
+/** A key the English copy declares, for code that may not load i18next. */
+export type TranslationKey = CopyKey;
 
 /**
  * The canonical type for a translate function — use it wherever a `t` crosses a

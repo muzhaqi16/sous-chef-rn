@@ -1,73 +1,112 @@
-'use no memo';
-
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { alertService } from '#services/alertService';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  FeatureFlagName,
+  ReceiptParseStatus,
+} from '#graphql/generated/schemaTypes';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
+import { kitTestIDs } from '#components/testIDs';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { anAccount } from '#/test-utils/builders/account';
+import { aReceipt } from '#/test-utils/builders/receipt';
 import type { ReceiptDraft } from '../../store/receiptDraftStore';
-import type { ReceiptScanStatus } from '../useReceiptScan';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
+import {
+  CreateReceiptParseDocument,
+  ReceiptParseDocument,
+} from '../../hooks/useServerReceiptParse.generated';
 import { receiptsTestIDs } from '../../testIDs';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { ReceiptScanScreen } from '../ReceiptScanScreen';
 import { ReceiptFlowExitsProvider } from '../receiptFlowExits';
-import { kitTestIDs } from '#components/testIDs';
 
 jest.mock('#hooks/navigation/useAppNavigation', () => ({
   useAppNavigation: () => ({ goBack: jest.fn(), toReceiptReview: jest.fn() }),
 }));
 
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
-
-let mockScan: { status: ReceiptScanStatus; draft: ReceiptDraft | null };
-jest.mock('../useReceiptScan', () => ({
-  useReceiptScan: () => ({
-    ...mockScan,
-    pickedFromLibrary: false,
-    canSendPhotos: true,
-    scan: jest.fn(),
-    takePhoto: jest.fn(),
-    pickPhoto: jest.fn(),
-    sendPhotos: jest.fn(),
-    declinePhotos: jest.fn(),
-    discard: jest.fn(),
-  }),
-}));
-
-let mockReading = { readingStatus: 'none', slowPhotoRead: false };
-jest.mock('../../hooks/useServerReceiptParse', () => ({
-  useServerReceiptParse: () => ({ ...mockReading, retryAt: undefined }),
-}));
-
+const ME = 'user-1';
 const SCANNED_AT = '2026-10-07T10:00:00.000Z';
 
-const NOT_READING = { readingStatus: 'none', slowPhotoRead: false };
+/** The server reads receipts for this user, and is still reading this one. */
+const readingServer = () =>
+  new EdgeServer()
+    .answers(MyFeatureFlagsDocument, {
+      me: {
+        id: ME,
+        featureFlags: [{ flag: FeatureFlagName.ReceiptParsing, enabled: true }],
+      },
+    })
+    .answersFrom(CreateReceiptParseDocument, variables => ({
+      createReceiptParse: {
+        __typename: 'CreateReceiptParsePayload',
+        receiptParse: {
+          id: String((variables.input as { id: string }).id),
+          status: ReceiptParseStatus.Pending,
+          receipt: null,
+        },
+      },
+    }))
+    .answersFrom(ReceiptParseDocument, variables => ({
+      receiptParse: {
+        id: String(variables.id),
+        status: ReceiptParseStatus.Pending,
+        receipt: null,
+      },
+    }));
 
-// What the saved screen says left the phone, by the draft, the server's
-// reading and whether the server reads receipts, and what it shows beside it.
-const SAVED: [
-  string,
-  Partial<ReceiptDraft>,
-  typeof NOT_READING,
-  boolean,
-  string,
-  string[],
-][] = [
+/**
+ * The scan screen over a saved receipt, as the person comes back to it, once
+ * the server's flags for them have rendered.
+ */
+const renderScan = async (
+  draft: Partial<ReceiptDraft> | null,
+  {
+    server = readingServer(),
+    serverParsing = true,
+  }: { server?: EdgeServer; serverParsing?: boolean } = {},
+) => {
+  renderOnDevice(<ReceiptScanScreen />, {
+    seed: [
+      anAccount({ id: ME }),
+      ...(draft
+        ? [aReceipt({ pages: ['MILK 3.48'], scannedAt: SCANNED_AT, ...draft })]
+        : []),
+    ],
+    link: server.link,
+    ...(serverParsing ? {} : { buildFlags: { receiptParsing: false } }),
+  });
+  await server.answered(MyFeatureFlagsDocument);
+};
+
+const READ_LINES = {
+  lines: [
+    {
+      index: 0,
+      rawText: 'MILK 3.48',
+      kind: 'item' as const,
+      product: 'MILK',
+      lineTotal: 3.48,
+    },
+  ],
+};
+
+// What the saved screen says left the phone, by the draft and whether the
+// server reads receipts, and what it shows beside it.
+const SAVED: [string, Partial<ReceiptDraft>, boolean, string, string[]][] = [
   [
-    'says a photo went as it was, and that photos take a while',
+    'says a photo went as it was',
     { photoKeys: ['k1'] },
-    { readingStatus: 'reading', slowPhotoRead: true },
     true,
     "Your phone couldn't read this receipt on its own, so its photo was sent to be read as it is. The photo is deleted once read.",
-    ['Reading the photos can take up to a minute…'],
+    [],
   ],
   [
     'says a masked photo went with the personal details covered',
     { photoKeys: ['k1'], photosMasked: true },
-    NOT_READING,
     true,
     "Your phone couldn't read this receipt on its own, so its photo was sent to be read, with card numbers, member numbers and names covered. The photo is deleted once read.",
     [],
@@ -75,7 +114,6 @@ const SAVED: [
   [
     'says the text of a receipt the phone could not read is sent to be read',
     {},
-    { readingStatus: 'reading', slowPhotoRead: false },
     true,
     "Your phone couldn't read this receipt on its own, so its text is sent to be read, without card and loyalty numbers.",
     ['Picking out the items…'],
@@ -83,38 +121,22 @@ const SAVED: [
   [
     'says only the text is kept where the server reads no receipts',
     {},
-    NOT_READING,
     false,
     "Only the receipt's text is kept, with card and loyalty numbers removed.",
     [],
   ],
   [
     'says a receipt read on the phone sent nothing',
-    {
-      parsedBy: 'device',
-      parsed: {
-        lines: [
-          {
-            index: 0,
-            rawText: 'MILK 3.48',
-            kind: 'item',
-            product: 'MILK',
-            lineTotal: 3.48,
-          },
-        ],
-      },
-    },
-    NOT_READING,
+    { parsedBy: 'device', parsed: READ_LINES },
     true,
     "Read on your phone, so nothing was sent. Card and loyalty numbers are removed from what's kept.",
     ['Review 1 item'],
   ],
 ];
+const BODIES = SAVED.map(row => row[3]);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockReading = { readingStatus: 'none', slowPhotoRead: false };
-  jest.mocked(useFeatureFlag).mockReturnValue(true);
 });
 
 describe('ReceiptScanScreen', () => {
@@ -123,31 +145,25 @@ describe('ReceiptScanScreen', () => {
     ['no code this build knows', null],
   ])(
     'names the lines the API refused with %s, to fix in the review and add again',
-    (_case, code) => {
-      mockScan = {
-        status: 'saved',
-        draft: {
-          pages: ['MILK 3.48'],
-          scannedAt: SCANNED_AT,
-          parsed: {
-            lines: [
-              { index: 0, rawText: 'MILK 3.48', kind: 'item', product: 'MILK' },
-              {
-                index: 1,
-                rawText: 'CUBANELLE 1.20',
-                kind: 'item',
-                product: 'CUBANELLE',
-              },
-            ],
-          },
-          choices: {
-            1: lineChoice({ itemId: null, itemName: 'Cubanelle pepper' }),
-          },
-          added: [0],
-          failed: { 1: code },
+    async (_case, code) => {
+      await renderScan({
+        parsed: {
+          lines: [
+            { index: 0, rawText: 'MILK 3.48', kind: 'item', product: 'MILK' },
+            {
+              index: 1,
+              rawText: 'CUBANELLE 1.20',
+              kind: 'item',
+              product: 'CUBANELLE',
+            },
+          ],
         },
-      };
-      const screen = renderWithApollo(<ReceiptScanScreen />);
+        choices: {
+          1: lineChoice({ itemId: null, itemName: 'Cubanelle pepper' }),
+        },
+        added: [0],
+        failed: { 1: code },
+      });
 
       expect(screen.getByText("1 line wasn't added")).toBeTruthy();
       expect(
@@ -158,49 +174,33 @@ describe('ReceiptScanScreen', () => {
     },
   );
 
-  it('offers only the lines left, once some went in', () => {
-    mockScan = {
-      status: 'saved',
-      draft: {
-        pages: ['MILK 3.48'],
-        scannedAt: SCANNED_AT,
-        parsed: {
-          lines: [
-            { index: 0, rawText: 'MILK 3.48', kind: 'item', product: 'MILK' },
-            { index: 1, rawText: 'EYES 4.48', kind: 'item', product: 'EYES' },
-          ],
-        },
-        added: [0],
+  it('offers only the lines left, once some went in', async () => {
+    await renderScan({
+      parsed: {
+        lines: [
+          { index: 0, rawText: 'MILK 3.48', kind: 'item', product: 'MILK' },
+          { index: 1, rawText: 'EYES 4.48', kind: 'item', product: 'EYES' },
+        ],
       },
-    };
-    const screen = renderWithApollo(<ReceiptScanScreen />);
+      added: [0],
+    });
 
     expect(screen.getByText('Review 1 item')).toBeTruthy();
   });
 
-  it('says a check-in waiting for a connection lands once the phone is back online', () => {
-    mockScan = {
-      status: 'saved',
-      draft: {
-        pages: ['MILK 3.48'],
-        scannedAt: SCANNED_AT,
-        added: [0],
-        checkIn: { ids: ['c1'], lines: {}, state: 'queued', closed: true },
-      },
-    };
-    const screen = renderWithApollo(<ReceiptScanScreen />);
+  it('says a check-in waiting for a connection lands once the phone is back online', async () => {
+    await renderScan({
+      added: [0],
+      checkIn: { ids: ['c1'], lines: {}, state: 'queued', closed: true },
+    });
 
     expect(screen.getByText("Adding when you're back online")).toBeTruthy();
     expect(screen.queryByTestId(receiptsTestIDs.savedFailed)).toBeNull();
   });
 
   // The scanner presents over the app, never over the confirmation's modal.
-  it('opens the scanner for a replacement only once the confirmation has closed', () => {
-    mockScan = {
-      status: 'saved',
-      draft: { pages: ['MILK 3.48'], scannedAt: SCANNED_AT },
-    };
-    const screen = renderWithApollo(<ReceiptScanScreen />);
+  it('opens the scanner for a replacement only once the confirmation has closed', async () => {
+    await renderScan({});
 
     fireEvent.press(screen.getByText('Scan another receipt'));
 
@@ -209,24 +209,13 @@ describe('ReceiptScanScreen', () => {
     expect(replace?.afterClose).toBe(true);
   });
 
-  it.each(SAVED)(
-    '%s',
-    (_name, draft, reading, serverParsing, body, alsoShown) => {
-      jest
-        .mocked(useFeatureFlag)
-        .mockImplementation(flag => serverParsing || flag !== 'receiptParsing');
-      mockScan = {
-        status: 'saved',
-        draft: { pages: ['MILK 3.48'], scannedAt: SCANNED_AT, ...draft },
-      };
-      mockReading = reading;
-      const screen = renderWithApollo(<ReceiptScanScreen />);
+  it.each(SAVED)('%s', async (_name, draft, serverParsing, body, alsoShown) => {
+    await renderScan(draft, { serverParsing });
 
-      const bodies = SAVED.map(row => row[4]);
-      expect(bodies.filter(text => screen.queryByText(text))).toEqual([body]);
-      for (const text of alsoShown) expect(screen.getByText(text)).toBeTruthy();
-    },
-  );
+    expect(screen.getByText(body)).toBeTruthy();
+    expect(BODIES.filter(text => screen.queryByText(text))).toEqual([body]);
+    for (const text of alsoShown) expect(screen.getByText(text)).toBeTruthy();
+  });
 });
 
 describe('ReceiptScanScreen under a borrowing flow', () => {
@@ -237,7 +226,7 @@ describe('ReceiptScanScreen under a borrowing flow', () => {
       added: jest.fn(),
       finished: jest.fn(),
     };
-    const screen = renderWithApollo(
+    renderOnDevice(
       <ReceiptFlowExitsProvider actions={exits}>
         <ReceiptScanScreen />
       </ReceiptFlowExitsProvider>,

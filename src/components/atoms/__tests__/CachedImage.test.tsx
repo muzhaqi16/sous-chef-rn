@@ -87,6 +87,31 @@ describe('CachedImage', () => {
     expect(screen.getByLabelText('Item photo')).toBeTruthy();
   });
 
+  describe('screen readers', () => {
+    it('reads a named picture as an image', () => {
+      render(
+        <CachedImage
+          uri="https://example.com/front.jpg"
+          accessibilityLabel="Front"
+        />,
+      );
+      expect(screen.getByRole('image', { name: 'Front' })).toBeOnTheScreen();
+    });
+
+    it.each([
+      ['a picture', 'https://example.com/thumb.jpg'],
+      ['its placeholder', null],
+    ])('passes by %s with no name', (_case, uri) => {
+      render(<CachedImage uri={uri} testID="thumbnail" />);
+
+      expect(screen.queryByRole('image')).toBeNull();
+      expect(screen.getByTestId('thumbnail').props).toMatchObject({
+        accessible: false,
+        importantForAccessibility: 'no',
+      });
+    });
+  });
+
   it('renders placeholder when uri is null', () => {
     render(<CachedImage uri={null} />);
     expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
@@ -102,109 +127,10 @@ describe('CachedImage', () => {
     expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
   });
 
-  it('renders image component when uri is provided', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom style', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ width: 100, height: 100, borderRadius: 8 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with containerStyle', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        containerStyle={{ margin: 10 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('passes displaySize as resize prop (2x)', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" displaySize={48} />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('handles borderRadius calculation for inner content', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ borderRadius: 16, borderWidth: 2 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('handles zero borderRadius', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ borderRadius: 0 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('handles style without borderRadius', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ width: 50, height: 50 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('renders placeholder icon', () => {
     render(<CachedImage uri={null} style={{ width: 50, height: 50 }} />);
     const icon = screen.getByTestId('icon-image-outline');
     expect(icon).toBeTruthy();
-  });
-
-  it('applies placeholder and containerStyle when no URI', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri={null}
-        style={{ width: 100, height: 100 }}
-        containerStyle={{ borderWidth: 1 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with default cachePolicy and resizeMode', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom cachePolicy', () => {
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        cachePolicy="urlCache"
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with custom resizeMode', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" resizeMode="contain" />,
-    );
-    expect(toJSON()).toBeTruthy();
   });
 
   it('renders skeleton overlay when loading', () => {
@@ -238,55 +164,6 @@ describe('CachedImage', () => {
     expect(screen.queryByTestId('skeleton')).toBeNull();
     expect(screen.getByTestId('icon-image-outline')).toBeTruthy();
     expect(onError).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders error overlay (hidden by default)', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" />,
-    );
-    // Error overlay has an icon-image-outline too, but it's hidden
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('computes innerRadius from borderRadius and borderWidth', () => {
-    // borderRadius: 20, borderWidth: 4 -> innerRadius = max(20-4, 0) = 16
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ borderRadius: 20, borderWidth: 4 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('handles borderRadius without borderWidth', () => {
-    // borderRadius: 12, no borderWidth -> innerRadius = max(12-0, 0) = 12
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ borderRadius: 12 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('handles large borderWidth exceeding borderRadius', () => {
-    // borderRadius: 4, borderWidth: 10 -> innerRadius = max(4-10, 0) = 0
-    const { toJSON } = render(
-      <CachedImage
-        uri="https://example.com/image.jpg"
-        style={{ borderRadius: 4, borderWidth: 10 }}
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('passes undefined style to flatten gracefully', () => {
-    const { toJSON } = render(
-      <CachedImage uri="https://example.com/image.jpg" />,
-    );
-    // No style prop -> flatten receives undefined -> returns {} or undefined
-    expect(toJSON()).toBeTruthy();
   });
 });
 

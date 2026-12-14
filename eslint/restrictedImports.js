@@ -31,6 +31,12 @@ const RESTRICTED_IMPORT_PATHS = [
       'useMemo/useCallback are unnecessary — the React Compiler handles memoization automatically.',
   },
   {
+    name: 'yup',
+    importNames: ['number'],
+    message:
+      "Import `number` from '#utils/validation/number'. yup reads a rule's default message when the rule is built, and its own names the field by its path, in English; that module sets the app's copy first, so a number rule written without a message still speaks the reader's language.",
+  },
+  {
     name: 'react-i18next',
     message:
       "Import from '#i18n' instead — it is the single entry point for translation, and it pins the namespace so call sites cannot drift onto a second one. `const { t } = useTranslation()` in components and hooks; `import { t }` at module scope. Only src/i18n's own entry files may reach for react-i18next directly (exempted in this config).",
@@ -93,9 +99,22 @@ const RESTRICTED_IMPORT_PATHS = [
     message:
       "Translate through `t` from '#i18n' (aliased `tGlobal` in a .tsx), or `useTranslation()` in a component. The module-scope `t` IS `getI18n().t` with the fallback and options overloads in front of it, so reaching the instance loses the fallback form and bypasses the entry point that pins the namespace. Reaching it for something other than translating — changing the language, reading the current one — belongs in src/i18n or the store, which are exempt.",
   },
+  {
+    name: 'zustand/middleware',
+    importNames: ['persist'],
+    message:
+      "Persist a store with `persistStore` from '#store/persistedStores'. Its `name` must be a key a session end deletes (`SESSION_SCOPED_PERSISTED` in '#store/sessionScopedStores') or one kept on purpose (`KeptPersistedKey`), so a persisted store cannot leave the previous person's data on a shared device.",
+  },
 ];
 
 const RESTRICTED_IMPORT_PATTERNS = [
+  // gitignore syntax: `\\#` is a literal `#`, and only the helpers' own
+  // folder is re-included.
+  {
+    group: ['\\#/*', '!\\#/test-utils'],
+    message:
+      "Reach src through its folder's alias (`#utils/…`, not `#/utils/…`): tsconfig.json gives each top-level src folder one, and a ban written for that spelling does not see a second. Only the test helpers are `#/test-utils/…`.",
+  },
   {
     group: ['**/*Fragments.generated'],
     importNames: [
@@ -114,8 +133,7 @@ const RESTRICTED_IMPORT_PATTERNS = [
       'UserProfileFullFragmentDoc',
       'UserSummaryFragment',
       'UserSummaryFragmentDoc',
-      // "God" fragments, decomposed into colocated component fragments
-      // (PantryItemDetail_pantryItem, PantryItemForm_pantryItem, …).
+      // "God" fragments, decomposed into colocated component fragments.
       'PantryItemFragment',
       'PantryItemFragmentDoc',
       'PantryItemDisplay',
@@ -137,7 +155,7 @@ const RESTRICTED_IMPORT_PATTERNS = [
       'HomeFragmentDoc',
     ],
     message:
-      'This fragment was deleted or decomposed. Use a colocated `<Consumer>_<entity>` fragment instead (sibling .graphql file next to the consumer). See CLAUDE.md "Apollo: Fragment composition + `useFragment` convention".',
+      'This fragment was deleted or decomposed. Use a colocated `<Consumer>_<entity>` fragment instead (sibling .graphql file next to the consumer). See .claude/rules/data-layer.md § Fragments and documents.',
   },
 ];
 

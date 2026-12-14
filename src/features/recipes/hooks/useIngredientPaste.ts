@@ -3,12 +3,14 @@ import { useTranslation } from '#i18n';
 import { toastService } from '#services/toastService';
 import { errorCopy, errorService } from '#services/errorService';
 import { getDeviceLocale } from '#utils/deviceLocale';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { ParseIngredientLinesDocument } from './useIngredientPaste.generated';
 import {
   toPastedIngredient,
   type PastedIngredient,
 } from '#features/recipes/utils/pastedIngredients';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 /**
  * Reads pasted ingredient lines through the server's parser, which resolves
@@ -17,6 +19,7 @@ import {
 export function useIngredientPaste() {
   const { t } = useTranslation();
   const unavailable = useIsApiUnavailable();
+  const units = useUnitIndex();
   const [parse, { loading }] = useLazyQuery(ParseIngredientLinesDocument, {
     fetchPolicy: 'no-cache',
     refetchOn: false,
@@ -44,7 +47,9 @@ export function useIngredientPaste() {
       );
       return null;
     }
-    return parsed.map(toPastedIngredient);
+    return parsed.map(line =>
+      toPastedIngredient({ ...line, unit: heldEntry(units, line.unit) }),
+    );
   };
 
   return { parseLines, parsing: loading, unavailable };

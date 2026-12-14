@@ -4,14 +4,13 @@ fragment StorageLocationReaders on StorageLocation {
   capacity
   capacityUnit
   color
-  currentItemCount
   description
+  homeId
   isClimateControlled
   isDefault
   name
   parentLocation {
     id
-    name
     version
   }
   sortOrder

@@ -1,0 +1,25 @@
+# The app follows the device into dark mode while running: every main screen
+# settles, the tab bar matches its reference, and controls still work.
+# Screenshots: `dark-mode-NN-screen`.
+appId: dev.souschef.app
+name: Layout - dark mode
+tags:
+  - layout
+  - dark-mode
+env:
+  CONDITION: dark-mode
+onFlowComplete:
+  - setDarkMode: disabled
+---
+- setDarkMode: disabled
+- launchApp:
+    stopApp: true
+- runFlow: ../../subflows/sign-in.yaml
+- runFlow:
+    file: ../../subflows/set-appearance.yaml
+    env:
+      THEME: SYSTEM
+      TEXT_SIZE: md
+- setDarkMode: enabled
+- assertDarkMode
+- runFlow: ../../subflows/walk-main-screens.yaml

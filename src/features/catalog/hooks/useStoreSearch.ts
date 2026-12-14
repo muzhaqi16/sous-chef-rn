@@ -1,12 +1,11 @@
 import { skipToken, useLazyQuery, useQuery } from '@apollo/client/react';
 import { logger } from '#utils/environment';
-import { useAppStore } from '#store/useAppStore';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { filterByTerm, matchesTerm } from '#hooks/search/useLocalSearch';
 import { ErrorCode, StorePlaceCategory } from '#graphql/generated/schemaTypes';
 import { SearchStoresDocument } from '#operations/store/store.generated';
-import { getTopLevelGraphQLError } from '#utils/errors/graphqlErrors';
+import { getTopLevelGraphQLError } from '#apollo/utils/graphqlErrors';
 import {
   chainOption,
   placeOption,
@@ -14,11 +13,17 @@ import {
   type FoundOption,
   type StoreOption,
 } from '#domain/stores';
+import { useAllHeldStores } from '#entities/store/storeData';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { useAutocompleteSearch } from './useAutocompleteSearch';
 import { useUsualStores } from './useUsualStores';
 import { StorePlacesDocument } from './useStoreSearch.generated';
 import { onFailedRead } from '#utils/onFailedRead';
+import {
+  type ChainIndex,
+  useChainIndex,
+} from '#entities/storeChain/storeChainData';
+import { heldEntry } from '#utils/heldEntry';
 
 /** Where nearby stores are found from: a typed zip, or the device's place. */
 export type StoreSearchPlace =
@@ -35,12 +40,21 @@ interface FoundStore {
   priceStandIn?: object | null;
 }
 
+/** A store an online answer names, its chain as the reference data holds it. */
+const withChain = <T extends { chain: { id: string } | null }>(
+  store: T,
+  chainIndex: ChainIndex,
+): Omit<T, 'chain'> & Pick<FoundStore, 'chain'> => ({
+  ...store,
+  chain: heldEntry(chainIndex, store.chain),
+});
+
 const MIN_TERM = 2;
 const DEBOUNCE_MS = 300;
 const EVERY_KIND_OF_SHOP = Object.values(StorePlaceCategory);
 
 interface StoreSearchOptions {
-  /** The household whose stores read as added, and stand in offline. */
+  /** The household whose stores read as added, and come first offline. */
   household?: { homeId: string | null };
   /** Where nearby stores are found from, nearest first; a term narrows them. */
   place?: StoreSearchPlace | null;
@@ -49,8 +63,8 @@ interface StoreSearchOptions {
   /** Marks a store priced from shelf prices; the picker passes Budget & prices. */
   markPrices?: boolean;
   /**
-   * Lists the warmed store cache before a term is typed, as a store field
-   * does; the picker waits for a term or a place instead.
+   * Lists the held stores before a term is typed, as a store field does; the
+   * picker waits for a term or a place instead.
    */
   listBeforeTyping?: boolean;
   maxResults?: number;
@@ -59,8 +73,9 @@ interface StoreSearchOptions {
 /**
  * The one way the app finds a store: by name or address, near a place, or a
  * whole chain; which are already the household's; and the typed name to add
- * when none is it. Offline it lists the household's stores, else the warmed
- * store cache. Every store field and the store picker read it.
+ * when none is it. Offline it searches what the device holds: the household's
+ * stores, then every other store held. Every store field and the store picker
+ * read it.
  */
 export function useStoreSearch({
   household,
@@ -72,17 +87,16 @@ export function useStoreSearch({
 }: StoreSearchOptions = {}) {
   const isOffline = useIsApiUnavailable();
   const { stores: usualStores } = useUsualStores(household?.homeId ?? null, {
-    fetchPolicy: 'cache-first',
     skip: !household,
   });
-  // Reference data warmed while online (useDataPreloading) for offline use.
-  const cachedStores = useAppStore(state => state.cachedStores);
+  // The stores the device holds: its owners' labels, and those usual stores name.
+  const heldStores: FoundStore[] = useAllHeldStores();
+  const chainIndex = useChainIndex();
   const [searchStores, named] = useLazyQuery(SearchStoresDocument, {
     refetchOn: false,
   });
 
-  // Online, the full catalog is searched: the warmed cache is the first ~100
-  // stores, so a store outside it with a cached name would be unreachable.
+  // Online, the full catalog is searched; offline, the held stores answer.
   const byName = useAutocompleteSearch<FoundStore>({
     search: term => {
       if (place) return;
@@ -93,13 +107,15 @@ export function useStoreSearch({
         error => logger.warn('Store search failed', error),
       );
     },
-    getResults: () => named.data?.stores.edges.map(edge => edge.node) ?? [],
+    getResults: () =>
+      named.data?.stores.edges.map(edge => withChain(edge.node, chainIndex)) ??
+      [],
     loading: named.loading,
     keyExtractor: store => store.id,
     minChars: MIN_TERM,
     debounceMs: DEBOUNCE_MS,
     requiresNetwork: true,
-    fallbackItems: cachedStores,
+    fallbackItems: heldStores,
     filterFallback: filterByName,
     maxResults,
   });
@@ -137,15 +153,16 @@ export function useStoreSearch({
   };
 
   // A skipped query keeps its last answer, so only the active one is read.
-  const showsUsual = isOffline && !!usualStores;
-  const places = place && !showsUsual ? nearby.data?.storePlaces ?? null : null;
+  // Offline no place is searched near: what the device holds answers.
+  const places = place && !isOffline ? nearby.data?.storePlaces ?? null : null;
   const heldByName: FoundStore[] =
-    !place && !showsUsual && (search || listBeforeTyping)
+    isOffline || (!place && (search || listBeforeTyping))
       ? byName.displayItems
       : [];
   const stores: FoundOption[] = places
     ? places.flatMap(({ store, placeId, name, address, distanceKm }) => {
-        if (store) return [storeFound(store, distanceKm)];
+        if (store)
+          return [storeFound(withChain(store, chainIndex), distanceKm)];
         return placeId
           ? [placeOption({ placeId, name, address, distanceKm })]
           : [];
@@ -153,7 +170,7 @@ export function useStoreSearch({
     : heldByName.map(store => storeFound(store, null));
   const chainsNamed = new Map<string, StoreOption>();
   const heldFound: FoundStore[] = places
-    ? places.flatMap(({ store }) => store ?? [])
+    ? places.flatMap(({ store }) => (store ? withChain(store, chainIndex) : []))
     : heldByName;
   for (const { chain } of chains && search ? heldFound : []) {
     if (chain && search && matchesTerm(chain, search, ['name'])) {
@@ -162,16 +179,17 @@ export function useStoreSearch({
     }
   }
 
-  // Offline, the household's own stores stand in, narrowed by the term.
-  const heldStores =
+  // Offline, the household's own stores come first, narrowed by the term.
+  const usualHeld =
     isOffline && usualStores
       ? filterByTerm(usualStores, byName.searchTerm, [
           ({ choice }) => (choice.store ?? choice.chain).name,
         ])
-      : null;
+      : [];
+  const usualKeys = new Set(usualHeld.map(option => option.key));
 
-  const options: FoundOption[] = heldStores
-    ? [...heldStores]
+  const options: FoundOption[] = isOffline
+    ? [...usualHeld, ...stores.filter(option => !usualKeys.has(option.key))]
     : [...chainsNamed.values(), ...stores];
   const pending = place ? nearby.loading : byName.searchPending;
   const term = byName.searchTerm.trim();
@@ -183,7 +201,7 @@ export function useStoreSearch({
     clearTerm: () => {
       byName.setSearchTerm('');
     },
-    /** Chains first, then stores and places; offline, the household's stores. */
+    /** Chains first, then stores and places; offline, the stores held. */
     options,
     /** The attribution a listed place carries; shown while one is listed. */
     credit: places?.find(row => row.credit)?.credit ?? null,

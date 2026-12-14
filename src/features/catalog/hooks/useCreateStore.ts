@@ -1,13 +1,13 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
-import type { CreateStoreInput } from '#graphql/generated/schemaTypes';
-import type { CreateStoreInputs } from '#features/catalog/offline/localWrites';
-import { createStoreWrite } from '#features/catalog/offline/localWrites';
-
-/** A store to add; the hook mints its id. */
-export type NewStore = Omit<CreateStoreInput, 'id'>;
+import type { NewStore } from '#entities/store/domain/store';
+import { useUser } from '#store/useAppStore';
+import {
+  createStoreWrite,
+  creatingStore,
+} from '#features/catalog/offline/localWrites';
 
 /** The store a create names: the one on file when it merged, else the new one. */
 export interface CreatedStore {
@@ -16,22 +16,24 @@ export interface CreatedStore {
 }
 
 /**
- * Adds a store local-first: its id is minted and the store shows until the
- * server answers, so a pick names it at once and a queued create replays under it.
- * A shop on file merges; the minted id still works wherever a store id goes.
+ * Adds a store local-first: its id is minted, and a name alone, a label, shows
+ * as its owner's row until the server answers, so a pick names it at once and
+ * a queued create replays under it. A shop on file merges; the minted id still
+ * works wherever a store id goes.
  */
 export function useCreateStore() {
   const { t } = useTranslation();
+  const user = useUser();
   const create = useLocalWrite(createStoreWrite, {
     fallback: t('errors.generic'),
   });
 
   const createStore = async (store: NewStore): Promise<CreatedStore | null> => {
     const id = generateEntityId();
-    const inputs: CreateStoreInputs = {
-      store: { id, name: store.name, address: store.address ?? null },
-    };
-    const settled = await create.send({ input: { ...store, id } }, inputs);
+    const settled = await create.send(
+      { input: { ...store, id } },
+      creatingStore(id, store, user?.id ?? null),
+    );
     if (settled.status === 'failed') return null;
     // Answered: the store on file, merged or new; queued: the minted id.
     const answered = appliedPayload(settled.data)?.store;

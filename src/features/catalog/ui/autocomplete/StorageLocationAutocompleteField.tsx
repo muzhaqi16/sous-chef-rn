@@ -81,9 +81,9 @@ export const StorageLocationAutocompleteField: React.FC<
       iconElement={<StorageLocationIcon type={item.type} />}
       title={item.name}
       subtitle={
-        item.parentLocation
+        item.parentName
           ? t('storageLocationCard.insideParent', {
-              parent: item.parentLocation.name,
+              parent: item.parentName,
             })
           : undefined
       }

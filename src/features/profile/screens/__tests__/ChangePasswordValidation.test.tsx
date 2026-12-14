@@ -1,17 +1,17 @@
 'use no memo';
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
 import { drainTimers } from '#/test-utils/drainTimers';
 import type { PasswordInputProps } from '#components/molecules/PasswordInput';
 import { ChangePasswordScreen } from '../ChangePasswordScreen';
 
 /**
- * The cross-field rules run for real here — the sibling suite mocks the schema
- * and the resolver, which is what let a rule reporting on ANOTHER field go
- * unnoticed. react-hook-form writes back only the changed field's error, and
- * Submit is gated on whole-schema `isValid`, so a message left un-run disables
- * the button with nothing on screen.
+ * The rules run for real here — the sibling suite mocks the schema and the
+ * resolver, which is what let a rule reporting on ANOTHER field go unnoticed.
+ * react-hook-form writes back only the changed field's error, so a rule left
+ * un-run is a message missing from the field it belongs to.
  */
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -60,12 +60,32 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+describe('ChangePasswordScreen — submitting', () => {
+  // Submit stays pressable: what is missing is said on each field, never by a
+  // button that will not answer.
+  it('says on each field what it still needs', async () => {
+    const user = userEvent.setup();
+    renderOnDevice(<ChangePasswordScreen />);
+
+    const submit = screen.getByRole('button', { name: 'Change Password' });
+    expect(submit).toBeEnabled();
+    await user.press(submit);
+    await drainTimers();
+
+    expect(screen.getByTestId(CURRENT).props.accessibilityHint).toBe(
+      t('auth.currentPasswordRequired'),
+    );
+    expect(newError()).toBe(t('commonValidation.passwordRequired'));
+    expect(confirmError()).toBe(t('auth.newPasswordConfirmRequired'));
+  });
+});
+
 describe('ChangePasswordScreen — cross-field rules', () => {
   it('shows nothing under fields the user has not reached', async () => {
     // The sibling rules re-run on every keystroke; a "required" under a field
     // the user has not typed in yet is feedback on nothing they did.
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'O');
     await drainTimers();
@@ -77,7 +97,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
 
   it('clears the mismatch once the new password is edited to match', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'OldPass123');
     await user.type(screen.getByTestId(NEW), 'NewPass123');
@@ -97,7 +117,7 @@ describe('ChangePasswordScreen — cross-field rules', () => {
 
   it('raises the mismatch when the new password is edited away from it', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<ChangePasswordScreen />, { operationMocks: [] });
+    renderOnDevice(<ChangePasswordScreen />);
 
     await user.type(screen.getByTestId(CURRENT), 'OldPass123');
     await user.type(screen.getByTestId(NEW), 'NewPass123');

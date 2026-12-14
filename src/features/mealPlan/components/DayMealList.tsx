@@ -2,17 +2,20 @@ import React from 'react';
 import { SwipeAwareScrollComponent } from '#components/atoms/SwipeAwareScrollComponent';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
-import { MealTypeSection, type MealPlanItemRef } from './MealTypeSection';
+import { MealTypeSection } from './MealTypeSection';
 import { EmptyDayState } from './EmptyDayState';
 import { useSwipeableCoordinator } from '#hooks/ui/useSwipeableCoordinator';
 import type { MealTypeGroup } from '#features/mealPlan/hooks/useDailyMeals';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { getScrollClearancePadding } from '#constants/layout';
+import { useTabBarHeight } from '#context/TabBarActionsContext';
 
 interface DayMealListProps {
   selectedDate: Date;
-  dailyMeals: MealTypeGroup<MealPlanItemRef>[];
+  dailyMeals: MealTypeGroup[];
   isEmpty: boolean;
+  /** Whether cooking the meal took stock from the pantry, as the server last said. */
+  pantryUpdated?: (mealId: string) => boolean;
   onToggleCompleted?: (
     id: string,
     isCompleted: boolean,
@@ -30,6 +33,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   selectedDate,
   dailyMeals,
   isEmpty,
+  pantryUpdated,
   onToggleCompleted,
   onItemPress,
   onDeleteItem,
@@ -41,10 +45,14 @@ export const DayMealList: React.FC<DayMealListProps> = ({
   // Ensure only one row's swipe-to-delete is open at a time across all sections.
   const { handleSwipeableWillOpen, handleSwipeableClose } =
     useSwipeableCoordinator();
+  const tabBarHeight = useTabBarHeight();
   return (
     <SwipeAwareScrollComponent
       style={styles.container}
-      contentContainerStyle={[styles.content, isEmpty && styles.contentEmpty]}
+      contentContainerStyle={[
+        styles.content(tabBarHeight),
+        isEmpty && styles.contentEmpty,
+      ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         onRefresh ? (
@@ -64,6 +72,7 @@ export const DayMealList: React.FC<DayMealListProps> = ({
               mealType={group.mealType}
               label={group.label}
               items={group.items}
+              pantryUpdated={pantryUpdated}
               onToggleCompleted={onToggleCompleted}
               onItemPress={onItemPress}
               onDeleteItem={onDeleteItem}
@@ -88,11 +97,11 @@ const styles = StyleSheet.create((theme, rt) => ({
   },
   // The list owns the gutter for everything it renders, rows included, and
   // spaces its blocks: the header's notes and each meal's section.
-  content: {
+  content: (tabBarHeight: number) => ({
     paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    paddingBottom: getScrollClearancePadding(rt.insets.bottom, tabBarHeight),
     gap: theme.layout.stackGap,
-  },
+  }),
   contentEmpty: {
     flexGrow: 1,
   },

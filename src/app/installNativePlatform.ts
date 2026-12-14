@@ -6,6 +6,7 @@ import type { AppLifecycleState } from '#platform/ports';
 import { generatedEnv } from '#native/generatedEnv';
 import { mmkvKeyValueStore } from '#native/storage/keyValueStore';
 import { keychainSecureStore } from '#native/storage/secureStore';
+import { createSqliteRowDatabase } from '#native/storage/rowDatabase';
 import {
   applyAppearanceToRuntime,
   applyThemeToRuntime,
@@ -79,12 +80,50 @@ installPlatform({
   },
   screenReader: {
     announce: message => AccessibilityInfo.announceForAccessibility(message),
+    subscribe: listener => {
+      // A change reported before the first read answers is the newer state.
+      let changed = false;
+      let live = true;
+      const subscription = AccessibilityInfo.addEventListener(
+        'screenReaderChanged',
+        on => {
+          changed = true;
+          listener(on);
+        },
+      );
+      AccessibilityInfo.isScreenReaderEnabled().then(
+        on => {
+          if (live && !changed) listener(on);
+        },
+        () => {},
+      );
+      return () => {
+        live = false;
+        subscription.remove();
+      };
+    },
+    // Android's "Time to take action" setting; iOS answers `ms` itself.
+    recommendedTimeout: (ms, listener) => {
+      let live = true;
+      AccessibilityInfo.getRecommendedTimeoutMillis(ms).then(
+        recommended => {
+          if (live) listener(Math.max(ms, recommended));
+        },
+        () => {
+          if (live) listener(ms);
+        },
+      );
+      return () => {
+        live = false;
+      };
+    },
   },
   reviewPrompt: { request: () => ReviewPrompt.request() },
   installReferrer: { read: () => InstallReferrer.read() },
   approximateLocation: ApproximateLocation,
   fileParts: streamedFileParts,
   screen: reactNavigationScreenHooks,
+  rowDatabase: createSqliteRowDatabase(() => mmkvKeyValueStore.isRecovery()),
 });
 
 // Until AlertProvider mounts and takes over, an alert is the OS's own.

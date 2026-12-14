@@ -11,16 +11,24 @@ import {
   settleMutation,
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import {
+  ErrorCode,
+  type ItemClassificationInput,
+  type PackageInfoInput,
+  type ProductDetailsInput,
+  type SuggestibleItemChangesInput,
+} from '#graphql/generated/schemaTypes';
 import {
   buildSuggestibleItemChanges,
   type EditableItemSnapshot,
+  type SuggestedItemChanges,
 } from '#domain/items/suggestItemChanges';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import type { AddItemSubmitPayload } from '#features/catalog/types';
+import { itemUpdateInput } from '#features/catalog/offline/itemEditData';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { presentFailure } from '#utils/errors/presentFailure';
 
 export type ItemEditResult =
@@ -35,6 +43,48 @@ export type ItemEditResult =
   | { status: 'failed' };
 
 const FAILED: ItemEditResult = { status: 'failed' };
+
+const isEmpty = (group: object) => Object.keys(group).length === 0;
+
+/** The API's input for `changes`: a group goes only where a field in it changed. */
+function changesInput({
+  storageState,
+  tags,
+  primaryUpc,
+  shelfLifeDays,
+  shelfLifeOpenedDays,
+  netWeight,
+  displayUnit,
+  baseDimension,
+  replacesBrandId,
+  ...item
+}: SuggestedItemChanges): SuggestibleItemChangesInput {
+  const classification: ItemClassificationInput = {
+    ...(storageState === undefined ? {} : { storageState }),
+    ...(tags === undefined ? {} : { tags: [...tags] }),
+  };
+  const productDetails: ProductDetailsInput = {
+    ...(primaryUpc === undefined ? {} : { primaryUpc }),
+    ...(shelfLifeDays === undefined ? {} : { shelfLifeDays }),
+    ...(shelfLifeOpenedDays === undefined ? {} : { shelfLifeOpenedDays }),
+  };
+  const packageInfo: PackageInfoInput = {
+    ...(netWeight === undefined
+      ? {}
+      : { netWeight: netWeight.value, netWeightKind: netWeight.kind }),
+    ...(displayUnit === undefined ? {} : { displayUnit }),
+    ...(baseDimension === undefined ? {} : { baseDimension }),
+  };
+  return {
+    ...item,
+    ...(isEmpty(classification) ? {} : { classification }),
+    ...(isEmpty(productDetails) ? {} : { productDetails }),
+    ...(isEmpty(packageInfo) ? {} : { packageInfo }),
+    ...(replacesBrandId === undefined
+      ? {}
+      : { brandOps: { removeBrandIds: [replacesBrandId] } }),
+  };
+}
 
 export function useSuggestItemEdit() {
   const { t } = useTranslation();
@@ -111,13 +161,12 @@ export function useSuggestItemEdit() {
     // own predicates, not visibility; an admin on a public item has both and
     // suggests like anyone else.
     if (writesItemDirectly(original)) {
+      const input = itemUpdateInput(original, changesInput(changes));
       const settled = await settleMutation(
         () =>
-          updateItem({
-            variables: {
-              input: { id: original.id, version: original.version, ...changes },
-            },
-          }),
+          input
+            ? updateItem({ variables: { input } })
+            : Promise.reject(new UnreadVersionError('Item')),
         { document: UpdateItemDocument, ...failureCopy, present: 'none' },
       );
       // Forbidden means the cached canEdit was stale (the item was published,
@@ -125,7 +174,7 @@ export function useSuggestItemEdit() {
       // read-only answer below takes it.
       if (settled.failure?.code !== ErrorCode.Forbidden) {
         if (settled.failure) {
-          if (isVersionConflictCode(settled.failure.code)) {
+          if (settled.failure.refusal?.kind === 'versionConflict') {
             return { status: 'conflict', failure: settled.failure };
           }
           presentFailure(settled.failure);
@@ -151,7 +200,13 @@ export function useSuggestItemEdit() {
     const settled = await settleMutation(
       () =>
         suggestEdit({
-          variables: { input: { itemId: original.id, note, changes } },
+          variables: {
+            input: {
+              itemId: original.id,
+              note,
+              changes: changesInput(changes),
+            },
+          },
         }),
       { document: CreateItemSuggestionDocument, ...failureCopy },
     );

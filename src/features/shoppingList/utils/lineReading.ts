@@ -1,4 +1,3 @@
-import { UnitType } from '#graphql/generated/schemaTypes';
 import {
   currentReading,
   type MeasureReadingShape,
@@ -26,5 +25,5 @@ export function shownLineReading<R extends MeasureReadingShape>(
     { value: line.quantity, unitId: line.unit?.id },
     system,
   );
-  return reading && reading.type !== UnitType.Count ? reading : null;
+  return reading && reading.type !== 'COUNT' ? reading : null;
 }

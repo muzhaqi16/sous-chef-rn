@@ -1,28 +1,33 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
-import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
+import { skipToken, useQuery } from '@apollo/client/react';
 import {
-  PantryItemBatchFragmentDoc,
-  type PantryItemBatchFragment,
-} from '#entities/pantryItem/batches.generated';
-import { PantryItemDetail_PantryItemFragmentDoc } from './PantryItemDetail.generated';
-import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
+  usePantryItemBatches,
+  usePantryItemDetail,
+} from '#entities/pantryItem/pantryItemData';
+import type { UsageRecord } from '#features/pantry/types';
+import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { isResourceNotFoundError } from '#features/pantry/utils/notFound';
-import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
+import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
+import { isResourceAccessLostError } from '#apollo/utils/graphqlErrors';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
+
+/** The stack's latest uses, and how many it has in all. */
+interface RecentUsage {
+  readonly edges: readonly { readonly node: UsageRecord }[];
+  readonly totalCount: number | null;
+}
 
 /** The detail screen's item, its batches, and what the server says about both. */
 export function usePantryItemDetailData(itemId: string) {
+  // The stack and its batches are its rows; the read below asks the server
+  // for the recent usage and its verdicts.
   // Before its create is acknowledged, a fetch can only answer that the stack
   // does not exist, and never retries. Skipping makes the ack the fetch
   // trigger; the optimistic entity renders meanwhile.
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
+  const units = useUnitIndex();
 
-  // This query exists to FETCH and reconcile into the normalized entity the
-  // render path below reads; its own `data` is read only for a miss.
   const {
     data: itemData,
     refetch,
@@ -33,38 +38,13 @@ export function usePantryItemDetailData(itemId: string) {
     isUnconfirmed ? skipToken : { variables: { id: itemId } },
   );
 
-  // No status filter: the derived costs and the expired-batch check both read
-  // the whole active set from this one fetch, while the section shows a few.
-  // Resolves the pantry item first, so it 404s on an unconfirmed id too.
-  const {
-    data: batchesData,
-    error: batchesError,
-    refetch: refetchBatches,
-  } = useQuery(
-    GetPantryItemBatchesDocument,
-    isUnconfirmed ? skipToken : { variables: { pantryItemId: itemId } },
-  );
-  useApolloErrorLogger(GetPantryItemBatchesDocument, batchesError);
-
-  // Keyed by ENTITY, not by the query result: that is what lets a locally-created
+  // Keyed by the row, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is
   // skipped.
-  const livePantryItem = useFragment({
-    fragment: PantryItemDetail_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemDetail_pantryItem',
-    from: { __typename: 'PantryItem', id: itemId },
-  });
-  const item = livePantryItem.complete ? livePantryItem.data : null;
-  // What a list holds of a stack never opened here, for the screen's fallback.
-  const liveListedRow = useFragment({
-    fragment: PantryItem_ListedFragmentDoc,
-    fragmentName: 'pantryItem_listed',
-    from: { __typename: 'PantryItem', id: itemId },
-  });
-  const listedRow = liveListedRow.complete ? liveListedRow.data : null;
+  const item = usePantryItemDetail(itemId);
 
   // A stack removed elsewhere reads as an explicit null (an older API answered
-  // RESOURCE_NOT_FOUND, still read). Trusted only from a settled read once the
+  // NOT_FOUND, still read). Trusted only from a settled read once the
   // create is acknowledged; before that it means "not told yet".
   const answeredNoSuchItem =
     !itemLoading && !itemError && !!itemData && itemData.pantryItem === null;
@@ -80,35 +60,32 @@ export function usePantryItemDetailData(itemId: string) {
   const answered = itemData?.pantryItem;
   const mergedIntoId = answered && answered.id !== itemId ? answered.id : null;
 
-  // Edges arrive masked, and a batch's own edit leaves the query result as it
-  // was: each is read live so status/expiresOn reads and BatchSection's
-  // sort/filter follow it.
-  const batchEntries = useFragmentList({
-    fragment: PantryItemBatchFragmentDoc,
-    fragmentName: 'PantryItemBatchFragment',
-    from:
-      batchesData?.pantryItemBatchesConnection.edges.map(edge => edge.node) ??
-      [],
-  });
-  const batches = batchEntries.filter(
-    (b): b is PantryItemBatchFragment => b !== null,
-  );
+  const batches = usePantryItemBatches(itemId);
 
-  // Batches are a separate query, so pull-to-refresh must refetch both.
+  // The usage ledger is history, read online: none is shown until it answers.
+  const usage = itemData?.pantryItem?.usageRecordsConnection;
+  const recentUsage: RecentUsage | null = usage
+    ? {
+        totalCount: usage.totalCount,
+        edges: usage.edges.map(({ node }) => ({
+          node: { ...node, usageUnit: heldEntry(units, node.usageUnit) },
+        })),
+      }
+    : null;
+
   const refreshAll = async () => {
     if (isUnconfirmed) return;
-    await Promise.all([refetch(), refetchBatches()]);
+    await refetch();
   };
 
   return {
     item,
-    listedRow,
     batches,
     // Only how to LABEL the item's own money fields — the server derives their
     // values from these same batches.
     batchPricing: summarizeBatchPricing(batches),
-    batchTotalCount:
-      batchesData?.pantryItemBatchesConnection.totalCount ?? undefined,
+    batchTotalCount: batches.length,
+    recentUsage,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -120,4 +97,3 @@ export function usePantryItemDetailData(itemId: string) {
 }
 
 export type PantryItemDetailData = ReturnType<typeof usePantryItemDetailData>;
-export type PantryItemDetailItem = NonNullable<PantryItemDetailData['item']>;

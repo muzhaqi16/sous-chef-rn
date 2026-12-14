@@ -1,4 +1,10 @@
-import { ApolloClient, ApolloLink, Observable, gql } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  Observable,
+  gql,
+  type TypedDocumentNode,
+} from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
@@ -71,7 +77,7 @@ const TWO_SELECTIONS = gql`
   }
 `;
 
-const SHOPPING_LINE = gql`
+const SHOPPING_LINE: TypedDocumentNode<{ probeLine: unknown }> = gql`
   query ProbeLine {
     probeLine {
       id
@@ -357,8 +363,7 @@ describe('answerOrderingLink', () => {
       const { cache, read } = client([{ probeLine: answer }]);
       seedQuery(cache, { query: SHOPPING_LINE, data: { probeLine: held } });
       await read(SHOPPING_LINE);
-      return cache.readQuery<{ probeLine: unknown }>({ query: SHOPPING_LINE })
-        ?.probeLine;
+      return cache.readQuery({ query: SHOPPING_LINE })?.probeLine;
     };
 
     it('keeps a confirmed tick, which an embedded object carries', async () => {

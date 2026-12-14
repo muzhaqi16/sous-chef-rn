@@ -1,7 +1,10 @@
 import { env } from '#config/env';
 import { getApiRestUrl } from '#apollo/links/apiHealthProbe';
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
+import {
+  sessionAccessToken,
+  sessionRefreshToken,
+} from '#store/sessionAccessors';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { requirePlatform } from '#platform/install';
 import type { PendingRevocation } from '#platform/ports';
@@ -57,7 +60,7 @@ let drainInFlight: Promise<void> | null = null;
 async function drainOnce(): Promise<void> {
   const pending = await secureStore().loadPendingRevocations();
   for (const revocation of pending) {
-    if (isApiUnavailable(useStore.getState())) return;
+    if (isApiUnavailable()) return;
     const outcome = await postRevoke(revocation);
     // The API is not answering; the next reconnect retries the rest.
     if (outcome === 'retry') return;
@@ -67,7 +70,7 @@ async function drainOnce(): Promise<void> {
 
 /** Revoke every parked token. Single-flight; a no-op while offline. */
 export function drainPendingRevocations(): Promise<void> {
-  if (isApiUnavailable(useStore.getState())) return Promise.resolve();
+  if (isApiUnavailable()) return Promise.resolve();
   drainInFlight ??= drainOnce()
     .catch(error => logger.warn('Pending revocation drain failed:', error))
     .finally(() => {
@@ -98,7 +101,8 @@ async function revokeEndedSession(
 // lineage. Reads the tokens before any await — `resetStore` clears them next.
 // Never awaited: a sign-out does not wait on the network.
 registerSessionTeardown('refresh-token-revoke', () => {
-  const { refreshToken, accessToken } = useStore.getState();
+  const refreshToken = sessionRefreshToken();
+  const accessToken = sessionAccessToken();
   if (!refreshToken) return;
   void revokeEndedSession({ refreshToken, accessToken }).catch(error =>
     logger.warn('Refresh-token revoke failed:', error),

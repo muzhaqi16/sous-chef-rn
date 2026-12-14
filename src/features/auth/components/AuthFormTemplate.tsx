@@ -77,7 +77,12 @@ export function AuthFormTemplate<T extends FieldValues>({
     <View style={styles.formContainer}>
       <View style={styles.header}>
         <View style={styles.titleRow} testID={authTestIDs.formTitleRow}>
-          <Text role="title" tone="primary" align="center">
+          <Text
+            role="title"
+            accessibilityRole="header"
+            tone="primary"
+            align="center"
+          >
             {title}
           </Text>
         </View>
@@ -167,11 +172,12 @@ export function AuthFormTemplate<T extends FieldValues>({
               ]}
             >
               {footerText}{' '}
-              <Link disabled={footerLinkDisabled}>
+              {/* The row is the one target; a nested Link would be a second. */}
+              <Text role="bodyStrong" tone="accent">
                 {footerLinkCountdown && footerLinkCountdown > 0
                   ? `${footerLinkText} (${footerLinkCountdown}s)`
                   : footerLinkText}
-              </Link>
+              </Text>
             </Text>
           </Pressable>
         )}

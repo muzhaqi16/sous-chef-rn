@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { Badge } from '#components/atoms/Badge';
 import { CachedImage } from '#components/atoms/CachedImage';
@@ -17,7 +17,7 @@ import {
   strictestFirst,
   type HouseholdAlert,
 } from '#domain/dietary';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { radii } from '#theme/foundations/radii';
 import { sizes } from '#theme/foundations/sizes';
@@ -27,7 +27,7 @@ const IMAGE_SIZE = 64;
 const COMPACT_IMAGE_SIZE = sizes.itemCard.compact.image;
 
 interface IngredientTileProps {
-  ingredient: DisplayIngredient;
+  ingredient: RecipeIngredient;
   /** On the list: added from this page, or already there. */
   isAdded?: boolean;
   /** The pantry lacks it and no list holds it. */
@@ -89,8 +89,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
     showPrice && ingredient.estimatedPrice != null
       ? money(ingredient.estimatedPrice)
       : null;
-  // The API resolves `image` to an absolute address, a catalog item's first.
-  const imageUrl = ingredient.image ?? ingredient.item?.imageUrl;
+  const { imageUrl } = ingredient;
   const ordered = strictestFirst(alerts);
   const [lead] = ordered;
   const summary = alertSummary(ordered, t);

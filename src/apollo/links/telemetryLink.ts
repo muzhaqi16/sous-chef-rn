@@ -5,7 +5,7 @@ import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { serializeError } from '#utils/errorSerialization';
 import { isOfflineRejectedError } from '../offlineQueue/OfflineRejectedError';
-import { useStore } from '#store';
+import { isUsageDataDeclined } from '#store/accessors';
 import { isNetworkError } from '#utils/isNetworkError';
 
 interface GraphQLTiming {
@@ -32,7 +32,7 @@ export const createTelemetryLink = () => {
 
   return new ApolloLink((operation, forward) => {
     // Skip all telemetry overhead when user has explicitly disabled data sharing
-    if (useStore.getState().userConsent === false) {
+    if (isUsageDataDeclined()) {
       return forward(operation);
     }
 

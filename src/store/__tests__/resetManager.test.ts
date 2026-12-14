@@ -7,19 +7,6 @@ jest.mock('#native/storage/keychain', () => ({
   clearCredentials: jest.fn(() => Promise.resolve()),
 }));
 
-// Mock apollo client module
-jest.mock('#apollo/client', () => ({
-  client: {
-    clearStore: jest.fn(() => Promise.resolve()),
-  },
-}));
-
-jest.mock('#apollo/offline/ApolloCachePersistence', () => ({
-  apolloCachePersistence: {
-    clear: jest.fn(),
-  },
-}));
-
 // Apollo registers these at client init; here the test stands in for it, which
 // is what makes every step of the reset observable.
 const apolloReset = {
@@ -44,13 +31,11 @@ const clearSessionTokens = jest.spyOn(
   requirePlatform('secureStore'),
   'clearSessionTokens',
 );
-import { cancelTokenRefresh } from '#apollo/links/tokenScheduler';
 import {
   registerSessionTeardown,
   clearSessionTeardown,
 } from '../sessionTeardown';
 import { isSessionEnding } from '../sessionEnding';
-import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { logger } from '#utils/environment';
 
 type SetCall = [Partial<RootState>];
@@ -116,7 +101,6 @@ describe('resetManager', () => {
         expect(firstCall.selectedPantryId).toBeNull();
         expect(firstCall.selectedShoppingListId).toBeNull();
         expect(firstCall.selectedMealPlanId).toBeNull();
-        expect(firstCall.hasInitializedHomeData).toBe(false);
         expect(firstCall.isHomeSelectionReady).toBe(false);
       });
 
@@ -141,7 +125,7 @@ describe('resetManager', () => {
           clearApolloCache: false,
         });
 
-        expect(cancelTokenRefresh).not.toHaveBeenCalled();
+        expect(apolloReset.cancelTokenRefresh).not.toHaveBeenCalled();
         const firstCall = mockSet.mock.calls[0][0];
         expect(firstCall.sessionTokensInKeychain).toBeUndefined();
       });
@@ -159,7 +143,6 @@ describe('resetManager', () => {
         expect(firstCall.pendingPantryScrollToTop).toBe(false);
         expect(firstCall.pendingTabAdd).toBeNull();
         expect(firstCall.pendingCroppedImage).toBeNull();
-        expect(firstCall.pendingItemImages).toBeNull();
         expect(firstCall.tutorialResetGeneration).toBeUndefined();
       });
 
@@ -199,7 +182,7 @@ describe('resetManager', () => {
           clearApolloCache: false,
         });
         expect(mockSet).toHaveBeenCalled();
-        expect(apolloCachePersistence.clear).not.toHaveBeenCalled();
+        expect(apolloReset.clearPersistedCache).not.toHaveBeenCalled();
       });
 
       it('clears auth from storage when auth is true', async () => {
@@ -315,8 +298,8 @@ describe('resetManager', () => {
 
           // A recoverable failure must leave the offline cache intact — this is
           // the branch that keeps a flaky connection from wiping the device.
-          expect(apolloCachePersistence.clear).not.toHaveBeenCalled();
-          expect(cancelTokenRefresh).not.toHaveBeenCalled();
+          expect(apolloReset.clearPersistedCache).not.toHaveBeenCalled();
+          expect(apolloReset.cancelTokenRefresh).not.toHaveBeenCalled();
         },
       );
     });
@@ -391,7 +374,6 @@ describe('resetManager', () => {
           expect(authState?.selectedPantryId).toBeNull();
           expect(authState?.selectedShoppingListId).toBeNull();
           expect(authState?.selectedMealPlanId).toBeNull();
-          expect(authState?.hasInitializedHomeData).toBe(false);
           expect(authState?.isHomeSelectionReady).toBe(false);
 
           // Scheduled refresh, keychain tier, and persisted tokens
@@ -416,10 +398,9 @@ describe('resetManager', () => {
           return {
             authState: findAuthResetCall(set)?.[0],
             setCallCount: set.mock.calls.length,
-            refreshCancelled: (cancelTokenRefresh as jest.Mock).mock.calls
-              .length,
-            persistenceCleared: (apolloCachePersistence.clear as jest.Mock).mock
-              .calls.length,
+            refreshCancelled: apolloReset.cancelTokenRefresh.mock.calls.length,
+            persistenceCleared:
+              apolloReset.clearPersistedCache.mock.calls.length,
           };
         };
 

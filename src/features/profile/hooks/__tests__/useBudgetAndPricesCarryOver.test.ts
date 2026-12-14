@@ -1,38 +1,14 @@
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useStore } from '#store';
 import { useBudgetAndPricesCarryOver } from '../useBudgetAndPricesCarryOver';
 
-const USER = {
-  id: 'user-1',
-  email: 'john@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-const settingsRead = (budgetAndPrices: boolean | null) =>
-  recordMock(GetUserSettingsDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: USER.id,
-        settings: {
-          __typename: 'UserSettings',
-          id: 'settings-1',
-          budgetAndPrices,
-        },
-      },
-    },
-  });
-
+/** The account answering `server`, on a device whose own switch says `device`. */
 const run = async ({
   server,
   device,
@@ -41,24 +17,17 @@ const run = async ({
   device: boolean;
 }) => {
   useStore.setState({
-    user: USER,
     userPreferences: {
-      [USER.id]: { showShoppingListImages: true, budgetAndPrices: device },
+      'user-1': { showShoppingListImages: true, budgetAndPrices: device },
     },
   });
-  const read = settingsRead(server);
-  const write = recordMock(UpdateUserPreferencesDocument, {
-    data: { updateSettings: null },
+  const edge = new EdgeServer();
+  renderHookOnDevice(() => useBudgetAndPricesCarryOver(), {
+    seed: [anAccount({ id: 'user-1', pricesOn: server })],
+    link: edge.link,
   });
-  const cache = makeCache();
-  renderHookWithApollo(() => useBudgetAndPricesCarryOver(), {
-    cache,
-    operationMocks: [read.mock, write.mock],
-  });
-  // The answer has landed, so the hook has seen it.
   await drainTimers();
-  expect(cache.readQuery({ query: GetUserSettingsDocument })).not.toBeNull();
-  return write;
+  return edge.requestsFor(UpdateUserPreferencesDocument);
 };
 
 beforeEach(() => {
@@ -67,32 +36,22 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  useStore.setState({ userPreferences: {} });
 });
 
 describe('useBudgetAndPricesCarryOver', () => {
-  afterEach(() => {
-    useStore.setState({ user: null, userPreferences: {} });
-  });
-
   it("carries the device's on to an account with no answer, once", async () => {
-    const write = await run({ server: null, device: true });
-
-    await drainTimers();
-    expect(write.fired).toEqual([
+    expect(await run({ server: null, device: true })).toEqual([
       { input: { shopping: { budgetAndPrices: true } } },
     ]);
   });
 
   // The device wrote `false` as a default on any preference change.
   it("never carries the device's off", async () => {
-    const write = await run({ server: null, device: false });
-
-    expect(write.fired).toEqual([]);
+    expect(await run({ server: null, device: false })).toEqual([]);
   });
 
   it('leaves an answered account alone', async () => {
-    const write = await run({ server: false, device: true });
-
-    expect(write.fired).toEqual([]);
+    expect(await run({ server: false, device: true })).toEqual([]);
   });
 });

@@ -37,7 +37,8 @@ through `STATIC_FEATURE_REGISTRY` — never the screen-bearing `FEATURE_REGISTRY
 which would pull every screen onto the launch path, since `i18n/config` is
 imported near the top of `index.js`. Adding a feature's copy means `locales` in
 its `manifest.static.ts` plus its entry in `src/i18n/localeTypes.ts`
-(`featureLocaleRegistration.test.ts` fails without the second).
+(without the second, `TranslationKey` lacks the feature's keys, so its first
+`t()` fails typecheck).
 `scripts/check-i18n.mjs` and `#/test-utils/mergedLocales` walk the MERGED tree,
 because a gate reading only the core file checks a third of the copy.
 
@@ -64,9 +65,8 @@ compile; a plural key is named without its `_one`/`_other` suffix.
   goes through `isTranslationKey(key)`, a runtime check against the loaded copy,
   and takes the caller's fallback when it is false. Never a cast.
 
-`featureLocaleRegistration.test.ts` fails when a feature ships copy that
-`localeTypes.ts` leaves out. The check costs about 3 s of `tsc` check time
-(10.3 s → 13.4 s on 2026-09-14).
+Registering every feature's copy in `localeTypes.ts` costs about 3 s of `tsc`
+check time (10.3 s → 13.4 s on 2026-09-14).
 
 ## Approach considered and rejected: branding the sink
 
@@ -100,16 +100,14 @@ a new capability.
 
 ## Copy rules, and why each one exists
 
-The one-line versions live in CLAUDE.md; this is the mechanism behind each.
+The one-line versions live in `.claude/rules/i18n.md`; this is the mechanism behind each.
 
 **Shared copy has one home.** `errors.*`, `empty.*` and `labels.*` are
 canonical; no namespace — feature or canonical — may redeclare a string another
-already has. The guard (`__tests__/i18n/canonicalVocabulary.test.ts`) inspects
-every string that is more than one character and contains a letter, not only
-strings that LOOK like error or empty-state copy: a pattern filter skips 323 of
-329 duplicate groups, and `Home`, `Item` and `Try Again` — none of which match
-such a pattern — each drift into two translations when unchecked. Each
-exemption names its exact key set and must still describe a live duplicate.
+already has. Review holds it (`.claude/rules/i18n.md`) over every string that
+is more than one character and contains a letter, not only strings that LOOK
+like error or empty-state copy: `Home`, `Item` and `Try Again` match no such
+pattern, and each drifted into two translations.
 
 Two duplicates are not duplicates, and one is:
 
@@ -117,8 +115,10 @@ Two duplicates are not duplicates, and one is:
   `commonValidation.*` or `recipes.diet.*` only exists once the enum value is
   substituted in, so no call site names it and nothing can be re-pointed at it.
   Two of them holding the same string is not collapsible — both must exist for
-  their own lookup to resolve. `enumKeyCoverage.test.ts` and
-  `composedKeyNamespaces.test.ts` keep those namespaces complete.
+  their own lookup to resolve. Types keep those namespaces complete (data-layer
+  enum → domain union → `TranslationKey`, and `KeyUnder<'ns'>` on the message
+  helpers); `PerspectivesAreCaptioned` (`useImageUpload.ts`) holds
+  `itemPhotos.perspective`, composed from the API's `ImagePerspective`.
 - **One English word, two grammatical roles.** `Default` is _Predeterminado_ or
   _Predeterminada_ depending on the noun; `Invite` is _Invitación_ (the thing)
   or _Invitar_ (the button); `Back` is _Atrás_ (direction) or _Reverso_ (of a
@@ -145,7 +145,7 @@ appending a literal `'s'` — that shape produced "2 lattinas" in Italian and
 in `src/i18n/config.ts` fills any CLDR category a locale needs but its JSON
 lacks, from `_other`, before `init`. A missing category is not graceful
 degradation: i18next falls through to `fallbackLng`, not to the locale's own
-`_other` (`__tests__/i18n/pluralCategories.test.ts`).
+`_other` (`__tests__/i18n/i18nextPluralFallback.library.test.ts`).
 Spanish and Italian need `many`; nothing this app counts reaches it, so
 hand-written `_many` strings would never have rendered.
 `__tests__/i18n/pluralCategories.test.ts` asks `Intl.PluralRules` which
@@ -163,7 +163,7 @@ sq  "Je i sigurt që do ta X?"  ->  "Vërtet dëshiron ta X?"
 es  "¡Bienvenido a X!"         ->  "¡Te damos la bienvenida a X!"
 ```
 
-Enforced by `__tests__/i18n/addresseeGender.test.ts`. This is about the
+A review rule (`.claude/rules/i18n.md`). This is about the
 ADDRESSEE only — an adjective agreeing with a **noun** is correct and lives in
 per-context keys (`labels.default` → `Predeterminado`,
 `storageLocationCard.default` → `Predeterminada`); that is the
@@ -191,30 +191,25 @@ colon so the participle agrees with a fixed noun instead
 (`{{resource}}: la tua modifica è stata sostituita…`). Spanish `en` is safe
 before either gender; `a` and `de` are not, because they contract with `el`.
 
-`__tests__/i18n/entityLabelAgreement.test.ts` fails a determiner immediately
-before a slot, and fails any new interpolation site until it is added to that
-test's `REVIEWED_SLOTS` with a note. Grammar itself is not checkable — a
-participle may correctly agree with some other noun — so the test forces the
-reading rather than attempting the judgement.
+Review refuses a determiner immediately before a slot, and reads each new
+interpolation site against every label (`.claude/rules/i18n.md`). Grammar
+itself is not checkable — a participle may correctly agree with some other noun
+— so the rule asks for the reading rather than a judgement.
 
 ## Guards that exist today
 
-| guard                                                                      | catches                                                                          |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `i18next/no-literal-string` (jsx-only)                                     | literals in JSX text and copy-carrying attributes                                |
-| `no-restricted-syntax` (`toast*`)                                          | untranslated text reaching `alertService` / `toastService`                       |
-| `sous-chef/no-module-level-t`                                              | module-scope `t` used where a component renders                                  |
-| `no-restricted-imports` on `getI18n`                                       | reaching the i18next instance to translate instead of `t`                        |
-| `TranslationKey` (`src/i18n/i18next.d.ts`)                                 | a key passed to `t`, or stored in a typed field, that `en.json` does not declare |
-| `__tests__/i18n/keysExist.test.ts`                                         | a key literal stored in a plain-string slot that `en.json` does not declare      |
-| `__tests__/i18n/localeParity.test.ts`                                      | keys missing from a locale                                                       |
-| `__tests__/i18n/moduleLevelCopyTables.test.ts`                             | copy held in module-level tables                                                 |
-| `__tests__/i18n/canonicalVocabulary.test.ts`                               | the same string declared in two namespaces (drift)                               |
-| `sous-chef/no-number-noun-concat`                                          | `${count} ${t('noun')}` shapes and literal `'s'` appends                         |
-| `__tests__/i18n/pluralCategories.test.ts`                                  | a locale missing a CLDR plural category it needs                                 |
-| `__tests__/i18n/addresseeGender.test.ts`                                   | copy inflected for the reader's gender                                           |
-| `__tests__/i18n/entityLabelAgreement.test.ts`                              | a determiner before an interpolated entity noun, and unreviewed new slots        |
-| `__tests__/i18n/enumKeyCoverage.test.ts` + `composedKeyNamespaces.test.ts` | runtime-composed key namespaces with holes                                       |
+| guard                                                                                                                         | catches                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `i18next/no-literal-string` (jsx-only)                                                                                        | literals in JSX text and copy-carrying attributes                                |
+| `no-restricted-syntax` (`toast*`)                                                                                             | untranslated text reaching `alertService` / `toastService`                       |
+| `sous-chef/no-module-level-t`                                                                                                 | module-scope `t` used where a component renders                                  |
+| `no-restricted-imports` on `getI18n` + `no-restricted-syntax` `getI18nCall`                                                   | reaching the i18next instance to translate instead of `t`                        |
+| `TranslationKey` (`src/i18n/i18next.d.ts`)                                                                                    | a key passed to `t`, or stored in a typed field, that `en.json` does not declare |
+| `Translations` (`src/i18n/localeTypes.ts`), each manifest's `locales` and `config.ts`                                         | a key missing from, or extra in, a locale                                        |
+| `no-restricted-syntax` (`moduleLevelProse`, `moduleLevelTranslate`)                                                           | copy held in module-level tables                                                 |
+| `sous-chef/no-number-noun-concat`                                                                                             | `${count} ${t('noun')}` shapes and literal `'s'` appends                         |
+| `completePluralCategories` (`src/i18n/config.ts`)                                                                             | a locale missing a CLDR plural category it needs                                 |
+| types: data-layer enum → domain union → `TranslationKey`; `KeyUnder<'ns'>` on the message helpers; `PerspectivesAreCaptioned` | runtime-composed key namespaces with holes                                       |
 
 None of them proves completeness. A string reaching JSX through a variable is
 invisible to all of them — that is the gap pseudolocalization would close.

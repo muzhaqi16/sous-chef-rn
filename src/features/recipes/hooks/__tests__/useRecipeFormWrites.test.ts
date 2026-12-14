@@ -1,96 +1,346 @@
-import type { MockFor } from '#/test-utils/apolloMockProvider';
+import { useState } from 'react';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { useRecipeFormWrites } from '#features/recipes/hooks/useRecipeFormWrites';
+  aRecipe,
+  aRecipeAnswer,
+  noOtherRecipes,
+} from '#/test-utils/builders/recipe';
 import {
+  EdgeServer,
+  renderHookOnDevice,
+  settled,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type {
+  RecipeContent,
+  RecipeLineContent,
+} from '#features/recipes/domain/recipeContent';
+import {
+  useRecipeFormWrites,
+  type RecipeWriteOutcome,
+} from '#features/recipes/hooks/useRecipeFormWrites';
+import {
+  CreateRecipeDocument,
   GetRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
+import { useAuthoredRecipeList } from '#features/recipes/offline/recipeData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { t } from '#i18n';
+import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 
 /**
- * An edit is one write: the fields and the ingredient list under the version,
- * so both land or neither does, and a refusal is reported as the server gave it.
+ * An edit is one write: the fields and the ingredient list under the version
+ * the edit opened on, so both land or neither does, and a refusal is reported
+ * as the server gave it.
  */
 const RECIPE_ID = 'recipe-1';
 
-const updateMock = (
-  payload: Record<string, unknown>,
-): MockFor<typeof UpdateRecipeDocument> => ({
-  request: { query: UpdateRecipeDocument, variables: () => true },
-  result: { data: { updateRecipe: payload } },
+/** A line as the form sends it: nothing but its name unless stated. */
+const line = (
+  name: string,
+  fields: Partial<RecipeLineContent> = {},
+): RecipeLineContent => ({
+  name,
+  quantity: null,
+  unitId: null,
+  itemId: null,
+  originalText: null,
+  preparation: null,
+  section: null,
+  notes: null,
+  isOptional: false,
+  ...fields,
 });
 
-const appliedUpdate = () =>
-  recordMock(UpdateRecipeDocument, {
-    data: {
-      updateRecipe: {
-        __typename: 'UpdateRecipePayload',
-        recipe: { id: RECIPE_ID },
-      },
-    },
-  });
-
-const renderWrites = (mocks: MockedResponse[]) =>
-  renderHookWithApollo(() => useRecipeFormWrites(undefined), {
-    operationMocks: mocks,
-  });
-
-const REFUSAL = {
-  __typename: 'ValidationError',
-  code: ErrorCode.ValidationFailed,
-  message: 'nope',
-  field: 'name',
-};
-
-// The app's copy, never the server's `message`: `name` has no `errors.field`
-// entry, so the body is the caller's fallback.
-const REFUSED_FAILURE = {
-  code: ErrorCode.ValidationFailed,
-  field: REFUSAL.field,
-  body: t('recipes.updateRecipeFailed'),
-};
-
-beforeEach(() => {
-  jest.useFakeTimers();
+/** A recipe's whole content as the form sends it: blank unless stated. */
+const contentOf = (fields: Partial<RecipeContent> = {}): RecipeContent => ({
+  name: 'Bread',
+  description: null,
+  status: 'DRAFT',
+  imageUrl: null,
+  videoUrl: null,
+  servings: null,
+  prepTimeMinutes: null,
+  cookTimeMinutes: null,
+  caloriesPerServing: null,
+  difficulty: null,
+  category: null,
+  cuisines: [],
+  diets: [],
+  healthGoals: [],
+  intolerances: [],
+  lines: [],
+  steps: [],
+  notes: null,
+  tips: null,
+  tags: [],
+  originalAuthor: null,
+  ...fields,
 });
+
+const ANA = anAccount({ id: 'author-1' });
+
+const goOffline = () =>
+  useStore.setState({ isOnline: false, apiReachable: null });
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: null });
+});
+
+/**
+ * The form's writes, over the recipe `open` names (none at first), and the
+ * names of the recipes Ana wrote.
+ */
+const renderWrites = (
+  server: EdgeServer,
+  { seed = [ANA], recipeId }: { seed?: Seed[]; recipeId?: string } = {},
+) =>
+  renderHookOnDevice(
+    () => {
+      const [opened, open] = useState(recipeId);
+      return {
+        open,
+        mine: useAuthoredRecipeList('author-1').authored?.map(
+          ({ name }) => name,
+        ),
+        ...useRecipeFormWrites(opened),
+      };
+    },
+    { seed, link: server.link },
+  ).result;
+
+/** What a write the form sends comes to, once what it changed has rendered. */
+const sent = async (write: () => Promise<RecipeWriteOutcome>) => {
+  let outcome: RecipeWriteOutcome | undefined;
+  await act(async () => {
+    outcome = await write();
+  });
+  return outcome;
+};
+
+/** The id the device minted for the first recipe it sent. */
+const mintedId = (server: EdgeServer) => {
+  const [input] = server
+    .requestsFor(CreateRecipeDocument)
+    .map(request => request.input);
+  return isRecord(input) && typeof input.id === 'string' ? input.id : '';
+};
+
+// The offline queue answers a write it keeps with a null payload.
+const queueing = () =>
+  new EdgeServer()
+    .answers(CreateRecipeDocument, { createRecipe: null })
+    .answers(UpdateRecipeDocument, { updateRecipe: null });
+
+/** The server answering every edit with `updateRecipe`. */
+const answering = (
+  updateRecipe: AnswerOf<typeof UpdateRecipeDocument>['updateRecipe'],
+) => new EdgeServer().answers(UpdateRecipeDocument, { updateRecipe });
+
+const applying = () =>
+  answering({
+    __typename: 'UpdateRecipePayload',
+    recipe: { id: RECIPE_ID },
+  });
+
+describe('useRecipeFormWrites.createRecipe', () => {
+  it("lists the new recipe as Ana's and opens it with its lines at once, offline", async () => {
+    goOffline();
+    const server = queueing();
+    const writes = renderWrites(server, { seed: [ANA, noOtherRecipes()] });
+    expect(writes.current.mine).toEqual([]);
+
+    const outcome = await sent(() =>
+      writes.current.createRecipe({
+        ...contentOf({
+          servings: 2,
+          lines: [line('Flour', { quantity: 1.5 }), line('Salt')],
+          steps: ['Knead'],
+        }),
+        source: null,
+        sourceUrl: null,
+      }),
+    );
+    act(() => writes.current.open(mintedId(server)));
+
+    expect(outcome).toEqual({ status: 'ok' });
+    expect(writes.current.mine).toEqual(['Bread']);
+    expect(writes.current.recipeState).toBe('ready');
+    expect(writes.current.editable).toMatchObject({
+      name: 'Bread',
+      servings: 2,
+    });
+    expect(
+      writes.current.editable?.lines.map(({ name, quantity }) => ({
+        name,
+        quantity,
+      })),
+    ).toEqual([
+      { name: 'Flour', quantity: 1.5 },
+      { name: 'Salt', quantity: null },
+    ]);
+  });
+});
+
+describe('useRecipeFormWrites, an edit of a held recipe', () => {
+  const BREAD = aRecipe({
+    id: RECIPE_ID,
+    name: 'Bread',
+    lines: [
+      { id: 'l-1', name: 'Flour' },
+      { id: 'l-2', name: 'Salt' },
+    ],
+  });
+
+  it('loads the form from the recipe the device holds, offline', () => {
+    goOffline();
+    const writes = renderWrites(new EdgeServer(), {
+      seed: [ANA, BREAD],
+      recipeId: RECIPE_ID,
+    });
+
+    expect(writes.current.recipeState).toBe('ready');
+    expect(writes.current.editable?.name).toBe('Bread');
+    expect(writes.current.editable?.lines.map(({ name }) => name)).toEqual([
+      'Flour',
+      'Salt',
+    ]);
+  });
+
+  it('replaces the lines as a set and patches the fields, before the server answers', async () => {
+    goOffline();
+    const writes = renderWrites(queueing(), {
+      seed: [ANA, BREAD],
+      recipeId: RECIPE_ID,
+    });
+
+    const seen = writes.current.editable?.seen ?? null;
+
+    const outcome = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({
+          name: 'Rye bread',
+          lines: [line('Rye flour', { quantity: 2 }), line('Water')],
+        }),
+        seen,
+        linesUnread: false,
+      }),
+    );
+
+    expect(outcome).toEqual({ status: 'ok' });
+    expect(writes.current.editable?.name).toBe('Rye bread');
+    expect(writes.current.editable?.lines.map(({ name }) => name)).toEqual([
+      'Rye flour',
+      'Water',
+    ]);
+  });
 });
 
 describe('useRecipeFormWrites.updateRecipe', () => {
-  it('sends the fields and the ingredient list in one write', async () => {
-    const update = appliedUpdate();
-    const { result } = renderWrites([update.mock]);
-    await drainTimers();
-    expect(result.current.updateRecipe).toBeDefined();
-    const ingredients = [{ name: 'Flour', quantity: 2, sortOrder: 0 }];
+  /** The form's writes over recipe-1 as the server answered it, at version 3. */
+  const opened = async (server: EdgeServer) => {
+    server.answers(
+      GetRecipeDocument,
+      aRecipeAnswer({ id: RECIPE_ID, name: 'Bread', version: 3 }),
+    );
+    const writes = renderWrites(server, { recipeId: RECIPE_ID });
+    await server.answered(GetRecipeDocument);
+    const seen = writes.current.editable?.seen;
+    if (!seen) throw new Error('the recipe was not read');
+    return { writes, seen };
+  };
 
-    const outcome = await drained(() =>
-      result.current.updateRecipe(RECIPE_ID, {
-        version: 3,
-        ingredientsUnread: false,
-        name: 'Bread',
-        ingredients,
+  it('sends the whole form and its ingredient list in one write, at the version it opened on', async () => {
+    const server = applying();
+    const { writes, seen } = await opened(server);
+
+    const outcome = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({
+          description: 'A loaf',
+          servings: 2,
+          tags: ['easy'],
+          diets: ['VEGAN'],
+          lines: [line('Flour', { quantity: 2, unitId: 'unit-cup' })],
+          steps: ['Knead'],
+        }),
+        seen,
+        linesUnread: false,
       }),
     );
 
     expect(outcome).toEqual({ status: 'ok' });
     // The answer restates the recipe's ingredients at the largest page.
-    expect(update.fired).toEqual([
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([
       {
         input: {
           id: RECIPE_ID,
           version: 3,
           name: 'Bread',
-          ingredients,
+          description: 'A loaf',
+          status: 'DRAFT',
+          notes: null,
+          tips: null,
+          tags: ['easy'],
+          attribution: { originalAuthor: null },
+          ingredients: [
+            {
+              name: 'Flour',
+              quantity: 2,
+              unitId: 'unit-cup',
+              isOptional: false,
+              sortOrder: 0,
+            },
+          ],
+          instructions: [{ text: 'Knead' }],
+          media: { imageUrl: null, videoUrl: null },
+          metadata: { servings: 2, cuisines: [] },
+          timing: { prepTimeMinutes: null, cookTimeMinutes: null },
+          nutrition: { caloriesPerServing: null },
+          dietary: { diets: ['VEGAN'], healthGoals: [], intolerances: [] },
+        },
+        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+      },
+    ]);
+  });
+
+  // An omitted field is left as it is, so a blank one is sent as a clear; the
+  // API refuses to clear `name` and `servings`, which stay omitted.
+  it('clears what the form left blank, and leaves the name and servings it cannot clear', async () => {
+    const server = applying();
+    const { writes, seen } = await opened(server);
+
+    await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({ name: '', servings: null }),
+        seen,
+        linesUnread: false,
+      }),
+    );
+
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([
+      {
+        input: {
+          id: RECIPE_ID,
+          version: 3,
+          description: null,
+          status: 'DRAFT',
+          notes: null,
+          tips: null,
+          tags: [],
+          attribution: { originalAuthor: null },
+          ingredients: [],
+          instructions: [],
+          media: { imageUrl: null, videoUrl: null },
+          metadata: { cuisines: [] },
+          timing: { prepTimeMinutes: null, cookTimeMinutes: null },
+          nutrition: { caloriesPerServing: null },
+          dietary: { diets: [], healthGoals: [], intolerances: [] },
         },
         ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
       },
@@ -100,17 +350,14 @@ describe('useRecipeFormWrites.updateRecipe', () => {
   // The list REPLACES the recipe's: the form of a recipe over the limit holds
   // one page of it, and would remove every ingredient past that page.
   it('sends nothing for the form of a recipe over the ingredient limit, and says why', async () => {
-    const update = appliedUpdate();
-    const { result } = renderWrites([update.mock]);
-    await drainTimers();
-    expect(result.current.updateRecipe).toBeDefined();
+    const server = applying();
+    const { writes, seen } = await opened(server);
 
-    const outcome = await drained(() =>
-      result.current.updateRecipe(RECIPE_ID, {
-        version: 3,
-        ingredientsUnread: true,
-        name: 'Bread',
-        ingredients: [{ name: 'Flour', quantity: 2, sortOrder: 0 }],
+    const outcome = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({ lines: [line('Flour', { quantity: 2 })] }),
+        seen,
+        linesUnread: true,
       }),
     );
 
@@ -123,68 +370,85 @@ describe('useRecipeFormWrites.updateRecipe', () => {
         body: "This recipe has more than 100 ingredients, so it can't be saved in full. Nothing was changed.",
       },
     });
-    expect(update.fired).toEqual([]);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
   });
 
-  it('reports the refusal the server gave', async () => {
-    const { result } = renderWrites([updateMock(REFUSAL)]);
-    await drainTimers();
-    expect(result.current.updateRecipe).toBeDefined();
-
-    const outcome = await drained(() =>
-      result.current.updateRecipe(RECIPE_ID, {
-        version: 3,
-        ingredientsUnread: false,
+  it('reports the refusal the server gave, on its field', async () => {
+    const { writes, seen } = await opened(
+      answering({
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'nope',
+        issues: [{ path: 'name' }],
       }),
     );
 
+    const outcome = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf(),
+        seen,
+        linesUnread: false,
+      }),
+    );
+
+    // `name` has no `errors.field` entry, so the body is the caller's fallback.
     expect(outcome).toEqual({
       status: 'rejected',
-      failure: expect.objectContaining(REFUSED_FAILURE),
+      failure: expect.objectContaining({
+        code: ErrorCode.ValidationFailed,
+        field: 'name',
+        body: t('recipes.updateRecipeFailed'),
+      }),
     });
   });
 
-  // The API refuses an edit that states no version, so one the form never read
-  // is not sent at all.
-  it('fails an edit whose version the form never read, without sending it', async () => {
-    const update = appliedUpdate();
-    const { result } = renderWrites([update.mock]);
-    await drainTimers();
-    expect(result.current.updateRecipe).toBeDefined();
+  // The API refuses an edit that states no version, so one whose form never
+  // read the recipe, or read another, is not sent at all.
+  it('fails an edit whose form never read the recipe, without sending it', async () => {
+    const server = applying();
+    const { writes, seen } = await opened(server);
 
-    const outcome = await drained(() =>
-      result.current.updateRecipe(RECIPE_ID, {
-        version: null,
-        ingredientsUnread: false,
-        name: 'Bread',
+    const unread = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf(),
+        seen: null,
+        linesUnread: false,
+      }),
+    );
+    const another = await sent(() =>
+      writes.current.updateRecipe('recipe-2', {
+        content: contentOf(),
+        seen,
+        linesUnread: false,
       }),
     );
 
-    expect(outcome).toEqual({
+    const failure = {
       status: 'rejected',
       failure: expect.objectContaining({
         field: null,
         body: t('recipes.updateRecipeFailed'),
       }),
-    });
-    expect(update.fired).toEqual([]);
+    };
+    expect(unread).toEqual(failure);
+    expect(another).toEqual(failure);
+    expect(server.requestsFor(UpdateRecipeDocument)).toEqual([]);
   });
 
   it('reports an edit made elsewhere since the form loaded', async () => {
-    const { result } = renderWrites([
-      updateMock({
+    const { writes, seen } = await opened(
+      answering({
         __typename: 'ConflictError',
         code: ErrorCode.VersionConflict,
         message: 'stale',
       }),
-    ]);
-    await drainTimers();
-    expect(result.current.updateRecipe).toBeDefined();
+    );
 
-    const outcome = await drained(() =>
-      result.current.updateRecipe(RECIPE_ID, {
-        version: 3,
-        ingredientsUnread: false,
+    const outcome = await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf(),
+        seen,
+        linesUnread: false,
       }),
     );
 
@@ -199,53 +463,48 @@ describe('useRecipeFormWrites.updateRecipe', () => {
 });
 
 describe('useRecipeFormWrites.reloadRecipe', () => {
-  const recipeMock = (
-    answer: Pick<MockFor<typeof GetRecipeDocument>, 'result' | 'error'>,
-  ): MockFor<typeof GetRecipeDocument> => ({
-    request: { query: GetRecipeDocument, variables: () => true },
-    ...answer,
-  });
-  const loaded = recipeMock({
-    result: {
-      data: { recipe: { id: RECIPE_ID } },
-    },
-  });
-
-  const renderLoaded = async (reread: MockFor<typeof GetRecipeDocument>) => {
-    const view = renderHookWithApollo(() => useRecipeFormWrites(RECIPE_ID), {
-      operationMocks: [loaded, reread],
-    });
-    await drainTimers();
-    expect(view.result.current.recipeRef).not.toBeNull();
-    return view;
+  /** The form of a recipe the device does not hold, loaded from the server. */
+  const loaded = async () => {
+    const server = new EdgeServer().answers(
+      GetRecipeDocument,
+      aRecipeAnswer({ id: RECIPE_ID, name: 'Bread' }),
+    );
+    const writes = renderWrites(server, { recipeId: RECIPE_ID });
+    await server.answered(GetRecipeDocument);
+    expect(writes.current.editable?.name).toBe('Bread');
+    return { server, writes };
   };
 
-  it('reads the recipe again from the server', async () => {
-    const { result } = await renderLoaded(
-      recipeMock({
-        result: {
-          data: {
-            recipe: { id: RECIPE_ID, name: 'Stew' },
-          },
-        },
-      }),
+  const reloaded = async (
+    writes: Awaited<ReturnType<typeof loaded>>['writes'],
+  ) => {
+    let read: boolean | undefined;
+    await act(async () => {
+      read = await writes.current.reloadRecipe();
+    });
+    return read;
+  };
+
+  it('reads the recipe again from the server, and shows what it read', async () => {
+    const { server, writes } = await loaded();
+    server.answers(
+      GetRecipeDocument,
+      aRecipeAnswer({ id: RECIPE_ID, name: 'Rye bread', version: 2 }),
     );
 
-    await expect(drained(() => result.current.reloadRecipe())).resolves.toEqual(
-      expect.objectContaining({ name: 'Stew' }),
-    );
+    expect(await reloaded(writes)).toBe(true);
+    await settled();
+
+    expect(server.requestsFor(GetRecipeDocument)).toHaveLength(2);
+    expect(writes.current.editable?.name).toBe('Rye bread');
   });
 
-  // The cache still holds the copy the save was refused against: handing it
-  // back would reset the form to it, edit lost and version still stale.
-  it('returns nothing when the recipe could not be re-read', async () => {
-    const { result } = await renderLoaded(
-      recipeMock({ error: new Error('Network request failed') }),
-    );
-    expect(result.current.readRecipe()).not.toBeNull();
+  // The device still holds the copy the save was refused against: filling the
+  // form from it would reset it, edit lost and version still stale.
+  it('says so when the recipe could not be re-read', async () => {
+    const { server, writes } = await loaded();
+    server.fails(GetRecipeDocument, new Error('Network request failed'));
 
-    await expect(
-      drained(() => result.current.reloadRecipe()),
-    ).resolves.toBeNull();
+    expect(await reloaded(writes)).toBe(false);
   });
 });

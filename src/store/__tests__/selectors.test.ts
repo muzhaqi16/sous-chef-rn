@@ -17,7 +17,6 @@ import {
   useNavigationState,
   useSetHomeAndPantry,
   useSetIsHomeSelectionReady,
-  useSetIsPantryQueryComplete,
 } from '../useAppStore';
 
 // Mock state
@@ -38,7 +37,6 @@ const mockState: Record<string, unknown> = {
   isHomeSelectionReady: true,
   setHomeAndPantry: jest.fn(),
   setIsHomeSelectionReady: jest.fn(),
-  setIsPantryQueryComplete: jest.fn(),
   // Actions for grouped selectors
   setAuth: jest.fn(),
   clearAuth: jest.fn(),
@@ -136,11 +134,6 @@ describe('atomic hooks', () => {
   it('useSetIsHomeSelectionReady returns setter', () => {
     const { result } = renderHook(() => useSetIsHomeSelectionReady());
     expect(result.current).toBe(mockState.setIsHomeSelectionReady);
-  });
-
-  it('useSetIsPantryQueryComplete returns setter', () => {
-    const { result } = renderHook(() => useSetIsPantryQueryComplete());
-    expect(result.current).toBe(mockState.setIsPantryQueryComplete);
   });
 });
 

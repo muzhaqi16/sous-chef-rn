@@ -3,9 +3,10 @@ import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrow
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { getMealTemplatePermissions } from '#features/mealPlan/utils/mealTemplatePermissions';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 interface TemplateSheetsProps {
   browserVisible: boolean;
@@ -23,8 +24,8 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
 }) => {
   const { toMealTemplateBuilder } = useAppNavigation();
   const user = useUser();
-  const [selectedTemplate, setSelectedTemplate] =
-    useState<MealTemplateDisplayFragment | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { template: selectedTemplate } = useHeldMealTemplate(selectedId);
 
   const {
     createPlanFromTemplate,
@@ -34,14 +35,15 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
     duplicating,
   } = useMealTemplateActions();
 
+  const membership = useViewerMembership(selectedTemplate?.homeId);
   const permissions = selectedTemplate
-    ? getMealTemplatePermissions(selectedTemplate, user?.id)
+    ? getMealTemplatePermissions(selectedTemplate, user?.id, membership?.role)
     : null;
 
-  const closePreview = () => setSelectedTemplate(null);
+  const closePreview = () => setSelectedId(null);
 
-  const handleSelectTemplate = (template: MealTemplateDisplayFragment) => {
-    setSelectedTemplate(template);
+  const handleSelectTemplate = (templateId: string) => {
+    setSelectedId(templateId);
     onCloseBrowser();
   };
 

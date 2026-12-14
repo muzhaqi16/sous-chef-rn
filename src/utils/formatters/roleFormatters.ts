@@ -1,16 +1,16 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import type { Translate } from '#i18n/types';
 import { unknownMember } from '#utils/closedEnum';
 
 export function formatRole(role: MembershipRole, translate: Translate): string {
   switch (role) {
-    case MembershipRole.Owner:
+    case 'OWNER':
       return translate('labels.owner');
-    case MembershipRole.Admin:
+    case 'ADMIN':
       return translate('labels.admin');
-    case MembershipRole.Member:
+    case 'MEMBER':
       return translate('labels.member');
-    case MembershipRole.Guest:
+    case 'GUEST':
       return translate('labels.guest');
     default:
       unknownMember(role, 'membership role');

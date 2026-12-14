@@ -1,6 +1,6 @@
 'use no memo';
 import React from 'react';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { PantrySortOption } from '#store/slices/preferenceTypes';
 
 /**
@@ -76,13 +76,13 @@ describe('a pantry filter change keeps every mounted cell', () => {
   });
 
   it('captures FlashList props at all, so the checks below are not vacuous', () => {
-    renderWithApollo(<PantryContent {...baseProps} />);
+    renderOnDevice(<PantryContent {...baseProps} />);
     expect(flashListProps.length).toBeGreaterThan(0);
     expect(lastProps()!.renderItem).toEqual(expect.any(Function));
   });
 
   it('keeps the same renderItem identity across a filter change', () => {
-    const { rerender } = renderWithApollo(<PantryContent {...baseProps} />);
+    const { rerender } = renderOnDevice(<PantryContent {...baseProps} />);
     const before = lastProps()!.renderItem;
 
     rerender(<PantryContent {...baseProps} locationFilter="fridge" />);
@@ -94,7 +94,7 @@ describe('a pantry filter change keeps every mounted cell', () => {
   });
 
   it('keeps the same extraData across a filter change', () => {
-    const { rerender } = renderWithApollo(<PantryContent {...baseProps} />);
+    const { rerender } = renderOnDevice(<PantryContent {...baseProps} />);
     const before = lastProps()!.extraData;
 
     rerender(<PantryContent {...baseProps} locationFilter="fridge" />);
@@ -110,7 +110,7 @@ describe('a pantry filter change keeps every mounted cell', () => {
     // Asserted on the composed value rather than by changing the sort, because
     // `initialSortOption` only seeds internal state; the live value moves
     // through the sort control, not through props.
-    renderWithApollo(
+    renderOnDevice(
       <PantryContent
         {...baseProps}
         initialSortOption={PantrySortOption.NAME}

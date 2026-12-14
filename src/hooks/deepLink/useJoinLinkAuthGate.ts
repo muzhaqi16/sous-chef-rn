@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { useNavigationIntents } from '#platform/screen';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
-import { useStore } from '#store';
+import { useSetPendingDeepLinkAction } from '#store/useAppStore';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
 import { toastService } from '#services/toastService';
 
@@ -27,13 +27,14 @@ export function useJoinLinkAuthGate(
   const { t } = useTranslation();
   const { toAuth } = useNavigationIntents();
   const isLoggedOut = useIsLoggedOut();
+  const setPendingDeepLinkAction = useSetPendingDeepLinkAction();
 
   useEffect(() => {
     if (!isLoggedOut) {
       return;
     }
     if (code) {
-      useStore.getState().setPendingDeepLinkAction({
+      setPendingDeepLinkAction({
         type,
         code,
         ...(landingListId ? { landingListId } : {}),
@@ -42,7 +43,15 @@ export function useJoinLinkAuthGate(
       toastService.info(t(SIGN_IN_MESSAGE_KEY[type]));
     }
     toAuth();
-  }, [isLoggedOut, code, landingListId, type, toAuth, t]);
+  }, [
+    isLoggedOut,
+    code,
+    landingListId,
+    type,
+    toAuth,
+    t,
+    setPendingDeepLinkAction,
+  ]);
 
   return isLoggedOut;
 }

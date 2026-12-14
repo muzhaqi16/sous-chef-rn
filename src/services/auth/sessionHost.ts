@@ -1,4 +1,3 @@
-import type { LoginUserFragment } from '#operations/auth/userFragments.generated';
 import { errorService } from '#services/errorService';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 
@@ -7,6 +6,12 @@ export type PostSignInGate = 'biometricSetup' | 'rememberMe' | null;
 
 /** What became of a stored sign-in a password change revoked. */
 export type StoredSignInRenewal = 'renewed' | 'dropped' | 'none';
+
+/** The account a sign-in is for, as its post-sign-in offers read it. */
+export interface SigningInAccount {
+  id: string;
+  email: string | null;
+}
 
 /**
  * What a host adds to a session. The core signs in and out; a host with a
@@ -22,7 +27,7 @@ export interface SessionHost {
    * being stored.
    */
   postSignInGate(
-    user: LoginUserFragment,
+    user: SigningInAccount,
     email: string,
     offerRememberMe: boolean,
     signInToken: string,

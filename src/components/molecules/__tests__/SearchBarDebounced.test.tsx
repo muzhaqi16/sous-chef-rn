@@ -8,6 +8,7 @@ import {
   userEvent,
   act,
 } from '@testing-library/react-native';
+import { t } from '#i18n';
 import { SearchBar, type SearchBarRef } from '../SearchBar';
 
 describe('SearchBar, debounced mode', () => {
@@ -110,16 +111,28 @@ describe('SearchBar, debounced mode', () => {
     expect(onAction).toHaveBeenCalled();
   });
 
-  it('shows loading indicator when isLoading is true', () => {
-    const { toJSON } = render(<SearchBar {...defaultProps} isLoading={true} />);
-    // ActivityIndicator should be rendered
-    expect(toJSON()).toBeTruthy();
+  // The spinner takes the clear control's place while a search runs.
+  it('offers no clear control while loading', () => {
+    const { rerender } = render(
+      <SearchBar {...defaultProps} value="milk" isLoading />,
+    );
+    expect(screen.getByDisplayValue('milk')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Clear input')).toBeNull();
+
+    rerender(<SearchBar {...defaultProps} value="milk" isLoading={false} />);
+    expect(screen.getByLabelText('Clear input')).toBeOnTheScreen();
   });
 
-  it('does not show loading indicator when isLoading is false', () => {
-    render(<SearchBar {...defaultProps} isLoading={false} />);
-    // Just verify it renders without issue
-    expect(screen.getByPlaceholderText('Search…')).toBeTruthy();
+  it('tells a screen reader a search is running', () => {
+    const { rerender } = render(
+      <SearchBar {...defaultProps} value="milk" isLoading />,
+    );
+    expect(
+      screen.getByRole('progressbar', { name: t('labels.loading') }),
+    ).toBeOnTheScreen();
+
+    rerender(<SearchBar {...defaultProps} value="milk" isLoading={false} />);
+    expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
   it('shows the value it opens with, without reporting it back', () => {

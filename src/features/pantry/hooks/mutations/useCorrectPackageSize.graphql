@@ -15,41 +15,24 @@ fragment useCorrectPackageSize_pantryItem on PantryItem {
     fraction
     unit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
     }
   }
   isLowStock
   activeBatchCount
   remainingPortions
   lastUsedAt
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   purchase {
     version
     id
     purchaseDate
-    totalPrice
+    totalPrice {
+      amount
+      currencyCode
+    }
     quantity
   }
-}
-
-# What the correction reads before firing: only what the detail screen caches.
-fragment useCorrectPackageSize_stack on PantryItem {
-  id
-  version
-  portionUnitId
-  netWeightUnit {
-    id
-  }
-}
-
-# What the correction writes ahead of the response: the batch's own size and
-# its remaining weight, scaled so the same fraction remains.
-fragment useCorrectPackageSize_batch on PantryItemBatch {
-  id
-  netWeight
-  remainingNetWeight
 }

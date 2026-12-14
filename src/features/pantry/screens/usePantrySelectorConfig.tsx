@@ -18,7 +18,7 @@ interface PantrySelectorItem extends SelectableItem {
 }
 
 interface UsePantrySelectorConfigOptions {
-  pantries: PantrySelectorItem[];
+  pantries: readonly PantrySelectorItem[];
   selectedPantryId?: string;
   loading: boolean;
   setSelectedPantryId: (id: string) => void;

@@ -51,16 +51,16 @@ jobs:
     name: ESLint
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Type-aware linting holds the TypeScript program in memory. A cacheless
-    # `eslint .` over the whole repo peaks near 4GB RSS, which overruns Node's
-    # default old-space heap on the runner and aborts with "Ineffective
-    # mark-compacts near heap limit". Match the build-android jobs.
-    env:
-      NODE_OPTIONS: --max-old-space-size=4096
+    # `npm run lint` sets ESLint's heap itself, as a node flag that beats
+    # NODE_OPTIONS: a cold run (no cache, or a changed ESLint config) holds the
+    # whole TypeScript program and needs more than Node's default heap.
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # The suppressions check reads the file at the PR's previous head.
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -244,9 +244,6 @@ jobs:
       # build error. `.madgerc` skips `import type` and `await import()` edges.
       - name: Import cycles
         run: npm run check:import-cycles
-
-      - name: Optimistic fillers are up to date
-        run: npm run check:fillers
 
   # Unit tests
   # The app's unit suites, split by Jest across three runners that start

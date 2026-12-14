@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import performance from 'react-native-performance';
 import { Telemetry } from '#services/telemetry';
 import { DEFAULT_PERFORMANCE_CONFIG } from '#services/performance/types';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import { recordScreenTransition } from '#store/performanceAccessors';
 import { logger } from '#utils/environment';
 
 /** Duration between two marks, or null if they were cleared — abort on null. */
@@ -75,9 +75,7 @@ export function useScreenTransition(
         return;
       }
 
-      usePerformanceStore
-        .getState()
-        .recordScreenTransition(screenName, interactiveDuration);
+      recordScreenTransition(screenName, interactiveDuration);
 
       if (interactiveDuration > 500) {
         logger.warn(

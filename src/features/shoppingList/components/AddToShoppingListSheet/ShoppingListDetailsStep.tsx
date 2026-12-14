@@ -14,7 +14,6 @@ import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreA
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
-import { CategoryType } from '#graphql/generated/schemaTypes';
 import {
   PRIORITY_OPTIONS,
   priorityValueOf,
@@ -30,7 +29,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
-import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { MAX_SHOPPING_NOTE_LENGTH } from '#domain/entryLimits';
 
 interface ShoppingListDetailsStepProps {
   shoppingListId: string | undefined;
@@ -205,7 +204,6 @@ export const ShoppingListDetailsStep: React.FC<
           value={category}
           onChangeText={text => setFieldValue('category', text)}
           placeholder={t('labels.eGDairyProduce')}
-          categoryType={CategoryType.General}
         />
 
         <FieldRow>

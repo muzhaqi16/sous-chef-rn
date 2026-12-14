@@ -34,11 +34,6 @@ describe('SaveAsTemplateSheet', () => {
     jest.clearAllMocks();
   });
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(sheet());
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('shows Save as Template title', () => {
     render(sheet());
     expect(screen.getByText('Save as Template')).toBeTruthy();

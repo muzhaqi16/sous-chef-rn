@@ -1,3 +1,4 @@
+// Kept rule test (data loss): docs/rules/README.md § Kept rule tests.
 import { readFileSync } from 'fs';
 import * as ts from 'typescript';
 import {

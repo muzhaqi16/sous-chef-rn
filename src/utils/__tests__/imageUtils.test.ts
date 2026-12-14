@@ -1,9 +1,7 @@
 'use no memo';
 
 import {
-  pickImageUrl,
   resolveImageUrl,
-  getItemImageUrl,
   getPerspectiveLabel,
   photoDisplayUrl,
   galleryPhotos,
@@ -17,55 +15,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 
 describe('imageUtils', () => {
-  // ==========================================================================
-  // pickImageUrl
-  // ==========================================================================
-  describe('pickImageUrl', () => {
-    it('returns null for null images', () => {
-      expect(pickImageUrl(null, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns null for undefined images', () => {
-      expect(pickImageUrl(undefined, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns null for empty array', () => {
-      expect(pickImageUrl([], ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('returns matching kind url', () => {
-      const images = [
-        { url: 'https://cdn.example.com/thumb.jpg', kind: ImageKind.Thumbnail },
-        { url: 'https://cdn.example.com/main.jpg', kind: ImageKind.Main },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBe(
-        'https://cdn.example.com/thumb.jpg',
-      );
-    });
-
-    it('falls back to MAIN kind when preferred kind is missing', () => {
-      const images = [
-        { url: 'https://cdn.example.com/main.jpg', kind: ImageKind.Main },
-        { url: 'https://cdn.example.com/other.jpg', kind: ImageKind.Size_128 },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBe(
-        'https://cdn.example.com/main.jpg',
-      );
-    });
-
-    it('returns null when neither preferred kind nor MAIN exists', () => {
-      const images = [
-        { url: 'https://cdn.example.com/other.jpg', kind: ImageKind.Size_128 },
-      ];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBeNull();
-    });
-
-    it('handles images with null kind', () => {
-      const images = [{ url: 'https://cdn.example.com/a.jpg', kind: null }];
-      expect(pickImageUrl(images, ImageKind.Thumbnail)).toBeNull();
-    });
-  });
-
   // ==========================================================================
   // photoDisplayUrl
   // ==========================================================================
@@ -258,62 +207,6 @@ describe('imageUtils', () => {
     it('falls back to the capitalized raw value for an unknown perspective', () => {
       expect(getPerspectiveLabel('custom', translate)).toBe('Custom');
       expect(getPerspectiveLabel('topDown', translate)).toBe('TopDown');
-    });
-  });
-
-  // ==========================================================================
-  // getItemImageUrl
-  // ==========================================================================
-  describe('getItemImageUrl', () => {
-    it('returns null for null item', () => {
-      expect(getItemImageUrl(null)).toBeNull();
-    });
-
-    it('returns null for undefined item', () => {
-      expect(getItemImageUrl(undefined)).toBeNull();
-    });
-
-    it('returns imageUrl when valid URL', () => {
-      const item = { imageUrl: 'https://cdn.example.com/image.jpg' };
-      expect(getItemImageUrl(item)).toBe('https://cdn.example.com/image.jpg');
-    });
-
-    it('returns imageUrl with http protocol', () => {
-      const item = { imageUrl: 'http://cdn.example.com/image.jpg' };
-      expect(getItemImageUrl(item)).toBe('http://cdn.example.com/image.jpg');
-    });
-
-    it('returns null for invalid imageUrl (just filename)', () => {
-      const item = { imageUrl: 'image.jpg' };
-      expect(getItemImageUrl(item)).toBeNull();
-    });
-
-    it('prefers API-generated variants over imageUrl', () => {
-      const item = {
-        imageUrl: 'https://cdn.example.com/original.jpg',
-        images: [
-          { url: 'https://cdn.example.com/thumb.jpg', kind: 'THUMBNAIL' },
-          { url: 'https://cdn.example.com/main.jpg', kind: 'MAIN' },
-        ],
-      };
-      // 'small' maps to kind 'THUMBNAIL'
-      expect(getItemImageUrl(item, 'small')).toBe(
-        'https://cdn.example.com/thumb.jpg',
-      );
-    });
-
-    it('returns null when no valid source exists', () => {
-      const item = { images: [] };
-      expect(getItemImageUrl(item)).toBeNull();
-    });
-
-    it('uses SIZE_512 kind for large preferred size', () => {
-      const item = {
-        images: [{ url: 'https://cdn.example.com/512.jpg', kind: 'SIZE_512' }],
-      };
-      expect(getItemImageUrl(item, 'large')).toBe(
-        'https://cdn.example.com/512.jpg',
-      );
     });
   });
 

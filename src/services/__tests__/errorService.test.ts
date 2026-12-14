@@ -7,20 +7,8 @@ jest.mock('#utils/errors/queryComplexity', () => ({
   describeQueryComplexity: jest.fn(),
 }));
 
-jest.mock('#utils/errors/versionConflict', () => ({
-  isVersionConflictError: jest.fn(),
-  getVersionConflictMessage: jest.fn(),
-}));
-
-jest.mock('@apollo/client/errors', () => ({
-  CombinedGraphQLErrors: { is: jest.fn() },
-  ServerError: { is: jest.fn() },
-  ServerParseError: { is: jest.fn() },
-  CombinedProtocolErrors: { is: jest.fn() },
-}));
-
 import { errorService, localizedErrorMessage } from '../errorService';
-import { GraphQLNetworkError } from '#utils/errors/graphqlErrors';
+import { GraphQLNetworkError } from '#apollo/utils/graphqlErrors';
 import { Telemetry } from '#services/telemetry';
 import { logger } from '#utils/environment';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
@@ -29,24 +17,22 @@ import {
   describeQueryComplexity,
 } from '#utils/errors/queryComplexity';
 import {
-  isVersionConflictError,
-  getVersionConflictMessage,
-} from '#utils/errors/versionConflict';
-import {
   CombinedGraphQLErrors,
   ServerError,
   ServerParseError,
   CombinedProtocolErrors,
 } from '@apollo/client/errors';
-import { operationNameOf } from '#apollo/utils/documentOperation';
-import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 
-const mockCombinedGraphQLErrorsIs =
-  CombinedGraphQLErrors.is as unknown as jest.Mock;
-const mockServerErrorIs = ServerError.is as unknown as jest.Mock;
-const mockServerParseErrorIs = ServerParseError.is as unknown as jest.Mock;
-const mockCombinedProtocolErrorsIs =
-  CombinedProtocolErrors.is as unknown as jest.Mock;
+/** The server's refusal, as Apollo hands it over. */
+const refused = (message: string, extensions: Record<string, unknown>) =>
+  new CombinedGraphQLErrors({ errors: [{ message, extensions }] });
+
+/** An HTTP answer with no GraphQL envelope. */
+const httpStatus = (status: number, message: string) =>
+  new ServerError(message, {
+    response: new Response('', { status }),
+    bodyText: '',
+  });
 
 describe('errorService', () => {
   beforeEach(() => {
@@ -179,16 +165,10 @@ describe('errorService', () => {
     });
 
     it('records an outcome the person can fix as a warning, not an error', () => {
-      const error = {
-        errors: [
-          {
-            message: 'This pantry already holds that item',
-            extensions: { code: 'PANTRY_ITEM_ALREADY_EXISTS' },
-          },
-        ],
-      };
-      mockCombinedGraphQLErrorsIs.mockReturnValue(true);
-      const create = operationNameOf(CreatePantryItemDocument);
+      const error = refused('This pantry already holds that item', {
+        code: 'PANTRY_ITEM_ALREADY_EXISTS',
+      });
+      const create = 'CreatePantryItem';
 
       errorService.reportError(error, { operation: create });
 
@@ -197,16 +177,10 @@ describe('errorService', () => {
         expect.objectContaining({ code: 'PANTRY_ITEM_ALREADY_EXISTS' }),
       );
       expect(Telemetry.trackError).not.toHaveBeenCalled();
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
     });
 
     it('labels a fault with its code', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       errorService.reportError(new Error('broke'), { operation: 'FaultOp' });
 
@@ -261,12 +235,10 @@ describe('errorService', () => {
     });
 
     it('detects version conflict errors', () => {
-      const error = new Error('conflict');
+      const error = Object.assign(new Error('conflict'), {
+        extensions: { code: 'VERSION_CONFLICT' },
+      });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(true);
-      (getVersionConflictMessage as jest.Mock).mockReturnValue(
-        'Version conflict occurred',
-      );
 
       const result = errorService.classifyError(error);
 
@@ -274,17 +246,8 @@ describe('errorService', () => {
     });
 
     it('handles CombinedGraphQLErrors with extensions code', () => {
-      const error = {
-        errors: [
-          {
-            message: 'Not authorized',
-            extensions: { code: 'FORBIDDEN' },
-          },
-        ],
-      };
+      const error = refused('Not authorized', { code: 'FORBIDDEN' });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -295,20 +258,11 @@ describe('errorService', () => {
     });
 
     it('handles CombinedGraphQLErrors with VALIDATION_FAILED and validationErrors', () => {
-      const error = {
-        errors: [
-          {
-            message: 'Validation failed',
-            extensions: {
-              code: 'VALIDATION_FAILED',
-              validationErrors: { name: 'Name is required' },
-            },
-          },
-        ],
-      };
+      const error = refused('Validation failed', {
+        code: 'VALIDATION_FAILED',
+        validationErrors: { name: 'Name is required' },
+      });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -319,12 +273,8 @@ describe('errorService', () => {
     });
 
     it('defaults to GRAPHQL_ERROR when no extensions code', () => {
-      const error = {
-        errors: [{ message: 'Something went wrong', extensions: {} }],
-      };
+      const error = refused('Something went wrong', {});
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -334,7 +284,7 @@ describe('errorService', () => {
     it.each([
       [401, 'AUTH_TOKEN_INVALID'],
       [403, 'FORBIDDEN'],
-      [404, 'RESOURCE_NOT_FOUND'],
+      [404, 'NOT_FOUND'],
       [429, 'RATE_LIMIT_EXCEEDED'],
       [500, 'SERVICE_UNAVAILABLE'],
       [503, 'SERVICE_UNAVAILABLE'],
@@ -342,11 +292,8 @@ describe('errorService', () => {
     ])(
       'handles ServerError with status %i as %s',
       (statusCode, expectedCode) => {
-        const error = { statusCode, message: `Error ${statusCode}` };
+        const error = httpStatus(statusCode, `Error ${statusCode}`);
         (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-        (isVersionConflictError as jest.Mock).mockReturnValue(false);
-        mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-        mockServerErrorIs.mockReturnValue(true);
 
         const result = errorService.classifyError(error);
 
@@ -355,11 +302,8 @@ describe('errorService', () => {
     );
 
     it('uses fallback message for ServerError when message is empty', () => {
-      const error = { statusCode: 502, message: '' };
+      const error = httpStatus(502, '');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -367,12 +311,11 @@ describe('errorService', () => {
     });
 
     it('handles ServerParseError as SERVICE_UNAVAILABLE', () => {
-      const error = new Error('parse error');
+      const error = new ServerParseError(new Error('parse error'), {
+        response: new Response('<html>', { status: 200 }),
+        bodyText: '<html>',
+      });
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -383,13 +326,8 @@ describe('errorService', () => {
     });
 
     it('handles CombinedProtocolErrors as NETWORK_ERROR', () => {
-      const error = { message: 'protocol error' };
+      const error = new CombinedProtocolErrors([{ message: 'protocol error' }]);
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(true);
 
       const result = errorService.classifyError(error);
 
@@ -399,11 +337,6 @@ describe('errorService', () => {
     it('handles plain Error instances', () => {
       const error = new Error('Something unexpected');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       const result = errorService.classifyError(error);
 
@@ -414,11 +347,6 @@ describe('errorService', () => {
 
     it('handles string errors', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       const result = errorService.classifyError('a string error');
 
@@ -429,11 +357,6 @@ describe('errorService', () => {
     it('respects customMessage in config', () => {
       const error = new Error('original');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       const result = errorService.classifyError(error, {
         customMessage: 'Custom user message',
@@ -446,11 +369,6 @@ describe('errorService', () => {
     it('records nothing while classifying', () => {
       const error = new Error('quiet');
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       errorService.classifyError(error);
 
@@ -482,11 +400,6 @@ describe('errorService', () => {
   describe('handleApolloError', () => {
     it('returns a flat ApolloErrorResult', () => {
       (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-      (isVersionConflictError as jest.Mock).mockReturnValue(false);
-      mockCombinedGraphQLErrorsIs.mockReturnValue(false);
-      mockServerErrorIs.mockReturnValue(false);
-      mockServerParseErrorIs.mockReturnValue(false);
-      mockCombinedProtocolErrorsIs.mockReturnValue(false);
 
       const result = errorService.handleApolloError(new Error('flat error'));
 
@@ -505,21 +418,13 @@ describe('localizedErrorMessage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (isQueryComplexityError as jest.Mock).mockReturnValue(false);
-    (isVersionConflictError as jest.Mock).mockReturnValue(false);
-    mockCombinedGraphQLErrorsIs.mockReturnValue(false);
   });
 
   it("never returns the server's own message", () => {
-    mockCombinedGraphQLErrorsIs.mockReturnValue(true);
     const serverText = 'An unexpected database error occurred';
-    const message = localizedErrorMessage({
-      errors: [
-        {
-          message: serverText,
-          extensions: { code: 'RESOURCE_NOT_FOUND' },
-        },
-      ],
-    });
+    const message = localizedErrorMessage(
+      refused(serverText, { code: 'NOT_FOUND' }),
+    );
 
     // The server's text is unlocalizable English by construction — it belongs
     // in the log, never in front of a user.
@@ -527,16 +432,10 @@ describe('localizedErrorMessage', () => {
   });
 
   it('falls back to localized copy for an unmapped code, not the raw text', () => {
-    mockCombinedGraphQLErrorsIs.mockReturnValue(true);
     const serverText = 'Some brand new server condition';
-    const message = localizedErrorMessage({
-      errors: [
-        {
-          message: serverText,
-          extensions: { code: 'A_CODE_THE_CLIENT_HAS_NEVER_SEEN' },
-        },
-      ],
-    });
+    const message = localizedErrorMessage(
+      refused(serverText, { code: 'A_CODE_THE_CLIENT_HAS_NEVER_SEEN' }),
+    );
 
     // A vaguer sentence in the right language beats a precise one in the wrong
     // language — and the precise one is in the report either way.

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import type { ReportTarget } from '#features/profile/ui/ReportContentSheet';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { ReportContentSheet } from '#features/profile/ui/ReportContentSheet';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 import { SaveRecipeSheet } from '#features/recipes/components/modals/SaveRecipeSheet/SaveRecipeSheet';
@@ -19,7 +19,7 @@ export type RecipeSheet =
   | { type: 'save' }
   | { type: 'manage' }
   | { type: 'report'; target: ReportTarget }
-  | { type: 'ingredient'; ingredient: DisplayIngredient };
+  | { type: 'ingredient'; ingredient: RecipeIngredient };
 
 interface RecipeDetailSheetsProps {
   detail: RecipeDetailState;

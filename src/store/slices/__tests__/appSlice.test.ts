@@ -7,8 +7,6 @@ describe('appSlice', () => {
     const state = store.getState();
     expect(state.navigationState).toBe('loading');
     expect(state.postLoginCredentials).toBeNull();
-    expect(state.cachedUnits).toEqual([]);
-    expect(state.lastUnitsFetchedAt).toBeNull();
   });
 
   describe('setHydrated', () => {
@@ -43,36 +41,20 @@ describe('appSlice', () => {
   describe('setPostLoginCredentials', () => {
     it('sets credentials', () => {
       const store = createTestStore();
-      const creds = { email: 'test@test.com' };
+      const creds = {
+        email: 'test@test.com',
+        offer: 'rememberSignIn' as const,
+      };
       store.getState().setPostLoginCredentials(creds);
       expect(store.getState().postLoginCredentials).toEqual(creds);
     });
 
     it('clears credentials by setting null', () => {
       const store = createTestStore({
-        postLoginCredentials: { email: 'a@b.com' },
+        postLoginCredentials: { email: 'a@b.com', offer: 'biometrics' },
       });
       store.getState().setPostLoginCredentials(null);
       expect(store.getState().postLoginCredentials).toBeNull();
-    });
-  });
-
-  describe('cached units', () => {
-    it('sets cached units', () => {
-      const store = createTestStore();
-      const units = [
-        { id: '1', name: 'Gram', symbol: 'g' },
-        { id: '2', name: 'Kilogram', symbol: 'kg' },
-      ];
-      store.getState().setCachedUnits(units);
-      expect(store.getState().cachedUnits).toEqual(units);
-    });
-
-    it('sets last units fetched timestamp', () => {
-      const store = createTestStore();
-      const now = Date.now();
-      store.getState().setLastUnitsFetchedAt(now);
-      expect(store.getState().lastUnitsFetchedAt).toBe(now);
     });
   });
 });

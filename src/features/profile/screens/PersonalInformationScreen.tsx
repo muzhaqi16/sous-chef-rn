@@ -12,23 +12,24 @@ import {
 } from './settingsConfig';
 import { getValidationSchemaForField } from '#features/profile/components/profileFieldFormConfig';
 import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
-import { ProfileVisibility } from '#graphql/generated/schemaTypes';
+import {
+  PROFILE_VISIBILITIES,
+  type ProfileVisibility,
+} from '#entities/account/domain/account';
 import { extractDateString } from '#utils/dateUtils';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 
-const PROFILE_VISIBILITIES: ReadonlySet<string> = new Set(
-  Object.values(ProfileVisibility),
-);
+const VISIBILITIES: ReadonlySet<string> = new Set(PROFILE_VISIBILITIES);
 
 // The picker hands back a string; only a member the schema defines is sent.
 const isProfileVisibility = (value: string): value is ProfileVisibility =>
-  PROFILE_VISIBILITIES.has(value);
+  VISIBILITIES.has(value);
 
 export const PersonalInformationScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { profile, loading, error, refetch } = useProfileData();
+  const { profile, loading, refetch } = useProfileData();
   const user = useUser();
   // A refused write reverts and is alerted inside the hook.
   const { updateProfile } = useUpdateProfile(profile);
@@ -38,7 +39,6 @@ export const PersonalInformationScreen: React.FC = () => {
   // blank fields whose edits go nowhere.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: profile !== null,
     isEmpty: false,
   });
@@ -110,7 +110,7 @@ export const PersonalInformationScreen: React.FC = () => {
       case 'profileVisibility':
         return {
           // What the server creates a profile with.
-          value: profile?.profileVisibility ?? ProfileVisibility.Private,
+          value: profile?.profileVisibility ?? 'PRIVATE',
           onSave: v => {
             if (isProfileVisibility(v)) {
               void updateProfile({ profileVisibility: v });

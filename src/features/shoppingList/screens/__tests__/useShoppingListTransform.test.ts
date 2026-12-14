@@ -1,36 +1,34 @@
 'use no memo';
 import { renderHook } from '@testing-library/react-native';
-import type { ShoppingListItemNode } from '../../hooks/usePaginatedShoppingItems';
+import type { ListedLine } from '#entities/shoppingList/domain/listLine';
 import { useShoppingListTransformMulti } from '../useShoppingListTransform';
 
 /**
  * The transform hook computes no display data — each row owns its own
- * rendering through a per-cell `useFragment`. `useShoppingListTransformMulti`
+ * rendering from its line's row. `useShoppingListTransformMulti`
  * just wraps connection nodes into the lightweight FlashList row shape (`id`,
  * `isPurchased`, `sortOrder`, `itemRef`) and pins `isPurchased` to the tab it
  * came from.
  */
 
-// Build a minimal ShoppingListItemNode-shaped stub that satisfies the wrap
+// Build a minimal ListedLine-shaped stub that satisfies the wrap
 // helper (it only reads `id`, `itemName`, `sortOrder`).
 // Allow `null` overrides so tests can exercise the "skip invalid item" path
 // (e.g. a missing `id` / `itemName`).
 type NodeOverrides = Partial<{
-  [K in keyof ShoppingListItemNode]: ShoppingListItemNode[K] | null;
+  [K in keyof ListedLine]: ListedLine[K] | null;
 }>;
-function node(overrides: NodeOverrides = {}): ShoppingListItemNode {
+function node(overrides: NodeOverrides = {}): ListedLine {
   return {
-    __typename: 'ShoppingListItem',
     id: 'item-1',
     itemName: 'Milk',
     sortOrder: 'aaa',
     purchaseInfo: {
-      __typename: 'ShoppingListItemPurchaseInfo',
       movedToPantryAt: null,
       isPurchased: false,
     },
     ...overrides,
-  } as Partial<ShoppingListItemNode> as ShoppingListItemNode;
+  } as Partial<ListedLine> as ListedLine;
 }
 
 describe('useShoppingListTransformMulti', () => {
@@ -54,11 +52,7 @@ describe('useShoppingListTransformMulti', () => {
         rawUnpurchasedItems: [
           node({
             id: '1',
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              movedToPantryAt: null,
-              isPurchased: true,
-            },
+            purchaseInfo: { ...node().purchaseInfo, isPurchased: true },
           }),
         ],
         rawPurchasedItems: [],
@@ -75,11 +69,7 @@ describe('useShoppingListTransformMulti', () => {
         rawPurchasedItems: [
           node({
             id: '1',
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              movedToPantryAt: null,
-              isPurchased: false,
-            },
+            purchaseInfo: { ...node().purchaseInfo, isPurchased: false },
           }),
         ],
       }),
@@ -132,7 +122,7 @@ describe('useShoppingListTransformMulti', () => {
     const purchased = [node({ id: '2' })];
 
     const { result, rerender } = renderHook(
-      (props: { u: ShoppingListItemNode[]; p: ShoppingListItemNode[] }) =>
+      (props: { u: ListedLine[]; p: ListedLine[] }) =>
         useShoppingListTransformMulti({
           rawUnpurchasedItems: props.u,
           rawPurchasedItems: props.p,
@@ -155,7 +145,7 @@ describe('useShoppingListTransformMulti', () => {
     const second = node({ id: '2' });
 
     const { result, rerender } = renderHook(
-      (props: { u: ShoppingListItemNode[] }) =>
+      (props: { u: ListedLine[] }) =>
         useShoppingListTransformMulti({
           rawUnpurchasedItems: props.u,
           rawPurchasedItems: [],
@@ -179,7 +169,7 @@ describe('useShoppingListTransformMulti', () => {
     const after = node({ id: '1', sortOrder: 'bbb' });
 
     const { result, rerender } = renderHook(
-      (props: { u: ShoppingListItemNode[] }) =>
+      (props: { u: ListedLine[] }) =>
         useShoppingListTransformMulti({
           rawUnpurchasedItems: props.u,
           rawPurchasedItems: [],

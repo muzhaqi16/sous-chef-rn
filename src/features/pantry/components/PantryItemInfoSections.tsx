@@ -1,31 +1,28 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { DetailSection } from '#components/molecules/DetailSection';
-import { currentReading, formatReading } from '#domain/measure';
-import { hasNutritionData, toShownNutrition } from '#domain/nutrition';
+import { currentReading } from '#domain/measure';
+import { hasNutritionData } from '#domain/nutrition';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { BatchSection } from '#features/pantry/components/BatchSection';
 import { PantryDetailInfo } from '#features/pantry/components/PantryDetailInfo';
 import { PantryUsageHistory } from '#features/pantry/components/PantryUsageHistory';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { formatPackageBreakdownFull } from '#features/pantry/hooks/usePantryItemTransformation';
-import type {
-  PantryItemDetailData,
-  PantryItemDetailItem,
-} from '#features/pantry/screens/usePantryItemDetailData';
+import type { PantryItemDetailData } from '#features/pantry/screens/usePantryItemDetailData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { formatNetWeightDisplay } from '#utils/formatQuantity';
+import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 
 interface PantryItemInfoSectionsProps {
   itemId: string;
-  item: PantryItemDetailItem;
+  item: PantryItemDetail;
   quantityText: string;
   data: Pick<
     PantryItemDetailData,
-    'batches' | 'batchPricing' | 'batchTotalCount'
+    'batches' | 'batchPricing' | 'batchTotalCount' | 'recentUsage'
   >;
   actions: UsePantryItemDetailActionsResult;
   canEdit: boolean;
@@ -36,7 +33,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
   quantityText,
-  data: { batches, batchPricing, batchTotalCount },
+  data: { batches, batchPricing, batchTotalCount, recentUsage },
   actions,
   canEdit,
 }) => {
@@ -47,7 +44,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   // A use taken from one batch is part of the tracking capability.
   const batchUse = useFeatureFlag('pantryTrackingFoundation');
 
-  const nutrition = toShownNutrition(item.item.shownNutrition);
+  const { nutrition } = item.catalogItem;
   const nutritionFacts = nutrition?.facts ?? null;
   // A concept's typical values, titled as such and making no health claim.
   const typicalOf = nutrition?.typicalOf ?? null;
@@ -64,9 +61,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
     ? formatReading(packageSizeReading)
     : formatNetWeightDisplay(item.netWeight, item.netWeightUnit);
 
-  const activeBatches = batches.filter(
-    batch => batch.status === BatchStatus.Active,
-  );
+  const activeBatches = batches.filter(batch => batch.status === 'ACTIVE');
   const [soleBatch] = activeBatches;
   const soleWeighedBatchId =
     activeBatches.length === 1 && soleBatch?.netWeight != null
@@ -89,7 +84,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             onPress={() =>
               toNutritionScreen({
                 itemId: item.id,
-                itemName: item.itemName,
+                itemName: item.name,
                 nutritionFacts,
                 typicalOf,
               })
@@ -100,8 +95,8 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
 
       <DetailSection dividedRows>
         <PantryDetailInfo
-          itemRef={item}
-          brandName={item.brand?.name ?? null}
+          item={item}
+          brandName={item.brandName}
           quantityText={quantityText}
           netWeightText={netWeightText}
           packageBreakdownText={formatPackageBreakdownFull(
@@ -109,8 +104,8 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             t,
             readingSystem,
           )}
-          shelfLifeDays={item.item.shelfLifeDays}
-          shelfLifeOpenedDays={item.item.shelfLifeOpenedDays}
+          shelfLifeDays={item.catalogItem.shelfLifeDays}
+          shelfLifeOpenedDays={item.catalogItem.shelfLifeOpenedDays}
           onCorrectPackageSize={
             soleWeighedBatchId && canEdit
               ? () => actions.setCorrectingBatchId(soleWeighedBatchId)
@@ -128,7 +123,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             onViewAll={() =>
               toPantryBatchHistory({
                 pantryItemId: itemId,
-                itemName: item.itemName,
+                itemName: item.name,
               })
             }
             onUse={batchUse && canEdit ? actions.setUsingBatchId : undefined}
@@ -138,14 +133,14 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         </DetailSection>
       )}
 
-      {item.usageRecordsConnection.edges.length > 0 && (
+      {!!recentUsage && recentUsage.edges.length > 0 && (
         <PantryUsageHistory
-          usageRecords={item.usageRecordsConnection.edges}
-          totalCount={item.usageRecordsConnection.totalCount ?? undefined}
+          usageRecords={recentUsage.edges}
+          totalCount={recentUsage.totalCount ?? undefined}
           onViewAll={() =>
             toPantryUsageHistory({
               pantryItemId: itemId,
-              itemName: item.itemName,
+              itemName: item.name,
             })
           }
         />

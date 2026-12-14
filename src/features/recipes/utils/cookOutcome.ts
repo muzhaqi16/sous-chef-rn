@@ -1,11 +1,11 @@
-import type { IngredientUsageInput } from '#graphql/generated/schemaTypes';
+import type { CookUsage } from '#features/recipes/domain/cookReview';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 
 /** One entry a reviewed cook sends, under the stack it draws on. */
 export interface CookDraw {
   stackName: string;
   stackUnitId: string;
-  usage: IngredientUsageInput;
+  usage: CookUsage;
   /** The ask in the stack's tracking unit, where the device can say. */
   inStackUnit: number | null;
 }
@@ -86,7 +86,7 @@ export function cookOutcome(
   const byStack = new Map<string, CookDraw[]>();
   draws.forEach((draw, position) => {
     const stackId = draw.usage.pantryItemId;
-    if (claimed.has(position) || !stackId) return;
+    if (claimed.has(position)) return;
     byStack.set(stackId, [...(byStack.get(stackId) ?? []), draw]);
   });
 

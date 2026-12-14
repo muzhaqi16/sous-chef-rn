@@ -11,11 +11,6 @@ import {
   createItemSchema,
   suggestItemEditSchema,
 } from '#features/catalog/utils/itemValidation';
-import {
-  BaseDimension,
-  StorageState,
-  ItemType,
-} from '#graphql/generated/schemaTypes';
 import { MultiImagePicker } from '#features/catalog/components/MultiImagePicker';
 import type {
   AddItemSubmitPayload,
@@ -31,7 +26,12 @@ import {
   type NetWeightEntry,
 } from '#features/catalog/ui/NetWeightEntryList/NetWeightEntryList';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
-import type { AddItemFormInitialData } from '#domain/items/createItemMapping';
+import {
+  BASE_DIMENSIONS,
+  ITEM_TYPES,
+  type AddItemFormInitialData,
+} from '#domain/items/createItemMapping';
+import { STORAGE_STATES } from '#entities/pantryItem/domain/pantryItem';
 import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
 import { Text } from '#components/atoms/Text';
@@ -39,7 +39,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { BarcodeInfo } from './BarcodeInfo';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import {
   type PageName,
   PAGES,
@@ -61,10 +61,6 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
  * caller picks with `writesItemDirectly`, and only the wording differs.
  */
 export type AddItemFormMode = 'create' | 'edit' | 'variant' | 'directEdit';
-
-const ITEM_TYPES = Object.values(ItemType);
-const STORAGE_STATES = Object.values(StorageState);
-const BASE_DIMENSIONS = Object.values(BaseDimension);
 
 /**
  * Editor rows → the shape `createItemSchema` validates. An empty row (the one
@@ -196,8 +192,8 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
       netWeights: toNetWeightInputs(seedNetWeightRows(initialData)),
       imageUrl: '',
       tags: [],
-      storageState: StorageState.Ambient,
-      type: ItemType.Foundation,
+      storageState: 'AMBIENT',
+      type: 'FOUNDATION',
       shelfLifeDays: undefined,
       shelfLifeOpenedDays: undefined,
       baseDimension: '',
@@ -423,6 +419,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
         <SheetHeader
           title={t(modeConfig.title)}
           onClose={onClose}
+          leadingTestID={catalogTestIDs.addItemFormClose}
           confirm={{
             onPress: () => {
               void handleSubmit(handleFormSubmit, handleInvalid)();

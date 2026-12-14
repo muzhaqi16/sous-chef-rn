@@ -187,8 +187,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   };
 
   // The guide's next tip may point into the other tab, so the list goes there
-  // as it comes up (adjusting state during render, not an effect).
-  const [lastTabForGuide, setLastTabForGuide] = useState(tabForGuide);
+  // as it comes up, at mount too when the rows are already held (adjusting
+  // state during render, not an effect).
+  const [lastTabForGuide, setLastTabForGuide] =
+    useState<typeof tabForGuide>(null);
   if (tabForGuide !== lastTabForGuide) {
     setLastTabForGuide(tabForGuide);
     if (tabForGuide) setIndex(ROUTE_KEYS.indexOf(tabForGuide));
@@ -271,10 +273,10 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   const currentItems = index === 0 ? unpurchasedItems : purchasedItems;
   const showClear = permissions.canRemoveItems && currentItems.length > 0;
 
-  const counts = {
-    shopping: unpurchasedCount,
-    purchased: purchasedCount,
-  };
+  // A read still pending holds no items: its zeros are unknown, not counts.
+  const counts = loading
+    ? undefined
+    : { shopping: unpurchasedCount, purchased: purchasedCount };
 
   const jumpTo = (key: ShoppingListTabId) => {
     const routeIndex = ROUTE_KEYS.indexOf(key);

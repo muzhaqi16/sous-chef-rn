@@ -8,7 +8,11 @@ fragment RecipeReaders on Recipe {
   createdBy {
     id
     displayName
-    email
+    profile {
+      id
+      avatar
+      displayName
+    }
   }
   cuisines
   dataAttributions {
@@ -30,11 +34,13 @@ fragment RecipeReaders on Recipe {
   healthGoals
   healthScore
   imageUrl
-  instructions
+  instructions {
+    number
+    section
+    text
+  }
   intolerances
   isExternal
-  isPublished
-  isSaved
   latestRevision {
     id
     reviewNote
@@ -81,15 +87,13 @@ fragment RecipeReaders on Recipe {
         sortOrder
         unit {
           id
-          localizedSymbolForms {
-            one
-            other
-          }
-          name
-          symbol
         }
       }
-      instructions
+      instructions {
+        number
+        section
+        text
+      }
       intolerances
       name
       notes
@@ -110,15 +114,6 @@ fragment RecipeReaders on Recipe {
   rating4Count
   rating5Count
   reviewNote
-  savedDetails {
-    id
-    cookedCount
-    folder
-    lastCookedAt
-    notes
-    personalRating
-    tags
-  }
   servings
   source
   sourceMapping {

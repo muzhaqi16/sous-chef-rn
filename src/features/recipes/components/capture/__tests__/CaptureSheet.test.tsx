@@ -1,8 +1,10 @@
 import React from 'react';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { appConfig } from '#config/appConfig';
@@ -15,9 +17,6 @@ import { CaptureSheet, MAX_CAPTURE_TEXT } from '../CaptureSheet';
 jest.mock('#hooks/navigation/useAppNavigation');
 
 const mockStart = jest.fn();
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: () => false,
-}));
 
 // Wired as the screen wires it: the sheet sends through the capture hook.
 const SheetSendingACapture = ({ onDismiss }: { onDismiss: () => void }) => {
@@ -195,14 +194,13 @@ describe('CaptureSheet: from a link', () => {
   ])(
     'says $code in its own words, staying open',
     async ({ code, extensions, copy }) => {
-      const refused = recordMock(CreateRecipeCaptureDocument, {
-        error: new CombinedGraphQLErrors({
-          errors: [{ message: 'refused', extensions: { code, ...extensions } }],
-        }),
+      const server = new EdgeServer().fails(CreateRecipeCaptureDocument, {
+        message: 'refused',
+        extensions: { code, ...extensions },
       });
       const onDismiss = jest.fn();
-      renderWithApollo(<SheetSendingACapture onDismiss={onDismiss} />, {
-        operationMocks: [refused.mock],
+      renderOnDevice(<SheetSendingACapture onDismiss={onDismiss} />, {
+        link: server.link,
       });
 
       type(recipesTestIDs.captureUrlInput, 'https://example-cooking.com/miso');
@@ -210,7 +208,7 @@ describe('CaptureSheet: from a link', () => {
 
       await drainTimers();
       expect(screen.getByText(copy)).toBeTruthy();
-      expect(refused.fired).toHaveLength(1);
+      expect(server.requestsFor(CreateRecipeCaptureDocument)).toHaveLength(1);
       expect(onDismiss).not.toHaveBeenCalled();
     },
   );

@@ -1,8 +1,8 @@
-import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import {
-  isKnownDepartment,
-  knownDepartment,
-} from '#features/shoppingList/utils/aisles';
+  isKnownAisle,
+  knownAisle,
+  type Aisle,
+} from '#entities/shoppingList/domain/aisle';
 import {
   isAisleHeader,
   type AisleHeaderRow,
@@ -30,24 +30,24 @@ export function groupByAisle(
   const cached = groupedCache.get(rows);
   if (cached?.route === route) return cached.result;
 
-  const byDepartment = new Map<StoreDepartment, ShoppingListRowItem[]>();
+  const byDepartment = new Map<Aisle, ShoppingListRowItem[]>();
   for (const row of rows) {
-    const department = knownDepartment(row.storeDepartment);
+    const department = knownAisle(row.storeDepartment);
     const lines = byDepartment.get(department);
     if (lines) lines.push(row);
     else byDepartment.set(department, [row]);
   }
 
-  const walk = new Set<StoreDepartment>();
+  const walk = new Set<Aisle>();
   for (const department of route ?? []) {
-    if (isKnownDepartment(department) && byDepartment.has(department)) {
+    if (isKnownAisle(department) && byDepartment.has(department)) {
       walk.add(department);
     }
   }
   for (const department of byDepartment.keys()) {
-    if (department !== StoreDepartment.Other) walk.add(department);
+    if (department !== 'OTHER') walk.add(department);
   }
-  if (byDepartment.has(StoreDepartment.Other)) walk.add(StoreDepartment.Other);
+  if (byDepartment.has('OTHER')) walk.add('OTHER');
 
   const result: ShoppingListEntry[] = [];
   for (const department of walk) {
@@ -65,13 +65,13 @@ export function groupByAisle(
 
 const aisleLinesCache = new WeakMap<
   readonly ShoppingListEntry[],
-  Map<StoreDepartment, ShoppingListRowItem[]>
+  Map<Aisle, ShoppingListRowItem[]>
 >();
 
 /** One aisle's lines out of the grouped list, without its heading. */
 export function linesInAisle(
   entries: ShoppingListEntry[],
-  department: StoreDepartment,
+  department: Aisle,
 ): ShoppingListRowItem[] {
   let byAisle = aisleLinesCache.get(entries);
   if (!byAisle) {

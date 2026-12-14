@@ -8,7 +8,7 @@ import { Text } from '#components/atoms/Text';
 import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { Button } from '#components/molecules/Button';
-import type { HomeLinkPreview } from '#features/home/utils/shareLink';
+import type { ShareLinkPreview } from '#features/home/domain/shareLink';
 import { reportValidationErrors } from '#utils/validation/common';
 import { joinHomeSchema, type JoinHomeFormValues } from './joinHomeFormConfig';
 
@@ -22,7 +22,7 @@ interface JoinHomeFormProps {
   onCancel: () => void;
   isJoining: boolean;
   loadingPreview: boolean;
-  preview: HomeLinkPreview | null;
+  preview: ShareLinkPreview | null;
 }
 
 export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({

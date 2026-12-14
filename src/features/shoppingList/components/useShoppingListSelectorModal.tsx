@@ -11,22 +11,20 @@ import { PendingListInvites } from '#features/shoppingList/components/PendingLis
 import { SelectorSectionHeader } from '#features/shoppingList/components/SelectorSectionHeader';
 import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useStore } from '#store';
 import { toastService } from '#services/toastService';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import type {
   SelectorConfig,
   ItemSelectorRef,
 } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
-import type { ShoppingListFromQuery } from '../hooks/useShoppingListsQuery';
+import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { Text } from '#components/atoms/Text';
 import type { BarAction } from '#components/molecules/BarActions';
 import { personName } from '#utils/formatters/memberFormatters';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
-export type ShoppingListSelectorItem = ShoppingListFromQuery & {
+export type ShoppingListSelectorItem = ListSummary & {
   _isOwner: boolean;
   /** The API lets the viewer delete it: its owner, or the home's OWNER/ADMIN. */
   _canDelete: boolean;
@@ -107,27 +105,17 @@ export function useShoppingListSelectorModal({
   const deleteSelected = async () => {
     const idsToDelete = Array.from(selectedForDeletion);
 
-    // Register parent deletions to prevent subscription race conditions
-    idsToDelete.forEach(id => subscriptionService.registerParentDeletion(id));
-
     let outcomes: boolean[] = [];
     try {
       outcomes = await Promise.all(
         idsToDelete.map(id => deleteShoppingList(id)),
       );
     } catch {
-      // Deletion failed — unregister immediately
-      idsToDelete.forEach(id =>
-        subscriptionService.unregisterParentDeletion(id),
-      );
       toastService.error(t('shoppingListSelector.deleteFailed'));
       return;
     }
 
     const deletedIds = idsToDelete.filter((_, index) => outcomes[index]);
-    idsToDelete
-      .filter((_, index) => !outcomes[index])
-      .forEach(id => subscriptionService.unregisterParentDeletion(id));
 
     if (deletedIds.length === 0) {
       exitDeleteMode();
@@ -359,7 +347,7 @@ export function useShoppingListSelectorModal({
   // Reached only from a list's own row: a header takes no press, and in delete
   // mode a row toggles its pick instead.
   const onSelect = (id: string) => {
-    useStore.getState().setSelectedShoppingListId(id);
+    setSelectedShoppingListId(id);
     selectorRef.current?.close();
   };
 

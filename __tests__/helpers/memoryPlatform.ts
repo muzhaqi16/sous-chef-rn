@@ -2,6 +2,7 @@
 // Test infrastructure: the compiler outlines closures out of these hook-named
 // fakes, losing the state they capture.
 import { useEffect, useSyncExternalStore } from 'react';
+import { createNodeRowDatabase } from './nodeRowDatabase';
 import { installPlatform, requirePlatform } from '#platform/install';
 import { streamedFileParts } from '#native/fileParts';
 import type {
@@ -176,7 +177,8 @@ function createMemoryScreen(): MemoryScreen {
 /** Every service in memory, with the values the native mocks report. */
 export function createMemoryPlatform(): PlatformServices {
   return {
-    environment: { NODE_ENV: 'test' },
+    // `FEATURE_FLAGS=<flag>=on npx jest …` runs a suite as that build would.
+    environment: { NODE_ENV: 'test', FEATURE_FLAGS: process.env.FEATURE_FLAGS },
     keyValueStore: createMemoryKeyValueStore(),
     secureStore: createMemorySecureStore(),
     platformInfo: {
@@ -190,7 +192,18 @@ export function createMemoryPlatform(): PlatformServices {
     appearance: { applyTheme: () => {}, apply: () => {} },
     imagePrefetch: { prefetch: () => {} },
     haptics: { selection: () => {}, success: () => {}, warning: () => {} },
-    screenReader: { announce: () => {} },
+    // No reader on and no accessibility timeout; a test that needs one spies.
+    screenReader: {
+      announce: () => {},
+      subscribe: listener => {
+        listener(false);
+        return () => {};
+      },
+      recommendedTimeout: (ms, listener) => {
+        listener(ms);
+        return () => {};
+      },
+    },
     reviewPrompt: { request: () => {} },
     // A host whose store keeps no referrer, as iOS; a test that needs one mocks it.
     installReferrer: { read: () => Promise.resolve(null) },
@@ -203,6 +216,7 @@ export function createMemoryPlatform(): PlatformServices {
     },
     fileParts: streamedFileParts,
     screen: createMemoryScreen(),
+    rowDatabase: createNodeRowDatabase(),
   };
 }
 
@@ -229,6 +243,10 @@ export const memoryConnectivity = (): ReturnType<
   requirePlatform('connectivity') as ReturnType<
     typeof createMemoryConnectivity
   >;
+
+/** The installed SQLite host, to see what a database still holds. */
+export const memoryRowDatabase = (): ReturnType<typeof createNodeRowDatabase> =>
+  requirePlatform('rowDatabase') as ReturnType<typeof createNodeRowDatabase>;
 
 /** The installed screen hooks, to blur and refocus every screen. */
 export const memoryScreen = (): MemoryScreen =>

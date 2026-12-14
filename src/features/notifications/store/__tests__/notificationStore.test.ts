@@ -1,7 +1,6 @@
 /**
  * The notification store holds the push a person tapped and nothing else: the
- * feed itself — writes, counts, category selectors — lives in
- * `notificationCacheWrites.ts` against the Apollo cache.
+ * feed itself, its writes and its counts live in the account's rows.
  */
 import { useNotificationStore } from '../notificationStore';
 

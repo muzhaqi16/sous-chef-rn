@@ -1,24 +1,22 @@
-import {
-  filterByLocation,
-  locationFilterToQueryFilter,
-  sortOptionToOrderBy,
-} from '../pantryFilters';
-import { StorageState, SortOrder } from '#graphql/generated/schemaTypes';
-import {
-  PantrySortOption,
-  PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import { filterByLocation } from '../pantryFilters';
+
+interface Stack {
+  id: string;
+  storageState: StorageState | null;
+  storageLocationId: string | null;
+}
 
 describe('filterByLocation', () => {
-  const items = [
-    { id: '1', storageState: StorageState.Refrigerated, storageLocation: null },
-    { id: '2', storageState: StorageState.Frozen, storageLocation: null },
-    { id: '3', storageState: StorageState.Ambient, storageLocation: null },
-    { id: '4', storageState: null, storageLocation: null },
+  const items: Stack[] = [
+    { id: '1', storageState: 'REFRIGERATED', storageLocationId: null },
+    { id: '2', storageState: 'FROZEN', storageLocationId: null },
+    { id: '3', storageState: 'AMBIENT', storageLocationId: null },
+    { id: '4', storageState: null, storageLocationId: null },
     {
       id: '5',
-      storageState: StorageState.Refrigerated,
-      storageLocation: { id: 'loc-1' },
+      storageState: 'REFRIGERATED',
+      storageLocationId: 'loc-1',
     },
   ];
 
@@ -45,16 +43,16 @@ describe('filterByLocation', () => {
     // Item 4 has no state. It is not a location, so it belongs under "All"
     // only — the same treatment fridge and freezer already give it. Counting it
     // as Pantry put 7 rows under a badge that read 2.
-    for (const filter of ['fridge', 'freezer', 'pantry'] as const) {
+    for (const filter of ['fridge', 'freezer', 'pantry']) {
       expect(filterByLocation(items, filter).map(i => i.id)).not.toContain('4');
     }
     expect(filterByLocation(items, 'all').map(i => i.id)).toContain('4');
   });
 
   it('filters by unassigned (NONE), which has its own tab now', () => {
-    const withNone = [
+    const withNone: Stack[] = [
       ...items,
-      { id: '6', storageState: StorageState.None, storageLocation: null },
+      { id: '6', storageState: 'NONE', storageLocationId: null },
     ];
     expect(filterByLocation(withNone, 'unassigned').map(i => i.id)).toEqual([
       '6',
@@ -75,95 +73,5 @@ describe('filterByLocation', () => {
 
   it('handles empty items array', () => {
     expect(filterByLocation([], 'fridge')).toEqual([]);
-  });
-});
-
-describe('locationFilterToQueryFilter', () => {
-  it('asks the server for exactly what each built-in tab shows', () => {
-    expect(locationFilterToQueryFilter('all')).toBeNull();
-    expect(locationFilterToQueryFilter('fridge')).toEqual({
-      storageState: StorageState.Refrigerated,
-    });
-    expect(locationFilterToQueryFilter('freezer')).toEqual({
-      storageState: StorageState.Frozen,
-    });
-    expect(locationFilterToQueryFilter('pantry')).toEqual({
-      storageState: StorageState.Ambient,
-    });
-    expect(locationFilterToQueryFilter('unassigned')).toEqual({
-      storageState: StorageState.None,
-    });
-  });
-
-  it('treats anything else as a custom storage location', () => {
-    expect(locationFilterToQueryFilter('loc-1')).toEqual({
-      storageLocationId: 'loc-1',
-    });
-  });
-});
-
-describe('sortOptionToOrderBy', () => {
-  it('maps "name" + "asc" to { itemName: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.NAME, PantrySortDirection.ASC),
-    ).toEqual({
-      itemName: SortOrder.Asc,
-    });
-  });
-
-  it('maps "name" + "desc" to { itemName: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.NAME, PantrySortDirection.DESC),
-    ).toEqual({
-      itemName: SortOrder.Desc,
-    });
-  });
-
-  it('maps "expiry" + "asc" to { expiresOn: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.EXPIRY, PantrySortDirection.ASC),
-    ).toEqual({
-      expiresOn: SortOrder.Asc,
-    });
-  });
-
-  it('maps "expiry" + "desc" to { expiresOn: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.EXPIRY, PantrySortDirection.DESC),
-    ).toEqual({
-      expiresOn: SortOrder.Desc,
-    });
-  });
-
-  it('maps "quantity" + "asc" to { currentQuantity: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.QUANTITY, PantrySortDirection.ASC),
-    ).toEqual({
-      currentQuantity: SortOrder.Asc,
-    });
-  });
-
-  it('maps "quantity" + "desc" to { currentQuantity: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.QUANTITY, PantrySortDirection.DESC),
-    ).toEqual({
-      currentQuantity: SortOrder.Desc,
-    });
-  });
-
-  it('maps "recent" + "asc" to { addedAt: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.RECENT, PantrySortDirection.ASC),
-    ).toEqual({
-      addedAt: SortOrder.Asc,
-    });
-  });
-
-  it('maps "recent" + "desc" to { addedAt: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.RECENT, PantrySortDirection.DESC),
-    ).toEqual({
-      addedAt: SortOrder.Desc,
-    });
   });
 });

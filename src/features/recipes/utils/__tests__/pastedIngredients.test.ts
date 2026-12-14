@@ -4,11 +4,7 @@ import {
   pastedLines,
   toPastedIngredient,
 } from '#features/recipes/utils/pastedIngredients';
-import type { ParseIngredientLinesQuery } from '#features/recipes/hooks/useIngredientPaste.generated';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-
-type ParsedLine =
-  ParseIngredientLinesQuery['parseIngredientLines']['lines'][number];
+import type { ReadIngredientLine } from '#features/recipes/domain/capture';
 
 describe('pastedLines', () => {
   it('takes one ingredient per non-blank line, trimmed', () => {
@@ -38,22 +34,21 @@ describe('capPastedText', () => {
 });
 
 describe('toPastedIngredient', () => {
-  const line: ParsedLine = {
-    __typename: 'ParsedIngredientLine',
+  const line: ReadIngredientLine = {
     originalText: '2 ½ cups all-purpose flour, sifted',
     name: 'all-purpose flour',
     quantity: 2.5,
-    unit: asAbbreviation({
-      __typename: 'Unit',
+    unit: {
       id: 'u-cup',
       name: 'cup',
       symbol: 'cup',
-    }),
+      localizedSymbolForms: { one: 'cup', other: 'cup' },
+    },
     preparation: 'sifted',
     note: null,
     section: 'For the dough',
     isOptional: false,
-    item: { __typename: 'Item', version: 1, id: 'item-flour' },
+    item: { id: 'item-flour' },
   };
 
   it('keeps the line as written beside its parts', () => {

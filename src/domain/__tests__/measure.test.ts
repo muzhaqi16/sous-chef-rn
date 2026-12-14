@@ -2,11 +2,11 @@ import { UnitSystem } from '#graphql/generated/schemaTypes';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import {
   currentReading,
-  formatReading,
   readingOf,
   resolveReadingSystem,
   type MeasureShape,
 } from '../measure';
+import { formatReading } from '#utils/formatQuantity';
 
 const lb = { symbol: 'lb', displayAsFraction: false };
 const kg = { symbol: 'kg', displayAsFraction: false };

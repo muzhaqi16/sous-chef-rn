@@ -1,4 +1,4 @@
-import { ApolloClient, gql } from '@apollo/client';
+import { ApolloClient, gql, type TypedDocumentNode } from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import { print } from 'graphql';
 import { makeCache } from '#apollo/cache';
@@ -54,7 +54,11 @@ const PREVIOUS_BUILD_UPDATE_HOME = gql`
   }
 `;
 
-const HOME_NAME = gql`
+const HOME_NAME: TypedDocumentNode<{
+  __typename: 'Home';
+  id: string;
+  name: string;
+}> = gql`
   fragment QueuedHomeName on Home {
     id
     name
@@ -116,7 +120,7 @@ it('replays this build’s document after a restart and applies the answer', asy
 
   expect(update.fired).toEqual([{ input: { id: 'home-1', name: 'After' } }]);
   expect(
-    mockClient.cache.readFragment<{ name: string }>({
+    mockClient.cache.readFragment({
       id: homeId(mockClient),
       fragment: HOME_NAME,
     })?.name,

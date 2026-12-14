@@ -12,7 +12,6 @@ import { InfoRow } from '#components/atoms/InfoRow';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { ModalPicker } from '#components/molecules/ModalPicker';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { RecurringPattern } from '#graphql/generated/schemaTypes';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 
 import type { StaticScreenProps } from '@react-navigation/native';
@@ -31,8 +30,9 @@ import {
   EMPTY_LIST_SETTINGS,
   listSettingsSchema,
 } from './listSettingsFormConfig';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const ListSettings: React.FC<
+const ListSettingsContent: React.FC<
   StaticScreenProps<
     | {
         listId?: string;
@@ -559,19 +559,19 @@ export const ListSettings: React.FC<
         options={[
           {
             label: t('shoppingListScreens.patternDaily'),
-            value: RecurringPattern.Daily,
+            value: 'DAILY',
           },
           {
             label: t('shoppingListScreens.patternWeekly'),
-            value: RecurringPattern.Weekly,
+            value: 'WEEKLY',
           },
           {
             label: t('shoppingListScreens.patternBiweekly'),
-            value: RecurringPattern.Biweekly,
+            value: 'BIWEEKLY',
           },
           {
             label: t('shoppingListScreens.patternMonthly'),
-            value: RecurringPattern.Monthly,
+            value: 'MONTHLY',
           },
         ]}
         selected={recurringPattern}
@@ -579,5 +579,18 @@ export const ListSettings: React.FC<
         onCancel={() => setShowPatternPicker(false)}
       />
     </SubScreen>
+  );
+};
+
+export const ListSettings: typeof ListSettingsContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.listId
+    ? t('shoppingListScreens.listSettings')
+    : t('shoppingListScreens.createNewList');
+  return (
+    <HeldDataGate header={{ title, back: goBack }}>
+      <ListSettingsContent {...props} />
+    </HeldDataGate>
   );
 };

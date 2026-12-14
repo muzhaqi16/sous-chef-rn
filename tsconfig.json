@@ -63,6 +63,7 @@
       "#native/*": ["./src/native/*"],
       "#platform": ["./src/platform"],
       "#platform/*": ["./src/platform/*"],
+      "#replica/*": ["./src/replica/*"],
       "#theme": ["./src/theme"],
       "#theme/*": ["./src/theme/*"]
     }

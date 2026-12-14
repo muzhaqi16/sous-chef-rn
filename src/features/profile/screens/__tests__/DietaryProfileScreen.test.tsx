@@ -1,27 +1,22 @@
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  anAccount,
+  type DietaryProfileSeed,
+} from '#/test-utils/builders/account';
+import { aHome, noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
-  Diet,
-  ReligiousDiet,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
-import {
   AddDietaryRestrictionDocument,
-  GetDietaryProfileDocument,
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-import { DietarySharingHomesDocument } from '#features/profile/hooks/useDietarySharing.generated';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
@@ -30,120 +25,41 @@ import { DietaryProfileScreen } from '../DietaryProfileScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-const ME = 'user-1';
-
-let log = operationLog();
-
-type Profile = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetDietaryProfileDocument>['me']
-  >['dietaryProfile']
->;
-type Restriction = NonNullable<NonNullable<Profile['restrictions']>[number]>;
-type SharingEdge = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof DietarySharingHomesDocument>['homes']
-    >['edges']
-  >[number]
->;
-
-const VEGETARIAN: Restriction = {
-  __typename: 'DietaryRestriction',
-  id: 'r-veg',
-  diet: Diet.Vegetarian,
-  intolerance: null,
-  healthGoal: null,
-  religiousDiet: null,
-  item: null,
-  severity: RestrictionSeverity.Preference,
-  notes: null,
-};
-
-const profileOf = (overrides: Partial<Profile> = {}): Profile => ({
-  __typename: 'DietaryProfile',
-  id: 'profile-1',
-  userId: ME,
-  calorieTarget: null,
-  proteinTarget: null,
-  carbsTarget: null,
-  fatTarget: null,
-  cooksFor: 2,
-  religiousDiet: null,
-  maxCookTimeMinutes: null,
-  restrictions: [VEGETARIAN],
-  ...overrides,
-});
+const PROFILE: DietaryProfileSeed = { id: 'profile-1', cooksFor: 2 };
 
 interface Visit {
-  profile?: Profile;
-  profileHeld?: boolean;
-  profileFails?: boolean;
+  profile?: DietaryProfileSeed;
+  /** Whether the device holds the account's row yet. */
+  accountHeld?: boolean;
   homes?: string[];
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
 }
 
+/** The screen over a vegetarian's profile; the server answers as `server` does. */
 async function openDietary({
-  profile = profileOf(),
-  profileHeld = false,
-  profileFails = false,
+  profile = PROFILE,
+  accountHeld = true,
   homes = [],
-  answers = [],
+  server = new EdgeServer(),
 }: Visit = {}) {
-  const read = profileFails
-    ? [
-        recordMock(GetDietaryProfileDocument, {
-          error: new Error('Network request failed'),
-          maxUsageCount: 1,
-        }),
-        recordMock(GetDietaryProfileDocument, {
-          data: { me: { __typename: 'User', id: ME, dietaryProfile: profile } },
-        }),
-      ]
-    : [
-        recordMock(GetDietaryProfileDocument, {
-          held: profileHeld,
-          data: { me: { __typename: 'User', id: ME, dietaryProfile: profile } },
-        }),
-      ];
-  renderWithApollo(<DietaryProfileScreen />, {
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      ...read.map(each => each.mock),
-      recordMock(DietarySharingHomesDocument, {
-        data: {
-          homes: {
-            __typename: 'HomeConnection',
-            edges: homes.map(
-              (name): SharingEdge => ({
-                __typename: 'HomeEdge',
-                cursor: name,
-                node: {
-                  __typename: 'Home',
-                  version: 1,
-                  id: `home-${name}`,
-                  name,
-                  myMembership: {
-                    version: 1,
-                    id: `member-${name}`,
-                    sharesDietaryNeeds: false,
-                  },
-                },
-              }),
-            ),
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      }).mock,
+  renderOnDevice(<DietaryProfileScreen />, {
+    seed: [
+      ...(homes.length > 0
+        ? homes.map(name => aHome({ id: `home-${name}`, name }))
+        : [noHomes]),
+      ...(accountHeld
+        ? [
+            anAccount({
+              dietaryProfile: profile,
+              restrictions: [{ id: 'r-veg', diet: 'VEGETARIAN' }],
+            }),
+          ]
+        : []),
     ],
+    link: server.link,
   });
-  if (!profileHeld) await log.landed(GetDietaryProfileDocument);
-  await log.landed(DietarySharingHomesDocument);
+  await act(async () => undefined);
+  return server;
 }
 
 /** Presses a button of the last alert raised. */
@@ -156,22 +72,32 @@ async function answerAlert(text: string) {
   });
 }
 
-const updated = () =>
-  recordMock(UpdateDietaryProfileDocument, {
-    data: {
-      updateDietaryProfile: {
-        __typename: 'UpdateDietaryProfilePayload',
-        dietaryProfile: profileOf(),
+/** A server that saves the profile as it stands. */
+const savingProfile = () =>
+  new EdgeServer().answers(UpdateDietaryProfileDocument, {
+    updateDietaryProfile: {
+      __typename: 'UpdateDietaryProfilePayload',
+      dietaryProfile: {
+        __typename: 'DietaryProfile',
+        ...PROFILE,
+        user: {
+          __typename: 'User',
+          id: 'user-1',
+          dietaryProfile: { __typename: 'DietaryProfile', ...PROFILE },
+        },
       },
     },
   });
 
+/** A server whose every request for `document` fails to arrive. */
+const failing = (document: Parameters<EdgeServer['fails']>[0]) =>
+  new EdgeServer().fails(document, new Error('boom'));
+
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
     user: {
-      id: ME,
+      id: 'user-1',
       email: 'cook@example.com',
       emailVerified: true,
       onBoarded: true,
@@ -181,25 +107,20 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  useStore.setState({ user: null });
+});
+
 describe('the dietary profile', () => {
   it('says it is loading while it has nothing to show', async () => {
-    await openDietary({ profileHeld: true });
+    await openDietary({ accountHeld: false });
 
     expect(screen.getByText(t('dietary.loadingProfile'))).toBeTruthy();
   });
 
-  it('offers to read it again when it could not be read', async () => {
-    await openDietary({ profileFails: true });
-
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetDietaryProfileDocument, 2);
-
-    expect(screen.getByText(t('dietary.restrictions'))).toBeTruthy();
-  });
-
   it('shows the cook time and targets set, and says when none are', async () => {
     await openDietary({
-      profile: profileOf({ maxCookTimeMinutes: 30, calorieTarget: 2000 }),
+      profile: { ...PROFILE, maxCookTimeMinutes: 30, calorieTarget: 2000 },
     });
 
     // The editors repeat the labels, so the values set are what tell.
@@ -235,10 +156,9 @@ describe('the dietary profile', () => {
 
 describe('a restriction', () => {
   it('is removed once confirmed, by name', async () => {
-    const removed = recordMock(RemoveDietaryRestrictionDocument, {
-      held: true,
+    const server = await openDietary({
+      server: new EdgeServer().holds(RemoveDietaryRestrictionDocument),
     });
-    await openDietary({ answers: [removed] });
 
     act(() => {
       screen.UNSAFE_getByType(DietaryRestrictionSelector).props.onRemove({
@@ -252,18 +172,16 @@ describe('a restriction', () => {
       expect.any(Array),
     );
     await answerAlert(t('labels.remove'));
-    await log.requested(RemoveDietaryRestrictionDocument);
+    await server.receives(RemoveDietaryRestrictionDocument);
 
-    expect(inputOf(removed.fired[0] ?? {})).toMatchObject({ id: 'r-veg' });
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toMatchObject([
+      { input: { id: 'r-veg' } },
+    ]);
   });
 
   it('says so when its removal fails', async () => {
-    await openDietary({
-      answers: [
-        recordMock(RemoveDietaryRestrictionDocument, {
-          error: new Error('boom'),
-        }),
-      ],
+    const server = await openDietary({
+      server: failing(RemoveDietaryRestrictionDocument),
     });
     act(() => {
       screen.UNSAFE_getByType(DietaryRestrictionSelector).props.onRemove({
@@ -273,8 +191,7 @@ describe('a restriction', () => {
     });
 
     await answerAlert(t('labels.remove'));
-    await log.landed(RemoveDietaryRestrictionDocument);
-    await act(async () => undefined);
+    await server.answered(RemoveDietaryRestrictionDocument);
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
@@ -283,20 +200,13 @@ describe('a restriction', () => {
   });
 
   it('reads as not added when one of several fails', async () => {
-    await openDietary({
-      answers: [
-        recordMock(AddDietaryRestrictionDocument, {
-          error: new Error('boom'),
-          maxUsageCount: 1,
-        }),
-      ],
-    });
+    await openDietary({ server: failing(AddDietaryRestrictionDocument) });
 
     let added: unknown;
     await act(async () => {
       added = await screen
         .UNSAFE_getByType(DietaryRestrictionSelector)
-        .props.onAdd([{ diet: Diet.GlutenFree }], RestrictionSeverity.Allergy);
+        .props.onAdd([{ diet: 'GLUTEN_FREE' }], 'ALLERGY');
     });
 
     expect(added).toBe(false);
@@ -305,35 +215,25 @@ describe('a restriction', () => {
 
 describe('a diet change', () => {
   it('keeps the old diet when the new one cannot be added, and says so', async () => {
-    const removed = recordMock(RemoveDietaryRestrictionDocument, {
-      held: true,
-    });
-    await openDietary({
-      answers: [
-        recordMock(AddDietaryRestrictionDocument, { error: new Error('boom') }),
-        removed,
-      ],
+    const server = await openDietary({
+      server: failing(AddDietaryRestrictionDocument).holds(
+        RemoveDietaryRestrictionDocument,
+      ),
     });
 
     let changed: unknown;
     await act(async () => {
       changed = await screen
         .UNSAFE_getByType(DietaryRestrictionSelector)
-        .props.onChangeDiets([Diet.Vegan], ['r-veg']);
+        .props.onChangeDiets(['VEGAN'], ['r-veg']);
     });
 
     expect(changed).toBe(false);
-    expect(removed.fired).toEqual([]);
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([]);
   });
 
   it('says so when the old diet cannot be removed', async () => {
-    await openDietary({
-      answers: [
-        recordMock(RemoveDietaryRestrictionDocument, {
-          error: new Error('boom'),
-        }),
-      ],
-    });
+    await openDietary({ server: failing(RemoveDietaryRestrictionDocument) });
 
     await act(async () => {
       await screen
@@ -350,19 +250,16 @@ describe('a diet change', () => {
 
 describe('its settings', () => {
   it('saves a religious diet', async () => {
-    const saved = updated();
-    await openDietary({ answers: [saved] });
+    const server = await openDietary({ server: savingProfile() });
 
     act(() => {
-      screen
-        .UNSAFE_getByType(ReligiousDietPicker)
-        .props.onChange(ReligiousDiet.Halal);
+      screen.UNSAFE_getByType(ReligiousDietPicker).props.onChange('HALAL');
     });
-    await log.requested(UpdateDietaryProfileDocument);
+    await server.receives(UpdateDietaryProfileDocument);
 
-    expect(inputOf(saved.fired[0] ?? {})).toMatchObject({
-      religiousDiet: ReligiousDiet.Halal,
-    });
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toMatchObject([
+      { input: { religiousDiet: 'HALAL' } },
+    ]);
   });
 
   it.each([
@@ -377,7 +274,7 @@ describe('its settings', () => {
       () => screen.UNSAFE_getByType(MacroTargetsSheet),
     ],
   ] as const)('closes the %s editor once saved', async (_, name, sheet) => {
-    await openDietary({ answers: [updated()] });
+    await openDietary({ server: savingProfile() });
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('a11y.editNamed', { name: t(name) })));

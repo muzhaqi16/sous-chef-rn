@@ -16,6 +16,7 @@ import {
   type ScannedPack,
 } from '#domain/items/suggestItemChanges';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
+import type { Seen } from '#domain/seen';
 import { presentFailure } from '#utils/errors/presentFailure';
 
 interface SuggestEditFormProps {
@@ -42,10 +43,10 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   const { t } = useTranslation();
   const { snapshot, loading, error, refetch } = useItemForEdit(itemId);
   const { submitEdit, loading: submitting } = useSuggestItemEdit();
-  // The version the form opened on. The snapshot is live, so a write that
+  // The item as the form opened on it. The snapshot is live, so a write that
   // lands while the sheet is open must not stand in for what the user saw.
-  const [openedVersion, setOpenedVersion] = useState<number | null>(null);
-  if (snapshot && openedVersion === null) setOpenedVersion(snapshot.version);
+  const [opened, setOpened] = useState<Seen | null>(null);
+  if (snapshot && opened === null) setOpened(snapshot.seen);
 
   // A suggestion from a scan corrects the pack the scan showed, so it opens on,
   // and is diffed against, that pack. A direct edit writes the item, and stays
@@ -58,7 +59,7 @@ export const SuggestEditForm: React.FC<SuggestEditFormProps> = ({
   const handleSubmit = async (formData: AddItemSubmitPayload) => {
     if (!original) return;
     const result = await submitEdit(
-      { ...original, version: openedVersion ?? original.version },
+      { ...original, seen: opened ?? original.seen },
       formData,
     );
     if (result.status === 'conflict') {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Link } from '#components/atoms/Link';
+import { Text } from '#components/atoms/Text';
 
 const openURL = jest.spyOn(Linking, 'openURL');
 
@@ -34,5 +35,48 @@ describe('Link', () => {
     fireEvent.press(screen.getByRole('link', { name: 'Resend' }));
 
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  // Android makes a focusable view a clickable node; pressable text is neither.
+  it('on its own line is one focusable, clickable link', () => {
+    render(<Link onPress={jest.fn()}>Forgot password?</Link>);
+
+    const link = screen.getByRole('link', { name: 'Forgot password?' });
+    expect(link.type).toBe('View');
+    expect(link).toHaveProp('accessible', true);
+    expect(link).toHaveProp('focusable', true);
+  });
+
+  it('says when it is off, and does nothing', () => {
+    const onPress = jest.fn();
+    render(
+      <Link onPress={onPress} disabled>
+        Resend
+      </Link>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Resend' });
+    fireEvent.press(link);
+
+    expect(link).toBeDisabled();
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('inside a sentence stays text on the line', () => {
+    render(
+      <Text>
+        Read the{' '}
+        <Link inline href="https://example.com/terms">
+          Terms
+        </Link>
+        .
+      </Text>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Terms' });
+    expect(link.type).toBe('Text');
+    fireEvent.press(link);
+
+    expect(openURL).toHaveBeenCalledWith('https://example.com/terms');
   });
 });

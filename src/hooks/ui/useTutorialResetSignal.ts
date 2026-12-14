@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAppStore } from '#store/useAppStore';
+import { useTutorialResetGeneration } from '#store/useAppStore';
 
 /**
  * `true` for the single render that detects a tutorial reset
@@ -7,7 +7,7 @@ import { useAppStore } from '#store/useAppStore';
  * adjusting-state-during-render pattern — no refs, no effects.
  */
 export function useTutorialResetSignal(): boolean {
-  const gen = useAppStore(state => state.tutorialResetGeneration);
+  const gen = useTutorialResetGeneration();
   const [prev, setPrev] = useState(gen);
   if (gen !== prev) {
     setPrev(gen);

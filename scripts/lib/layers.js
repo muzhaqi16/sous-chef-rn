@@ -1,153 +1,17 @@
 /**
- * The layer every production file in `src/` belongs to, by folder.
+ * The core: every file `tsconfig.core.json` includes, the one list that also
+ * type-checks it with no host's types. Every other production file in `src/`
+ * is mobile, so no file is in neither layer or in both.
  *
  * `core` runs without React Native; `mobile` is the React Native app. Lint,
- * Jest and scripts read this one map. A file belongs to exactly one entry
- * (`layerMembership.test.ts`), so a new folder is classified the day it
- * exists; a file that mixes layers moves, the map does not grow an exception.
- *
- * Patterns use `*`, `**` and `{a,b}` only, so they mean the same here as in
- * eslint-plugin-boundaries' micromatch. CommonJS because the ESLint and Jest
- * configs load it before any transform runs.
+ * Jest and scripts read this list; a file that mixes layers moves, the list
+ * grows no exception. CommonJS because the ESLint and Jest configs load it
+ * before any transform runs.
  */
+const { include } = require('../../tsconfig.core.json');
 
-/** @typedef {{ name: string, layer: 'core' | 'mobile', patterns: string[] }} LayerEntry */
-
-/** @type {LayerEntry[]} */
-const LAYERS = [
-  {
-    name: 'platform',
-    layer: 'core',
-    patterns: ['src/platform/**'],
-  },
-  {
-    name: 'apollo',
-    layer: 'core',
-    patterns: ['src/apollo/**'],
-  },
-  {
-    name: 'bootstrap',
-    layer: 'core',
-    patterns: ['src/bootstrap/**'],
-  },
-  {
-    name: 'domain',
-    layer: 'core',
-    patterns: ['src/domain/**'],
-  },
-  {
-    name: 'entities',
-    layer: 'core',
-    patterns: ['src/entities/**'],
-  },
-  {
-    name: 'graphql',
-    layer: 'core',
-    patterns: ['src/graphql/**'],
-  },
-  { name: 'i18n', layer: 'core', patterns: ['src/i18n/**'] },
-  {
-    name: 'config',
-    layer: 'core',
-    patterns: ['src/config/**'],
-  },
-  { name: 'store', layer: 'core', patterns: ['src/store/**'] },
-  { name: 'types', layer: 'core', patterns: ['src/types/**'] },
-  { name: 'utils', layer: 'core', patterns: ['src/utils/**'] },
-  {
-    name: 'services/auth',
-    layer: 'core',
-    patterns: ['src/services/auth/**', 'src/services/authService.ts'],
-  },
-  {
-    name: 'services',
-    layer: 'core',
-    patterns: [
-      'src/services/{subscriptions,telemetry}/**',
-      'src/services/{alertService,destructiveConfirm,errorService,toastService}.ts',
-    ],
-  },
-  {
-    name: 'hooks',
-    layer: 'core',
-    patterns: [
-      'src/hooks/{apollo,auth,data,deepLink,search,settings,utils}/**',
-    ],
-  },
-  {
-    name: 'hooks/session',
-    layer: 'core',
-    patterns: ['src/hooks/{app,offline,subscriptions}/**'],
-  },
-  {
-    name: 'theme/foundations',
-    layer: 'core',
-    patterns: ['src/theme/foundations/**'],
-  },
-  {
-    name: 'features/utils',
-    layer: 'core',
-    patterns: ['src/features/*/utils/**'],
-  },
-  {
-    name: 'features/graphql',
-    layer: 'core',
-    patterns: ['src/features/*/graphql/**'],
-  },
-  {
-    name: 'features/cache',
-    layer: 'core',
-    patterns: ['src/features/*/cache/**'],
-  },
-  {
-    name: 'features/data',
-    layer: 'core',
-    patterns: ['src/features/*/{hooks,offline,store,locales,constants}/**'],
-  },
-  {
-    name: 'features/declarations',
-    layer: 'core',
-    patterns: [
-      'src/features/*/{manifest.static,types,pushCopy}.ts',
-      'src/features/{registry.static,registry.cache,registry.data,registry.feed,staticTypes}.ts',
-    ],
-  },
-
-  {
-    name: 'app shell',
-    layer: 'mobile',
-    patterns: [
-      'src/{app,assets,components,constants,context,native,navigation,screens,styles}/**',
-    ],
-  },
-  {
-    name: 'services (device)',
-    layer: 'mobile',
-    patterns: [
-      'src/services/{push,permissions,haptic,notifications,performance,biometric,device}/**',
-      'src/services/NavigationService.ts',
-    ],
-  },
-  {
-    name: 'hooks (UI and device)',
-    layer: 'mobile',
-    patterns: ['src/hooks/{ui,animations,navigation,performance,device}/**'],
-  },
-  {
-    name: 'theme runtime',
-    layer: 'mobile',
-    patterns: ['src/theme/*.ts'],
-  },
-  {
-    name: 'features (UI)',
-    layer: 'mobile',
-    patterns: [
-      'src/features/*/{screens,components,ui,context}/**',
-      'src/features/*/{manifest,testIDs}.ts',
-      'src/features/{registry,types}.ts',
-    ],
-  },
-];
+/** The core's globs as micromatch and ESLint read them, tsconfig's trailing `/*` dropped. */
+const CORE_PATTERNS = include.map(glob => glob.replace(/\/\*\*\/\*$/, '/**'));
 
 const escapeRegExp = text => text.replace(/[.+^$()|[\]\\]/g, '\\$&');
 
@@ -204,6 +68,7 @@ const CORE_EXTERNALS = [
   'js-sha256',
   'chroma-js',
   '@muzhaqi16/receipt-rules',
+  'drizzle-orm',
 ];
 
 /** The dependencies the core may not load: every one outside CORE_EXTERNALS. */
@@ -216,17 +81,16 @@ const isProductionFile = file =>
   !/\.(test|spec)\.[jt]sx?$/.test(file) &&
   !file.endsWith('.md');
 
-/** Every entry whose patterns match `file`, a repo-relative `/` path. */
-function matchingEntries(file, entries = LAYERS) {
-  return entries.filter(entry =>
-    entry.patterns.some(pattern => globToRegExp(pattern).test(file)),
-  );
-}
+const CORE_REGEXPS = CORE_PATTERNS.map(globToRegExp);
+
+/** `core` or `mobile` for a production file, a repo-relative `/` path. */
+const layerOf = file =>
+  CORE_REGEXPS.some(pattern => pattern.test(file)) ? 'core' : 'mobile';
 
 module.exports = {
   CORE_EXTERNALS,
-  LAYERS,
+  CORE_PATTERNS,
   dependenciesOutsideCore,
   isProductionFile,
-  matchingEntries,
+  layerOf,
 };

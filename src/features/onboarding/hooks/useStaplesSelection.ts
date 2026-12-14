@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import type { TranslationKey } from '#i18n';
-import {
-  AcquisitionMethod,
-  ItemCondition,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import { errorService } from '#services/errorService';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { useSelectedPantryId } from '#store/useAppStore';
@@ -18,18 +14,13 @@ const STAPLE_GROUPS: readonly {
   state: StorageState;
   labelKey: TranslationKey;
 }[] = [
-  {
-    state: StorageState.Refrigerated,
-    labelKey: 'storageStateShort.REFRIGERATED',
-  },
-  { state: StorageState.Frozen, labelKey: 'storageStateShort.FROZEN' },
-  { state: StorageState.Ambient, labelKey: 'storageStateShort.AMBIENT' },
+  { state: 'REFRIGERATED', labelKey: 'storageStateShort.REFRIGERATED' },
+  { state: 'FROZEN', labelKey: 'storageStateShort.FROZEN' },
+  { state: 'AMBIENT', labelKey: 'storageStateShort.AMBIENT' },
 ];
 
 const groupOf = (state: StorageState): StorageState =>
-  state === StorageState.Refrigerated || state === StorageState.Frozen
-    ? state
-    : StorageState.Ambient;
+  state === 'REFRIGERATED' || state === 'FROZEN' ? state : 'AMBIENT';
 
 /** What the staples can show: their list, or why it is not there yet. */
 export type StaplesState = 'loading' | 'failed' | 'unread' | 'ready';
@@ -87,16 +78,16 @@ export function useStaplesSelection() {
         const [added, removed] = await Promise.all([
           Promise.all(
             toAdd.map(item =>
-              // No unit: the server picks the one the pantry or the food
-              // is usually tracked in, never a recipe measure.
+              // One in no unit: the server picks the one the pantry or the
+              // food is usually tracked in, never a recipe measure.
               pantry.addItem(item.name, {
                 item: { id: item.id },
-                quantity: null,
+                amount: { measured: { quantity: 1 } },
                 storage: {
                   storageState: groupOf(item.storageState),
-                  condition: ItemCondition.Good,
+                  condition: 'GOOD',
                 },
-                purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
+                purchase: { acquisitionMethod: 'PURCHASED' },
               }),
             ),
           ),

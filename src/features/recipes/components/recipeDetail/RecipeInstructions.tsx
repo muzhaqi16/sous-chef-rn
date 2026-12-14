@@ -4,39 +4,14 @@ import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import { isRecord } from '#utils/isRecord';
+import type { RecipeStep } from '#entities/recipe/domain/recipe';
 
 interface RecipeInstructionsProps {
-  /** `[{ step, text }]`; a catalog recipe's groups arrive already flattened. */
-  instructions: unknown;
+  /** The steps in order, as the server numbers them. */
+  instructions: readonly RecipeStep[] | null | undefined;
 }
 
-const stepLabel = (value: unknown, fallback: number): number | string =>
-  typeof value === 'number' || typeof value === 'string' ? value : fallback;
-
-/**
- * A step as the author or import source stored it: plain text, `{ step, text }`,
- * or `{ number, step }` from a recipe imported before the API fetched its own.
- */
-function displayStep(
-  step: unknown,
-  index: number,
-): { num: number | string; text: string } {
-  if (typeof step === 'string') return { num: index + 1, text: step };
-  if (!isRecord(step)) return { num: index + 1, text: '' };
-  if (typeof step.text === 'string') {
-    return { num: stepLabel(step.step, index + 1), text: step.text };
-  }
-  return {
-    num: stepLabel(step.number, index + 1),
-    text: typeof step.step === 'string' ? step.step : '',
-  };
-}
-
-const Step: React.FC<{ num: number | string; text: string }> = ({
-  num,
-  text,
-}) => (
+const Step: React.FC<{ num: number; text: string }> = ({ num, text }) => (
   <View style={styles.instructionStep}>
     <Text role="bodyStrong" style={styles.stepNumber}>
       {num}.
@@ -51,7 +26,7 @@ export const RecipeInstructions: React.FC<RecipeInstructionsProps> = ({
   instructions,
 }) => {
   const { t } = useTranslation();
-  if (!Array.isArray(instructions) || instructions.length === 0) return null;
+  if (!instructions || instructions.length === 0) return null;
 
   return (
     <View>
@@ -59,10 +34,9 @@ export const RecipeInstructions: React.FC<RecipeInstructionsProps> = ({
         {t('recipes.instructions')}
       </SectionHeader>
       <View style={styles.steps}>
-        {instructions.map((step: unknown, index) => {
-          const { num, text } = displayStep(step, index);
-          return <Step key={index} num={num} text={text} />;
-        })}
+        {instructions.map(step => (
+          <Step key={step.number} num={step.number} text={step.text} />
+        ))}
       </View>
     </View>
   );

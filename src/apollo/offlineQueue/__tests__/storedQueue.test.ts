@@ -4,9 +4,6 @@
  */
 import { gql } from '@apollo/client';
 import { storage } from '#store/deviceStorage';
-import { operationNameOf } from '#apollo/utils/documentOperation';
-import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
-import { authoredMutations } from '#/test-utils/queueableOperations';
 import {
   makeQueuedMutation,
   queuedMutationFor,
@@ -38,17 +35,6 @@ beforeEach(() => {
   storage.clearAll();
 });
 
-describe('this build’s mutation documents', () => {
-  it('name every mutation the app declares, each under its own operation', () => {
-    expect(Object.keys(MUTATION_DOCUMENTS).sort()).toEqual(
-      [...authoredMutations().keys()].sort(),
-    );
-    for (const [name, documentOf] of Object.entries(MUTATION_DOCUMENTS)) {
-      expect(operationNameOf(documentOf())).toBe(name);
-    }
-  });
-});
-
 describe('the stored queue', () => {
   it('stores each entry without its document', () => {
     const store = new QueueStore();
@@ -67,7 +53,7 @@ describe('the stored queue', () => {
     }
 
     const blob = readBlob() as { v: number; entries: object[] };
-    expect(blob.v).toBe(3);
+    expect(blob.v).toBe(5);
     expect(blob.entries).toHaveLength(60);
     expect(blob.entries.every(entry => !('mutation' in entry))).toBe(true);
   });

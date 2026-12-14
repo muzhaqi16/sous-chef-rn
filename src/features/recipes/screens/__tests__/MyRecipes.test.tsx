@@ -1,116 +1,111 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { MyRecipesDocument } from '../useRecipeManagement.generated';
-import { recipesTestIDs } from '#features/recipes/testIDs';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  aRecipe,
+  noOtherRecipes,
+  unreadRecipes,
+} from '#/test-utils/builders/recipe';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { kitTestIDs } from '#components/testIDs';
+import { t } from '#i18n';
+import { useStore } from '#store';
 import { MyRecipes } from '../MyRecipes';
 
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
-
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
-
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: jest.fn(() => false),
-}));
-jest.mock('#features/recipes/components/MyRecipeCard', () => ({
-  MyRecipeCard: () => null,
-}));
 
-function renderWithFailingSecondPage() {
-  const firstPage = recordMock(MyRecipesDocument, {
-    data: {
-      recipes: {
-        edges: [
-          {
-            cursor: 'page-1',
-            node: { id: 'recipe-1', name: 'Apple pie' },
-          },
-        ],
-        pageInfo: { hasNextPage: true, endCursor: 'page-1' },
-      },
-    },
-    maxUsageCount: 1,
+const openMine = (seed: Seed[]) =>
+  renderOnDevice(<MyRecipes />, {
+    seed: [anAccount({ id: 'author-1' }), ...seed],
   });
-  const failedPage = recordMock(MyRecipesDocument, {
-    error: new Error('page 2 failed'),
-  });
-  renderWithApollo(<MyRecipes />, {
-    operationMocks: [firstPage.mock, failedPage.mock],
-  });
-  return failedPage;
-}
 
-beforeEach(() => {
-  jest.useFakeTimers();
+const goOffline = () =>
+  useStore.setState({ isOnline: false, apiReachable: null });
+
+const searchFor = (term: string) =>
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('recipes.myRecipesSearchPlaceholder')),
+    term,
+  );
+
+const BOS_SOUP = aRecipe({
+  id: 'r-3',
+  name: 'Soup',
+  author: { id: 'someone-else', name: 'Bo' },
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
-describe('MyRecipes search over a page that fails to load', () => {
-  it('says the results are incomplete instead of "No results"', async () => {
-    const failedPage = renderWithFailingSecondPage();
-    await drainTimers();
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search my recipes...'),
-      'Banana',
-    );
+describe('MyRecipes', () => {
+  it("lists the person's recipes the device holds, offline too, and no one else's", () => {
+    goOffline();
+    openMine([
+      aRecipe({ id: 'r-1', name: 'Pasta' }),
+      aRecipe({ id: 'r-2', name: 'Salad' }),
+      BOS_SOUP,
+    ]);
 
-    await drainTimers();
-    expect(failedPage.fired.length).toBeGreaterThan(0);
-    await drainTimers();
-    expect(screen.getByText("Couldn't load all your recipes")).toBeTruthy();
-    expect(screen.queryByText('No results for "Banana"')).toBeNull();
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.getByText('Salad')).toBeOnTheScreen();
+    expect(screen.queryByText('Soup')).toBeNull();
   });
 
-  it('loads again for a new search term', async () => {
-    const failedPage = renderWithFailingSecondPage();
-    await drainTimers();
-    const search = screen.getByPlaceholderText('Search my recipes...');
-    fireEvent.changeText(search, 'Banana');
-    await drainTimers();
-    expect(screen.getByText("Couldn't load all your recipes")).toBeTruthy();
-    const attempts = failedPage.fired.length;
+  it('waits while the device does not hold every recipe', () => {
+    openMine([]);
 
-    fireEvent.changeText(search, 'Cherry');
-
-    await drainTimers();
-    expect(failedPage.fired.length).toBeGreaterThan(attempts);
+    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeOnTheScreen();
   });
 
-  // Rows that matched are shown, but the page that failed may hold more.
-  it('flags the matches it shows as possibly incomplete, with a retry', async () => {
-    const failedPage = renderWithFailingSecondPage();
-    await drainTimers();
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search my recipes...'),
-      'Apple',
-    );
-    await drainTimers();
-    const notice = screen.getByTestId(recipesTestIDs.searchIncompleteNotice);
-    expect(notice).toBeTruthy();
-    const attempts = failedPage.fired.length;
+  it('lists what it holds while a recipe the person reaches is still being read', () => {
+    openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
 
-    fireEvent.press(screen.getByTestId(recipesTestIDs.searchIncompleteRetry));
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
+  });
 
-    await drainTimers();
-    expect(failedPage.fired.length).toBeGreaterThan(attempts);
+  it('says offline why the rest is not coming yet', () => {
+    goOffline();
+    openMine([aRecipe({ id: 'r-1', name: 'Pasta' }), unreadRecipes('r-9')]);
+
+    expect(screen.getByText('Pasta')).toBeOnTheScreen();
+    expect(screen.getByText(t('errors.offlineNoMorePages'))).toBeOnTheScreen();
+  });
+
+  it('says offline, never "no recipes", while the device holds none', () => {
+    goOffline();
+    openMine([]);
+
+    expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeOnTheScreen();
+    expect(screen.queryByText(t('recipes.myRecipesEmptyTitle'))).toBeNull();
+  });
+
+  it('says there are none once the device holds every recipe it reaches', () => {
+    openMine([noOtherRecipes()]);
+
+    expect(
+      screen.getByText(t('recipes.myRecipesEmptyTitle')),
+    ).toBeOnTheScreen();
+  });
+
+  it('searches them on the device by name or description, and names a term none matches', () => {
+    openMine([
+      aRecipe({ id: 'r-1', name: 'Pasta bake' }),
+      aRecipe({ id: 'r-2', name: 'Salad', description: 'With pasta' }),
+      aRecipe({ id: 'r-3', name: 'Soup' }),
+    ]);
+
+    searchFor('pasta');
+    expect(screen.getByText('Pasta bake')).toBeOnTheScreen();
+    expect(screen.getByText('Salad')).toBeOnTheScreen();
+    expect(screen.queryByText('Soup')).toBeNull();
+
+    searchFor('Banana');
+    expect(
+      screen.getByText(t('empty.noResultsFor', { query: 'Banana' })),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(t('recipes.myRecipesEmptyTitle'))).toBeNull();
   });
 });

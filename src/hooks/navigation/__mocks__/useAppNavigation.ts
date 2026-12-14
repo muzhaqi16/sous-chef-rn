@@ -1,6 +1,13 @@
+import type * as RealNavigation from '../useAppNavigation';
+
+/** Exactly the members the real hook returns: one missing or extra fails typecheck. */
+type HookMembers = Record<
+  keyof ReturnType<typeof RealNavigation.useAppNavigation>,
+  unknown
+>;
+
 // Every member the real hook returns, each one stable jest.fn() across calls,
 // so a test asserts on it (`expect(mockNav.goBack).toHaveBeenCalled()`).
-// `navigationMockIsComplete.test.ts` keeps this list equal to the hook's.
 // `navigation` reports no navigator state; a test that needs a focused tab
 // sets `getState` itself.
 const mockNavigation = {
@@ -12,6 +19,7 @@ const mockNavigation = {
     getParent: jest.fn(() => undefined),
     addListener: jest.fn(() => jest.fn()),
   },
+  setHeaderOptions: jest.fn(),
   goBack: jest.fn(),
   toAuth: jest.fn(),
   toLogin: jest.fn(),
@@ -81,6 +89,6 @@ const mockNavigation = {
   toNotificationDestination: jest.fn(),
   toBarcode: jest.fn(),
   toSearchResults: jest.fn(),
-};
+} satisfies HookMembers;
 
 export const useAppNavigation = jest.fn(() => mockNavigation);

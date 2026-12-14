@@ -1,19 +1,21 @@
 import React from 'react';
-import { screen, userEvent, within } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aLookupAnswer, type ProductSeed } from '#/test-utils/builders/product';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
-import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { t } from '#i18n';
+import { t, type TranslationKey } from '#i18n';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
-import { useBarcodeScannerStore } from '#features/barcode/store/barcodeScannerStore';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
-import { ItemNotFound } from '../../components/ItemNotFound';
+import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { SearchResultsScreen } from '../SearchResultsScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -22,60 +24,36 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-let log = operationLog();
-
 const BARCODE = '051500255162';
 
-type Lookup = MockDataFor<typeof ItemByLookupDocument>;
-type FoundNode = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<Lookup['items']>['edges']>[number]
-  >['node']
->;
+const OAT_MILK: ProductSeed = { id: 'item-1', name: 'Oat Milk' };
 
-const found = (node: FoundNode = {}): Lookup => ({
-  items: {
-    __typename: 'ItemConnection',
-    edges: [
-      {
-        __typename: 'ItemEdge',
-        cursor: 'c0',
-        node: {
-          __typename: 'Item',
-          id: 'item-1',
-          name: 'Oat Milk',
-          canEdit: false,
-          canSuggest: true,
-          ...node,
-        },
-      },
-    ],
-  },
-});
-
-const NOTHING: Lookup = {
-  items: { __typename: 'ItemConnection', edges: [] },
-};
-
-/** Answers a lookup by the code it was asked for: the barcode, else the SKU. */
-const lookingUp = (
-  by: 'upc' | 'sku',
-  data: Lookup,
-  extra: { maxUsageCount?: number } = {},
-) =>
-  recordMock(ItemByLookupDocument, {
-    match: vars => isRecord(vars.lookup) && by in vars.lookup,
-    data,
-    ...extra,
-  });
+/** A server that finds `upc` by the barcode and `sku` as a store SKU. */
+const lookingUp = ({
+  upc,
+  sku,
+}: { upc?: ProductSeed; sku?: ProductSeed } = {}) =>
+  new EdgeServer().answersFrom(ItemByLookupDocument, variables =>
+    aLookupAnswer(
+      isRecord(variables.lookup) && 'upc' in variables.lookup ? upc : sku,
+    ),
+  );
 
 interface Visit {
   source?: 'pantry' | 'shoppingList' | 'storeMode';
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
+  pricesOn?: boolean;
+  seed?: readonly Seed[];
 }
 
-async function openResults({ source = 'pantry', answers = [] }: Visit = {}) {
-  renderWithApollo(
+/** The result screen for the barcode, on a device in the person's home. */
+function openResults({
+  source = 'pantry',
+  server = lookingUp({ upc: OAT_MILK }),
+  pricesOn = true,
+  seed = [],
+}: Visit = {}) {
+  renderOnDevice(
     <SearchResultsScreen
       route={{
         params: {
@@ -88,152 +66,153 @@ async function openResults({ source = 'pantry', answers = [] }: Visit = {}) {
       }}
     />,
     {
-      links: [log.link],
-      operationMocks: answers.map(answer => answer.mock),
+      seed: [anAccount({ pricesOn }), aHome({ id: 'home-1' }), ...seed],
+      link: server.link,
     },
   );
-  await log.landed(ItemByLookupDocument);
+  return server;
 }
+
+/** As `openResults`, once the barcode's lookup has answered. */
+const openFound = async (visit: Visit = {}) => {
+  const server = openResults(visit);
+  await server.answered(ItemByLookupDocument);
+  return server;
+};
+
+const lookupsSent = (server: EdgeServer) =>
+  server.requestsFor(ItemByLookupDocument);
+
+const formIsOpen = () =>
+  screen.queryByTestId(catalogTestIDs.addItemFormSubmit) !== null;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  resetSessionScopedStores();
-  useBarcodeScannerStore.setState({ scannerSheetVisible: false });
-  // A household with prices on: the lookup asks for prices where they apply.
-  useStore.setState({
-    isOnline: true,
-    apiReachable: true,
-    selectedHomeId: 'home-1',
-    budgetAndPrices: true,
-  });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('a scanned code', () => {
   it('says it is searching until the lookup answers', () => {
-    renderWithApollo(
-      <SearchResultsScreen
-        route={{ params: { barcode: BARCODE, format: 'ean-13' } }}
-      />,
-      {
-        operationMocks: [recordMock(ItemByLookupDocument, { held: true }).mock],
-      },
-    );
+    openResults({ server: new EdgeServer().holds(ItemByLookupDocument) });
 
     expect(screen.getByLabelText(t('searchResults.searching'))).toBeTruthy();
   });
 
   it('shows the product found', async () => {
-    await openResults({ answers: [lookingUp('upc', found())] });
+    await openFound();
 
     expect(screen.getByText('Oat Milk')).toBeTruthy();
   });
 
+  // A miss opens the new-item form by itself; the page offers it again.
   it('says the code is unknown, and offers to add it', async () => {
-    await openResults({
-      answers: [lookingUp('upc', NOTHING), lookingUp('sku', NOTHING)],
-    });
-    await log.landed(ItemByLookupDocument, 2);
+    const server = openResults({ server: lookingUp() });
+    await server.answered(ItemByLookupDocument, 2);
+    expect(formIsOpen()).toBe(true);
+    const user = userEvent.setup();
 
-    // A miss opens the add sheet by itself; the add is offered on the page too.
-    useBarcodeScannerStore.setState({ scannerSheetVisible: false });
-    await userEvent
-      .setup()
-      .press(
-        within(screen.UNSAFE_getByType(ItemNotFound)).getByText(
-          t('labels.addItem'),
-        ),
-      );
+    await user.press(screen.getByTestId(catalogTestIDs.addItemFormClose));
+    expect(formIsOpen()).toBe(false);
+    expect(screen.getByText(t('barcode.itemNotFound'))).toBeTruthy();
+    await user.press(screen.getByText(t('labels.addItem')));
 
-    expect(useBarcodeScannerStore.getState().scannerSheetVisible).toBe(true);
+    expect(formIsOpen()).toBe(true);
   });
 
   it('says a lookup failed, and looks again on retry', async () => {
-    await openResults({
-      answers: [
-        recordMock(ItemByLookupDocument, {
-          error: new Error('Network request failed'),
-          maxUsageCount: 1,
-        }),
-        lookingUp('upc', found()),
-      ],
+    const server = await openFound({
+      server: lookingUp({ upc: OAT_MILK }).fails(
+        ItemByLookupDocument,
+        new Error('Network request failed'),
+        { times: 1 },
+      ),
     });
 
     expect(screen.getByText(t('errors.searchFailed'))).toBeTruthy();
     await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(ItemByLookupDocument, 2);
+    await server.answered(ItemByLookupDocument, 2);
 
     expect(screen.getByText('Oat Milk')).toBeTruthy();
   });
 
-  it('asks for prices only in store mode', async () => {
-    const asked = lookingUp('upc', found());
-    await openResults({ source: 'storeMode', answers: [asked] });
+  it.each<[string, Visit, boolean]>([
+    ['in store mode', { source: 'storeMode' }, true],
+    [
+      'in store mode with prices off',
+      { source: 'storeMode', pricesOn: false },
+      false,
+    ],
+    ['outside store mode', { source: 'shoppingList' }, false],
+  ])(
+    'asks for prices only where they show: %s',
+    async (_name, visit, asked) => {
+      const server = await openFound(visit);
 
-    expect(asked.fired[0]).toMatchObject({
-      listId: 'list-1',
-      withPrices: true,
+      expect(lookupsSent(server)[0]?.withPrices === true).toBe(asked);
+    },
+  );
+});
+
+// The store-mode lookup carries the shelf prices, so the card asks for none.
+describe('a scan in store mode', () => {
+  it('shows the shelf prices the lookup answered, asking for them once', async () => {
+    const server = await openFound({
+      source: 'storeMode',
+      server: lookingUp({
+        upc: {
+          ...OAT_MILK,
+          shelfPrices: [{ store: { id: 's-aldi', name: 'ALDI' }, price: 1.99 }],
+        },
+      }),
+      seed: [aShoppingList({ id: 'list-1', currency: 'USD' })],
     });
-  });
+    await act(async () => undefined);
 
-  it('asks no prices in store mode with budget and prices off', async () => {
-    useStore.setState({ budgetAndPrices: false });
-    const asked = lookingUp('upc', found());
-    await openResults({ source: 'storeMode', answers: [asked] });
-
-    expect(asked.fired[0]?.withPrices).not.toBe(true);
-  });
-
-  it('asks no prices outside store mode', async () => {
-    const asked = lookingUp('upc', found());
-    await openResults({ source: 'shoppingList', answers: [asked] });
-
-    expect(asked.fired[0]?.withPrices).not.toBe(true);
+    expect(
+      screen.getByTestId(catalogTestIDs.storeShelfPrice('s-aldi')),
+    ).toBeTruthy();
+    expect(lookupsSent(server)).toHaveLength(1);
+    expect(server.requestsFor(StoreShelfPricesDocument)).toEqual([]);
   });
 });
 
 describe('the found product', () => {
-  it('is offered to its owner as an edit', async () => {
-    await openResults({
-      answers: [lookingUp('upc', found({ canEdit: true, canSuggest: false }))],
-    });
+  it.each<[string, Partial<ProductSeed>, TranslationKey | null]>([
+    [
+      'is offered to its owner as an edit',
+      { canEdit: true, canSuggest: false },
+      'labels.edit',
+    ],
+    ['is offered to anyone else as a suggestion', {}, 'labels.suggestEdit'],
+    [
+      'offers no edit to someone who may do neither',
+      { canSuggest: false },
+      null,
+    ],
+  ])('%s', async (_name, rights, label) => {
+    await openFound({ server: lookingUp({ upc: { ...OAT_MILK, ...rights } }) });
 
-    expect(
-      screen.getByTestId(barcodeTestIDs.productEditAction),
-    ).toHaveTextContent(t('labels.edit'));
-  });
-
-  it('is offered to anyone else as a suggestion', async () => {
-    await openResults({ answers: [lookingUp('upc', found())] });
-
-    expect(
-      screen.getByTestId(barcodeTestIDs.productEditAction),
-    ).toHaveTextContent(t('labels.suggestEdit'));
-  });
-
-  it('offers no edit to someone who may neither edit nor suggest', async () => {
-    await openResults({
-      answers: [lookingUp('upc', found({ canEdit: false, canSuggest: false }))],
-    });
-
-    expect(
-      screen.queryByTestId(barcodeTestIDs.productEditAction),
-    ).not.toBeOnTheScreen();
+    const action = screen.queryByTestId(barcodeTestIDs.productEditAction);
+    if (label === null) {
+      expect(action).not.toBeOnTheScreen();
+    } else {
+      expect(action).toHaveTextContent(t(label));
+    }
   });
 
   it('opens a new version with its details filled in', async () => {
-    await openResults({ answers: [lookingUp('upc', found())] });
+    await openFound();
 
     await userEvent.setup().press(screen.getByText(t('barcode.newVersion')));
 
-    expect(useBarcodeScannerStore.getState().scannerSheetVisible).toBe(true);
+    expect(formIsOpen()).toBe(true);
     expect(screen.getByDisplayValue('Oat Milk')).toBeTruthy();
   });
 });
 
 describe('the header', () => {
   it('scans another', async () => {
-    await openResults({ answers: [lookingUp('upc', found())] });
+    await openFound();
 
     await userEvent
       .setup()

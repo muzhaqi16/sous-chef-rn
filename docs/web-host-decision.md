@@ -69,7 +69,7 @@ touching the data layer.
   `__tests__/core-portability/portabilityTransform.test.ts` holds that the
   portability run compiles the core the same way.
 - **Run the Unistyles plugin and then the React Compiler over the UI**, and
-  define `__DEV__` (CLAUDE.md § Unistyles).
+  define `__DEV__` (`.claude/rules/tooling.md`).
 - **Install the platform before the core runs**, then start it: `startCore`,
   `useCoreReady`, and `useCoreLifecycle` with the host's `StartupHost`
   (`docs/architecture.md` § Platform ports, and the composition root).
@@ -101,6 +101,11 @@ touching the data layer.
   - what `clientVersion()` and `x-device-id` mean for a web deploy.
 - **Locales loaded lazily**: about 900 KB of JSON loads eagerly, fine on a
   device and a cost on a first web load.
+- **A `RowDatabase` for the local replica** (`docs/data-tiers-decision.md`):
+  the port is synchronous, as the mobile driver is, so the web adapter is
+  sqlite-wasm in memory on the main thread, persisted asynchronously to OPFS.
+  op-sqlite's web build is asynchronous only and has no SQLCipher, so the
+  web replica's encryption at rest is part of that change.
 
 ## Sources
 

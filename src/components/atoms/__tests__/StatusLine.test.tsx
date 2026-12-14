@@ -1,8 +1,11 @@
+import { Dimensions } from 'react-native';
 import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { render, screen } from '@testing-library/react-native';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
+import { useStore } from '#store';
+import { FontScalePreference } from '#store/slices/preferenceTypes';
 
 // The Unistyles mock does not resolve variants, so this reads what the line
 // asks `Text` for; `toneContrast.test.ts` holds each tone's colour to AA.
@@ -12,6 +15,20 @@ const textOf = (tone: StatusTone) => {
 };
 
 describe('StatusLine', () => {
+  // Jest's window reports a font scale of 2: a phone at the default size is 1.
+  beforeEach(() => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it.each([
     ['error', 'error'],
     ['warning', 'warning'],
@@ -36,5 +53,13 @@ describe('StatusLine', () => {
 
   it('keeps to one line', () => {
     expect(textOf('warning').numberOfLines).toBe(1);
+  });
+
+  it('takes a second line rather than cutting the status when text is enlarged', () => {
+    expect(textOf('neutral').numberOfLines).toBe(1);
+
+    useStore.setState({ fontScalePreference: FontScalePreference.LG });
+    expect(textOf('neutral').numberOfLines).toBe(2);
+    useStore.setState({ fontScalePreference: FontScalePreference.MD });
   });
 });

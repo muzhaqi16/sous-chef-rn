@@ -1,0 +1,78 @@
+/** The app's colour theme; SYSTEM follows the device's appearance. */
+export type AppTheme = 'DARK' | 'LIGHT' | 'SYSTEM';
+
+/** How a person reads weights and volumes; SYSTEM follows the device's region. */
+export type UnitSystem = 'IMPERIAL' | 'METRIC' | 'SYSTEM';
+
+/** Who may read a person's profile; PRIVATE is the person and admins only. */
+export type ProfileVisibility = 'FRIENDS' | 'PRIVATE' | 'PUBLIC';
+
+export const PROFILE_VISIBILITIES: readonly ProfileVisibility[] = [
+  'FRIENDS',
+  'PRIVATE',
+  'PUBLIC',
+];
+
+/** A religious diet whose food rules a person follows; private to them. */
+export type ReligiousDiet = 'HALAL' | 'KOSHER';
+
+/** What a person says about themselves. */
+export interface AccountProfile {
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+  readonly displayName: string | null;
+  readonly bio: string | null;
+  readonly avatar: string | null;
+  readonly phone: string | null;
+  /** A calendar date, `YYYY-MM-DD`. */
+  readonly dateOfBirth: string | null;
+  readonly gender: string | null;
+  readonly profileVisibility: ProfileVisibility;
+}
+
+/** What an edit changes on the profile: a field left out is left as it is. */
+export type ProfileChanges = Partial<AccountProfile>;
+
+/** How the app looks and reads for the person, on every device they use. */
+export interface AccountSettings {
+  readonly id: string;
+  readonly theme: AppTheme;
+  readonly compactMode: boolean;
+  readonly showTutorials: boolean;
+  readonly preferredUnitSystem: UnitSystem;
+  /** The system the device's region reads, which SYSTEM follows. */
+  readonly deviceUnitSystem: UnitSystem;
+  readonly storeMode: boolean;
+  /** Null until the person answers the price prompt or flips the switch. */
+  readonly budgetAndPrices: boolean | null;
+  /** The ISO code money is kept and shown in. */
+  readonly preferredCurrency: string;
+  /** The IANA zone the account is timed in; "UTC" until a device writes its own. */
+  readonly timezone: string;
+}
+
+/** What a person eats and plans for: daily goals and cooking limits. */
+export interface DietaryProfile {
+  readonly id: string;
+  readonly calorieTarget: number | null;
+  readonly proteinTarget: number | null;
+  readonly carbsTarget: number | null;
+  readonly fatTarget: number | null;
+  /** How many people the person cooks for; null when not answered. */
+  readonly cooksFor: number | null;
+  readonly religiousDiet: ReligiousDiet | null;
+  readonly maxCookTimeMinutes: number | null;
+}
+
+/** What an edit changes on the dietary profile; a null clears a field. */
+export type DietaryProfileChanges = Partial<Omit<DietaryProfile, 'id'>>;
+
+/** The signed-in person's account; a part is null until the server makes it. */
+export interface Account {
+  readonly id: string;
+  readonly profile: AccountProfile | null;
+  readonly settings: AccountSettings | null;
+  readonly dietaryProfile: DietaryProfile | null;
+  /** The home the account opens on; null with none. */
+  readonly defaultHomeId: string | null;
+}

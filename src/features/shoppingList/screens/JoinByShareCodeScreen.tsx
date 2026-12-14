@@ -9,9 +9,9 @@ import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useJoinShoppingListByShareCode } from '#features/shoppingList/hooks/useJoinShoppingListByShareCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
-import { trackJoined } from '#domain/growthEvents';
+import { trackJoined } from '#services/telemetry/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { useStore } from '#store';
+import { useSetSelectedShoppingListId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
@@ -30,6 +30,7 @@ export const JoinByShareCodeScreen: React.FC<
   const isLoggedOut = useJoinLinkAuthGate('join_list', initialCode);
 
   const [joining, setJoining] = useState(false);
+  const setSelectedShoppingListId = useSetSelectedShoppingListId();
 
   const { requireVerifiedEmail } = useVerifiedEmailGate();
   const { joinByShareCode } = useJoinShoppingListByShareCode();
@@ -51,7 +52,7 @@ export const JoinByShareCodeScreen: React.FC<
         'list',
         initialCode && code === initialCode ? 'link' : 'code',
       );
-      useStore.getState().setSelectedShoppingListId(joined.shoppingList.id);
+      setSelectedShoppingListId(joined.shoppingList.id);
       goBack();
       toShoppingListMain();
       toastService.success(
@@ -80,7 +81,12 @@ export const JoinByShareCodeScreen: React.FC<
             <Icon name="link-outline" size="xl" tone="primary" />
           </View>
 
-          <Text role="heading" align="center" style={styles.title}>
+          <Text
+            role="heading"
+            accessibilityRole="header"
+            align="center"
+            style={styles.title}
+          >
             {t('shoppingListScreens.joinEnterCodeTitle')}
           </Text>
           <Text role="body" tone="secondary" align="center">

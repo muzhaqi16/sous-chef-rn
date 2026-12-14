@@ -17,6 +17,16 @@ interface ItemLayout {
   width: number;
 }
 
+/**
+ * Where the strip should rest, and for which item. A new item is a new
+ * request even at the same place: the strip may have been scrolled away by
+ * hand since the last one.
+ */
+interface Placement<K> {
+  x: number;
+  key: K;
+}
+
 interface UseCenterActiveItemParams<K> {
   /** The currently selected item's key — centering re-runs when it changes. */
   activeKey: K;
@@ -65,7 +75,7 @@ export function useCenterActiveItem<K>({
   // strip moves, and a glide started from that copy jumps back first.
   const scrollOffset = useScrollOffset(animatedRef);
   // Where the strip rests for the active item; null until it is measured.
-  const resting = useSharedValue<number | null>(null);
+  const resting = useSharedValue<Placement<K> | null>(null);
   const position = useSharedValue(0);
   const gliding = useSharedValue(false);
 
@@ -76,18 +86,19 @@ export function useCenterActiveItem<K>({
   useAnimatedReaction(
     () => resting.get(),
     (dest, previous) => {
-      if (dest === null || dest === previous) return;
+      if (dest === null) return;
       if (previous === null) {
-        position.set(dest);
+        position.set(dest.x);
         return;
       }
+      if (dest.key === previous.key && dest.x === previous.x) return;
       if (!gliding.get()) position.set(scrollOffset.get());
       gliding.set(true);
       position.set(
         withTiming(
-          dest,
+          dest.x,
           {
-            duration: glideDuration(Math.abs(dest - position.get())),
+            duration: glideDuration(Math.abs(dest.x - position.get())),
             easing: motion.easing.decelerate,
           },
           finished => {
@@ -107,12 +118,12 @@ export function useCenterActiveItem<K>({
   );
 
   const placeActive = (): boolean => {
-    const dest = restingOffset(
+    const x = restingOffset(
       itemLayouts.current.get(activeKey),
       metrics.current,
     );
-    if (dest === null) return false;
-    resting.set(dest);
+    if (x === null) return false;
+    resting.set({ x, key: activeKey });
     return true;
   };
 

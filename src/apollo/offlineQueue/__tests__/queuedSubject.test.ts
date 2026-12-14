@@ -19,7 +19,7 @@ import {
   CompleteShoppingListDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
@@ -27,7 +27,7 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
-import { AddTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
+import { CreateMealTemplateItemDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
@@ -35,10 +35,10 @@ import {
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
-  OpenPantryItemBatchDocument,
   UpdatePantryItemQuantityDocument,
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 
 describe('queuedSubject', () => {
   it('reads a receipt check-in as minting the stacks its stocked lines add', () => {
@@ -74,7 +74,6 @@ describe('queuedSubject', () => {
           input: {
             pantryId: 'pantry-1',
             checkedAt: '2026-11-15T12:00:00.000Z',
-            idempotencyKey: 'check-1',
             entries: [
               {
                 pantryItemId: 'pi-1',
@@ -93,7 +92,7 @@ describe('queuedSubject', () => {
   it('reads a clear of several rows as removing each one it names', () => {
     expect(
       queuedSubject({
-        mutation: RemoveItemsFromShoppingListDocument,
+        mutation: BulkRemoveItemsFromShoppingListDocument,
         variables: {
           input: { shoppingListId: 'list-1', ids: ['sli-1', 'sli-2'] },
         },
@@ -125,7 +124,7 @@ describe('queuedSubject', () => {
     [
       'a quantity update names the pantry item',
       UpdatePantryItemQuantityDocument,
-      { pantryItemId: 'pi-1', quantity: '2' },
+      { id: 'pi-1', quantity: '2' },
       ['pi-1'],
       [],
     ],
@@ -146,30 +145,23 @@ describe('queuedSubject', () => {
     [
       'an expired-stock discard names the stack',
       ConvertExpiredToWasteDocument,
-      { pantryItemId: 'pi-3' },
+      { id: 'pi-3' },
       ['pi-3'],
       [],
     ],
     [
       'opening a package names the batch',
       OpenPantryItemBatchDocument,
-      { batchId: 'batch-1' },
+      { id: 'batch-1' },
       ['batch-1'],
       [],
     ],
     [
       'wasting a package names the batch',
       WastePantryItemBatchDocument,
-      { batchId: 'batch-2' },
+      { id: 'batch-2' },
       ['batch-2'],
       [],
-    ],
-    [
-      'a move to the pantry names the stack it mints',
-      MoveShoppingItemToPantryDocument,
-      { shoppingListItemId: 'row-1', pantryItemId: 'pi-new' },
-      ['pi-new'],
-      ['pi-new'],
     ],
     [
       'unsaving a recipe names the recipe',
@@ -190,6 +182,19 @@ describe('queuedSubject', () => {
       subjectIds: expected,
       sourceIds: [],
       mintedIds: minted,
+    });
+  });
+
+  it('reads a move to the pantry as minting its stack, derived from the line', () => {
+    expect(
+      queuedSubject({
+        mutation: MoveShoppingItemToPantryDocument,
+        variables: { input: { id: 'row-1', pantryItemId: 'pi-new' } },
+      }),
+    ).toEqual({
+      subjectIds: ['pi-new'],
+      sourceIds: ['row-1'],
+      mintedIds: ['pi-new'],
     });
   });
 
@@ -229,7 +234,7 @@ describe('which subjects the server has never seen', () => {
   it('does not count a row a pending quantity change names', () => {
     const subject = queuedSubject({
       mutation: UpdatePantryItemQuantityDocument,
-      variables: { input: { pantryItemId: 'pi-owned', quantity: 2 } },
+      variables: { input: { id: 'pi-owned', quantity: 2 } },
     });
     expect(subject.subjectIds).toEqual(['pi-owned']);
     expect(subject.mintedIds).toEqual([]);
@@ -254,7 +259,7 @@ describe('which subjects the server has never seen', () => {
   it.each([
     ['AddBrandToList', AddBrandToListDocument],
     ['AddDietaryRestriction', AddDietaryRestrictionDocument],
-    ['AddTemplateItem', AddTemplateItemDocument],
+    ['CreateMealTemplateItem', CreateMealTemplateItemDocument],
   ])('counts the id %s minted', (_name, mutation) => {
     const subject = queuedSubject({
       mutation,
@@ -285,7 +290,7 @@ describe('subjectTypeOf', () => {
   });
 
   it.each([
-    ['a subject another field names', UpdatePantryItemQuantityDocument],
+    ['a subject its descriptor states', UpdatePantryItemQuantityDocument],
     ['a batch of rows', AddItemToShoppingListDocument],
     ['an input named by no entity verb', CompleteShoppingListDocument],
   ])('names no type for %s', (_label, mutation) => {
@@ -309,7 +314,7 @@ describe('deletesItsSubject', () => {
 
 describe('a write without some of its rows', () => {
   const clear = (ids: string[]) => ({
-    mutation: RemoveItemsFromShoppingListDocument,
+    mutation: BulkRemoveItemsFromShoppingListDocument,
     variables: { input: { shoppingListId: 'list-1', ids } },
   });
 

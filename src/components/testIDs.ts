@@ -11,6 +11,8 @@ export const kitTestIDs = {
   /** Opens the actions a bar has no room for; each keeps its own testID. */
   headerMoreButton: 'header-more-button',
   offlineBanner: 'offline-banner',
+  /** The app-wide backdrop's touch layer, under a sheet or an open menu. */
+  overlayBackdrop: 'overlay-backdrop',
   spotlightTarget: 'spotlight-target',
   spotlightDim: 'spotlight-dim',
   /** "Not now": this tip only, back later. */
@@ -33,6 +35,7 @@ export const kitTestIDs = {
   stateLoading: 'state-loading',
   stateOffline: 'state-offline',
   stateError: 'state-error',
+  stateUnavailable: 'state-unavailable',
 
   /** A floating tab bar button, by its route name. */
   tab: (routeName: string) =>
@@ -55,6 +58,9 @@ export const kitTestIDs = {
   /** `BaseInput`'s error text, under the input's id. */
   inputError: (inputID: string) => `${inputID}-error`,
 
+  /** A `SegmentedControl`'s option, by the control's testID and its value. */
+  segmentedOption: (controlTestID: string, value: string) =>
+    `${controlTestID}-${value}`,
   /** `FilterTabs`: one tab, and the trailing action button. */
   filterTab: (prefix: string, tabId: string) => `${prefix}-${tabId}`,
   filterTabAction: (prefix: string) => `${prefix}-action`,

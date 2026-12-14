@@ -2,27 +2,30 @@ import React from 'react';
 import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHistory';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { Text } from '#components/atoms/Text';
 import { BatchListItem } from '#features/pantry/components/BatchListItem';
-import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
-const keyExtractor = (item: PantryItemBatchFragment) => item.id;
-const getItemType = (item: PantryItemBatchFragment) =>
-  item.status === BatchStatus.Active ? 'active' : 'inactive';
+const keyExtractor = (item: PantryItemBatch) => item.id;
+// Every batch is held on the device: there is no next page, and no read to retry.
+const nothingToAsk = () => undefined;
+const getItemType = (item: PantryItemBatch) =>
+  item.status === 'ACTIVE' ? 'active' : 'inactive';
 
 type RouteParams = {
   pantryItemId: string;
   itemName: string;
 };
 
-export const PantryBatchHistoryScreen: React.FC<
+const PantryBatchHistoryScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -31,20 +34,9 @@ export const PantryBatchHistoryScreen: React.FC<
   const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
     useBatchWaste();
   const permissions = usePantryPermissions();
-  const {
-    batches,
-    totalCount,
-    activeCount,
-    state,
-    loadMore,
-    hasNextPage,
-    isFetchingMore,
-    retry,
-  } = usePantryBatchHistory(pantryItemId);
+  const { batches, activeCount } = usePantryBatchHistory(pantryItemId);
 
-  const renderItem = ({
-    item,
-  }: ListRenderItemInfo<PantryItemBatchFragment>) => (
+  const renderItem = ({ item }: ListRenderItemInfo<PantryItemBatch>) => (
     <BatchListItem
       batch={item}
       onOpen={permissions.canEditItems ? openBatch : undefined}
@@ -58,23 +50,21 @@ export const PantryBatchHistoryScreen: React.FC<
         title={t('pantryItemDetail.batch.historyTitle')}
         subtitle={itemName}
         items={batches}
-        state={state}
-        onRetry={retry}
-        onEndReached={loadMore}
-        hasNextPage={hasNextPage}
-        isFetchingMore={isFetchingMore}
+        state={batches.length > 0 ? 'ready' : 'empty'}
+        onRetry={nothingToAsk}
+        onEndReached={nothingToAsk}
+        hasNextPage={false}
+        isFetchingMore={false}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         getItemType={getItemType}
         summary={
           <Text role="caption" tone="secondary">
-            {activeCount === null
-              ? t('pantryItemDetail.batch.historyTotal', { count: totalCount })
-              : t('pantryItemDetail.batch.historySummary', {
-                  active: activeCount,
-                  total: totalCount,
-                  count: activeCount,
-                })}
+            {t('pantryItemDetail.batch.historySummary', {
+              active: activeCount,
+              total: batches.length,
+              count: activeCount,
+            })}
           </Text>
         }
         emptyIcon="layers-outline"
@@ -91,3 +81,19 @@ export const PantryBatchHistoryScreen: React.FC<
     </>
   );
 };
+
+export const PantryBatchHistoryScreen: typeof PantryBatchHistoryScreenContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        header={{
+          title: t('pantryItemDetail.batch.historyTitle'),
+          back: goBack,
+        }}
+      >
+        <PantryBatchHistoryScreenContent {...props} />
+      </HeldDataGate>
+    );
+  };

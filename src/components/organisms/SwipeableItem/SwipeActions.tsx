@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useTranslation } from '#i18n';
 import { HapticService } from '#services/haptic/HapticService';
 import { SwipeActionButton } from '#components/organisms/SwipeableItem/SwipeActionButton';
 import { styles } from '#components/organisms/SwipeableItem/styles';
@@ -24,6 +25,7 @@ export const SwipeActions: React.FC<SwipeActionsProps> = ({
   swipeableRef,
   progress,
 }) => {
+  const { t } = useTranslation();
   // Both trays mount once a swipe starts, and the closed one sits under the
   // card: its dark fill bleeds through the card's anti-aliased top and bottom
   // edges as a hairline. Only the tray being revealed paints.
@@ -55,6 +57,7 @@ export const SwipeActions: React.FC<SwipeActionsProps> = ({
               action.onPress();
             }}
             icon={action.icon}
+            accessibilityLabel={t(action.labelKey)}
             circular={true}
             testID={action.testID}
             progress={progress}

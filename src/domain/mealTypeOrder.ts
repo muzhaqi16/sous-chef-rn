@@ -1,15 +1,18 @@
-import { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 
 const MEAL_TYPE_RANK: Record<MealType, number> = {
-  [MealType.Breakfast]: 0,
-  [MealType.Brunch]: 1,
-  [MealType.Lunch]: 2,
-  [MealType.Snack]: 3,
-  [MealType.Dinner]: 4,
-  [MealType.Dessert]: 5,
+  BREAKFAST: 0,
+  BRUNCH: 1,
+  LUNCH: 2,
+  SNACK: 3,
+  DINNER: 4,
+  DESSERT: 5,
 };
 
+const isMealType = (value: string): value is MealType =>
+  value in MEAL_TYPE_RANK;
+
 /** Every meal type in the day's order. */
-export const MEAL_TYPE_ORDER: readonly MealType[] = Object.values(
-  MealType,
-).sort((a, b) => MEAL_TYPE_RANK[a] - MEAL_TYPE_RANK[b]);
+export const MEAL_TYPE_ORDER: readonly MealType[] = Object.keys(MEAL_TYPE_RANK)
+  .filter(isMealType)
+  .sort((a, b) => MEAL_TYPE_RANK[a] - MEAL_TYPE_RANK[b]);

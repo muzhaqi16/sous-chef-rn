@@ -4,6 +4,8 @@ import {
   type PlaceChoice,
   type StoreChoice,
 } from '#domain/stores';
+import { useTranslation } from '#i18n';
+import { toastService } from '#services/toastService';
 import { useCreateStore } from './useCreateStore';
 import { useCreateStoreFromPlace } from './useCreateStoreFromPlace';
 import { useUsualStoreWrites } from './useUsualStoreWrites';
@@ -38,10 +40,11 @@ export function useStorePicks({
   several: boolean;
   onAdded: () => void;
 }) {
+  const { t } = useTranslation();
   const writes = useUsualStoreWrites(homeId);
   const { createStore } = useCreateStore();
   const { createStoreFromPlace } = useCreateStoreFromPlace();
-  const held = useUsualStores(homeId, { fetchPolicy: 'cache-first' });
+  const held = useUsualStores(homeId);
   // This visit's picks, by the key of the row tapped: a place row comes back
   // as a store row once the list asks again, under its store's key.
   const [picked, setPicked] = useState<ReadonlyMap<string, Picked>>(new Map());
@@ -70,8 +73,9 @@ export function useStorePicks({
   };
 
   // A name alone with this home is the household's own label; a later receipt
-  // from the same shop turns it into the real store. A place the search has
-  // lost, or a search that is down, still adds by its name.
+  // from the same shop turns it into the real store. A place the server
+  // refuses (gone from the search, or the search down) still adds by its name.
+  // With no answer nothing is made: the name would be queued in its place.
   const storeFor = async (tapped: Tapped): Promise<StoreChoice | null> => {
     if ('unlisted' in tapped) {
       return made(unlistedKey(tapped.unlisted), async () => {
@@ -80,11 +84,20 @@ export function useStorePicks({
       });
     }
     if (!('place' in tapped)) return tapped;
-    const fromPlace = await made(`place:${tapped.place.id}`, async () => {
-      const created = await createStoreFromPlace(tapped.place.id);
-      return created ? { store: created } : null;
-    });
-    return fromPlace ?? storeFor({ unlisted: tapped.place.name });
+    const placeKey = `place:${tapped.place.id}`;
+    const known = madeRef.current.get(placeKey);
+    if (known) return known;
+    const answer = await createStoreFromPlace(tapped.place.id);
+    if (answer.status === 'made') {
+      const choice = { store: answer.store };
+      madeRef.current.set(placeKey, choice);
+      return choice;
+    }
+    if (answer.status === 'unanswered') {
+      toastService.error(t('errors.notAvailableOffline'));
+      return null;
+    }
+    return storeFor({ unlisted: tapped.place.name });
   };
 
   // Settling too: a second tap would add twice and go back twice.

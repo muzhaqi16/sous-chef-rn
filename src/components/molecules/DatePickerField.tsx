@@ -157,7 +157,7 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     backgroundColor: theme.colors.inputBackground,
     borderWidth: theme.borderWidth.hairline,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.controlBorder,
     gap: theme.spacing.sm,
   },
   row: {

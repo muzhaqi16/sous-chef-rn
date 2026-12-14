@@ -3,11 +3,10 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
-import { compareExpiry } from '#domain/expiry';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import { activeInUseOrder } from '#entities/pantryItem/domain/batchOrder';
 import { BatchListItem } from './BatchListItem';
-import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
 
@@ -20,7 +19,7 @@ interface BatchSectionProps {
    * inactive are already present. `BatchListItem` runs its own `useFragment`
    * for reactive per-row updates.
    */
-  batches: ReadonlyArray<PantryItemBatchFragment>;
+  batches: ReadonlyArray<PantryItemBatch>;
   /** Every batch, including pages this screen did not fetch. */
   totalCount?: number;
   onViewAll: () => void;
@@ -44,14 +43,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
   const { openBatch } = useOpenPantryItemBatch();
   const permissions = usePantryPermissions();
 
-  // Sort active batches by expiration (FIFO order) — earliest first
-  const activeBatches = batches
-    .filter(b => b.status === BatchStatus.Active)
-    .sort(
-      (a, b) =>
-        compareExpiry(a.expiresOn, b.expiresOn) ||
-        a.batchNumber - b.batchNumber,
-    );
+  const activeBatches = activeInUseOrder(batches);
 
   const activeBatchCount = activeBatches.length;
   // Depleted and wasted batches are never pruned, so the full set is unbounded
@@ -71,7 +63,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
           count: activeBatchCount,
         })}
         expanded={expanded}
-        onToggle={() => setExpanded(!expanded)}
+        onToggle={() => setExpanded(shown => !shown)}
         inset
       >
         <View style={styles.content}>

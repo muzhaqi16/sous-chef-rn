@@ -49,7 +49,10 @@ export interface ReceiptTotalsGap {
 
 export interface ParsedReceipt {
   merchant?: string;
-  /** The ISO 4217 code the receipt prints, where its reading decided one. */
+  /**
+   * The ISO 4217 code its amounts are in: the one it prints where its reading
+   * decided one; a server reading states the viewer's where it did not.
+   */
   currency?: string;
   lines: ParsedReceiptLine[];
 }

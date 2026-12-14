@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
+import { NavigationContext, usePreventRemove } from '@react-navigation/native';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';
 import { AccessibilityInfo, Platform, View } from 'react-native';
@@ -15,15 +16,13 @@ import { EmailInput } from '#components/molecules/EmailInput';
 import { PasswordInput } from '#components/molecules/PasswordInput';
 import { loginSchema } from '#utils/validation/auth';
 import { reportValidationErrors } from '#utils/validation/common';
-import type { LoginInput } from '#graphql/generated/schemaTypes';
-import { useRememberMe } from '#features/auth/hooks/useRememberMe';
+import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
-import { useAppStore, useHasStoredCredentials } from '#store/useAppStore';
+import { useAuthIsLoading, useHasStoredCredentials } from '#store/useAppStore';
 import { useBiometricBackoff } from '../hooks/useBiometricBackoff';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { CodeVerificationScreen } from '#features/auth/screens/CodeVerificationScreen';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { Text } from '#components/atoms/Text';
@@ -31,8 +30,8 @@ import { authoritativeBiometryName } from '#components/organisms/biometric/biome
 import { authTestIDs } from '#features/auth/testIDs';
 
 // `onRefusal` hands back the code as the untyped string the server sent.
-const EMAIL_NOT_VERIFIED: string = ErrorCode.AuthEmailNotVerified;
-const CREDENTIALS_INVALID: string = ErrorCode.AuthCredentialsInvalid;
+const EMAIL_NOT_VERIFIED: string = 'AUTH_EMAIL_NOT_VERIFIED';
+const CREDENTIALS_INVALID: string = 'AUTH_CREDENTIALS_INVALID';
 
 /** Module-level function to load auth info.
  *  Extracted from useEffect to avoid try-catch bailout. */
@@ -81,49 +80,19 @@ async function loadAuthInfoAsync(
   }
 }
 
+/** Back, by the bar, a swipe or the hardware key, returns to the form. */
+const BackReturnsToForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  usePreventRemove(true, onBack);
+  return null;
+};
+
 export function LoginScreen(): React.JSX.Element {
+  // The guard needs a navigator's route, which a test may render without.
+  const inNavigator = !!React.use(NavigationContext);
   const { t } = useTranslation();
   const { navigateToForgotPassword, navigateToSignUp } = useAuthNavigation();
-  const authIsLoading = useAppStore(state => state.authIsLoading);
-  const postLoginCredentials = useAppStore(state => state.postLoginCredentials);
-  // The sign-in lasts until the remember-login answer is acted on: the alert
-  // closes on the tap, before the enrolment behind "Remember" has finished.
-  const isLoggingIn = authIsLoading || !!postLoginCredentials;
-  const setPostLoginCredentials = useAppStore(
-    state => state.setPostLoginCredentials,
-  );
-  const setNavigationState = useAppStore(state => state.setNavigationState);
-
-  // On an eligible login authService stashes the credentials and stays on the
-  // auth screen; the RememberMe modal's answer saves them or not, then clears
-  // the stash and enters the app.
-  const finishRememberMe = () => {
-    setPostLoginCredentials(null);
-    setNavigationState('main_app');
-  };
-
-  const { showRememberMePrompt } = useRememberMe({
-    // The password is not stored: enrolment asks the server for a device-bound
-    // credential and puts that behind biometry instead.
-    onAccept: async ({ email }) => {
-      if ((await biometricService.enrolDeviceCredential(email)) === 'unsaved') {
-        toastService.error(t('errors.saveLoginFailed'));
-      }
-      finishRememberMe();
-    },
-    onDecline: finishRememberMe,
-  });
-
-  // Each call pushes a new alert, and the effect re-runs whenever the prompt
-  // closure changes identity, so one stash must prompt exactly once.
-  const promptedFor = useRef<typeof postLoginCredentials>(null);
-  useEffect(() => {
-    if (!postLoginCredentials || promptedFor.current === postLoginCredentials) {
-      return;
-    }
-    promptedFor.current = postLoginCredentials;
-    showRememberMePrompt(postLoginCredentials);
-  }, [postLoginCredentials, showRememberMePrompt]);
+  const authIsLoading = useAuthIsLoading();
+  const isLoggingIn = authIsLoading;
 
   const [biometricSlotSeenOnMount, setShouldShowBiometricButton] =
     useState(false);
@@ -144,7 +113,7 @@ export function LoginScreen(): React.JSX.Element {
     biometryType: string | null;
   }>({ isAvailable: false, biometryType: null });
 
-  const form = useForm<LoginInput>({
+  const form = useForm<SignInCredentials>({
     resolver: yupResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -152,7 +121,7 @@ export function LoginScreen(): React.JSX.Element {
   // Wrong credentials stay on the form, not in a passing toast, for as long as
   // the fields still hold what was refused.
   const [refusal, setRefusal] = useState<
-    (LoginInput & { message: string }) | null
+    (SignInCredentials & { message: string }) | null
   >(null);
   const entered = useWatch({ control: form.control });
   const refusalMessage =
@@ -174,7 +143,7 @@ export function LoginScreen(): React.JSX.Element {
     );
   }, []);
 
-  const onSubmit = async (input: LoginInput) => {
+  const onSubmit = async (input: SignInCredentials) => {
     Telemetry.trackActivity('login_attempt', { method: 'email_password' });
     setRefusal(null);
 
@@ -279,18 +248,22 @@ export function LoginScreen(): React.JSX.Element {
   // takes it away; navigating to Login lands on the focused route and changes
   // nothing.
   if (unverifiedEmail !== null) {
+    const backToForm = () => setUnverifiedEmail(null);
     return (
-      <CodeVerificationScreen
-        context="signup"
-        email={unverifiedEmail}
-        onExit={() => setUnverifiedEmail(null)}
-      />
+      <>
+        {inNavigator ? <BackReturnsToForm onBack={backToForm} /> : null}
+        <CodeVerificationScreen
+          context="signup"
+          email={unverifiedEmail}
+          onExit={backToForm}
+        />
+      </>
     );
   }
 
   return (
     <AuthWrapper testID={authTestIDs.loginScreen}>
-      <AuthFormTemplate<LoginInput>
+      <AuthFormTemplate<SignInCredentials>
         title={t('auth.loginTitle')}
         subtitle={t('auth.loginSubtitle')}
         fields={[
@@ -322,7 +295,7 @@ export function LoginScreen(): React.JSX.Element {
           });
           navigateToForgotPassword();
         }}
-        submitText={isLoggingIn ? t('auth.loggingIn') : t('auth.logIn')}
+        submitText={isLoggingIn ? t('auth.loggingIn') : t('auth.signIn')}
         submitButtonTestID={authTestIDs.loginSubmitButton}
         submitError={refusalMessage}
         onSubmit={form.handleSubmit(onSubmit, reportValidationErrors)}

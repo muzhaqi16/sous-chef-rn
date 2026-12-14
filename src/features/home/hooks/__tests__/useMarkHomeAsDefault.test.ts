@@ -1,53 +1,52 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import type { Settled } from '#apollo/utils/settleMutation';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { useMarkHomeAsDefault } from '#features/home/hooks/useMarkHomeAsDefault';
-import type { CreateHomeInputs } from '#features/home/offline/localWrites';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
 import { CreateHomeDocument } from '#operations/home/home.generated';
+import { isRecord } from '#utils/isRecord';
+import { anAccount } from '#/test-utils/builders/account';
+import { noHomes } from '#/test-utils/builders/home';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useCreateHome } from '../useCreateHome';
+import { useMarkHomeAsDefault } from '../useMarkHomeAsDefault';
 
-const home = { id: 'home-new', name: 'Cabin' };
+const pendingDefault = () =>
+  useDefaultHomeSyncStore.getState().pendingDefaultHomeId;
 
-describe('marking a home default while its create is on its way', () => {
-  afterEach(() => {
-    useDefaultHomeSyncStore.getState().clearPending();
+afterEach(() => useDefaultHomeSyncStore.getState().clearPending());
+
+// The default is refused with the create, so its own settling never runs.
+it('leaves no pending default when the home’s create is refused', async () => {
+  const server = new EdgeServer()
+    .holds(CreateHomeDocument)
+    .answers(CreateHomeDocument, {
+      createHome: { __typename: 'ForbiddenError', message: 'No' },
+    });
+  const { result } = renderHookOnDevice(
+    () => ({ ...useCreateHome(), ...useMarkHomeAsDefault() }),
+    { seed: [anAccount({ id: 'user-1' }), noHomes], link: server.link },
+  );
+
+  let created: Promise<unknown> = Promise.resolve();
+  act(() => {
+    created = result.current.createHome({ name: 'Cabin' });
+  });
+  await server.receives(CreateHomeDocument);
+  const [sent] = server.requestsFor(CreateHomeDocument);
+  const homeId = isRecord(sent?.input) ? String(sent.input.id) : '';
+
+  let marking: Promise<{ status: string }> = Promise.resolve({ status: '' });
+  act(() => {
+    marking = result.current.markAsDefault(homeId);
+  });
+  expect(pendingDefault()).toBe(homeId);
+
+  await server.release(CreateHomeDocument);
+  await act(async () => {
+    await created;
+    await expect(marking).resolves.toMatchObject({ status: 'failed' });
   });
 
-  // The default is refused with the create, so its own settling never runs.
-  it('leaves no pending default when the create is refused', async () => {
-    const cache = makeCache();
-    let refuse: (settled: Settled<unknown>) => void = () => undefined;
-    const answer = new Promise<Settled<unknown>>(resolve => {
-      refuse = resolve;
-    });
-    const inputs: CreateHomeInputs = { home, now: '2026-11-01T12:00:00.000Z' };
-    const creating = pendingWritesOf(cache).send(
-      CreateHomeDocument,
-      { input: home },
-      () => answer,
-      inputs,
-    );
-    const { result } = renderHookWithApollo(useMarkHomeAsDefault, {
-      cache,
-      operationMocks: [],
-    });
-
-    await act(async () => {
-      const marking = result.current.markAsDefault(home.id);
-      expect(useDefaultHomeSyncStore.getState().pendingDefaultHomeId).toBe(
-        home.id,
-      );
-      refuse({
-        status: 'failed',
-        data: undefined,
-        failure: { code: null, field: null, title: 'Error', body: 'No' },
-      });
-      await creating;
-      await expect(marking).resolves.toMatchObject({ status: 'failed' });
-    });
-
-    expect(useDefaultHomeSyncStore.getState().pendingDefaultHomeId).toBeNull();
-  });
+  expect(pendingDefault()).toBeNull();
 });

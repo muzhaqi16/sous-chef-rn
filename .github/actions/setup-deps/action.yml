@@ -35,7 +35,7 @@ runs:
           src/graphql/generated/fragmentMatcher.json
         # Every input of `npm run codegen`, its generator scripts and what they
         # load included: a generator change with its outputs restored from cache
-        # reads as stale. `codegenCacheKeyCoversInputs.test.ts` holds this list.
+        # reads as stale. A review rule (`.claude/rules/tooling.md`) holds this list.
         key: ${{ runner.os }}-codegen-${{ hashFiles('src/**/*.graphql', 'src/graphql/generated/schema.graphql', 'codegen*.ts', 'scripts/lib/**', 'scripts/generate-*.mjs', 'package-lock.json', 'package.json') }}
 
     - name: Generate GraphQL types

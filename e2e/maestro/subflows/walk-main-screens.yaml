@@ -1,0 +1,197 @@
+# Walks the five tabs, Profile and App Settings under whatever appearance the
+# calling flow set, checking each screen settles without an error, and saves a
+# screenshot of each as `${CONDITION}-NN-screen` for review.
+#
+# The tab bar draws no account data, so it is compared against a reference:
+# `references/tab-bar--${CONDITION}.png` (see the README for recording one).
+appId: dev.souschef.app
+name: Walk the main screens (subflow)
+tags:
+  - subflow
+---
+- tapOn:
+    id: tab-today
+- extendedWaitUntil:
+    visible:
+      id: today-screen
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: state-loading
+    timeout: 30000
+- assertNotVisible:
+    id: state-error
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${RECORD == 'true'}
+    commands:
+      - takeScreenshot:
+          path: e2e/artifacts/maestro/tab-bar--${CONDITION}
+          cropOn:
+            id: tab-bar
+- runFlow:
+    when:
+      true: ${RECORD != 'true'}
+    commands:
+      - assertScreenshot:
+          path: ../references/tab-bar--${CONDITION}.png
+          cropOn:
+            id: tab-bar
+          thresholdPercentage: 99.5
+          label: The tab bar matches its reference
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-01-today
+
+- tapOn:
+    id: tab-pantry
+- extendedWaitUntil:
+    visible:
+      id: pantry-screen
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: state-loading
+    timeout: 30000
+- assertNotVisible:
+    id: state-error
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-02-pantry
+
+- tapOn:
+    id: tab-shoppinglist
+- extendedWaitUntil:
+    visible:
+      id: shopping-list-screen
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: state-loading
+    timeout: 30000
+- assertNotVisible:
+    id: state-error
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-03-shopping-list
+
+- tapOn:
+    id: tab-recipe
+- extendedWaitUntil:
+    visible:
+      id: recipes-screen
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: state-loading
+    timeout: 30000
+- assertNotVisible:
+    id: state-error
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-04-recipes
+
+# Both ends of the week can be picked: with enlarged text the strip scrolls,
+# so each end is swiped into view first. Days are matched by name (the week
+# starts on Monday; a day with meals says so after its date). Maestro sees
+# only the days on screen.
+- tapOn:
+    id: tab-mealplan
+- extendedWaitUntil:
+    visible:
+      id: meal-plan-screen
+    timeout: 30000
+- swipe:
+    from:
+      id: week-strip
+    direction: LEFT
+- tapOn:
+    id: week-strip-day-.*
+    text: "Sun,? .*"
+- assertVisible:
+    id: week-strip-day-.*
+    text: "Sun,? .*"
+    selected: true
+- swipe:
+    from:
+      id: week-strip
+    direction: RIGHT
+- tapOn:
+    id: week-strip-day-.*
+    text: "Mon,? .*"
+- assertVisible:
+    id: week-strip-day-.*
+    text: "Mon,? .*"
+    selected: true
+# A pick brings the strip back to the day, even where it rests the strip as
+# the last pick did: swiped to the end, the first day in view is picked and
+# Monday comes back beside it.
+- swipe:
+    from:
+      id: week-strip
+    direction: LEFT
+- tapOn:
+    id: week-strip-day-.*
+    index: 0
+- waitForAnimationToEnd
+- assertVisible:
+    id: week-strip-day-.*
+    text: "Mon,? .*"
+- waitForAnimationToEnd
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-05-meal-plan
+
+- tapOn:
+    id: tab-today
+- tapOn:
+    id: tab-profile
+- extendedWaitUntil:
+    visible:
+      id: profile-screen
+    timeout: 30000
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-06-profile
+
+# A switch row toggles from anywhere on it; pressed twice, it ends as it began.
+- scrollUntilVisible:
+    element:
+      id: profile-menu-appSettings
+- tapOn:
+    id: profile-menu-appSettings
+- extendedWaitUntil:
+    visible:
+      id: settings-screen
+    timeout: 30000
+- takeScreenshot: e2e/artifacts/maestro/${CONDITION}-07-app-settings
+- scrollUntilVisible:
+    element:
+      id: settings-haptic-feedback-switch
+- runFlow:
+    when:
+      visible:
+        id: settings-haptic-feedback-switch
+        checked: true
+    commands:
+      - tapOn:
+          id: settings-haptic-feedback-switch
+      - assertVisible:
+          id: settings-haptic-feedback-switch
+          checked: false
+      - tapOn:
+          id: settings-haptic-feedback-switch
+      - assertVisible:
+          id: settings-haptic-feedback-switch
+          checked: true
+- runFlow:
+    when:
+      visible:
+        id: settings-haptic-feedback-switch
+        checked: false
+    commands:
+      - tapOn:
+          id: settings-haptic-feedback-switch
+      - assertVisible:
+          id: settings-haptic-feedback-switch
+          checked: true
+      - tapOn:
+          id: settings-haptic-feedback-switch
+      - assertVisible:
+          id: settings-haptic-feedback-switch
+          checked: false
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: today-screen
+    timeout: 10000

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { RemoveCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { removeCollaboratorFromShoppingListCache } from '#features/shoppingList/cache/collaborators';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
@@ -13,33 +12,21 @@ interface LeaveCallbacks {
 
 /**
  * Takes a collaborator off a list: another member, or the viewer leaving it.
- * The cached connection is updated in place, so no refetch follows.
+ * The feed takes the collaborator's row away.
  */
-export function useRemoveCollaborator(listId: string) {
+export function useRemoveCollaborator() {
   const { t } = useTranslation();
-  const [removeMember, { client }] = useMutation(RemoveCollaboratorDocument);
+  const [removeMember] = useMutation(RemoveCollaboratorDocument);
   const [leaving, setLeaving] = useState(false);
 
-  const remove = async (
+  const remove = (
     collaboratorId: string,
     options: { fallback: string; present?: 'none' },
-  ) => {
-    const settled = await settleMutation(
+  ) =>
+    settleMutation(
       () => removeMember({ variables: { input: { id: collaboratorId } } }),
       { document: RemoveCollaboratorDocument, removal: true, ...options },
     );
-    // A repeat answered as not found names no collaborator, so the cache is
-    // updated from the settle, not from the payload.
-    if (settled.status !== 'failed') {
-      removeCollaboratorFromShoppingListCache(
-        client.cache,
-        listId,
-        collaboratorId,
-        { evictItem: true },
-      );
-    }
-    return settled;
-  };
 
   /** `true` once the member is removed; a refusal is alerted here. */
   const removeCollaborator = async (memberId: string): Promise<boolean> => {

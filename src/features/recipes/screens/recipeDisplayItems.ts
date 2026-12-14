@@ -1,18 +1,15 @@
 import type { Translate } from '#i18n/types';
 import type { BadgeContent } from '#components/atoms/Badge';
+import type { RecipeTarget } from '#features/recipes/domain/recipeTarget';
+import { catalogHintOf } from '#features/recipes/hooks/useOpenCatalogRecipe';
 import {
-  catalogHintOf,
-  type RecipeTarget,
-} from '#features/recipes/hooks/useOpenCatalogRecipe';
-import {
-  rowKey,
-  type FoundHit,
+  resultKey,
+  type CatalogMatch,
+  type CatalogRecipe,
   type FoundRecipe,
-  type IngredientMatchEdge,
-  type RandomHit,
-  type RecipeRow,
-  type RecipeSuggestionEdge,
-} from '#features/recipes/utils/recipeRows';
+  type RecipeResult,
+  type RecipeSuggestion,
+} from '#features/recipes/domain/discovery';
 import {
   recipeCardBasics,
   timeAndServings,
@@ -36,11 +33,12 @@ type CardContent = Omit<DisplayItem, 'id'>;
 const recipeDisplayItem = (
   recipe: FoundRecipe,
   translate: Translate,
+  saved: ReadonlySet<string>,
 ): CardContent => {
   const basics = recipeCardBasics(recipe, translate);
   return {
     ...basics,
-    badge: recipe.isSaved
+    badge: saved.has(recipe.id)
       ? { text: translate('recipes.savedBadge'), variant: 'success' }
       : undefined,
     target: {
@@ -52,7 +50,7 @@ const recipeDisplayItem = (
 
 /** A catalog recipe from search, its popularity as the badge. */
 const catalogDisplayItem = (
-  hit: FoundHit,
+  hit: CatalogRecipe,
   translate: Translate,
 ): CardContent => ({
   ...recipeCardBasics(hit, translate),
@@ -63,7 +61,10 @@ const catalogDisplayItem = (
   target: { catalog: catalogHintOf(hit) },
 });
 
-function randomDisplayItem(hit: RandomHit, translate: Translate): CardContent {
+function randomDisplayItem(
+  hit: CatalogRecipe,
+  translate: Translate,
+): CardContent {
   return {
     ...recipeCardBasics(hit, translate),
     badge: { text: translate('labels.suggested') },
@@ -73,10 +74,10 @@ function randomDisplayItem(hit: RandomHit, translate: Translate): CardContent {
 
 /** What the pantry can make, its badge how much of it the pantry holds. */
 function pantryDisplayItem(
-  edge: IngredientMatchEdge,
+  match: CatalogMatch,
   translate: Translate,
 ): CardContent {
-  const { node: hit, usedIngredientCount, missedIngredientCount } = edge;
+  const { recipe: hit, usedIngredientCount, missedIngredientCount } = match;
   const totalIngredients = usedIngredientCount + missedIngredientCount;
   const subtitleParts: string[] = [];
   if (hit.likes) {
@@ -118,19 +119,25 @@ function pantryDisplayItem(
  * uses up first. Only a recipe ready to cook shows how much is held.
  */
 function suggestionDisplayItem(
-  edge: RecipeSuggestionEdge,
+  suggestion: RecipeSuggestion,
   translate: Translate,
 ): CardContent {
-  const { node, coverage, missingIngredientCount, usedIngredients } = edge;
+  const {
+    recipe,
+    coverage,
+    missingIngredientCount,
+    usedIngredientCount,
+    firstUsedItemName: usedName,
+  } = suggestion;
   const tier = suggestionTier({
     coverage,
     missingIngredientCount,
-    usedIngredientCount: usedIngredients.length,
+    usedIngredientCount,
   });
   // One name per item: two stacks of milk are still "Uses milk".
   const named = new Set<string>();
-  const expiring = edge.expiringStacks
-    .map(stack => stack.itemName.trim())
+  const expiring = suggestion.expiringItemNames
+    .map(name => name.trim())
     .filter(name => {
       const key = name.toLocaleLowerCase();
       if (name === '' || named.has(key)) return false;
@@ -138,16 +145,15 @@ function suggestionDisplayItem(
       return true;
     });
   const subtitleParts: string[] = [];
-  const [firstUsed] = usedIngredients;
   if (tier === 'ready') {
     subtitleParts.push(translate('recipes.readyToCook'));
   } else if (tier === 'almost') {
     // The stock about to expire already names what it uses.
     subtitleParts.push(
-      expiring.length > 0 || !firstUsed
+      expiring.length > 0 || !usedName
         ? translate('recipes.moreToBuy', { count: missingIngredientCount })
         : translate('recipes.usesYourMoreToBuy', {
-            item: firstUsed.item?.name ?? firstUsed.name,
+            item: usedName,
             count: missingIngredientCount,
           }),
     );
@@ -161,42 +167,53 @@ function suggestionDisplayItem(
     );
   }
   subtitleParts.push(
-    translate('labels.servingsCount', { count: node.servings }),
+    translate('labels.servingsCount', { count: recipe.servings }),
   );
-  if (node.totalTimeMinutes) {
+  if (recipe.totalTimeMinutes) {
     subtitleParts.push(
-      translate('labels.min', { count: node.totalTimeMinutes }),
+      translate('labels.min', { count: recipe.totalTimeMinutes }),
     );
   }
 
-  const imageUrl = node.imageUrl ?? undefined;
+  const imageUrl = recipe.imageUrl ?? undefined;
   return {
-    title: node.name,
+    title: recipe.name,
     subtitle: subtitleParts.join(' • '),
     badge: coverageBadge(coverage, translate, tier === 'ready'),
     imageUrl,
-    target: { recipeId: node.id, row: { name: node.name, imageUrl } },
+    target: { recipeId: recipe.id, row: { name: recipe.name, imageUrl } },
   };
 }
 
-function cardContent(row: RecipeRow, translate: Translate): CardContent {
+function cardContent(
+  row: RecipeResult,
+  translate: Translate,
+  saved: ReadonlySet<string>,
+): CardContent {
   switch (row.source) {
     case 'recipe':
-      return recipeDisplayItem(row.recipe, translate);
+      return recipeDisplayItem(row.recipe, translate, saved);
     case 'catalog':
       return catalogDisplayItem(row.hit, translate);
     case 'random':
       return randomDisplayItem(row.hit, translate);
     case 'pantry':
-      return pantryDisplayItem(row.edge, translate);
+      return pantryDisplayItem(row.match, translate);
     case 'suggestion':
-      return suggestionDisplayItem(row.edge, translate);
+      return suggestionDisplayItem(row.suggestion, translate);
   }
 }
 
-/** The rows as the list shows them, in the language of the caller's `t`. */
+/**
+ * The rows as the list shows them, in the language of the caller's `t`.
+ * `saved` holds the recipes the person saved.
+ */
 export const toDisplayItems = (
-  rows: readonly RecipeRow[],
+  rows: readonly RecipeResult[],
   translate: Translate,
+  saved: ReadonlySet<string>,
 ): DisplayItem[] =>
-  rows.map(row => ({ id: rowKey(row), ...cardContent(row, translate) }));
+  rows.map(row => ({
+    id: resultKey(row),
+    ...cardContent(row, translate, saved),
+  }));

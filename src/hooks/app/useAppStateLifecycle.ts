@@ -5,7 +5,7 @@ import { Telemetry } from '#services/telemetry';
 import { apiReachabilityBreaker } from '#apollo/links/apiReachabilityBreaker';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { flushCachePersistence } from '#apollo/client';
-import { useStore } from '#store';
+import { sessionAccessToken } from '#store/sessionAccessors';
 import { useIsHydrated } from '#store/useAppStore';
 import { handleTokenRefreshOnResume } from '#store/slices/authSlice';
 import { logger } from '#utils/environment';
@@ -37,9 +37,7 @@ export function useAppStateLifecycle(): void {
           // Probe, don't assume: the open-circuit backoff timer did not run
           // while the JS thread was suspended.
           apiReachabilityBreaker.onAppForeground();
-          await handleTokenRefreshOnResume(
-            () => useStore.getState().accessToken,
-          );
+          await handleTokenRefreshOnResume(sessionAccessToken);
         }
         queueManager.processQueue().catch(error => {
           logger.error('Failed to process queue on resume:', error);

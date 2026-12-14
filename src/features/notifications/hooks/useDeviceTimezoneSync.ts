@@ -1,28 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { requirePlatform } from '#platform/install';
+import { useApolloClient } from '@apollo/client/react';
 import {
-  skipToken,
-  useApolloClient,
-  useMutation,
-  useQuery,
-} from '@apollo/client/react';
-import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
-import { useUser } from '#store/useAppStore';
-import { applyAccountSettings } from '#hooks/settings/useUpdateSettings';
+  applyAccountSettings,
+  useAccount,
+} from '#entities/account/accountData';
 import { getDeviceTimezone } from '#features/notifications/utils/quietHours';
 import { logger } from '#utils/environment';
 import { t } from '#i18n';
 import {
-  applySettingsUpdate,
-  type NotificationSettings,
-} from './useNotificationSettings';
+  useAccountNotificationSettings,
+  useSaveNotificationSettings,
+} from '#features/notifications/offline/notificationSettingsData';
 
 /**
  * Writes the device's zone over `held` once per mount and zone: a refusal
@@ -51,32 +40,14 @@ function writeZoneOnce(
  * hours on or off, or `timezone` while that is UTC; `registerDevice`'s times none.
  */
 export const useDeviceTimezoneSync = (): void => {
-  const user = useUser();
   const client = useApolloClient();
+  const { account } = useAccount();
+  const { settings: notificationSettings, held: preferencesHeld } =
+    useAccountNotificationSettings();
+  const saveSettings = useSaveNotificationSettings();
 
-  // cache-first: the reconciliation is background work and the persisted cache
-  // already holds both on any launch that could need them, so it must not add
-  // a network leg to startup.
-  const { data } = useQuery(
-    GetNotificationPreferencesDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const { data: settingsData } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const [updatePreferences] = useMutation(
-    UpdateNotificationPreferencesDocument,
-    { context: { localFirst: true } },
-  );
-  const [updateSettings] = useMutation(UpdateUserPreferencesDocument, {
-    context: { localFirst: true },
-  });
-
-  const preferences = data?.me?.notificationPreferences;
-  const preferencesId = preferences?.id;
-  const quietHoursTimezone = preferences?.quietHoursTimezone;
-  const settings = settingsData?.me?.settings;
+  const { quietHoursTimezone } = notificationSettings;
+  const settings = account?.settings;
   const settingsId = settings?.id;
   const settingsTimezone = settings?.timezone;
 
@@ -96,34 +67,19 @@ export const useDeviceTimezoneSync = (): void => {
   );
 
   useEffect(() => {
-    if (!deviceTimezone || !preferencesId) return;
-    const updates: Partial<NotificationSettings> = {
-      quietHoursTimezone: deviceTimezone,
-    };
+    if (!deviceTimezone || !preferencesHeld) return;
     writeZoneOnce(
       attemptedFor,
       deviceTimezone,
       quietHoursTimezone,
       'Quiet-hours timezone sync refused',
-      () =>
-        applySettingsUpdate({
-          cache: client.cache,
-          entity: { __typename: 'NotificationPreferences', id: preferencesId },
-          updates,
-          mutate: updatePreferences,
-        }),
+      () => saveSettings({ quietHoursTimezone: deviceTimezone }),
     );
-  }, [
-    client,
-    deviceTimezone,
-    preferencesId,
-    quietHoursTimezone,
-    updatePreferences,
-  ]);
+  }, [deviceTimezone, preferencesHeld, quietHoursTimezone, saveSettings]);
 
   useEffect(() => {
-    // No settings row yet: the first settings write creates one, and the
-    // region-currency default reads "no row" as a currency never chosen.
+    // No settings on the account yet: the first settings write makes them, and
+    // the region-currency default reads none as a currency never chosen.
     if (!deviceTimezone || !settingsId) return;
     writeZoneOnce(
       settingsAttemptedFor,
@@ -131,12 +87,11 @@ export const useDeviceTimezoneSync = (): void => {
       settingsTimezone,
       'Settings timezone sync refused',
       () =>
-        applyAccountSettings({
-          cache: client.cache,
-          updates: { timezone: deviceTimezone },
-          mutate: updateSettings,
-          settle: { fallback: t('settings.updateFailed'), present: 'none' },
-        }),
+        applyAccountSettings(
+          client,
+          { timezone: deviceTimezone },
+          { fallback: t('settings.updateFailed'), present: 'none' },
+        ),
     );
-  }, [client, deviceTimezone, settingsId, settingsTimezone, updateSettings]);
+  }, [client, deviceTimezone, settingsId, settingsTimezone]);
 };

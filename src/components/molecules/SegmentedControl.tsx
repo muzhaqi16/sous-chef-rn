@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
+import { kitTestIDs } from '#components/testIDs';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAnimatedTheme } from '#hooks/ui/useAnimatedTheme';
 import Animated, {
@@ -37,6 +38,7 @@ interface SegmentedTabProps<T extends string> {
   onPress: () => void;
   indicatorX: DerivedValue<number>;
   tabWidth: number;
+  testID?: string;
 }
 
 /** Individual tab with animated text color that reacts to the sliding indicator. */
@@ -49,6 +51,7 @@ const SegmentedTab = <T extends string>({
   onPress,
   indicatorX,
   tabWidth,
+  testID,
 }: SegmentedTabProps<T>) => {
   const animatedTheme = useAnimatedTheme();
 
@@ -83,6 +86,7 @@ const SegmentedTab = <T extends string>({
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
+      testID={testID}
     >
       <Animated.Text
         style={[variantStyles.segmentText, labelTypeStyle, textAnimatedStyle]}
@@ -179,6 +183,11 @@ export const SegmentedControl = <T extends string>({
             }}
             indicatorX={indicatorX}
             tabWidth={tabWidth}
+            testID={
+              testID === undefined
+                ? undefined
+                : kitTestIDs.segmentedOption(testID, option)
+            }
           />
         ))}
       </View>
@@ -207,8 +216,11 @@ const styles = StyleSheet.create(theme => ({
     bottom: 0,
     borderCurve: 'continuous',
   },
+  // Drawn at the platform floor even when compact: the control clips, so no
+  // touch reaches past it to make up a shorter segment.
   segment: {
     flex: 1,
+    minHeight: theme.sizes.touchTarget.min,
     paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.xs,
     alignItems: 'center',

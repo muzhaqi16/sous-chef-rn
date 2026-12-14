@@ -1,477 +1,180 @@
-import { toastService } from '#services/toastService';
 import { act } from '@testing-library/react-native';
-import { gql, type InMemoryCache } from '@apollo/client';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { aRecipe, aRecipeAnswer, theSaves } from '#/test-utils/builders/recipe';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockFor,
-  type MockedResponse,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
   AddRecipeToFavoritesDocument,
-  SavedRecipeFoldersDocument,
+  GetRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import {
-  MySavedRecipesDocument,
-  type MySavedRecipesQuery,
-} from '#features/recipes/screens/useSavedRecipes.generated';
-import type { MaterializedRecipe } from '#features/recipes/hooks/useRecipeData';
-import { makeCache } from '#apollo/cache';
+import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { toastService } from '#services/toastService';
+import { useRecipeData } from '../useRecipeData';
 import { useRecipeFavoriteState } from '../useRecipeFavoriteState';
 
-const mockToastSuccess = jest.mocked(toastService.success);
-const mockToastError = jest.mocked(toastService.error);
+const SOUP = aRecipe({ id: 'r1', name: 'Soup', servings: 2 });
 
-// The SavedRecipe's permanent id is client-minted; a known one lets the cache
-// assertions name it.
-const SAVED_RECIPE_ID = 'client-saved-1';
-const SERVER_SAVED_ID = 'server-saved-2';
-jest.mock('#utils/generateEntityId', () => ({
-  generateEntityId: jest.fn(() => 'client-saved-1'),
-}));
+/** The server takes a save in, as offline or with the API down it is queued. */
+const queued = () =>
+  new EdgeServer().answers(AddRecipeToFavoritesDocument, {
+    addRecipeToFavorites: null,
+  });
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The recipe's page and the Saved list, as they read the device. */
+function renderFavorite(
+  recipeId: string | undefined,
+  { seed = [], server = queued() }: { seed?: Seed[]; server?: EdgeServer } = {},
+) {
+  const onSaved = jest.fn();
+  const rendered = renderHookOnDevice(
+    () => {
+      const data = useRecipeData({
+        recipeId,
+        hint: undefined,
+        openFailure: null,
+      });
+      return {
+        ...useRecipeFavoriteState({
+          recipe: data.backendRecipe,
+          savedDetails: data.savedDetails,
+          onSaved,
+        }),
+        saved: useSavedRecipes().saves,
+      };
+    },
+    {
+      seed: [anAccount({ id: 'user-1' }), theSaves(), ...seed],
+      link: server.link,
+    },
+  );
+  /**
+   * Saves as the page does, settled once the server's answer has landed and
+   * what it started has rendered.
+   */
+  const save = async (
+    ...args: Parameters<
+      ReturnType<typeof useRecipeFavoriteState>['handleSaveRecipe']
+    >
+  ) => {
+    act(() => {
+      rendered.result.current.handleSaveRecipe(...args);
+    });
+    await server.answered(AddRecipeToFavoritesDocument);
+  };
+  const opened = () => server.answered(GetRecipeDocument);
+  return { ...rendered, server, onSaved, save, opened };
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-// The hook reads only the recipe's id and whether it carries savedDetails.
-const recipe = (
-  savedDetails: MaterializedRecipe['savedDetails'] = null,
-): MaterializedRecipe =>
-  ({
-    id: 'backend-1',
-    savedDetails,
-  } as Partial<MaterializedRecipe> as MaterializedRecipe);
-
-const SAVED_DETAILS_FRAGMENT = gql`
-  fragment _TestSavedDetails on Recipe {
-    id
-    savedDetails {
-      id
-    }
-  }
-`;
-const SAVED_RECIPE_FRAGMENT = gql`
-  fragment _TestSavedRecipe on SavedRecipe {
-    id
-    folder
-    tags
-    recipe {
-      id
-    }
-  }
-`;
-
-/** An empty saved list, so the favorite has a connection to join. */
-function seedFavoriteCache(cache: InMemoryCache = makeCache()) {
-  seedQuery<MySavedRecipesQuery>(cache, {
-    query: MySavedRecipesDocument,
-    data: {
-      __typename: 'Query',
-      me: {
-        __typename: 'User',
-        id: 'u1',
-        savedRecipesConnection: {
-          __typename: 'SavedRecipeConnection',
-          totalCount: 0,
-          edges: [],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    },
-  });
-  return cache;
-}
-
-const SAVED_ROW_RECIPE_FRAGMENT = gql`
-  fragment _TestSavedRowRecipe on Recipe {
-    id
-    name
-    description
-    imageUrl
-    servings
-    prepTimeMinutes
-    cookTimeMinutes
-    totalTimeMinutes
-  }
-`;
-
-const readSavedDetails = (cache: InMemoryCache) =>
-  cache.readFragment<{ savedDetails: { id: string } | null }>({
-    id: cache.identify({ __typename: 'Recipe', id: 'backend-1' }) ?? '',
-    fragment: SAVED_DETAILS_FRAGMENT,
-    optimistic: true,
-  })?.savedDetails;
-
-const readSavedRecipe = (cache: InMemoryCache) =>
-  cache.readFragment<{
-    id: string;
-    folder: string | null;
-    tags: string[];
-    recipe: { id: string };
-  }>({
-    id:
-      cache.identify({ __typename: 'SavedRecipe', id: SAVED_RECIPE_ID }) ?? '',
-    fragment: SAVED_RECIPE_FRAGMENT,
-    optimistic: true,
-  });
-
-const readSavedEdges = (cache: InMemoryCache) =>
-  cache.readQuery<MySavedRecipesQuery>({
-    query: MySavedRecipesDocument,
-    optimistic: true,
-  })?.me?.savedRecipesConnection;
-
-/**
- * `queued` resolves the field as null (offline, API down), `created` echoes the
- * client-minted id, `divergent` answers with an existing row saved elsewhere,
- * `rejected` is a refusal.
- */
-const favoriteMock = (
-  outcome: 'queued' | 'created' | 'divergent' | 'rejected',
-): MockFor<typeof AddRecipeToFavoritesDocument> => ({
-  request: { query: AddRecipeToFavoritesDocument, variables: () => true },
-  result: {
-    data: {
-      addRecipeToFavorites:
-        outcome === 'queued'
-          ? null
-          : outcome === 'rejected'
-          ? {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              message: 'bad',
-              field: 'recipeId',
-            }
-          : {
-              __typename: 'AddRecipeToFavoritesPayload',
-              savedRecipe: {
-                id: outcome === 'divergent' ? SERVER_SAVED_ID : SAVED_RECIPE_ID,
-                recipeId: 'backend-1',
-                folder: null,
-                recipe: { id: 'backend-1' },
-              },
-            },
-    },
-  },
-});
-
-function renderFavorite(
-  backendRecipe: MaterializedRecipe | undefined,
-  {
-    cache,
-    operationMocks = [],
-    onSaved = jest.fn(),
-  }: {
-    cache?: InMemoryCache;
-    operationMocks?: MockedResponse[];
-    onSaved?: () => void;
-  } = {},
-) {
-  return renderHookWithApollo(
-    () => useRecipeFavoriteState({ backendRecipe, onSaved }),
-    { cache, operationMocks },
-  );
-}
-
-/** Every save that fires ends in a toast, which marks it settled. */
-async function save(
-  result: { current: ReturnType<typeof useRecipeFavoriteState> },
-  ...args: Parameters<
-    ReturnType<typeof useRecipeFavoriteState>['handleSaveRecipe']
-  >
-) {
-  act(() => {
-    result.current.handleSaveRecipe(...args);
-  });
-  await drainTimers();
-  expect(
-    mockToastSuccess.mock.calls.length + mockToastError.mock.calls.length,
-  ).toBe(1);
-  await drainTimers();
-  expect(result.current.saving).toBe(false);
-}
-
 describe('useRecipeFavoriteState', () => {
-  describe('isSaved', () => {
-    it('is true for a recipe carrying savedDetails', () => {
-      const { result } = renderFavorite(
-        recipe({
-          __typename: 'SavedRecipe',
-          id: 'sd-1',
-          folder: 'F',
-          tags: [],
-          notes: null,
-          personalRating: null,
-          cookedCount: 0,
-          lastCookedAt: null,
-        }),
-      );
-      expect(result.current.isSaved).toBe(true);
+  it.each([
+    ['the person saved', true, 'r1'],
+    ['the person has not saved', false, 'other'],
+  ])('reads a recipe %s as saved: %s', (_, isSaved, savedId) => {
+    const { result } = renderFavorite('r1', {
+      seed: [SOUP, theSaves({ recipeId: savedId })],
     });
 
-    it('is false for a recipe without savedDetails', () => {
-      const { result } = renderFavorite(recipe());
-      expect(result.current.isSaved).toBe(false);
-    });
-
-    it('is false while there is no recipe yet', () => {
-      const { result } = renderFavorite(undefined);
-      expect(result.current.isSaved).toBe(false);
-    });
+    expect(result.current.isSaved).toBe(isSaved);
   });
 
-  describe('handleSaveRecipe', () => {
-    it('does nothing while there is no recipe to save', async () => {
-      const favorite = recordMock(AddRecipeToFavoritesDocument);
-      const onSaved = jest.fn();
-      const { result } = renderFavorite(undefined, {
-        operationMocks: [favorite.mock],
-        onSaved,
-      });
+  it('saves nothing, and is not saved, while there is no recipe', () => {
+    const { result, server, onSaved } = renderFavorite(undefined);
 
-      act(() => {
-        result.current.handleSaveRecipe('Dinner');
-      });
-
-      expect(favorite.fired).toHaveLength(0);
-      expect(result.current.saving).toBe(false);
-      expect(onSaved).not.toHaveBeenCalled();
+    act(() => {
+      result.current.handleSaveRecipe('Dinner');
     });
 
-    it('favorites the recipe by its id with the chosen folder, tags and notes', async () => {
-      const favorite = recordMock(AddRecipeToFavoritesDocument, {
-        data: { addRecipeToFavorites: null },
-      });
-      const { result } = renderFavorite(recipe(), {
-        cache: seedFavoriteCache(),
-        operationMocks: [favorite.mock],
-      });
-
-      await save(result, 'Dinner', ['quick'], 'tasty');
-
-      expect(favorite.fired).toEqual([
-        {
-          input: {
-            id: SAVED_RECIPE_ID,
-            recipeId: 'backend-1',
-            folder: 'Dinner',
-            tags: ['quick'],
-            notes: 'tasty',
-          },
-        },
-      ]);
-    });
-
-    it('leaves out an empty folder, tags and blank notes', async () => {
-      const favorite = recordMock(AddRecipeToFavoritesDocument, {
-        data: { addRecipeToFavorites: null },
-      });
-      const { result } = renderFavorite(recipe(), {
-        cache: seedFavoriteCache(),
-        operationMocks: [favorite.mock],
-      });
-
-      await save(result, null, [], ' ');
-
-      expect(favorite.fired).toEqual([
-        { input: { id: SAVED_RECIPE_ID, recipeId: 'backend-1' } },
-      ]);
-    });
-
-    it('lists a new folder once the save lands', async () => {
-      const cache = seedFavoriteCache();
-      seedQuery(cache, {
-        query: SavedRecipeFoldersDocument,
-        data: { __typename: 'Query', savedRecipeFolders: ['Favorites'] },
-      });
-      const favorite = recordMock(AddRecipeToFavoritesDocument, {
-        data: {
-          addRecipeToFavorites: {
-            __typename: 'AddRecipeToFavoritesPayload',
-            savedRecipe: {
-              id: SAVED_RECIPE_ID,
-              folder: 'Weeknight',
-              recipe: { id: 'backend-1' },
-            },
-          },
-        },
-      });
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favorite.mock],
-      });
-
-      await save(result, 'Weeknight');
-
-      expect(
-        cache.readQuery({ query: SavedRecipeFoldersDocument })
-          ?.savedRecipeFolders,
-      ).toEqual(['Favorites', 'Weeknight']);
-      expect(mockToastSuccess).toHaveBeenCalledTimes(1);
-      expect(result.current.saving).toBe(false);
-    });
+    expect(result.current.isSaved).toBe(false);
+    expect(result.current.saving).toBe(false);
+    expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([]);
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  describe('local-first favorite', () => {
-    it('writes the SavedRecipe, savedDetails and saved-list edge before the server answers', async () => {
-      const cache = seedFavoriteCache();
-      const onSaved = jest.fn();
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('queued')],
-        onSaved,
-      });
+  it.each([
+    [
+      'with the folder, tags and notes chosen',
+      ['Dinner', ['quick'], 'tasty'] as const,
+      { folder: 'Dinner', tags: ['quick'], notes: 'tasty' },
+    ],
+    [
+      'leaving out an empty folder, tags and blank notes',
+      [null, [], ' '] as const,
+      {},
+    ],
+  ])(
+    'sends the save by the recipe id, %s',
+    async (_, [folder, tags, notes], sent) => {
+      const { server, save } = renderFavorite('r1', { seed: [SOUP] });
 
-      await save(result, 'Dinner', ['quick']);
+      await save(folder, [...tags], notes);
 
-      expect(readSavedRecipe(cache)).toEqual(
-        expect.objectContaining({
-          id: SAVED_RECIPE_ID,
-          folder: 'Dinner',
-          tags: ['quick'],
-          recipe: expect.objectContaining({ id: 'backend-1' }),
-        }),
-      );
-      expect(readSavedDetails(cache)).toEqual(
-        expect.objectContaining({ id: SAVED_RECIPE_ID }),
-      );
-      const conn = readSavedEdges(cache);
-      expect(conn?.totalCount).toBe(1);
-      expect(conn?.edges.map(e => e.node.id)).toContain(SAVED_RECIPE_ID);
-      // Queued is not a failure: the save reports itself done.
-      expect(onSaved).toHaveBeenCalledTimes(1);
-      expect(mockToastSuccess).toHaveBeenCalledTimes(1);
-    });
+      expect(server.requestsFor(AddRecipeToFavoritesDocument)).toEqual([
+        { input: { id: expect.any(String), recipeId: 'r1', ...sent } },
+      ]);
+    },
+  );
 
-    it('lists the saved row, complete, with the recipe the cache holds', async () => {
-      const cache = seedFavoriteCache();
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Recipe', id: 'backend-1' }),
-        fragment: SAVED_ROW_RECIPE_FRAGMENT,
-        data: {
-          __typename: 'Recipe',
-          id: 'backend-1',
-          name: 'Soup',
-          description: 'Warm',
-          imageUrl: null,
-          servings: 2,
-          prepTimeMinutes: 5,
-          cookTimeMinutes: 20,
-          totalTimeMinutes: 25,
-        },
-      });
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('queued')],
-      });
+  it('shows a queued save at once, in Saved and as saved on the recipe, and reports it done', async () => {
+    const { result, onSaved, save } = renderFavorite('r1', { seed: [SOUP] });
 
-      await save(result, 'Dinner');
+    await save('Dinner', ['quick']);
 
-      const [edge] = readSavedEdges(cache)?.edges ?? [];
-      expect(edge?.node).toMatchObject({
-        id: SAVED_RECIPE_ID,
+    expect(result.current.isSaved).toBe(true);
+    expect(result.current.saved).toEqual([
+      expect.objectContaining({
         folder: 'Dinner',
-        recipe: { id: 'backend-1', name: 'Soup', description: 'Warm' },
-      });
+        tags: ['quick'],
+        recipe: expect.objectContaining({ id: 'r1', name: 'Soup' }),
+      }),
+    ]);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(toastService.success).toHaveBeenCalledTimes(1);
+    expect(result.current.saving).toBe(false);
+  });
+
+  it('lists a save of a recipe the device does not hold by what its page showed', async () => {
+    const server = queued().answers(
+      GetRecipeDocument,
+      aRecipeAnswer({ id: 'r1', name: 'Soup', servings: 2 }),
+    );
+    const { result, opened, save } = renderFavorite('r1', { server });
+    await opened();
+
+    await save();
+
+    expect(result.current.saved.map(saved => saved.recipe)).toEqual([
+      expect.objectContaining({ id: 'r1', name: 'Soup', servings: 2 }),
+    ]);
+  });
+
+  it('takes the save back when the server refuses', async () => {
+    const server = new EdgeServer().answers(AddRecipeToFavoritesDocument, {
+      addRecipeToFavorites: {
+        __typename: 'ValidationError',
+        code: ErrorCode.ValidationFailed,
+        message: 'bad',
+        issues: [{ path: 'recipeId' }],
+      },
+    });
+    const { result, onSaved, save } = renderFavorite('r1', {
+      seed: [SOUP],
+      server,
     });
 
-    it('takes all three writes back when the server refuses', async () => {
-      const cache = seedFavoriteCache();
-      const onSaved = jest.fn();
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('rejected')],
-        onSaved,
-      });
+    await save();
 
-      await save(result);
-
-      expect(readSavedRecipe(cache)).toBeNull();
-      expect(readSavedDetails(cache) ?? null).toBeNull();
-      const conn = readSavedEdges(cache);
-      expect(conn?.totalCount).toBe(0);
-      expect(conn?.edges).toHaveLength(0);
-      expect(onSaved).not.toHaveBeenCalled();
-      expect(mockToastError).toHaveBeenCalledTimes(1);
-      expect(mockToastSuccess).not.toHaveBeenCalled();
-    });
-
-    it('re-points the heart at the earlier save by reference and releases the minted row when refused', async () => {
-      const cache = seedFavoriteCache();
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Recipe', id: 'backend-1' }),
-        fragment: SAVED_DETAILS_FRAGMENT,
-        data: {
-          __typename: 'Recipe',
-          id: 'backend-1',
-          savedDetails: { __typename: 'SavedRecipe', id: 'sr-old' },
-        },
-      });
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('rejected')],
-      });
-
-      await save(result, 'Dinner');
-
-      const store = cache.extract();
-      expect(store['Recipe:backend-1']?.savedDetails).toEqual({
-        __ref: 'SavedRecipe:sr-old',
-      });
-      expect(store.__META?.extraRootIds ?? []).not.toContain(
-        `SavedRecipe:${SAVED_RECIPE_ID}`,
-      );
-    });
-
-    it('does not duplicate the saved-list edge when the server echoes the client id', async () => {
-      const cache = seedFavoriteCache();
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('created')],
-      });
-
-      await save(result);
-
-      const conn = readSavedEdges(cache);
-      expect(
-        conn?.edges.filter(e => e.node.id === SAVED_RECIPE_ID),
-      ).toHaveLength(1);
-      expect(conn?.totalCount).toBe(1);
-    });
-
-    it('adopts the server’s row when the recipe was already saved elsewhere', async () => {
-      const cache = seedFavoriteCache();
-      const { result } = renderFavorite(recipe(), {
-        cache,
-        operationMocks: [favoriteMock('divergent')],
-      });
-
-      await save(result);
-
-      expect(readSavedRecipe(cache)).toBeNull();
-      expect(readSavedDetails(cache)).toEqual(
-        expect.objectContaining({ id: SERVER_SAVED_ID }),
-      );
-      const ids = readSavedEdges(cache)?.edges.map(e => e.node.id) ?? [];
-      expect(ids).toEqual([SERVER_SAVED_ID]);
-      expect(readSavedEdges(cache)?.totalCount).toBe(1);
-    });
+    expect(result.current.isSaved).toBe(false);
+    expect(result.current.saved).toEqual([]);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+    expect(toastService.success).not.toHaveBeenCalled();
   });
 });

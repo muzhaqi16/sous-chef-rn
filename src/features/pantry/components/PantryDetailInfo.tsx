@@ -10,18 +10,9 @@ import {
   formatQuantityWithUnit,
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { purchaseDay } from '#utils/dateUtils';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
-import {
-  PantryDetailInfo_PantryItemFragmentDoc,
-  type PantryDetailInfo_PantryItemFragment,
-} from './PantryDetailInfo.generated';
-import {
-  resolveCurrency,
-  useFormatCurrency,
-  usePreferredCurrency,
-} from '#domain/money';
+import { purchaseDay } from '#domain/dateKey';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
+import { useMoney } from '#hooks/settings/useMoney';
 import {
   formatCondition,
   formatAcquisitionMethod,
@@ -30,13 +21,28 @@ import {
 } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import type { BatchPricingSummary } from '#features/pantry/utils/summarizeBatchPricing';
-import { ItemCondition } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PantryDetailInfoProps {
-  itemRef:
-    | FragmentType<typeof PantryDetailInfo_PantryItemFragmentDoc>
-    | PantryDetailInfo_PantryItemFragment;
+  item: Pick<
+    PantryItemDetail,
+    | 'condition'
+    | 'acquisitionMethod'
+    | 'costPerUnit'
+    | 'totalCost'
+    | 'purchase'
+    | 'quantity'
+    | 'heldQuantity'
+    | 'storageLocationName'
+    | 'storeName'
+    | 'minQuantity'
+    | 'restockQuantity'
+    | 'unit'
+    | 'lastUsedAt'
+    | 'storageNotes'
+    | 'tags'
+    | 'createdAt'
+  >;
   brandName: string | null;
   /** What is left, as the header shows it: the user's unit system where read. */
   quantityText: string;
@@ -54,7 +60,7 @@ interface PantryDetailInfoProps {
 }
 
 export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
-  itemRef,
+  item,
   brandName,
   quantityText,
   netWeightText,
@@ -65,26 +71,12 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   pricing,
 }) => {
   const { t } = useTranslation();
-  const preferredCurrency = usePreferredCurrency();
-  const money = useFormatCurrency();
+  const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
-  // Per-entity cache subscription: re-renders only when this PantryItem's
-  // fields change. Falls back to the source prop on cache miss so the
-  // component renders correctly under test fixtures + tolerates stale state.
-  const fragmentResult = useFragment({
-    fragment: PantryDetailInfo_PantryItemFragmentDoc,
-    fragmentName: 'PantryDetailInfo_pantryItem',
-    from: itemRef,
-  });
-  const item: PantryDetailInfo_PantryItemFragment = fragmentResult.complete
-    ? fragmentResult.data
-    : (itemRef as PantryDetailInfo_PantryItemFragment);
-
   const conditionLabel = formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =
-    item.condition === ItemCondition.Spoiled ||
-    item.condition === ItemCondition.Expired;
+    item.condition === 'SPOILED' || item.condition === 'EXPIRED';
   const conditionTone = isCriticalCondition ? 'danger' : 'warning';
 
   // The server derives both from the active batches; `costPerUnit` is a display
@@ -100,31 +92,17 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const purchaseTotal = fromBatch
     ? fromBatch.totalCost
     : item.purchase?.totalPrice;
-  // The item's own currency denominates its cost rows; a purchase read off the
-  // Purchase record carries its own, which can differ from what the stack is in.
-  const itemCurrency = resolveCurrency(item.costCurrency, preferredCurrency);
-  // A batch figure is denominated by the batch. Falling back to the item's
-  // currency here would read the account's whenever the batches disagree —
-  // which is exactly when they were bought in different currencies.
-  const batchCurrency = fromBatch?.currency ?? item.costCurrency;
-  const purchaseCurrency = fromBatch
-    ? resolveCurrency(batchCurrency, preferredCurrency)
-    : resolveCurrency(item.purchase?.currency, preferredCurrency);
-  // An amount whose denomination cannot be established is withheld rather than
-  // shown under an assumed one.
-  const purchaseTotalIsDenominated = !fromBatch || !!batchCurrency;
+  // Each amount is in its own currency; one the server cannot denominate (the
+  // batches disagree) is null, and its row is omitted.
   const costPerUnitText = showsCost
-    ? formatCostOrNull(costPerUnit, itemCurrency, money)
+    ? formatCostOrNull(costPerUnit, money)
     : null;
   const stockValueText = showsCost
-    ? formatCostOrNull(item.totalCost, itemCurrency, money)
+    ? formatCostOrNull(item.totalCost, money)
     : null;
   const purchaseTotalText =
-    showsCost &&
-    purchaseTotal != null &&
-    purchaseTotal > 0 &&
-    purchaseTotalIsDenominated
-      ? formatCostOrNull(purchaseTotal, purchaseCurrency, money)
+    showsCost && purchaseTotal != null && purchaseTotal.amount > 0
+      ? formatCostOrNull(purchaseTotal, money)
       : null;
 
   return (
@@ -223,10 +201,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Storage Location */}
-      {!!item.storageLocation && (
+      {!!item.storageLocationName && (
         <InfoRow
           label={t('labels.storage')}
-          value={item.storageLocation.name}
+          value={item.storageLocationName}
           icon="cube-outline"
           showColon={false}
           labelTone="secondary"
@@ -235,10 +213,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Store Row */}
-      {!!item.store?.name && (
+      {!!item.storeName && (
         <InfoRow
           label={t('labels.store')}
-          value={item.store.name}
+          value={item.storeName}
           icon="storefront-outline"
           showColon={false}
           labelTone="secondary"

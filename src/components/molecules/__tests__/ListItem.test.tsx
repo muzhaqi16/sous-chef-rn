@@ -1,9 +1,12 @@
+import { Dimensions } from 'react-native';
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
 import type { SwipeRowPress } from '#components/molecules/RowFrame';
 
+import { useStore } from '#store';
+import { FontScalePreference } from '#store/slices/preferenceTypes';
 import { ListItem } from '../ListItem';
 
 const swipePress = (overrides: Partial<SwipeRowPress> = {}): SwipeRowPress => ({
@@ -16,6 +19,20 @@ const swipePress = (overrides: Partial<SwipeRowPress> = {}): SwipeRowPress => ({
 });
 
 describe('ListItem', () => {
+  // Jest's window reports a font scale of 2: a phone at the default size is 1.
+  beforeEach(() => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 3,
+      fontScale: 1,
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders title text', () => {
     render(<ListItem title="Milk" />);
     expect(screen.getByText('Milk')).toBeTruthy();
@@ -160,6 +177,38 @@ describe('ListItem', () => {
       expect(row.props.accessibilityActions).toBe(press.accessibilityActions);
       expect(row.props.accessibilityHint).toBe('Swipe for actions');
       expect(row).not.toContainElement(screen.getByLabelText('Move to pantry'));
+    });
+  });
+
+  describe('with text enlarged', () => {
+    afterEach(() => {
+      useStore.setState({ fontScalePreference: FontScalePreference.MD });
+    });
+
+    it('gives its title and subtitle a line more, so they wrap rather than cut', () => {
+      useStore.setState({ fontScalePreference: FontScalePreference.XL });
+      render(
+        <ListItem
+          title="Nutella Buttercream Cupcakes"
+          titleNumberOfLines={1}
+          subtitle="Ready to cook • 6 servings • 30 min"
+        />,
+      );
+
+      expect(
+        screen.getByText('Nutella Buttercream Cupcakes').props.numberOfLines,
+      ).toBe(2);
+      expect(
+        screen.getByText('Ready to cook • 6 servings • 30 min').props
+          .numberOfLines,
+      ).toBe(2);
+    });
+
+    it('keeps the lines asked for at the default size', () => {
+      render(<ListItem title="Milk" subtitle="2 l" />);
+
+      expect(screen.getByText('Milk').props.numberOfLines).toBe(2);
+      expect(screen.getByText('2 l').props.numberOfLines).toBe(1);
     });
   });
 });

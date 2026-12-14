@@ -1,11 +1,11 @@
 import { useShoppingListReminder } from '#features/shoppingList/hooks/mutations/useShoppingListReminder';
 import { dayAsInstant } from '#utils/dateUtils';
-import type { SettingsList } from './types';
+import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
 
 /** The list's reminder: a picked date sets it, the clear action removes it. */
 export function useListReminderSection(
   listId: string | undefined,
-  shoppingList: SettingsList,
+  shoppingList: ListDetail | null,
 ) {
   const { setReminder, clearReminder } = useShoppingListReminder();
   return {

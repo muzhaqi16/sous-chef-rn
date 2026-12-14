@@ -4,6 +4,7 @@ import {
   RecipeCaptureStatus,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
+import type { Refusal } from '#domain/refusal';
 import {
   captureOutcomeOf,
   classifyCaptureCreate,
@@ -17,6 +18,7 @@ const capture = (overrides: Partial<Capture> = {}): Capture => ({
   alreadySaved: false,
   failure: null,
   recipe: null,
+  draft: null,
   ...overrides,
 });
 
@@ -25,6 +27,7 @@ const created = (overrides: Partial<Created>): Created => ({
   accepted: false,
   capture: null,
   refusedField: null,
+  refusal: null,
   error: undefined,
   ...overrides,
 });
@@ -35,12 +38,7 @@ const refusedWith = (code: string, extensions: Record<string, unknown> = {}) =>
   });
 
 describe('captureOutcomeOf', () => {
-  const MISO_SALMON: Capture['recipe'] = {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'r-1',
-    name: 'Miso salmon',
-  };
+  const MISO_SALMON: Capture['recipe'] = { id: 'r-1' };
 
   it.each([
     {
@@ -54,8 +52,14 @@ describe('captureOutcomeOf', () => {
         status: RecipeCaptureStatus.Saved,
         alreadySaved: true,
         recipe: MISO_SALMON,
+        draft: { name: 'Miso salmon' },
       }),
-      outcome: { kind: 'saved', recipe: MISO_SALMON, alreadySaved: true },
+      outcome: {
+        kind: 'saved',
+        recipe: MISO_SALMON,
+        draftName: 'Miso salmon',
+        alreadySaved: true,
+      },
     },
     {
       name: 'opens the editor for an incomplete read',
@@ -93,6 +97,15 @@ describe('classifyCaptureCreate', () => {
     feature: 'RECIPE_CAPTURE_PHOTO',
     plan: 'PREMIUM',
   });
+  /** The server's verdict, as settling reads it. */
+  const refusal = (overrides: Partial<Refusal>): Refusal => ({
+    kind: 'other',
+    code: null,
+    field: null,
+    retryAfter: null,
+    standing: true,
+    ...overrides,
+  });
 
   it.each([
     {
@@ -119,12 +132,16 @@ describe('classifyCaptureCreate', () => {
         error: refusedWith(TopLevelErrorCode.RateLimitExceeded, {
           retryAfter: 3600,
         }),
+        refusal: refusal({ kind: 'allowanceSpent', retryAfter: 3600 }),
       }),
       classified: { kind: 'limited' },
     },
     {
       name: 'hands over a refusal that names no field with its error',
-      create: created({ error: premium }),
+      create: created({
+        error: premium,
+        refusal: refusal({ code: TopLevelErrorCode.PremiumRequired }),
+      }),
       classified: { kind: 'refused', field: null, error: premium },
     },
     {

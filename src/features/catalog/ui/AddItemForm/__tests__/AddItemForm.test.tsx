@@ -5,8 +5,13 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
+import {
+  getDeviceDecimalSeparator,
+  type DecimalSeparator,
+} from '#utils/deviceLocale';
+import { localizeNumericHint } from '#utils/formatters/number';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
 import { catalogFieldRenderers } from '#features/catalog/ui/catalogFieldRenderers';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
@@ -15,7 +20,18 @@ import type {
   AddItemSubmitPayload,
 } from '#features/catalog/types';
 import AddItemForm from '../AddItemForm';
+import { catalogTestIDs } from '#features/catalog/testIDs';
 import { InFormSheet } from '#/test-utils/inFormSheet';
+import { messagesFor, notShown } from '#/test-utils/schemaMessages';
+import {
+  createItemSchema,
+  type CreateItemFormData,
+} from '#features/catalog/utils/itemValidation';
+
+jest.mock('#utils/deviceLocale', () => ({
+  ...jest.requireActual('#utils/deviceLocale'),
+  getDeviceDecimalSeparator: jest.fn(() => '.'),
+}));
 
 const onSubmit = jest.fn<
   Promise<AddItemFieldRefusal | void>,
@@ -26,7 +42,7 @@ const onClose = jest.fn();
 type FormProps = Partial<React.ComponentProps<typeof AddItemForm>>;
 
 const openForm = (props: FormProps = {}) =>
-  renderWithApollo(
+  renderOnDevice(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
       <InFormSheet>
         <AddItemForm onSubmit={onSubmit} onClose={onClose} {...props} />
@@ -61,8 +77,26 @@ const moreOptions = async () => {
   await userEvent.setup().press(screen.getByText(t('labels.moreOptions')));
 };
 
+const UNIT_REQUIRED = t('itemValidation.netWeightUnitRequired');
+
+/** Turns to Inventory and adds a blank net weight row. */
+const addNetWeight = async () => {
+  await toPage(t('labels.inventory'));
+  await userEvent
+    .setup()
+    .press(screen.getByText(t('netWeightEntry.addButton')));
+  await act(async () => undefined);
+};
+
+/** Types into a field and lets the form's validation run out. */
+const typeInto = async (placeholder: string, text: string) => {
+  await userEvent.setup().type(screen.getByPlaceholderText(placeholder), text);
+  await act(async () => undefined);
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(getDeviceDecimalSeparator).mockReturnValue('.');
   onSubmit.mockResolvedValue(undefined);
 });
 
@@ -123,6 +157,17 @@ describe('an edit', () => {
     expect(sent().brandId).toBeUndefined();
   });
 
+  it('sends a catalog name with a slash in it', async () => {
+    openForm({
+      mode: 'directEdit',
+      initialData: { name: 'Cashew Splits R/s' },
+    });
+
+    await save(t('labels.saveChanges'));
+
+    expect(sent().name).toBe('Cashew Splits R/s');
+  });
+
   it('asks a suggestion for its note', async () => {
     openForm({ mode: 'edit', initialData: { name: 'Oat milk' } });
 
@@ -170,10 +215,14 @@ describe('the form', () => {
     });
     openForm({ scannedValue: '012345678905' });
     named('Oat milk');
+    const productPage = () =>
+      screen.getByRole('tab', { name: t('addItemForm.tabs.product') });
+    expect(productPage()).not.toBeSelected();
 
     await save();
 
-    expect(screen.getByText('That barcode is taken')).toBeTruthy();
+    expect(screen.getByText('That barcode is taken')).toBeOnTheScreen();
+    expect(productPage()).toBeSelected();
   });
 
   it('opens the page of a field that fails', async () => {
@@ -192,8 +241,121 @@ describe('the form', () => {
   it('closes from its bar when nothing was typed', async () => {
     openForm();
 
-    await userEvent.setup().press(screen.getByTestId('header-close-button'));
+    await userEvent
+      .setup()
+      .press(screen.getByTestId(catalogTestIDs.addItemFormClose));
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+});
+
+// The rows are a form field: held apart and merged only at submit, their rules
+// could never fire and a half-filled row went with nothing said.
+describe('its net weights', () => {
+  it('refuses a weight with no unit, until a unit is typed', async () => {
+    openForm();
+    await addNetWeight();
+
+    await typeInto(
+      localizeNumericHint(t('netWeightEntry.weightPlaceholder')),
+      '500',
+    );
+    expect(screen.getByText(UNIT_REQUIRED)).toBeOnTheScreen();
+
+    await typeInto(t('netWeightEntry.unitPlaceholder'), 'g');
+    expect(screen.queryByText(UNIT_REQUIRED)).not.toBeOnTheScreen();
+  });
+
+  it('lets the blank row just added stand: unremarked, unsent', async () => {
+    openForm();
+    named('Rice');
+
+    await addNetWeight();
+    expect(screen.queryByText(UNIT_REQUIRED)).not.toBeOnTheScreen();
+    await save();
+
+    expect(sent().netWeights ?? []).toEqual([]);
+  });
+
+  it('reports a prefilled weight with no unit on its page, never disabling Save', async () => {
+    openForm({
+      mode: 'directEdit',
+      initialData: { name: 'Rice', netWeights: [{ value: 500, unitName: '' }] },
+    });
+    expect(
+      screen.queryByText(t('netWeightEntry.sectionTitle')),
+    ).not.toBeOnTheScreen();
+    expect(screen.getByLabelText(t('labels.saveChanges'))).toBeEnabled();
+
+    await save(t('labels.saveChanges'));
+
+    expect(screen.getByText(UNIT_REQUIRED)).toBeOnTheScreen();
+    expect(
+      screen.getByText(t('netWeightEntry.sectionTitle')),
+    ).toBeOnTheScreen();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // Seeded as "1.816" on a device that reads "." as a thousands group, an
+  // untouched save sent a weight a thousand times larger.
+  it.each<DecimalSeparator>(['.', ','])(
+    'sends an untouched three-decimal weight back as it was, where decimals are written with "%s"',
+    async separator => {
+      jest.mocked(getDeviceDecimalSeparator).mockReturnValue(separator);
+      openForm({
+        mode: 'directEdit',
+        initialData: {
+          name: 'Rice',
+          netWeights: [{ value: 1.816, unitName: 'kg', unitId: 'unit-kg' }],
+        },
+      });
+
+      await save(t('labels.saveChanges'));
+
+      expect(sent().netWeights).toEqual([
+        { value: 1.816, unitName: 'kg', unitId: 'unit-kg' },
+      ]);
+    },
+  );
+});
+
+describe('each entry the schema refuses', () => {
+  const WEIGHT = () =>
+    localizeNumericHint(t('netWeightEntry.weightPlaceholder'));
+
+  const CASES: [string, CreateItemFormData, () => Promise<void>][] = [
+    [
+      'a weight that is no number, with no unit',
+      { name: 'Rice', netWeights: [{ value: NaN, unitName: '' }] },
+      async () => {
+        named('Rice');
+        await addNetWeight();
+        await typeInto(WEIGHT(), '.');
+      },
+    ],
+    [
+      'a weight of 0',
+      { name: 'Rice', netWeights: [{ value: 0, unitName: 'kg' }] },
+      async () => {
+        named('Rice');
+        await addNetWeight();
+        await typeInto(WEIGHT(), '0');
+        await typeInto(t('netWeightEntry.unitPlaceholder'), 'kg');
+      },
+    ],
+  ];
+
+  it.each(CASES)(
+    'shows every message the schema reports: %s',
+    async (_entry, entered, enter) => {
+      const messages = await messagesFor(createItemSchema, entered);
+      expect(messages).not.toEqual([]);
+      openForm();
+
+      await enter();
+      await save();
+
+      expect(notShown(messages)).toEqual([]);
+    },
+  );
 });

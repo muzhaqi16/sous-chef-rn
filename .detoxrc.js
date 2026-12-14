@@ -65,11 +65,12 @@ module.exports = {
   // distribution key, so one built with this capability would accept a session
   // from `am start --es detoxUserToken <jwt>`.
   //
-  // The app and the androidTest APK are built in SEPARATE gradlew invocations.
-  // `splits.abi.enable` reads `gradle.startParameter.taskNames` and goes false
-  // if any task name contains `debug`, so building both at once would silently
-  // drop the ABI splits — and with them the `universal` infix in the app APK's
-  // filename that `binaryPath` below names.
+  // Its androidTest APK is built for `localRelease` too (`-DtestBuildType`,
+  // read by build.gradle), so R8 shrinks it against the app's own mapping;
+  // `localRelease` also keeps the stdlib the test APK's kotlin-reflect reads
+  // (`android/app/proguard-rules-e2e.pro`). No task in that command may name
+  // `debug`: `splits.abi.enable` then goes false and drops the `universal` APK
+  // that `binaryPath` names.
   apps: {
     'ios.debug': {
       type: 'ios.app',
@@ -91,16 +92,16 @@ module.exports = {
         'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk',
       build:
         'node scripts/check-launch-arg-auth.mjs --platform android --variant debug && ' +
-        'cd android && ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug',
+        'cd android && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest',
     },
     'android.release': {
       type: 'android.apk',
       binaryPath:
         'android/app/build/outputs/apk/localRelease/app-universal-localRelease.apk',
       testBinaryPath:
-        'android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk',
+        'android/app/build/outputs/apk/androidTest/localRelease/app-localRelease-androidTest.apk',
       build:
-        "ALLOW_LAUNCH_ARG_AUTH=true bash -c 'node scripts/check-launch-arg-auth.mjs --platform android --variant localRelease && cd android && ./gradlew assembleLocalRelease && ./gradlew :app:assembleDebugAndroidTest'",
+        "ALLOW_LAUNCH_ARG_AUTH=true bash -c 'node scripts/check-launch-arg-auth.mjs --platform android --variant localRelease && cd android && ./gradlew :app:assembleLocalRelease :app:assembleLocalReleaseAndroidTest -DtestBuildType=localRelease'",
     },
   },
   devices: {

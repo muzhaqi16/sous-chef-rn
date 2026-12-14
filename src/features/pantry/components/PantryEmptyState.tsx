@@ -25,13 +25,11 @@ export function PantryEmptyState({
   onCreatePantry,
   overallItemCount,
   failure,
-  mayHoldMore = false,
-  onRetryHeld,
 }: PantryEmptyStateProps) {
   const { t } = useTranslation();
   const displayQuery =
     searchQuery.length > 30 ? searchQuery.slice(0, 30) + '...' : searchQuery;
-  const noMatch = useNoMatchCopy(displayQuery, !mayHoldMore);
+  const noMatch = useNoMatchCopy(displayQuery, true);
 
   if (showSkeletons) return <PantryScreenSkeleton />;
 
@@ -134,15 +132,6 @@ export function PantryEmptyState({
             : undefined
         }
       />
-    );
-  }
-
-  // The tab's rows may be on pages the device never loaded.
-  if (mayHoldMore && locationFilter !== 'all' && onRetryHeld) {
-    return (
-      <View style={styles.emptyState}>
-        <DataStateView state="offline" onRetry={onRetryHeld} />
-      </View>
     );
   }
 

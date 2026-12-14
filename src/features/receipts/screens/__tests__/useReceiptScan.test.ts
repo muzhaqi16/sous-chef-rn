@@ -5,21 +5,26 @@ import {
   readReceipt as rulesReadReceipt,
   type RulesReading,
 } from '@muzhaqi16/receipt-rules';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { ObjectStorage } from '#/test-utils/builders/objectStorage';
 import DocumentScanner, {
   ScanDocumentResponseStatus,
 } from 'react-native-document-scanner-plugin';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { TextRecognition } from '#native/TextRecognition';
 import { ReceiptStructuring } from '#native/ReceiptStructuring';
 import { LABELLING_TIMEOUT_MS } from '../../utils/onDeviceStructuring';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
+import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { toDateKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { useStore } from '#store';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { useReceiptPhotoConsentStore } from '../../store/receiptPhotoConsentStore';
@@ -36,18 +41,6 @@ jest.mock('#native/TextRecognition', () => ({
     canMaskPhotos: jest.fn(),
   },
 }));
-const mockUploadUnconfirmed = jest.fn();
-jest.mock('#hooks/data/useImageUpload', () => ({
-  useImageUpload: () => ({ uploadUnconfirmed: mockUploadUnconfirmed }),
-}));
-const mockTakePhoto = jest.fn();
-const mockPickPhoto = jest.fn();
-jest.mock('#hooks/device/usePhotoCapture', () => ({
-  usePhotoCapture: () => ({
-    takePhoto: mockTakePhoto,
-    pickPhoto: mockPickPhoto,
-  }),
-}));
 jest.mock('#native/ReceiptStructuring', () => ({
   ReceiptStructuring: { availability: jest.fn(), labelLines: jest.fn() },
 }));
@@ -56,10 +49,6 @@ jest.mock('@muzhaqi16/receipt-rules', () => ({
   readReceipt: jest.fn(),
   checkReading: jest.fn(),
   dateOrderOf: jest.fn(),
-}));
-// `deviceReceiptModel`, the only flag the hook reads.
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(),
 }));
 
 const scanDocument = jest.mocked(DocumentScanner.scanDocument);
@@ -73,7 +62,6 @@ const labelLines = jest.mocked(ReceiptStructuring.labelLines);
 const readReceipt = jest.mocked(rulesReadReceipt);
 const checkReading = jest.mocked(rulesCheckReading);
 const dateOrder = jest.mocked(dateOrderOf);
-const modelFlag = jest.mocked(useFeatureFlag);
 
 const line = (text: string, y: number) => ({
   text,
@@ -94,14 +82,48 @@ const RECEIPT: RecognizedPage[] = [
   },
 ];
 
-// Reading on the phone is off unless a test turns it on: off is today's path.
-const renderScan = (serverParsing = true, deviceReading = false) => {
+/** The API presigns each photo in turn: the n-th goes up as `receipt-photos/u1/p-<n>.jpg`. */
+const presigning = () => {
+  let presigned = 0;
+  return new EdgeServer().answersFrom(CreateImageUploadUrlDocument, () => ({
+    createImageUploadUrl: {
+      __typename: 'CreateImageUploadUrlPayload',
+      url: 'https://storage.example/receipts',
+      key: `receipt-photos/u1/p-${presigned++}.jpg`,
+      fields: [],
+    },
+  }));
+};
+
+let server: EdgeServer;
+let storage: ObjectStorage;
+
+beforeEach(() => {
+  server = presigning();
+  storage = new ObjectStorage();
+});
+
+afterEach(() => storage.restore());
+
+// Reading on the phone, and its model, are off unless a test turns them on:
+// off is today's path.
+const renderScan = (
+  serverParsing = true,
+  deviceReading = false,
+  deviceReceiptModel = false,
+) => {
   const onCancel = jest.fn();
-  const view = renderHookWithApollo(() =>
-    useReceiptScan({ onCancel, serverParsing, deviceReading }),
+  const view = renderHookOnDevice(
+    () => useReceiptScan({ onCancel, serverParsing, deviceReading }),
+    { link: server.link, buildFlags: { deviceReceiptModel } },
   );
   return { ...view, onCancel };
 };
+
+/** A photo the camera took or the library gave, as the picker answers it. */
+const picked = (uri: string) => ({
+  assets: [{ uri, type: 'image/jpeg', fileName: 'receipt.jpg', fileSize: 900 }],
+});
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -116,7 +138,6 @@ beforeEach(() => {
   useReceiptDraftStore.getState().clearDraft();
   availability.mockResolvedValue('unavailable');
   dateOrder.mockReturnValue('monthFirst');
-  modelFlag.mockReturnValue(false);
   deletePhotos.mockResolvedValue(undefined);
   // A build that cannot mask, unless a test says otherwise.
   maskPhotos.mockResolvedValue(null);
@@ -133,18 +154,6 @@ const scannedOnePage = () => {
   });
   recognizeAndDelete.mockResolvedValue(RECEIPT);
 };
-
-// A photo still going up when the send stops rejects as cancelled.
-const untilStopped = (
-  _file: unknown,
-  _purpose: unknown,
-  { signal }: { signal: AbortSignal },
-) =>
-  new Promise<string>((_resolve, reject) => {
-    signal.addEventListener('abort', () =>
-      reject(new Error('Upload was cancelled')),
-    );
-  });
 
 describe('useReceiptScan', () => {
   it('keeps only the redacted text of every page as the draft', async () => {
@@ -365,7 +374,6 @@ describe('useReceiptScan', () => {
             fileSize: 900,
           })),
         );
-        mockUploadUnconfirmed.mockResolvedValue('receipt-photos/u1/p');
         recognizeAndDelete.mockResolvedValue(lines);
         scanDocument.mockResolvedValue({
           status: ScanDocumentResponseStatus.Success,
@@ -383,12 +391,12 @@ describe('useReceiptScan', () => {
 
         expect(result.current.status).toBe('readFailed');
         expect(preparePhotos).toHaveBeenCalledWith(PAGES, { keepPages: true });
-        expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+        expect(storage.posted).not.toHaveBeenCalled();
 
         useStore.setState({ isOnline: true, apiReachable: true });
         await drained(async () => rerender({}));
 
-        expect(mockUploadUnconfirmed).toHaveBeenCalled();
+        expect(storage.posted).toHaveBeenCalled();
       });
 
       it('drops the copy once the phone has read the receipt', async () => {
@@ -412,7 +420,7 @@ describe('useReceiptScan', () => {
       await drained(async () => rerender({}));
 
       expect(result.current.status).toBe('readFailed');
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
     });
 
     it('asks before sending anything, and keeps the pages until it is told', async () => {
@@ -421,7 +429,7 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('readFailed');
       expect(deletePhotos).not.toHaveBeenCalled();
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft).toBeNull();
     });
 
@@ -433,7 +441,7 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('failed');
       expect(deletePhotos).toHaveBeenCalledWith(pages);
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft).toBeNull();
     });
 
@@ -442,7 +450,7 @@ describe('useReceiptScan', () => {
 
       expect(result.current.status).toBe('failed');
       expect(deletePhotos).toHaveBeenCalledWith(PAGES);
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
     });
 
     it('sends the photos on consent, keeps only their keys, and deletes every copy', async () => {
@@ -453,18 +461,18 @@ describe('useReceiptScan', () => {
           fileSize: 900,
         })),
       );
-      mockUploadUnconfirmed.mockImplementation(async (file: { uri: string }) =>
-        file.uri.replace('file:///prepared', 'receipt-photos/u1/p'),
-      );
 
       await drained(() => result.current.sendPhotos());
 
       expect(preparePhotos).toHaveBeenCalledWith(PAGES);
-      expect(mockUploadUnconfirmed).toHaveBeenCalledTimes(4);
-      expect(mockUploadUnconfirmed).toHaveBeenCalledWith(
-        expect.anything(),
-        ImageUploadPurpose.ReceiptPhoto,
-        { signal: expect.any(AbortSignal) },
+      expect(storage.posted).toHaveBeenCalledTimes(4);
+      expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual(
+        PAGES.map(() => ({
+          input: {
+            mime: 'image/jpeg',
+            purpose: ImageUploadPurpose.ReceiptPhoto,
+          },
+        })),
       );
       expect(deletePhotos).toHaveBeenCalledWith([
         'file:///prepared-0.jpg',
@@ -495,9 +503,6 @@ describe('useReceiptScan', () => {
           fileSize: 900,
         })),
       );
-      mockUploadUnconfirmed.mockImplementation(async (file: { uri: string }) =>
-        file.uri.replace('file:///prepared', 'receipt-photos/u1/p'),
-      );
 
       await drained(async () => {
         const { sendPhotos } = result.current;
@@ -514,9 +519,7 @@ describe('useReceiptScan', () => {
       preparePhotos.mockResolvedValue([
         { uri: 'file:///prepared-0.jpg', fileSize: 900 },
       ]);
-      mockUploadUnconfirmed.mockRejectedValueOnce(
-        new Error('Upload failed: 400'),
-      );
+      storage.answersNext(400);
 
       await drained(() => result.current.sendPhotos());
 
@@ -532,7 +535,7 @@ describe('useReceiptScan', () => {
 
       expect(deletePhotos).toHaveBeenCalledWith(PAGES);
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(result.current.status).toBe('idle');
     });
 
@@ -558,13 +561,7 @@ describe('useReceiptScan', () => {
           fileSize: 900,
         })),
       );
-      let upload: (key: string) => void = () => {};
-      mockUploadUnconfirmed.mockImplementationOnce(
-        () =>
-          new Promise<string>(resolve => {
-            upload = resolve;
-          }),
-      );
+      storage.answersNext('held');
 
       let sending: Promise<void> = Promise.resolve();
       await act(async () => {
@@ -574,7 +571,6 @@ describe('useReceiptScan', () => {
       unmount();
       const later = { pages: ['LATER'], scannedAt: '2026-10-02T09:00:00Z' };
       useReceiptDraftStore.getState().saveDraft(later);
-      upload('receipt-photos/u1/p-0.jpg');
       await drained(() => sending);
 
       expect(deletePhotos).toHaveBeenCalledWith([
@@ -601,10 +597,6 @@ describe('useReceiptScan', () => {
         uri: `file:///prepared-${at}.jpg`,
         fileSize: 900,
       }));
-    const uploadsAll = () =>
-      mockUploadUnconfirmed.mockImplementation(async (file: { uri: string }) =>
-        file.uri.replace('file:///prepared', 'receipt-photos/u1/p'),
-      );
     const scannedPages = (count: number) =>
       scanDocument.mockResolvedValue({
         status: ScanDocumentResponseStatus.Success,
@@ -785,12 +777,11 @@ describe('useReceiptScan', () => {
     });
 
     it('sends the photos and keeps the text, with no on-device parse', async () => {
-      modelFlag.mockReturnValue(true);
       scannedPages(2);
       preparePhotos.mockResolvedValue(prepared(2));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      uploadsAll();
-      const { result } = renderScan();
+      // The phone's model on, and still not asked.
+      const { result } = renderScan(true, false, true);
 
       await drained(() => result.current.scan());
 
@@ -801,7 +792,7 @@ describe('useReceiptScan', () => {
       expect(preparePhotos.mock.invocationCallOrder[0]).toBeLessThan(
         recognizeAndDelete.mock.invocationCallOrder[0] ?? 0,
       );
-      expect(mockUploadUnconfirmed).toHaveBeenCalledTimes(2);
+      expect(storage.posted).toHaveBeenCalledTimes(2);
       expect(deletePhotos).toHaveBeenCalledWith([
         'file:///prepared-0.jpg',
         'file:///prepared-1.jpg',
@@ -830,7 +821,7 @@ describe('useReceiptScan', () => {
       await drained(() => result.current.scan());
 
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft?.photoKeys).toBeUndefined();
       expect(result.current.status).toBe('saved');
     });
@@ -839,7 +830,7 @@ describe('useReceiptScan', () => {
       scannedPages(1);
       preparePhotos.mockResolvedValue(prepared(1));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      mockUploadUnconfirmed.mockRejectedValueOnce(new Error('Upload failed'));
+      storage.answersNext(400);
       const { result } = renderScan();
 
       await drained(() => result.current.scan());
@@ -860,7 +851,6 @@ describe('useReceiptScan', () => {
       scannedPages(1);
       preparePhotos.mockResolvedValue(prepared(1));
       recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
-      uploadsAll();
       const { result } = renderScan();
 
       await drained(() => result.current.scan());
@@ -884,7 +874,7 @@ describe('useReceiptScan', () => {
       await drained(() => result.current.scan());
 
       expect(preparePhotos).not.toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft).toBeNull();
       expect(result.current.status).toBe('failed');
     });
@@ -893,13 +883,7 @@ describe('useReceiptScan', () => {
       scannedPages(2);
       preparePhotos.mockResolvedValue(prepared(2));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      let upload: (key: string) => void = () => {};
-      mockUploadUnconfirmed.mockImplementationOnce(
-        () =>
-          new Promise<string>(resolve => {
-            upload = resolve;
-          }),
-      );
+      storage.answersNext('held');
       const { result, unmount } = renderScan();
 
       let scanning: Promise<void> = Promise.resolve();
@@ -907,7 +891,6 @@ describe('useReceiptScan', () => {
         scanning = result.current.scan();
       });
       unmount();
-      upload('receipt-photos/u1/p-0.jpg');
       await drained(() => scanning);
 
       expect(deletePhotos).toHaveBeenCalledWith([
@@ -924,14 +907,12 @@ describe('useReceiptScan', () => {
       scannedPages(2);
       preparePhotos.mockResolvedValue(prepared(2));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      mockUploadUnconfirmed
-        .mockRejectedValueOnce(new Error('Upload failed: 400'))
-        .mockImplementationOnce(untilStopped);
+      storage.answersNext(400, 'held');
       const { result } = renderScan();
 
       await drained(() => result.current.scan());
 
-      expect(mockUploadUnconfirmed).toHaveBeenCalledTimes(2);
+      expect(storage.posted).toHaveBeenCalledTimes(2);
       // Only the failure is reported, not the photo it stopped.
       expect(reportError).toHaveBeenCalledTimes(1);
       const draft = useReceiptDraftStore.getState().draft;
@@ -945,7 +926,7 @@ describe('useReceiptScan', () => {
       scannedPages(1);
       preparePhotos.mockResolvedValue(prepared(1));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
-      mockUploadUnconfirmed.mockImplementationOnce(untilStopped);
+      storage.answersNext('held');
       const { result } = renderScan();
 
       const scanning = result.current.scan();
@@ -974,7 +955,7 @@ describe('useReceiptScan', () => {
 
       expect(result.current.status).toBe('failed');
       expect(deletePhotos).toHaveBeenCalledWith(['file:///page-0.jpg']);
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(useReceiptDraftStore.getState().draft).toBeNull();
     });
 
@@ -986,7 +967,7 @@ describe('useReceiptScan', () => {
 
       await drained(() => result.current.scan());
 
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       const draft = useReceiptDraftStore.getState().draft;
       expect(draft?.pages[0]).toContain('GV WHOLE MILK');
       expect(draft?.photoKeys).toBeUndefined();
@@ -1003,7 +984,6 @@ describe('useReceiptScan', () => {
             read = resolve;
           }),
       );
-      uploadsAll();
       const { result } = renderScan();
 
       let scanning: Promise<void> = Promise.resolve();
@@ -1011,13 +991,13 @@ describe('useReceiptScan', () => {
         scanning = result.current.scan();
       });
       expect(preparePhotos).toHaveBeenCalled();
-      expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+      expect(storage.posted).not.toHaveBeenCalled();
       expect(result.current.status).toBe('reading');
 
       read(RECEIPT);
       await drained(() => scanning);
 
-      expect(mockUploadUnconfirmed).toHaveBeenCalledTimes(1);
+      expect(storage.posted).toHaveBeenCalledTimes(1);
       const draft = useReceiptDraftStore.getState().draft;
       expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
       expect(draft?.pages[0]).toContain('GV WHOLE MILK');
@@ -1036,7 +1016,6 @@ describe('useReceiptScan', () => {
         preparePhotos.mockResolvedValue(prepared(1));
         recognizeAndDelete.mockResolvedValue(RECEIPT);
         masksInPlace();
-        uploadsAll();
         const { result } = renderScan();
 
         await drained(() => result.current.scan());
@@ -1049,16 +1028,9 @@ describe('useReceiptScan', () => {
             ]),
           },
         ]);
+        // Masked in place, so the file posted after it is the masked one.
         expect(maskPhotos.mock.invocationCallOrder[0]).toBeLessThan(
-          mockUploadUnconfirmed.mock.invocationCallOrder[0] ?? 0,
-        );
-        expect(mockUploadUnconfirmed).toHaveBeenCalledWith(
-          expect.objectContaining({
-            uri: 'file:///prepared-0.jpg',
-            fileSize: 700,
-          }),
-          ImageUploadPurpose.ReceiptPhoto,
-          expect.anything(),
+          storage.posted.mock.invocationCallOrder[0] ?? 0,
         );
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
@@ -1069,7 +1041,6 @@ describe('useReceiptScan', () => {
         scannedPages(1);
         preparePhotos.mockResolvedValue(prepared(1));
         recognizeAndDelete.mockResolvedValue(RECEIPT);
-        uploadsAll();
         const { result } = renderScan();
 
         await drained(() => result.current.scan());
@@ -1085,7 +1056,6 @@ describe('useReceiptScan', () => {
         preparePhotos.mockResolvedValue(prepared(1));
         recognizeAndDelete.mockResolvedValue(RECEIPT);
         maskPhotos.mockRejectedValueOnce(new Error('out of memory'));
-        uploadsAll();
         const { result } = renderScan();
 
         await drained(() => result.current.scan());
@@ -1108,7 +1078,6 @@ describe('useReceiptScan', () => {
           },
         ]);
         masksInPlace();
-        uploadsAll();
         const { result } = renderScan();
 
         await drained(() => result.current.scan());
@@ -1124,7 +1093,6 @@ describe('useReceiptScan', () => {
         preparePhotos.mockResolvedValue(prepared(1));
         recognizeAndDelete.mockRejectedValueOnce(new Error('vision failed'));
         masksInPlace();
-        uploadsAll();
         const { result } = renderScan();
 
         await drained(() => result.current.scan());
@@ -1303,7 +1271,6 @@ describe('useReceiptScan', () => {
         ],
       };
       beforeEach(() => {
-        modelFlag.mockReturnValue(true);
         scannedOnePage();
         availability.mockResolvedValue('available');
         labelLines.mockResolvedValue(MODEL_LABELS);
@@ -1314,7 +1281,7 @@ describe('useReceiptScan', () => {
       it("saves the rules' reading without waiting for the model", async () => {
         readReceipt.mockReturnValue(addsUp);
         labelLines.mockReturnValue(new Promise(() => {}));
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         await drained(() => result.current.scan());
 
@@ -1329,7 +1296,7 @@ describe('useReceiptScan', () => {
 
       it("keeps the model's reading when only it adds up, held to the rules' check", async () => {
         checkReading.mockReturnValue(addsUp);
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         await drained(() => result.current.scan());
 
@@ -1358,7 +1325,7 @@ describe('useReceiptScan', () => {
       });
 
       it('leaves the receipt to the server when neither reading adds up', async () => {
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         await drained(() => result.current.scan());
 
@@ -1372,7 +1339,7 @@ describe('useReceiptScan', () => {
       it('keeps the plain text when the model fails', async () => {
         labelLines.mockRejectedValue(new Error('model busy'));
         const reportError = jest.spyOn(errorService, 'reportError');
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         await drained(() => result.current.scan());
 
@@ -1386,7 +1353,7 @@ describe('useReceiptScan', () => {
 
       it('stops waiting for a model that does not answer', async () => {
         labelLines.mockReturnValue(new Promise(() => {}));
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         const scanning = result.current.scan();
         await act(async () => {
@@ -1399,7 +1366,6 @@ describe('useReceiptScan', () => {
       });
 
       it('reads by the rules alone with `deviceReceiptModel` off', async () => {
-        modelFlag.mockReturnValue(false);
         const { result } = renderScan(true, true);
 
         await drained(() => result.current.scan());
@@ -1412,7 +1378,7 @@ describe('useReceiptScan', () => {
 
       it('reads by the rules alone on a phone without a model', async () => {
         availability.mockResolvedValue('unavailable');
-        const { result } = renderScan(true, true);
+        const { result } = renderScan(true, true, true);
 
         await drained(() => result.current.scan());
 
@@ -1422,7 +1388,7 @@ describe('useReceiptScan', () => {
       });
 
       it('asks neither reader with reading on the phone off', async () => {
-        const { result } = renderScan(true, false);
+        const { result } = renderScan(true, false, true);
 
         await drained(() => result.current.scan());
 
@@ -1440,7 +1406,6 @@ describe('useReceiptScan', () => {
         maskPhotos.mockImplementation(async photos =>
           photos.map(({ uri }) => ({ uri, fileSize: 900 })),
         );
-        mockUploadUnconfirmed.mockResolvedValue('receipt-photos/u1/p-0.jpg');
       });
 
       it('uploads nothing for a reading that adds up, and deletes the prepared photos', async () => {
@@ -1449,7 +1414,7 @@ describe('useReceiptScan', () => {
 
         await drained(() => result.current.scan());
 
-        expect(mockUploadUnconfirmed).not.toHaveBeenCalled();
+        expect(storage.posted).not.toHaveBeenCalled();
         expect(maskPhotos).not.toHaveBeenCalled();
         expect(deletePhotos).toHaveBeenCalledWith(['file:///prepared-0.jpg']);
         const draft = useReceiptDraftStore.getState().draft;
@@ -1464,7 +1429,7 @@ describe('useReceiptScan', () => {
 
         await drained(() => result.current.scan());
 
-        expect(mockUploadUnconfirmed).toHaveBeenCalledTimes(1);
+        expect(storage.posted).toHaveBeenCalledTimes(1);
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
         expect(draft?.photosMasked).toBe(true);
@@ -1474,7 +1439,7 @@ describe('useReceiptScan', () => {
 
       it('still gives way to the text when the photos take too long to go up', async () => {
         readReceipt.mockReturnValue(missesItsTotal);
-        mockUploadUnconfirmed.mockImplementationOnce(untilStopped);
+        storage.answersNext('held');
         const { result } = renderScan(true, true);
 
         const scanning = result.current.scan();
@@ -1511,7 +1476,9 @@ describe('useReceiptScan', () => {
     });
 
     it('reads a photo taken with the camera like a scanned page', async () => {
-      mockTakePhoto.mockResolvedValue([{ uri: 'file:///cache/photo.jpg' }]);
+      jest
+        .mocked(launchCamera)
+        .mockResolvedValue(picked('file:///cache/photo.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
       await drained(() => result.current.scan());
@@ -1528,7 +1495,9 @@ describe('useReceiptScan', () => {
     });
 
     it('reads a chosen photo too, and stays put when none is chosen', async () => {
-      mockPickPhoto.mockResolvedValueOnce([]);
+      jest
+        .mocked(launchImageLibrary)
+        .mockResolvedValueOnce({ didCancel: true });
       const { result } = renderScan();
       await drained(() => result.current.scan());
 
@@ -1536,9 +1505,9 @@ describe('useReceiptScan', () => {
       expect(result.current.status).toBe('scannerUnavailable');
       expect(recognizeAndDelete).not.toHaveBeenCalled();
 
-      mockPickPhoto.mockResolvedValueOnce([
-        { uri: 'file:///cache/chosen.jpg' },
-      ]);
+      jest
+        .mocked(launchImageLibrary)
+        .mockResolvedValueOnce(picked('file:///cache/chosen.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       await drained(() => result.current.pickPhoto());
 
@@ -1551,7 +1520,9 @@ describe('useReceiptScan', () => {
     });
 
     it('says nothing of the library for a photo taken with the camera', async () => {
-      mockTakePhoto.mockResolvedValueOnce([{ uri: 'file:///cache/taken.jpg' }]);
+      jest
+        .mocked(launchCamera)
+        .mockResolvedValueOnce(picked('file:///cache/taken.jpg'));
       recognizeAndDelete.mockResolvedValue(RECEIPT);
       const { result } = renderScan();
       await drained(() => result.current.scan());

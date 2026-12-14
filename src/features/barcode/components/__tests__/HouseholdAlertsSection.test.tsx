@@ -1,10 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
-import {
-  DietaryAlertState,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { HouseholdAlertsSection } from '../HouseholdAlertsSection';
@@ -13,18 +9,20 @@ const PEANUT: HouseholdAlert = {
   id: 'r-peanut',
   memberName: 'Tani',
   what: 'Peanut',
-  state: DietaryAlertState.Contains,
-  severity: RestrictionSeverity.Allergy,
+  state: 'CONTAINS',
+  severity: 'ALLERGY',
   isDiet: false,
 };
 const VEGAN: HouseholdAlert = {
   id: 'r-vegan',
   memberName: 'You',
   what: 'Vegan',
-  state: DietaryAlertState.MayContain,
-  severity: RestrictionSeverity.Preference,
+  state: 'MAY_CONTAIN',
+  severity: 'PREFERENCE',
   isDiet: true,
 };
+
+const retry = jest.fn();
 
 describe('HouseholdAlertsSection', () => {
   it('names each member and what the product meets, then says to check the label', () => {
@@ -34,6 +32,7 @@ describe('HouseholdAlertsSection', () => {
         check="checked"
         alerts={[PEANUT, VEGAN]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -56,6 +55,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -72,6 +72,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat={false}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -86,6 +87,7 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -100,6 +102,7 @@ describe('HouseholdAlertsSection', () => {
         check="stale"
         alerts={[PEANUT]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -113,6 +116,7 @@ describe('HouseholdAlertsSection', () => {
         check="unchecked"
         alerts={[]}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
@@ -126,11 +130,15 @@ describe('HouseholdAlertsSection', () => {
         alerts={[]}
         caveat={false}
         alternatives={[]}
+        onRetry={retry}
       />,
     );
 
     expect(screen.getByText(t('dietaryAlerts.checkFailed'))).toBeTruthy();
     expect(screen.queryByText(t('dietaryAlerts.needsConnection'))).toBeNull();
+
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('opens an alternative that has a barcode', () => {
@@ -149,6 +157,7 @@ describe('HouseholdAlertsSection', () => {
           },
         ]}
         onOpenAlternative={onOpen}
+        onRetry={retry}
       />,
     );
 

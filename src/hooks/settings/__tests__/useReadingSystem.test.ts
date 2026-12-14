@@ -1,71 +1,34 @@
-import {
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useReadingSystem } from '../useReadingSystem';
-
-const settingsMock = (
-  preferredUnitSystem: UnitSystem,
-  deviceUnitSystem: UnitSystem,
-) => {
-  const data: MockDataFor<typeof GetUserSettingsDocument> = {
-    me: {
-      __typename: 'User',
-      id: 'user-1',
-      settings: {
-        __typename: 'UserSettings',
-        id: 'settings-1',
-        preferredUnitSystem,
-        deviceUnitSystem,
-      },
-    },
-  };
-  return recordMock(GetUserSettingsDocument, { data });
-};
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('useReadingSystem', () => {
   it.each([
     [
       'an explicit metric on an imperial device',
-      UnitSystem.Metric,
-      UnitSystem.Imperial,
-      UnitSystem.Metric,
+      'METRIC',
+      'IMPERIAL',
+      'METRIC',
     ],
     [
       'an explicit imperial on a metric device',
-      UnitSystem.Imperial,
-      UnitSystem.Metric,
-      UnitSystem.Imperial,
+      'IMPERIAL',
+      'METRIC',
+      'IMPERIAL',
     ],
-    [
-      '"Device default" on an en-US device',
-      UnitSystem.System,
-      UnitSystem.Imperial,
-      UnitSystem.Imperial,
-    ],
-    [
-      '"Device default" on a de-DE device',
-      UnitSystem.System,
-      UnitSystem.Metric,
-      UnitSystem.Metric,
-    ],
-  ])('reads %s', async (_label, preferred, device, expected) => {
-    const { result } = renderHookWithApollo(() => useReadingSystem(), {
-      operationMocks: [settingsMock(preferred, device).mock],
+    ['"Device default" on an en-US device', 'SYSTEM', 'IMPERIAL', 'IMPERIAL'],
+    ['"Device default" on a de-DE device', 'SYSTEM', 'METRIC', 'METRIC'],
+  ] as const)('reads %s', (_label, preferred, device, expected) => {
+    const { result } = renderHookOnDevice(() => useReadingSystem(), {
+      seed: [
+        anAccount({
+          id: 'user-1',
+          readsIn: device,
+          settings: { preferredUnitSystem: preferred },
+        }),
+      ],
     });
-    await drainTimers();
+
     expect(result.current).toBe(expected);
   });
 });

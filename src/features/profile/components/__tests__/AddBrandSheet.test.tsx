@@ -1,37 +1,55 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { AddBrandSheet } from '../AddBrandSheet';
+import { SearchBrandsDocument } from '#operations/item/item.generated';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { AddBrandSheet } from '../AddBrandSheet';
 
-const mockAutocomplete = {
-  searchTerm: '',
-  isLoading: false,
-  displayItems: [
-    { id: 'b-chips', name: 'ChipCo' },
-    { id: 'b-soda', name: 'SodaCo' },
-  ],
-  handleSearchTermChange: jest.fn(),
-  reset: jest.fn(),
-};
-jest.mock('#features/catalog/hooks/useBrandAutocomplete', () => ({
-  useBrandAutocomplete: () => mockAutocomplete,
-}));
+/** A catalog whose every brand search finds ChipCo and SodaCo. */
+const catalog = () =>
+  new EdgeServer().answers(SearchBrandsDocument, {
+    brands: {
+      edges: [
+        { node: { __typename: 'Brand', id: 'b-chips', name: 'ChipCo' } },
+        { node: { __typename: 'Brand', id: 'b-soda', name: 'SodaCo' } },
+      ],
+    },
+  });
 
+/** The sheet for a list that already holds SodaCo. */
 const renderSheet = (onPick = jest.fn().mockResolvedValue(true)) => {
   const onDismiss = jest.fn();
-  const sheet = () => (
+  renderOnDevice(
     <AddBrandSheet
       visible
       listName="Avoid"
       heldBrandIds={new Set(['b-soda'])}
       onDismiss={onDismiss}
       onPick={onPick}
-    />
+    />,
+    { link: catalog().link },
   );
-  const { rerender } = render(sheet());
-  return { onPick, onDismiss, rerender: () => rerender(sheet()) };
+  return { onPick, onDismiss };
+};
+
+const search = async (term: string) => {
+  fireEvent.changeText(
+    screen.getByPlaceholderText(t('brandLists.searchBrands')),
+    term,
+  );
+  await drainTimers();
+};
+
+const pickChipCo = async () => {
+  fireEvent.press(
+    screen.getByLabelText(t('labels.addNamed', { name: 'ChipCo' })),
+  );
+  await drainTimers();
 };
 
 beforeEach(() => {
@@ -40,19 +58,15 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('AddBrandSheet', () => {
-  beforeEach(() => {
-    mockAutocomplete.searchTerm = '';
-  });
-
-  it('says a wider search needs a connection when nothing held matches offline', () => {
+  it('says a wider search needs a connection when nothing held matches offline', async () => {
     useStore.setState({ isOnline: false, apiReachable: null });
-    const held = mockAutocomplete.displayItems;
-    mockAutocomplete.displayItems = [];
-    mockAutocomplete.searchTerm = 'kale';
     renderSheet();
+
+    await search('kale');
 
     expect(
       screen.getByText(t('empty.noHeldMatchFor', { query: 'kale' })),
@@ -60,53 +74,43 @@ describe('AddBrandSheet', () => {
     expect(
       screen.queryByText(t('empty.noResultsFor', { query: 'kale' })),
     ).toBeNull();
-
-    mockAutocomplete.displayItems = held;
-    useStore.setState({ isOnline: true, apiReachable: null });
   });
 
-  it('lists brands only once the user searches, leaving out ones the list holds', () => {
-    const { rerender } = renderSheet();
+  it('lists brands only once the user searches, leaving out ones the list holds', async () => {
+    renderSheet();
     expect(screen.queryByText('ChipCo')).toBeNull();
 
-    mockAutocomplete.searchTerm = 'co';
-    rerender();
+    await search('co');
 
     expect(screen.getByText('ChipCo')).toBeTruthy();
     expect(screen.queryByText('SodaCo')).toBeNull();
   });
 
   it('adds the brand picked with the note typed, then closes', async () => {
-    mockAutocomplete.searchTerm = 'chip';
     const { onPick, onDismiss } = renderSheet();
+    await search('chip');
 
     fireEvent.changeText(
       screen.getByPlaceholderText(t('brandLists.notePlaceholder')),
       ' too salty ',
     );
-    fireEvent.press(
-      screen.getByLabelText(t('labels.addNamed', { name: 'ChipCo' })),
-    );
+    await pickChipCo();
 
-    await drainTimers();
     expect(onDismiss).toHaveBeenCalled();
     expect(onPick).toHaveBeenCalledWith(
-      { id: 'b-chips', name: 'ChipCo' },
+      expect.objectContaining({ id: 'b-chips', name: 'ChipCo' }),
       'too salty',
     );
   });
 
   it('stays open when the add is refused', async () => {
-    mockAutocomplete.searchTerm = 'chip';
     const { onPick, onDismiss } = renderSheet(
       jest.fn().mockResolvedValue(false),
     );
+    await search('chip');
 
-    fireEvent.press(
-      screen.getByLabelText(t('labels.addNamed', { name: 'ChipCo' })),
-    );
+    await pickChipCo();
 
-    await drainTimers();
     expect(onPick).toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
   });

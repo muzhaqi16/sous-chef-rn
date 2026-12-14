@@ -1,13 +1,17 @@
 import type { ValidationError } from 'yup';
+import type { TemplateMealChanges } from '#entities/mealPlan/domain/mealTemplate';
 import {
-  changedMealRef,
-  mealRefOf,
+  newMealTemplate,
+  templateChanges,
   templateDefaults,
+  templateFormValues,
   templateItemDefaults,
   templateItemSchema,
+  templateMealChanges,
   templateSchema,
+  type TemplateFormValues,
+  type TemplateItemFormValues,
 } from '../mealTemplateBuilderFormConfig';
-import { MealType, TemplateCategory } from '#graphql/generated/schemaTypes';
 
 /**
  * A field the person can fix is reported ON the field: an alert covers the form
@@ -15,14 +19,8 @@ import { MealType, TemplateCategory } from '#graphql/generated/schemaTypes';
  * screen, so each refusal has to name its own.
  */
 describe('the meal-template builder schemas', () => {
-  const template = {
-    ...templateDefaults(TemplateCategory.Weekly),
-    name: 'Weeknights',
-  };
-  const item = {
-    ...templateItemDefaults(MealType.Breakfast),
-    itemName: 'Porridge',
-  };
+  const template = { ...templateDefaults('WEEKLY'), name: 'Weeknights' };
+  const item = { ...templateItemDefaults('BREAKFAST'), itemName: 'Porridge' };
 
   it('accepts a named template and a named item', async () => {
     await expect(templateSchema.validate(template)).resolves.toBeTruthy();
@@ -46,7 +44,7 @@ describe('the meal-template builder schemas', () => {
   });
 
   it('starts an item on day zero, which the control shows as day one', () => {
-    expect(templateItemDefaults(MealType.Lunch).itemDay).toBe('0');
+    expect(templateItemDefaults('LUNCH').itemDay).toBe('0');
   });
 
   it('needs no meal name when the item names a saved recipe', async () => {
@@ -61,41 +59,124 @@ describe('the meal-template builder schemas', () => {
   });
 });
 
-describe('the meal ref an item sends', () => {
+describe('the template the form states', () => {
+  const filled: TemplateFormValues = {
+    name: ' Weeknights ',
+    category: 'DINNER',
+    defaultServings: '3',
+    description: '  ',
+    tags: ' quick , easy ,',
+  };
+
+  it('fills from the template as held', () => {
+    expect(
+      templateFormValues({
+        id: 'tpl-1',
+        name: 'Weeknights',
+        description: null,
+        category: 'DINNER',
+        durationDays: 7,
+        servings: 3,
+        homeId: null,
+        ownerId: 'user-1',
+        tags: ['quick', 'easy'],
+      }),
+    ).toEqual({
+      name: 'Weeknights',
+      category: 'DINNER',
+      defaultServings: '3',
+      description: '',
+      tags: 'quick, easy',
+    });
+  });
+
+  it('is made trimmed, its tags tidied, with no blank description', () => {
+    const meals = [
+      { dayOffset: 0, mealType: 'DINNER' as const, meal: { recipeId: 'r-1' } },
+    ];
+
+    expect(newMealTemplate(filled, meals)).toEqual({
+      name: 'Weeknights',
+      category: 'DINNER',
+      servings: 3,
+      tags: ['quick', 'easy'],
+      meals,
+    });
+  });
+
+  it('saves only the fields changed, a blank description cleared and unread servings at two', () => {
+    expect(
+      templateChanges(
+        { ...filled, defaultServings: 'x' },
+        { name: true, description: true, defaultServings: true },
+      ),
+    ).toEqual({ name: 'Weeknights', description: null, servings: 2 });
+    expect(templateChanges(filled, {})).toEqual({});
+  });
+});
+
+describe('what an item edit changes', () => {
   const recipeItem = { recipeId: 'recipe-1', customMealName: '' };
   const customItem = { recipeId: null, customMealName: 'Leftovers' };
+  const values = (
+    item: Partial<TemplateItemFormValues>,
+  ): TemplateItemFormValues => ({
+    ...templateItemDefaults('DINNER'),
+    itemDay: '2',
+    itemServings: '6',
+    ...item,
+  });
 
-  it('names the recipe when one is chosen, else the trimmed custom name', () => {
-    expect(mealRefOf({ itemRecipeId: 'recipe-1', itemName: 'x' })).toEqual({
-      recipeId: 'recipe-1',
-    });
-    expect(mealRefOf({ itemRecipeId: '', itemName: ' Soup ' })).toEqual({
-      customMealName: 'Soup',
-    });
+  it('is each field changed, its day and servings read as numbers', () => {
+    expect(
+      templateMealChanges(
+        values({ itemRecipeId: 'recipe-1', itemMealType: 'LUNCH' }),
+        { itemDay: true, itemMealType: true, itemServings: true },
+        recipeItem,
+      ),
+    ).toEqual({ dayOffset: 2, mealType: 'LUNCH', servings: 6 });
   });
 
   // `meal: { customMealName }` on a recipe row replaces the recipe server-side.
-  it('omits the meal when a recipe item keeps its recipe', () => {
-    expect(
-      changedMealRef(recipeItem, { itemRecipeId: 'recipe-1', itemName: '' }),
-    ).toBeUndefined();
-  });
-
-  it('omits the meal when a custom item keeps its name', () => {
-    expect(
-      changedMealRef(customItem, { itemRecipeId: '', itemName: 'Leftovers ' }),
-    ).toBeUndefined();
-  });
-
-  it('sends the change when the meal is swapped', () => {
-    expect(
-      changedMealRef(recipeItem, { itemRecipeId: 'recipe-2', itemName: '' }),
-    ).toEqual({ recipeId: 'recipe-2' });
-    expect(
-      changedMealRef(recipeItem, { itemRecipeId: '', itemName: 'Toast' }),
-    ).toEqual({ customMealName: 'Toast' });
-    expect(
-      changedMealRef(customItem, { itemRecipeId: 'recipe-1', itemName: '' }),
-    ).toEqual({ recipeId: 'recipe-1' });
+  it.each<
+    [
+      string,
+      typeof recipeItem | typeof customItem,
+      Partial<TemplateItemFormValues>,
+      TemplateMealChanges,
+    ]
+  >([
+    [
+      'no meal when a recipe meal keeps its recipe',
+      recipeItem,
+      { itemRecipeId: 'recipe-1' },
+      {},
+    ],
+    [
+      'no meal when a custom meal keeps its name',
+      customItem,
+      { itemName: 'Leftovers ' },
+      {},
+    ],
+    [
+      'the other recipe when it is swapped',
+      recipeItem,
+      { itemRecipeId: 'recipe-2' },
+      { meal: { recipeId: 'recipe-2' } },
+    ],
+    [
+      'the trimmed name when a recipe meal is renamed',
+      recipeItem,
+      { itemName: ' Toast ' },
+      { meal: { customMealName: 'Toast' } },
+    ],
+    [
+      'the recipe when a custom meal takes one',
+      customItem,
+      { itemRecipeId: 'recipe-1' },
+      { meal: { recipeId: 'recipe-1' } },
+    ],
+  ])('names %s', (_what, original, item, changes) => {
+    expect(templateMealChanges(values(item), {}, original)).toEqual(changes);
   });
 });

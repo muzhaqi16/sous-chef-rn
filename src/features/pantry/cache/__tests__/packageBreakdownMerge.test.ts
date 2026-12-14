@@ -1,4 +1,4 @@
-import { gql } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 
@@ -8,7 +8,35 @@ import { seedFragment } from '#/test-utils/apolloMockProvider';
  * each such write would strip them and the open detail's read go incomplete.
  */
 
-const DETAIL = gql`
+interface ProbeMeasure {
+  __typename: 'Measure';
+  value: number;
+  unitId: string;
+}
+
+interface Listed {
+  __typename: 'PantryItem';
+  id: string;
+  packageBreakdown: {
+    __typename: 'PackageBreakdown';
+    count: number;
+    perUnitNetWeight: number | null;
+  } | null;
+}
+
+interface Detail {
+  __typename: 'PantryItem';
+  id: string;
+  packageBreakdown: {
+    __typename: 'PackageBreakdown';
+    count: number;
+    perUnitNetWeight: number | null;
+    perUnit: ProbeMeasure | null;
+    total: ProbeMeasure | null;
+  } | null;
+}
+
+const DETAIL: TypedDocumentNode<Detail> = gql`
   fragment BreakdownDetail on PantryItem {
     id
     packageBreakdown {
@@ -26,7 +54,7 @@ const DETAIL = gql`
   }
 `;
 
-const LISTED = gql`
+const LISTED: TypedDocumentNode<Listed> = gql`
   fragment BreakdownListed on PantryItem {
     id
     packageBreakdown {
@@ -37,10 +65,6 @@ const LISTED = gql`
 `;
 
 const ID = 'PantryItem:p1';
-
-interface Read {
-  packageBreakdown: unknown;
-}
 
 describe('a pantry stack’s package breakdown', () => {
   it('keeps the detail’s readings through a list’s narrower write', () => {
@@ -76,7 +100,7 @@ describe('a pantry stack’s package breakdown', () => {
     });
 
     expect(
-      cache.readFragment<Read>({ id: ID, fragment: DETAIL })?.packageBreakdown,
+      cache.readFragment({ id: ID, fragment: DETAIL })?.packageBreakdown,
     ).toEqual(
       expect.objectContaining({
         count: 11,
@@ -109,7 +133,7 @@ describe('a pantry stack’s package breakdown', () => {
     });
 
     expect(
-      cache.readFragment<Read>({ id: ID, fragment: LISTED })?.packageBreakdown,
+      cache.readFragment({ id: ID, fragment: LISTED })?.packageBreakdown,
     ).toBeNull();
   });
 });

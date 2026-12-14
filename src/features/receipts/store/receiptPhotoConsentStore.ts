@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage } from 'zustand/middleware';
 import { zustandStorage } from '#store/deviceStorage';
-import { hydrateWhenStarted } from '#store/persistedStores';
+import { hydrateWhenStarted, persistStore } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 /** Whether this user lets receipt photos go to the server to be read; null until asked. */
@@ -13,7 +13,7 @@ interface ReceiptPhotoConsentState {
 }
 
 export const useReceiptPhotoConsentStore = create<ReceiptPhotoConsentState>()(
-  persist(
+  persistStore(
     set => ({
       consent: null,
       setConsent: consent => set({ consent }),
@@ -40,6 +40,14 @@ export async function storedReceiptPhotoConsent(): Promise<ReceiptPhotoConsent> 
 }
 
 hydrateWhenStarted(useReceiptPhotoConsentStore);
+
+/** This user's answer as it changes; null until asked. */
+export const useReceiptPhotoConsentAnswer = () =>
+  useReceiptPhotoConsentStore(state => state.consent);
+
+/** Keeps this user's answer for later scans. */
+export const useSetReceiptPhotoConsent = () =>
+  useReceiptPhotoConsentStore(state => state.setConsent);
 
 // The next person on the phone answers for themselves.
 registerSessionScopedStore('receiptPhotoConsent', () =>

@@ -14,36 +14,55 @@ jest.mock('#components/atoms/CachedImage', () => {
   };
 });
 
-describe('Avatar', () => {
-  it('renders without crashing with no props', () => {
-    const { toJSON } = render(<Avatar />);
-    expect(toJSON()).toBeTruthy();
-  });
+// The glyph, by name: the real icon is decorative, hidden from queries.
+jest.mock('#components/atoms/Icon', () => {
+  const { Text } = require('react-native');
+  return {
+    ...jest.requireActual<typeof import('#components/atoms/Icon')>(
+      '#components/atoms/Icon',
+    ),
+    Icon: ({ name }: { name: string }) => (
+      <Text testID={`icon-${name}`}>{name}</Text>
+    ),
+  };
+});
 
+// Drawn, but hidden from a screen reader: its rows already name the person.
+const drawn = { includeHiddenElements: true };
+
+describe('Avatar', () => {
   it('renders CachedImage when uri is provided', () => {
     render(<Avatar uri="https://example.com/avatar.jpg" />);
-    expect(screen.getByTestId('cached-image')).toBeTruthy();
+    expect(screen.getByTestId('cached-image', drawn)).toBeOnTheScreen();
   });
 
   it('renders initials when name is provided without uri', () => {
     render(<Avatar name="John Doe" />);
     // getInitials("John Doe") returns "J" (first letter of first name)
-    expect(screen.getByText('J')).toBeTruthy();
+    expect(screen.getByText('J', drawn)).toBeOnTheScreen();
   });
 
-  it('renders fallback icon when neither uri nor name is provided', () => {
-    // The Icon component is mocked to just 'Icon' string, so it renders
-    const { toJSON } = render(<Avatar />);
-    expect(toJSON()).toBeTruthy();
+  it('shows a person glyph with neither a photo nor a name', () => {
+    render(<Avatar />);
+    expect(screen.getByTestId('icon-person', drawn)).toBeOnTheScreen();
+    expect(screen.queryByTestId('cached-image', drawn)).toBeNull();
   });
 
   it('prefers uri over name when both are provided', () => {
     render(<Avatar uri="https://example.com/pic.jpg" name="John" />);
-    expect(screen.getByTestId('cached-image')).toBeTruthy();
+    expect(screen.getByTestId('cached-image', drawn)).toBeOnTheScreen();
+    expect(screen.queryByText('J', drawn)).toBeNull();
   });
 
-  it('renders with custom size', () => {
-    const { toJSON } = render(<Avatar name="Jane" size={60} />);
-    expect(toJSON()).toBeTruthy();
+  // The row beside it says the name; the initials would read as a stray letter.
+  it('is passed by a screen reader as a photo, initials or a glyph', () => {
+    const { rerender } = render(<Avatar uri="https://example.com/pic.jpg" />);
+    expect(screen.queryByTestId('cached-image')).toBeNull();
+
+    rerender(<Avatar name="John Doe" />);
+    expect(screen.queryByText('J')).toBeNull();
+
+    rerender(<Avatar />);
+    expect(screen.queryByTestId('icon-person')).toBeNull();
   });
 });

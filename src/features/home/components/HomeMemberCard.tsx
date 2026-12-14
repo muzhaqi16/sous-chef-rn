@@ -1,25 +1,26 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
+import { useHomeMember } from '#entities/home/homeData';
+import { useUser } from '#store/useAppStore';
 import { RowCard } from '#components/atoms/RowCard';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { ListItem } from '#components/molecules/ListItem';
 import { formatRole } from '#utils/formatters/roleFormatters';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import type { MembershipPermissionKey } from '#features/home/types';
+import type {
+  MemberPermission,
+  MembershipRole,
+} from '#entities/home/domain/home';
 import {
   canGrantFlag,
   canManageMember,
   getAssignableRoles,
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
-import { HomeMemberCard_MemberFragmentDoc } from './HomeMemberCard.generated';
 import { MemberSettingsSheet } from './MemberSettingsSheet';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
 
 interface HomeMemberCardProps {
-  memberRef: FragmentType<typeof HomeMemberCard_MemberFragmentDoc>;
+  memberId: string;
   displayName: string;
   isCurrentUser: boolean;
   /** The current user's own membership: decides which actions render. */
@@ -28,19 +29,16 @@ interface HomeMemberCardProps {
   onRemove: () => void;
   onTransferOwnership?: () => void;
   transferDisabled?: boolean;
-  onUpdatePermission?: (
-    permission: MembershipPermissionKey,
-    value: boolean,
-  ) => void;
+  onUpdatePermission?: (permission: MemberPermission, value: boolean) => void;
 }
 
 /**
  * One row per member; a member the viewer may manage opens its settings sheet.
- * Reads its Membership through `useFragment`, so it re-renders alone when this
- * member changes.
+ * Reads its membership row by id, so it re-renders alone when this member
+ * changes.
  */
 export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
-  memberRef,
+  memberId,
   displayName,
   isCurrentUser,
   viewer,
@@ -52,13 +50,10 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { data: member, complete } = useFragment({
-    fragment: HomeMemberCard_MemberFragmentDoc,
-    fragmentName: 'HomeMemberCard_member',
-    from: memberRef,
-  });
+  const member = useHomeMember(memberId);
+  const ownEmail = useUser()?.email ?? null;
 
-  if (!complete) return null;
+  if (!member) return null;
 
   const roleLabel = formatRole(member.role, t);
   const badge: BadgeContent = { text: roleLabel, variant: 'primary' };
@@ -90,7 +85,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
         visible={settingsOpen}
         onDismiss={() => setSettingsOpen(false)}
         name={displayName}
-        email={member.user.email}
+        email={isCurrentUser ? ownEmail : null}
         role={member.role}
         roles={getAssignableRoles(viewer.role)}
         onChangeRole={onChangeRole}
@@ -98,7 +93,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
         canGrant={permission => canGrantFlag(viewer, permission)}
         onUpdatePermission={onUpdatePermission}
         onTransferOwnership={
-          viewer.role === MembershipRole.Owner ? onTransferOwnership : undefined
+          viewer.role === 'OWNER' ? onTransferOwnership : undefined
         }
         transferDisabled={transferDisabled}
         onRemove={onRemove}

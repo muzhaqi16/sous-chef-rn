@@ -1,33 +1,15 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
+import { SearchStoresDocument } from '#operations/store/store.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { StoreModeHeader } from '../StoreModeHeader';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(() => true),
-}));
-
-// The picker's modal stands in as one button that picks a store.
-jest.mock('#features/catalog/ui/autocomplete/StoreAutocompleteField', () => {
-  const { Pressable } = require('react-native');
-  return {
-    StoreAutocompleteField: ({
-      onStoreSelected,
-      testID,
-    }: {
-      onStoreSelected: (id: string, name: string) => void;
-      testID: string;
-    }) => (
-      <Pressable
-        testID={testID}
-        onPress={() => onStoreSelected('store-1', 'Aldi')}
-      />
-    ),
-  };
-});
 
 type Props = React.ComponentProps<typeof StoreModeHeader>;
 
@@ -49,6 +31,16 @@ const props = (overrides: Partial<Props> = {}): Props => ({
   ...overrides,
 });
 
+/** The header, for a person with prices on unless `pricesOn` says otherwise. */
+const renderHeader = (
+  overrides: Partial<Props> = {},
+  { pricesOn = true, server = new EdgeServer() } = {},
+) =>
+  renderOnDevice(<StoreModeHeader {...props(overrides)} />, {
+    seed: [anAccount({ id: 'user-1', pricesOn })],
+    link: server.link,
+  });
+
 const aisleTab = (id: string) =>
   screen.getByTestId(
     kitTestIDs.filterTab(shoppingListTestIDs.aisleTabPrefix, id),
@@ -56,33 +48,38 @@ const aisleTab = (id: string) =>
 
 describe('StoreModeHeader', () => {
   it('says how far the trip is and where it is', () => {
-    render(<StoreModeHeader {...props()} />);
+    renderHeader();
 
     expect(screen.getByText('2 of 5 items in the cart')).toBeTruthy();
     expect(screen.getByText('At Costco')).toBeTruthy();
   });
 
-  it('asks for the store when the list names none, and picks it here', () => {
+  it('asks for the store when the list names none, and picks it here', async () => {
+    const server = new EdgeServer().answers(SearchStoresDocument, {
+      stores: {
+        edges: [{ node: { id: 'store-1', name: 'Aldi', address: null } }],
+        totalCount: 1,
+      },
+    });
     const onChooseStore = jest.fn();
-    render(<StoreModeHeader {...props({ storeName: null, onChooseStore })} />);
+    renderHeader({ storeName: null, onChooseStore }, { server });
 
     expect(screen.getByText('Choose the store you are at')).toBeTruthy();
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.storeModeChooseStore),
     );
-    fireEvent.press(
+    fireEvent.changeText(
       screen.getByTestId(shoppingListTestIDs.storeModeStoreField),
+      'Aldi',
     );
+    await server.answered(SearchStoresDocument);
+    fireEvent.press(screen.getByText('Aldi'));
 
     expect(onChooseStore).toHaveBeenCalledWith({ id: 'store-1', name: 'Aldi' });
   });
 
   it('asks no one for a store they cannot set', () => {
-    render(
-      <StoreModeHeader
-        {...props({ storeName: null, canChooseStore: false })}
-      />,
-    );
+    renderHeader({ storeName: null, canChooseStore: false });
 
     expect(screen.queryByText('Choose the store you are at')).toBeNull();
     expect(
@@ -91,11 +88,9 @@ describe('StoreModeHeader', () => {
   });
 
   it('says what the rest costs, and how much of it is priced', () => {
-    const { rerender } = render(
-      <StoreModeHeader
-        {...props({ estimate: { price: '$12.00', priced: 3, lines: 3 } })}
-      />,
-    );
+    const { rerender } = renderHeader({
+      estimate: { price: '$12.00', priced: 3, lines: 3 },
+    });
     expect(screen.getByText('≈ $12.00 to go')).toBeTruthy();
 
     rerender(
@@ -107,18 +102,17 @@ describe('StoreModeHeader', () => {
   });
 
   it('reads no cost with prices turned off', () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValueOnce(false);
-    render(
-      <StoreModeHeader
-        {...props({ estimate: { price: '$12.00', priced: 3, lines: 3 } })}
-      />,
+    renderHeader(
+      { estimate: { price: '$12.00', priced: 3, lines: 3 } },
+      { pricesOn: false },
     );
+
     expect(screen.queryByText('≈ $12.00 to go')).toBeNull();
   });
 
   it('offers every aisle on the list, then the cart', () => {
     const onTabChange = jest.fn();
-    render(<StoreModeHeader {...props({ onTabChange })} />);
+    renderHeader({ onTabChange });
 
     expect(aisleTab('all')).toBeTruthy();
     fireEvent.press(aisleTab(StoreDepartment.Frozen));

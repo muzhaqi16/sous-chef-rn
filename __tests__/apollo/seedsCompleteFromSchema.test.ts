@@ -1,36 +1,26 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
+import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import { ShoppingListItemReadersFragmentDoc } from '#graphql/readers/shoppingListItemReaders.generated';
 
 describe('a cache seed', () => {
   it('states only what it asserts on: a query’s other fields come from the SDL', () => {
     const cache = makeCache();
 
     seedQuery(cache, {
-      query: GetShoppingListsLiteDocument,
-      variables: { homeId: 'home-1', first: 20 },
+      query: GetRecipeDocument,
+      variables: { id: 'recipe-1', ingredientsFirst: 20 },
       data: {
-        shoppingLists: {
-          edges: [
-            {
-              node: {
-                __typename: 'ShoppingList',
-                id: 'list-1',
-                name: 'Weekly',
-              },
-            },
-          ],
-        },
+        recipe: { __typename: 'Recipe', id: 'recipe-1', name: 'Weekly' },
       },
     });
 
     const data = cache.readQuery({
-      query: GetShoppingListsLiteDocument,
-      variables: { homeId: 'home-1', first: 20 },
+      query: GetRecipeDocument,
+      variables: { id: 'recipe-1', ingredientsFirst: 20 },
     });
-    expect(data?.shoppingLists.edges[0]?.node.name).toBe('Weekly');
+    expect(data?.recipe?.name).toBe('Weekly');
   });
 
   it('completes a fragment on a type only an input reaches', () => {
@@ -38,16 +28,16 @@ describe('a cache seed', () => {
 
     seedFragment(cache, {
       id: 'ShoppingListItem:item-1',
-      fragment: Items_RowFragmentDoc,
-      fragmentName: 'items_row',
+      fragment: ShoppingListItemReadersFragmentDoc,
+      fragmentName: 'ShoppingListItemReaders',
       data: { __typename: 'ShoppingListItem', id: 'item-1', version: 3 },
     });
 
     expect(
       cache.readFragment({
         id: 'ShoppingListItem:item-1',
-        fragment: Items_RowFragmentDoc,
-        fragmentName: 'items_row',
+        fragment: ShoppingListItemReadersFragmentDoc,
+        fragmentName: 'ShoppingListItemReaders',
       }),
     ).toMatchObject({ id: 'item-1' });
   });

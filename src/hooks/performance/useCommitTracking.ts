@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { Telemetry } from '#services/telemetry';
 import { DEFAULT_PERFORMANCE_CONFIG } from '#services/performance/types';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import { recordComponentRender } from '#store/performanceAccessors';
 
 /**
  * Above this, a measurement is contaminated (batching overhead, backgrounding,
@@ -112,9 +112,7 @@ export function useCommitTracking(
       component: componentName,
     });
 
-    usePerformanceStore
-      .getState()
-      .recordComponentRender(componentName, renderDuration);
+    recordComponentRender(componentName, renderDuration);
 
     if (!__DEV__) {
       return;

@@ -17,7 +17,7 @@ describe('a write a test leaves pending', () => {
     expect(pendingWritesOf(cache).get(held)).toBeDefined();
   });
 
-  it('goes with that test, so its rebuild cannot run inside the next', () => {
+  it('goes with that test, so the next starts with none', () => {
     expect(held).not.toBe('');
     expect(pendingWritesOf(cache).get(held)).toBeUndefined();
   });

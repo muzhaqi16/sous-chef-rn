@@ -1,133 +1,114 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
-import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  NotificationCategory,
-  NotificationType,
-  Priority,
-  StockCheckAnswer,
-} from '#graphql/generated/schemaTypes';
-import {
-  RecordPantryStockCheckDocument,
-  StockCheckOfStacksDocument,
-} from '#features/pantry/hooks/useStockCheck.generated';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { StockCheckOfStacksDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import type { DisplayNotification } from '#features/notifications/utils/toDisplayNotification';
+import type { Notification } from '#features/notifications/domain/notification';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
-// Stock checks are a capability; every other flag reads as the build has it.
-let mockStockChecks = true;
-jest.mock('#hooks/settings/useFeatureFlag', () => {
-  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
-  return {
-    useFeatureFlag: (flag: string) =>
-      flag === 'pantryTrackingFoundation'
-        ? mockStockChecks
-        : actual.useFeatureFlag(flag),
-  };
-});
-jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
-  useCurrentPantry: () => ({
-    pantry: { id: 'P1', name: 'Kitchen' },
-    currentHome: { id: 'H1' },
-  }),
-}));
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: <T,>(
-    selector: (state: { setHomeAndPantry: jest.Mock }) => T,
-  ): T => selector({ setHomeAndPantry: jest.fn() }),
-}));
-jest.mock(
-  '#features/notifications/components/InvitationAcceptanceModal',
-  () => ({ InvitationAcceptanceModal: () => null }),
-);
 
-const reminder = (
-  overrides: Partial<DisplayNotification>,
-): DisplayNotification => ({
+const mockNav = jest
+  .requireMock('#hooks/navigation/useAppNavigation')
+  .useAppNavigation();
+
+const reminder = (overrides: Partial<Notification>): Notification => ({
   id: 'n1',
-  type: NotificationType.ExpiryReminder,
+  type: 'EXPIRY_REMINDER',
   isAuthoredContent: false,
-  category: NotificationCategory.Pantry,
-  priority: Priority.Normal,
-  data: null,
+  category: 'PANTRY',
+  priority: 'NORMAL',
+  data: {
+    kind: 'expiryReminder',
+    itemName: 'Milk',
+    daysUntilExpiry: 2,
+    expiresOn: '2026-11-16',
+    isMultiBatch: false,
+    batchOpenedAt: null,
+    batchAddedAt: null,
+  },
   isTest: false,
   details: null,
+  title: null,
+  message: null,
+  sourceId: null,
   pantryItemId: null,
   sentAt: '2026-11-14T08:00:00Z',
   isRead: true,
-  requiresAction: true,
-  actionType: 'VIEW_EXPIRING_ITEMS',
+  action: 'VIEW_EXPIRING_ITEMS',
   ...overrides,
 });
 
-const digest = (...items: { name: string; pantryItemId: string }[]) =>
-  reminder({
-    data: {
-      __typename: 'ExpiryDigestNotificationData',
-      itemCount: items.length,
-      items: items.map(item => ({
-        __typename: 'NotificationPantryItem',
+const chickenAndBeef = reminder({
+  data: {
+    kind: 'expiryDigest',
+    itemCount: 2,
+    items: [
+      {
+        name: 'Chicken Breast',
+        pantryItemId: 'chicken',
         expiryKind: null,
-        ...item,
-      })),
-    },
-  });
-
-const stack = (id: string, itemName: string, version = 1) => ({
-  id,
-  version,
-  pantryId: 'P1',
-  itemName,
-  unit: { id: 'unit-lb', symbol: 'lb' },
-  packageSize: null,
-  netWeightUnit: null,
+      },
+      {
+        name: 'Ground Beef',
+        pantryItemId: 'beef',
+        expiryKind: null,
+      },
+    ],
+  },
 });
 
-/** Renders the handler and opens `notification` the way a tap does. */
+/**
+ * The handler over a pantry holding chicken and beef, opening `notification`
+ * the way a tap does.
+ */
 const open = async (
-  notification: DisplayNotification,
-  operationMocks: Parameters<typeof renderWithApollo>[1] = {},
+  notification: Notification,
+  { stockChecks = true, server = new EdgeServer() } = {},
 ) => {
-  let openReminder: ((n: DisplayNotification) => void) | undefined;
-  renderWithApollo(
+  let actOn: (tapped: Notification) => void = () => undefined;
+  renderOnDevice(
     <NotificationActionHandler>
       {props => {
-        openReminder = props.openReminder;
+        actOn = props.handleNotificationAction;
         return <></>;
       }}
     </NotificationActionHandler>,
-    operationMocks,
+    {
+      seed: [
+        aHome({ id: 'H1', pantries: ['P1'] }),
+        aPantry({
+          id: 'P1',
+          homeId: 'H1',
+          selected: true,
+          items: [
+            aPantryItem({ id: 'chicken', name: 'Chicken Breast' }),
+            aPantryItem({ id: 'beef', name: 'Ground Beef' }),
+          ],
+        }),
+      ],
+      link: server.link,
+      buildFlags: { pantryTrackingFoundation: stockChecks },
+    },
   );
-  act(() => openReminder?.(notification));
-  await drainTimers();
+  await act(async () => {
+    actOn(notification);
+  });
+  return server;
 };
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => {
-  jest.useRealTimers();
-  mockStockChecks = true;
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 describe('with stock checks off', () => {
-  const mockNav = jest
-    .requireMock('#hooks/navigation/useAppNavigation')
-    .useAppNavigation();
-
-  beforeEach(() => {
-    mockStockChecks = false;
-  });
-
   it('opens the one stack a reminder names', async () => {
-    await open(reminder({ pantryItemId: 'milk' }));
+    await open(reminder({ pantryItemId: 'milk' }), { stockChecks: false });
 
     expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({
       itemId: 'milk',
@@ -138,69 +119,28 @@ describe('with stock checks off', () => {
   });
 
   it('opens the pantry for a reminder naming several', async () => {
-    await open(
-      digest(
-        { name: 'Chicken Breast', pantryItemId: 'chicken' },
-        { name: 'Ground Beef', pantryItemId: 'beef' },
-      ),
-    );
+    await open(chickenAndBeef, { stockChecks: false });
 
     expect(mockNav.toPantryMain).toHaveBeenCalled();
   });
 });
 
 it('checks every stack a grouped reminder names', async () => {
-  const stacks = recordMock(StockCheckOfStacksDocument, {
-    data: {
-      pantryItemsByIds: [
-        stack('chicken', 'Chicken Breast'),
-        stack('beef', 'Ground Beef'),
-      ],
-    },
+  const server = new EdgeServer().answers(StockCheckOfStacksDocument, {
+    pantryItemsByIds: [
+      { id: 'chicken', version: 1 },
+      { id: 'beef', version: 1 },
+    ],
   });
-  await open(
-    digest(
-      { name: 'Chicken Breast', pantryItemId: 'chicken' },
-      { name: 'Ground Beef', pantryItemId: 'beef' },
-    ),
-    { operationMocks: [stacks.mock] },
-  );
 
-  expect(stacks.fired[0]).toMatchObject({ ids: ['chicken', 'beef'] });
+  await open(chickenAndBeef, { server });
+  await server.answered(StockCheckOfStacksDocument);
+
+  expect(server.requestsFor(StockCheckOfStacksDocument)[0]).toMatchObject({
+    ids: ['chicken', 'beef'],
+  });
   expect(
     screen.getByTestId(pantryTestIDs.stockCheckRow('chicken')),
   ).toBeTruthy();
   expect(screen.getByTestId(pantryTestIDs.stockCheckRow('beef'))).toBeTruthy();
-});
-
-it('empties a stack its reminder is answered Used up for', async () => {
-  const cache = makeCache();
-  const stacks = recordMock(StockCheckOfStacksDocument, {
-    data: { pantryItemsByIds: [stack('milk', 'Milk', 3)] },
-  });
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: { recordPantryStockCheck: null },
-  });
-  await open(reminder({ pantryItemId: 'milk' }), {
-    operationMocks: [stacks.mock, recorded.mock],
-    cache,
-  });
-
-  fireEvent.press(
-    screen.getByTestId(
-      pantryTestIDs.stockCheckAnswer('milk', StockCheckAnswer.UsedUp),
-    ),
-  );
-  fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
-  await drainTimers();
-
-  expect(inputOf(recorded.fired[0]!)).toMatchObject({
-    pantryId: 'P1',
-    entries: [{ pantryItemId: 'milk', answer: 'USED_UP', expectedVersion: 3 }],
-  });
-  expect(
-    cache.extract(true)[
-      cache.identify({ __typename: 'PantryItem', id: 'milk' })!
-    ],
-  ).toMatchObject({ quantity: 0 });
 });

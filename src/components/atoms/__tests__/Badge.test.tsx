@@ -20,36 +20,6 @@ describe('Badge', () => {
     render(<Badge>Active</Badge>);
     expect(screen.getByLabelText('Active')).toBeTruthy();
   });
-
-  it('renders with default variant', () => {
-    const { toJSON } = render(<Badge>Default</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with primary variant', () => {
-    const { toJSON } = render(<Badge variant="primary">Primary</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with success variant', () => {
-    const { toJSON } = render(<Badge variant="success">Success</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with warning variant', () => {
-    const { toJSON } = render(<Badge variant="warning">Warning</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with danger variant', () => {
-    const { toJSON } = render(<Badge variant="danger">Danger</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
-
-  it('renders with medium size', () => {
-    const { toJSON } = render(<Badge size="medium">Medium</Badge>);
-    expect(toJSON()).toBeTruthy();
-  });
 });
 
 describe('BadgeStack', () => {

@@ -1,0 +1,59 @@
+# A recipe's rows as its scope answers them: the recipe, its lines and every
+# review of it.
+query RecipeFeedChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on Recipe {
+        ...recipe_row
+      }
+      ... on RecipeIngredient {
+        ...recipeIngredient_row
+      }
+      ... on RecipeReview {
+        ...recipeReview_row
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query RecipeFeedSnapshot($input: SyncSnapshotsInput!) {
+  syncSnapshots(input: $input) {
+    endCursor
+    hasMore
+    scopes {
+      id
+      status
+      cursor
+      hasMore
+      rows {
+        __typename
+        ... on Recipe {
+          ...recipe_row
+        }
+        ... on RecipeIngredient {
+          ...recipeIngredient_row
+        }
+        ... on RecipeReview {
+          ...recipeReview_row
+        }
+      }
+    }
+  }
+}

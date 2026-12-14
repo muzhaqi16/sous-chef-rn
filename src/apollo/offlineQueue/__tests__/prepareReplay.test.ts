@@ -4,8 +4,6 @@
  * vocabulary repair retired, a create that may land on a held stack, and the
  * day totals are counted on.
  */
-import { gql } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   makeQueuedMutation,
@@ -22,6 +20,7 @@ import {
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { todayKey } from '#utils/dateUtils';
 import type { DocumentNode } from 'graphql';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
@@ -30,25 +29,12 @@ import {
   hasReplayPreparation,
   prepareReplay,
 } from '#apollo/offlineQueue/prepareReplay';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { theReference } from '#/test-utils/builders/reference';
+import { seedDevice } from '#/test-utils/builders/seed';
 
-type Cache = ReturnType<typeof makeCache>;
-
-const UNIT = gql`
-  fragment PrepareReplayTestUnit on Unit {
-    id
-    symbol
-  }
-`;
-
-const cacheWithUnit = (id: string, symbol: string): Cache => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: UNIT,
-    data: asAbbreviation({ __typename: 'Unit', id, symbol }),
-  });
-  return cache;
+/** The device holds the reference data, `id` among its units as `symbol`. */
+const holdingUnit = (id: string, symbol: string) => {
+  seedDevice(theReference({ units: [{ id, symbol }] }));
 };
 
 const queued = (
@@ -64,7 +50,6 @@ const queued = (
 
 const prepare = (
   mutation: QueuedMutation,
-  cache: Cache = makeCache(),
   {
     unitsRefreshed = false,
     unitIdForSymbol = jest.fn(async () => undefined),
@@ -72,26 +57,26 @@ const prepare = (
     unitsRefreshed?: boolean;
     unitIdForSymbol?: (symbol: string) => Promise<string | undefined>;
   } = {},
-) => prepareReplay(mutation, { cache, unitsRefreshed, unitIdForSymbol });
+) => prepareReplay(mutation, { unitsRefreshed, unitIdForSymbol });
 
 describe('prepareReplay', () => {
   it('replays an unregistered write exactly as queued', async () => {
     const variables = {
-      input: { pantryItemId: 'row-1', delta: 2, idempotencyKey: 'key-1' },
+      input: { pantryItemId: 'row-1', delta: 2 },
     };
 
     await expect(
       prepare(queued(AdjustPantryItemQuantityDocument, variables)),
-    ).resolves.toEqual({ ...variables, today: todayKey() });
+    ).resolves.toEqual(variables);
     expect(
       hasReplayPreparation(operationNameOf(AdjustPantryItemQuantityDocument)),
     ).toBe(false);
   });
 
-  it('counts totals on the day the replay runs, not the day it was queued', async () => {
+  it('reads back on the day the replay runs, not the day it was queued', async () => {
     const replayed = await prepare(
-      queued(UpdatePantryItemDocument, {
-        input: { id: 'row-1', itemName: 'Oat milk', version: 2 },
+      queued(RecordPantryStockCheckDocument, {
+        input: { pantryId: 'pantry-1', entries: [] },
         today: '2026-01-01',
       }),
     );
@@ -103,17 +88,14 @@ describe('prepareReplay', () => {
     const replayed = await prepare(
       queued(MoveShoppingItemToPantryDocument, {
         input: {
-          shoppingListItemId: 'line-1',
+          id: 'line-1',
           pantryId: 'pantry-1',
           amount: { measured: { quantity: 1 } },
-          idempotencyKey: 'key-1',
           today: '2026-01-01',
         },
-        today: '2026-01-01',
       }),
     );
 
-    expect(replayed.today).toBe(todayKey());
     expect(replayed.input).toMatchObject({ today: '2026-01-01' });
   });
 
@@ -130,14 +112,13 @@ describe('prepareReplay', () => {
       const mutation = queued(UpdatePantryItemDocument, {
         input: { id: 'row-1', unit: { id: 'unit-1' }, version: 2 },
       });
-      const cache = cacheWithUnit('unit-1', 'tbsp');
-      mutation.replayInputs = captureReplayInputs(mutation, cache);
+      holdingUnit('unit-1', 'tbsp');
+      mutation.replayInputs = captureReplayInputs(mutation);
 
-      const first = await prepare(mutation, cache);
-      // The unit has left the cache by the retry; the captured symbol stands.
-      const retry = await prepare(mutation, makeCache(), {
-        unitsRefreshed: true,
-      });
+      const first = await prepare(mutation);
+      // The unit reads otherwise by the retry; the captured symbol stands.
+      theReference({ units: [{ id: 'unit-1', symbol: 'Tbsp' }] }).land();
+      const retry = await prepare(mutation, { unitsRefreshed: true });
 
       expect(mutation.replayInputs).toEqual({ 'unit:unit-1': 'tbsp' });
       expect(first.input).toEqual(
@@ -148,12 +129,12 @@ describe('prepareReplay', () => {
       );
     });
 
-    it('names by its cached symbol a single row that captured none', async () => {
+    it('names by its held symbol a single row that captured none', async () => {
+      holdingUnit('unit-1', 'tbsp');
       const replayed = await prepare(
         queued(UpdatePantryItemDocument, {
           input: { id: 'row-1', unit: { id: 'unit-1' }, version: 2 },
         }),
-        cacheWithUnit('unit-1', 'tbsp'),
       );
 
       expect(replayed.input).toEqual(
@@ -171,10 +152,10 @@ describe('prepareReplay', () => {
           ],
         },
       });
-      const cache = cacheWithUnit('unit-1', 'tbsp');
-      mutation.replayInputs = captureReplayInputs(mutation, cache);
+      holdingUnit('unit-1', 'tbsp');
+      mutation.replayInputs = captureReplayInputs(mutation);
 
-      const replayed = await prepare(mutation, cache);
+      const replayed = await prepare(mutation);
 
       expect(mutation.replayInputs).toEqual({ 'unit:unit-1': 'tbsp' });
       expect(replayed.input).toEqual(
@@ -199,15 +180,15 @@ describe('prepareReplay', () => {
 
     it('re-resolves a flat unit id only after a refusal named it retired', async () => {
       const mutation = queued(UpdatePantryItemQuantityDocument, {
-        input: { pantryItemId: 'row-1', quantity: '2', unitId: 'unit-old' },
+        input: { id: 'row-1', quantity: '2', unitId: 'unit-old' },
       });
-      const cache = cacheWithUnit('unit-old', 'tbsp');
+      holdingUnit('unit-old', 'tbsp');
       const unitIdForSymbol = jest.fn(async (symbol: string) =>
         symbol === 'tbsp' ? 'unit-new' : undefined,
       );
 
-      const first = await prepare(mutation, cache, { unitIdForSymbol });
-      const retry = await prepare(mutation, cache, {
+      const first = await prepare(mutation, { unitIdForSymbol });
+      const retry = await prepare(mutation, {
         unitsRefreshed: true,
         unitIdForSymbol,
       });
@@ -222,9 +203,9 @@ describe('prepareReplay', () => {
         input: { pantryItemId: 'row-1', unitId: 'unit-1' },
       });
 
-      expect(
-        captureReplayInputs(mutation, cacheWithUnit('unit-1', 'tbsp')),
-      ).toBeUndefined();
+      holdingUnit('unit-1', 'tbsp');
+
+      expect(captureReplayInputs(mutation)).toBeUndefined();
     });
   });
 

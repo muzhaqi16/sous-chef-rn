@@ -4,6 +4,7 @@ import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import type { WriteSubject } from '#apollo/pendingWrites/types';
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
+import type { Holds } from '#replica/rowTables';
 
 export interface QueuedSubject {
   /** What the write creates or changes: its withdrawal target and pending ids. */
@@ -132,7 +133,7 @@ export function holdsBack(
  * parent holds these children back; the keys stay out of a write's
  * `subjectIds`, so a refused child never evicts its parent.
  */
-export const PARENT_REFERENCE_KEYS: readonly string[] = [
+export const PARENT_REFERENCE_KEYS = [
   'homeId',
   'pantryId',
   'shoppingListId',
@@ -155,7 +156,10 @@ export const PARENT_REFERENCE_KEYS: readonly string[] = [
   'preferredStoreId',
   // A brand list a queued createBrandList may have minted.
   'brandListId',
-];
+] satisfies readonly `${string}Id`[];
+
+/** An input key naming a parent the drain waits for. */
+export type ParentReferenceKey = (typeof PARENT_REFERENCE_KEYS)[number];
 
 /**
  * What a write waits on: the parents it attaches to at any depth (a batch
@@ -216,3 +220,51 @@ export function inputOnSurvivingRow(
     ? { ...moved, version }
     : moved;
 }
+
+/** `*Id` inputs that name the write's own row. */
+export type SubjectIdKey =
+  | 'itemId'
+  | 'pantryItemId'
+  | 'recipeId'
+  | 'mealPlanId'
+  | 'batchId'
+  | 'clientId'
+  | 'newRecipeId';
+
+/** `*Id` inputs naming rows no queued write creates, so nothing waits on them. */
+export type NeverQueuedReference =
+  // Unit vocabulary is server-owned.
+  | 'unitId'
+  | 'usageUnitId'
+  | 'actualUnitId'
+  | 'displayUnitId'
+  | 'netWeightUnitId'
+  | 'portionUnitId'
+  | 'newQuantityUnitId'
+  | 'remainingNetWeightUnitId'
+  | 'quantityUnitId'
+  | 'grossWeightUnitId'
+  // Catalog rows are created online only.
+  | 'brandId'
+  // Store chains are server-owned reference data.
+  | 'chainId'
+  // One per user, minted by the server at sign-up.
+  | 'dietaryProfileId'
+  // Minted by the server, never by a queued write.
+  | 'notificationId'
+  // External catalogue ids.
+  | 'externalSourceId'
+  | 'spoonacularIngredientId'
+  // A receipt parse is created online only, never queued.
+  | 'receiptParseId'
+  // Curated substitutes are admin reference data.
+  | 'substituteId';
+
+/** Compiles only while no key the drain waits on is also listed as never queued. */
+export type NeverQueuedIsNeverWaitedOn = Holds<
+  [Extract<NeverQueuedReference, SubjectIdKey | ParentReferenceKey>] extends [
+    never,
+  ]
+    ? true
+    : false
+>;

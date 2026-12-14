@@ -2,7 +2,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
-import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { SegmentedControl } from '#components/molecules/SegmentedControl';
 import { StyleSheet } from 'react-native-unistyles';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
@@ -20,6 +19,7 @@ import { brand } from '#theme/foundations/brand';
 import { Text } from '#components/atoms/Text';
 import { SubScreen } from '#components/templates/SubScreen';
 import { colors } from '#theme/foundations/colors';
+import { profileTestIDs } from '#features/profile/testIDs';
 
 const APP_COLORS: {
   labelKey: TranslationKey;
@@ -75,7 +75,10 @@ export default function AppearanceScreen() {
     : null;
 
   return (
-    <SubScreen title={t('labels.appearance')}>
+    <SubScreen
+      title={t('labels.appearance')}
+      testID={profileTestIDs.appearanceScreen}
+    >
       {/* Theme */}
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.themeSection')}</Text>
@@ -94,6 +97,7 @@ export default function AppearanceScreen() {
               : t('labels.system')
           }
           onChange={setTheme}
+          testID={profileTestIDs.appearanceTheme}
         />
       </View>
 
@@ -122,8 +126,6 @@ export default function AppearanceScreen() {
               ]}
             />
           ))}
-          {/* The System choice flips the theme natively, just after a render. */}
-          <ThemeEpochSentinel />
         </View>
       </View>
 
@@ -146,6 +148,7 @@ export default function AppearanceScreen() {
           value={fontScalePreference}
           formatLabel={v => t(FONT_SCALE_META[v].labelKey)}
           onChange={setFontScalePreference}
+          testID={profileTestIDs.appearanceFontScale}
         />
       </View>
 

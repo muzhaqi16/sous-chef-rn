@@ -3,7 +3,7 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { registerDeviceInBackground } from '#services/device/deviceRegistration';
 import { logger } from '#utils/environment';
-import type { NotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
+import type { NotificationSettings } from '#features/notifications/domain/notificationSettings';
 import { useNotificationPermissions } from './useNotificationPermissions';
 
 const openSystemSettings = () => {

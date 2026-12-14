@@ -1,32 +1,58 @@
 import { useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
+import type {
+  DateRange,
+  LedgerAnalytics,
+  PeriodGranularity,
+  UsageAnalytics,
+  WasteAnalytics,
+} from '#features/pantry/domain/analytics';
 import {
   GetPantryUsageAnalyticsDocument,
   GetPantryWasteAnalyticsDocument,
   GetPantryLedgerAnalyticsDocument,
-  type GetPantryUsageAnalyticsQuery,
-  type GetPantryWasteAnalyticsQuery,
   type GetPantryLedgerAnalyticsQuery,
 } from '#features/pantry/graphql/pantry.generated';
-import {
-  PeriodGranularity,
-  DateRange,
-  type AnalyticsFilters,
-} from '#graphql/generated/schemaTypes';
+import type { AnalyticsFilters } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
-type UsageAnalytics = NonNullable<
-  GetPantryUsageAnalyticsQuery['pantry']
->['usageAnalytics'];
-type WasteAnalytics = NonNullable<
-  GetPantryWasteAnalyticsQuery['pantry']
->['wasteAnalytics'];
-type LedgerAnalytics = NonNullable<
-  GetPantryLedgerAnalyticsQuery['pantry']
->['ledgerAnalytics'];
+type LedgerAnswer = NonNullable<
+  NonNullable<GetPantryLedgerAnalyticsQuery['pantry']>['ledgerAnalytics']
+>;
+
+/** Each figure's unit as the reference data holds it. */
+const withUnit = <T extends { unit: { id: string } | null }>(
+  entries: readonly T[],
+  units: UnitIndex,
+) => entries.map(entry => ({ ...entry, unit: heldEntry(units, entry.unit) }));
+
+const ledgerWithUnits = (
+  answer: LedgerAnswer,
+  units: UnitIndex,
+): LedgerAnalytics => ({
+  ...answer,
+  summary: {
+    ...answer.summary,
+    additionsByUnit: withUnit(answer.summary.additionsByUnit, units),
+    consumptionByUnit: withUnit(answer.summary.consumptionByUnit, units),
+  },
+  costAnalytics: answer.costAnalytics && {
+    ...answer.costAnalytics,
+    averageCostPerUnit: withUnit(
+      answer.costAnalytics.averageCostPerUnit,
+      units,
+    ),
+    costByStore: answer.costAnalytics.costByStore.map(store => ({
+      ...store,
+      averageCostPerUnit: withUnit(store.averageCostPerUnit, units),
+    })),
+  },
+});
 
 interface UsePantryAnalyticsOptions {
   pantryId: string | undefined;
@@ -58,10 +84,11 @@ interface UsePantryAnalyticsReturn {
 
 export function usePantryAnalytics({
   pantryId,
-  initialDateRange = DateRange.LastMonth,
-  ledgerGranularity: initialLedgerGranularity = PeriodGranularity.Weekly,
+  initialDateRange = 'LAST_MONTH',
+  ledgerGranularity: initialLedgerGranularity = 'WEEKLY',
 }: UsePantryAnalyticsOptions): UsePantryAnalyticsReturn {
   const { t } = useTranslation();
+  const units = useUnitIndex();
   const [dateRange, setDateRange] = useState<DateRange>(initialDateRange);
   const [ledgerGranularity, setLedgerGranularity] = useState<PeriodGranularity>(
     initialLedgerGranularity,
@@ -130,9 +157,14 @@ export function usePantryAnalytics({
     await Promise.allSettled([refetchUsage(), refetchWaste(), refetchLedger()]);
   };
 
-  const usageAnalytics = usageQueryData?.pantry?.usageAnalytics ?? null;
-  const wasteAnalytics = wasteQueryData?.pantry?.wasteAnalytics ?? null;
-  const ledgerAnalytics = ledgerQueryData?.pantry?.ledgerAnalytics ?? null;
+  const usageAnalytics: UsageAnalytics | null =
+    usageQueryData?.pantry?.usageAnalytics ?? null;
+  const wasteAnalytics: WasteAnalytics | null =
+    wasteQueryData?.pantry?.wasteAnalytics ?? null;
+  const ledgerAnswer = ledgerQueryData?.pantry?.ledgerAnalytics;
+  const ledgerAnalytics: LedgerAnalytics | null = ledgerAnswer
+    ? ledgerWithUnits(ledgerAnswer, units)
+    : null;
 
   const toCopy = (error: unknown) =>
     error ? errorCopy(error, t, t('errors.codes.genericRetry')) : undefined;

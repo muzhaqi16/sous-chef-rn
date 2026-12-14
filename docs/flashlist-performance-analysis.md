@@ -101,12 +101,9 @@ three shopping-list deletes produced zero list-query refetches — every
 from 3 to 2; no new long frames were recorded during the deletes; the subscription
 events still arrive (they log, they are just not written to the cache).
 
-**Rule:** an event subscription whose `node` is an envelope + id must run with
-`fetchPolicy: 'no-cache'`. `HomeEvents` and `MealPlanEvents` have the same shape
-and `CacheStrategy.NONE`, and are the obvious next candidates if their domains show
-a refetch per write; `UserEvents` selects real fields on `User` and must be checked
-before changing. `NotificationEvents` carries the node's id and status, runs
-`no-cache`, and reads a new row back through `NotificationForEvent`.
+**Rule:** a subscription result that names a row by id alone is never cached. No
+event subscription runs now: the app's one subscription, `FeedPokes`, is uncached and
+the feed pulls the rows.
 
 ## Hidden Recipes tab re-ran discovery on every pantry write — root cause and fix
 
@@ -138,9 +135,9 @@ first focus); a blurred first render would fire a throwaway random-mode fetch.
 stand its watcher down while blurred. `inactiveBehavior: 'none'` keeps the tree
 mounted; it does not make every watcher in it free.
 
-Tests: `useRecipeDiscovery.test.ts` ("focus gate on the pantry watch") asserts the
-skip flag follows focus and that a blur/focus cycle costs no request;
-`usePantryQuery.test.ts` ("consumer options") covers `skip` and lifting it.
+`useRecipeDiscovery` no longer reads the pantry (it ranks through the server's
+suggestions), so no hook needs the gate today; the rule stands for the next
+secondary consumer.
 
 ## Reading the instrumentation
 
@@ -241,7 +238,7 @@ panel) is GPU-bound and unsolved.
 | 4   | `resortEdges` sorts every `itemsConnection` variant on sort-changing events | Still runs once per `storeFieldName` variant (`useShoppingListSubscriptions.ts`). Not implicated in any measurement this round. **Open, low.**                                                               |
 | 5   | No `maxItemsInRecyclePool` on either list                                   | Both lists use `FLASHLIST_DEFAULTS.fullScreen.maxItemsInRecyclePool` (15). **Closed.**                                                                                                                       |
 | 6   | `useDeferredValue` always on for the shopping list                          | Removed from all three lists — it opened the `not enough layouts` crash (`flashlist-layout-index-race.md`); the throughput it hid was issue 2 + per-array rows, fixed instead. **Closed.**                   |
-| 7   | Apollo watchers keep running on hidden tabs (`freezeOnBlur`)                | `HomeTabs` deliberately uses `inactiveBehavior: 'none'` — the background work is the accepted price of avoiding multi-second resumes (CLAUDE.md). **Closed (by design).**                                    |
+| 7   | Apollo watchers keep running on hidden tabs (`freezeOnBlur`)                | `HomeTabs` deliberately uses `inactiveBehavior: 'none'` — the background work is the accepted price of avoiding multi-second resumes (`.claude/rules/navigation.md`). **Closed (by design).**                |
 | 8   | Dead `ShoppingList.items` merge policy                                      | Removed. **Closed.**                                                                                                                                                                                         |
 
 ## Instrumentation coverage — a scoped decision, not a backlog

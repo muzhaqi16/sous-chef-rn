@@ -9,22 +9,39 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { MemoryMonitor } from '#services/performance/MemoryMonitor';
-import { usePerformanceStore } from '#services/performance/performanceStore';
+import { usePerformanceStore } from '#store/performanceStore';
 import type {
   MemorySnapshot,
   RenderMetrics,
   ScreenMetrics,
-} from '#services/performance/types';
+} from '#store/slices/performanceSlice';
 import { Environment } from '#utils/environment';
 import { SubScreen } from '#components/templates/SubScreen';
-import { useFPSMonitor } from '#features/devtools/hooks/useFPSMonitor';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { PerformanceDashboard } from '../PerformanceDashboard';
 
-// Jest draws no frames, so the meter's readings are stated.
-jest.mock('#features/devtools/hooks/useFPSMonitor');
-
 const MB = 1024 * 1024;
+
+/**
+ * The display, which Jest does not run: the frame it will draw next, the time,
+ * and the frame meter's polls. A test draws frames, then the meter polls.
+ */
+const display = {
+  now: 0,
+  frame: undefined as ((time: number) => void) | undefined,
+  polls: [] as (() => void)[],
+};
+/** How often the frame meter reads its count. */
+const POLL_MS = 100;
+const runTimer = globalThis.setInterval;
+
+/** Draws `frames` over `ms`, then the meter reads them. */
+const drawn = (frames: number, ms: number) =>
+  act(() => {
+    for (let index = 0; index < frames; index++) display.frame?.(display.now);
+    display.now += ms;
+    for (const poll of display.polls) poll();
+  });
 
 const component = (componentName: string, ms: number): RenderMetrics => ({
   componentName,
@@ -185,11 +202,25 @@ beforeEach(() => {
   viewer({ debugBuild: true, devTools: false });
   recorded({});
   deviceMemory(512 * MB, 1024 * MB);
-  jest.mocked(useFPSMonitor).mockReturnValue({
-    fps: 58,
-    isLowFPS: false,
-    stats: { current: 58, min: 42, max: 60, avg: 55, lowFPSCount: 3 },
+  display.frame = undefined;
+  display.polls = [];
+  jest
+    .spyOn(globalThis, 'requestAnimationFrame')
+    .mockImplementation(callback => {
+      display.frame = callback;
+      return 1;
+    });
+  jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {
+    display.frame = undefined;
   });
+  jest.spyOn(globalThis, 'setInterval').mockImplementation(((
+    handler: () => void,
+    ms?: number,
+  ) => {
+    if (ms !== POLL_MS) return runTimer(handler, ms);
+    display.polls.push(handler);
+    return 0;
+  }) as typeof setInterval);
 });
 
 afterEach(() => {
@@ -378,10 +409,16 @@ describe('what it shows', () => {
   });
 
   it('shows the live frame rate in a debug build', () => {
+    display.now = 0;
+    jest.spyOn(Date, 'now').mockImplementation(() => display.now);
     render(<PerformanceDashboard />);
 
+    drawn(20, 1000);
+    drawn(60, 1000);
+    drawn(58, 1000);
+
     expect(screen.getByText('58')).toBeTruthy();
-    expect(screen.getByText('42 / 55 / 60')).toBeTruthy();
+    expect(screen.getByText('20 / 46 / 60')).toBeTruthy();
   });
 
   it('times the launch and the bundle load from their marks', () => {

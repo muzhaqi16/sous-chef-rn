@@ -258,6 +258,7 @@
     "pendingReviewBody": "Një administrator e kontrollon këtë foto para se ta shohin të gjithë. Deri atëherë e sheh vetëm ti.",
     "viewPhoto": "Shiko foton",
     "viewPhotoLabeled": "Shiko foton: {{perspective}}",
+    "photo": "Foto",
     "counter": "{{current}} nga {{total}}",
     "setAsMain": "Vendos si foto kryesore",
     "mainPhoto": "Foto kryesore",
@@ -331,7 +332,6 @@
   "tagPicker": {
     "filterByTags": "Filtro sipas etiketave",
     "searchPlaceholder": "Kërko etiketa...",
-    "loading": "Po ngarkohen etiketat...",
     "noTags": "Asnjë etiketë e disponueshme",
     "noMatches": "Asnjë etiketë nuk përputhet me \"{{query}}\"",
     "noneSelected": "Asnjë etiketë e zgjedhur",

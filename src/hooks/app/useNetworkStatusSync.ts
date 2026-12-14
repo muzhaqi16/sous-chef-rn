@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { requirePlatform } from '#platform/install';
-import { useAppStore } from '#store/useAppStore';
+import { useSetNetworkStatus } from '#store/useAppStore';
 
 /**
  * Feeds the host's connectivity into the store. A `null` `isInternetReachable`
@@ -8,7 +8,7 @@ import { useAppStore } from '#store/useAppStore';
  * start; the report before the first real one (`isConnected: null`) is skipped.
  */
 export function useNetworkStatusSync(): void {
-  const setNetworkStatus = useAppStore(state => state.setNetworkStatus);
+  const setNetworkStatus = useSetNetworkStatus();
 
   useEffect(() => {
     // The store hears a change, not every report that repeats the last.

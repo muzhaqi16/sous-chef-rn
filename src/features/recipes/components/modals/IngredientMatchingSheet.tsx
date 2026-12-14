@@ -22,7 +22,7 @@ import type {
   EditableMatch,
   MatchSummary,
   MatchUpdate,
-} from '#features/recipes/hooks/useRecipeIngredientMatching';
+} from '#features/recipes/domain/cookReview';
 import { Text } from '#components/atoms/Text';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 
@@ -122,13 +122,6 @@ export const IngredientMatchingSheet: React.FC<
               count: matchSummary.missing,
             })}
           </Badge>
-          {matchSummary.unsure > 0 && (
-            <Badge variant="warning">
-              {t('ingredientMatching.summaryUnsure', {
-                count: matchSummary.unsure,
-              })}
-            </Badge>
-          )}
           <Text role="caption" tone="secondary" style={styles.includedText}>
             {t('ingredientMatching.includedCount', {
               n: matchSummary.included,

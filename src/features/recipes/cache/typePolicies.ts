@@ -21,9 +21,8 @@ const catalogPage: FieldPolicy<StoreObject> = {
 };
 
 /**
- * A recipe merges field-wise; `recipes` pages are one list.
- * Ingredients are ONE list whatever arguments read them: a paged selection and
- * a local writer naming none hold the same rows.
+ * A recipe merges field-wise. Ingredients are ONE list whatever arguments read
+ * them: two selections paging it differently hold the same rows.
  */
 export const recipesTypePolicies: TypePolicies = {
   Recipe: {
@@ -35,7 +34,6 @@ export const recipesTypePolicies: TypePolicies = {
   Query: {
     fields: {
       recipe: readByIdFromCache('Recipe'),
-      recipes: mergeConnectionByNodeId([]),
       // A ranking for one home: a new answer replaces the last, never merges,
       // and one home's never answers for another's. A screened ranking is its
       // own entry: an unscreened one must never answer for it. No `today`: a new

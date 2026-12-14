@@ -1,48 +1,22 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
-import type { ApolloCache } from '@apollo/client';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { SavedFieldsInputs } from '#features/recipes/offline/localWrites';
+import {
+  updateFavoriteRecipeWrite,
+  type SavedFields,
+} from '#features/recipes/offline/localWrites';
 import { useUnfavoriteRecipe } from '#features/recipes/hooks/useUnfavoriteRecipe';
 import { toastService } from '#services/toastService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import {
-  UseRecipeSavedMetadata_RecipeFragmentDoc,
-  type UseRecipeSavedMetadata_RecipeFragment,
-} from './useRecipeSavedMetadata.generated';
-import { updateFavoriteRecipeWrite } from '#features/recipes/offline/localWrites';
 
 interface UseRecipeSavedMetadataOptions {
   recipeId: string | undefined;
-}
-
-type SavedDetails = NonNullable<
-  UseRecipeSavedMetadata_RecipeFragment['savedDetails']
->;
-
-/** The cached `SavedRecipe` behind a recipe, off `Recipe.savedDetails`. */
-function readSavedDetails(
-  cache: ApolloCache,
-  recipeId: string | undefined,
-): SavedDetails | undefined {
-  if (!recipeId) return undefined;
-  const cacheId = cache.identify({ __typename: 'Recipe', id: recipeId });
-  if (!cacheId) return undefined;
-  return (
-    cache.readFragment({
-      id: cacheId,
-      fragment: UseRecipeSavedMetadata_RecipeFragmentDoc,
-      optimistic: true,
-    })?.savedDetails ?? undefined
-  );
 }
 
 export function useRecipeSavedMetadata({
   recipeId,
 }: UseRecipeSavedMetadataOptions) {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const { unfavoriteRecipe } = useUnfavoriteRecipe();
   const [updatingFolderTags, setUpdatingFolderTags] = useState(false);
 
@@ -53,23 +27,15 @@ export function useRecipeSavedMetadata({
 
   /**
    * One local-first write for all four metadata edits: they differ only in
-   * which field they set, and every one is an absolute write on a row keyed by
-   * its existing id — so a replay lands the same state twice.
+   * which field they set, and every one is an absolute write on the save keyed
+   * by its recipe — so a replay lands the same state twice.
    */
-  const applyMetadataUpdate = async (
-    updates: Partial<SavedDetails>,
-    input: Record<string, unknown>,
-  ): Promise<boolean> => {
+  const applyMetadataUpdate = async (fields: SavedFields): Promise<boolean> => {
     // Every caller returns early without a recipe; this keeps the id typed.
     if (!recipeId) return false;
-    const inputs: SavedFieldsInputs = {
-      savedRecipeId: readSavedDetails(client.cache, recipeId)?.id,
-      fields: updates,
-    };
-
     const settled = await updateFavoriteRecipe.send(
-      { input: { recipeId, ...input } },
-      inputs,
+      { input: { recipeId, ...fields } },
+      { fields },
     );
     return settled.status !== 'failed';
   };
@@ -81,7 +47,7 @@ export function useRecipeSavedMetadata({
       // `folder` as given, NOT `folder ?? undefined`: serializing drops an
       // undefined value, and an absent key means "leave unchanged", so a
       // cleared folder would snap back.
-      const persisted = await applyMetadataUpdate({ folder }, { folder });
+      const persisted = await applyMetadataUpdate({ folder });
       if (!persisted) return;
       toastService.success(
         folder
@@ -95,7 +61,7 @@ export function useRecipeSavedMetadata({
     if (!recipeId) return Promise.resolve();
 
     return executeWithLoadingState(async () => {
-      const persisted = await applyMetadataUpdate({ tags }, { tags });
+      const persisted = await applyMetadataUpdate({ tags });
       if (!persisted) return;
       toastService.success(t('recipes.tagsUpdated'));
     }, setUpdatingFolderTags);
@@ -107,10 +73,7 @@ export function useRecipeSavedMetadata({
     return executeWithLoadingState(async () => {
       // Same as the folder above: emptied notes must travel as an explicit
       // value, or the server keeps the old text.
-      const persisted = await applyMetadataUpdate(
-        { notes },
-        { notes: notes || null },
-      );
+      const persisted = await applyMetadataUpdate({ notes: notes || null });
       if (!persisted) return;
       toastService.success(t('recipes.notesUpdated'));
     }, setUpdatingFolderTags);
@@ -120,10 +83,7 @@ export function useRecipeSavedMetadata({
     if (!recipeId) return Promise.resolve();
 
     return executeWithLoadingState(async () => {
-      const persisted = await applyMetadataUpdate(
-        { personalRating: rating },
-        { personalRating: rating },
-      );
+      const persisted = await applyMetadataUpdate({ personalRating: rating });
       if (!persisted) return;
       toastService.success(
         rating

@@ -1,14 +1,16 @@
 import type {
-  AdjustmentKind,
   ItemCondition,
   StorageState,
-  UnitType,
+} from '#entities/pantryItem/domain/pantryItem';
+import type {
+  AdjustmentKind,
   UsagePurpose,
   WasteReason,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/pantryItem/domain/usage';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
-import type { MeasureShape } from '#domain/measure';
+import type { MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
+import type { Money } from '#domain/money';
 
 /** A unit as `UnitPicker` renders it; the hooks that rank units produce this shape. */
 export interface PickableUnit {
@@ -62,7 +64,7 @@ export interface PantryActionSharedState {
   defaultIncrement: number | null;
   /** The default unit's own step, whichever unit is picked. */
   defaultUnitIncrement: number | null;
-  commonFractions: number[] | null;
+  commonFractions: readonly number[] | null;
   /** Null when the unit is the same or the conversion failed. */
   availableInSelectedUnit: number | null;
   availableLoading: boolean;
@@ -83,8 +85,8 @@ export interface UsageRecord {
   adjustmentKind?: AdjustmentKind | null;
   adjustmentReason?: string | null;
   usageUnit?: UnitLabelSource | null;
-  totalCost?: number | null;
-  currency?: { code: string } | null;
+  /** On a purchase, what was paid, in its own currency; null when unknown. */
+  totalCost?: Money | null;
   /** A recount stated in a unit, read in both systems; null on every other row. */
   statedAmount?: MeasureShape | null;
 }
@@ -93,6 +95,15 @@ export interface UsageRecord {
 export interface RecountUnits {
   newQuantityUnitId?: string;
   remainingNetWeightUnitId?: string;
+}
+
+/** A recount of a stack: what it holds now, and why it changed. */
+export interface Recount {
+  newQuantity: number;
+  reason: string;
+  /** What its opened package holds now. */
+  remainingNetWeight?: number;
+  units?: RecountUnits;
 }
 
 export interface PackageSizeCorrectionInput {

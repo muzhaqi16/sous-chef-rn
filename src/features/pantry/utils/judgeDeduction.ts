@@ -7,7 +7,7 @@ import {
   resolveQuantityNotation,
   unitLabel,
 } from '#utils/formatQuantity';
-import { inCountedUnit } from '#entities/pantryItem/stockDisplay';
+import { inCountedUnit } from '#entities/pantryItem/domain/stockDisplay';
 import type {
   PantryActionSharedState,
   ShownQuantity,

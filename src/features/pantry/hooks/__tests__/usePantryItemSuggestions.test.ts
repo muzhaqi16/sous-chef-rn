@@ -1,133 +1,116 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aPantry } from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { GetPantryItemSuggestionsDocument } from '#features/pantry/graphql/pantry.generated';
 import { requirePlatform } from '#platform/install';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import {
-  renderHookWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { makeCache } from '#apollo/cache';
 import { useStore } from '#store';
-import {
-  GetPantryItemSuggestionsDocument,
-  type GetPantryItemSuggestionsQuery,
-} from '#features/pantry/graphql/pantry.generated';
-import { PantrySuggestionSource } from '#graphql/generated/schemaTypes';
-import { usePantryItemSuggestions } from '../usePantryItemSuggestions';
 import { todayKey } from '#utils/dateUtils';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { usePantryItemSuggestions } from '../usePantryItemSuggestions';
 
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
-
-jest.mock('#utils/imageUtils', () => ({
-  resolveImageUrl: (item: { imageUrl?: string | null } | null | undefined) =>
-    item?.imageUrl ? `https://cdn.test/${item.imageUrl}` : null,
-}));
-
-const mockPreloadImages = jest
+const prefetch = jest
   .spyOn(requirePlatform('imagePrefetch'), 'prefetch')
   .mockImplementation();
 
-type Sections = NonNullable<
-  GetPantryItemSuggestionsQuery['pantry']
->['suggestions'];
-// Every section's fields, so one builder serves them all.
-type Suggestion = Sections['lowStock'][number] &
-  Sections['expiringSoon'][number];
+const TODAY = todayKey();
 
-function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion {
-  return {
-    __typename: 'PantryItemSuggestion',
-    id: 'sug-1',
-    itemId: 'item-1',
-    name: 'Milk',
-    source: PantrySuggestionSource.LowStock,
-    category: null,
-    imageUrl: 'milk.jpg',
-    defaultUnitId: null,
-    pantryItemId: null,
-    currentQuantity: null,
-    defaultUnit: null,
-    daysUntilExpiry: null,
-    ...overrides,
-  };
+/** A suggested food; a low-stock or expiring one also says what it has left. */
+interface Row {
+  id: string;
+  name?: string;
+  imageUrl?: string | null;
+  currentQuantity?: number | null;
+  defaultUnitId?: string | null;
+  defaultUnit?: {
+    id: string;
+    symbol: string;
+    localizedSymbolForms: { one: string; other: string };
+  } | null;
+  daysUntilExpiry?: number | null;
 }
 
-const TODAY = todayKey();
-const VARIABLES = { pantryId: 'pantry-1', limit: 20, today: TODAY };
+interface Sections {
+  lowStock?: Row[];
+  expiringSoon?: Row[];
+  recentlyDeleted?: Row[];
+  frequentlyAdded?: Row[];
+  popular?: Row[];
+}
 
-/** The fields every section selects. */
-const baseRow = (s: Suggestion) => ({
-  __typename: s.__typename,
-  id: s.id,
-  itemId: s.itemId,
-  name: s.name,
-  source: s.source,
-  category: s.category,
-  imageUrl: s.imageUrl,
-  defaultUnitId: s.defaultUnitId,
-  pantryItemId: s.pantryItemId,
+const MILK: Row = {
+  id: 'sug-1',
+  name: 'Milk',
+  imageUrl: 'https://cdn.test/milk.jpg',
+};
+
+const row = (over: Row) => ({
+  itemId: `item-${over.id}`,
+  category: null,
+  pantryItemId: null,
+  defaultUnitId: null,
+  ...over,
 });
 
-function buildData(suggestions: Suggestion[]): GetPantryItemSuggestionsQuery {
-  // Each row's `source` repeats its section; bucket the flat input, keeping
-  // only what that section selects.
-  const bySource = (source: PantrySuggestionSource) =>
-    suggestions.filter(s => s.source === source);
-  return {
-    __typename: 'Query',
+/** A server suggesting these, each in its section. */
+const suggesting = ({
+  lowStock = [],
+  expiringSoon = [],
+  recentlyDeleted = [],
+  frequentlyAdded = [],
+  popular = [],
+}: Sections = {}) =>
+  new EdgeServer().answers(GetPantryItemSuggestionsDocument, {
     pantry: {
-      __typename: 'Pantry',
-      version: 1,
       id: 'pantry-1',
       suggestions: {
-        __typename: 'PantrySuggestions',
-        lowStock: bySource(PantrySuggestionSource.LowStock).map(s => ({
-          ...baseRow(s),
-          currentQuantity: s.currentQuantity,
-          defaultUnit: s.defaultUnit,
+        lowStock: lowStock.map(over => ({
+          ...row(over),
+          source: 'LOW_STOCK' as const,
+          currentQuantity: null,
+          defaultUnit: null,
+          ...over,
         })),
-        expiringSoon: bySource(PantrySuggestionSource.ExpiringSoon).map(s => ({
-          ...baseRow(s),
-          daysUntilExpiry: s.daysUntilExpiry,
+        expiringSoon: expiringSoon.map(over => ({
+          ...row(over),
+          source: 'EXPIRING_SOON' as const,
+          daysUntilExpiry: null,
+          ...over,
         })),
-        recentlyDeleted: bySource(PantrySuggestionSource.RecentlyDeleted).map(
-          baseRow,
-        ),
-        frequentlyAdded: bySource(PantrySuggestionSource.FrequentlyAdded).map(
-          baseRow,
-        ),
-        popular: bySource(PantrySuggestionSource.Popular).map(baseRow),
+        recentlyDeleted: recentlyDeleted.map(over => ({
+          ...row(over),
+          source: 'RECENTLY_DELETED' as const,
+        })),
+        frequentlyAdded: frequentlyAdded.map(over => ({
+          ...row(over),
+          source: 'FREQUENTLY_ADDED' as const,
+        })),
+        popular: popular.map(over => ({
+          ...row(over),
+          source: 'POPULAR' as const,
+        })),
       },
     },
-  };
+  });
+
+function renderSuggestions(
+  server: EdgeServer,
+  options: Partial<Parameters<typeof usePantryItemSuggestions>[0]> = {},
+) {
+  return renderHookOnDevice(
+    () => usePantryItemSuggestions({ pantryId: 'pantry-1', ...options }),
+    { seed: [anAccount(), aPantry({ id: 'pantry-1' })], link: server.link },
+  );
 }
 
-function buildMock(
-  suggestions: Suggestion[],
-  variables = VARIABLES,
-): MockFor<typeof GetPantryItemSuggestionsDocument> {
-  return {
-    request: { query: GetPantryItemSuggestionsDocument, variables },
-    result: { data: buildData(suggestions) },
-  };
+/** The suggestions once the server has answered. */
+async function answered(server: EdgeServer) {
+  const { result } = renderSuggestions(server);
+  await server.answered(GetPantryItemSuggestionsDocument);
+  return result;
 }
-
-const failedMock = (): MockFor<typeof GetPantryItemSuggestionsDocument> => ({
-  request: { query: GetPantryItemSuggestionsDocument, variables: VARIABLES },
-  error: new Error('Failed'),
-});
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -135,279 +118,190 @@ beforeEach(() => {
 });
 
 describe('usePantryItemSuggestions', () => {
-  it('is loading before the network resolves', () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      { operationMocks: [buildMock([makeSuggestion()])] },
+  it('is loading until the server answers', async () => {
+    const server = suggesting({ lowStock: [MILK] }).holds(
+      GetPantryItemSuggestionsDocument,
     );
+    const { result } = renderSuggestions(server);
+    await server.receives(GetPantryItemSuggestionsDocument);
 
     expect(result.current.state).toBe('loading');
     expect(result.current.grouped.lowStock).toEqual([]);
+
+    await server.release(GetPantryItemSuggestionsDocument);
+    expect(result.current.state).toBe('ready');
   });
 
-  it('is ready with resolved image URLs once the network resolves', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      { operationMocks: [buildMock([makeSuggestion()])] },
+  it('shows each row with its image, and none for a row without one', async () => {
+    const result = await answered(
+      suggesting({ lowStock: [MILK, { id: 'sug-2', imageUrl: null }] }),
     );
 
-    await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.lowStock?.[0]?.imageUrl).toBe(
-      'https://cdn.test/milk.jpg',
-    );
+    expect(
+      (result.current.grouped.lowStock ?? []).map(({ imageUrl }) => imageUrl),
+    ).toEqual(['https://cdn.test/milk.jpg', null]);
   });
 
-  it('keeps a null imageUrl when the suggestion has no image', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      { operationMocks: [buildMock([makeSuggestion({ imageUrl: null })])] },
+  it('groups suggestions by section', async () => {
+    const result = await answered(
+      suggesting({
+        lowStock: [{ id: '1' }, { id: '3' }],
+        expiringSoon: [{ id: '2' }],
+        popular: [{ id: '4' }],
+        frequentlyAdded: [{ id: '5' }],
+        recentlyDeleted: [{ id: '6' }],
+      }),
     );
 
-    await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.lowStock?.[0]?.imageUrl).toBeNull();
-  });
-
-  it('groups suggestions by source', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      {
-        operationMocks: [
-          buildMock([
-            makeSuggestion({
-              id: '1',
-              source: PantrySuggestionSource.LowStock,
-            }),
-            makeSuggestion({
-              id: '2',
-              source: PantrySuggestionSource.ExpiringSoon,
-            }),
-            makeSuggestion({
-              id: '3',
-              source: PantrySuggestionSource.LowStock,
-            }),
-            makeSuggestion({ id: '4', source: PantrySuggestionSource.Popular }),
-            makeSuggestion({
-              id: '5',
-              source: PantrySuggestionSource.FrequentlyAdded,
-            }),
-            makeSuggestion({
-              id: '6',
-              source: PantrySuggestionSource.RecentlyDeleted,
-            }),
-          ]),
-        ],
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.lowStock).toHaveLength(2);
-    expect(result.current.grouped.expiringSoon).toHaveLength(1);
-    expect(result.current.grouped.popular).toHaveLength(1);
-    expect(result.current.grouped.frequentlyAdded).toHaveLength(1);
-    expect(result.current.grouped.recentlyDeleted).toHaveLength(1);
+    const ids = (rows: readonly { id: string }[] = []) =>
+      rows.map(({ id }) => id);
+    expect(ids(result.current.grouped.lowStock)).toEqual(['1', '3']);
+    expect(ids(result.current.grouped.expiringSoon)).toEqual(['2']);
+    expect(ids(result.current.grouped.popular)).toEqual(['4']);
+    expect(ids(result.current.grouped.frequentlyAdded)).toEqual(['5']);
+    expect(ids(result.current.grouped.recentlyDeleted)).toEqual(['6']);
   });
 
   describe('the context a row shows in place of its category', () => {
-    const litres: Pick<Suggestion, 'defaultUnitId' | 'defaultUnit'> = {
+    const litres = {
       defaultUnitId: 'unit-l',
-      defaultUnit: asAbbreviation({
-        __typename: 'SuggestionUnit',
+      defaultUnit: {
         id: 'unit-l',
         symbol: 'L',
-      }),
-    };
-
-    const firstRows = async (suggestion: Suggestion) => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        { operationMocks: [buildMock([suggestion])] },
-      );
-      await drainTimers();
-      expect(result.current.state).toBe('ready');
-      return result.current.grouped;
+        localizedSymbolForms: { one: 'L', other: 'L' },
+      },
     };
 
     it('says how much a low-stock stack has left', async () => {
-      const grouped = await firstRows(
-        makeSuggestion({ currentQuantity: 2, ...litres }),
+      const result = await answered(
+        suggesting({ lowStock: [{ ...MILK, currentQuantity: 2, ...litres }] }),
       );
-      expect(grouped.lowStock?.[0]?.subtitle).toBe('2 L left');
+      expect(result.current.grouped.lowStock?.[0]?.subtitle).toBe('2 L left');
     });
 
     it('names no amount when the unit it has is not the stack unit', async () => {
       // The API's `defaultUnit` on a held-stack row is the item's default.
-      const grouped = await firstRows(
-        makeSuggestion({
-          currentQuantity: 2,
-          ...litres,
-          defaultUnitId: 'unit-kg',
+      const result = await answered(
+        suggesting({
+          lowStock: [
+            {
+              ...MILK,
+              currentQuantity: 2,
+              ...litres,
+              defaultUnitId: 'unit-kg',
+            },
+          ],
         }),
       );
-      expect(grouped.lowStock?.[0]?.subtitle).toBeNull();
+      expect(result.current.grouped.lowStock?.[0]?.subtitle).toBeNull();
     });
 
     it('says when an expiring stack expires', async () => {
-      const grouped = await firstRows(
-        makeSuggestion({
-          source: PantrySuggestionSource.ExpiringSoon,
-          daysUntilExpiry: 1,
-        }),
+      const result = await answered(
+        suggesting({ expiringSoon: [{ ...MILK, daysUntilExpiry: 1 }] }),
       );
-      expect(grouped.expiringSoon?.[0]?.subtitle).toBe('Expires tomorrow');
+      expect(result.current.grouped.expiringSoon?.[0]?.subtitle).toBe(
+        'Expires tomorrow',
+      );
     });
 
     it('leaves a catalog row to its category', async () => {
-      const grouped = await firstRows(
-        makeSuggestion({ source: PantrySuggestionSource.Popular }),
-      );
-      expect(grouped.popular?.[0]?.subtitle).toBeNull();
+      const result = await answered(suggesting({ popular: [MILK] }));
+      expect(result.current.grouped.popular?.[0]?.subtitle).toBeNull();
     });
   });
 
   it('is empty when the server has no suggestions', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      { operationMocks: [buildMock([])] },
-    );
+    const result = await answered(suggesting());
 
-    await drainTimers();
     expect(result.current.state).toBe('empty');
   });
 
   describe('a read that produced nothing', () => {
     it('is an error when the read fails online', async () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        { operationMocks: [failedMock()] },
+      const result = await answered(
+        suggesting().fails(
+          GetPantryItemSuggestionsDocument,
+          new Error('Failed'),
+        ),
       );
 
-      await drainTimers();
       expect(result.current.state).toBe('error');
     });
 
-    it('is offline when the server is unreachable and nothing was cached', async () => {
+    it('is offline when the server is unreachable and nothing was read', async () => {
       useStore.setState({ isOnline: false, apiReachable: null });
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        { operationMocks: [failedMock()] },
+      const result = await answered(
+        suggesting().fails(
+          GetPantryItemSuggestionsDocument,
+          new Error('Failed'),
+        ),
       );
 
-      await drainTimers();
       expect(result.current.state).toBe('offline');
     });
 
     it('retries the read', async () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        { operationMocks: [failedMock(), buildMock([makeSuggestion()])] },
+      const server = suggesting({ lowStock: [MILK] }).fails(
+        GetPantryItemSuggestionsDocument,
+        new Error('Failed'),
+        { times: 1 },
       );
-      await drainTimers();
+      const result = await answered(server);
       expect(result.current.state).toBe('error');
 
       act(() => {
         result.current.refetch();
       });
+      await server.answered(GetPantryItemSuggestionsDocument, 2);
 
-      await drainTimers();
       expect(result.current.state).toBe('ready');
     });
-  });
-
-  it('shows cached suggestions while offline', async () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: GetPantryItemSuggestionsDocument,
-      variables: VARIABLES,
-      data: buildData([makeSuggestion()]),
-    });
-
-    // `offlineReadLink` answers an offline cache hit by re-emitting the cached
-    // result; the mock stands in for it. A skipped read would never ask.
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-      { cache, operationMocks: [buildMock([makeSuggestion()])] },
-    );
-
-    await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.lowStock).toHaveLength(1);
   });
 
   describe('image preloading', () => {
-    it('preloads images when suggestions have URLs', async () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        {
-          operationMocks: [
-            buildMock([
-              makeSuggestion({ id: '1', imageUrl: 'img1.jpg' }),
-              makeSuggestion({ id: '2', imageUrl: 'img2.jpg' }),
-              makeSuggestion({ id: '3', imageUrl: null }),
-            ]),
+    it('preloads the images the rows have', async () => {
+      await answered(
+        suggesting({
+          lowStock: [
+            { id: '1', imageUrl: 'https://cdn.test/img1.jpg' },
+            { id: '2', imageUrl: 'https://cdn.test/img2.jpg' },
+            { id: '3', imageUrl: null },
           ],
-        },
+        }),
       );
 
-      await drainTimers();
-      expect(result.current.state).toBe('ready');
-      expect(mockPreloadImages).toHaveBeenCalledWith([
+      expect(prefetch).toHaveBeenCalledWith([
         'https://cdn.test/img1.jpg',
         'https://cdn.test/img2.jpg',
       ]);
     });
 
-    it('does not preload when there are no suggestions', async () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1' }),
-        { operationMocks: [buildMock([])] },
-      );
+    it('preloads nothing when there are no suggestions', async () => {
+      await answered(suggesting());
 
-      await drainTimers();
-      expect(result.current.state).toBe('empty');
-      expect(mockPreloadImages).not.toHaveBeenCalled();
+      expect(prefetch).not.toHaveBeenCalled();
     });
   });
 
-  describe('skip conditions', () => {
-    it('does not read without a pantryId', () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: undefined }),
-        { operationMocks: [] },
-      );
+  it.each([
+    ['without a pantry', { pantryId: undefined }],
+    ['when skipped', { skip: true }],
+  ])('reads nothing %s', (_, options) => {
+    const server = suggesting({ lowStock: [MILK] });
+    const { result } = renderSuggestions(server, options);
 
-      expect(result.current.state).toBe('empty');
-    });
-
-    it('does not read when skip is set', () => {
-      const { result } = renderHookWithApollo(
-        () => usePantryItemSuggestions({ pantryId: 'pantry-1', skip: true }),
-        { operationMocks: [] },
-      );
-
-      expect(result.current.state).toBe('empty');
-    });
+    expect(result.current.state).toBe('empty');
+    expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toEqual([]);
   });
 
-  it('passes a custom limit through to the query', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePantryItemSuggestions({ pantryId: 'pantry-1', limit: 5 }),
-      {
-        operationMocks: [
-          buildMock([makeSuggestion()], {
-            pantryId: 'pantry-1',
-            limit: 5,
-            today: TODAY,
-          }),
-        ],
-      },
-    );
+  it('asks for the day and the limit it is given', async () => {
+    const server = suggesting({ lowStock: [MILK] });
+    renderSuggestions(server, { limit: 5 });
+    await server.answered(GetPantryItemSuggestionsDocument);
 
-    await drainTimers();
-    expect(result.current.state).toBe('ready');
-    expect(result.current.grouped.lowStock).toHaveLength(1);
+    expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toEqual([
+      { pantryId: 'pantry-1', limit: 5, today: TODAY },
+    ]);
   });
 });

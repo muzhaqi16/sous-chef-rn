@@ -1,30 +1,21 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
+import { registerDeviceInBackground } from '#services/device/deviceRegistration';
+import { PermissionService } from '#services/permissions/PermissionService';
 import { useTurnOnPush } from '../useTurnOnPush';
 
-jest.mock('#services/device/deviceRegistration', () => ({
-  registerDeviceInBackground: jest.fn(),
-}));
-const { registerDeviceInBackground } = jest.requireMock(
-  '#services/device/deviceRegistration',
-);
+// Registration carries the device's push token, read from the OS.
+jest.mock('#services/device/deviceRegistration');
 
-const mockRequestPermissions = jest.fn();
-jest.mock('../useNotificationPermissions', () => ({
-  useNotificationPermissions: () => ({
-    hasPermission: null,
-    requestPermissions: mockRequestPermissions,
-    checkPermissions: jest.fn(),
-  }),
-}));
-
-const write = jest.fn();
+type Write = Parameters<typeof useTurnOnPush>[0];
+const write = jest.fn<ReturnType<Write>, Parameters<Write>>();
 
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(alertService, 'alert').mockImplementation(() => {});
-  mockRequestPermissions.mockResolvedValue(true);
+  jest.spyOn(PermissionService, 'check').mockResolvedValue('denied');
+  jest.spyOn(PermissionService, 'request').mockResolvedValue('granted');
   write.mockResolvedValue(true);
 });
 
@@ -46,23 +37,15 @@ describe('useTurnOnPush', () => {
     const on = await turnOn({ expirationNotifications: true });
 
     expect(on).toBe(true);
-    expect(mockRequestPermissions).toHaveBeenCalled();
-    expect(write).toHaveBeenCalledTimes(1);
-    expect(write).toHaveBeenCalledWith({
-      expirationNotifications: true,
-      pushEnabled: true,
-    });
+    expect(PermissionService.request).toHaveBeenCalledWith('notifications');
+    expect(write.mock.calls).toEqual([
+      [{ expirationNotifications: true, pushEnabled: true }],
+    ]);
     expect(registerDeviceInBackground).toHaveBeenCalled();
   });
 
-  it('writes push alone when nothing goes beside it', async () => {
-    await turnOn();
-
-    expect(write).toHaveBeenCalledWith({ pushEnabled: true });
-  });
-
   it('offers the system settings when the prompt is refused, writing nothing', async () => {
-    mockRequestPermissions.mockResolvedValue(false);
+    jest.mocked(PermissionService.request).mockResolvedValue('denied');
 
     const on = await turnOn({ expirationNotifications: true });
 

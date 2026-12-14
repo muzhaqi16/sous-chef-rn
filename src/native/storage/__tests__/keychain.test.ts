@@ -194,7 +194,7 @@ describe('keychain storage', () => {
         expect.objectContaining({
           authenticationPrompt: {
             title: 'Unlock saved credentials',
-            cancel: 'Use manual login',
+            cancel: 'Sign in manually',
           },
         }),
       );

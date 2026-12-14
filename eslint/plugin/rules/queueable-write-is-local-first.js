@@ -55,19 +55,19 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        'A write the offline queue can take writes the cache first and says so.',
+        "A write the offline queue can take writes the device's rows first and says so.",
       url: 'docs/rules/queueable-write-is-local-first.md',
     },
     schema: [],
     messages: {
       missingLocalFirst:
-        '`{{document}}` is in REPLAY_PREPARATIONS, so `queueLink` queues this write offline whether or not you asked. Without `context: { localFirst: true }` the caller skipped the local write: it settles `queued`, the sheet closes, the list keeps the old value, and a restart has nothing to restore. Write the cache first, then pass the marker.',
+        '`{{document}}` is in REPLAY_PREPARATIONS, so `queueLink` queues this write offline whether or not you asked. Without `context: { localFirst: true }` the caller skipped the local write: it settles `queued`, the sheet closes, the list keeps the old value, and a restart has nothing to restore. Send it through `useLocalWrite`, which writes its rows first and passes the marker.',
       redundantLocalFirst:
         'This `useMutation` already sets `context: { localFirst: true }`, so the per-call marker is redundant. Drop it; to add another context key, use the callback form `context: hookContext => ({ ...hookContext, key })`.',
       contextDropsLocalFirst:
         'A per-call `context` object REPLACES the `useMutation` context, so this call drops `localFirst: true` and is no longer queued as local-first. Use the callback form `context: hookContext => ({ ...hookContext, key })`.',
       optimisticWithLocalFirst:
-        'Do not pair `optimisticResponse` with `localFirst: true`. A queued write completes at once with a null result, and Apollo drops the optimistic layer on completion — so the change flashes on screen and vanishes. The local cache write IS the optimistic update here.',
+        'Do not pair `optimisticResponse` with `localFirst: true`. A queued write completes at once with a null result, and Apollo drops the optimistic layer on completion — so the change flashes on screen and vanishes. The rows the write changes ARE the optimistic update here.',
     },
   },
   create(context) {

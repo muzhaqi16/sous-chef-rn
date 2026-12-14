@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { CardContentProps } from './types';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
+import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 
 /**
  * Content slot component for BaseItemCard
@@ -15,6 +16,8 @@ export const CardContent: React.FC<CardContentProps> = ({
   isPurchased = false,
 }) => {
   const variantStyles = styles.useVariants({ purchased: isPurchased });
+  // Enlarged text takes a second line before it truncates a name.
+  const lines = useTextEnlarged() ? 2 : 1;
 
   return (
     <View style={variantStyles.container}>
@@ -24,13 +27,13 @@ export const CardContent: React.FC<CardContentProps> = ({
           variantStyles.title,
           isPurchased && variantStyles.purchasedTitle,
         ]}
-        numberOfLines={1}
+        numberOfLines={lines}
       >
         {title}
       </Text>
       {!!subtitle &&
         (typeof subtitle === 'string' ? (
-          <Text role={rowType.subtitle} tone="secondary" numberOfLines={1}>
+          <Text role={rowType.subtitle} tone="secondary" numberOfLines={lines}>
             {subtitle}
           </Text>
         ) : (

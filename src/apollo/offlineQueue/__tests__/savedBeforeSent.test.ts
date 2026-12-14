@@ -7,6 +7,7 @@ import {
 import { MockLink } from '@apollo/client/testing';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { authLink } from '#apollo/links/authLink';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -16,20 +17,21 @@ import { storage } from '#store/deviceStorage';
 import {
   completeMockedResponse,
   recordMock,
-  seedFragment,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/scopeRowSeed';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import {
   makeQueuedMutation,
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  PantryItemConflict_PantryItemFragmentDoc,
-  PantryItemForConflictDocument,
-  type PantryItemConflict_PantryItemFragment,
-} from '#features/pantry/offline/pantryItemConflict.generated';
+import { PantryItemForConflictDocument } from '#features/pantry/offline/pantryItemConflict.generated';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { registerQueueFailureHandler } from '../queueFailureHandler';
 import { createQueueLink } from '../queueLink';
@@ -80,18 +82,15 @@ function lostConnection() {
   return { link, reached };
 }
 
-function clientOver(link: ApolloLink): ApolloClient {
+/** `ahead` are the app's links in front of the queue (`src/apollo/links`). */
+function clientOver(link: ApolloLink, ahead: ApolloLink[] = []): ApolloClient {
   const cache = makeCache();
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'PantryItem', id: ITEM_ID }),
-    fragment: PantryItemConflict_PantryItemFragmentDoc,
-    data: ROW,
-  });
+  attachReplicaForSeeds(cache);
   const client = new ApolloClient({
     cache,
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    link: ApolloLink.from([createQueueLink(), link]),
+    link: ApolloLink.from([...ahead, createQueueLink(), link]),
   });
   mockClient = client;
   return client;
@@ -105,7 +104,6 @@ function editNotes(client: ApolloClient) {
     UpdatePantryItemDocument,
     {
       input: { id: ITEM_ID, version: 3, storageNotes: 'my notes' },
-      today: '2026-11-01',
     },
     write =>
       settleMutation(
@@ -120,28 +118,36 @@ function editNotes(client: ApolloClient) {
 }
 
 /** The app is gone: only storage is left, and the next launch reads it. */
-function restart(link: ApolloLink): ApolloClient {
+function restart(link: ApolloLink, ahead: ApolloLink[] = []): ApolloClient {
   queueStore.invalidateCache();
   queueStore.setCurrentUserId('user-1');
-  const client = clientOver(link);
+  const client = clientOver(link, ahead);
   pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());
   return client;
 }
 
-const readRow = (client: ApolloClient, optimistic: boolean) =>
-  client.cache.readFragment<PantryItemConflict_PantryItemFragment>({
-    id: client.cache.identify({ __typename: 'PantryItem', id: ITEM_ID }),
-    fragment: PantryItemConflict_PantryItemFragmentDoc,
-    optimistic,
-  });
+/** The row as the device shows it, its pending writes included. */
+const shownRow = () => heldStack(ITEM_ID);
 
-const shownRow = (client: ApolloClient) => readRow(client, true);
+/** The row as the server last stated it, under any pending write. */
+const serverRow = () =>
+  heldReplicaWrites()?.heldRow(ITEM_ID, 'PantryItem') ?? null;
 
-const serverRow = (client: ApolloClient) => readRow(client, false);
+/** An access token `authLink` reads as live for an hour. */
+const LIVE_TOKEN = [
+  'e30',
+  Buffer.from(
+    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }),
+  ).toString('base64url'),
+  'signature',
+].join('.');
 
 let toastError: jest.SpyInstance;
 
+holdListsInReplica();
+
 beforeEach(() => {
+  landListSeed([{ ...ROW, pantryId: 'pantry-1' }]);
   storage.clearAll();
   queueStore.invalidateCache();
   queueStore.setCurrentUserId('user-1');
@@ -174,9 +180,9 @@ describe('the app killed while a write is on its way', () => {
   it('shows the change on the first read after the restart', async () => {
     await killedMidSend();
 
-    const client = restart(answering());
+    restart(answering());
 
-    expect(shownRow(client)).toMatchObject({ storageNotes: 'my notes' });
+    expect(shownRow()).toMatchObject({ storageNotes: 'my notes' });
   });
 
   it('sends it, and it ends once', async () => {
@@ -216,17 +222,14 @@ describe('the app killed while a write is on its way', () => {
       },
       maxUsageCount: 1,
     });
-    const client = restart(answering(stale, row));
+    restart(answering(stale, row));
 
     await queueManager.processQueue();
 
     expect(stale.fired).toHaveLength(1);
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getRefusedCount()).toBe(0);
-    expect(shownRow(client)).toMatchObject({
-      version: 4,
-      storageNotes: 'my notes',
-    });
+    expect(heldReplicaWrites()?.pending()).toEqual([]);
   });
 
   it('converges on its key, with no re-read, when the server had already taken an update', async () => {
@@ -245,13 +248,10 @@ describe('the app killed while a write is on its way', () => {
       data: { pantryItem: ROW },
       maxUsageCount: 1,
     });
-    const client = restart(answering(update, row));
+    restart(answering(update, row));
 
     await queueManager.processQueue();
 
-    expect(firstSend).toMatchObject({
-      input: { idempotencyKey: expect.any(String) },
-    });
     expect(update.fired).toEqual([
       expect.objectContaining({ input: firstSend.input }),
     ]);
@@ -259,7 +259,7 @@ describe('the app killed while a write is on its way', () => {
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getRefusedCount()).toBe(0);
     expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
-    expect(serverRow(client)).toMatchObject({
+    expect(serverRow()).toMatchObject({
       version: 4,
       storageNotes: 'my notes',
     });
@@ -304,6 +304,35 @@ describe('the app killed while a write is on its way', () => {
       }),
     ]);
     expect(queueStore.getPendingMutationsForUser('user-1')).toEqual([]);
+  });
+
+  it('replays it under the key its first send went under', async () => {
+    useStore.setState({ accessToken: LIVE_TOKEN });
+    const keys: unknown[] = [];
+    const sentKey = new ApolloLink((operation, forward) => {
+      const { headers } = operation.getContext();
+      keys.push(isRecord(headers) ? headers['idempotency-key'] : undefined);
+      return forward(operation);
+    });
+    const lost = lostConnection();
+    void editNotes(
+      clientOver(ApolloLink.from([sentKey, lost.link]), [authLink]),
+    );
+    await lost.reached;
+    const update = recordMock(UpdatePantryItemDocument, {
+      data: {
+        updatePantryItem: {
+          __typename: 'UpdatePantryItemPayload',
+          pantryItem: { ...ROW, version: 4, storageNotes: 'my notes' },
+        },
+      },
+    });
+    restart(ApolloLink.from([sentKey, answering(update)]), [authLink]);
+
+    await queueManager.processQueue();
+
+    expect(update.fired).toHaveLength(1);
+    expect(keys).toEqual([expect.any(String), keys[0]]);
   });
 });
 
@@ -377,11 +406,13 @@ describe('a write the device cannot store', () => {
   it('still reaches the server with storage full', async () => {
     const update = answered();
     const client = clientOver(answering(update));
-    jest.spyOn(storage, 'set').mockImplementation(() => {
+    const full = jest.spyOn(storage, 'set').mockImplementation(() => {
       throw new Error('no space left on device');
     });
 
     await editNotes(client);
+    // Full for the send alone: the session's teardown writes its stores.
+    full.mockRestore();
 
     expect(update.fired).toHaveLength(1);
   });

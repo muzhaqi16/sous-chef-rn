@@ -209,6 +209,17 @@ describe('the password policy for a password being SET', () => {
     },
   );
 
+  // 38 characters but 73 UTF-8 bytes: "é" is two bytes, and the server's
+  // bcrypt bound is in bytes.
+  const TOO_MANY_BYTES = `Aa1${'é'.repeat(35)}`;
+
+  it.each(setters)(
+    '$name rejects a password under 72 characters but over 72 bytes',
+    async ({ validate }) => {
+      await expect(validate(TOO_MANY_BYTES)).rejects.toThrow('too long');
+    },
+  );
+
   it.each(setters)(
     '$name accepts a policy-compliant password',
     async ({ validate }) => {
@@ -271,6 +282,17 @@ describe('changePasswordSchema', () => {
     await expect(
       changePasswordSchema.validate({ ...valid, currentPassword: '' }),
     ).rejects.toThrow();
+  });
+
+  // Two empty fields are "the same" password: the empty one is still missing.
+  it('asks for a new password left empty, not for a different one', async () => {
+    await expect(
+      changePasswordSchema.validateAt('newPassword', {
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      }),
+    ).rejects.toThrow('Password is required');
   });
 });
 

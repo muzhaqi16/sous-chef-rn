@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextRole, type TextTone } from '#components/atoms/Text';
+import { useTextEnlarged } from '#hooks/ui/useTextEnlarged';
 
 /** How urgent a row's status is; the line is the row's only status signal. */
 export type StatusTone = 'neutral' | 'error' | 'warning' | 'info' | 'pending';
@@ -29,12 +30,14 @@ export const StatusLine: React.FC<StatusLineProps> = ({
   testID,
 }) => {
   const look = LOOK[tone];
+  // Enlarged text takes a second line rather than cutting the status.
+  const enlarged = useTextEnlarged();
   return (
     <Text
       role={look.role}
       tone={look.tone}
       style={look.italic ? styles.pending : undefined}
-      numberOfLines={1}
+      numberOfLines={enlarged ? 2 : 1}
       testID={testID}
     >
       {children}

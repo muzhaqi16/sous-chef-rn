@@ -4,8 +4,6 @@
  * against the schema through the real queue store and failure handler, so a
  * withdrawal would show as the toast it raises.
  */
-import { makeCache } from '#apollo/cache';
-import type { ApolloClient } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
@@ -30,13 +28,6 @@ import { QueueStatus } from '../types';
 jest.mock('#store', () => ({
   useStore: { getState: jest.fn() },
 }));
-// The failure handler reads the app's client; it shares the queue's cache here.
-
-const appClient = {
-  cache: makeCache(),
-  refetchQueries: jest.fn(() => Promise.resolve([])),
-};
-registerApolloClient(appClient as unknown as ApolloClient);
 
 interface DeleteArgs {
   input: { id: string };
@@ -60,7 +51,6 @@ function serverAnswering(payload: Record<string, unknown>) {
 async function drainQueuedDelete(payload: Record<string, unknown>) {
   const server = serverAnswering(payload);
   const { result } = renderHookWithApollo(() => useApolloClient(), {
-    cache: appClient.cache,
     resolvers: server.resolvers,
   });
   registerApolloClient(result.current);

@@ -3,15 +3,12 @@ import {
   ExpiryKind,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
-import {
-  getNotificationAction,
-  getNotificationCopy,
-  reminderStackIds,
-} from '#features/notifications/utils/notificationHelpers';
+import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
 import { getI18n } from '#i18n/config';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#domain/dateKey';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
-import type { NotificationCopyData } from '#features/notifications/types';
+import type { NotificationCopyData } from '#features/notifications/domain/notification';
 
 // Real i18n instance (auto-initialized on config import) so the test exercises
 // the actual locale keys + interpolation rather than a stubbed translator.
@@ -26,15 +23,13 @@ const makeExpiry = (data: NotificationCopyData) => ({
 const messageOf = (type: NotificationType, data: NotificationCopyData | null) =>
   getNotificationCopy({ type, data }, t, today).message;
 
-type CopyMember<Typename extends NotificationCopyData['__typename']> = Extract<
+type CopyMember<Kind extends NotificationCopyData['kind']> = Extract<
   NotificationCopyData,
-  { __typename: Typename }
+  { kind: Kind }
 >;
 
-const pantryItems = (
-  ...names: string[]
-): CopyMember<'PantryChangeNotificationData'>['items'] =>
-  names.map(name => ({ __typename: 'NotificationPantryItem', name }));
+const pantryItems = (...names: string[]): CopyMember<'pantryChange'>['items'] =>
+  names.map(name => ({ name }));
 
 describe('notificationHelpers', () => {
   // FCM stringifies every value, so a home or item called "1234" arrives as
@@ -163,8 +158,8 @@ describe('notificationHelpers', () => {
     });
 
     describe('a role change', () => {
-      const base: CopyMember<'CollaboratorRoleChangedNotificationData'> = {
-        __typename: 'CollaboratorRoleChangedNotificationData',
+      const base: CopyMember<'collaboratorRoleChanged'> = {
+        kind: 'collaboratorRoleChanged',
         changerName: 'Ana',
         listNameIfKnown: 'Weekly',
       };
@@ -205,7 +200,7 @@ describe('notificationHelpers', () => {
       it('falls back to the generic wording without the actor or the list', () => {
         expect(
           messageOf(NotificationType.CollaboratorRoleChanged, {
-            __typename: 'CollaboratorRoleChangedNotificationData',
+            kind: 'collaboratorRoleChanged',
             listNameIfKnown: null,
             newRole: CollaboratorRole.Editor,
           }),
@@ -216,14 +211,14 @@ describe('notificationHelpers', () => {
     it('builds an invitation from the names it carries', () => {
       expect(
         messageOf(NotificationType.HomeInvitation, {
-          __typename: 'HomeInvitationNotificationData',
+          kind: 'homeInvitation',
           inviterName: 'Ana',
           homeName: 'The Smiths',
         }),
       ).toBe('Ana invited you to join The Smiths');
       expect(
         messageOf(NotificationType.CollaborationInvite, {
-          __typename: 'CollaborationInviteNotificationData',
+          kind: 'collaborationInvite',
           inviterName: 'Ana',
           listName: 'Weekly',
         }),
@@ -233,14 +228,14 @@ describe('notificationHelpers', () => {
     it('names the actor and the list for a collaboration change', () => {
       expect(
         messageOf(NotificationType.CollaboratorRemoved, {
-          __typename: 'CollaboratorRemovedNotificationData',
+          kind: 'collaboratorRemoved',
           removerName: 'Ana',
           listNameIfKnown: 'Weekly',
         }),
       ).toBe('Ana removed your access to Weekly');
       expect(
         messageOf(NotificationType.CollaborationAccepted, {
-          __typename: 'CollaborationAcceptedNotificationData',
+          kind: 'collaborationAccepted',
           accepterName: 'Ben',
           listName: 'Weekly',
         }),
@@ -253,7 +248,7 @@ describe('notificationHelpers', () => {
           {
             type: NotificationType.ListUpdated,
             data: {
-              __typename: 'ListUpdatedNotificationData',
+              kind: 'listUpdated',
               listName: 'Weekly',
               eventType: 'complete',
             },
@@ -270,7 +265,7 @@ describe('notificationHelpers', () => {
     it('formats the remaining quantity of a low-stock alert', () => {
       expect(
         messageOf(NotificationType.LowStock, {
-          __typename: 'LowStockNotificationData',
+          kind: 'lowStock',
           itemName: 'Rice',
           currentQuantity: 0.5,
         }),
@@ -281,7 +276,7 @@ describe('notificationHelpers', () => {
       expect(
         getNotificationCopy(
           makeExpiry({
-            __typename: 'ExpiryDigestNotificationData',
+            kind: 'expiryDigest',
             itemCount: 5,
             items: pantryItems('Milk', 'Eggs', 'Kale', 'Tofu', 'Rice'),
           }),
@@ -294,7 +289,7 @@ describe('notificationHelpers', () => {
       });
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryDigestNotificationData',
+          kind: 'expiryDigest',
           itemCount: 1,
           items: pantryItems('Milk'),
         }),
@@ -306,10 +301,9 @@ describe('notificationHelpers', () => {
       const digest = (
         ...kinds: (ExpiryKind | null)[]
       ): NotificationCopyData => ({
-        __typename: 'ExpiryDigestNotificationData',
+        kind: 'expiryDigest',
         itemCount: kinds.length,
         items: kinds.map((expiryKind, at) => ({
-          __typename: 'NotificationPantryItem',
           name: ['Chicken', 'Feta', 'Milk', 'Kale'][at],
           expiryKind,
         })),
@@ -361,7 +355,7 @@ describe('notificationHelpers', () => {
     it('omits the batch qualifier for a single-batch item', () => {
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Lettuce',
           daysUntilExpiry: 3,
           isMultiBatch: false,
@@ -375,7 +369,7 @@ describe('notificationHelpers', () => {
       inTwoDays.setDate(inTwoDays.getDate() + 2);
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Kale',
           expiresOn: toDateKey(inTwoDays),
           daysUntilExpiry: 5,
@@ -387,7 +381,7 @@ describe('notificationHelpers', () => {
     it('falls back to the sent count when the date is not a date', () => {
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Kale',
           expiresOn: '2026-09-22T12:00:00Z',
           daysUntilExpiry: 1,
@@ -399,7 +393,7 @@ describe('notificationHelpers', () => {
     it('uses "today" / "tomorrow" wording for 0 and 1 day', () => {
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Baby Spinach',
           daysUntilExpiry: 0,
           isMultiBatch: false,
@@ -408,7 +402,7 @@ describe('notificationHelpers', () => {
 
       expect(
         messageOf(NotificationType.ExpiryReminder, {
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Pitas',
           daysUntilExpiry: 1,
           isMultiBatch: false,
@@ -419,7 +413,7 @@ describe('notificationHelpers', () => {
     it('qualifies a multi-batch item with the opened date in local time', () => {
       const { message } = getNotificationCopy(
         makeExpiry({
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Milk',
           daysUntilExpiry: 1,
           isMultiBatch: true,
@@ -437,7 +431,7 @@ describe('notificationHelpers', () => {
     it('falls back to the added date when the batch was never opened', () => {
       const { message } = getNotificationCopy(
         makeExpiry({
-          __typename: 'ExpiryReminderNotificationData',
+          kind: 'expiryReminder',
           itemName: 'Yogurt',
           daysUntilExpiry: 3,
           isMultiBatch: true,
@@ -457,7 +451,7 @@ describe('notificationHelpers', () => {
     it('names who changed a pantry and what', () => {
       expect(
         messageOf(NotificationType.NewItemAdded, {
-          __typename: 'PantryChangeNotificationData',
+          kind: 'pantryChange',
           pantryName: 'Kitchen',
           itemCount: 1,
           items: pantryItems('Milk'),
@@ -466,7 +460,7 @@ describe('notificationHelpers', () => {
       ).toBe('Ana added Milk to Kitchen');
       expect(
         messageOf(NotificationType.ItemDeleted, {
-          __typename: 'PantryChangeNotificationData',
+          kind: 'pantryChange',
           pantryName: 'Kitchen',
           itemCount: 4,
           items: pantryItems('Milk', 'Eggs'),
@@ -478,7 +472,7 @@ describe('notificationHelpers', () => {
     it('counts the actors a summary cannot name', () => {
       expect(
         messageOf(NotificationType.SharedListChanged, {
-          __typename: 'SharedListChangedNotificationData',
+          kind: 'sharedListChanged',
           listName: 'Groceries',
           actorNames: ['Ana', 'Ben', 'Cleo', 'Dan', 'Eve'],
         }),
@@ -488,14 +482,14 @@ describe('notificationHelpers', () => {
     it("says how much a list's reminder has left to buy", () => {
       expect(
         messageOf(NotificationType.ListReminder, {
-          __typename: 'ListReminderNotificationData',
+          kind: 'listReminder',
           listName: 'Groceries',
           itemCount: 3,
         }),
       ).toBe('Groceries has 3 items to buy');
       expect(
         messageOf(NotificationType.ListReminder, {
-          __typename: 'ListReminderNotificationData',
+          kind: 'listReminder',
           listName: 'Groceries',
           itemCount: 0,
         }),
@@ -505,17 +499,14 @@ describe('notificationHelpers', () => {
     it('names what may run out, counting what it cannot name', () => {
       expect(
         messageOf(NotificationType.RunningLow, {
-          __typename: 'RunningLowNotificationData',
+          kind: 'runningLow',
           itemCount: 2,
-          items: [
-            { __typename: 'NotificationCatalogItem', name: 'Milk' },
-            { __typename: 'NotificationCatalogItem', name: 'Eggs' },
-          ],
+          items: [{ name: 'Milk' }, { name: 'Eggs' }],
         }),
       ).toBe('Milk and Eggs may run out soon');
       expect(
         messageOf(NotificationType.RunningLow, {
-          __typename: 'RunningLowNotificationData',
+          kind: 'runningLow',
           itemCount: 4,
           items: [],
         }),
@@ -528,7 +519,7 @@ describe('notificationHelpers', () => {
     it('counts the meals of a reminder that names none', () => {
       expect(
         messageOf(NotificationType.MealPlanReminder, {
-          __typename: 'MealPlanReminderNotificationData',
+          kind: 'mealPlanReminder',
           mealCount: 2,
           meals: [],
         }),
@@ -538,10 +529,9 @@ describe('notificationHelpers', () => {
     it("names the day's meals, counting the rest", () => {
       expect(
         messageOf(NotificationType.MealPlanReminder, {
-          __typename: 'MealPlanReminderNotificationData',
+          kind: 'mealPlanReminder',
           mealCount: 5,
           meals: ['Oats', 'Salad', 'Soup'].map(name => ({
-            __typename: 'NotificationPlannedMeal',
             name,
           })),
         }),
@@ -551,14 +541,14 @@ describe('notificationHelpers', () => {
     it('tells when to start cooking in the reader’s clock', () => {
       expect(
         messageOf(NotificationType.CookingReminder, {
-          __typename: 'CookingReminderNotificationData',
+          kind: 'cookingReminder',
           recipeName: 'Lasagna',
           mealTime: '18:30',
         }),
       ).toBe('Start Lasagna now to eat at 6:30 PM');
       expect(
         messageOf(NotificationType.CookingReminder, {
-          __typename: 'CookingReminderNotificationData',
+          kind: 'cookingReminder',
           recipeName: 'Lasagna',
         }),
       ).toBe('Start Lasagna now');
@@ -567,7 +557,7 @@ describe('notificationHelpers', () => {
     it('lists only the figures a weekly digest has', () => {
       expect(
         messageOf(NotificationType.WeeklyDigest, {
-          __typename: 'PantryWeeklyDigestNotificationData',
+          kind: 'pantryWeeklyDigest',
           itemsAdded: 1,
           itemsUsed: 0,
           itemsWasted: 2,
@@ -579,7 +569,7 @@ describe('notificationHelpers', () => {
     it('words a monthly report from its counts', () => {
       expect(
         messageOf(NotificationType.MonthlyReport, {
-          __typename: 'MonthlyReportNotificationData',
+          kind: 'monthlyReport',
           purchaseCount: 12,
           recipesCooked: 1,
           wastedItemCount: 0,
@@ -590,7 +580,7 @@ describe('notificationHelpers', () => {
     it('falls back to a sentence when the data names nothing', () => {
       expect(
         messageOf(NotificationType.RecipeRecommendations, {
-          __typename: 'RecipeRecommendationsNotificationData',
+          kind: 'recipeRecommendations',
           recipes: [],
         }),
       ).toBe("Recipes match what's in your pantry");
@@ -618,41 +608,5 @@ describe('notificationHelpers', () => {
         body: 'Your pantry is ready for Chili and Tacos',
       });
     });
-  });
-});
-
-describe('what an expiry reminder opens', () => {
-  const digest = (...ids: (string | null)[]): NotificationCopyData => ({
-    __typename: 'ExpiryDigestNotificationData',
-    itemCount: ids.length,
-    items: ids.map(pantryItemId => ({
-      __typename: 'NotificationPantryItem',
-      name: 'Milk',
-      pantryItemId,
-    })),
-  });
-
-  it("is a digest's stacks, each once", () => {
-    expect(
-      reminderStackIds({ data: digest('chicken', 'beef', 'chicken', null) }),
-    ).toEqual(['chicken', 'beef']);
-  });
-
-  it('is the one stack a single reminder names', () => {
-    expect(reminderStackIds({ data: null, pantryItemId: 'milk' })).toEqual([
-      'milk',
-    ]);
-  });
-
-  it('offers no action on a reminder naming no stack', () => {
-    expect(
-      getNotificationAction(
-        NotificationType.ExpiryReminder,
-        reminderStackIds({ data: digest(null), pantryItemId: null }),
-      ),
-    ).toEqual({ requiresAction: false });
-    expect(
-      getNotificationAction(NotificationType.ExpiryReminder, ['milk']),
-    ).toEqual({ requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' });
   });
 });

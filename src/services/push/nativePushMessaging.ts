@@ -18,10 +18,11 @@ import {
 } from '@react-native-firebase/messaging';
 import { t } from '#i18n';
 import { logger } from '#utils/environment';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { showLocalNotification } from '#services/notifications/localNotificationHelper';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
 import { registerTelemetryStateLoader } from '#services/telemetry/telemetryState';
+import { loadStoreForTelemetry } from '#store/telemetryStoreLoader';
 import { routeNotificationTap } from './pushNotificationRouting';
 
 /**
@@ -66,12 +67,6 @@ const toDisplayableNotification = (
     body: copy.body,
     data,
   };
-};
-
-const loadStoreForTelemetry = (): void => {
-  import('#store').catch((error: unknown) =>
-    logger.warn('Loading the store for telemetry failed', error),
-  );
 };
 
 /**

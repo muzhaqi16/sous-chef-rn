@@ -1,153 +1,90 @@
-import React from 'react';
-import { render, screen, userEvent } from '@testing-library/react-native';
-import type { UnitEntry } from '../UnitEntryList';
-import { UnitEntryList } from '../UnitEntryList';
+import React, { useState } from 'react';
+import { screen, userEvent } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
+import { UnitEntryList, type UnitEntry } from '../UnitEntryList';
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
+const reported = jest.fn<void, [UnitEntry[]]>();
 
-jest.mock('#components/atoms/FormInput', () => {
-  const { View, Text, TextInput } = require('react-native');
-  return {
-    FormInput: ({
-      label,
-      value,
-      onChangeText,
-      placeholder,
-    }: {
-      label: string;
-      value?: string;
-      onChangeText?: (text: string) => void;
-      placeholder?: string;
-    }) => (
-      <View>
-        <Text>{label}</Text>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          testID={`input-${label}`}
-        />
-      </View>
-    ),
-  };
-});
+/** The list as a form holds it: what it reports is what it shows next. */
+function Form({ initial }: { initial: UnitEntry[] }) {
+  const [entries, setEntries] = useState(initial);
+  return (
+    <UnitEntryList
+      entries={entries}
+      onEntriesChanged={next => {
+        setEntries(next);
+        reported(next);
+      }}
+    />
+  );
+}
 
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => {
-  const { View, Text, TextInput } = require('react-native');
-  return {
-    UnitAutocompleteField: ({
-      label,
-      value,
-      onChangeText,
-      placeholder,
-    }: {
-      label?: string;
-      value: string;
-      onChangeText: (text: string) => void;
-      placeholder?: string;
-    }) => (
-      <View>
-        <Text>{label}</Text>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          testID={`autocomplete-${label}`}
-        />
-      </View>
-    ),
-  };
-});
+const KG: UnitEntry = {
+  id: 'entry-1',
+  unitName: 'kg',
+  packageSize: '1',
+  isDefault: true,
+};
+const LBS: UnitEntry = {
+  id: 'entry-2',
+  unitName: 'lbs',
+  packageSize: '2.2',
+  isDefault: false,
+};
 
-jest.mock('#components/molecules/Button', () => {
-  const { Pressable, Text } = require('react-native');
-  return {
-    Button: ({
-      children,
-      onPress,
-      disabled,
-    }: {
-      children?: React.ReactNode;
-      onPress: () => void;
-      disabled?: boolean;
-    }) => (
-      <Pressable onPress={onPress} disabled={disabled} testID="add-unit-btn">
-        <Text>{children}</Text>
-      </Pressable>
-    ),
-  };
+beforeEach(() => {
+  reported.mockClear();
 });
 
 describe('UnitEntryList', () => {
-  const defaultEntries: UnitEntry[] = [
-    { id: 'entry-1', unitName: 'kg', packageSize: '1', isDefault: true },
-    { id: 'entry-2', unitName: 'lbs', packageSize: '2.2', isDefault: false },
-  ];
+  it("shows each unit's size and name, the first as the default", () => {
+    renderOnDevice(<Form initial={[KG, LBS]} />);
 
-  const defaultProps = {
-    entries: defaultEntries,
-    onEntriesChanged: jest.fn(),
-  };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('renders section title', () => {
-    render(<UnitEntryList {...defaultProps} />);
     expect(screen.getByText('Units')).toBeTruthy();
-  });
-
-  it('renders all entries', () => {
-    render(<UnitEntryList {...defaultProps} />);
-    // First entry has "Unit (Default)" label, second has "Unit"
     expect(screen.getByText('Unit (Default)')).toBeTruthy();
-    expect(screen.getByText('Unit')).toBeTruthy();
+    expect(screen.getByDisplayValue('kg')).toBeTruthy();
+    expect(screen.getByDisplayValue('1')).toBeTruthy();
+    expect(screen.getByDisplayValue('lbs')).toBeTruthy();
+    expect(screen.getByDisplayValue('2.2')).toBeTruthy();
   });
 
-  it('renders "Add Unit" button', () => {
-    render(<UnitEntryList {...defaultProps} />);
-    expect(screen.getByText('Add Unit')).toBeTruthy();
-  });
-
-  it('calls onEntriesChanged with new entry when Add Unit pressed', async () => {
+  it('adds the first unit as the default, and the next as another', async () => {
     const user = userEvent.setup();
-    render(<UnitEntryList {...defaultProps} />);
-    await user.press(screen.getByTestId('add-unit-btn'));
-    expect(defaultProps.onEntriesChanged).toHaveBeenCalledTimes(1);
-    const newEntries = defaultProps.onEntriesChanged.mock.calls[0][0];
-    expect(newEntries).toHaveLength(3);
+    renderOnDevice(<Form initial={[]} />);
+    expect(screen.queryByText('Unit (Default)')).toBeNull();
+
+    await user.press(screen.getByText('Add Unit'));
+    expect(screen.getByText('Unit (Default)')).toBeTruthy();
+    await user.press(screen.getByText('Add Unit'));
+
+    expect(reported.mock.lastCall?.[0]).toEqual([
+      expect.objectContaining({ isDefault: true }),
+      expect.objectContaining({ isDefault: false }),
+    ]);
   });
 
-  it('renders Size input for each entry', () => {
-    render(<UnitEntryList {...defaultProps} />);
-    expect(screen.getAllByText('Size')).toHaveLength(2);
+  it('makes the next unit the default when the default is removed', async () => {
+    renderOnDevice(<Form initial={[KG, LBS]} />);
+
+    const [removeKg] = screen.getAllByLabelText(t('labels.remove'));
+    await userEvent.setup().press(removeKg!);
+
+    expect(screen.queryByDisplayValue('kg')).toBeNull();
+    expect(reported.mock.lastCall?.[0]).toEqual([{ ...LBS, isDefault: true }]);
   });
 
-  it('renders empty list with Add Unit button', () => {
-    render(
-      <UnitEntryList
-        entries={[]}
-        onEntriesChanged={defaultProps.onEntriesChanged}
-      />,
-    );
-    expect(screen.getByText('Add Unit')).toBeTruthy();
-    expect(screen.queryByText('Size')).toBeNull();
-  });
-
-  it('marks first added entry as default when list is empty', async () => {
+  it('keeps a typed unit name, and drops the unit picked before it', async () => {
     const user = userEvent.setup();
-    render(
-      <UnitEntryList
-        entries={[]}
-        onEntriesChanged={defaultProps.onEntriesChanged}
-      />,
-    );
-    await user.press(screen.getByTestId('add-unit-btn'));
-    const newEntries = defaultProps.onEntriesChanged.mock.calls[0][0];
-    expect(newEntries).toHaveLength(1);
-    expect(newEntries[0].isDefault).toBe(true);
+    renderOnDevice(<Form initial={[{ ...KG, unitId: 'unit-kg' }]} />);
+
+    const unit = screen.getByDisplayValue('kg');
+    await user.clear(unit);
+    await user.type(unit, 'tin');
+
+    expect(screen.getByDisplayValue('tin')).toBeTruthy();
+    expect(reported.mock.lastCall?.[0]).toEqual([
+      { ...KG, unitName: 'tin', unitId: undefined },
+    ]);
   });
 });

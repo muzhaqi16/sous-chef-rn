@@ -4,7 +4,7 @@ import { Text } from '#components/atoms/Text';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useRemoveCollaborator } from '#features/shoppingList/hooks/useRemoveCollaborator';
@@ -23,33 +23,34 @@ import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSec
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SubScreen } from '#components/templates/SubScreen';
-import {
-  CollaboratorStatus,
-  type CollaboratorRole,
-} from '#graphql/generated/schemaTypes';
-import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type {
+  CollaboratorRole,
+  ListCollaborator,
+} from '#entities/shoppingList/domain/collaborator';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 /** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
 function invitableRoles(
   isOwner: boolean,
-  self: ShoppingListCollaboratorFragment | undefined,
+  self: ListCollaborator | undefined,
 ): readonly CollaboratorRole[] {
   if (isOwner) return INVITE_ROLES;
-  if (self?.status !== CollaboratorStatus.Active) return [];
+  if (self?.status !== 'ACTIVE') return [];
   return getInvitableCollaboratorRoles(self, INVITE_ROLES);
 }
 
-export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
+const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
 }) => {
   const { t } = useTranslation();
   const { goBack, toHomeDetail } = useAppNavigation();
   const { listId } = route.params;
 
-  const [editingMember, setEditingMember] =
-    useState<ShoppingListCollaboratorFragment | null>(null);
+  const [editingMember, setEditingMember] = useState<ListCollaborator | null>(
+    null,
+  );
 
   // Get current user to check if they are owner
   const currentUser = useUser();
@@ -68,11 +69,7 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
 
   const isHomeLinked = !!shoppingList?.homeId;
 
-  const { removeCollaborator, leaveList, leaving } =
-    useRemoveCollaborator(listId);
-
-  // `collaborators` from useShoppingListDetails are already materialized
-  // ShoppingListCollaboratorFragments (with invitedAt) and null-filtered.
+  const { removeCollaborator, leaveList, leaving } = useRemoveCollaborator();
 
   // Ownership is a ShoppingListOwnership record, not the collaborator `role`
   // (the creator's row need not be OWNER); `ownerships` is the signal
@@ -91,9 +88,7 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
   const inviteRoles = invitableRoles(isOwner, currentUserCollaborator);
 
   const activeCollaborators = collaborators.filter(
-    c =>
-      c.status === CollaboratorStatus.Active ||
-      c.status === CollaboratorStatus.Pending,
+    c => c.status === 'ACTIVE' || c.status === 'PENDING',
   );
 
   const isPublic = !!shoppingList?.isPublic;
@@ -190,7 +185,7 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
                   listId={listId}
                   isPublic={isPublic}
                   shareCode={shareCode}
-                  shareLinkUrl={shoppingList?.shareLink?.universal}
+                  shareLinkUrl={shoppingList?.shareLink}
                 />
               ) : null}
 
@@ -252,6 +247,18 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
     </SubScreen>
   );
 };
+export const ShareList: typeof ShareListContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('shoppingListScreens.shareTitle'), back: goBack }}
+    >
+      <ShareListContent {...props} />
+    </HeldDataGate>
+  );
+};
+
 const styles = StyleSheet.create(theme => ({
   content: {
     flexGrow: 1,

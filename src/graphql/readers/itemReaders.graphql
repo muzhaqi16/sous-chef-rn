@@ -20,7 +20,6 @@ fragment ItemReaders on Item {
     id
     category {
       id
-      name
       type
       version
     }
@@ -29,12 +28,6 @@ fragment ItemReaders on Item {
   description
   displayUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   imageCredit {
     license
@@ -48,7 +41,6 @@ fragment ItemReaders on Item {
     url
   }
   imageUrl
-  level
   matchedVariation {
     id
     source
@@ -63,11 +55,6 @@ fragment ItemReaders on Item {
   packs {
     container {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      symbol
     }
     count
     each {
@@ -82,13 +69,6 @@ fragment ItemReaders on Item {
   quickAddUnit {
     id
     localizedSymbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   shelfLifeDays
   shelfLifeOpenedDays
@@ -99,11 +79,6 @@ fragment ItemReaders on Item {
   storeDepartment
   suggestedPackageUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    symbol
   }
   tags
   type

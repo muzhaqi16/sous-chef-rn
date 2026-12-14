@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Rule } from 'eslint';
@@ -16,13 +17,10 @@ const project = require('../../eslint/project.js') as {
   base: { rules: Record<string, unknown> };
   overrides: Array<{ rules?: Record<string, unknown> }>;
 };
-const syntax = require('../../eslint/restrictedSyntax.js') as {
-  PRODUCTION_SYNTAX: Array<{ id: string }>;
-  FEATURE_HOOK_SYNTAX: Array<{ id: string }>;
-  ACTION_CALLER_SYNTAX: Array<{ id: string }>;
-  FIELD_POLICY_SYNTAX: Array<{ id: string }>;
-  TEST_SYNTAX: Array<{ id: string }>;
-};
+const syntax = require('../../eslint/restrictedSyntax.js') as Record<
+  string,
+  unknown
+>;
 
 const levelOf = (entry: unknown) => (Array.isArray(entry) ? entry[0] : entry);
 const isError = (entry: unknown) => {
@@ -90,13 +88,12 @@ describe('sous-chef rule catalog', () => {
       path.join(ROOT, 'docs/rules/restricted-syntax.md'),
       'utf8',
     );
-    const ids = [
-      ...syntax.PRODUCTION_SYNTAX,
-      ...syntax.FEATURE_HOOK_SYNTAX,
-      ...syntax.ACTION_CALLER_SYNTAX,
-      ...syntax.FIELD_POLICY_SYNTAX,
-      ...syntax.TEST_SYNTAX,
-    ].map(entry => entry.id);
+    // Every list the module exports, so a new scoped list is covered the day
+    // it lands.
+    const ids = Object.entries(syntax)
+      .filter(([name]) => name.endsWith('_SYNTAX'))
+      .flatMap(([, list]) => list as Array<{ id: string }>)
+      .map(entry => entry.id);
 
     expect(ids.length).toBeGreaterThan(10);
     expect(ids.filter(id => !page.includes(`\`${id}\``))).toEqual([]);

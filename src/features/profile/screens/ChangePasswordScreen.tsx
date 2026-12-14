@@ -126,7 +126,8 @@ export const ChangePasswordScreen: React.FC = () => {
   // rules report elsewhere: the match rule on `confirmPassword`, the
   // must-differ rule on `newPassword`. Those re-run only for a sibling the
   // user has reached — a "required" under a field they have not typed in is
-  // feedback on nothing they did. Submit still waits on whole-schema `isValid`.
+  // feedback on nothing they did. Submit runs the whole schema and puts what
+  // is missing on each field.
   const setField = (field: keyof ChangePasswordForm, value: string) => {
     form.setValue(field, value, { shouldValidate: true });
     if (field !== 'newPassword' && form.getValues('newPassword') !== '') {
@@ -139,8 +140,6 @@ export const ChangePasswordScreen: React.FC = () => {
       void form.trigger('confirmPassword');
     }
   };
-
-  const isFormValid = form.formState.isValid;
 
   return (
     <SubScreen title={t('labels.changePassword')}>
@@ -202,7 +201,6 @@ export const ChangePasswordScreen: React.FC = () => {
           <Button
             variant="primary"
             onPress={form.handleSubmit(onSubmit, reportValidationErrors)}
-            disabled={!isFormValid}
             loading={isSubmitting}
           >
             {t('labels.changePassword')}

@@ -23,14 +23,14 @@ import {
   judgeDeduction,
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
-import { UsagePurpose } from '#graphql/generated/schemaTypes';
+import type { UsagePurpose } from '#entities/pantryItem/domain/usage';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
-import type { PantryActionModal_PantryItemFragment } from './PantryActionModal.generated';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
@@ -62,12 +62,12 @@ const PURPOSE_OPTIONS: Array<{
   labelKey: TranslationKey;
   value: UsagePurpose;
 }> = [
-  { labelKey: 'consumeItem.purposeCooking', value: UsagePurpose.Cooking },
-  { labelKey: 'labels.mealPrep', value: UsagePurpose.MealPrep },
-  { labelKey: 'usagePurpose.SNACK', value: UsagePurpose.Snack },
-  { labelKey: 'labels.general', value: UsagePurpose.General },
-  { labelKey: 'usagePurpose.GIFT', value: UsagePurpose.Gift },
-  { labelKey: 'consumeItem.purposeTransfer', value: UsagePurpose.Transfer },
+  { labelKey: 'consumeItem.purposeCooking', value: 'COOKING' },
+  { labelKey: 'labels.mealPrep', value: 'MEAL_PREP' },
+  { labelKey: 'usagePurpose.SNACK', value: 'SNACK' },
+  { labelKey: 'labels.general', value: 'GENERAL' },
+  { labelKey: 'usagePurpose.GIFT', value: 'GIFT' },
+  { labelKey: 'consumeItem.purposeTransfer', value: 'TRANSFER' },
 ];
 
 export const ConsumePantryItemModal: React.FC<ConsumePantryItemModalProps> = ({
@@ -106,7 +106,7 @@ interface ConsumeFormProps {
   shared: PantryActionSharedState;
   /** Taken from one batch, so no oldest-first order to explain. */
   fromBatch: boolean;
-  pantryItem: PantryActionModal_PantryItemFragment | null;
+  pantryItem: Pick<PantryItem, 'activeBatchCount'> | null;
   onClose: () => void;
   onConfirm: ConsumePantryItemModalProps['onConfirm'];
 }
@@ -274,7 +274,7 @@ const ConsumeFields: React.FC<{
             accessibilityRole="button"
             accessibilityLabel={t('consumeItem.optionalDetails')}
             accessibilityState={{ expanded: details }}
-            onPress={() => setDetails(!details)}
+            onPress={() => setDetails(shown => !shown)}
           >
             <Text role="body">{t('consumeItem.optionalDetails')}</Text>
           </AppPressable>

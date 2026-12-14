@@ -10,17 +10,6 @@ describe('IconButton', () => {
     mockOnPress.mockClear();
   });
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(
-      <IconButton
-        name="close"
-        onPress={mockOnPress}
-        accessibilityLabel="Close"
-      />,
-    );
-    expect(toJSON()).toBeTruthy();
-  });
-
   it('calls onPress when pressed', async () => {
     const user = userEvent.setup();
     render(

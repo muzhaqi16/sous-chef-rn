@@ -4,7 +4,6 @@
     "index.js",
     "App.tsx",
     "src/features/*/manifest.ts",
-    "src/features/*/manifest.static.ts",
     "src/features/*/screens/registration.ts",
     "src/features/*/screens/**/*.tsx",
     "src/screens/*.tsx",
@@ -15,7 +14,9 @@
     "src/apollo/config.ts",
     "src/services/performance/startupClock.ts",
     "src/services/performance/armStartupProfiling.ts",
-    "src/**/*.{ios,android}.{ts,tsx}"
+    "src/**/*.{ios,android}.{ts,tsx}",
+    "!src/**/__tests__/**",
+    "!src/**/*.test.*"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

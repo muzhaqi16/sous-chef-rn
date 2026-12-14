@@ -11,7 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
 
-import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
+import { useScanningState } from '#features/barcode/store/barcodeScannerStore';
 import { useBarcodeOutput } from './useBarcodeOutput';
 import { usePermission } from '#features/barcode/screens/usePermission';
 import { ThemedBarcodeMask } from '../components/ThemedBarcodeMask';
@@ -51,7 +51,7 @@ export const BarcodeScannerScreen: React.FC<
   // barcode state/hooks
   const hasNavigatedRef = useRef(false);
 
-  const { setScanning, resetScanner, isScanning } = useBarcodeScanner();
+  const { setScanning, resetScanner, isScanning } = useScanningState();
 
   // local UI state
   const [isActive, setIsActive] = useState(false);
@@ -280,7 +280,11 @@ export const BarcodeScannerScreen: React.FC<
           filled={{ size: 'xl', tone: 'scrim' }}
           accessibilityLabel={t('barcodeScanner.closeScanner')}
         />
-        <Text role="heading" style={styles.headerTitle}>
+        <Text
+          role="heading"
+          accessibilityRole="header"
+          style={styles.headerTitle}
+        >
           {t('labels.scanBarcode')}
         </Text>
         <IconButton

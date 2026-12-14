@@ -22,6 +22,7 @@
       "insufficientQuantity": "That is more than this pantry item holds",
       "rateLimitExceeded": "Too many requests. Please try again later",
       "reconnecting": "Reconnecting... You may see cached data.",
+      "needsConnection": "This needs a connection. Try again when you're back online.",
       "resourceConflict": "There's a conflict with this operation",
       "resourceNotFound": "The requested item was not found",
       "serviceUnavailable": "We're experiencing issues. Please try again shortly.",
@@ -154,7 +155,7 @@
     "changedElsewhereLatestShown": "This changed somewhere else after you opened it, so your change wasn't saved. The latest version is shown now.",
     "notFoundTitle": "Not Found",
     "addLowStockFailed": "Failed to add low stock items",
-    "saveLoginFailed": "Failed to save login information",
+    "saveLoginFailed": "Failed to save sign-in information",
     "searchFailed": "Search Error",
     "createListFailed": "Failed to create list",
     "listNameEmpty": "List name cannot be empty",
@@ -301,7 +302,6 @@
     "changePassword": "Change Password",
     "clear": "Clear",
     "clearAll": "Clear all",
-    "check": "Check",
     "clearInput": "Clear input",
     "clearRead": "Clear read",
     "close": "Close",
@@ -451,6 +451,7 @@
     "remainingWeight": "Remaining Weight",
     "remove": "Remove",
     "rename": "Rename",
+    "resetDeviceData": "Reset device data",
     "restockTo": "Restock To",
     "retake": "Retake",
     "retry": "Retry",
@@ -645,7 +646,7 @@
     "storeModeDesc": "Shop a list aisle by aisle from the store icon on the shopping list",
     "budgetAndPricesDesc": "Prices, estimates and budgets on your lists and in your pantry, with each list's budget behind the wallet icon. Off, prices stay hidden; a long-press on a list item still records what you paid.",
     "shareUsageData": "Share Usage Data",
-    "shareUsageDataDesc": "Help improve {{appName}} by sharing anonymous usage statistics",
+    "shareUsageDataDesc": "Help improve {{appName}} by sharing which screens you open and which actions you take",
     "resetSection": "Reset",
     "resetToDefaults": "Reset to Defaults",
     "resetToDefaultsDesc": "Reset all app settings to their default values",
@@ -666,8 +667,6 @@
     "placeholder": "Search…"
   },
   "settingRow": {
-    "enabled": "enabled",
-    "disabled": "disabled",
     "notSet": "not set",
     "tapToDisable": "Tap to disable {{label}}",
     "tapToEnable": "Tap to enable {{label}}",
@@ -679,7 +678,7 @@
   "navigation": {
     "tabs": {
       "shoppingList": "List",
-      "mealPlan": "Meal Plan"
+      "mealPlan": "Plan"
     }
   },
   "notFound": {
@@ -699,8 +698,6 @@
     "profileTooLargeBody": "The image is too large. Profile images must be under {{size}}MB.",
     "itemTooLargeBody": "The image is too large. Item photos must be under {{size}}MB.",
     "unreadableBody": "We couldn't read that image file. Please try a different one.",
-    "updateFailedTitle": "Update Failed",
-    "avatarUpdateFailedBody": "Failed to update profile avatar",
     "itemImageUpdateFailedBody": "Failed to update item image",
     "batchThrottledBody": "{{reason}} {{count}} photo(s) were not uploaded — try again shortly.",
     "batchPartialBody": "{{count}} photo(s) could not be uploaded.",
@@ -712,10 +709,19 @@
     "passwordRequired": "Password is required",
     "passwordMin": "Password must be at least 8 characters",
     "passwordMax": "Password must be at most 72 characters",
+    "passwordMaxBytes": "Password is too long. Letters with accents and other symbols count as more than one character.",
     "passwordLowercase": "At least one lowercase letter required",
     "passwordUppercase": "At least one uppercase letter required",
     "passwordNumber": "At least one number required",
-    "nameMin": "Name must be at least 2 characters"
+    "nameMin": "Name must be at least 2 characters",
+    "numberType": "Enter a number",
+    "numberMin": "Enter {{min}} or more",
+    "numberMax": "Enter {{max}} or less",
+    "numberMoreThan": "Enter more than {{more}}",
+    "numberLessThan": "Enter less than {{less}}",
+    "numberPositive": "Enter more than 0",
+    "numberNegative": "Enter less than 0",
+    "numberInteger": "Enter a whole number"
   },
   "quantityBadge": {
     "a11yLabel": "Quantity: {{quantity}}",
@@ -737,7 +743,9 @@
     "errorBody": "Something went wrong while loading. Check your connection and try again.",
     "offlineBody": "You're offline and this hasn't been downloaded yet. Reconnect to load it.",
     "partialTitle": "The rest needs a connection",
-    "partialBody": "This is what your device holds for now."
+    "partialBody": "This is what your device holds for now.",
+    "unavailableTitle": "Device storage is unavailable",
+    "unavailableBody": "Lists, pantries and homes can't open on this device. Resetting clears only this device's copy."
   },
   "tabBar": {
     "actionButtonHint": "Opens the action for the current tab",
@@ -833,7 +841,7 @@
     "checkLabel": "Always check the label: product data can be incomplete.",
     "stale": "Checked earlier; this may be out of date.",
     "needsConnection": "Connect to the internet to check this for your household.",
-    "checkFailed": "Couldn't check this for your household right now. Try again later."
+    "checkFailed": "Couldn't check this for your household right now."
   },
   "countries": {
     "AD": "Andorra",

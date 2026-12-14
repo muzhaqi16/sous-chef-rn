@@ -1,5 +1,5 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { lazyMessage, positiveDecimalRule } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 
@@ -18,10 +18,7 @@ export const correctWeightSchema: ObjectSchema<CorrectWeightFormValues> =
     weightInput: positiveDecimalRule('correctWeight.invalidWeight'),
     unitDisplay: string().defined(),
     selectedUnitId: string().nullable().defined(),
-    selectedUnitType: mixed<UnitType>()
-      .oneOf(Object.values(UnitType))
-      .nullable()
-      .defined(),
+    selectedUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
     definesCount: boolean().defined(),
     // A correction records why; a first count changes nothing held.
     reason: string()

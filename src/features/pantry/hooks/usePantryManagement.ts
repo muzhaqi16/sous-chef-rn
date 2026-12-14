@@ -3,19 +3,13 @@
  * new code should prefer those directly.
  */
 
-import type {
-  PantryItemFilters,
-  PantryItemOrderBy,
-} from '#graphql/generated/schemaTypes';
+import type { PantryItemFilters } from '#features/pantry/domain/pantryItemFilters';
 import { usePantryQuery, type PantryQueryOptions } from './usePantryQuery';
 import { usePantryStats } from './usePantryStats';
 import { usePantryItemMutations } from './mutations/usePantryItemMutations';
 
 export interface PantryManagementOptions extends PantryQueryOptions {
   filters?: PantryItemFilters | null;
-  orderBy?: PantryItemOrderBy | null;
-  /** Page size; defaults to the whole page (see `usePantryQuery`). */
-  first?: number;
 }
 
 export function usePantryManagement(
@@ -28,27 +22,14 @@ export function usePantryManagement(
       pantryItems,
       pantryStorageLocations,
       stats,
-      totalCount,
       loading,
-      error,
       hasResult,
       skipped,
-      hasMore,
-      isLoadingMore,
     },
-    actions: { refetch, loadMore },
-  } = usePantryQuery(
-    pantryId,
-    options?.filters,
-    options?.orderBy,
-    options?.first,
-    options,
-  );
+    actions: { refetch },
+  } = usePantryQuery(pantryId, options?.filters, options);
 
-  // Stats hook - computes location counts
-  // Use stats.totalItems for the "all" tab (always full count, not filtered)
-  // Use storageStateCounts from server when available
-  // Use storageLocationCounts from server for custom location tabs
+  // The "all" tab counts every stack, not the filtered set.
   const { locationCounts } = usePantryStats({
     pantryItems,
     totalCount: stats?.totalItems,
@@ -62,18 +43,12 @@ export function usePantryManagement(
     state: {
       items: pantryItems,
       pantryStorageLocations,
-      stats,
-      totalCount,
       loading,
-      error,
       hasResult,
       skipped,
       locationCounts,
-      hasMore,
-      isLoadingMore,
     },
     actions: {
-      loadMore,
       removeItem,
       refetch,
     },

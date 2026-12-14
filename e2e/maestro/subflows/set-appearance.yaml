@@ -1,0 +1,47 @@
+# Sets Profile > Appearance and returns to the Today tab. Each setting is
+# optional: THEME is a ThemePreference (LIGHT, DARK, SYSTEM), TEXT_SIZE a
+# FontScalePreference (sm, md, lg, xl). Its options' ids are
+# `kitTestIDs.segmentedOption(control, value)`.
+appId: dev.souschef.app
+name: Set appearance (subflow)
+tags:
+  - subflow
+---
+- tapOn:
+    id: tab-today
+- tapOn:
+    id: tab-profile
+- scrollUntilVisible:
+    element:
+      id: profile-menu-appearance
+- tapOn:
+    id: profile-menu-appearance
+- extendedWaitUntil:
+    visible:
+      id: appearance-screen
+    timeout: 10000
+- runFlow:
+    when:
+      true: ${THEME}
+    commands:
+      - tapOn:
+          id: appearance-theme-${THEME}
+      - assertVisible:
+          id: appearance-theme-${THEME}
+          checked: true
+- runFlow:
+    when:
+      true: ${TEXT_SIZE}
+    commands:
+      - tapOn:
+          id: appearance-font-scale-${TEXT_SIZE}
+      - assertVisible:
+          id: appearance-font-scale-${TEXT_SIZE}
+          checked: true
+- waitForAnimationToEnd
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: today-screen
+    timeout: 10000

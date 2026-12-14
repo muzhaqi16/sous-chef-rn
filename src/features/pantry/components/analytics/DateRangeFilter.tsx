@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { DateRange } from '#graphql/generated/schemaTypes';
+import type { DateRange } from '#features/pantry/domain/analytics';
 
 interface DateRangeOption {
   value: DateRange;
@@ -10,10 +10,10 @@ interface DateRangeOption {
 }
 
 const DATE_RANGE_OPTIONS: DateRangeOption[] = [
-  { value: DateRange.LastWeek, labelKey: 'dateRange.week' },
-  { value: DateRange.LastMonth, labelKey: 'dateRange.month' },
-  { value: DateRange.LastQuarter, labelKey: 'dateRange.quarter' },
-  { value: DateRange.LastYear, labelKey: 'dateRange.year' },
+  { value: 'LAST_WEEK', labelKey: 'dateRange.week' },
+  { value: 'LAST_MONTH', labelKey: 'dateRange.month' },
+  { value: 'LAST_QUARTER', labelKey: 'dateRange.quarter' },
+  { value: 'LAST_YEAR', labelKey: 'dateRange.year' },
 ];
 
 interface DateRangeFilterProps {

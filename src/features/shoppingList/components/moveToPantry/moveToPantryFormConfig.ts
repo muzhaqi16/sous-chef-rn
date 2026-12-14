@@ -5,7 +5,11 @@ import {
   positiveDecimalRule,
   quantityRule,
 } from '#utils/validation/common';
-import { StorageState, UnitType } from '#graphql/generated/schemaTypes';
+import {
+  STORAGE_STATES,
+  type StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
+import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 
@@ -48,8 +52,8 @@ export function statesPackagesAsSize({
   const count = parseDecimalInput(packageSizeInput ?? '');
   return (
     !!unitType &&
-    unitType !== UnitType.Count &&
-    packageSizeUnitType === UnitType.Count &&
+    unitType !== 'COUNT' &&
+    packageSizeUnitType === 'COUNT' &&
     parseFractionalInput(quantityInput ?? '') !== null &&
     Number.isInteger(count) &&
     count > 0
@@ -71,13 +75,8 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
         schema.trim().required(lazyMessage('moveToPantry.selectUnitError')),
     }),
   unitId: string().nullable().defined(),
-  unitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
-  storageState: mixed<StorageState>()
-    .oneOf(Object.values(StorageState))
-    .required(),
+  unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
+  storageState: mixed<StorageState>().oneOf(STORAGE_STATES).required(),
   expirationDate: date().optional(),
   removeFromList: boolean().defined(),
   actualPriceInput: optionalMoneyRule('errors.invalidAmountPaid'),
@@ -96,7 +95,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
         if (statesPackagesAsSize(context.parent)) return true;
         const count = parseFractionalInput(context.parent.quantityInput ?? '');
         return (
-          context.parent.unitType === UnitType.Count &&
+          context.parent.unitType === 'COUNT' &&
           count !== null &&
           Number.isInteger(count)
         );
@@ -125,10 +124,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
         !!context.parent.packageSizeUnitId,
     ),
   packageSizeUnitId: string().nullable().defined(),
-  packageSizeUnitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
+  packageSizeUnitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
 });
 
 export const moveToPantryDefaults = (

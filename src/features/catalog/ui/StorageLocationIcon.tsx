@@ -2,7 +2,7 @@ import React from 'react';
 import { withUnistyles } from 'react-native-unistyles';
 import type { IconSizeName } from '#components/atoms/Icon';
 import { sizes } from '#theme/foundations/sizes';
-import { StorageType } from '#graphql/generated/schemaTypes';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
 import Refrigerator from '#assets/icons/svg/storageLocations/refrigerator.svg';
 import Freezer from '#assets/icons/svg/storageLocations/freezer.svg';
 import PantryShelf from '#assets/icons/svg/storageLocations/pantry-shelf.svg';
@@ -29,19 +29,19 @@ const ThemedBoatRvStorage = withUnistyles(BoatRvStorage);
 const ThemedCustom = withUnistyles(Custom);
 
 const SVG_MAP: Record<StorageType, typeof ThemedCustom> = {
-  [StorageType.Refrigerator]: ThemedRefrigerator,
-  [StorageType.Freezer]: ThemedFreezer,
-  [StorageType.PantryShelf]: ThemedPantryShelf,
-  [StorageType.Cabinet]: ThemedCabinet,
-  [StorageType.Drawer]: ThemedDrawer,
-  [StorageType.Counter]: ThemedCounter,
-  [StorageType.Basement]: ThemedBasement,
-  [StorageType.Garage]: ThemedGarageOutdoor,
-  [StorageType.Outdoor]: ThemedGarageOutdoor,
-  [StorageType.Closet]: ThemedClosedStorage,
-  [StorageType.BoatStorage]: ThemedBoatRvStorage,
-  [StorageType.RvStorage]: ThemedBoatRvStorage,
-  [StorageType.Custom]: ThemedCustom,
+  REFRIGERATOR: ThemedRefrigerator,
+  FREEZER: ThemedFreezer,
+  PANTRY_SHELF: ThemedPantryShelf,
+  CABINET: ThemedCabinet,
+  DRAWER: ThemedDrawer,
+  COUNTER: ThemedCounter,
+  BASEMENT: ThemedBasement,
+  GARAGE: ThemedGarageOutdoor,
+  OUTDOOR: ThemedGarageOutdoor,
+  CLOSET: ThemedClosedStorage,
+  BOAT_STORAGE: ThemedBoatRvStorage,
+  RV_STORAGE: ThemedBoatRvStorage,
+  CUSTOM: ThemedCustom,
 };
 
 interface StorageLocationIconProps {

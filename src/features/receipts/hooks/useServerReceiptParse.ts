@@ -7,23 +7,20 @@ import {
 } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { backoffDelay } from '#utils/backoff';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { Telemetry } from '#services/telemetry';
-import {
-  ReceiptParseReadersFragmentDoc,
-  type ReceiptParseReadersFragment,
-} from '#graphql/readers/receiptParseReaders.generated';
+import { ReceiptParseReadersFragmentDoc } from '#graphql/readers/receiptParseReaders.generated';
 import {
   useReceiptDraft,
   useReceiptDraftActions,
   type ServerParseOutcome,
 } from '../store/receiptDraftStore';
-import { classifyCreateResult, outcomeOf } from '../utils/serverReceipt';
+import { classifyCreateResult, outcomeOf } from '../offline/serverReceipt';
 import { useIsLiveChannelOpen } from '#hooks/subscriptions/useIsLiveChannelOpen';
 import { onWorkSettled } from '#services/subscriptions/settledWork';
 import {
@@ -175,10 +172,9 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
       );
       // A finished parse (a resend, or a fast worker) is settled from what
       // the payload wrote to the cache, without a poll.
-      const parse = client.cache.readFragment<ReceiptParseReadersFragment>({
+      const parse = client.cache.readFragment({
         id: client.cache.identify({ __typename: 'ReceiptParse', id }),
         fragment: ReceiptParseReadersFragmentDoc,
-        optimistic: true,
       });
       const result = classifyCreateResult({
         accepted: !!appliedPayload(settled.data),

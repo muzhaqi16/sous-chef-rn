@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
@@ -10,18 +10,18 @@ import { TextLink } from '#components/atoms/TextLink';
 import {
   formatQuantityWithUnit,
   type QuantityDisplayOptions,
+  formatReading,
 } from '#utils/formatQuantity';
 import {
-  formatReading,
   readingOf,
   type MeasureShape,
   type ReadingSystem,
 } from '#domain/measure';
 import { Card } from '#components/atoms/Card';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
-import { NetWeightKind } from '#graphql/generated/schemaTypes';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
 import type { PhotoCreditValue } from '#types/attribution';
+import type { NetWeightKind } from '#domain/items/createItemMapping';
 import type { BrandListing } from '#features/barcode/hooks/useProductBrandListings';
 
 interface Item {
@@ -90,9 +90,9 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
   const netWeightLine =
     amount === null
       ? null
-      : item.netWeightKind === NetWeightKind.Serving
+      : item.netWeightKind === 'SERVING'
       ? t('barcode.servingAmount', { amount })
-      : item.netWeightKind === NetWeightKind.Reference
+      : item.netWeightKind === 'REFERENCE'
       ? t('barcode.referenceAmount', { amount })
       : amount;
 

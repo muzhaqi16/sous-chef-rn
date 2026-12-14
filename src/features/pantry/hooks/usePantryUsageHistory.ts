@@ -1,14 +1,17 @@
 import { useQuery } from '@apollo/client/react';
 import { usePagination } from '#hooks/utils/usePagination';
 import { GetPantryItemUsageHistoryDocument } from '#features/pantry/graphql/pantry.generated';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 import type { UsageRecord } from '#features/pantry/types';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { heldEntry } from '#utils/heldEntry';
 
 const PAGE_SIZE = 30;
 
 /** One page of a pantry item's usage ledger, oldest cursor forward. */
 export function usePantryUsageHistory(pantryItemId: string) {
+  const units = useUnitIndex();
   const { data, loading, error, refetch, observable } = useQuery(
     GetPantryItemUsageHistoryDocument,
     {
@@ -22,7 +25,11 @@ export function usePantryUsageHistory(pantryItemId: string) {
   );
 
   const connection = data?.pantryItem?.usageRecordsConnection;
-  const records: UsageRecord[] = connection?.edges.map(e => e.node) ?? [];
+  const records: UsageRecord[] =
+    connection?.edges.map(({ node }) => ({
+      ...node,
+      usageUnit: heldEntry(units, node.usageUnit),
+    })) ?? [];
 
   const totalCount = connection?.totalCount ?? records.length;
   const {

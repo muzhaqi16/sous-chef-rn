@@ -1,33 +1,30 @@
 import React from 'react';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
-import { MyRecipeCard_RecipeFragmentDoc } from './MyRecipeCard.generated';
+import type { Recipe } from '#entities/recipe/domain/recipe';
 import { RecipeCardView, type RecipeCardAction } from './RecipeCardView';
 import { recipeTotalMinutes } from '#features/recipes/utils/recipeTime';
 
 interface MyRecipeCardProps {
-  recipeRef: FragmentType<typeof MyRecipeCard_RecipeFragmentDoc>;
+  recipe: Pick<
+    Recipe,
+    | 'id'
+    | 'name'
+    | 'imageUrl'
+    | 'servings'
+    | 'prepTimeMinutes'
+    | 'cookTimeMinutes'
+    | 'totalTimeMinutes'
+  >;
   onPress: (id: string) => void;
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
 }
 
 export const MyRecipeCard: React.FC<MyRecipeCardProps> = ({
-  recipeRef,
+  recipe,
   onPress,
   onEdit,
   onDelete,
 }) => {
-  // Per-entity cache subscription: this card re-renders only when this Recipe's
-  // MyRecipeCard_recipe fields change.
-  const { data: recipe, complete } = useFragment({
-    fragment: MyRecipeCard_RecipeFragmentDoc,
-    fragmentName: 'MyRecipeCard_recipe',
-    from: recipeRef,
-  });
-
-  if (!complete) return null;
-
   const actions: RecipeCardAction[] = [];
   if (onEdit) {
     actions.push({

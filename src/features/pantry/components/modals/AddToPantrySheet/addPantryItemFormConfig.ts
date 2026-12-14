@@ -4,14 +4,15 @@ import {
   lazyMessage,
   quantityRule,
 } from '#utils/validation/common';
+import { UNIT_TYPES, type UnitType } from '#domain/measure';
 import {
-  StorageState,
-  ItemCondition,
-  AcquisitionMethod,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
+  STORAGE_STATES,
+  type ItemCondition,
+  type StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   ACQUISITION_METHOD_OPTIONS,
+  ITEM_CONDITION_OPTIONS,
   type OfferedAcquisitionMethod,
 } from '#features/pantry/utils/itemEnumLabels';
 import {
@@ -40,7 +41,7 @@ export const addPantryItemDefaults = (
   brand: '',
   category: '',
   expirationDate: null,
-  storageState: StorageState.Ambient,
+  storageState: 'AMBIENT',
   quantityInput: '1',
   unit: '',
   unitId: null,
@@ -52,14 +53,14 @@ export const addPantryItemDefaults = (
   storageLocation: '',
   selectedStorageLocationId: null,
   storageNotes: '',
-  condition: ItemCondition.Good,
+  condition: 'GOOD',
   tags: '',
   minQuantity: '',
   restockQuantity: '',
   storeName: '',
   storeId: null,
   costPerUnit: '',
-  acquisitionMethod: AcquisitionMethod.Purchased,
+  acquisitionMethod: 'PURCHASED',
 });
 
 export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
@@ -94,21 +95,14 @@ export const addPantryItemSchema: ObjectSchema<AddPantryItemFormData> = object({
   brand: string().defined(),
   category: string().defined(),
   expirationDate: date().nullable().defined(),
-  storageState: mixed<StorageState>()
-    .oneOf(Object.values(StorageState))
-    .defined(),
+  storageState: mixed<StorageState>().oneOf(STORAGE_STATES).defined(),
   unit: string().defined(),
   unitId: string().nullable().defined(),
-  unitType: mixed<UnitType>()
-    .oneOf(Object.values(UnitType))
-    .nullable()
-    .defined(),
+  unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
   storageLocation: string().defined(),
   selectedStorageLocationId: string().nullable().defined(),
   storageNotes: string().defined(),
-  condition: mixed<ItemCondition>()
-    .oneOf(Object.values(ItemCondition))
-    .defined(),
+  condition: mixed<ItemCondition>().oneOf(ITEM_CONDITION_OPTIONS).defined(),
   tags: string().defined(),
   minQuantity: string().defined(),
   restockQuantity: string().defined(),

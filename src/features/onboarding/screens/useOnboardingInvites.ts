@@ -1,8 +1,11 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { extractNodes } from '#utils/connectionUtils';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { personName } from '#utils/formatters/memberFormatters';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { useUser } from '#store/useAppStore';
+import type { PendingInvite } from '#features/onboarding/domain/pendingInvite';
 import { GetMyPendingInvitesDocument } from './useOnboardingInvites.generated';
 
 /** The account's pending home invitations, for the setup screen's cards. */
@@ -13,7 +16,15 @@ export function useOnboardingInvites() {
     userId ? {} : skipToken,
   );
   const held = usePreservedQueryData(data, undefined, userId ?? '');
-  const invites = extractNodes(held?.me?.pendingHomeInvitesConnection);
+  const invites: PendingInvite[] = extractNodes(
+    held?.me?.pendingHomeInvitesConnection,
+  ).map(invite => ({
+    id: invite.id,
+    homeName: invite.home.name,
+    role: invite.role,
+    inviterName:
+      firstNonBlank(invite.inviterName, personName(invite.inviter)) ?? null,
+  }));
   const state = useDataState({
     loading,
     error,
@@ -25,6 +36,9 @@ export function useOnboardingInvites() {
     invites,
     loading: !userId || (loading && !held),
     state,
-    refetch,
+    /** Asks the server again, as a retry after a failed read. */
+    refetch: () => {
+      void refetch();
+    },
   };
 }

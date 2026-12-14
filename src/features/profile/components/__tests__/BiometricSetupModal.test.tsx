@@ -81,7 +81,7 @@ describe('BiometricSetupModal', () => {
     render(<BiometricSetupModal {...defaultProps} />);
 
     await drainTimers();
-    expect(screen.getByText('Enable Face ID Login')).toBeTruthy();
+    expect(screen.getByText('Enable Face ID sign-in')).toBeTruthy();
   });
 
   it('renders the description for Face ID', async () => {
@@ -90,7 +90,7 @@ describe('BiometricSetupModal', () => {
     await drainTimers();
     expect(
       screen.getByText(
-        /Use Face ID to securely and quickly log into your account/,
+        /Use Face ID to sign in to your account quickly and securely/,
       ),
     ).toBeTruthy();
   });
@@ -241,7 +241,7 @@ describe('BiometricSetupModal', () => {
     render(<BiometricSetupModal {...defaultProps} />);
 
     await drainTimers();
-    expect(screen.getByText('Enable Touch ID Login')).toBeTruthy();
+    expect(screen.getByText('Enable Touch ID sign-in')).toBeTruthy();
   });
 
   // Android's `getSupportedBiometryType` answers with the first SENSOR it finds,
@@ -257,7 +257,7 @@ describe('BiometricSetupModal', () => {
     render(<BiometricSetupModal {...defaultProps} />);
 
     await drainTimers();
-    expect(screen.getByText('Enable Biometric Login')).toBeTruthy();
-    expect(screen.queryByText('Enable Fingerprint Login')).toBeNull();
+    expect(screen.getByText('Enable Biometric sign-in')).toBeTruthy();
+    expect(screen.queryByText('Enable Fingerprint sign-in')).toBeNull();
   });
 });

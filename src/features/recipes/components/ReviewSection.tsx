@@ -8,12 +8,13 @@ import { Icon } from '#components/atoms/Icon';
 import { RatingBreakdown } from './RatingBreakdown';
 import { ReviewCard } from './ReviewCard';
 import { WriteReviewSheet } from './WriteReviewSheet';
-import type { RecipeReviewFragment } from '#features/recipes/graphql/recipeFragments.generated';
+import type {
+  RecipeReview,
+  ReviewChanges,
+} from '#entities/recipe/domain/recipe';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DataStateView } from '#components/organisms/DataStateView';
-import type { DataState } from '#hooks/data/useDataState';
-import { ModerationContentType } from '#graphql/generated/schemaTypes';
 import {
   ReportContentSheet,
   type ReportTarget,
@@ -21,8 +22,8 @@ import {
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 interface ReviewSectionProps {
-  reviews: RecipeReviewFragment[];
-  reviewsState: DataState;
+  reviews: readonly RecipeReview[];
+  reviewsState: React.ComponentProps<typeof DataStateView>['state'];
   retryReviews: () => void;
   totalReviews: number;
   averageRating: number;
@@ -31,17 +32,14 @@ interface ReviewSectionProps {
   rating3Count: number;
   rating4Count: number;
   rating5Count: number;
-  userReview: RecipeReviewFragment | null;
+  userReview: RecipeReview | null;
   hasReviewed: boolean;
   isOwnRecipe: boolean;
   createReview: (rating: number, comment?: string) => Promise<void>;
-  updateReview: (
-    id: string,
-    input: { rating?: number; comment?: string },
-  ) => Promise<void>;
+  updateReview: (reviewId: string, changes: ReviewChanges) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
   toggleHelpful: (reviewId: string, isHelpful: boolean) => Promise<void>;
-  hasVotedHelpful: (review: RecipeReviewFragment) => boolean;
+  hasVotedHelpful: (review: Pick<RecipeReview, 'id'>) => boolean;
   submitting: boolean;
 }
 
@@ -155,7 +153,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
               onReport={authorId =>
                 setReportTarget({
                   reportedUserId: authorId,
-                  contentType: ModerationContentType.RecipeReview,
+                  contentType: 'RECIPE_REVIEW',
                   contentId: review.id,
                 })
               }
@@ -176,7 +174,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
       {/* Write/Edit Review Sheet */}
       <WriteReviewSheet
         visible={sheetVisible}
-        existingReviewId={userReview?.id ?? null}
+        existingReview={userReview}
         onSubmit={handleSubmit}
         onClose={() => setSheetVisible(false)}
         submitting={submitting}

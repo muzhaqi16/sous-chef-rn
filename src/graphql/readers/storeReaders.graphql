@@ -4,8 +4,9 @@ fragment StoreReaders on Store {
   address
   chain {
     id
-    name
   }
   name
+  ownerHomeId
+  ownerUserId
   storeNumber
 }

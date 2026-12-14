@@ -5,7 +5,9 @@ import {
 } from '#apollo/offlineQueue/replayRegistry';
 import {
   reconcileCreateMealPlanItemReplay,
+  settleGoneMealPlan,
   settleGoneMealPlanItem,
+  settleGoneMealTemplate,
 } from '../replayReconcilers';
 
 const MINTED_ID = 'minted-meal-1';
@@ -64,8 +66,12 @@ describe('a replayed meal create the server converged onto a held meal', () => {
   });
 });
 
-describe('a replayed meal delete the server has no row for', () => {
-  it('is settled as moot', () => {
-    expect(GONE_REPLAYS.DeleteMealPlanItem).toBe(settleGoneMealPlanItem);
+describe('a replayed delete the server has no row for', () => {
+  it.each([
+    ['DeleteMealPlanItem', settleGoneMealPlanItem],
+    ['DeleteMealPlan', settleGoneMealPlan],
+    ['DeleteMealTemplate', settleGoneMealTemplate],
+  ])('is settled as moot for %s', (operation, settle) => {
+    expect(GONE_REPLAYS[operation]).toBe(settle);
   });
 });

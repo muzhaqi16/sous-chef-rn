@@ -1,0 +1,171 @@
+/**
+ * Moves a stack onto another tracking unit: preview what the change would do,
+ * online, since only the server finds the route; then make it at the version
+ * the preview read, shown on the rows in the figures the person confirmed and
+ * sent when the server is reachable.
+ */
+import { useApolloClient } from '@apollo/client/react';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import { openSeen, see } from '#apollo/pendingWrites/seen';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import { settleMutation } from '#apollo/utils/settleMutation';
+import type { Seen } from '#domain/seen';
+import type {
+  ChangeOutcome,
+  PreviewOutcome,
+  UnitChangePreview,
+  UnitChangeRequest,
+} from '#features/pantry/domain/unitChange';
+import {
+  ChangePantryItemUnitDocument,
+  PreviewPantryItemUnitChangeDocument,
+  type PreviewPantryItemUnitChangeQuery,
+} from '#features/pantry/hooks/usePantryUnitChange.generated';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { useIsApiUnavailable } from '#store/useAppStore';
+import { useTranslation } from '#i18n';
+import { errorService } from '#services/errorService';
+import { isVersionConflictCode } from '#apollo/utils/versionConflict';
+import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import {
+  changePantryItemUnitWrite,
+  type UnitChangeInputs,
+} from './localWrites';
+
+type PreviewAnswer =
+  PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];
+
+/** The preview as the app reads it; null where the device holds neither unit. */
+const toUnitChangePreview = (
+  answer: PreviewAnswer,
+  units: UnitIndex,
+): UnitChangePreview | null => {
+  const fromUnit = units.get(answer.fromUnit.id);
+  const toUnit = units.get(answer.toUnit.id);
+  return fromUnit && toUnit ? previewOf(answer, fromUnit, toUnit) : null;
+};
+
+const previewOf = (
+  answer: PreviewAnswer,
+  fromUnit: UnitChangePreview['fromUnit'],
+  toUnit: UnitChangePreview['toUnit'],
+): UnitChangePreview => ({
+  method: answer.method,
+  exact: answer.exact,
+  quantityIgnored: answer.quantityIgnored,
+  fromUnit,
+  toUnit,
+  quantityBefore: answer.quantityBefore,
+  quantityAfter: answer.quantityAfter,
+  heldQuantityAfter: answer.heldQuantityAfter,
+  batches: answer.batches.map(({ batchId, quantityBefore, quantityAfter }) => ({
+    batchId,
+    quantityBefore,
+    quantityAfter,
+  })),
+  minQuantityAfter: answer.minQuantityAfter,
+  restockQuantityAfter: answer.restockQuantityAfter,
+  dropsNetWeight: answer.dropsNetWeight,
+  dropsPortions: answer.dropsPortions,
+  dropsThresholds: answer.dropsThresholds,
+  conflictingPantryItemId: answer.conflictingPantryItemId,
+  displayAmountAfter: answer.displayAmountAfter,
+  refusal: answer.refusal && {
+    code: answer.refusal.code,
+    field: answer.refusal.field,
+    needsResolution:
+      answer.refusal.code === ErrorCode.UnitChangeNeedsResolution,
+  },
+});
+
+/** What the stack shows until answered, as `preview` figured the change. */
+const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
+  toUnit: { id: preview.toUnit.id },
+  quantity: preview.quantityAfter,
+  heldQuantity: preview.heldQuantityAfter,
+  minQuantity: preview.minQuantityAfter,
+  restockQuantity: preview.restockQuantityAfter,
+  shown: preview.displayAmountAfter,
+  batches: preview.batches.flatMap(({ batchId, quantityAfter }) =>
+    batchId ? [{ batchId, quantity: quantityAfter }] : [],
+  ),
+  dropsNetWeight: preview.dropsNetWeight,
+  dropsPortions: preview.dropsPortions,
+});
+
+export function usePantryUnitChange() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+  const isApiUnavailable = useIsApiUnavailable();
+  const units = useUnitIndex();
+  const settle: WriteSettle = {
+    fallback: t('unitChange.failed'),
+    present: 'none',
+  };
+  const unitChange = useLocalWrite(changePantryItemUnitWrite, settle);
+
+  /** Makes the change confirmed from `preview` of stack `id`, at the version it read. */
+  const change = async (
+    id: string,
+    request: UnitChangeRequest,
+    seen: Seen,
+    preview: UnitChangePreview,
+  ): Promise<ChangeOutcome> => {
+    const lock = openSeen(seen, id);
+    const settled = lock
+      ? await unitChange.send(
+          { input: { id, ...request, version: lock.version } },
+          shownAsPreviewed(preview),
+          { seen: lock },
+        )
+      : await settleMutation(
+          () => Promise.reject(new UnreadVersionError('PantryItem')),
+          { document: ChangePantryItemUnitDocument, ...settle },
+        );
+    if (settled.status !== 'failed') return { status: 'changed' };
+    const failure = settled.failure;
+    if (isVersionConflictCode(failure?.code)) {
+      return { status: 'conflict' };
+    }
+    return {
+      status: 'failed',
+      field: failure?.field ?? null,
+      message: failure?.body ?? t('unitChange.failed'),
+    };
+  };
+
+  /** What moving stack `id` as `request` would do, and the stack as it read. */
+  const preview = async (
+    id: string,
+    request: UnitChangeRequest,
+  ): Promise<PreviewOutcome> => {
+    if (isApiUnavailable) return { status: 'offline' };
+    // Under `errorPolicy: 'all'` a failed read resolves with its error.
+    const result = await client
+      .query({
+        query: PreviewPantryItemUnitChangeDocument,
+        variables: { input: { id, ...request } },
+        fetchPolicy: 'no-cache',
+      })
+      .catch((error: unknown) => ({ data: undefined, error }));
+    if (result.error) {
+      errorService.reportError(result.error, {
+        operation: 'Preview unit change',
+      });
+      return { status: 'failed' };
+    }
+    const answer = result.data?.previewPantryItemUnitChange;
+    const shown = answer && toUnitChangePreview(answer, units);
+    if (!answer || !shown) return { status: 'failed' };
+    return {
+      status: 'ready',
+      preview: shown,
+      seen: see({ id, version: answer.version }),
+    };
+  };
+
+  return { preview, change };
+}

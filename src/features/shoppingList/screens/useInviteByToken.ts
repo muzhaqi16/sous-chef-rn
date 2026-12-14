@@ -5,7 +5,7 @@ import {
 } from '#features/notifications/hooks/useInvitationActions';
 import { useUserId } from '#store/useAppStore';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import {
   CollaboratorStatus,
   InviteStatus,
@@ -15,9 +15,10 @@ import {
   AcceptInvite_HomeInviteFragmentDoc,
   GetHomeInviteByTokenDocument,
   GetShoppingListInviteByTokenDocument,
-  type AcceptInvite_ShoppingListInviteFragment,
-  type AcceptInvite_HomeInviteFragment,
 } from '#features/shoppingList/screens/AcceptInvite.generated';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
+import type { MembershipRole } from '#entities/home/domain/home';
+import type { InviteDisplay } from '#features/shoppingList/domain/invite';
 
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 
@@ -100,10 +101,25 @@ export function useInviteByToken(token: string | undefined) {
     );
   };
 
-  const shoppingListInviteDisplay: AcceptInvite_ShoppingListInviteFragment | null =
-    shoppingListInvite && listFragment.complete ? listFragment.data : null;
-  const homeInviteDisplay: AcceptInvite_HomeInviteFragment | null =
-    homeInvite && homeFragment.complete ? homeFragment.data : null;
+  const inviteDisplay: InviteDisplay | null =
+    shoppingListInvite && listFragment.complete
+      ? {
+          inviterName: listFragment.data.inviterName,
+          inviter: listFragment.data.invitedBy,
+          name: listFragment.data.shoppingList.name,
+          description: listFragment.data.shoppingList.description,
+        }
+      : homeInvite && homeFragment.complete
+      ? {
+          inviterName: homeFragment.data.inviterName,
+          inviter: homeFragment.data.inviter,
+          name: homeFragment.data.home.name,
+          description: null,
+        }
+      : null;
+  const inviteRole: CollaboratorRole | MembershipRole | null =
+    (invitationType === 'home' ? homeInvite?.role : shoppingListInvite?.role) ??
+    null;
 
   // A token names one kind of invite, so the other query answers null.
   const inviteState = useDataState({
@@ -121,12 +137,8 @@ export function useInviteByToken(token: string | undefined) {
       void homeQuery.refetch();
       void listQuery.refetch();
     },
-    inviteRole:
-      (invitationType === 'home'
-        ? homeInvite?.role
-        : shoppingListInvite?.role) ?? null,
-    shoppingListInviteDisplay,
-    homeInviteDisplay,
+    inviteRole,
+    inviteDisplay,
     accept,
     decline,
   };

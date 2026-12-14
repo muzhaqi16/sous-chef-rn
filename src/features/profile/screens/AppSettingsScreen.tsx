@@ -2,31 +2,35 @@ import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { StyleSheet } from 'react-native-unistyles';
 import { SettingSwitch } from '#components/molecules/SettingSwitch';
+import { SettingPressRow } from '#components/molecules/SettingPressRow';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { SubScreen } from '#components/templates/SubScreen';
 import {
   useAppSettings,
   type AppSettings,
 } from '#features/profile/hooks/useAppSettings';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { UnitSystem } from '#entities/account/domain/account';
 import { ModalPicker } from '#components/molecules/ModalPicker';
-import { AppPressable } from '#components/atoms/AppPressable';
 import {
-  useAppStore,
+  useHapticFeedbackOn,
   useShowNavigationLabels,
+  useUsageDataConsent,
   useUserId,
 } from '#store/useAppStore';
-import { useStore } from '#store';
-import { replayTipsFor } from '#hooks/settings/useFeatureHint';
+import {
+  recordUsageDataConsent,
+  setNavigationLabelsShown,
+} from '#store/accessors';
+import { setHapticFeedbackOn } from '#store/preferenceAccessors';
+import { telemetryConfig } from '#store/telemetryAccessors';
+import { replayTipsFor } from '#store/tipAccessors';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { useUserPreferences } from '#hooks/settings/useUserPreferences';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { executeAsyncWithCleanup } from '#utils/finallyHelpers';
 import { Telemetry } from '#services/telemetry';
-import { Text } from '#components/atoms/Text';
-import { useDataState } from '#hooks/data/useDataState';
+import { useDataState } from '#hooks/app/useDataState';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { useReceiptPhotoConsent } from '#features/receipts/hooks/useReceiptPhotoConsent';
@@ -41,7 +45,6 @@ export const AppSettingsScreen: React.FC = () => {
     settings,
     loading,
     hasLoadedSettings,
-    error,
     refetch,
     updateAppSetting,
     resetToDefaults,
@@ -51,22 +54,12 @@ export const AppSettingsScreen: React.FC = () => {
   // to come from `hasLoadedSettings`.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: hasLoadedSettings,
     isEmpty: false,
   });
 
-  // PERFORMANCE: Use selective selectors instead of inline functions
-  const hapticFeedbackEnabled = useAppStore(
-    state => state.hapticFeedbackEnabled,
-  );
-  const setHapticFeedbackEnabled = useAppStore(
-    state => state.setHapticFeedbackEnabled,
-  );
+  const hapticFeedbackEnabled = useHapticFeedbackOn();
   const showNavigationLabels = useShowNavigationLabels();
-  const setShowNavigationLabels = useAppStore(
-    state => state.setShowNavigationLabels,
-  );
 
   // Per-user preferences
   const {
@@ -81,14 +74,12 @@ export const AppSettingsScreen: React.FC = () => {
     useReceiptPhotoConsent();
 
   // Telemetry consent
-  const userConsent = useAppStore(state => state.userConsent);
-  const setUserConsent = useAppStore(state => state.setUserConsent);
+  const userConsent = useUsageDataConsent();
 
   const handleConsentChange = (consent: boolean) => {
-    setUserConsent(consent);
+    recordUsageDataConsent(consent);
     // Immediately update running telemetry service to respect new consent
-    const config = useStore.getState().getTelemetryConfig();
-    Telemetry.updateConfig(config);
+    Telemetry.updateConfig(telemetryConfig());
   };
 
   /**
@@ -142,10 +133,10 @@ export const AppSettingsScreen: React.FC = () => {
   // `ModalPicker`, NOT `@react-native-picker/picker`: on Android its dropdown is
   // an Activity-themed DIALOG that follows the OS `uiMode`, not the app's theme
   // (so do `Alert.alert` and the date pickers).
-  const unitSystemOptions = [
-    { label: t('settings.unitMetric'), value: UnitSystem.Metric },
-    { label: t('settings.unitImperial'), value: UnitSystem.Imperial },
-    { label: t('settings.unitSystemDefault'), value: UnitSystem.System },
+  const unitSystemOptions: { label: string; value: UnitSystem }[] = [
+    { label: t('settings.unitMetric'), value: 'METRIC' },
+    { label: t('settings.unitImperial'), value: 'IMPERIAL' },
+    { label: t('settings.unitSystemDefault'), value: 'SYSTEM' },
   ];
   const selectedUnitLabel =
     unitSystemOptions.find(o => o.value === settings.preferredUnitSystem)
@@ -177,23 +168,14 @@ export const AppSettingsScreen: React.FC = () => {
       title={t('labels.appSettings')}
       testID={profileTestIDs.settingsScreen}
     >
-      <SettingsSection variant="inset" title={t('settings.unitsSection')}>
-        <AppPressable
-          haptic
+      <SettingsSection title={t('settings.unitsSection')}>
+        <SettingPressRow
           testID={profileTestIDs.settingsUnitSystemPicker}
-          style={styles.pickerContainer}
+          title={t('settings.preferredUnitSystem')}
+          value={selectedUnitLabel}
+          trailingIcon="chevron-forward"
           onPress={() => setUnitPickerVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('settings.preferredUnitSystem')}
-          accessibilityValue={{ text: selectedUnitLabel }}
-        >
-          <Text role="bodyStrong" tone="secondary">
-            {t('settings.preferredUnitSystem')}
-          </Text>
-          <Text role="caption" tone="accent" style={styles.picker}>
-            {selectedUnitLabel}
-          </Text>
-        </AppPressable>
+        />
         <ModalPicker
           label={t('settings.preferredUnitSystem')}
           visible={unitPickerVisible}
@@ -207,7 +189,7 @@ export const AppSettingsScreen: React.FC = () => {
         />
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('settings.features')}>
+      <SettingsSection title={t('settings.features')}>
         <SettingSwitch
           testID={profileTestIDs.settingsShowTutorialsSwitch}
           title={t('settings.showTutorials')}
@@ -215,22 +197,14 @@ export const AppSettingsScreen: React.FC = () => {
           value={settings.showTutorials}
           onValueChange={value => handleSettingChange('showTutorials', value)}
         />
-        <AppPressable
-          haptic
+        {/* Acts in place, so it promises no screen: a replay, not a chevron. */}
+        <SettingPressRow
           testID={profileTestIDs.settingsReplayTips}
-          style={styles.pickerContainer}
+          title={t('settings.replayTips')}
+          description={t('settings.replayTipsDesc')}
+          trailingIcon="refresh"
           onPress={handleReplayTips}
-          accessibilityRole="button"
-          accessibilityLabel={t('settings.replayTips')}
-          accessibilityHint={t('settings.replayTipsDesc')}
-        >
-          <Text role="bodyStrong" tone="secondary">
-            {t('settings.replayTips')}
-          </Text>
-          <Text role="caption" tone="secondary" style={styles.picker}>
-            {t('settings.replayTipsDesc')}
-          </Text>
-        </AppPressable>
+        />
         <SettingSwitch
           testID={profileTestIDs.settingsReceiptPhotosSwitch}
           title={t('receipts.photoSetting.title')}
@@ -242,20 +216,20 @@ export const AppSettingsScreen: React.FC = () => {
         />
       </SettingsSection>
 
-      <SettingsSection variant="inset" title={t('settings.experience')}>
+      <SettingsSection title={t('settings.experience')}>
         <SettingSwitch
           testID={profileTestIDs.settingsHapticFeedbackSwitch}
           title={t('settings.hapticFeedback')}
           description={t('settings.hapticFeedbackDesc')}
           value={hapticFeedbackEnabled}
-          onValueChange={setHapticFeedbackEnabled}
+          onValueChange={setHapticFeedbackOn}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsNavigationLabelsSwitch}
           title={t('settings.navigationLabels')}
           description={t('settings.navigationLabelsDesc')}
           value={showNavigationLabels}
-          onValueChange={setShowNavigationLabels}
+          onValueChange={setNavigationLabelsShown}
         />
         <SettingSwitch
           testID={profileTestIDs.settingsShowShoppingListImagesSwitch}
@@ -276,7 +250,7 @@ export const AppSettingsScreen: React.FC = () => {
       </SettingsSection>
 
       {storeModeOffered || budgetAndPricesOffered ? (
-        <SettingsSection variant="inset" title={t('labels.shopping')}>
+        <SettingsSection title={t('labels.shopping')}>
           {storeModeOffered ? (
             <SettingSwitch
               testID={profileTestIDs.settingsStoreModeSwitch}
@@ -300,7 +274,7 @@ export const AppSettingsScreen: React.FC = () => {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection variant="inset" title={t('settings.resetSection')}>
+      <SettingsSection title={t('settings.resetSection')}>
         <SettingSwitch
           title={t('settings.resetToDefaults')}
           description={t('settings.resetToDefaultsDesc')}
@@ -312,18 +286,5 @@ export const AppSettingsScreen: React.FC = () => {
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  pickerContainer: {
-    padding: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    marginBottom: theme.spacing.sm,
-  },
-  picker: {
-    marginTop: theme.spacing.sm,
-  },
-}));
 
 export default AppSettingsScreen;

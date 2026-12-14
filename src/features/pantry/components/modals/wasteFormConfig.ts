@@ -1,7 +1,10 @@
 import { boolean, mixed, object, string, type ObjectSchema } from 'yup';
-import { WasteReason } from '#graphql/generated/schemaTypes';
+import type { WasteReason } from '#entities/pantryItem/domain/usage';
 import { heldToStock } from '#features/pantry/utils/judgeDeduction';
-import { DEFAULT_WASTE_REASON } from '#features/pantry/utils/wasteReasons';
+import {
+  DEFAULT_WASTE_REASON,
+  WASTE_REASON_OPTIONS,
+} from '#features/pantry/utils/wasteReasons';
 import {
   formatQuantityForInput,
   resolveQuantityNotation,
@@ -36,7 +39,9 @@ export const untypedAmount = (shared: PantryActionSharedState) =>
 // The amount is held to the stock in `useForm`'s `context`.
 export const wasteSchema: ObjectSchema<WasteFormValues> = object({
   amountInput: heldToStock('waste', untypedAmount),
-  wasteReason: mixed<WasteReason>().oneOf(Object.values(WasteReason)).defined(),
+  wasteReason: mixed<WasteReason>()
+    .oneOf(WASTE_REASON_OPTIONS.map(({ value }) => value))
+    .defined(),
   isComposted: boolean().defined(),
   isRecycled: boolean().defined(),
   notes: string().defined(),

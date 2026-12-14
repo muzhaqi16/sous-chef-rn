@@ -1,5 +1,4 @@
-import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
  * The server's answer to `send` (a `network-only` query), or `undefined`.
@@ -9,7 +8,7 @@ import { isApiUnavailable } from '#store/slices/networkSlice';
 export async function fromServer<TData>(
   send: () => Promise<{ data?: TData; error?: unknown }>,
 ): Promise<TData | undefined> {
-  if (isApiUnavailable(useStore.getState())) return undefined;
+  if (isApiUnavailable()) return undefined;
   const { data, error } = await send();
   return error ? undefined : data;
 }

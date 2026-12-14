@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * A config object that sets a rule REPLACES that rule's options rather than
  * merging them, so an override that retypes a shorter `no-restricted-imports`
@@ -62,6 +63,8 @@ const ALLOWED_DROPS: Record<string, string[]> = {
     'date-fns#formatRelative',
     'date-fns#formatDuration',
     'date-fns#lightFormat',
+    // A test builds a store's persist layer the way the wrapper does.
+    'zustand/middleware#persist',
   ],
   // A paged photo carousel: FlashList has no `pagingEnabled`.
   'src/features/catalog/ui/ItemPhotoCarousel.tsx': ['react-native#FlatList'],
@@ -95,6 +98,9 @@ const ALLOWED_DROPS: Record<string, string[]> = {
     'react-native-turbo-image#*',
     '@react-native-vector-icons/ionicons#*',
   ],
+  // The wrapper IS the mechanism the `persist` ban points at.
+  'src/store/persistedStores.ts': ['zustand/middleware#persist'],
+  'src/utils/validation/number.ts': ['yup#number'],
 };
 
 const base = config.rules[RULE];

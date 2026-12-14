@@ -33,7 +33,7 @@ export function socketCloseOf(
  * JSON after a go.apollo.dev URL; a development build carries the text.
  */
 const STORE_RESET_TEXT = 'Store reset while query was in flight';
-const STORE_RESET_CODE = 92;
+const STORE_RESET_CODE = 96;
 const APOLLO_ERROR_URL = 'https://go.apollo.dev/c/err#';
 
 export function isStoreResetCancellation(error: unknown): boolean {
@@ -86,7 +86,7 @@ export const isDataStoreContention = (error: unknown) =>
 const INVALIDATED =
   /Key\s*Permanently\s*Invalidated|BiometryCurrentSet|changed or deleted their auth|Authentication tag verification failed/i;
 
-// react-native-keychain rejects every `CryptoFailedException` as
+// react-native-keychain (10.0.0; no probe) rejects every `CryptoFailedException` as
 // `E_CRYPTO_FAILED`, and its biometric handler builds one for EVERY androidx
 // outcome — a cancel included — formatted `code: <n>, msg: …`. Only the prompt
 // callback writes that marker, so it means authentication ended without

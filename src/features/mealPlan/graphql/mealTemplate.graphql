@@ -1,98 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetMealTemplates(
-  $filters: MealTemplateFilters
-  $first: Int
-  $after: String
-  $orderBy: MealTemplateOrderBy
-) {
-  mealTemplates(
-    filters: $filters
-    first: $first
-    after: $after
-    orderBy: $orderBy
-  ) {
-    edges {
-      node {
-        id
-        ...MealTemplateDisplay
-      }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-query GetMealTemplate($id: ID!, $itemsFirst: Int!, $itemsAfter: String) {
-  mealTemplate(id: $id) {
-    id
-    ...MealTemplateDisplay
-    itemsConnection(first: $itemsFirst, after: $itemsAfter) {
-      edges {
-        node {
-          id
-          ...MealTemplateItemFragment
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
-# All-inline detail for the template builder/editor form (no masked fragments,
-# so every field is read directly). Item mutations write these same
-# MealTemplateItem fields and the template's `itemsConnection` edges, so the
-# form stays in sync.
-query GetMealTemplateForEdit($id: ID!, $itemsFirst: Int!, $itemsAfter: String) {
-  mealTemplate(id: $id) {
-    id
-    name
-    description
-    category
-    defaultServings
-    tags
-    updatedAt
-    itemsConnection(first: $itemsFirst, after: $itemsAfter) {
-      edges {
-        node {
-          id
-          dayOffset
-          mealType
-          customMealName
-          servings
-          notes
-          # The editor WRITES this field (picking a recipe, or replacing one
-          # with a custom name), so it has to READ it too.
-          recipe {
-            version
-            id
-            name
-            imageUrl
-            servings
-            totalTimeMinutes
-          }
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -116,7 +22,9 @@ mutation DeleteMealTemplate($input: DeleteMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -125,10 +33,10 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
   createMealTemplate(input: $input) {
     __typename
     ... on CreateMealTemplatePayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
-        ...MealTemplateDisplay
       }
     }
     ... on Error {
@@ -141,7 +49,9 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -150,10 +60,10 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
   updateMealTemplate(input: $input) {
     __typename
     ... on UpdateMealTemplatePayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
-        ...MealTemplateDisplay
       }
     }
     ... on Error {
@@ -166,15 +76,18 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation AddTemplateItem($input: AddTemplateItemInput!) {
-  addTemplateItem(input: $input) {
+mutation CreateMealTemplateItem($input: CreateMealTemplateItemInput!) {
+  createMealTemplateItem(input: $input) {
     __typename
-    ... on AddTemplateItemPayload {
+    ... on CreateMealTemplateItemPayload {
+      converged
       mealTemplate {
         id
         ...MealTemplateReaders
@@ -194,19 +107,21 @@ mutation AddTemplateItem($input: AddTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation UpdateTemplateItem($input: UpdateTemplateItemInput!) {
-  updateTemplateItem(input: $input) {
+mutation UpdateMealTemplateItem($input: UpdateMealTemplateItemInput!) {
+  updateMealTemplateItem(input: $input) {
     __typename
-    ... on UpdateTemplateItemPayload {
+    ... on UpdateMealTemplateItemPayload {
+      converged
       mealTemplateItem {
         id
         ...MealTemplateItemReaders
-        ...MealTemplateItemFragment
       }
       mealTemplate {
         id
@@ -223,15 +138,18 @@ mutation UpdateTemplateItem($input: UpdateTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation RemoveTemplateItem($input: RemoveTemplateItemInput!) {
-  removeTemplateItem(input: $input) {
+mutation DeleteMealTemplateItem($input: DeleteMealTemplateItemInput!) {
+  deleteMealTemplateItem(input: $input) {
     __typename
-    ... on RemoveTemplateItemPayload {
+    ... on DeleteMealTemplateItemPayload {
+      converged
       mealTemplateItem {
         id
       }
@@ -250,17 +168,9 @@ mutation RemoveTemplateItem($input: RemoveTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
-  }
-}
-
-# Event read-back — see `MealPlanForEvent`. A template created by another
-# member arrives as an id; the browser sheet's list needs `MealTemplateDisplay`
-# to be complete before the template can join it.
-query MealTemplateForEvent($id: ID!) {
-  mealTemplate(id: $id) {
-    id
-    ...MealTemplateDisplay
   }
 }

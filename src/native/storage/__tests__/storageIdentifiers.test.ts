@@ -1,6 +1,5 @@
-import { createMMKV } from 'react-native-mmkv';
-import { RECOVERY_STORAGE_KEY } from '../mmkv';
-import { STORAGE_KEY } from '#store/persistedKeys';
+import { createMMKV, existsMMKV } from 'react-native-mmkv';
+import { purgeRecoveryStorage } from '../mmkv';
 
 jest.mock('#native/storage/deviceKey', () => ({
   DeviceKeyManager: {
@@ -12,21 +11,14 @@ jest.mock('#native/storage/deviceKey', () => ({
 }));
 
 /**
- * The strings this app has shipped for what is on disk. MMKV opens a file by
- * its id and the root store reads its blob by key, so changing one strands
- * every installed user's data: signed in, preferences and the offline queue
- * are gone at the next launch, and nothing fails at build time. A change here
- * is a migration, not an edit. The keychain's names are pinned in
- * `keychainServiceNames.test.ts`.
+ * The ids this app has shipped for what is on disk. MMKV opens a file by its id
+ * and the root store reads its blob under the same string, so an update that
+ * names either differently strands every installed user's data: signed in,
+ * preferences and the offline queue are gone at the next launch. A change here
+ * is a migration, not an edit. The keychain's are `keychainUpgrade.test.ts`.
  */
 describe('storage identifiers', () => {
-  it('are exactly the ids and keys this app has shipped', () => {
-    // The MMKV file's id and the root store's key are one constant.
-    expect(STORAGE_KEY).toBe('sous-chef-storage');
-    expect(RECOVERY_STORAGE_KEY).toBe('sous-chef-storage-recovery');
-  });
-
-  it('opens the encrypted file under that id, with the key and its cipher', async () => {
+  it('opens the encrypted file the shipped build wrote, with the key and its cipher', async () => {
     const env = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     let mmkv!: typeof import('../mmkv');
@@ -43,5 +35,20 @@ describe('storage identifiers', () => {
       encryptionKey: 'test-encryption-key',
       encryptionType: 'AES-256',
     });
+  });
+
+  it('erases the plaintext file a quarantined launch of the shipped build left', () => {
+    const clearAll = jest.fn();
+    jest
+      .mocked(existsMMKV)
+      .mockImplementationOnce(id => id === 'sous-chef-storage-recovery');
+    (createMMKV as jest.Mock).mockImplementationOnce(() => ({
+      getAllKeys: () => ['sous-chef-storage'],
+      clearAll,
+    }));
+
+    purgeRecoveryStorage();
+
+    expect(clearAll).toHaveBeenCalledTimes(1);
   });
 });

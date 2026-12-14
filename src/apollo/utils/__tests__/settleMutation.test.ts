@@ -5,13 +5,13 @@ import { toastService } from '#services/toastService';
 import { errorService } from '#services/errorService';
 import { storeApi } from '#store';
 import { t } from '#i18n';
+import type { ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   ErrorCode,
-  ErrorDisposition,
   TopLevelErrorCode,
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
-import { getVersionConflictMessage } from '#utils/errors/versionConflict';
+import { getVersionConflictMessage } from '#apollo/utils/versionConflict';
 import {
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
@@ -32,6 +32,7 @@ type Member<T extends { __typename: string }> = {
   __typename: T['__typename'];
   code?: string;
   disposition?: ErrorDisposition;
+  issues?: { path: string }[];
   field?: string | null;
   resource?: string | null;
   validUnits?: string[];
@@ -94,16 +95,81 @@ describe('settleMutation', () => {
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  it('counts a replay the server already committed as applied', async () => {
+  it('counts a resend the server already committed as applied', async () => {
     const settled = await settleMutation(
-      create({
-        __typename: 'ConflictError',
-        code: ErrorCode.IdempotentReplay,
-        disposition: ErrorDisposition.Applied,
-      }),
+      create({ __typename: 'AlreadyApplied' }),
       options,
     );
     expect(settled.status).toBe('applied');
+  });
+
+  describe('an applied batch', () => {
+    const batch =
+      (...results: object[]) =>
+      () =>
+        Promise.resolve({
+          data: {
+            addItemsToShoppingList: {
+              __typename: 'AddItemsToShoppingListPayload',
+              results,
+            },
+          },
+        });
+
+    it('tells the first element it refused, in the app’s terms, and stays applied', async () => {
+      const settled = await settleMutation(
+        batch(
+          { index: 0, success: true, failure: null },
+          {
+            index: 1,
+            success: false,
+            failure: {
+              code: 'NOT_FOUND',
+              disposition: 'FAIL',
+              message: SERVER_TEXT,
+            },
+          },
+        ),
+        options,
+      );
+
+      expect(settled.status).toBe('applied');
+      expect(settled.failure).toBeUndefined();
+      expect(settled.refusedElement).toMatchObject({ code: 'NOT_FOUND' });
+      expect(settled.refusedElement?.body).not.toContain(SERVER_TEXT);
+      expect(alertService.alert).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when every element landed', async () => {
+      const settled = await settleMutation(
+        batch({ index: 0, success: true, failure: null }),
+        options,
+      );
+
+      expect(settled.refusedElement).toBeUndefined();
+    });
+  });
+
+  it("states what the server refused in the app's terms, on either channel", async () => {
+    const member = await settleMutation(
+      create({ __typename: 'ConflictError', code: ErrorCode.VersionConflict }),
+      { ...options, present: 'none' },
+    );
+    const thrown = await settleMutation(
+      throwing(graphQLError(TopLevelErrorCode.NotFound)),
+      { ...options, present: 'none' },
+    );
+    const unanswered = await settleMutation(
+      throwing(new TypeError('Network request failed')),
+      { ...options, present: 'none' },
+    );
+
+    expect(member.failure?.refusal).toMatchObject({
+      kind: 'versionConflict',
+      standing: true,
+    });
+    expect(thrown.failure?.refusal?.kind).toBe('notFound');
+    expect(unanswered.failure?.refusal).toBeUndefined();
   });
 
   it('counts removing a row that is already gone as applied', async () => {
@@ -118,7 +184,7 @@ describe('settleMutation', () => {
 
   it('counts removing a row a thrown not-found says is already gone as applied', async () => {
     const settled = await settleMutation(
-      throwing(graphQLError(TopLevelErrorCode.ResourceNotFound)),
+      throwing(graphQLError(TopLevelErrorCode.NotFound)),
       { document: DeletePantryItemDocument, fallback: FALLBACK, removal: true },
     );
 
@@ -165,7 +231,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, onFailed },
       );
@@ -185,7 +251,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, present: 'toast' },
       );
@@ -203,7 +269,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'amount.packages.size',
+          issues: [{ path: 'amount.packages.size' }],
         }),
         { ...options, present: 'none' },
       );
@@ -222,7 +288,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.InsufficientQuantity,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         options,
       );
@@ -331,7 +397,7 @@ describe('settleMutation', () => {
         { ...options, onVersionConflict },
       );
       await settleMutation(
-        throwing(graphQLError(TopLevelErrorCode.ResourceVersionConflict)),
+        throwing(graphQLError(TopLevelErrorCode.VersionConflict)),
         { ...options, onVersionConflict },
       );
 
@@ -719,7 +785,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, present: 'none' },
       );
@@ -730,6 +796,13 @@ describe('settleMutation', () => {
         field: 'quantity',
         title: t('labels.error'),
         body: t('errors.field.quantity', { defaultValue: FALLBACK }),
+        refusal: {
+          kind: 'invalid',
+          code: ErrorCode.ValidationFailed,
+          field: 'quantity',
+          retryAfter: null,
+          standing: true,
+        },
       });
     });
 

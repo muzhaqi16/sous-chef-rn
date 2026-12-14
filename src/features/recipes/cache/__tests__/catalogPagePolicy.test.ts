@@ -17,21 +17,17 @@ const page = (
 ): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
+    __typename: 'CatalogRecipeDraw',
     catalogAvailable,
-    edges: names.map(name => ({
-      __typename: 'CatalogRecipeEdge',
-      cursor: name,
-      node: {
-        __typename: 'CatalogRecipeHit',
-        provider: ExternalSource.Spoonacular,
-        providerRecipeId: name,
-        name,
-        imageUrl: null,
-        servings: 2,
-        totalTimeMinutes: null,
-        likes: 0,
-      },
+    recipes: names.map(name => ({
+      __typename: 'CatalogRecipeHit',
+      provider: ExternalSource.Spoonacular,
+      providerRecipeId: name,
+      name,
+      imageUrl: null,
+      servings: 2,
+      totalTimeMinutes: null,
+      likes: 0,
     })),
   },
 });
@@ -65,7 +61,7 @@ describe('catalog page policy', () => {
 
     const after = read(cache, VARIABLES);
     expect(after).toBe(held);
-    expect(after?.randomCatalogRecipes.edges).toHaveLength(2);
+    expect(after?.randomCatalogRecipes.recipes).toHaveLength(2);
   });
 
   it('holds a degraded page when nothing complete was held', () => {
@@ -79,7 +75,7 @@ describe('catalog page policy', () => {
 
     expect(read(cache, variables)?.randomCatalogRecipes).toMatchObject({
       catalogAvailable: false,
-      edges: [],
+      recipes: [],
     });
     expect(
       catalogFetchedAt(catalogFetchKey('randomCatalogRecipes', variables)),
@@ -100,8 +96,8 @@ describe('catalog page policy', () => {
     });
 
     expect(
-      read(cache, VARIABLES)?.randomCatalogRecipes.edges.map(
-        edge => edge.node.name,
+      read(cache, VARIABLES)?.randomCatalogRecipes.recipes.map(
+        recipe => recipe.name,
       ),
     ).toEqual(['curry']);
   });
@@ -120,7 +116,9 @@ describe('catalog page policy', () => {
       data: page(false),
     });
 
-    expect(read(cache, VARIABLES)?.randomCatalogRecipes.edges).toHaveLength(1);
+    expect(read(cache, VARIABLES)?.randomCatalogRecipes.recipes).toHaveLength(
+      1,
+    );
     expect(read(cache, other)?.randomCatalogRecipes.catalogAvailable).toBe(
       false,
     );

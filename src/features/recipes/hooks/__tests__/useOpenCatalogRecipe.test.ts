@@ -1,47 +1,40 @@
 import { act } from '@testing-library/react-native';
-import { GraphQLError } from 'graphql';
 import {
-  ExternalSource,
-  TopLevelErrorCode,
-} from '#graphql/generated/schemaTypes';
-import {
-  recordMock,
-  renderHookWithApollo,
-  type MockFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
+import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import {
   catalogHintOf,
   useOpenCatalogRecipe,
-  type CatalogRecipeHint,
   type OpenedCatalogRecipe,
 } from '../useOpenCatalogRecipe';
 
 const HINT: CatalogRecipeHint = {
-  provider: ExternalSource.Spoonacular,
+  provider: 'SPOONACULAR',
   externalId: '716429',
   name: 'Pasta with Garlic',
   imageUrl: 'https://img.spoonacular.com/recipes/716429-556x370.jpg',
 };
 
-const openedMock = () =>
-  recordMock(OpenCatalogRecipeDocument, {
-    data: {
-      upsertExternalRecipe: {
-        __typename: 'UpsertExternalRecipePayload',
-        recipe: { id: 'recipe-1' },
-      },
+/** A server that brings the recipe in as `recipe-1`. */
+const opens = () =>
+  new EdgeServer().answers(OpenCatalogRecipeDocument, {
+    upsertExternalRecipe: {
+      __typename: 'UpsertExternalRecipePayload',
+      recipe: { id: 'recipe-1' },
     },
   });
 
 async function open(
   hint: CatalogRecipeHint,
-  operationMocks: MockedResponse[],
+  server: EdgeServer = opens(),
 ): Promise<OpenedCatalogRecipe> {
-  const { result } = renderHookWithApollo(() => useOpenCatalogRecipe(), {
-    operationMocks,
+  const { result } = renderHookOnDevice(() => useOpenCatalogRecipe(), {
+    link: server.link,
   });
   let opened: OpenedCatalogRecipe | undefined;
   await act(async () => {
@@ -51,16 +44,20 @@ async function open(
   return opened;
 }
 
+/** What the open sent as its input. */
+const sentInput = (server: EdgeServer) =>
+  server.requestsFor(OpenCatalogRecipeDocument)[0]?.input;
+
 describe('useOpenCatalogRecipe', () => {
   it('names the recipe by provider and id, with the row hints', async () => {
-    const m = openedMock();
+    const server = opens();
 
-    const opened = await open(HINT, [m.mock]);
+    const opened = await open(HINT, server);
 
-    expect(m.fired).toEqual([
+    expect(server.requestsFor(OpenCatalogRecipeDocument)).toEqual([
       {
         input: {
-          source: ExternalSource.Spoonacular,
+          source: 'SPOONACULAR',
           externalId: '716429',
           name: 'Pasta with Garlic',
           imageUrl: HINT.imageUrl,
@@ -74,64 +71,59 @@ describe('useOpenCatalogRecipe', () => {
 
   // The hit came from the API, so its image is already on the provider's host.
   it('sends the image hint as the hit gave it', async () => {
-    const m = openedMock();
+    const server = opens();
 
-    await open({ ...HINT, imageUrl: 'https://cdn.example.com/pasta.jpg' }, [
-      m.mock,
-    ]);
+    await open(
+      { ...HINT, imageUrl: 'https://cdn.example.com/pasta.jpg' },
+      server,
+    );
 
-    expect(m.fired[0]).toMatchObject({
-      input: { imageUrl: 'https://cdn.example.com/pasta.jpg' },
+    expect(sentInput(server)).toMatchObject({
+      imageUrl: 'https://cdn.example.com/pasta.jpg',
     });
   });
 
   it('sends a hint without an image without one', async () => {
-    const m = openedMock();
+    const server = opens();
 
-    await open({ ...HINT, imageUrl: undefined }, [m.mock]);
+    await open({ ...HINT, imageUrl: undefined }, server);
 
-    expect(
-      (m.fired[0]?.input as { imageUrl?: string } | undefined)?.imageUrl,
-    ).toBeUndefined();
+    expect(sentInput(server)).toEqual(
+      expect.not.objectContaining({ imageUrl: expect.anything() }),
+    );
   });
 
   // The API refuses a name over 200 characters, which would fail the open.
   it('cuts a name longer than the API takes', async () => {
-    const m = openedMock();
+    const server = opens();
 
-    await open({ ...HINT, name: 'a'.repeat(250) }, [m.mock]);
+    await open({ ...HINT, name: 'a'.repeat(250) }, server);
 
-    expect(m.fired[0]).toMatchObject({ input: { name: 'a'.repeat(200) } });
+    expect(sentInput(server)).toMatchObject({ name: 'a'.repeat(200) });
   });
 
   it('reads a removed recipe as not found', async () => {
-    const m = recordMock(OpenCatalogRecipeDocument, {
-      data: {
+    const opened = await open(
+      HINT,
+      new EdgeServer().answers(OpenCatalogRecipeDocument, {
         upsertExternalRecipe: { __typename: 'NotFoundError' },
-      },
-    });
-
-    const opened = await open(HINT, [m.mock]);
+      }),
+    );
 
     expect(opened).toEqual({ opened: false, failure: 'Recipe not found' });
   });
 
   it('says why when the day’s new-recipe allowance is spent', async () => {
-    const limited: MockFor<typeof OpenCatalogRecipeDocument> = {
-      request: { query: OpenCatalogRecipeDocument, variables: () => true },
-      result: {
-        errors: [
-          new GraphQLError('Too many new recipes today', {
-            extensions: {
-              code: TopLevelErrorCode.RateLimitExceeded,
-              retryAfter: 3600,
-            },
-          }),
-        ],
-      },
-    };
-
-    const opened = await open(HINT, [limited]);
+    const opened = await open(
+      HINT,
+      new EdgeServer().fails(OpenCatalogRecipeDocument, {
+        message: 'Too many new recipes today',
+        extensions: {
+          code: TopLevelErrorCode.RateLimitExceeded,
+          retryAfter: 3600,
+        },
+      }),
+    );
 
     expect(opened).toEqual({
       opened: false,
@@ -141,12 +133,13 @@ describe('useOpenCatalogRecipe', () => {
   });
 
   it('fails in the app’s own words when the API cannot be reached', async () => {
-    const unreachable: MockFor<typeof OpenCatalogRecipeDocument> = {
-      request: { query: OpenCatalogRecipeDocument, variables: () => true },
-      error: new Error('network down'),
-    };
-
-    const opened = await open(HINT, [unreachable]);
+    const opened = await open(
+      HINT,
+      new EdgeServer().fails(
+        OpenCatalogRecipeDocument,
+        new Error('network down'),
+      ),
+    );
 
     expect(opened.opened).toBe(false);
     expect(opened).not.toEqual(
@@ -161,7 +154,7 @@ describe('catalogHintOf', () => {
   it('names a hit by its provider and the provider’s id', () => {
     expect(
       catalogHintOf({
-        provider: ExternalSource.Spoonacular,
+        provider: 'SPOONACULAR',
         providerRecipeId: '716429',
         name: 'Pasta with Garlic',
         imageUrl: 'https://img.spoonacular.com/recipes/716429-556x370.jpg',
@@ -172,7 +165,7 @@ describe('catalogHintOf', () => {
   it('carries no image for a hit without one', () => {
     expect(
       catalogHintOf({
-        provider: ExternalSource.Spoonacular,
+        provider: 'SPOONACULAR',
         providerRecipeId: '716429',
         name: 'Pasta with Garlic',
         imageUrl: null,

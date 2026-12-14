@@ -1,6 +1,5 @@
 jest.unmock('../toastService');
 jest.unmock('../alertService');
-import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { alertService } from '../alertService';
 import {
@@ -120,7 +119,11 @@ describe('the trouble a person has seen', () => {
 
     it('is a version conflict, though it offers Refresh', () => {
       presentFailure(
-        { code: ErrorCode.VersionConflict, title: 'Changed', body: 'Refresh' },
+        {
+          title: 'Changed',
+          body: 'Refresh',
+          refusal: { kind: 'versionConflict' },
+        },
         { onConflictRefresh: jest.fn() },
       );
       expect(lastTroubleAt()).not.toBeNull();

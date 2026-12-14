@@ -1,19 +1,12 @@
 /**
  * Switching which home is active. The device-local selection and the account
- * default (`Home.isDefault`) are different things and may differ;
+ * default (the account's `defaultHomeId`) are different things and may differ;
  * `setDefaultHome` moves both. Auto-selection lives in `useDefaultHome`.
  */
 
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
-import {
-  GetHomesDocument,
-  type GetHomesQuery,
-} from '#operations/home/home.generated';
-import { extractNodes } from '#utils/connectionUtils';
 import { defaultPantryOf } from '#domain/homePantries';
-import { readDefaultPantryId } from '#features/home/utils/homePantries';
 import { useMarkHomeAsDefault } from '#features/home/hooks/useMarkHomeAsDefault';
 import { isDefaultHomeSyncPending } from '#features/home/store/useDefaultHomeSyncStore';
 import {
@@ -23,12 +16,15 @@ import {
   useSetIsHomeSelectionReady,
   useSetSelectedPantryId,
 } from '#store/useAppStore';
-import { useStore } from '#store';
-
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+import {
+  selectedHomeId as selectedHomeIdNow,
+  selectedPantryId as selectedPantryIdNow,
+} from '#store/accessors';
+import type { HomeListing } from '#entities/home/domain/home';
+import { heldDefaultPantryId } from '#entities/home/homeData';
 
 interface UseHomeSelectionOptions {
-  homes: HomeNode[] | null;
+  homes: readonly HomeListing[];
   remoteDefaultHomeId: string | null;
 }
 
@@ -42,7 +38,6 @@ export function useHomeSelection({
   const setHomeAndPantry = useSetHomeAndPantry();
   const setIsHomeSelectionReady = useSetIsHomeSelectionReady();
 
-  const client = useApolloClient();
   const { markAsDefault } = useMarkHomeAsDefault();
 
   /**
@@ -66,27 +61,21 @@ export function useHomeSelection({
     }
 
     // Best-effort, for the pantry hint only. A home created or joined moments
-    // ago is in neither the prop nor the cache, so a miss means "not visible
-    // yet", never "does not exist" — the server decides.
-    const homeFromProps = homes?.find(home => home.id === homeId);
-    const cachedHomes = homeFromProps
-      ? null
-      : client.cache.readQuery({ query: GetHomesDocument, optimistic: true });
-    const targetHome =
-      homeFromProps ??
-      extractNodes(cachedHomes?.homes).find(home => home.id === homeId);
+    // ago may not be held yet, so a miss means "not visible yet", never "does
+    // not exist" — the server decides.
+    const hintedPantryId =
+      defaultPantryOf(homes.find(home => home.id === homeId))?.id ??
+      heldDefaultPantryId(homeId);
 
     // Read at call time, not from the render closure: `createHome`'s
     // `onCompleted` calls this before React re-renders, so the closure still
     // holds the pre-create selection and a rollback would deselect the new home.
-    const {
-      selectedHomeId: previousHomeId,
-      selectedPantryId: previousPantryId,
-    } = useStore.getState();
+    const previousHomeId = selectedHomeIdNow();
+    const previousPantryId = selectedPantryIdNow();
 
-    // Closed for the transition so `GetPantry` cannot fire on the outgoing id.
+    // Closed for the transition so the pantry read cannot take the outgoing id.
     setIsHomeSelectionReady(false);
-    setHomeAndPantry(homeId, defaultPantryOf(targetHome)?.id ?? null);
+    setHomeAndPantry(homeId, hintedPantryId);
 
     const { status, serverPantry, failure } = await markAsDefault(homeId);
 
@@ -103,11 +92,11 @@ export function useHomeSelection({
 
     if (serverPantry?.id) {
       setSelectedPantryId(serverPantry.id);
-    } else if (!defaultPantryOf(targetHome)) {
+    } else if (!hintedPantryId) {
       // Queued, or a payload with no pantry: the home may have been written to
-      // the cache since, and readiness must not be declared on a home whose
+      // the device since, and readiness must not be declared on a home whose
       // pantry is still unresolved.
-      setSelectedPantryId(readDefaultPantryId(client.cache, homeId));
+      setSelectedPantryId(heldDefaultPantryId(homeId));
     }
 
     setIsHomeSelectionReady(true);

@@ -4,6 +4,37 @@
  * service. Each one sets `skipHydration` and registers here; a store created
  * after the start hydrates as it registers.
  */
+import type { StateCreator, StoreMutatorIdentifier } from 'zustand';
+import { persist, type PersistOptions } from 'zustand/middleware';
+import type { STORAGE_KEY } from './persistedKeys';
+import type { SessionScopedPersistedKey } from './sessionScopedStores';
+
+/**
+ * Keys a session end leaves on the device, none holding an account's data: the
+ * root store's (a session end resets its account fields in place), how this
+ * device was asked for a rating, and what referred this install.
+ */
+type KeptPersistedKey =
+  | typeof STORAGE_KEY
+  | 'sous-chef-review-prompt'
+  | 'sous-chef-install-referral';
+
+/**
+ * zustand's `persist`, under a key a session end deletes or one kept on
+ * purpose; any other is a type error.
+ */
+export const persistStore: <
+  T,
+  Mps extends [StoreMutatorIdentifier, unknown][] = [],
+  Mcs extends [StoreMutatorIdentifier, unknown][] = [],
+  U = T,
+>(
+  initializer: StateCreator<T, [...Mps, ['zustand/persist', unknown]], Mcs>,
+  options: PersistOptions<T, U> & {
+    name: SessionScopedPersistedKey | KeptPersistedKey;
+  },
+) => StateCreator<T, Mps, [['zustand/persist', U], ...Mcs]> = persist;
+
 interface PersistedStore {
   persist: { rehydrate: () => Promise<void> | void };
 }

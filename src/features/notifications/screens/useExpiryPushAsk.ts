@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { storeApi } from '#store';
-import { useAppStore, useUser } from '#store/useAppStore';
+import { answerPushAsk } from '#store/accessors';
+import { usePushAskAnswered, useUser } from '#store/useAppStore';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
 import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
@@ -31,9 +31,7 @@ export function useExpiryPushAsk({
 }): string | null {
   const user = useUser();
   const userId = user?.id;
-  const answered = useAppStore(state =>
-    userId ? state.pushAskAnswered[userId] : undefined,
-  );
+  const answered = usePushAskAnswered(userId);
   const { settings, hasPreferences, updateMultipleSettings } =
     useNotificationSettings();
   const { hasPermission, turnOnPush } = useTurnOnPush(updateMultipleSettings);
@@ -64,7 +62,7 @@ export function useExpiryPushAsk({
     if (askedRef.current) return;
     askedRef.current = true;
     slot.claim();
-    const answer = () => storeApi.getState().answerPushAsk(account);
+    const answer = () => answerPushAsk(account);
     alertService.alert(
       t('notifications.expiryAsk.title'),
       t('notifications.expiryAsk.message', { item }),

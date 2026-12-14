@@ -2,7 +2,7 @@
  * The React Compiler SILENTLY bails out of a whole function whose body contains
  * a `finally` (or a catch-less `try`), so the finalizer lives here and the caller
  * keeps compiling. A plain `try/catch` does not bail, but its TRY BODY must stay
- * free of value blocks (`?.`, `??`, `&&`, `||`, ternary). See CLAUDE.md.
+ * free of value blocks (`?.`, `??`, `&&`, `||`, ternary). See `.claude/rules/react.md`.
  */
 
 /**

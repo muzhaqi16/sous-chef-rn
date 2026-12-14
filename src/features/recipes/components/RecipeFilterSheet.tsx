@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { Chip } from '#components/molecules/Chip';
+import { FormCheckbox } from '#components/molecules/FormCheckbox';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Sheet } from '#components/templates/Sheet';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import type { Diet } from '#graphql/generated/schemaTypes';
+import type { Diet } from '#domain/diet';
 import { withDietPicked } from '#domain/dietary';
 import {
   type RecipeFilters,
@@ -132,7 +132,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
           <View style={styles.sections}>
             {/* Diet Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.diet')}
               </Text>
 
@@ -181,7 +185,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Intolerances Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.allergiesIntolerances')}
               </Text>
               <Text
@@ -197,9 +205,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
                     intolerance.value,
                   );
                   return (
-                    <AppPressable
+                    <FormCheckbox
                       key={intolerance.value}
-                      style={styles.checkboxItem}
+                      label={t(intolerance.labelKey)}
+                      checked={isSelected}
+                      containerStyle={styles.checkboxItem}
                       onPress={() =>
                         setDraftFilters(prev => ({
                           ...prev,
@@ -210,16 +220,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
                             : [...prev.intolerances, intolerance.value],
                         }))
                       }
-                    >
-                      <Icon
-                        name={isSelected ? 'checkbox' : 'square-outline'}
-                        size="md"
-                        tone={isSelected ? 'primary' : 'textSecondary'}
-                      />
-                      <Text role="caption" style={styles.checkboxText}>
-                        {t(intolerance.labelKey)}
-                      </Text>
-                    </AppPressable>
+                    />
                   );
                 })}
               </View>
@@ -227,7 +228,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Meal Type Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.mealType')}
               </Text>
               <Text
@@ -260,7 +265,11 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
             {/* Max Cook Time Filter */}
             <View>
-              <Text role="heading" style={styles.filterSectionTitle}>
+              <Text
+                role="heading"
+                accessibilityRole="header"
+                style={styles.filterSectionTitle}
+              >
                 {t('labels.maxCookTime')}
               </Text>
               <Text
@@ -321,13 +330,8 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
   },
   checkboxItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
     width: '48%',
     paddingVertical: theme.spacing.sm,
-  },
-  checkboxText: {
-    marginLeft: theme.spacing.sm,
   },
   infoBanner: {
     flexDirection: 'row',

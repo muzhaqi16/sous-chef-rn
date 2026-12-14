@@ -1,8 +1,7 @@
 import { generateEntityId } from '#utils/generateEntityId';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
-import { AddedContext } from '#graphql/generated/schemaTypes';
-import type { ShoppingRowLine } from '#entities/shoppingList/createShoppingListRow';
+import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
 
 /** A recipe ingredient, as the recipe detail caches it. */
 export interface RecipeIngredientLine {
@@ -17,7 +16,7 @@ export interface RecipeIngredientLine {
 
 export interface RecipeShoppingRow {
   /** The batch entry; `input.id` is the row's client-minted id. */
-  input: ShoppingRowLine & { id: string };
+  input: LineRequest & { id: string };
   recipeIngredientId: string;
   /** What the list shows before the server answers. */
   display: {
@@ -48,7 +47,7 @@ export function recipeShoppingRows(
 ): RecipeShoppingRow[] {
   return ingredients
     .filter(ingredient => includeOptional || !ingredient.isOptional)
-    .map(ingredient => {
+    .map((ingredient): RecipeShoppingRow => {
       const id = mintId();
       const itemName = firstNonBlank(ingredient.name) ?? unnamed;
       const item = ingredient.item
@@ -75,7 +74,7 @@ export function recipeShoppingRows(
           recipeContext: {
             recipeId,
             recipeIngredientId: ingredient.id,
-            addedContext: AddedContext.FromRecipe,
+            addedContext: 'FROM_RECIPE',
           },
         },
       };

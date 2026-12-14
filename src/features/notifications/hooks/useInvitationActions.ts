@@ -1,8 +1,8 @@
-import type { ApolloCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
-import { invitationRefusalCopy } from '#domain/invitationRefusal';
-import { trackJoined } from '#domain/growthEvents';
+import { invitationRefusalCopy } from '#apollo/utils/invitationRefusal';
+import { trackJoined } from '#services/telemetry/growthEvents';
 import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
@@ -13,7 +13,6 @@ import {
 } from '#features/shoppingList/hooks/useAnswerListInvite';
 import type { InvitationData } from '#features/notifications/types';
 import {
-  createAddToQueryConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   safeEvict,
 } from '#apollo/utils/cacheUpdaters';
@@ -26,32 +25,45 @@ import {
 import {
   appliedPayload,
   extractMutationPayload,
-} from '#utils/errors/mutationPayload';
-import { firstNonBlank } from '#utils/firstNonBlank';
+} from '#apollo/utils/mutationPayload';
+import { firstNonBlank } from '#domain/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 
-const addToHomes = createAddToQueryConnectionUpdater('homes', 'Home');
 const removePendingHomeInvite = createRemoveFromParentConnectionUpdater(
   'User',
   'pendingHomeInvitesConnection',
   'HomeInvite',
 );
 
-export type InvitationFailure = SettledFailure;
+export interface InvitationFailure extends SettledFailure {
+  /**
+   * The invite names another account: it stays pending for whoever it names,
+   * and no retry by this one fixes it.
+   */
+  forAnotherAccount: boolean;
+}
 
 /** What a write did. `acceptedHomeId` is set only by an applied `acceptHome`. */
 export type InvitationWriteResult =
   | { status: 'done'; acceptedHomeId?: string }
   | { status: 'failed'; failure: InvitationFailure };
 
+const failed = (failure: SettledFailure): InvitationWriteResult => ({
+  status: 'failed',
+  failure: {
+    ...failure,
+    forAnotherAccount: failure.code === ErrorCode.Forbidden,
+  },
+});
+
 const writeResult = ({
   failure,
 }: Pick<Settled<unknown>, 'failure'>): InvitationWriteResult =>
-  failure ? { status: 'failed', failure } : { status: 'done' };
+  failure ? failed(failure) : { status: 'done' };
 
 const fromListAnswer = (answer: ListInviteAnswer): InvitationWriteResult =>
-  answer.status === 'failed' ? answer : { status: 'done' };
+  answer.status === 'failed' ? failed(answer.failure) : { status: 'done' };
 
 /**
  * The invite is not pending any more: the server refused the write as a plain
@@ -94,7 +106,7 @@ export function useInvitationActions(
    * declined or revoked); any other refusal leaves the invite PENDING, so
    * evicting it would leave nothing to accept later.
    */
-  const dropSpentHomeInvite = (cache: ApolloCache, data: unknown) => {
+  const dropSpentHomeInvite = (cache: InMemoryCache, data: unknown) => {
     if (isSpentInvite(data) && inviteId && userId) {
       removePendingHomeInvite(cache, userId, inviteId, { evictItem: true });
     }
@@ -107,7 +119,6 @@ export function useInvitationActions(
         dropSpentHomeInvite(cache, data);
         return;
       }
-      addToHomes(cache, payload.membership.home, { position: 'end' });
       if (inviteId && userId) {
         removePendingHomeInvite(cache, userId, inviteId, { evictItem: true });
       }
@@ -149,10 +160,10 @@ export function useInvitationActions(
         t('invitationAcceptance.acceptFailed'),
       ),
     );
-    if (settled.failure) return { status: 'failed', failure: settled.failure };
+    if (settled.failure) return failed(settled.failure);
     trackJoined('home', 'email');
     const accepted = appliedPayload(settled.data);
-    return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
+    return { status: 'done', acceptedHomeId: accepted?.membership.home.id };
   };
 
   const acceptList = async (

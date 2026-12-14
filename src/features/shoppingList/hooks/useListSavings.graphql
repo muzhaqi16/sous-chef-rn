@@ -2,16 +2,11 @@
 # household's usual stores, line by line, in one answer (rate-limited per
 # minute). Read by useListSavings for the section and by useStoreSavingsLines
 # for a store's item view, from the same cache entry. A write that changes it re-reads it: a change of
-# the list's store (useUpdateShoppingList) and a usual-store write
+# the list's store (useEditList's pickStore) and a usual-store write
 # (useUsualStoreWrites, by this operation's name).
 query ListSavings($listId: ID!) {
-  shoppingListStoreSavings(input: { listId: $listId }) {
+  shoppingListStoreSavings(input: { shoppingListId: $listId }) {
     answeredAt
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     candidates {
       store {
         id
@@ -20,7 +15,6 @@ query ListSavings($listId: ID!) {
       }
       chain {
         id
-        name
       }
       isTarget
       standIn {
@@ -30,10 +24,19 @@ query ListSavings($listId: ID!) {
           name
         }
       }
-      total
-      savingVsTarget {
+      total {
         amount
-        targetAmount
+        currencyCode
+      }
+      savingVsTarget {
+        amount {
+          amount
+          currencyCode
+        }
+        targetAmount {
+          amount
+          currencyCode
+        }
         coveredLines
         aboutTheSame
       }
@@ -42,29 +45,21 @@ query ListSavings($listId: ID!) {
         line {
           version
           id
-          itemName
-          image {
-            url
-            source
-            catalogImageId
-          }
         }
         product {
           version
           id
           name
         }
-        amount
+        amount {
+          amount
+          currencyCode
+        }
         isCurrent
         observedAt
         packageNetWeight
         packageNetWeightUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
       }
     }

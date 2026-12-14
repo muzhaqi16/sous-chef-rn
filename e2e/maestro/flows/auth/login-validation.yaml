@@ -1,0 +1,26 @@
+# An empty login reports each missing field on the field, and nothing is sent.
+appId: dev.souschef.app
+name: Auth - login validation
+tags:
+  - auth
+  - forms
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: landing-login-button
+- assertVisible:
+    id: login-screen
+- tapOn:
+    id: login-submit-button
+- assertVisible:
+    id: login-email-input-error
+- assertVisible:
+    id: login-password-input-error
+- assertVisible:
+    id: login-screen
+# Back from the login form returns to the landing screen.
+- hideKeyboard
+- back
+- assertVisible:
+    id: landing-auth-screen

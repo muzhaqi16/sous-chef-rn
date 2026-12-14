@@ -47,7 +47,7 @@ module.exports = selectorRule({
       selector: 'TSAsExpression',
       when: node => isEnumType(node.typeAnnotation),
       message:
-        'Do not cast to a generated schema enum — it lets through a string the schema has no member for, and the server refuses it. Type the source as the enum where it is declared, make a generic picker carry the enum type, or narrow with a guard (`(v: string): v is E => new Set<string>(Object.values(E)).has(v)`); build an enum list with `flatMap(r => (r.x ? [r.x] : []))`, not `.filter(Boolean) as E[]`.',
+        "Do not cast to a schema enum or the app's union of its values — it lets through a string the schema has no member for, and the server refuses it. Type the source as the enum where it is declared, make a generic picker carry the enum type, or narrow with a guard (`(v: string): v is E => new Set<string>(Object.values(E)).has(v)`); build an enum list with `flatMap(r => (r.x ? [r.x] : []))`, not `.filter(Boolean) as E[]`.",
     },
   ],
 });

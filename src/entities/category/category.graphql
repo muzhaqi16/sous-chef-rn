@@ -1,0 +1,15 @@
+# A live public category as the reference feed lands it.
+fragment category_row on Category {
+  version
+  id
+  name
+  # Aliased: a unit's `type` is another enum, and the feed reads both in one union.
+  categoryType: type
+  icon
+  color
+  slug
+  parentId
+  sortOrder
+  isActive
+  storeDepartment
+}

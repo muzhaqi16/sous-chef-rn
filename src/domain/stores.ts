@@ -1,10 +1,5 @@
-import type {
-  UnitSystem,
-  UsualStoreTargetInput,
-} from '#graphql/generated/schemaTypes';
 import type { Translate } from '#i18n/types';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { formatDistance } from '#utils/formatters/number';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** A store, or a whole chain ("any ALDI"), as a household picks or keeps one. */
 export type StoreChoice =
@@ -16,24 +11,10 @@ export const storeChoiceKey = (choice: StoreChoice): string =>
   choice.store ? `store:${choice.store.id}` : `chain:${choice.chain.id}`;
 
 /** A choice as every usual-store write names it. */
-export const storeChoiceTarget = (choice: StoreChoice): UsualStoreTargetInput =>
+export const storeChoiceTarget = (
+  choice: StoreChoice,
+): { storeId: string } | { chainId: string } =>
   choice.store ? { storeId: choice.store.id } : { chainId: choice.chain.id };
-
-interface ChoiceRecord {
-  store?: { id: string; name: string } | null;
-  chain?: { id: string; name: string } | null;
-}
-
-/** The choice a record names: its store, else its chain; null for neither. */
-export const storeChoiceOf = ({
-  store,
-  chain,
-}: ChoiceRecord): StoreChoice | null =>
-  store
-    ? { store: { id: store.id, name: store.name } }
-    : chain
-    ? { chain: { id: chain.id, name: chain.name } }
-    : null;
 
 interface StorePlace {
   address?: string | null;
@@ -146,24 +127,3 @@ export const storeChoiceName = (choice: StoreChoice, t: Translate): string =>
   choice.store
     ? choice.store.name
     : t('labels.anyStore', { chain: choice.chain.name });
-
-/** What a store's row reads: its name, then its branch and distance. */
-export const describeStoreOption = (
-  option: FoundOption,
-  t: Translate,
-  readingSystem: UnitSystem,
-): { title: string; subtitle: string | undefined } => {
-  const parts = [
-    storeBranchLabel(option, t),
-    option.distanceKm === null
-      ? undefined
-      : formatDistance(option.distanceKm, readingSystem, t),
-  ].filter(part => part !== undefined);
-  return {
-    title:
-      'place' in option.choice
-        ? option.choice.place.name
-        : storeChoiceName(option.choice, t),
-    subtitle: parts.length > 0 ? parts.join(' · ') : undefined,
-  };
-};

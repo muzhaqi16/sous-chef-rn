@@ -1,221 +1,150 @@
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import { t } from '#i18n';
 import { toastService } from '#services/toastService';
-import { renderHook, act } from '@testing-library/react-native';
-import { MealType } from '#graphql/generated/schemaTypes';
+import { toDateKey } from '#domain/dateKey';
 import { useAddRecipeToMealPlan } from '../useAddRecipeToMealPlan';
 
-const mockCreateItem = jest.fn();
-const mockLoadMore = jest.fn();
+/** The device's day `offset` days from today, at `hours:minutes`. */
+const dayFrom = (offset: number, hours = 12, minutes = 0): Date => {
+  const today = new Date();
+  return new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() + offset,
+    hours,
+    minutes,
+  );
+};
 
-const mockMealPlansState = (overrides: Record<string, unknown> = {}) => ({
-  state: {
-    currentPlan: {
-      id: 'plan-1',
-      startDate: '2025-06-01',
-      endDate: '2025-06-07',
-    },
-    mealPlans: [
-      {
-        id: 'plan-1',
-        startDate: '2025-06-01',
-        endDate: '2025-06-07',
-      },
-    ],
-    loading: false,
-    error: undefined,
-    hasMore: false,
-    loadingMore: false,
-    ...overrides,
-  },
-  actions: { refetch: jest.fn(), loadMore: mockLoadMore },
-});
+const thisWeek = () =>
+  aMealPlan({
+    id: 'plan-1',
+    startDate: toDateKey(dayFrom(0)),
+    endDate: toDateKey(dayFrom(6)),
+  });
+const nextWeek = () =>
+  aMealPlan({
+    id: 'plan-2',
+    startDate: toDateKey(dayFrom(7)),
+    endDate: toDateKey(dayFrom(13)),
+  });
 
-jest.mock('../useMealPlans', () => ({
-  useMealPlans: jest.fn(() => mockMealPlansState()),
-  // The cache read by id, which does not care which page loaded the plan.
-  useMealPlanDisplay: jest.fn((id: string | null) =>
-    id
-      ? {
-          id,
-          name: `Plan ${id}`,
-          startDate: '2025-07-01',
-          endDate: '2025-07-07',
-        }
-      : null,
-  ),
-}));
+/** The server queueing the meal, as the offline queue answers. */
+const queueing = () =>
+  new EdgeServer().answers(CreateMealPlanItemDocument, {
+    createMealPlanItem: null,
+  });
 
-jest.mock('../useMealPlanItemActions', () => ({
-  useMealPlanItemActions: jest.fn(() => ({
-    createItem: mockCreateItem,
-    creating: false,
-  })),
-}));
+function onPlans(
+  server: EdgeServer,
+  seed: readonly Seed[],
+  options?: { planId: string },
+) {
+  return renderHookOnDevice(() => useAddRecipeToMealPlan(options), {
+    seed: [anAccount({ id: 'user-1' }), ...seed],
+    link: server.link,
+  }).result;
+}
 
-const mockToastSuccess = jest.mocked(toastService.success);
-const mockToastError = jest.mocked(toastService.error);
+const add = async (
+  result: { current: ReturnType<typeof useAddRecipeToMealPlan> },
+  date: Date,
+) => {
+  let added: boolean | undefined;
+  await act(async () => {
+    added = await result.current.addRecipeToMealPlan({
+      recipeId: 'r-1',
+      mealType: 'DINNER',
+      date,
+    });
+  });
+  return added;
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('useAddRecipeToMealPlan', () => {
-  it('returns hasPlan true when an active plan exists', () => {
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
+  it('adds to the plan covering today when none is picked', () => {
+    const result = onPlans(new EdgeServer(), [nextWeek(), thisWeek()]);
 
     expect(result.current.hasPlan).toBe(true);
     expect(result.current.activePlanId).toBe('plan-1');
-  });
-
-  it('returns adding state from item actions', () => {
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
-
     expect(result.current.adding).toBe(false);
   });
 
-  it('addRecipeToMealPlan creates item and shows success toast', async () => {
-    mockCreateItem.mockResolvedValueOnce(true);
-
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
-
-    let success: boolean | undefined;
-    await act(async () => {
-      success = await result.current.addRecipeToMealPlan({
-        recipeId: 'r-1',
-        mealType: MealType.Dinner,
-        date: new Date(2025, 5, 3),
-      });
+  it('adds to the picked plan', () => {
+    const result = onPlans(new EdgeServer(), [thisWeek(), nextWeek()], {
+      planId: 'plan-2',
     });
 
-    expect(success).toBe(true);
-    // The picked day as a `LocalDate` key, not an instant.
-    expect(mockCreateItem).toHaveBeenCalledWith({
-      mealPlanId: 'plan-1',
-      meal: { recipeId: 'r-1' },
-      mealType: 'DINNER',
-      date: '2025-06-03',
-    });
-    expect(mockToastSuccess).toHaveBeenCalledWith('Added to meal plan');
+    expect(result.current.activePlanId).toBe('plan-2');
   });
 
   // Local midnight is the previous UTC day east of UTC, and the last minute is
   // the next UTC day west of it: the picked LOCAL day is the one sent.
   it.each([
-    ['its first minute', new Date(2025, 5, 3, 0, 0)],
-    ['its last minute', new Date(2025, 5, 3, 23, 59)],
+    ['its first minute', dayFrom(2, 0, 0)],
+    ['its last minute', dayFrom(2, 23, 59)],
   ])(
-    'addRecipeToMealPlan sends the picked local day at %s',
+    'creates the meal on the picked local day at %s, and says so',
     async (_label, picked) => {
-      mockCreateItem.mockResolvedValueOnce(true);
-      const { result } = renderHook(() => useAddRecipeToMealPlan());
+      const server = queueing();
+      const result = onPlans(server, [thisWeek()]);
 
-      await act(async () => {
-        await result.current.addRecipeToMealPlan({
-          recipeId: 'r-1',
-          mealType: MealType.Dinner,
-          date: picked,
-        });
-      });
+      const added = await add(result, picked);
 
-      expect(mockCreateItem).toHaveBeenCalledWith(
-        expect.objectContaining({ date: '2025-06-03' }),
+      expect(added).toBe(true);
+      expect(server.requestsFor(CreateMealPlanItemDocument)).toEqual([
+        {
+          input: {
+            id: expect.any(String),
+            mealPlanId: 'plan-1',
+            meal: { recipeId: 'r-1' },
+            mealType: 'DINNER',
+            date: toDateKey(dayFrom(2)),
+          },
+        },
+      ]);
+      expect(toastService.success).toHaveBeenCalledWith(
+        t('toasts.addedToMealPlan'),
       );
     },
   );
 
-  it('addRecipeToMealPlan returns false on failure', async () => {
-    mockCreateItem.mockResolvedValueOnce(false);
-
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
-
-    let success: boolean | undefined;
-    await act(async () => {
-      success = await result.current.addRecipeToMealPlan({
-        recipeId: 'r-1',
-        mealType: MealType.Dinner,
-        date: new Date(2025, 5, 3),
-      });
+  it('answers false, with no success, when the create fails', async () => {
+    const server = new EdgeServer().answers(CreateMealPlanItemDocument, {
+      createMealPlanItem: { __typename: 'ForbiddenError', code: 'FORBIDDEN' },
     });
+    const result = onPlans(server, [thisWeek()]);
 
-    expect(success).toBe(false);
+    const added = await add(result, dayFrom(2));
+
+    expect(added).toBe(false);
+    expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('shows error toast when no active plan exists', async () => {
-    const { useMealPlans } = require('../useMealPlans');
-    useMealPlans.mockReturnValueOnce(
-      mockMealPlansState({
-        currentPlan: null,
-        mealPlans: [],
-      }),
-    );
-
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
+  it('says there is no plan when the device holds none, sending nothing', async () => {
+    const server = new EdgeServer();
+    const result = onPlans(server, [noMealPlans]);
 
     expect(result.current.hasPlan).toBe(false);
 
-    let success: boolean | undefined;
-    await act(async () => {
-      success = await result.current.addRecipeToMealPlan({
-        recipeId: 'r-1',
-        mealType: MealType.Dinner,
-        date: new Date(),
-      });
-    });
+    const added = await add(result, dayFrom(2));
 
-    expect(success).toBe(false);
-    expect(mockToastError).toHaveBeenCalledWith(
-      'No active meal plan. Create one first.',
+    expect(added).toBe(false);
+    expect(server.requestsFor(CreateMealPlanItemDocument)).toEqual([]);
+    expect(toastService.error).toHaveBeenCalledWith(
+      t('errors.noActiveMealPlan'),
     );
-  });
-
-  it('uses specific planId from options when provided', () => {
-    const { useMealPlans } = require('../useMealPlans');
-    useMealPlans.mockReturnValueOnce(
-      mockMealPlansState({
-        currentPlan: { id: 'plan-1' },
-        mealPlans: [
-          { id: 'plan-1', startDate: '2025-06-01', endDate: '2025-06-07' },
-          { id: 'plan-2', startDate: '2025-06-08', endDate: '2025-06-14' },
-        ],
-      }),
-    );
-
-    const { result } = renderHook(() =>
-      useAddRecipeToMealPlan({ planId: 'plan-2' }),
-    );
-
-    expect(result.current.activePlanId).toBe('plan-2');
-  });
-
-  it('resolves a picked plan that is not in the loaded pages', () => {
-    const { result } = renderHook(() =>
-      useAddRecipeToMealPlan({ planId: 'plan-from-page-3' }),
-    );
-
-    expect(result.current.activePlan?.name).toBe('Plan plan-from-page-3');
-    expect(result.current.hasPlan).toBe(true);
-  });
-
-  it('lists the current plan even when it is past the loaded pages', () => {
-    const { useMealPlans } = require('../useMealPlans');
-    useMealPlans.mockReturnValueOnce(
-      mockMealPlansState({
-        currentPlan: {
-          id: 'current',
-          startDate: '2025-06-01',
-          endDate: '2025-06-07',
-        },
-        hasMore: true,
-      }),
-    );
-
-    const { result } = renderHook(() => useAddRecipeToMealPlan());
-
-    expect(result.current.mealPlans.map(plan => plan.id)).toEqual([
-      'current',
-      'plan-1',
-    ]);
-    expect(result.current.hasMorePlans).toBe(true);
-    result.current.loadMorePlans();
-    expect(mockLoadMore).toHaveBeenCalled();
   });
 });

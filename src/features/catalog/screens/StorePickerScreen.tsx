@@ -16,6 +16,7 @@ import { Loading } from '#components/molecules/Loading';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
+import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { toastService } from '#services/toastService';
@@ -34,7 +35,7 @@ import {
   useStorePicks,
   type Tapped,
 } from '#features/catalog/hooks/useStorePicks';
-import { useStorePickerStore } from '#features/catalog/store/storePickerStore';
+import { useLastZip } from '#features/catalog/store/storePickerStore';
 import { StoreList } from '#features/catalog/ui/StoreList';
 import { StoreRow } from '#features/catalog/ui/StoreRow';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -58,8 +59,7 @@ export const StorePickerScreen: React.FC<
   const { homeId, several = false } = route.params;
   const { goBack } = useAppNavigation();
   const readingSystem = useReadingSystem();
-  const lastZip = useStorePickerStore(state => state.lastZip);
-  const setLastZip = useStorePickerStore(state => state.setLastZip);
+  const { lastZip, setLastZip } = useLastZip();
   // Null until typed: the stored zip fills the field, hydrated or not yet.
   const [typedZip, setTypedZip] = useState<string | null>(null);
   const zip = typedZip ?? lastZip ?? '';
@@ -106,20 +106,32 @@ export const StorePickerScreen: React.FC<
   });
 
   const term = search.term.trim();
-  // A refused zip says why on its field, with nothing under it.
-  const empty =
-    search.isOffline || search.zipRefused ? null : search.loading ? (
-      <Loading size="small" />
-    ) : (
-      <Text role="body" tone="secondary" style={styles.note}>
-        {!search.answered
-          ? t('storePicker.hint')
-          : term
-          ? t('storePicker.nothingNamed', { term })
-          : t('storePicker.nothingNear')}
-      </Text>
-    );
-  const unlisted = search.isOffline ? null : search.unlistedName;
+  const noMatch = useNoMatchCopy(term);
+  // A refused zip says why on its field, with nothing under it. Offline, a
+  // term the held stores miss says the rest needs a connection.
+  const empty = search.isOffline ? (
+    term ? (
+      <View style={styles.offline}>
+        <Text role="bodyStrong">{noMatch.title}</Text>
+        {noMatch.description ? (
+          <Text role="body" tone="secondary">
+            {noMatch.description}
+          </Text>
+        ) : null}
+      </View>
+    ) : null
+  ) : search.zipRefused ? null : search.loading ? (
+    <Loading size="small" />
+  ) : (
+    <Text role="body" tone="secondary" style={styles.note}>
+      {!search.answered
+        ? t('storePicker.hint')
+        : term
+        ? t('storePicker.nothingNamed', { term })
+        : t('storePicker.nothingNear')}
+    </Text>
+  );
+  const unlisted = search.unlistedName;
   // The row that adds a store needs a typed name, so a list near a place says so.
   const canTypeToAdd =
     search.answered && !term && !search.isOffline && !search.zipRefused;
@@ -174,15 +186,15 @@ export const StorePickerScreen: React.FC<
       <StoreList
         header={
           <>
+            <SearchBar
+              value={search.term}
+              onChangeText={search.setTerm}
+              placeholder={t('storePicker.searchPlaceholder')}
+              isLoading={search.loading}
+              testID={catalogTestIDs.storePickerSearch}
+            />
             {!search.isOffline ? (
               <>
-                <SearchBar
-                  value={search.term}
-                  onChangeText={search.setTerm}
-                  placeholder={t('storePicker.searchPlaceholder')}
-                  isLoading={search.loading}
-                  testID={catalogTestIDs.storePickerSearch}
-                />
                 <FormInput
                   ref={zipInput}
                   label={t('storePicker.zipLabel')}
@@ -289,7 +301,9 @@ export const StorePickerScreen: React.FC<
         onRequestClose={nearMe.decline}
       >
         <DialogBody>
-          <Text role="title">{t('storePicker.nearMeTitle')}</Text>
+          <Text role="title" accessibilityRole="header">
+            {t('storePicker.nearMeTitle')}
+          </Text>
           <Text role="body" tone="secondary">
             {t('storePicker.nearMeBody')}
           </Text>

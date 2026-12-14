@@ -32,12 +32,6 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     canSuggest
     displayUnit {
       id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
     }
     images {
       id
@@ -68,16 +62,13 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   netWeight
   netWeightUnit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
   }
   notes
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   priority
   purchaseHistory {
@@ -98,7 +89,10 @@ fragment ShoppingListItemReaders on ShoppingListItem {
         displayName
       }
     }
-    purchasedPrice
+    purchasedPrice {
+      amount
+      currencyCode
+    }
     purchasedQuantity
   }
   quantity
@@ -121,23 +115,14 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     }
   }
   suggestedPrice {
-    amount
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
     substitute
   }
   unit {
     id
-    localizedSymbolForms {
-      one
-      other
-    }
-    name
-    symbol
-    type
   }
   unitName
   updatedAt

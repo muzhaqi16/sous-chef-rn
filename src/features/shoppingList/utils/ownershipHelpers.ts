@@ -1,9 +1,7 @@
 import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import {
-  CollaboratorRole,
-  MembershipRole,
-} from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { personName } from '#utils/formatters/memberFormatters';
 /**
  * Ownership, roles and user info for shopping lists and homes. An owner is
@@ -38,7 +36,7 @@ interface ShoppingListCollaborator {
 }
 
 export interface ShoppingListWithOwnership {
-  ownerships?: ShoppingListOwnership[] | null;
+  ownerships?: readonly ShoppingListOwnership[] | null;
   collaboratorsConnection?: {
     edges?: Array<{ node?: ShoppingListCollaborator | null } | null> | null;
     totalCount?: number | null;
@@ -185,7 +183,7 @@ export function getShoppingListRole(
 
   // Check if owner
   if (isShoppingListOwner(list, currentUserId)) {
-    return CollaboratorRole.Owner;
+    return 'OWNER';
   }
 
   // Check collaborators using resolver (supports both array and connection)
@@ -202,9 +200,7 @@ export function getShoppingListRole(
  * Get owner information for a home
  */
 export function getHomeOwnerInfo(home: HomeWithMembers): OwnerInfo | null {
-  const owner = resolveHomeMembers(home).find(
-    m => m.role === MembershipRole.Owner,
-  );
+  const owner = resolveHomeMembers(home).find(m => m.role === 'OWNER');
   if (!owner?.user) return null;
 
   return {
@@ -235,14 +231,14 @@ const ROLE_LABEL_KEYS: Record<
   CollaboratorRole | MembershipRole,
   TranslationKey
 > = {
-  [CollaboratorRole.Owner]: 'labels.owner',
-  [CollaboratorRole.Admin]: 'labels.admin',
-  [CollaboratorRole.Editor]: 'collaboratorRoles.editor',
-  [CollaboratorRole.Viewer]: 'collaboratorRoles.viewer',
-  [CollaboratorRole.Shopper]: 'collaboratorRoles.shopper',
-  [CollaboratorRole.Contributor]: 'collaboratorRoles.contributor',
-  [MembershipRole.Member]: 'labels.member',
-  [MembershipRole.Guest]: 'labels.guest',
+  OWNER: 'labels.owner',
+  ADMIN: 'labels.admin',
+  EDITOR: 'collaboratorRoles.editor',
+  VIEWER: 'collaboratorRoles.viewer',
+  SHOPPER: 'collaboratorRoles.shopper',
+  CONTRIBUTOR: 'collaboratorRoles.contributor',
+  MEMBER: 'labels.member',
+  GUEST: 'labels.guest',
 };
 
 export function formatRoleDisplay(

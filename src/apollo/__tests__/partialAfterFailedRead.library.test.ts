@@ -1,9 +1,8 @@
 /**
- * Under `returnPartialData: false`, a read that fails while a local write's
- * optimistic layer lands is never handed the cache's partial row. 4.3.0 hands it
- * over as `dataState: 'partial'` (apollographql/apollo-client#13406), which a
- * screen reads as complete, so `@apollo/client` stays at 4.2.12 until this passes
- * on a newer version (docs/development.md § Pinned dependencies).
+ * Under `returnPartialData: false`, a read that fails while another answer
+ * lands is never handed the cache's partial row, which a screen would read as
+ * complete. From 4.3.0 an optimistic layer landing does hand it over
+ * (apollographql/apollo-client#13406); no write here makes one.
  */
 import {
   ApolloClient,
@@ -51,14 +50,14 @@ const pantry = (name: string): ProbePantry => ({
   name,
 });
 
-it('keeps a failed read empty when a local write lands while it is out', async () => {
-  // The read fails as an offline miss does: once the layer is on, never before.
-  const read: { layered: boolean; fail?: () => void } = { layered: false };
+it('keeps a failed read empty when an answer lands while it is out', async () => {
+  // The read fails as an offline miss does: once the answer is in, never before.
+  const read: { landed: boolean; fail?: () => void } = { landed: false };
   const link = new ApolloLink(
     () =>
       new Observable(observer => {
         const fail = () => observer.error(new Error('offline'));
-        if (read.layered) fail();
+        if (read.landed) fail();
         else read.fail = fail;
       }),
   );
@@ -77,8 +76,8 @@ it('keeps a failed read empty when a local write lands while it is out', async (
     if (result.error) errored = true;
   });
   // Subscribed second, so Apollo re-reads it after the failed read: once it
-  // shows the layer, the failed read's re-read has run.
-  const { promise: rowShowsLayer, resolve } = Promise.withResolvers<void>();
+  // shows the answer, the failed read's re-read has run.
+  const { promise: rowShowsAnswer, resolve } = Promise.withResolvers<void>();
   const row = client
     .watchQuery({
       query: ROW,
@@ -89,12 +88,10 @@ it('keeps a failed read empty when a local write lands while it is out', async (
       if (result.data?.probePantry?.name === 'Pantry') resolve();
     });
 
-  cache.recordOptimisticTransaction(layer => {
-    seedQuery(layer, { query: ROW, data: { probePantry: pantry('Pantry') } });
-  }, 'local-write');
-  read.layered = true;
+  seedQuery(cache, { query: ROW, data: { probePantry: pantry('Pantry') } });
+  read.landed = true;
   read.fail?.();
-  await rowShowsLayer;
+  await rowShowsAnswer;
   full.unsubscribe();
   row.unsubscribe();
 

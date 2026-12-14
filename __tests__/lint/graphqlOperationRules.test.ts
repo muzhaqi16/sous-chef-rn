@@ -1,3 +1,4 @@
+// Kept rule test (lint config): docs/rules/README.md § Kept rule tests.
 /**
  * The GraphQL operation rules, exercised through the config that ships.
  *
@@ -42,6 +43,21 @@ const CASES: Case[] = [
     label: 'a declared variable nothing uses',
     code: 'query GetProbe($unused: ID!) { me { id } }',
     rule: '@graphql-eslint/no-unused-variables',
+  },
+  {
+    label: 'a write whose answer can converge, without `converged`',
+    code: 'mutation DeletePantryProbe { deletePantry(input: { id: "1" }) { __typename ... on DeletePantryPayload { pantry { id } } ... on Error { code disposition message } } }',
+    rule: '@graphql-eslint/require-selections',
+  },
+  {
+    label: 'a connection page without `pageInfo`',
+    code: 'query PantriesProbe { me { id pendingHomeInvitesConnection { edges { node { id } } } } }',
+    rule: '@graphql-eslint/require-selections',
+  },
+  {
+    label: 'two operations under one name',
+    code: 'query FeedScopes { me { id } }',
+    rule: '@graphql-eslint/unique-operation-name',
   },
   {
     // The preset forbids it; this repo's operations are named that way.

@@ -1,31 +1,35 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import {
-  StockCheckAnswer,
-  type StockConfidence,
-  type StockDoubtReason,
-  type WasteReason,
-} from '#graphql/generated/schemaTypes';
+import type {
+  StockConfidence,
+  StockDoubtReason,
+} from '#entities/pantryItem/domain/stockCheck';
+import type { RefusalKind } from '#domain/refusal';
+import type { Seen } from '#domain/seen';
 import { errorService } from '#services/errorService';
-import { isVersionConflictCode } from '#utils/errors/versionConflict';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { generateEntityId } from '#utils/generateEntityId';
-import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { useDataState, type DataState } from '#hooks/app/useDataState';
 import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useIsApiUnavailable } from '#store/useAppStore';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
+import { readingOf, type ReadingSystem } from '#domain/measure';
+import { formatReading } from '#utils/formatQuantity';
 import { stillGoodMove, type StillGoodMove } from '#domain/expiry';
 import { useTranslation } from '#i18n';
+import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
-import type { StockCheckInputs } from '#features/pantry/offline/localWrites';
+import type {
+  StackToCheck,
+  StockCheckChoice,
+} from '#features/pantry/domain/stockCheck';
+import {
+  useRecordStockCheck,
+  useStacksLeftToCheck,
+} from '#features/pantry/offline/stockCheckData';
 import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
   type StockToConfirmQuery,
 } from './useStockCheck.generated';
-import { recordPantryStockCheckWrite } from '#features/pantry/offline/localWrites';
 
 /** A stack to check, as the sheet shows it. */
 export interface StockCheckRow {
@@ -34,8 +38,8 @@ export interface StockCheckRow {
   pantryId: string;
   /** Where Still good moves its date, offered once the date has come. */
   stillGood: StillGoodMove | null;
-  /** The version the household saw: a count found against it fails if it moved. */
-  version: number;
+  /** What the household sees of it: a count found against it fails if it moved. */
+  seen: Seen;
   name: string;
   /** What the pantry says is left, "2 lb". */
   amount: string;
@@ -52,21 +56,6 @@ export interface StockCheckRow {
   lastConfirmedAt: string | null;
 }
 
-/**
- * One row's answer. "Some left" states what is there, in the stack's unit;
- * with `contents`, the packages found and what they hold, as a recount does.
- */
-export type StockCheckChoice =
-  | { answer: typeof StockCheckAnswer.StillHave }
-  | { answer: typeof StockCheckAnswer.StillGood }
-  | {
-      answer: typeof StockCheckAnswer.SomeLeft;
-      quantity: number;
-      contents?: { amount: number; unitId: string };
-    }
-  | { answer: typeof StockCheckAnswer.UsedUp }
-  | { answer: typeof StockCheckAnswer.ThrewOut; reason: WasteReason };
-
 export interface StockCheckAnswered {
   /** Rows the server refused, each with why and the field it names: to look at again. */
   /** `why` is the app's own words for the refusal, never the server's. */
@@ -75,31 +64,13 @@ export interface StockCheckAnswered {
   unsent: string[];
 }
 
-/**
- * What the server records for an answer: an absolute count, never a delta, and
- * the packages as stated, what is left in an open one going with them. Still
- * have confirms and moves nothing.
- */
-const heldAfter = (choice: StockCheckChoice): number | null => {
-  switch (choice.answer) {
-    case StockCheckAnswer.SomeLeft:
-      return choice.quantity;
-    case StockCheckAnswer.UsedUp:
-    case StockCheckAnswer.ThrewOut:
-      return 0;
-    case StockCheckAnswer.StillHave:
-    case StockCheckAnswer.StillGood:
-    default:
-      return null;
-  }
-};
-
 /** Why the server refused one row, in the app's words. */
 const refusalOf = (
-  code: string | null | undefined,
+  kind: RefusalKind,
+  code: string | null,
   t: ReturnType<typeof useTranslation>['t'],
 ): string => {
-  if (isVersionConflictCode(code)) return t('pantryScreen.stockCheckStale');
+  if (kind === 'versionConflict') return t('pantryScreen.stockCheckStale');
   return errorService.messageForCode(
     code ?? '',
     t,
@@ -107,120 +78,90 @@ const refusalOf = (
   );
 };
 
-type StackRead = NonNullable<
+/** A stack the server names for a check, and how sure it is of it. */
+type NamedStack = NonNullable<
   StockToConfirmQuery['pantry']
 >['stockToConfirm'][number];
 
 /** A stack as the check shows it; how sure the server is only once it is today's. */
 const toStockCheckRow = (
-  stack: StackRead,
-  pantryId: string,
+  stack: StackToCheck,
+  { stockConfidence }: Pick<NamedStack, 'stockConfidence'>,
   system: ReadingSystem,
   confirmed: boolean,
   today: string,
 ): StockCheckRow => ({
   id: stack.id,
-  pantryId,
+  pantryId: stack.pantryId,
   stillGood: stillGoodMove(stack, today),
-  version: stack.version,
-  name: stack.itemName,
+  seen: stack.seen,
+  name: stack.name,
   amount: formatReading(readingOf(stack.amountLeft, system)),
-  unitSymbol: stack.unit.symbol,
-  contents:
-    stack.packageSize && stack.netWeightUnit
-      ? {
-          unitId: stack.netWeightUnit.id,
-          unitSymbol: stack.netWeightUnit.symbol,
-        }
-      : null,
+  unitSymbol: stack.unitSymbol,
+  contents: stack.contents,
   ...(confirmed
     ? {
-        level: stack.stockConfidence?.level ?? null,
-        reasons: stack.stockConfidence?.reasons ?? [],
-        lastConfirmedAt: stack.stockConfidence?.lastConfirmedAt ?? null,
+        level: stockConfidence?.level ?? null,
+        reasons: stockConfidence?.reasons ?? [],
+        lastConfirmedAt: stockConfidence?.lastConfirmedAt ?? null,
       }
     : { level: null, reasons: [], lastConfirmedAt: null }),
 });
 
+/**
+ * The stacks an answer names, as the pantry's rows hold them: one not held,
+ * or held empty, is left out.
+ */
+function useNamedStacks(
+  named: readonly NamedStack[],
+  system: ReadingSystem,
+  confirmed: boolean,
+  today: string,
+): StockCheckRow[] {
+  const stacks = useStacksLeftToCheck(named.map(({ id }) => id));
+  return named.flatMap((entry, at) => {
+    const stack = stacks[at];
+    return stack
+      ? [toStockCheckRow(stack, entry, system, confirmed, today)]
+      : [];
+  });
+}
+
 /** What an answer reads off its row: a detail screen answers one stack too. */
 export type AnsweredRow = Pick<
   StockCheckRow,
-  'id' | 'pantryId' | 'version' | 'name' | 'stillGood'
+  'id' | 'pantryId' | 'seen' | 'name' | 'stillGood'
 >;
 
 /**
- * Sends the answered rows only, each against the version the household saw:
+ * Sends the answered rows only, each against what the household saw of it:
  * one check per pantry the rows are in, as a check belongs to one pantry.
  */
 export function useStockCheckAnswer() {
   const { t } = useTranslation();
-  const today = useToday();
-  const record = useLocalWrite(recordPantryStockCheckWrite, {
-    fallback: t('pantryScreen.stockCheckFailed'),
-  });
+  const record = useRecordStockCheck();
 
   const answerIn = async (
     pantryId: string,
     answers: readonly { row: AnsweredRow; choice: StockCheckChoice }[],
   ): Promise<StockCheckAnswered> => {
-    const checkedAt = new Date().toISOString();
-    const inputs: StockCheckInputs = {
+    const { sent, refused } = await record(
       pantryId,
-      now: checkedAt,
-      rows: answers.map(({ row, choice }) => ({
-        pantryItemId: row.id,
-        itemName: row.name,
-        held: heldAfter(choice),
-        ...(choice.answer === StockCheckAnswer.SomeLeft &&
-          choice.contents && { remainingNetWeight: choice.contents.amount }),
-        ...(choice.answer === StockCheckAnswer.StillGood &&
-          row.stillGood && { stillGood: { ...row.stillGood, today } }),
+      answers.map(({ row, choice }) => ({
+        id: row.id,
+        name: row.name,
+        seen: row.seen,
+        stillGood: row.stillGood,
+        choice,
       })),
-    };
-    const settled = await record.send(
-      {
-        today,
-        input: {
-          pantryId,
-          // Kept on replay: the count is what was seen then, not when it lands.
-          checkedAt,
-          // The household's day, which a Still good moves a passed date on from.
-          today,
-          idempotencyKey: generateEntityId(),
-          entries: answers.map(({ row, choice }) => ({
-            pantryItemId: row.id,
-            answer: choice.answer,
-            expectedVersion: row.version,
-            ...(choice.answer === StockCheckAnswer.SomeLeft
-              ? {
-                  quantity: choice.quantity,
-                  ...(choice.contents
-                    ? {
-                        remainingNetWeight: choice.contents.amount,
-                        remainingNetWeightUnitId: choice.contents.unitId,
-                      }
-                    : {}),
-                }
-              : {}),
-            ...(choice.answer === StockCheckAnswer.ThrewOut
-              ? { wasteReason: choice.reason }
-              : {}),
-          })),
-        },
-      },
-      inputs,
     );
-    const results = appliedPayload(settled.data)?.results ?? [];
     return {
-      unsent:
-        settled.status === 'failed' ? answers.map(({ row }) => row.id) : [],
-      refused: results
-        .filter(result => !result.success)
-        .map(result => ({
-          pantryItemId: result.pantryItemId,
-          why: refusalOf(result.failure?.code, t),
-          field: result.failure?.field ?? null,
-        })),
+      unsent: sent ? [] : answers.map(({ row }) => row.id),
+      refused: refused.map(({ pantryItemId, kind, code, field }) => ({
+        pantryItemId,
+        why: refusalOf(kind, code, t),
+        field,
+      })),
     };
   };
 
@@ -290,11 +231,12 @@ export function useStockCheck(enabled = true): StockCheckSource {
 
   // The subject guard: an answer for another pantry or day is not this one's.
   const held = data?.pantry?.id === pantryId ? data?.pantry : null;
-  const rows: StockCheckRow[] = held
-    ? held.stockToConfirm.map(stack =>
-        toStockCheckRow(stack, held.id, system, dayRead.isConfirmed, today),
-      )
-    : [];
+  const rows = useNamedStacks(
+    held?.stockToConfirm ?? [],
+    system,
+    dayRead.isConfirmed,
+    today,
+  );
   const state: DataState = useDataState({
     loading,
     error,
@@ -341,9 +283,12 @@ export function useStockCheckOf(
   // skipToken keeps the last run's answer, which is another reminder's.
   const held =
     ids && sameIds(variables.ids, ids) ? data?.pantryItemsByIds : undefined;
-  const rows: StockCheckRow[] = (held ?? []).map(stack =>
-    toStockCheckRow(stack, stack.pantryId, system, true, today),
+  // One entry per id: a gone stack reads null, and two ids merged into one
+  // stack read it twice.
+  const stacks = dedupeById(
+    (held ?? []).flatMap(stack => (stack ? [stack] : [])),
   );
+  const rows = useNamedStacks(stacks, system, true, today);
   const state: DataState = useDataState({
     loading,
     error,

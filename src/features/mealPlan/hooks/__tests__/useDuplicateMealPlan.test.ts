@@ -1,273 +1,243 @@
-'use no memo';
-
-import type { InMemoryCache } from '@apollo/client';
+import { useState } from 'react';
+import { act } from '@testing-library/react-native';
+import type { DocumentNode } from 'graphql';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  useHeldMealPlan,
+  usePlannedMeals,
+} from '#entities/mealPlan/mealPlanData';
 import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { MealPlanMain_MealPlanFragmentDoc } from '#features/mealPlan/screens/MealPlanMain.generated';
-import { ErrorCode, MealPlanType } from '#graphql/generated/schemaTypes';
-import {
-  planSource,
-  seedPlanSource,
-} from '#/test-utils/fixtures/mealPlanFixtures';
+import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
 import { useDuplicateMealPlan } from '../useDuplicateMealPlan';
 
 /**
- * A duplicate is a create plus one create per meal, so these assert on the
- * CACHE and on what is sent — the source plan never leaves the device. Every
- * day is a `LocalDate` key.
+ * A duplicate is a create plus one create per meal, so these assert on what
+ * the device shows and what the server received. Every day is a `LocalDate`
+ * key.
  */
 
-const SOURCE_ID = 'plan-1';
+/** `plan-1`, a week: a recipe dinner on its first day, leftovers for lunch on its third. */
+const thisWeek = aMealPlan({
+  id: 'plan-1',
+  description: 'A week of food',
+  servings: 4,
+  budget: { amount: 90, currencyCode: 'USD' },
+  homeId: 'home-1',
+  meals: [
+    aPlannedMeal({
+      id: 'mpi-1',
+      recipe: { id: 'recipe-1' },
+      customMealName: null,
+      servings: 2,
+      notes: 'double the sauce',
+    }),
+    aPlannedMeal({ id: 'mpi-2', date: '2026-01-07', mealType: 'LUNCH' }),
+  ],
+});
 
 const nextWeek = {
-  mealPlanId: SOURCE_ID,
+  mealPlanId: 'plan-1',
   newName: 'Week Two',
   newStartDate: '2026-01-12',
   newEndDate: '2026-01-18',
 };
 
-const createPlanMock = () =>
-  recordMock(CreateMealPlanDocument, {
-    data: {
-      createMealPlan: {
-        __typename: 'CreateMealPlanPayload',
-        mealPlan: { __typename: 'MealPlan', id: 'copy-1' },
-      },
+/** The duplicate, and the plan `show` names with its meals. */
+function onPlans(server: EdgeServer, seed: readonly Seed[] = []) {
+  return renderHookOnDevice(
+    () => {
+      const [shown, show] = useState<string | null>(null);
+      const plan = useHeldMealPlan(shown).plan;
+      return {
+        show,
+        plan: plan && {
+          name: plan.name,
+          startDate: plan.startDate,
+          endDate: plan.endDate,
+        },
+        meals: usePlannedMeals(shown).map(({ id, date }) => ({ id, date })),
+        ...useDuplicateMealPlan(),
+      };
     },
-    partial: true,
-  });
+    { seed: [anAccount({ id: 'user-1' }), ...seed], link: server.link },
+  ).result;
+}
 
-const createItemMock = () =>
-  recordMock(CreateMealPlanItemDocument, {
-    data: {
-      createMealPlanItem: {
-        __typename: 'CreateMealPlanItemPayload',
-        mealPlanItem: { __typename: 'MealPlanItem', id: 'copy-item' },
-      },
-    },
-    partial: true,
-  });
+/** The id the client minted for the first `document` it sent. */
+const mintedId = (server: EdgeServer, document: DocumentNode): string => {
+  const [sent] = server.requestsFor(document).map(({ input }) => input);
+  return isRecord(sent) && typeof sent.id === 'string' ? sent.id : '';
+};
 
-/** What the offline queue resolves a queued write with. */
-const queuedPlanMock = () =>
-  recordMock(CreateMealPlanDocument, { data: { createMealPlan: null } });
+/** The inputs of every meal create sent, oldest first. */
+const mealsSent = (server: EdgeServer) =>
+  server
+    .requestsFor(CreateMealPlanItemDocument)
+    .map(({ input }) => (isRecord(input) ? input : {}));
 
-/** The ids of a plan's meals as the detail screen reads them, or null. */
-const mealsOnScreen = (cache: InMemoryCache, planId: string | null) =>
-  cache
-    .readFragment({
-      id: cache.identify({ __typename: 'MealPlan', id: planId ?? '' }),
-      fragment: MealPlanMain_MealPlanFragmentDoc,
-      fragmentName: 'MealPlanMain_mealPlan',
-      optimistic: true,
-    })
-    ?.mealPlanItemsConnection.edges.map(edge => edge.node.id) ?? null;
+/** The server queueing every create, as the offline queue answers. */
+const queueing = () =>
+  new EdgeServer()
+    .answers(CreateMealPlanDocument, { createMealPlan: null })
+    .answers(CreateMealPlanItemDocument, { createMealPlanItem: null });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+afterEach(() => {
+  useStore.setState({ apiReachable: true });
+});
 
 describe('duplicating a meal plan', () => {
-  beforeEach(() => {
-    // The optimistic plan write needs an auth identity to name its owner.
-    useStore.setState({
-      user: {
-        id: 'user-1',
-        email: 'a@b.c',
-        displayName: 'A',
-        emailVerified: true,
-        onBoarded: true,
-      },
-    });
-  });
+  it('refuses when the device does not hold the source plan, saying so and sending nothing', async () => {
+    const server = queueing();
+    const plans = onPlans(server);
+    expect(plans.current.loading).toBe(false);
 
-  afterEach(() => {
-    useStore.setState({ apiReachable: true, isOnline: true, user: null });
-    jest.clearAllMocks();
-  });
-
-  it('refuses when the source plan is not cached, without firing anything', async () => {
-    const plan = createPlanMock();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [plan.mock],
+    let copy: unknown;
+    await act(async () => {
+      copy = await plans.current.duplicatePlan(nextWeek);
     });
 
-    expect(await result.current.duplicatePlan(nextWeek)).toBeNull();
-    expect(plan.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalled();
+    expect(copy).toBeNull();
+    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
+    expect(toastService.error).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
   });
 
-  it('refuses a range of a different length without firing anything', async () => {
-    const plan = createPlanMock();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [plan.mock],
-      cache: seedPlanSource(),
+  it('refuses a range of a different length, saying so and sending nothing', async () => {
+    const server = queueing();
+    const plans = onPlans(server, [thisWeek]);
+
+    let copy: unknown;
+    await act(async () => {
+      copy = await plans.current.duplicatePlan({
+        ...nextWeek,
+        newEndDate: '2026-01-19',
+      });
     });
 
-    const response = await result.current.duplicatePlan({
-      ...nextWeek,
-      newEndDate: '2026-01-19',
-    });
-
-    expect(response).toBeNull();
-    expect(plan.fired).toHaveLength(0);
+    expect(copy).toBeNull();
+    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([]);
+    expect(toastService.error).toHaveBeenCalledWith(
+      t('duplicatePlan.durationDiffers'),
+    );
   });
 
-  // A copy made from a first page alone would silently drop the other meals.
-  it('refuses a plan whose later pages of meals are unread, without firing anything', async () => {
-    const plan = createPlanMock();
-    const item = createItemMock();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [plan.mock, item.mock],
-      cache: seedPlanSource(planSource(), { hasNextPage: true }),
-    });
-
-    expect(await result.current.duplicatePlan(nextWeek)).toBeNull();
-    expect(plan.fired).toHaveLength(0);
-    expect(item.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalledTimes(1);
-    expect(toastService.success).not.toHaveBeenCalled();
-  });
-
-  it('writes the copied plan to the cache offline and creates every meal', async () => {
+  it('holds the copied plan offline and sends it with every meal', async () => {
     useStore.setState({ apiReachable: false });
-    const plan = queuedPlanMock();
-    const item = recordMock(CreateMealPlanItemDocument, {
-      data: { createMealPlanItem: null },
+    const server = queueing();
+    const plans = onPlans(server, [thisWeek]);
+
+    let copy: unknown;
+    await act(async () => {
+      copy = await plans.current.duplicatePlan(nextWeek);
     });
-    const cache = seedPlanSource();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [plan.mock, item.mock],
-      cache,
-    });
+    const copyId = mintedId(server, CreateMealPlanDocument);
+    act(() => plans.current.show(copyId));
 
-    const response = await result.current.duplicatePlan(nextWeek);
-
-    expect(response?.mealCount).toBe(2);
-    const copyId = response?.mealPlanId;
-    expect(copyId).toBeTruthy();
-
-    // The copy is in the cache under its minted id before any server round trip.
-    expect(cache.extract(true)[`MealPlan:${copyId}`]).toMatchObject({
+    expect(copy).toEqual({ mealPlanId: copyId, mealCount: 2 });
+    // The copy is held under its minted id before any server round trip.
+    expect(plans.current.plan).toEqual({
       name: 'Week Two',
       startDate: '2026-01-12',
       endDate: '2026-01-18',
     });
-    expect(plan.fired).toEqual([
+    expect(server.requestsFor(CreateMealPlanDocument)).toEqual([
       {
         input: {
           id: copyId,
           name: 'Week Two',
           startDate: '2026-01-12',
           endDate: '2026-01-18',
-          planType: MealPlanType.Weekly,
+          planType: 'WEEKLY',
           description: 'A week of food',
           servings: 4,
-          budgetAmount: 90,
+          budgetAmount: { amount: 90, currencyCode: 'USD' },
           homeId: 'home-1',
         },
       },
     ]);
-
     // One create per meal, each parented to the copy and shifted by a week.
-    expect(item.fired).toHaveLength(2);
-    const sent = item.fired as Array<{
-      input: { mealPlanId: string; date: string };
-    }>;
-    expect(sent.map(f => f.input.mealPlanId)).toEqual([copyId, copyId]);
-    expect(sent.map(f => f.input.date)).toEqual(['2026-01-12', '2026-01-14']);
+    expect(mealsSent(server)).toEqual([
+      {
+        id: expect.any(String),
+        mealPlanId: copyId,
+        date: '2026-01-12',
+        mealType: 'DINNER',
+        meal: { recipeId: 'recipe-1' },
+        servings: 2,
+        notes: 'double the sauce',
+      },
+      {
+        id: expect.any(String),
+        mealPlanId: copyId,
+        date: '2026-01-14',
+        mealType: 'LUNCH',
+        meal: { customMealName: 'Leftovers' },
+      },
+    ]);
   });
 
-  it('puts every copied meal on the new plan in the cache while queued', async () => {
+  it('puts every copied meal on the new plan while queued', async () => {
     useStore.setState({ apiReachable: false });
-    const queuedItem = recordMock(CreateMealPlanItemDocument, {
-      data: { createMealPlanItem: null },
-    });
-    const cache = seedPlanSource();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [queuedPlanMock().mock, queuedItem.mock],
-      cache,
-    });
+    const server = queueing();
+    const plans = onPlans(server, [thisWeek]);
 
-    const response = await result.current.duplicatePlan(nextWeek);
+    await act(async () => {
+      await plans.current.duplicatePlan(nextWeek);
+    });
+    act(() => plans.current.show(mintedId(server, CreateMealPlanDocument)));
 
-    const sentIds = (queuedItem.fired as Array<{ input: { id: string } }>).map(
-      fired => fired.input.id,
+    expect(plans.current.meals).toEqual(
+      mealsSent(server).map(({ id, date }) => ({ id, date })),
     );
-    expect(sentIds).toHaveLength(2);
-    // Offline the new plan shows its meals only from these writes: the detail
-    // screen reads the copy complete, with an edge per copied meal.
-    expect(mealsOnScreen(cache, response?.mealPlanId ?? null)).toEqual(sentIds);
-    for (const id of sentIds) {
-      expect(cache.extract(true)[`MealPlanItem:${id}`]).toMatchObject({
-        mealType: expect.any(String),
-        version: 1,
-      });
-    }
-    expect(
-      sentIds.map(id => cache.extract(true)[`MealPlanItem:${id}`]?.date),
-    ).toEqual(['2026-01-12', '2026-01-14']);
+    expect(plans.current.meals.map(meal => meal.date)).toEqual([
+      '2026-01-12',
+      '2026-01-14',
+    ]);
   });
 
-  it('takes a refused meal back off the new plan', async () => {
-    const refusedItem = recordMock(CreateMealPlanItemDocument, {
-      data: {
+  it('takes refused meals back off the new plan, and reports the failure once in place of the success', async () => {
+    const server = new EdgeServer()
+      .answers(CreateMealPlanDocument, { createMealPlan: null })
+      .answers(CreateMealPlanItemDocument, {
         createMealPlanItem: {
           __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
+          code: 'VALIDATION_FAILED',
           message: 'out of range',
-          field: 'date',
+          issues: [{ path: 'date' }],
         },
-      },
+      });
+    const plans = onPlans(server, [thisWeek]);
+
+    await act(async () => {
+      await plans.current.duplicatePlan(nextWeek);
     });
-    const cache = seedPlanSource();
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [createPlanMock().mock, refusedItem.mock],
-      cache,
-    });
+    act(() => plans.current.show(mintedId(server, CreateMealPlanDocument)));
 
-    await result.current.duplicatePlan(nextWeek);
-
-    const refused = (refusedItem.fired as Array<{ input: { id: string } }>).map(
-      fired => fired.input.id,
-    );
-    expect(refused).toHaveLength(2);
-    for (const id of refused) {
-      expect(cache.extract(true)[`MealPlanItem:${id}`]).toBeUndefined();
-    }
-    // Neither is left as an edge of any plan.
-    expect(JSON.stringify(cache.extract())).not.toMatch(
-      new RegExp(refused.map(id => `MealPlanItem:${id}`).join('|')),
-    );
-  });
-
-  it('does not report success when a copied meal fails to save', async () => {
-    const plan = createPlanMock();
-    const failedItem = recordMock(CreateMealPlanItemDocument, {
-      error: new Error('boom'),
-    });
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [plan.mock, failedItem.mock],
-      cache: seedPlanSource(),
-    });
-
-    await result.current.duplicatePlan(nextWeek);
-
-    expect(failedItem.fired).toHaveLength(2);
+    expect(mealsSent(server)).toHaveLength(2);
+    expect(plans.current.meals).toEqual([]);
     expect(toastService.success).not.toHaveBeenCalled();
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
   it('does not expose an offline gate', () => {
     useStore.setState({ apiReachable: false });
-    const { result } = renderHookWithApollo(() => useDuplicateMealPlan(), {
-      operationMocks: [],
-    });
+    const plans = onPlans(queueing());
 
-    expect('isApiUnavailable' in result.current).toBe(false);
+    expect('isApiUnavailable' in plans.current).toBe(false);
   });
 });

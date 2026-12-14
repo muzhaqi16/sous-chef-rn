@@ -1,0 +1,147 @@
+# A notification as the account's feed lands it, and as an online read of one
+# the device does not hold yet selects it: what the list, the detail and the
+# badge read. `title` and `message` reach the screen only for an authored row;
+# everything else renders `getNotificationCopy` from `type` and `data`.
+# `listName` is optional on three `data` members and required on the rest, and
+# one selection cannot merge the two, so those three alias it.
+fragment notification_row on Notification {
+  id
+  type
+  priority
+  isAuthoredContent
+  title
+  message
+  # The copy's fields, the ids an invite's answer and a recommendation's cards
+  # need, an authored row's details, and a test's flag.
+  data {
+    __typename
+    ... on AuthoredNotificationData {
+      details
+    }
+    ... on TestNotificationData {
+      requestedAt
+    }
+    ... on HomeInvitationNotificationData {
+      homeName
+      inviterName
+      inviteId
+      token
+    }
+    ... on CollaborationInviteNotificationData {
+      listName
+      inviterName
+      inviteId
+      token
+    }
+    ... on CollaborationAcceptedNotificationData {
+      listName
+      accepterName
+    }
+    ... on CollaborationDeclinedNotificationData {
+      listName
+      declinerName
+    }
+    ... on CollaboratorRemovedNotificationData {
+      listNameIfKnown: listName
+      removerName
+    }
+    ... on CollaboratorRoleChangedNotificationData {
+      listNameIfKnown: listName
+      changerName
+      previousRole
+      newRole
+    }
+    ... on CollaboratorPermissionsUpdatedNotificationData {
+      listNameIfKnown: listName
+      changerName
+    }
+    ... on ListUpdatedNotificationData {
+      listName
+      eventType
+    }
+    ... on ListReminderNotificationData {
+      listName
+      itemCount
+    }
+    ... on SharedListChangedNotificationData {
+      listName
+      actorNames
+    }
+    ... on LowStockNotificationData {
+      itemName
+      currentQuantity
+    }
+    ... on ExpiryReminderNotificationData {
+      itemName
+      daysUntilExpiry
+      expiresOn
+      isMultiBatch
+      batchOpenedAt
+      batchAddedAt
+    }
+    ... on ExpiryDigestNotificationData {
+      itemCount
+      items {
+        name
+        # The stack the reminder named, which opening it checks.
+        pantryItemId
+        # Whether its date is a guess, which the message hedges.
+        expiryKind
+      }
+    }
+    ... on PantryChangeNotificationData {
+      pantryName
+      actorNames
+      itemCount
+      items {
+        name
+      }
+    }
+    ... on RunningLowNotificationData {
+      itemCount
+      items {
+        name
+      }
+    }
+    ... on MealPlanReminderNotificationData {
+      mealCount
+      meals {
+        name
+      }
+    }
+    ... on CookingReminderNotificationData {
+      recipeName
+      mealTime
+    }
+    ... on RecipeRecommendationsNotificationData {
+      recipeCount
+      recipes {
+        recipeId
+        name
+        matchPercentage
+      }
+    }
+    ... on PantryWeeklyDigestNotificationData {
+      itemsAdded
+      itemsUsed
+      itemsWasted
+      itemsExpiringSoon
+    }
+    ... on MonthlyReportNotificationData {
+      purchaseCount
+      recipesCooked
+      wastedItemCount
+    }
+  }
+  category
+  sentAt
+  expiresAt
+  sourceId
+  sourceType
+  # The stack as the server resolved it when the row landed; null when the
+  # notification is about none, or its batch is gone.
+  pantryItemId
+  actionUrl
+  readAt
+  status
+}

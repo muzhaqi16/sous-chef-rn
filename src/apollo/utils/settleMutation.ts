@@ -1,36 +1,40 @@
 import type { DocumentNode } from 'graphql';
 import { ServerError } from '@apollo/client/errors';
+import type { ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   ErrorCode,
-  ErrorDisposition,
   TopLevelErrorCode,
   UnitDenial,
 } from '#graphql/generated/schemaTypes';
 import { errorService, isTransportFailure } from '#services/errorService';
+import type { Refusal } from '#domain/refusal';
 import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import {
+  elementResultsOf,
   extractMutationPayload,
+  firstIssuePath,
   isErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
+import { isRecord } from '#utils/isRecord';
 import {
   getVersionConflictMessage,
   isVersionConflictCode,
-} from '#utils/errors/versionConflict';
+} from '#apollo/utils/versionConflict';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { presentFailure } from '#utils/errors/presentFailure';
 import {
   asDisposition,
   getTopLevelGraphQLError,
-} from '#utils/errors/graphqlErrors';
-import { getRateLimitMessage, isRateLimitError } from '#utils/errors/rateLimit';
+} from '#apollo/utils/graphqlErrors';
+import { getRateLimitMessage, isRateLimitError } from '#apollo/utils/rateLimit';
 import { Telemetry } from '#services/telemetry';
 import { operationNameOf } from './documentOperation';
+import { refusalOf, refusalOfMember } from './refusal';
 import { toastService } from '#services/toastService';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
-import { storeApi } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { isApiUnavailable } from '#store/networkAccessors';
 
 /**
  * Settling a write: the one place a mutation's outcome is read and a failure
@@ -46,12 +50,19 @@ export interface SettledFailure {
   field: string | null;
   title: string;
   body: string;
+  /** What the server refused; absent when no answer from it arrived. */
+  refusal?: Refusal;
 }
 
 export interface Settled<TData> {
   status: SettleStatus;
   data: TData | null | undefined;
   failure?: SettledFailure;
+  /**
+   * An applied batch's first element the server refused, as the person is
+   * told it. The rest of the batch landed; that element's rows go.
+   */
+  refusedElement?: SettledFailure;
   /** What a failure was thrown or resolved as; absent for a refusal member. */
   error?: unknown;
 }
@@ -97,6 +108,7 @@ interface Failure {
   /** `InsufficientQuantityError`: what the stack holds, in the unit asked. */
   available: number | null;
   availableUnitSymbol: string | null;
+  refusal: Refusal | null;
 }
 
 type MutationResult<TData> = { data?: TData | null; error?: unknown };
@@ -126,8 +138,12 @@ const fieldPathKey = (path: string | null | undefined): string | null => {
 };
 
 function failureFromError(error: unknown): Failure {
-  // A failure the server gave no verdict on carries no code worth naming.
-  const code = isTransportFailure(error) ? null : errorService.codeOf(error);
+  // A failure the server gave no verdict on carries no code worth naming; the
+  // device's own refusal of a write that needs the server does.
+  const code =
+    isTransportFailure(error) && !isOfflineRejectedError(error)
+      ? null
+      : errorService.codeOf(error);
   const topLevel = getTopLevelGraphQLError(error);
   return {
     code,
@@ -140,6 +156,7 @@ function failureFromError(error: unknown): Failure {
     denial: null,
     available: null,
     availableUnitSymbol: null,
+    refusal: refusalOf(error),
   };
 }
 
@@ -147,17 +164,22 @@ function failureFromPayload(payload: object): Failure {
   const code = 'code' in payload ? payload.code : undefined;
   const disposition =
     'disposition' in payload ? payload.disposition : undefined;
-  const field = 'field' in payload ? payload.field : undefined;
+  // A `ValidationError` names its fields in `issues`; `UnitEligibilityError` in `field`.
+  const field =
+    'field' in payload
+      ? payload.field
+      : firstIssuePath('issues' in payload ? payload.issues : null);
   const resource = 'resource' in payload ? payload.resource : undefined;
   const validUnits = 'validUnits' in payload ? payload.validUnits : undefined;
   const denial = 'denial' in payload ? payload.denial : undefined;
   const available = 'available' in payload ? payload.available : undefined;
   const availableUnitSymbol =
     'availableUnitSymbol' in payload ? payload.availableUnitSymbol : undefined;
+  const refusedField = fieldName(stringOrNull(field));
   return {
     code: stringOrNull(code),
     disposition: asDisposition(disposition),
-    field: fieldName(stringOrNull(field)),
+    field: refusedField,
     fieldPath: fieldPathKey(stringOrNull(field)),
     resource: stringOrNull(resource),
     validUnits: Array.isArray(validUnits)
@@ -166,6 +188,7 @@ function failureFromPayload(payload: object): Failure {
     denial: stringOrNull(denial),
     available: typeof available === 'number' ? available : null,
     availableUnitSymbol: stringOrNull(availableUnitSymbol),
+    refusal: refusalOfMember(stringOrNull(code), refusedField),
   };
 }
 
@@ -200,8 +223,9 @@ type Classified =
 // unsafe-enum comparison.
 const VALIDATION_UMBRELLA: string = ErrorCode.ValidationFailed;
 
+// One spelling on both channels: a `NotFoundError` member and a thrown error.
 export const isGoneCode = (code: string | null): boolean =>
-  code === ErrorCode.NotFound || code === TopLevelErrorCode.ResourceNotFound;
+  code === ErrorCode.NotFound;
 
 function classify(
   result: MutationResult<unknown> | undefined,
@@ -221,10 +245,7 @@ function classify(
     // A gone-code the service never issued — a bare HTTP 404 from a proxy —
     // says nothing about the row. Not queued: a write the queue takes resolves
     // with a null payload instead.
-    if (
-      failure.disposition === ErrorDisposition.Applied ||
-      (removal && isGoneCode(failure.code) && !ServerError.is(error))
-    ) {
+    if (removal && isGoneCode(failure.code) && !ServerError.is(error)) {
       return { status: 'applied' };
     }
     return { status: 'failed', failure, error };
@@ -236,12 +257,7 @@ function classify(
     return { status: 'applied' };
   }
   const failure = failureFromPayload(payload);
-  if (
-    failure.disposition === ErrorDisposition.Applied ||
-    (removal && isGoneCode(failure.code))
-  ) {
-    return { status: 'applied' };
-  }
+  if (removal && isGoneCode(failure.code)) return { status: 'applied' };
   return { status: 'failed', failure };
 }
 
@@ -346,6 +362,26 @@ function describe(
   };
 }
 
+/** An applied batch's first refused element, described as a refusal member is. */
+function refusedElementOf(
+  data: unknown,
+  options: SettleOptions,
+): SettledFailure | undefined {
+  const [refused] = elementResultsOf(extractMutationPayload(data)).flatMap(
+    result =>
+      isRecord(result) && result.success === false
+        ? [isRecord(result.failure) ? result.failure : {}]
+        : [],
+  );
+  if (!refused) return undefined;
+  const failure = failureFromPayload(refused);
+  Telemetry.increment('mutation_refused_total', 1, {
+    operation: operationNameOf(options.document),
+    code: failure.code ?? 'none',
+  });
+  return describe(failure, undefined, options);
+}
+
 /**
  * Quiet ONLY for a network error or offline rejection while `isApiUnavailable`
  * holds: per-call reports during an outage bury real failures.
@@ -353,7 +389,7 @@ function describe(
 function reportMutationFailure(error: unknown, operation: string): void {
   if (
     (isNetworkError(error) || isOfflineRejectedError(error)) &&
-    isApiUnavailable(storeApi.getState())
+    isApiUnavailable()
   ) {
     return;
   }
@@ -371,9 +407,12 @@ function fail(
   if (isVersionConflictCode(failure.code)) options.onVersionConflict?.();
 
   const described = describe(failure, error, options);
-  if (options.present === 'toast') toastService.error(described.body);
-  else if (options.present !== 'none') presentFailure(described, options);
-  return described;
+  const settled = failure.refusal
+    ? { ...described, refusal: failure.refusal }
+    : described;
+  if (options.present === 'toast') toastService.error(settled.body);
+  else if (options.present !== 'none') presentFailure(settled, options);
+  return settled;
 }
 
 export async function settleMutation<TData>(
@@ -390,7 +429,15 @@ export async function settleMutation<TData>(
 
   const classified = classify(result, thrown, options.removal ?? false);
   if (classified.status !== 'failed') {
-    return { status: classified.status, data: result?.data };
+    const refusedElement =
+      classified.status === 'applied'
+        ? refusedElementOf(result?.data, options)
+        : undefined;
+    return {
+      status: classified.status,
+      data: result?.data,
+      ...(refusedElement && { refusedElement }),
+    };
   }
 
   const failure = fail(classified.failure, classified.error, options);

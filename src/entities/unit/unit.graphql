@@ -1,0 +1,25 @@
+# A unit as the reference feed lands it: every account reads the same units.
+fragment unit_row on Unit {
+  id
+  name
+  symbol
+  localizedSymbolForms {
+    one
+    other
+  }
+  localizedNameForms {
+    one
+    other
+  }
+  type
+  unitRole
+  isMetric
+  isCommon
+  sortOrder
+  displayAsFraction
+  commonFractions
+  minPrecision
+  conversionFactor
+  baseUnitId
+  hasStandardCountFactor
+}

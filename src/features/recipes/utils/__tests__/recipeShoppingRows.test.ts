@@ -1,4 +1,3 @@
-import { AddedContext } from '#graphql/generated/schemaTypes';
 import {
   recipeShoppingRows,
   type RecipeIngredientLine,
@@ -56,7 +55,7 @@ describe('recipeShoppingRows', () => {
           recipeContext: {
             recipeId: 'recipe-1',
             recipeIngredientId: 'ing-1',
-            addedContext: AddedContext.FromRecipe,
+            addedContext: 'FROM_RECIPE',
           },
         },
       },
@@ -136,12 +135,12 @@ describe('recipeShoppingRows', () => {
       {
         recipeId: 'recipe-1',
         recipeIngredientId: 'ing-1',
-        addedContext: AddedContext.FromRecipe,
+        addedContext: 'FROM_RECIPE',
       },
       {
         recipeId: 'recipe-1',
         recipeIngredientId: 'ing-2',
-        addedContext: AddedContext.FromRecipe,
+        addedContext: 'FROM_RECIPE',
       },
     ]);
   });

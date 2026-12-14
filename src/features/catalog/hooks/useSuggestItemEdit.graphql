@@ -21,6 +21,7 @@ mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
   createItemSuggestion(input: $input) {
     __typename
     ... on CreateItemSuggestionPayload {
+      converged
       suggestion {
         id
         status
@@ -37,7 +38,9 @@ mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on NotFoundError {
       resource
@@ -55,6 +58,7 @@ mutation UpdateItem($input: UpdateItemInput!) {
   updateItem(input: $input) {
     __typename
     ... on UpdateItemPayload {
+      converged
       item {
         id
         ...ItemReaders
@@ -67,7 +71,9 @@ mutation UpdateItem($input: UpdateItemInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on NotFoundError {
       resource

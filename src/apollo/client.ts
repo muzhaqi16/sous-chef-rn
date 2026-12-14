@@ -1,4 +1,8 @@
-import { ApolloClient, type NormalizedCacheObject } from '@apollo/client';
+import {
+  ApolloClient,
+  type ApolloCache,
+  type ApolloLink,
+} from '@apollo/client';
 import { logger } from '#utils/environment';
 import { createLink } from './links/index';
 import { proactiveTokenRefresh } from './links/refreshToken';
@@ -12,7 +16,10 @@ import { registerTokenRefreshBridge } from '#store/tokenRefreshBridge';
 import { registerApolloResetBridge } from '#store/apolloResetBridge';
 import { makeCache } from './cache';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
-import { feedStorage } from '#apollo/feed/feedStorage';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
+import { restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { queueStore } from './offlineQueue/queueStore';
 import { pendingWritesOf } from './pendingWrites/pendingWrites';
 import { onCacheWrite } from './utils/onCacheWrite';
@@ -20,21 +27,8 @@ import { storage } from '#store/deviceStorage';
 import { CLIENT_NAME, clientVersion } from './clientIdentity';
 import { APOLLO_DEFAULT_OPTIONS } from './defaultOptions';
 import { createRefetchEventManager } from './refetchEvents';
-
-// Loaded at the first emit, not with this module, so the telemetry service and
-// its transports stay off the client's import graph, which tests and the cold
-// start load. Fire-and-forget.
-const emitHistogram = (
-  name: string,
-  value: number,
-  labels?: Record<string, string>,
-): void => {
-  import('#services/telemetry')
-    .then(({ Telemetry }) => Telemetry.histogram(name, value, labels))
-    .catch(() => {
-      // Telemetry is best-effort; never block startup on failures.
-    });
-};
+import { emitHistogram } from '#utils/emitHistogram';
+import { launchStage } from '#utils/launchStage';
 
 // Load Apollo dev messages in development for better error reporting
 if (__DEV__) {
@@ -64,34 +58,51 @@ export function restorePersistedCache(): void {
   }
   cacheRestored = true;
 
+  launchStage('restore_start');
   const restoreT0 = performance.now();
-  const persistedCache = apolloCachePersistence.load();
-
-  if (persistedCache) {
-    logger.info(
-      `📦 Apollo: Restoring ${
-        Object.keys(persistedCache).length
-      } entities from storage`,
-    );
-    cacheInstance.restore(persistedCache);
-  }
-  apolloCachePersistence.restoreShards();
-  // From the queue, not the cache: losing the cache costs a refetch, never a change.
-  pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
+  const restored = restoreLaunch(cacheInstance);
 
   // Reported on BOTH paths, carrying the outcome. `logger` is console-only and
   // console is stripped in release, so this histogram is the only evidence on a
   // real device of whether the persisted cache is restored at all — an `empty`
   // majority means every cold start refetches.
   emitHistogram('app_apollo_restore_ms', performance.now() - restoreT0, {
-    outcome: persistedCache ? 'restored' : 'empty',
+    outcome: restored ? 'restored' : 'empty',
   });
+  launchStage('restore_end');
+  // On Apollo's path held data is ready with the restore; the local store
+  // reports it earlier, from inside the restore, and this repeat is a no-op.
+  launchStage('held_data_ready');
+}
+
+/**
+ * A launch's restore into `cache` of what the device stored: the saved cache,
+ * the replica, then the queue's pending writes. True when a saved cache was
+ * there.
+ * @internal The harness's relaunch runs it, so both restore the same way.
+ */
+export function restoreLaunch(cache: ApolloCache): boolean {
+  const persistedCache = apolloCachePersistence.load();
+  if (persistedCache) {
+    logger.info(
+      `📦 Apollo: Restoring ${
+        Object.keys(persistedCache).length
+      } entities from storage`,
+    );
+    cache.restore(persistedCache);
+  }
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache));
+  // From the queue, not the cache: losing the cache costs a refetch, never a change.
+  pendingWritesOf(cache).restore(queueStore.getPendingWrites());
+  return persistedCache !== null;
 }
 
 /** What differs between hosts when building the client. */
 export interface ApolloClientOptions {
   /** The socket subscriptions dial with; the runtime's `WebSocket` when absent. */
   webSocket?: WebSocketTransport;
+  /** The link that sends to the API; HTTP and the socket when absent. */
+  transport?: ApolloLink;
 }
 
 /**
@@ -109,14 +120,13 @@ export function createApolloClient(
   const cache = makeCache();
 
   cacheInstance = cache;
-  apolloCachePersistence.attachShards(feedStorage, cache);
 
   // Fast path only: storage is usually still initializing at this point, so
   // this is normally a no-op and App retries at the hydration boundary.
   restorePersistedCache();
 
   // Create link chain
-  const link = createLink();
+  const link = createLink({ transport: options.transport });
 
   // Create Apollo Client with defaults
   const client = new ApolloClient({
@@ -144,9 +154,8 @@ export function createApolloClient(
 
 /**
  * Flush any pending (debounced) cache write to disk immediately. Call when the
- * app backgrounds so the last few seconds of cache writes — including
- * optimistic local-first creates — survive a fast app-kill and paint from disk
- * on the next cold start. No-op when nothing is pending.
+ * app backgrounds so the last few seconds of cache writes survive a fast
+ * app-kill and paint from disk on the next cold start. No-op when nothing is pending.
  */
 export function flushCachePersistence() {
   apolloCachePersistence.flushPending();
@@ -166,25 +175,13 @@ function setupCachePersistence(
   // Uses lazy extraction so cache.extract() only runs once after debounce,
   // not on every cache operation (write, evict, modify, gc)
   const schedulePersistence = () => {
-    apolloCachePersistence.scheduleExtractAndSave(
-      () => client.cache.extract() as NormalizedCacheObject,
-    );
-  };
-
-  const pendingWrites = pendingWritesOf(cache);
-  // A layer never reaches `extract()`, so only the server's data persists, and
-  // pending writes are re-laid over it whenever it changes.
-  const afterRootWrite = () => {
-    if (pendingWrites.isApplying) return;
-    schedulePersistence();
-    pendingWrites.scheduleRebuild();
+    apolloCachePersistence.scheduleExtractAndSave(() => client.cache.extract());
   };
 
   // Listen for cache resets (e.g., logout, clearStore)
   client.onResetStore(() => {
     logger.info('🔄 Apollo: Cache reset, persisting...');
     schedulePersistence();
-    pendingWrites.scheduleRebuild();
     return Promise.resolve();
   });
 
@@ -195,7 +192,7 @@ function setupCachePersistence(
     return Promise.resolve();
   });
 
-  onCacheWrite(cache, afterRootWrite);
+  onCacheWrite(cache, schedulePersistence);
 
   logger.info('✅ Apollo: Cache persistence enabled');
 }

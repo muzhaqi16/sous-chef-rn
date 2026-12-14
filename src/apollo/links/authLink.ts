@@ -1,12 +1,14 @@
 import { SetContextLink } from '@apollo/client/link/context';
-import { useStore } from '#store';
+import { OperationTypeNode } from 'graphql';
+import { sessionAccessToken } from '#store/sessionAccessors';
+import { deferTokenRefresh, isDeviceOnline } from '#store/networkAccessors';
 import { env } from '#config/env';
 import { LogoutCleanup } from '../logoutCleanup';
 import { getDeviceId } from '#services/auth/deviceId';
 import { isTokenExpired, isTokenExpiringSoon } from '#utils/tokenExpiry';
 import { proactiveTokenRefresh } from './refreshToken';
 import { logger } from '#utils/environment';
-import { SessionError } from '#utils/errors/sessionError';
+import { SessionError } from '#apollo/utils/sessionError';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,
@@ -15,6 +17,7 @@ import {
 } from '#operations/auth/auth.generated';
 import { operationNameOf } from '../utils/documentOperation';
 import { withinMs } from '#utils/withinMs';
+import { generateId } from '#utils/generateId';
 
 // Sent without an access token: each runs before a session exists.
 const PUBLIC_OPERATIONS = [
@@ -38,6 +41,20 @@ const refreshWithinCeiling = (): Promise<string | null> =>
     },
   );
 
+/**
+ * A mutation's key: its pending write's id, else the one its first send
+ * minted, which the operation keeps, so every resend of the write carries it.
+ */
+function writeKeyOf(
+  operationType: OperationTypeNode,
+  pendingWriteId: unknown,
+  idempotencyKey: unknown,
+): string | undefined {
+  if (operationType !== OperationTypeNode.MUTATION) return undefined;
+  if (typeof pendingWriteId === 'string') return pendingWriteId;
+  return typeof idempotencyKey === 'string' ? idempotencyKey : generateId();
+}
+
 // Apollo types every context value `any`; an object is spread as the headers.
 const isHeaderRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -50,10 +67,24 @@ const isHeaderRecord = (value: unknown): value is Record<string, unknown> =>
 // token, so it cannot point a live session's request elsewhere.
 export const authLink = new SetContextLink(
   async (
-    { headers: contextHeaders, allowDuringLogout, signInToken, pendingWriteId },
+    {
+      headers: contextHeaders,
+      allowDuringLogout,
+      signInToken,
+      pendingWriteId,
+      idempotencyKey,
+    },
     operation,
   ) => {
-    const headers = isHeaderRecord(contextHeaders) ? contextHeaders : undefined;
+    const given = isHeaderRecord(contextHeaders) ? contextHeaders : undefined;
+    // The API refuses a signed-in mutation without one, and an unquoted one:
+    // it is an RFC 9651 String.
+    const key = writeKeyOf(
+      operation.operationType,
+      pendingWriteId,
+      idempotencyKey,
+    );
+    const headers = key ? { ...given, 'idempotency-key': `"${key}"` } : given;
 
     // Skip operations during logout to prevent unnecessary auth errors
     if (
@@ -82,6 +113,7 @@ export const authLink = new SetContextLink(
       PUBLIC_OPERATIONS.includes(operation.operationName)
     ) {
       return {
+        idempotencyKey: key,
         headers: {
           ...headers,
           ...(apiKey && { 'x-api-key': apiKey }),
@@ -92,7 +124,7 @@ export const authLink = new SetContextLink(
 
     // Get the access token for authentication (if available)
     let token =
-      useStore.getState().accessToken ??
+      sessionAccessToken() ??
       (typeof signInToken === 'string' ? signInToken : null);
 
     // A sign-out call takes whatever token is still stored. Rotating here would
@@ -100,6 +132,7 @@ export const authLink = new SetContextLink(
     // `resetStore` cleared them, re-arming the session being ended.
     if (allowDuringLogout) {
       return {
+        idempotencyKey: key,
         headers: {
           ...headers,
           ...(apiKey && { 'x-api-key': apiKey }),
@@ -113,11 +146,11 @@ export const authLink = new SetContextLink(
     // and an API outage still reports `isOnline`. Only refreshToken.ts confirms
     // it, server-side, and it keeps the cache on a network failure.
     if (token && isTokenExpiringSoon(token, REFRESH_BUFFER_MS)) {
-      if (!useStore.getState().isOnline) {
+      if (!isDeviceOnline()) {
         // Offline: skip the refresh attempt (it would only retry-and-fail, adding
         // latency to every request). Defer — the request hits cache or fails at
         // the network layer, and we re-auth when back online.
-        useStore.getState().setNeedsTokenRefresh(true);
+        deferTokenRefresh();
       } else if (isTokenExpired(token)) {
         // Awaiting the SINGLE-FLIGHT refresh stops N concurrent operations each
         // presenting the same dead JWT and each drawing a rotation. A failure
@@ -139,6 +172,7 @@ export const authLink = new SetContextLink(
     }
 
     return {
+      idempotencyKey: key,
       headers: {
         ...headers,
         // Always include API key
@@ -147,10 +181,6 @@ export const authLink = new SetContextLink(
         ...(token && { authorization: `Bearer ${token}` }),
         // Omitted rather than substituted when storage has not opened yet
         ...(deviceId && { 'x-device-id': deviceId }),
-        // Stable across replays, so a pull can confirm the write reached a row.
-        ...(typeof pendingWriteId === 'string' && {
-          'x-operation-id': pendingWriteId,
-        }),
       },
     };
   },

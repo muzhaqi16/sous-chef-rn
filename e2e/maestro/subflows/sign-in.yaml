@@ -1,0 +1,54 @@
+# Signs in from the landing or login screen; a no-op when already signed in.
+# EMAIL / PASSWORD default to the e2e fixture account (e2e/fixtures/testData.ts).
+appId: dev.souschef.app
+name: Sign in (subflow)
+tags:
+  - subflow
+---
+- runFlow:
+    when:
+      visible:
+        id: landing-auth-screen
+    commands:
+      - tapOn:
+          id: landing-login-button
+- runFlow:
+    when:
+      visible:
+        id: login-screen
+    commands:
+      - tapOn:
+          id: login-email-input
+      - eraseText
+      - inputText: ${EMAIL || 'test@souschef.dev'}
+      - tapOn:
+          id: login-password-input
+      - eraseText
+      - inputText: ${PASSWORD || 'Test123!'}
+      - hideKeyboard
+      - tapOn:
+          id: login-submit-button
+# A first sign-in on a device stops at one set-up step: biometrics, or on a
+# device without them, remembering the sign-in. Decline whichever it offers.
+- extendedWaitUntil:
+    visible:
+      id: tab-bar|post-login-biometric-screen
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: post-login-biometric-skip
+    commands:
+      - tapOn:
+          id: post-login-biometric-skip
+- runFlow:
+    when:
+      visible:
+        id: post-login-remember-skip
+    commands:
+      - tapOn:
+          id: post-login-remember-skip
+- extendedWaitUntil:
+    visible:
+      id: tab-bar
+    timeout: 60000

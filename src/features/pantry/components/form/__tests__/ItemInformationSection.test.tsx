@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 import { ItemInformationSection } from '../ItemInformationSection';
-import type { PantryItemFormData } from '../PantryItemForm';
+import type { PantryItemFormValues } from '../pantryItemFormConfig';
 
 jest.mock('#components/molecules/DynamicFormFields', () => {
   const { View, Text } = require('react-native');
@@ -33,7 +33,7 @@ function Wrapper(
   const {
     control,
     formState: { errors },
-  } = useForm<PantryItemFormData>({
+  } = useForm<PantryItemFormValues>({
     defaultValues: {
       itemName: '',
       brand: '',

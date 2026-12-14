@@ -50,7 +50,9 @@ export const GettingStartedCard = ({
         <View style={styles.allDone}>
           <Icon name="checkmark-circle" size="md" tone="primary" />
           <View style={styles.flex}>
-            <Text role="heading">{t('today.gettingStarted.allDoneTitle')}</Text>
+            <Text role="heading" accessibilityRole="header">
+              {t('today.gettingStarted.allDoneTitle')}
+            </Text>
             <Text role="body" tone="secondary">
               {t('today.gettingStarted.allDoneBody')}
             </Text>

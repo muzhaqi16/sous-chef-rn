@@ -1,4 +1,4 @@
-import type { DataState } from '#hooks/data/useDataState';
+import type { DataState } from '#hooks/app/useDataState';
 import type { ImageFile } from '#types/media';
 import type { AddItemFormData } from '#domain/items/createItemMapping';
 
@@ -31,6 +31,16 @@ export interface BaseSuggestionItem {
   imageUrl?: string | null | undefined;
   /** The row's own context ("2 L left"), shown in place of the category. */
   subtitle?: string | null | undefined;
+}
+
+/** What a sheet does to a suggestion it adds or restocks. */
+export interface SuggestionActions {
+  /** Leaves it out at once, as its write starts. */
+  takeOut: (itemId: string) => void;
+  /** Its write was refused: it shows again where the server put it. */
+  putBack: (itemId: string) => void;
+  /** Its write settled: the next fetch of the suggestions stands. */
+  settle: (itemId: string) => void;
 }
 
 export interface SuggestionsHookResult<

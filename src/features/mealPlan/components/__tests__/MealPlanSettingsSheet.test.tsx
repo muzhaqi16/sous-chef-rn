@@ -1,121 +1,33 @@
-'use no memo';
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import {
-  renderWithApollo,
-  seedCache,
-  toFragmentRef,
-} from '#/test-utils/apolloMockProvider';
-import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
-import {
-  MealPlanSettingsSheet_MealPlanFragmentDoc,
-  type MealPlanSettingsSheet_MealPlanFragment,
-} from '../MealPlanSettingsSheet.generated';
+import { screen } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
+import { aMealPlan, type MealPlanSeed } from '#/test-utils/builders/mealPlan';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import type { Money } from '#domain/money';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
+import { useStore } from '#store';
+import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
 
-type MealPlanSettingsSheetProps = React.ComponentProps<
-  typeof MealPlanSettingsSheet
->;
+const dollars = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
-/**
- * Production hands the sheet a masked `{ __typename, id }` ref and keeps the
- * fields in the cache. A fixture passing the full object with an empty cache
- * passes only because of a fallback that crashes in production.
- */
-function render(element: React.ReactElement<MealPlanSettingsSheetProps>) {
-  const plan = element.props
-    .mealPlanRef as MealPlanSettingsSheet_MealPlanFragment | null;
-  if (!plan) return renderWithApollo(element);
-  const cache = seedCache([
-    {
-      fragment: MealPlanSettingsSheet_MealPlanFragmentDoc,
-      fragmentName: 'MealPlanSettingsSheet_mealPlan',
-      data: plan,
-    },
-  ]);
-  return renderWithApollo(
-    React.cloneElement(element, {
-      mealPlanRef: toFragmentRef<
-        typeof MealPlanSettingsSheet_MealPlanFragmentDoc
-      >({ __typename: 'MealPlan', version: 1, id: plan.id }),
-    }),
-    { cache },
-  );
-}
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-jest.mock('../NutritionSummaryCard', () => ({
-  NutritionSummaryCard: () => {
-    const { View, Text } = require('react-native');
-    return (
-      <View testID="nutrition-summary-card">
-        <Text>Nutrition Summary</Text>
-      </View>
-    );
-  },
-}));
-
-type GeneratedLists =
-  MealPlanSettingsSheet_MealPlanFragment['generatedShoppingListsConnection'];
-
-/** The lists a plan generated, as the edges of its connection. */
-const generatedLists = (
-  lists: Array<{ id: string; name: string }>,
-): GeneratedLists => ({
-  __typename: 'ShoppingListConnection',
-  edges: lists.map(list => ({
-    __typename: 'ShoppingListEdge',
-    node: { __typename: 'ShoppingList', version: 1, ...list },
-  })),
-  pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-  totalCount: lists.length,
-});
-
-const makeMealPlan = (
-  overrides?: Partial<MealPlanSettingsSheet_MealPlanFragment>,
-): MealPlanSettingsSheet_MealPlanFragment => ({
-  __typename: 'MealPlan',
-  version: 1,
-  id: 'mp-1',
-  name: 'Weekly Plan',
-  description: 'My meal plan description',
-  startDate: '2024-03-01',
-  endDate: '2024-03-07',
-  budgetAmount: null,
-  actualCost: null,
-  dietaryProfile: null,
-  home: { __typename: 'Home', version: 1, id: 'home-1', name: 'My Home' },
-  // A private profile reads null to housemates; the shared name still shows.
-  createdBy: {
-    __typename: 'User',
-    id: 'user-1',
-    displayName: 'John Doe',
-    profile: null,
-  },
-  nutritionSummary: {
-    __typename: 'MealPlanNutritionSummary',
-    totalCalories: 0,
-    totalProtein: 0,
-    totalCarbs: 0,
-    totalFat: 0,
-    avgDailyCalories: 0,
-    avgDailyProtein: 0,
-    avgDailyCarbs: 0,
-    avgDailyFat: 0,
-    totalMeals: 0,
-    mealsWithNutrition: 0,
-    coveragePercentage: 0,
-    mealTypeBreakdown: [],
-  },
+/** What the server computes over the plan, as the screen hands it down. */
+const figuresWith = (
+  overrides?: Partial<MealPlanFigures>,
+): MealPlanFigures => ({
+  nutritionSummary: null,
   nutritionGoalProgress: null,
-  generatedShoppingListsConnection: generatedLists([]),
+  actualCost: null,
+  generatedListIds: [],
+  drewFromPantry: () => false,
+  state: 'ready',
+  refetch: async () => {},
   ...overrides,
 });
 
-const defaultPermissions: MealPlanPermissions = {
+const EVERY_RIGHT: MealPlanPermissions = {
   canDelete: true,
   canEdit: true,
   canDuplicate: true,
@@ -123,214 +35,172 @@ const defaultPermissions: MealPlanPermissions = {
   canSaveAsTemplate: true,
 };
 
-const defaultProps: MealPlanSettingsSheetProps = {
-  visible: true,
-  mealPlanRef: makeMealPlan(),
-  permissions: defaultPermissions,
-  onClose: jest.fn(),
-  onDuplicate: jest.fn(),
-  onSaveAsTemplate: jest.fn(),
-  onDelete: jest.fn(),
-  deleting: false,
-};
+/** The cost line for a budget and a recorded spend, in dollars. */
+const COST_LINES: ReadonlyArray<
+  [string, number | null, number | null, string | null]
+> = [
+  ['spend against the budget', 50, 30, 'Spent $30.00 of $50.00'],
+  ['the budget alone with no spend recorded', 50, null, 'Budget $50.00'],
+  [
+    'a recorded spend of zero against the budget',
+    50,
+    0,
+    'Spent $0.00 of $50.00',
+  ],
+  ['the spend alone with no budget', null, 30, 'Spent $30.00'],
+  ['no cost with no budget or spend', null, null, null],
+  ['no cost with no budget and a spend of zero', null, 0, null],
+];
+
+const plan = (seed?: Partial<MealPlanSeed>) =>
+  aMealPlan({
+    id: 'mp-1',
+    name: 'Weekly Plan',
+    startDate: '2024-03-01',
+    endDate: '2024-03-07',
+    ...seed,
+  });
+
+const homeWithJane = aHome({
+  id: 'home-1',
+  name: 'My Home',
+  members: [{ userId: 'user-2', name: 'Jane Roe' }],
+});
+
+const renderSheet = (
+  {
+    figures = figuresWith(),
+    permissions = EVERY_RIGHT,
+    deleting = false,
+  }: {
+    figures?: MealPlanFigures;
+    permissions?: MealPlanPermissions;
+    deleting?: boolean;
+  },
+  ...seed: Seed[]
+) =>
+  renderOnDevice(
+    <MealPlanSettingsSheet
+      visible
+      mealPlanId="mp-1"
+      figures={figures}
+      permissions={permissions}
+      onClose={() => {}}
+      onDuplicate={() => {}}
+      onSaveAsTemplate={() => {}}
+      onDelete={() => {}}
+      deleting={deleting}
+    />,
+    { seed },
+  );
+
+beforeEach(() => {
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'a@b.c',
+      displayName: 'John Doe',
+      emailVerified: true,
+      onBoarded: true,
+    },
+  });
+});
+
+afterEach(() => {
+  useStore.setState({ user: null });
+});
 
 describe('MealPlanSettingsSheet', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
+  it('shows the plan: its name, description, days and the viewer who made it', () => {
+    renderSheet({}, plan({ description: 'My meal plan description' }));
 
-  it('renders Plan Settings header', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Plan Settings')).toBeTruthy();
-  });
-
-  it('renders null when mealPlan is null', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} mealPlanRef={null} />);
-    expect(screen.queryByText('Plan Settings')).toBeNull();
-  });
-
-  // Deleting the selected plan evicts it while this sheet is still mounted and
-  // the query still hands it the masked ref. Reading its generated lists off
-  // that ref threw and took the Meal Plan screen down with it.
-  it('renders nothing for a plan evicted from the cache, rather than crashing', () => {
-    expect(() =>
-      renderWithApollo(
-        <MealPlanSettingsSheet
-          {...defaultProps}
-          mealPlanRef={toFragmentRef<
-            typeof MealPlanSettingsSheet_MealPlanFragmentDoc
-          >({ __typename: 'MealPlan', version: 1, id: 'mp-deleted' })}
-        />,
-      ),
-    ).not.toThrow();
-    expect(screen.queryByText('Plan Settings')).toBeNull();
-  });
-
-  it('renders the plan name', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Weekly Plan')).toBeTruthy();
-  });
-
-  it('renders the plan description', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('My meal plan description')).toBeTruthy();
-  });
-
-  it('renders the date range', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Mar 1 - Mar 7, 2024')).toBeTruthy();
-  });
-
-  it('renders the home name', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
-    expect(screen.getByText('Shared with My Home')).toBeTruthy();
-  });
-
-  it('renders the creator name', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Created by John Doe')).toBeTruthy();
+    expect(screen.queryByText('Generated Lists')).toBeNull();
   });
 
-  it('shows spend vs budget when a budget is set', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: 30 })}
-      />,
+  it('shows nothing for a plan the device does not hold', () => {
+    renderSheet({}, plan({ id: 'mp-2' }));
+
+    expect(screen.queryByText('Plan Settings')).toBeNull();
+  });
+
+  it("names a home plan's home, and its maker from the home's members", () => {
+    renderSheet(
+      {},
+      homeWithJane,
+      plan({ homeId: 'home-1', creatorId: 'user-2' }),
     );
-    expect(screen.getByText('Spent $30.00 of $50.00')).toBeTruthy();
-    expect(screen.queryByText('Budget $50.00')).toBeNull();
+
+    expect(screen.getByText('Shared with My Home')).toBeTruthy();
+    expect(screen.getByText('Created by Jane Roe')).toBeTruthy();
   });
 
   // No recorded spend is unknown, not a spend of zero.
-  it('shows the budget alone when no spend is recorded against it', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: null })}
-      />,
+  it.each(COST_LINES)('shows %s', (_case, budget, spent, line) => {
+    renderSheet(
+      {
+        figures: figuresWith({
+          actualCost: spent === null ? null : dollars(spent),
+        }),
+      },
+      plan({
+        budget:
+          budget === null ? null : { amount: budget, currencyCode: 'USD' },
+      }),
     );
-    expect(screen.getByText('Budget $50.00')).toBeTruthy();
-    expect(screen.queryByText(/Spent/)).toBeNull();
-  });
 
-  it('shows a recorded spend of zero against the budget as zero', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: 0 })}
-      />,
-    );
-    expect(screen.getByText('Spent $0.00 of $50.00')).toBeTruthy();
-  });
-
-  it('shows the spend alone when there is no budget', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: null, actualCost: 30 })}
-      />,
-    );
-    expect(screen.getByText('Spent $30.00')).toBeTruthy();
-    expect(screen.queryByText(/Budget/)).toBeNull();
-  });
-
-  it.each([
-    ['no spend is recorded', null],
-    ['the recorded spend is zero', 0],
-  ])('shows no cost line without a budget when %s', (_label, actualCost) => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: null, actualCost })}
-      />,
-    );
     expect(screen.getByText('Weekly Plan')).toBeTruthy();
-    expect(screen.queryByText(/Spent/)).toBeNull();
-    expect(screen.queryByText(/Budget/)).toBeNull();
+    expect(screen.queryAllByText(/Spent|Budget/)).toHaveLength(line ? 1 : 0);
+    if (line) expect(screen.getByText(line)).toBeTruthy();
   });
 
-  it('renders action items', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
+  it("offers what the person may do with it, but not the header's shopping list", () => {
+    renderSheet({}, plan());
+
     expect(screen.getByText('Save as Template')).toBeTruthy();
     expect(screen.getByText('Duplicate Plan')).toBeTruthy();
     expect(screen.getByText('View Nutrition')).toBeTruthy();
-  });
-
-  // The header already offers it; one way in per action.
-  it("does not repeat the header's Generate Shopping List", () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
+    expect(screen.getByText('Delete Plan')).toBeTruthy();
     expect(screen.queryByText('Generate Shopping List')).toBeNull();
   });
 
-  it('saves the plan as a template from the menu', () => {
-    const onSaveAsTemplate = jest.fn();
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        onSaveAsTemplate={onSaveAsTemplate}
-      />,
+  it('offers no template save or delete without those rights', () => {
+    renderSheet(
+      {
+        permissions: {
+          ...EVERY_RIGHT,
+          canSaveAsTemplate: false,
+          canDelete: false,
+        },
+      },
+      plan(),
     );
-    fireEvent.press(screen.getByText('Save as Template'));
-    expect(onSaveAsTemplate).toHaveBeenCalledTimes(1);
-  });
 
-  it('offers no template save without the permission', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        permissions={{ ...defaultPermissions, canSaveAsTemplate: false }}
-      />,
-    );
+    expect(screen.getByText('Duplicate Plan')).toBeTruthy();
     expect(screen.queryByText('Save as Template')).toBeNull();
-  });
-
-  it('renders Delete Plan when user has delete permission', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
-    expect(screen.getByText('Delete Plan')).toBeTruthy();
-  });
-
-  it('does not render Delete Plan when user lacks delete permission', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        permissions={{ ...defaultPermissions, canDelete: false }}
-      />,
-    );
     expect(screen.queryByText('Delete Plan')).toBeNull();
   });
 
-  it('shows Deleting... text when deleting', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} deleting={true} />);
+  it('says it is deleting while the plan goes', () => {
+    renderSheet({ deleting: true }, plan());
+
     expect(screen.getByText('Deleting...')).toBeTruthy();
   });
 
-  it('does not show description when not provided', () => {
-    render(
-      <MealPlanSettingsSheet
-        {...defaultProps}
-        mealPlanRef={makeMealPlan({ description: null })}
-      />,
+  it('lists the lists the plan generated, named from their rows', () => {
+    renderSheet(
+      { figures: figuresWith({ generatedListIds: ['sl-1', 'sl-2'] }) },
+      plan(),
+      aShoppingList({ id: 'sl-1', name: 'Grocery Run 1' }),
+      aShoppingList({ id: 'sl-2', name: 'Grocery Run 2' }),
     );
-    expect(screen.queryByText('My meal plan description')).toBeNull();
-  });
 
-  it('renders the lists the plan generated, from the edges of its connection', () => {
-    const mealPlan = makeMealPlan({
-      generatedShoppingListsConnection: generatedLists([
-        { id: 'sl-1', name: 'Grocery Run 1' },
-        { id: 'sl-2', name: 'Grocery Run 2' },
-      ]),
-    });
-    render(<MealPlanSettingsSheet {...defaultProps} mealPlanRef={mealPlan} />);
     expect(screen.getByText('Generated Lists')).toBeTruthy();
     expect(screen.getByText('Grocery Run 1')).toBeTruthy();
     expect(screen.getByText('Grocery Run 2')).toBeTruthy();
-  });
-
-  it('renders no generated-lists section for a plan that generated none', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} />);
-    expect(screen.getByText('Weekly Plan')).toBeTruthy();
-    expect(screen.queryByText('Generated Lists')).toBeNull();
   });
 });

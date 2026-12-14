@@ -1,753 +1,432 @@
-'use no memo';
-
-const mockUsePantryQuery = jest.fn();
-jest.mock('#features/pantry/hooks/usePantryQuery', () => {
-  const actual = jest.requireActual<
-    typeof import('#features/pantry/hooks/usePantryQuery')
-  >('#features/pantry/hooks/usePantryQuery');
-  return {
-    ...actual,
-    usePantryQuery: (...args: Parameters<typeof actual.usePantryQuery>) => {
-      mockUsePantryQuery(...args);
-      return actual.usePantryQuery(...args);
-    },
-  };
-});
-
-import { memoryScreen } from '#/test-utils/memoryPlatform';
-import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import {
-  completeMockedResponse,
-  recordMock,
-  renderHookWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import {
-  GetMealPlanDocument,
-  type GetMealPlanQuery,
-} from '#features/mealPlan/screens/useMealPlan.generated';
-import type { Unmasked } from '@apollo/client/masking';
-import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { GenerateShoppingListPlanDocument } from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
-import { toastService } from '#services/toastService';
-import { seedCache } from '#/test-utils/apolloMockProvider';
-import { UseGenerateShoppingList_MealPlanFragmentDoc } from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
-import { useStore } from '#store';
-import { AddedContext, ErrorCode } from '#graphql/generated/schemaTypes';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
-import {
-  MAX_RECIPE_INGREDIENTS,
-  RECIPE_INGREDIENTS_PAGE_SIZE,
-} from '#domain/recipeIngredientsPaging';
-import { t } from '#i18n';
 import { act } from '@testing-library/react-native';
+import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  aRecipe,
+  aRemovedRecipe,
+  type RecipeLineSeed,
+} from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  answerReach,
+  answerScope,
+  reachRead,
+  reachReads,
+} from '#/test-utils/builders/feed';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  AddItemToShoppingListDocument,
+  CreateShoppingListDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { isRecord } from '#utils/isRecord';
+import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
+import { t } from '#i18n';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { pantryQueryVariables } from '#features/pantry/hooks/usePantryQuery';
-import { todayKey } from '#utils/dateUtils';
 
 /**
- * The list is built from the cached plan, so these assert on what the hook
- * SENDS: the plan never reaches the server, and the same plan offline and
- * online has to produce the same two writes.
+ * The list is built from the plan and the recipes the device holds, so these
+ * assert on what the server received: the same plan offline and online makes
+ * the same writes.
  */
 
 const PLAN_ID = 'plan-1';
-
-const ingredient = (id: string, itemId: string, quantity: number) => ({
-  __typename: 'RecipeIngredientEdge',
-  node: {
-    __typename: 'RecipeIngredient',
-    id,
-    name: `Ingredient ${id}`,
-    quantity,
-    isOptional: false,
-    // The id alone is cached: the derive keys on it and sends it back.
-    unit: { __typename: 'Unit', id: 'unit-1' },
-    item: {
-      __typename: 'Item',
-      version: 1,
-      id: itemId,
-      name: `Item ${itemId}`,
-    },
-  },
-});
-
+const PLAN_NAME = 'Week One';
 const RECIPE_NAME = 'Sunday Stew';
 
-/**
- * A recipe's ingredient lines as one cached list: whole unless the recipe is
- * over the ingredient limit, which `hasNextPage` marks.
- */
-const ingredientsOf = (
-  ingredients: unknown[],
-  hasNextPage: boolean = false,
-) => ({
-  __typename: 'RecipeIngredientConnection',
-  pageInfo: {
-    __typename: 'PageInfo',
-    hasNextPage,
-    endCursor: hasNextPage ? 'cursor-next' : null,
-  },
-  totalCount: ingredients.length,
-  edges: ingredients,
+const PLAN_SCOPE = { kind: SyncScopeKind.MealPlan, id: PLAN_ID };
+const RECIPE_SCOPE = { kind: SyncScopeKind.Recipe, id: 'recipe-1' };
+
+/** A line of `recipe-1`, in pieces, naming its item unless stated. */
+const ingredient = (
+  id: string,
+  itemId: string,
+  quantity: number,
+  { linked = true }: { linked?: boolean } = {},
+): RecipeLineSeed => ({
+  id,
+  name: `Ingredient ${id}`,
+  quantity,
+  unit: 'pc',
+  item: linked ? { id: itemId } : null,
 });
 
-/** A meal cooking `recipe-1`, which serves two, with these ingredient lines. */
-const recipeMeal = (
-  ingredients: unknown[],
-  servings: number = 4,
-  { overLimit = false }: { overLimit?: boolean } = {},
-) => ({
-  __typename: 'MealPlanItem',
-  version: 1,
-  id: 'mpi-1',
-  servings,
-  recipe: {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'recipe-1',
-    name: RECIPE_NAME,
-    servings: 2,
-    ingredientsConnection: ingredientsOf(ingredients, overLimit),
-  },
-});
+/** `recipe-1`, which serves two, with these lines. */
+const stew = (lines: RecipeLineSeed[]) =>
+  aRecipe({ id: 'recipe-1', name: RECIPE_NAME, servings: 2, lines });
 
-const PLAN_NAME = 'Week One';
-
-/** The plan as `GetMealPlan` caches it: each meal an edge of one list. */
-const planOf = (meals: unknown[], hasNextPage: boolean = false) => ({
-  __typename: 'MealPlan',
-  version: 1,
-  id: PLAN_ID,
-  name: PLAN_NAME,
-  homeId: 'home-1',
-  mealPlanItemsConnection: {
-    __typename: 'MealPlanItemConnection',
-    pageInfo: { __typename: 'PageInfo', hasNextPage },
-    totalCount: meals.length,
-    edges: meals.map(node => ({ __typename: 'MealPlanItemEdge', node })),
-  },
-});
-
-/**
- * One meal whose recipe is cached with two ingredients, and one whose recipe is
- * not — the case the derive has to degrade per source rather than per action.
- */
-const twoMeals = [
-  recipeMeal([
-    ingredient('ri-1', 'item-1', 3),
-    ingredient('ri-2', 'item-2', 1),
-  ]),
-  {
-    __typename: 'MealPlanItem',
-    version: 1,
-    id: 'mpi-2',
-    servings: 2,
-    recipe: null,
-  },
+const twoLines = () => [
+  ingredient('ri-1', 'item-1', 3),
+  ingredient('ri-2', 'item-2', 1),
 ];
 
-const seedPlan = (plan: ReturnType<typeof planOf>) =>
-  seedCache([
-    {
-      data: plan,
-      fragment: UseGenerateShoppingList_MealPlanFragmentDoc,
-      fragmentName: 'useGenerateShoppingList_mealPlan',
-    },
-  ]);
+const manyLines = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    ingredient(`ri-${i}`, `item-${i}`, 1),
+  );
 
-function createMock() {
-  return recordMock(CreateShoppingListDocument, {
-    data: {
+/** The plan holding a meal of `recipe-1` for `servings`, and one custom meal. */
+const thePlan = (servings = 4) =>
+  aMealPlan({
+    id: PLAN_ID,
+    name: PLAN_NAME,
+    homeId: 'home-1',
+    meals: [
+      aPlannedMeal({
+        id: 'mpi-1',
+        servings,
+        recipe: { id: 'recipe-1' },
+        customMealName: null,
+      }),
+      aPlannedMeal({ id: 'mpi-2', mealType: 'LUNCH' }),
+    ],
+  });
+
+const inputOf = (variables: Record<string, unknown> | undefined) =>
+  isRecord(variables?.input) ? variables.input : {};
+
+/** A server that makes each list it is sent, and adds each line. */
+const serving = () =>
+  new EdgeServer()
+    .answersFrom(CreateShoppingListDocument, variables => ({
       createShoppingList: {
         __typename: 'CreateShoppingListPayload',
-        shoppingList: { __typename: 'ShoppingList', version: 1, id: 'list-1' },
+        shoppingList: { id: String(inputOf(variables).id) },
       },
-    },
-    partial: true,
-  });
-}
-
-function addMock() {
-  return recordMock(AddItemToShoppingListDocument, {
-    data: {
+    }))
+    .answers(AddItemToShoppingListDocument, {
       addItemsToShoppingList: {
         __typename: 'AddItemsToShoppingListPayload',
         results: [],
       },
-    },
-    partial: true,
+    });
+
+/** The lines each write carried, in the order sent. */
+const sentLines = (server: EdgeServer) =>
+  [
+    ...server.requestsFor(CreateShoppingListDocument),
+    ...server.requestsFor(AddItemToShoppingListDocument),
+  ].map(variables => {
+    const { items } = inputOf(variables);
+    return Array.isArray(items) ? items.filter(isRecord) : [];
   });
+
+const sendsNothing = (server: EdgeServer) =>
+  expect(sentLines(server)).toEqual([]);
+
+/** The picked list's lines as its screen lists them, both tabs. */
+function usePickedListLines() {
+  const { state } = usePaginatedShoppingItems({ listId: 'list-9' });
+  return [...state.unpurchased.items, ...state.purchased.items];
 }
 
-describe('generating a shopping list from a cached meal plan', () => {
-  afterEach(() => {
-    useStore.setState({ apiReachable: true, isOnline: true });
-    memoryScreen().setFocused(true);
-    jest.clearAllMocks();
-  });
-
-  it('refuses when the plan is not in the cache, without firing anything', async () => {
-    const create = createMock();
-    const add = addMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [create.mock, add.mock] },
-    );
-
-    const response = await result.current.generateShoppingList({});
-
-    expect(response).toBeNull();
-    expect(create.fired).toHaveLength(0);
-    expect(add.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalled();
-  });
-
-  it('refuses with no plan id at all', async () => {
-    const create = createMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(null),
-      { operationMocks: [create.mock] },
-    );
-
-    expect(await result.current.generateShoppingList({})).toBeNull();
-    expect(create.fired).toHaveLength(0);
-  });
-
-  it('stands its pantry watcher down while the tab is blurred', () => {
-    renderHookWithApollo(() => useGenerateShoppingList(PLAN_ID), {
-      operationMocks: [],
+function renderGenerate(
+  seed: readonly Seed[],
+  {
+    server = serving(),
+    planId = PLAN_ID,
+    feed = false,
+  }: {
+    server?: EdgeServer;
+    planId?: string | null;
+    /** The change feed runs, reading what the account reaches. */
+    feed?: boolean;
+  } = {},
+) {
+  const view = renderHookOnDevice(
+    () => ({
+      generate: useGenerateShoppingList(planId).generateShoppingList,
+      picked: usePickedListLines(),
+    }),
+    { seed, link: server.link, feed },
+  );
+  const generate = async (
+    options: Parameters<
+      ReturnType<typeof useGenerateShoppingList>['generateShoppingList']
+    >[0] = { checkPantry: false },
+  ) => {
+    let response: Awaited<ReturnType<typeof view.result.current.generate>> =
+      null;
+    await act(async () => {
+      response = await view.result.current.generate(options);
     });
-    expect(mockUsePantryQuery).toHaveBeenLastCalledWith(
-      undefined,
-      null,
-      null,
-      undefined,
-      { skip: false, fetchPolicy: 'cache-only' },
-    );
+    return response;
+  };
+  return { ...view, server, generate };
+}
 
-    act(() => memoryScreen().setFocused(false));
+beforeEach(() => {
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'cook@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    isOnline: true,
+    apiReachable: true,
+    selectedPantryId: null,
+    isHomeSelectionReady: true,
+  });
+});
 
-    expect(mockUsePantryQuery).toHaveBeenLastCalledWith(
-      undefined,
-      null,
-      null,
-      undefined,
-      { skip: true, fetchPolicy: 'cache-only' },
-    );
+afterEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('generating a shopping list from a meal plan', () => {
+  it('refuses a plan the device does not hold, sending nothing', async () => {
+    const { generate, server } = renderGenerate([]);
+
+    expect(await generate()).toBeNull();
+    sendsNothing(server);
+    expect(toastService.error).toHaveBeenCalledWith(t('mealPlan.needsThePlan'));
   });
 
-  it('does not expose an offline gate — the action is derived, not requested', () => {
-    useStore.setState({ apiReachable: false });
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [] },
-    );
+  it('refuses with no plan at all', async () => {
+    const { generate, server } = renderGenerate([thePlan()], { planId: null });
 
-    expect('isApiUnavailable' in result.current).toBe(false);
-    expect(typeof result.current.generateShoppingList).toBe('function');
+    expect(await generate()).toBeNull();
+    sendsNothing(server);
   });
 
-  // A list derived from a first page alone would silently be a short one.
-  it('refuses a plan whose later pages of meals are unread, without firing anything', async () => {
-    const create = createMock();
-    const add = addMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      {
-        operationMocks: [create.mock, add.mock],
-        cache: seedPlan(planOf(twoMeals, true)),
-      },
-    );
+  describe('a planned recipe the feed has not read yet', () => {
+    it('refuses offline without asking the feed, sending nothing', async () => {
+      useStore.setState({ apiReachable: false });
+      const { generate, server } = renderGenerate([thePlan()], { feed: true });
 
-    const response = await result.current.generateShoppingList({
-      checkPantry: false,
-    });
-
-    expect(response).toBeNull();
-    expect(create.fired).toHaveLength(0);
-    expect(add.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalledTimes(1);
-    expect(toastService.error).toHaveBeenCalledWith(
-      t('generateShoppingList.planNotLoaded'),
-    );
-    expect(toastService.success).not.toHaveBeenCalled();
-  });
-
-  // One page is all a recipe holds, so one that answers `hasNextPage` is over
-  // the ingredient limit and the device has only part of it.
-  it('refuses a plan with a recipe over the ingredient limit, without firing anything', async () => {
-    const create = createMock();
-    const add = addMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      {
-        operationMocks: [create.mock, add.mock],
-        cache: seedPlan(
-          planOf([
-            recipeMeal(
-              [
-                ingredient('ri-1', 'item-1', 3),
-                ingredient('ri-2', 'item-2', 1),
-              ],
-              4,
-              { overLimit: true },
-            ),
-          ]),
-        ),
-      },
-    );
-
-    const response = await result.current.generateShoppingList({
-      checkPantry: false,
+      expect(await generate()).toBeNull();
+      expect(reachReads(server)).toEqual([]);
+      sendsNothing(server);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('generateShoppingList.recipesNotHeld'),
+      );
     });
 
-    expect(response).toBeNull();
-    expect(create.fired).toHaveLength(0);
-    expect(add.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalledTimes(1);
+    it('catches the feed up once online, and builds from the recipe it brings', async () => {
+      const server = serving();
+      answerScope(server, stew(twoLines()));
+      answerReach(server, [PLAN_SCOPE]);
+      const { generate } = renderGenerate([thePlan()], { server, feed: true });
+      await reachRead(server);
+      // The server took the plan: its recipe joins what the account reaches.
+      answerReach(server, [PLAN_SCOPE, RECIPE_SCOPE]);
+
+      const response = await generate();
+
+      expect(reachReads(server)).toHaveLength(2);
+      expect(response).toMatchObject({ lineCount: 2 });
+    });
+
+    it('refuses online once the feed brings none of it, sending nothing', async () => {
+      const { generate, server } = renderGenerate([thePlan()], { feed: true });
+      await reachRead(server);
+
+      expect(await generate()).toBeNull();
+      expect(reachReads(server)).toHaveLength(2);
+      sendsNothing(server);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('generateShoppingList.recipesNotHeld'),
+      );
+    });
+  });
+
+  // A recipe holding more lines than the derive takes would be added in part.
+  it('refuses a plan with a recipe over the ingredient limit, sending nothing', async () => {
+    const { generate, server } = renderGenerate([
+      thePlan(),
+      stew(manyLines(MAX_RECIPE_INGREDIENTS + 1)),
+    ]);
+
+    expect(await generate()).toBeNull();
+    sendsNothing(server);
     // Names the recipe and the limit: no refresh brings the rest in.
-    expect(toastService.error).toHaveBeenCalledWith(
-      `"${RECIPE_NAME}" has more than 100 ingredients, so it can't be added to a shopping list in full.`,
-    );
+    expect(jest.mocked(toastService.error).mock.calls).toEqual([
+      [
+        `"${RECIPE_NAME}" has more than 100 ingredients, so it can't be added to a shopping list in full.`,
+      ],
+    ]);
     expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('derives the cached meals and skips the one with no recipe', async () => {
-    useStore.setState({ apiReachable: false });
-    const create = createMock();
-    const add = addMock();
-    const cache = seedPlan(planOf(twoMeals));
+  it('makes one list for the planned meals, naming the plan, and skips the one with no recipe', async () => {
+    const { generate, server } = renderGenerate([thePlan(), stew(twoLines())]);
 
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [create.mock, add.mock], cache },
-    );
+    const response = await generate();
 
-    const response = await result.current.generateShoppingList({
-      checkPantry: false,
+    const [create] = server.requestsFor(CreateShoppingListDocument);
+    expect(response).toEqual({
+      shoppingListId: inputOf(create).id,
+      lineCount: 2,
     });
-
-    expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 2 });
     // One write: the create carries the lines and names the plan.
-    expect(create.fired).toHaveLength(1);
-    expect(add.fired).toHaveLength(0);
-    expect(create.fired[0]).toMatchObject({ input: { mealPlanId: PLAN_ID } });
-
-    // Two ingredients at double servings; the meal with no cached recipe
-    // contributes nothing and does not stop the rest.
-    const fired = create.fired[0] as {
-      input?: {
-        items?: Array<{
-          quantity: number;
-          recipeContext: Record<string, unknown>;
-        }>;
-      };
-    };
-    const items = fired?.input?.items ?? [];
-    expect(items).toHaveLength(2);
-    expect(items.map(i => i.quantity)).toEqual([6, 2]);
-    // Each line names the plan and the meal it came from, as a meal-plan line.
-    expect(items.map(i => i.recipeContext)).toEqual([
-      {
-        mealPlanId: PLAN_ID,
-        mealPlanItemId: 'mpi-1',
-        addedContext: AddedContext.FromMealPlan,
-        recipeId: 'recipe-1',
-        recipeIngredientId: 'ri-1',
-      },
-      {
-        mealPlanId: PLAN_ID,
-        mealPlanItemId: 'mpi-1',
-        addedContext: AddedContext.FromMealPlan,
-        recipeId: 'recipe-1',
-        recipeIngredientId: 'ri-2',
-      },
+    expect(inputOf(create)).toMatchObject({ mealPlanId: PLAN_ID });
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    // Two ingredients at double servings, each naming the meal it came from.
+    expect(sentLines(server)).toEqual([
+      [
+        expect.objectContaining({
+          item: { itemId: 'item-1' },
+          quantity: 6,
+          recipeContext: {
+            mealPlanId: PLAN_ID,
+            mealPlanItemId: 'mpi-1',
+            addedContext: 'FROM_MEAL_PLAN',
+            recipeId: 'recipe-1',
+            recipeIngredientId: 'ri-1',
+          },
+        }),
+        expect.objectContaining({
+          item: { itemId: 'item-2' },
+          quantity: 2,
+          recipeContext: expect.objectContaining({
+            recipeIngredientId: 'ri-2',
+          }),
+        }),
+      ],
     ]);
   });
 
-  describe('an ingredient the server has not linked yet', () => {
-    // Straight after an import the plan caches the recipe with `item: null`;
-    // the server links it on a background job.
-    const unlinked = {
-      ...ingredient('ri-2', 'item-2', 1),
-      node: { ...ingredient('ri-2', 'item-2', 1).node, item: null },
-    };
-    const seedUnlinked = () =>
-      seedPlan(
-        planOf([recipeMeal([ingredient('ri-1', 'item-1', 3), unlinked])]),
-      );
-    // The server's answer, now linked, in the shape the re-read selects.
-    type ExtraMeal = {
-      __typename: 'MealPlanItem';
-      id: string;
-      servings: number;
-      recipe: null;
-    };
-    const planMock = ({
-      overLimit = false,
-      extraMeals = [],
-    }: { overLimit?: boolean; extraMeals?: ExtraMeal[] } = {}) =>
-      recordMock(GenerateShoppingListPlanDocument, {
-        data: {
-          mealPlan: {
-            __typename: 'MealPlan',
-            version: 1,
-            id: PLAN_ID,
-            name: PLAN_NAME,
-            homeId: 'home-1',
-            mealPlanItemsConnection: {
-              pageInfo: { hasNextPage: false },
-              totalCount: 1 + extraMeals.length,
-              edges: [
-                ...extraMeals.map(node => ({ node })),
-                {
-                  node: {
-                    __typename: 'MealPlanItem',
-                    version: 1,
-                    id: 'mpi-1',
-                    servings: 4,
-                    recipe: {
-                      __typename: 'Recipe',
-                      version: 1,
-                      id: 'recipe-1',
-                      name: RECIPE_NAME,
-                      servings: 2,
-                      ingredientsConnection: {
-                        __typename: 'RecipeIngredientConnection',
-                        pageInfo: {
-                          hasNextPage: overLimit,
-                          endCursor: overLimit ? 'cursor-next' : null,
-                        },
-                        totalCount: 2,
-                        edges: [
-                          {
-                            __typename: 'RecipeIngredientEdge',
-                            node: {
-                              __typename: 'RecipeIngredient',
-                              id: 'ri-1',
-                              name: 'Ingredient ri-1',
-                              quantity: 3,
-                              isOptional: false,
-                              unit: { __typename: 'Unit', id: 'unit-1' },
-                              item: {
-                                __typename: 'Item',
-                                version: 1,
-                                id: 'item-1',
-                                name: 'Item item-1',
-                              },
-                            },
-                          },
-                          {
-                            __typename: 'RecipeIngredientEdge',
-                            node: {
-                              __typename: 'RecipeIngredient',
-                              id: 'ri-2',
-                              name: 'Ingredient ri-2',
-                              quantity: 1,
-                              isOptional: false,
-                              unit: { __typename: 'Unit', id: 'unit-1' },
-                              item: {
-                                __typename: 'Item',
-                                version: 1,
-                                id: 'item-2',
-                                name: 'Item item-2',
-                              },
-                            },
-                          },
-                        ],
-                      },
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-      });
+  it('adds nothing for a recipe the device removed, asking the feed for nothing', async () => {
+    const { generate, server } = renderGenerate(
+      [thePlan(), aRemovedRecipe('recipe-1')],
+      { feed: true },
+    );
+    await reachRead(server);
 
-    it('re-reads the plan online and includes the linked ingredient', async () => {
-      const refetch = planMock();
-      const add = addMock();
-
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [refetch.mock, createMock().mock, add.mock],
-          cache: seedUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(refetch.fired).toEqual([
-        {
-          id: PLAN_ID,
-          mealsFirst: MEALS_PAGE_SIZE,
-          ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-        },
-      ]);
-      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 2 });
-    });
-
-    // The re-read writes the plan's one cached connection, which the plan
-    // screen's `GetMealPlan` reads too.
-    it("leaves the plan screen's read of the plan complete", async () => {
-      const variables = {
-        id: PLAN_ID,
-        mealsFirst: MEALS_PAGE_SIZE,
-        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-      };
-      const screenResult = completeMockedResponse({
-        request: { query: GetMealPlanDocument, variables },
-        result: {
-          data: {
-            mealPlan: planOf([
-              recipeMeal([ingredient('ri-1', 'item-1', 3), unlinked]),
-            ]),
-          },
-        },
-      }).result as (vars: typeof variables) => {
-        data: Unmasked<GetMealPlanQuery>;
-      };
-      const cache = seedUnlinked();
-      seedQuery(cache, {
-        query: GetMealPlanDocument,
-        variables,
-        data: screenResult(variables).data,
-      });
-      const addedElsewhere: ExtraMeal = {
-        __typename: 'MealPlanItem',
-        id: 'mpi-3',
-        servings: 1,
-        recipe: null,
-      };
-
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [
-            planMock({ extraMeals: [addedElsewhere] }).mock,
-            createMock().mock,
-            addMock().mock,
-          ],
-          cache,
-        },
-      );
-
-      await result.current.generateShoppingList({ checkPantry: false });
-
-      const read = cache.diff({
-        query: GetMealPlanDocument,
-        variables,
-        returnPartialData: true,
-        optimistic: false,
-      });
-      expect(read.missing?.message).toBeUndefined();
-      expect(read.complete).toBe(true);
-    });
-
-    // The re-read restates a recipe's one page.
-    it('refuses when the re-read finds the recipe grown past the ingredient limit', async () => {
-      const create = createMock();
-      const add = addMock();
-
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [
-            planMock({ overLimit: true }).mock,
-            create.mock,
-            add.mock,
-          ],
-          cache: seedUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(response).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(add.fired).toHaveLength(0);
-      expect(toastService.error).toHaveBeenCalledWith(
-        t('generateShoppingList.recipeOverLimit', {
-          name: RECIPE_NAME,
-          count: MAX_RECIPE_INGREDIENTS,
-        }),
-      );
-    });
-
-    it('builds from the cache offline and leaves it out', async () => {
-      useStore.setState({ apiReachable: false });
-      const refetch = planMock();
-
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [refetch.mock, createMock().mock, addMock().mock],
-          cache: seedUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(refetch.fired).toHaveLength(0);
-      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 1 });
-    });
+    expect(await generate()).toBeNull();
+    expect(reachReads(server)).toHaveLength(1);
+    sendsNothing(server);
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('generateShoppingList.nothingToAdd'),
+    );
   });
 
-  describe('a derive the API takes in more than one batch', () => {
-    const seedBig = (lines: number) =>
-      seedPlan(
-        planOf([
-          recipeMeal(
-            Array.from({ length: lines }, (_, i) =>
-              ingredient(`ri-${i}`, `item-${i}`, 1),
-            ),
-            2,
-          ),
+  // Straight after an import a recipe's lines name no item; the server links
+  // them on a background job, and the feed brings the links.
+  it('builds from a held recipe as it stands, leaving out a line not linked yet', async () => {
+    const { generate, server } = renderGenerate(
+      [
+        thePlan(),
+        stew([
+          ingredient('ri-1', 'item-1', 3),
+          ingredient('ri-2', 'item-2', 1, { linked: false }),
         ]),
-      );
-    const cachedRows = (cache: ReturnType<typeof seedCache>) =>
-      Object.keys(cache.extract()).filter(key =>
-        key.startsWith('ShoppingListItem:'),
-      );
+      ],
+      { feed: true },
+    );
+    await reachRead(server);
 
-    it('sends 50 of 63 lines with the create, the rest as a batch, and reports all of them', async () => {
-      useStore.setState({ apiReachable: false });
-      const create = createMock();
-      const add = addMock();
+    const response = await generate();
 
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock, add.mock],
-          cache: seedBig(63),
-        },
-      );
+    expect(reachReads(server)).toHaveLength(1);
+    expect(response).toMatchObject({ lineCount: 1 });
+  });
 
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
+  it('sends 50 of 63 lines with the create, the rest as an add, and reports all of them', async () => {
+    const { generate, server } = renderGenerate([
+      thePlan(2),
+      stew(manyLines(63)),
+    ]);
 
-      const sizes = [...create.fired, ...add.fired].map(
-        fired => (fired as { input: { items: unknown[] } }).input.items.length,
-      );
-      expect(sizes).toEqual([50, 13]);
-      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 63 });
-      expect(toastService.success).toHaveBeenCalledTimes(1);
-      expect(toastService.success).toHaveBeenCalledWith(
+    const response = await generate();
+
+    expect(sentLines(server).map(lines => lines.length)).toEqual([50, 13]);
+    expect(response).toMatchObject({ lineCount: 63 });
+    expect(jest.mocked(toastService.success).mock.calls).toEqual([
+      [
         t('generateShoppingList.createdSuccess', {
           name: t('generateShoppingList.defaultName', { name: PLAN_NAME }),
           count: 63,
           shared: '',
         }),
-      );
-    });
-
-    it('takes back the rows of a refused batch and reports no success', async () => {
-      useStore.setState({ apiReachable: false });
-      const refused = recordMock(AddItemToShoppingListDocument, {
-        data: {
-          addItemsToShoppingList: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'guest',
-          },
-        },
-      });
-      const cache = seedBig(3);
-
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [createMock().mock, refused.mock],
-          cache,
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-        shoppingListId: 'list-1',
-      });
-
-      expect(refused.fired).toHaveLength(1);
-      expect(cachedRows(cache)).toEqual([]);
-      expect(response).toBeNull();
-      expect(toastService.success).not.toHaveBeenCalled();
-      expect(toastService.error).toHaveBeenCalled();
-    });
+      ],
+    ]);
   });
 
   describe('into a list the person picked', () => {
-    const generateInto = async (
-      options: Parameters<
-        ReturnType<typeof useGenerateShoppingList>['generateShoppingList']
-      >[0],
-    ) => {
-      useStore.setState({ apiReachable: false });
-      const create = createMock();
-      const add = addMock();
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock, add.mock],
-          cache: seedPlan(planOf(twoMeals)),
-        },
-      );
-      const response = await result.current.generateShoppingList(options);
-      return { response, create, add };
-    };
-
     it('adds the lines to it and names it, rather than a list it made', async () => {
-      const { response, create, add } = await generateInto({
+      const { generate, server } = renderGenerate([
+        thePlan(),
+        stew(twoLines()),
+      ]);
+
+      const response = await generate({
         checkPantry: false,
         shoppingListId: 'list-9',
         shoppingListName: 'Weekly shop',
       });
 
       expect(response).toEqual({ shoppingListId: 'list-9', lineCount: 2 });
-      expect(create.fired).toHaveLength(0);
-      expect(add.fired).toHaveLength(1);
-      expect(toastService.success).toHaveBeenCalledTimes(1);
+      expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
+      expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
+        expect.objectContaining({
+          input: expect.objectContaining({ shoppingListId: 'list-9' }),
+        }),
+      ]);
       expect(toastService.success).toHaveBeenCalledWith(
         t('toasts.addedItemsToList', { count: 2, listName: 'Weekly shop' }),
       );
     });
 
     it('says the lines went to the shopping list when its name is not held', async () => {
-      await generateInto({ checkPantry: false, shoppingListId: 'list-9' });
+      const { generate } = renderGenerate([thePlan(), stew(twoLines())]);
+
+      await generate({ checkPantry: false, shoppingListId: 'list-9' });
 
       expect(toastService.success).toHaveBeenCalledWith(
         t('toasts.addedItems', { count: 2 }),
       );
     });
+
+    it('shows the lines on their way, and takes them back when the add is refused', async () => {
+      const server = new EdgeServer()
+        .answers(AddItemToShoppingListDocument, {
+          addItemsToShoppingList: {
+            __typename: 'ForbiddenError',
+            code: 'FORBIDDEN',
+            message: 'guest',
+          },
+        })
+        .holds(AddItemToShoppingListDocument);
+      const { result } = renderGenerate([thePlan(), stew(twoLines())], {
+        server,
+      });
+      let response: unknown = 'unsettled';
+      await act(async () => {
+        void result.current
+          .generate({ checkPantry: false, shoppingListId: 'list-9' })
+          .then(settled => {
+            response = settled;
+          });
+      });
+      await server.receives(AddItemToShoppingListDocument);
+      const shown = () =>
+        result.current.picked.map(line => line.itemName).sort();
+      expect(shown()).toEqual(['Ingredient ri-1', 'Ingredient ri-2']);
+
+      await server.release(AddItemToShoppingListDocument);
+      await act(async () => undefined);
+
+      expect(response).toBeNull();
+      expect(shown()).toEqual([]);
+      expect(toastService.success).not.toHaveBeenCalled();
+      expect(toastService.error).toHaveBeenCalled();
+    });
   });
 
   it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
-    useStore.setState({ apiReachable: false });
-    const create = createMock();
-    const cache = seedPlan(planOf(twoMeals));
+    const { generate, server } = renderGenerate([thePlan(), stew(twoLines())]);
 
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [create.mock, addMock().mock], cache },
-    );
-    await act(async () => {
-      await result.current.generateShoppingList();
-    });
+    await generate({});
 
-    const fired = create.fired[0] as {
-      input?: { items?: Array<{ quantity: number }> };
-    };
-    expect(fired.input?.items?.map(item => item.quantity)).toEqual([6, 2]);
+    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([6, 2]);
     expect(toastService.info).toHaveBeenCalledWith(
       t('generateShoppingList.pantryNotChecked'),
     );
@@ -756,74 +435,28 @@ describe('generating a shopping list from a cached meal plan', () => {
     );
   });
 
-  // The pantry the device holds is read cache-only: a pantry past its first
-  // page is held only in part until the pantry feed has read it whole.
-  describe('with a pantry held only in part', () => {
-    afterEach(() => {
-      useStore.setState({
-        user: null,
-        selectedPantryId: null,
-        isHomeSelectionReady: false,
-      });
-    });
+  // A pantry the device holds is held whole, so the check is complete offline.
+  it('deducts the stock the pantry holds', async () => {
+    const { generate, server } = renderGenerate([
+      thePlan(),
+      stew(twoLines()),
+      aPantry({
+        id: 'pantry-1',
+        selected: true,
+        items: [
+          aPantryItem({ id: 'stack-1', item: { id: 'item-1' }, quantity: 2 }),
+        ],
+      }),
+    ]);
 
-    it('deducts the stock it holds, and says the check was partial', async () => {
-      useStore.setState({
-        apiReachable: false,
-        user: {
-          id: 'user-1',
-          email: 'cook@example.com',
-          emailVerified: true,
-          onBoarded: true,
-        },
-        selectedPantryId: 'pantry-1',
-        isHomeSelectionReady: true,
-      });
-      const create = createMock();
-      const cache = seedPlan(planOf(twoMeals));
-      seedQuery(cache, {
-        query: GetPantryDocument,
-        variables: pantryQueryVariables('pantry-1', todayKey()),
-        data: {
-          pantry: {
-            __typename: 'Pantry',
-            id: 'pantry-1',
-            itemsConnection: {
-              edges: [
-                {
-                  node: {
-                    id: 'stack-1',
-                    itemId: 'item-1',
-                    quantity: 2,
-                    unit: { id: 'unit-1' },
-                  },
-                },
-              ],
-              pageInfo: { hasNextPage: true, endCursor: 'c-stack-1' },
-              totalCount: 300,
-            },
-          },
-        },
-      });
+    await generate({});
 
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        { operationMocks: [create.mock, addMock().mock], cache },
-      );
-      await act(async () => {
-        await result.current.generateShoppingList();
-      });
-
-      const fired = create.fired[0] as {
-        input?: { items?: Array<{ quantity: number }> };
-      };
-      expect(fired.input?.items?.map(item => item.quantity)).toEqual([4, 2]);
-      expect(toastService.info).toHaveBeenCalledWith(
-        t('generateShoppingList.pantryPartlyChecked'),
-      );
-      expect(toastService.info).not.toHaveBeenCalledWith(
-        t('generateShoppingList.pantryNotChecked'),
-      );
-    });
+    expect(sentLines(server)[0]?.map(line => line.quantity)).toEqual([4, 2]);
+    expect(toastService.info).not.toHaveBeenCalledWith(
+      t('generateShoppingList.pantryPartlyChecked'),
+    );
+    expect(toastService.info).not.toHaveBeenCalledWith(
+      t('generateShoppingList.pantryNotChecked'),
+    );
   });
 });

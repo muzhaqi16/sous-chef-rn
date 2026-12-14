@@ -15,6 +15,10 @@ fragment PantryItemConflict_pantryItem on PantryItem {
   condition
   expiresOn
   tags
+  quantity
+  unit {
+    id
+  }
   minQuantity
   restockQuantity
   netWeight

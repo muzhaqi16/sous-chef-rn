@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Diet } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
@@ -26,7 +26,7 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('RecipeFilterSheet', () => {
   it('keeps the picks through a snap change, and commits them on close', () => {
-    renderWithApollo(sheet(true));
+    renderOnDevice(sheet(true));
     fireEvent.press(screen.getByRole('button', { name: VEGAN() }));
 
     snapTo(1);
@@ -43,8 +43,23 @@ describe('RecipeFilterSheet', () => {
     );
   });
 
+  it('ticks an intolerance as a checkbox', () => {
+    renderOnDevice(sheet(true));
+    const dairy = () =>
+      screen.getByRole('checkbox', { name: t('recipes.intolerance.DAIRY') });
+    expect(dairy()).not.toBeChecked();
+
+    fireEvent.press(dairy());
+
+    expect(dairy()).toBeChecked();
+    snapTo(-1);
+    expect(onApplyFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ intolerances: ['DAIRY'] }),
+    );
+  });
+
   it('opens again on the committed filters', () => {
-    const view = renderWithApollo(sheet(true));
+    const view = renderOnDevice(sheet(true));
     fireEvent.press(screen.getByRole('button', { name: VEGAN() }));
 
     view.rerender(sheet(false));

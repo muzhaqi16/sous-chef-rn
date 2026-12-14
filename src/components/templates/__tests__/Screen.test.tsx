@@ -3,8 +3,12 @@ import { ScrollView } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getScrollClearancePadding } from '#constants/layout';
+import { getScrollClearancePadding, TAB_BAR_HEIGHT } from '#constants/layout';
 import { lightTheme } from '#theme/themes';
+import {
+  TabBarActionsProvider,
+  useTabBarSetters,
+} from '#context/TabBarActionsContext';
 import { Screen } from '../Screen';
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -19,6 +23,12 @@ const scrollContentBottom = () => {
   return flat.paddingBottom;
 };
 
+/** The tab bar, reporting the height a wrapped label grew it to on a press. */
+const GrownBar = () => {
+  const { setTabBarHeight } = useTabBarSetters();
+  return <Text onPress={() => setTabBarHeight(TAB_BAR_HEIGHT + 30)}>Grow</Text>;
+};
+
 describe('Screen', () => {
   // The floating tab bar and its + overlay a tab root: without the clearance
   // its last rows sit under them, and a short overflow cannot scroll at all.
@@ -30,7 +40,23 @@ describe('Screen', () => {
     );
 
     expect(scrollContentBottom()).toBeGreaterThanOrEqual(
-      getScrollClearancePadding(0),
+      getScrollClearancePadding(0, TAB_BAR_HEIGHT),
+    );
+  });
+
+  it('clears a tab bar a wrapped label grew, by the height it reports', () => {
+    render(
+      <TabBarActionsProvider>
+        <GrownBar />
+        <Screen header={{ variant: 'tab', title: 'Today' }} scroll="scroll">
+          <Text>Shopping List</Text>
+        </Screen>
+      </TabBarActionsProvider>,
+    );
+    fireEvent.press(screen.getByText('Grow'));
+
+    expect(scrollContentBottom()).toBeGreaterThanOrEqual(
+      getScrollClearancePadding(0, TAB_BAR_HEIGHT + 30),
     );
   });
 
@@ -41,7 +67,9 @@ describe('Screen', () => {
       </Screen>,
     );
 
-    expect(scrollContentBottom()).toBeLessThan(getScrollClearancePadding(0));
+    expect(scrollContentBottom()).toBeLessThan(
+      getScrollClearancePadding(0, TAB_BAR_HEIGHT),
+    );
   });
 
   describe('a footer on a scrolling page', () => {

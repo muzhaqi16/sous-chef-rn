@@ -1,102 +1,65 @@
-'use no memo';
-
 import React from 'react';
-import { userEvent } from '@testing-library/react-native';
-import { TemplateCategory } from '../../../src/graphql/generated/schemaTypes';
+import { screen } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  MealTemplateDisplayFragmentDoc,
-  type MealTemplateDisplayFragment,
-} from '../../../src/features/mealPlan/graphql/mealPlanFragments.generated';
-import {
-  renderWithApollo,
-  seedCache,
-  toFragmentRef,
-} from '#/test-utils/apolloMockProvider';
-import { TemplateCard } from '../../../src/features/mealPlan/components/TemplateCard';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
+import { MealTemplateUsageDocument } from '#features/mealPlan/hooks/useMealTemplateUsage.generated';
+import { TemplateCard } from '#features/mealPlan/components/TemplateCard';
 
-/** A strict cell: the template is read from the cache, the prop is its key. */
-const renderCard = (
-  template: MealTemplateDisplayFragment | null,
-  onPress: (template: MealTemplateDisplayFragment) => void,
-) =>
-  renderWithApollo(
-    <TemplateCard
-      template={toFragmentRef<typeof MealTemplateDisplayFragmentDoc>({
-        __typename: 'MealTemplate',
-        id: 't1',
-      })}
-      onPress={onPress}
-    />,
-    {
-      cache: seedCache(
-        template
-          ? [
-              {
-                data: template,
-                fragment: MealTemplateDisplayFragmentDoc,
-                fragmentName: 'MealTemplateDisplay',
-              },
-            ]
-          : [],
-      ),
-    },
-  );
-
-const makeTemplate = (
-  overrides: Partial<MealTemplateDisplayFragment> = {},
-): MealTemplateDisplayFragment => ({
-  __typename: 'MealTemplate',
+const template: MealTemplate = {
   id: 't1',
   name: 'Weekly Dinner Plan',
   description: 'A balanced dinner plan',
-  category: TemplateCategory.Weekly,
+  category: 'WEEKLY',
   durationDays: 7,
-  defaultServings: 4,
-  usageCount: 3,
-  tags: ['healthy', 'quick'],
-  lastUsedAt: null,
+  servings: 4,
   homeId: null,
-  createdAt: '2025-01-01T00:00:00.000Z',
-  updatedAt: '2025-01-01T00:00:00.000Z',
-  home: null,
-  user: { __typename: 'User', id: 'u1' },
-  ...overrides,
-});
+  ownerId: 'user-1',
+  tags: [],
+};
+
+const beachHouse = aHome({ id: 'home-1', name: 'Beach House' });
+
+const renderCard = (
+  shown = template,
+  {
+    seed = [],
+    server = new EdgeServer(),
+  }: { seed?: Seed[]; server?: EdgeServer } = {},
+) =>
+  renderOnDevice(<TemplateCard template={shown} onPress={jest.fn()} />, {
+    seed,
+    link: server.link,
+  });
 
 describe('TemplateCard', () => {
-  const onPress = jest.fn();
+  it('shows its name, description, days and servings', () => {
+    renderCard();
 
-  it('renders template name', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('Weekly Dinner Plan')).toBeTruthy();
+    expect(screen.getByText('Weekly Dinner Plan')).toBeTruthy();
+    expect(screen.getByText('A balanced dinner plan')).toBeTruthy();
+    expect(screen.getByText('7 days')).toBeTruthy();
+    expect(screen.getByText('4 servings')).toBeTruthy();
   });
 
-  it('renders description', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('A balanced dinner plan')).toBeTruthy();
+  it('shows how many plans were made from it once the server answers', async () => {
+    const server = new EdgeServer().answers(MealTemplateUsageDocument, {
+      mealTemplate: { id: 't1', usageCount: 3 },
+    });
+    renderCard(template, { server });
+
+    await server.answered(MealTemplateUsageDocument);
+
+    expect(screen.getByText('Used 3x')).toBeTruthy();
   });
 
-  it('shows usage count', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('Used 3x')).toBeTruthy();
-  });
+  it('names the home a shared template belongs to', () => {
+    renderCard({ ...template, homeId: 'home-1' }, { seed: [beachHouse] });
 
-  it('renders duration and servings meta', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('7 days')).toBeTruthy();
-    expect(getByText('4 servings')).toBeTruthy();
-  });
-
-  it('calls onPress when pressed', async () => {
-    const user = userEvent.setup();
-    const template = makeTemplate();
-    const { getByText } = renderCard(template, onPress);
-    await user.press(getByText('Weekly Dinner Plan'));
-    expect(onPress).toHaveBeenCalledWith(template);
-  });
-
-  it('renders nothing while the template is not completely cached', () => {
-    const { queryByText } = renderCard(null, onPress);
-    expect(queryByText('Weekly Dinner Plan')).toBeNull();
+    expect(screen.getByText(/Beach House/)).toBeTruthy();
   });
 });

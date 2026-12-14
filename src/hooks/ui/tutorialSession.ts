@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { requirePlatform } from '#platform/install';
-import { storeApi } from '#store';
-import { useAppStore, useUserId } from '#store/useAppStore';
+import { recordUnpromptedTip } from '#store/accessors';
+import { useLastUnpromptedTipAt, useUserId } from '#store/useAppStore';
 
 /** A session runs from launch until a resume after this long in the background. */
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -121,9 +121,7 @@ export function useTutorialSession(): TutorialSessionState {
 export function useUnpromptedSlot(prompt: string) {
   const userId = useUserId();
   const session = useTutorialSession();
-  const lastUnaskedAt = useAppStore(state =>
-    userId ? state.lastUnpromptedTipAt[userId] : undefined,
-  );
+  const lastUnaskedAt = useLastUnpromptedTipAt(userId);
   const { unprompted } = session;
   const holder =
     unprompted && unprompted.userId === userId ? unprompted.prompt : null;
@@ -137,7 +135,7 @@ export function useUnpromptedSlot(prompt: string) {
     /** Call as it shows. */
     claim: () => {
       tutorialSession.claimUnprompted(userId, prompt);
-      if (userId) storeApi.getState().recordUnpromptedTip(userId, Date.now());
+      if (userId) recordUnpromptedTip(userId, Date.now());
     },
   };
 }

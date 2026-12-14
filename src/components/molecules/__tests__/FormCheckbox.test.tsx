@@ -1,6 +1,7 @@
 'use no memo';
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
+import { lightTheme } from '#theme/themes';
 import { FormCheckbox } from '../FormCheckbox';
 
 jest.mock('#components/atoms/Icon', () => ({
@@ -50,5 +51,17 @@ describe('FormCheckbox', () => {
     render(<FormCheckbox {...defaultProps} disabled />);
     await user.press(screen.getByText('Accept terms'));
     expect(defaultProps.onPress).not.toHaveBeenCalled();
+  });
+
+  // The 24-point box is drawn at its size; what takes the touch is the floor,
+  // pulled by its slack so the row takes no more room.
+  it('takes a touch at the platform floor around its box', () => {
+    render(<FormCheckbox {...defaultProps} />);
+    const slack = (lightTheme.sizes.touchTarget.min - 24) / 2;
+
+    expect(screen.getByRole('checkbox')).toHaveStyle({
+      paddingVertical: slack,
+      marginVertical: -slack,
+    });
   });
 });

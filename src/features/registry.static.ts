@@ -19,7 +19,7 @@ import { todayStaticFeature } from './today/manifest.static';
  * queue. Separate from `FEATURE_REGISTRY` because those run on the launch path
  * and the screen-bearing registry pulls the component graph in with it.
  */
-export const STATIC_FEATURE_REGISTRY: StaticFeatureManifest[] = [
+const STATIC_FEATURES = [
   pantryStaticFeature,
   shoppingListStaticFeature,
   recipesStaticFeature,
@@ -34,4 +34,32 @@ export const STATIC_FEATURE_REGISTRY: StaticFeatureManifest[] = [
   devtoolsStaticFeature,
   receiptsStaticFeature,
   todayStaticFeature,
+] satisfies readonly [StaticFeatureManifest, ...StaticFeatureManifest[]];
+
+/** The push category a manifest answers; every category once its type is widened. */
+type PushCategoryOf<F> = 'pushRoute' extends keyof F
+  ? NonNullable<F['pushRoute' & keyof F]> extends { category: infer C }
+    ? C
+    : never
+  : never;
+
+/** Categories two features answer: a tap would land on whichever is listed first. */
+type RepeatedCategories<
+  T extends readonly unknown[],
+  Seen = never,
+> = T extends readonly [infer F, ...infer Rest]
+  ?
+      | (PushCategoryOf<F> & Seen)
+      | RepeatedCategories<Rest, Seen | PushCategoryOf<F>>
+  : never;
+
+/** `T` while each push category has one feature; else names the repeated ones. */
+type UniqueCategories<T extends readonly unknown[]> = [
+  RepeatedCategories<T>,
+] extends [never]
+  ? T
+  : { readonly 'a push category two features answer': RepeatedCategories<T> };
+
+export const STATIC_FEATURE_REGISTRY: StaticFeatureManifest[] = [
+  ...(STATIC_FEATURES satisfies UniqueCategories<typeof STATIC_FEATURES>),
 ];

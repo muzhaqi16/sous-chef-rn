@@ -11,16 +11,17 @@ import { commonStyles } from '#styles/commonStyles';
 import { Badge } from '#components/atoms/Badge';
 import { Text } from '#components/atoms/Text';
 import { STORAGE_TYPE_LABEL_KEYS } from '#features/catalog/components/storageLocationFormConfig';
-import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import type { StorageType } from '#entities/storageLocation/domain/storageLocation';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 /** Key paths, not resolved strings — `t` is only available inside the
  *  component, and resolving at module load would freeze the language. */
 const TEMPERATURE_LABEL_KEYS: Record<StorageState, TranslationKey | null> = {
-  [StorageState.Refrigerated]: 'storageState.REFRIGERATED',
-  [StorageState.Frozen]: 'storageState.FROZEN',
-  [StorageState.Ambient]: 'storageState.AMBIENT',
-  [StorageState.None]: null,
+  REFRIGERATED: 'storageState.REFRIGERATED',
+  FROZEN: 'storageState.FROZEN',
+  AMBIENT: 'storageState.AMBIENT',
+  NONE: null,
 };
 
 /** The storage-location fields this card renders. */
@@ -31,9 +32,10 @@ interface StorageLocationCardLocation {
   temperature?: StorageState | null;
   capacity?: number | null;
   capacityUnit?: string | null;
-  currentItemCount?: number | null;
+  itemCount?: number;
   description?: string | null;
-  parentLocation?: { name?: string | null } | null;
+  parentLocation?: { id: string } | null;
+  parentName?: string | null;
 }
 
 interface StorageLocationCardProps {
@@ -44,8 +46,8 @@ interface StorageLocationCardProps {
   onDelete: () => void;
   onSetDefault: () => void;
   /**
-   * Editing a location is online-only — there is no `sync*` twin or
-   * `idempotencyKey` for these mutations, so a queued replay has no
+   * Editing a location is online-only — these mutations are not local-first
+   * writes, so a queued replay carries no `Idempotency-Key` and has no
    * at-most-once guarantee. Disable rather than let the tap through to a
    * failure. Creating one is unaffected: the server links-or-creates by name.
    */
@@ -68,7 +70,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
   // the raw `storageLocationForm.undefined` key.
   const typeKey =
     knownEntry(STORAGE_TYPE_LABEL_KEYS, location.type) ??
-    STORAGE_TYPE_LABEL_KEYS[StorageType.Custom];
+    STORAGE_TYPE_LABEL_KEYS.CUSTOM;
   const typeLabel = t(`storageLocationForm.${typeKey}`);
   const temperatureLabelKey = location.temperature
     ? TEMPERATURE_LABEL_KEYS[location.temperature]
@@ -129,10 +131,8 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                   )}
                   {t('labels.itemCount', {
                     // i18next selects the plural form from `count`, and a
-                    // non-number silently lands on the wrong one. The prop is
-                    // declared `number | null | undefined` even though the
-                    // schema has `currentItemCount: Int!`.
-                    count: location.currentItemCount ?? 0,
+                    // non-number silently lands on the wrong one.
+                    count: location.itemCount ?? 0,
                   })}
                   {capacityText ? (
                     <Text role="caption" tone="secondary">
@@ -140,7 +140,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                       {capacityText}
                     </Text>
                   ) : null}
-                  {!!location.parentLocation?.name && (
+                  {!!location.parentName && (
                     <Text
                       role="caption"
                       tone="secondary"
@@ -148,7 +148,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                     >
                       {' • '}
                       {t('storageLocationCard.insideParent', {
-                        parent: location.parentLocation.name,
+                        parent: location.parentName,
                       })}
                     </Text>
                   )}

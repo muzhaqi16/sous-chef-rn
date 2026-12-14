@@ -28,7 +28,7 @@ interface QuantityInputFeedbackProps {
   /** Conversion confidence (for approx label) */
   conversionConfidence: number | null;
   /** Quick-select fraction values */
-  commonFractions: number[] | null;
+  commonFractions: readonly number[] | null;
   /** Called when a quick-select chip is pressed */
   onFractionSelect: (value: number) => void;
   /** Currently selected fraction value (highlights the chip) */

@@ -1,10 +1,13 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
-import { ReportType } from '#graphql/generated/schemaTypes';
+import {
+  REPORT_REASONS,
+  type ReportReason,
+} from '#features/profile/domain/report';
 import { lazyMessage } from '#utils/validation/common';
 
 export interface ReportContentFormValues {
   /** Null until a reason is picked. */
-  type: ReportType | null;
+  type: ReportReason | null;
   description: string;
 }
 
@@ -13,31 +16,17 @@ export const reportContentDefaults: ReportContentFormValues = {
   description: '',
 };
 
-/** Every reason, in the order the form offers them. */
-export const REPORT_REASONS: readonly ReportType[] = [
-  ReportType.Spam,
-  ReportType.InappropriateContent,
-  ReportType.Harassment,
-  ReportType.HateSpeech,
-  ReportType.FakeInformation,
-  ReportType.ScamFraud,
-  ReportType.Impersonation,
-  ReportType.PrivacyViolation,
-  ReportType.Copyright,
-  ReportType.Other,
-];
-
 export const reportContentSchema: ObjectSchema<ReportContentFormValues> =
   object({
-    type: mixed<ReportType>()
-      .oneOf(Object.values(ReportType))
+    type: mixed<ReportReason>()
+      .oneOf(REPORT_REASONS)
       .required(lazyMessage('reports.reasonRequired')),
     // The server requires a description only for OTHER.
     description: string()
       .trim()
       .defined()
       .when('type', {
-        is: ReportType.Other,
+        is: 'OTHER',
         then: schema =>
           schema.required(lazyMessage('reports.descriptionRequired')),
       }),

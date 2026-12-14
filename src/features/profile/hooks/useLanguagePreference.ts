@@ -1,6 +1,6 @@
-import { useStore } from '#store';
 import { usePreferences } from '#store/useAppStore';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
+import { chosenLanguage } from '#store/preferenceAccessors';
+import { useUpdateSettings } from '#entities/account/accountData';
 
 /**
  * The app's language: switched on the device at once and saved to the account
@@ -16,7 +16,7 @@ export function useLanguagePreference() {
     const previous = language;
     setLanguage(next);
     const landed = await updateSettings({ language: next });
-    if (!landed && useStore.getState().language === next) {
+    if (!landed && chosenLanguage() === next) {
       setLanguage(previous);
     }
   };

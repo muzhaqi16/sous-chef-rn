@@ -8,7 +8,7 @@ import {
 
 const unitOf = (
   id: string,
-  type = UnitType.Volume,
+  type: UnitType = UnitType.Volume,
   isTrackingUnit = false,
 ) => ({
   unitId: id,

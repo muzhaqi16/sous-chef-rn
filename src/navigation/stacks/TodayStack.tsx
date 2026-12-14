@@ -3,16 +3,14 @@ import {
   createNativeStackNavigator,
   createNativeStackScreen,
 } from '@react-navigation/native-stack';
+import { stackScreenOptions } from '#navigation/stackScreenOptions';
 import { TodayMain } from '#features/today/screens/TodayMain';
 import { topInsetScreenLayout } from '#navigation/layouts/TopInsetLayout';
 
 // Single-screen stack: every screen Today opens belongs to another tab or is a
 // sibling of `Home`, so nothing is pushed here.
 export const TodayStack = createNativeStackNavigator({
-  screenOptions: ({ theme }) => ({
-    headerShown: false,
-    contentStyle: { backgroundColor: theme.colors.background },
-  }),
+  screenOptions: ({ theme }) => stackScreenOptions(theme),
   screenLayout: topInsetScreenLayout,
   screens: {
     TodayMain: createNativeStackScreen({

@@ -57,4 +57,5 @@ export const authTestIDs = {
   postLoginBiometricScreen: 'post-login-biometric-screen',
   /** The `BiometricSetupView` prefix; its buttons are `kitTestIDs.biometric*`. */
   postLoginBiometricView: 'post-login-biometric',
+  postLoginRememberView: 'post-login-remember',
 };

@@ -25,7 +25,10 @@ fragment ShoppingListItemConflict_shoppingListItem on ShoppingListItem {
     id
   }
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   storeInfo {
     preferredStore {

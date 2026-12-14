@@ -7,9 +7,8 @@ import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { Loading } from '#components/molecules/Loading';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
-import { useSelectedPantryId } from '#store/useAppStore';
+import { useSelectedPantryId, useIsApiUnavailable } from '#store/useAppStore';
 import {
   OnboardingStepScaffold,
   type StepPrimary,
@@ -21,8 +20,8 @@ import {
 } from '#features/onboarding/hooks/useOnboardingSetup';
 import { useStaplesSelection } from '#features/onboarding/hooks/useStaplesSelection';
 import {
-  useOnboardingProgressStore,
-  useOnboardingSetupStore,
+  useOnboardingReceiptItems,
+  useOnboardingSetupStatus,
   type OnboardingSetupStatus,
 } from '#features/onboarding/store/onboardingProgressStore';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
@@ -64,7 +63,7 @@ const SetupPending = ({
   onNext: () => void;
 }) => {
   const { t } = useTranslation();
-  const setupStatus = useOnboardingSetupStore(state => state.setup);
+  const setupStatus = useOnboardingSetupStatus();
   const setup = useOnboardingSetup();
   const { refetch: refetchInvites } = useOnboardingInvites();
 
@@ -90,7 +89,7 @@ const SetupPending = ({
         onRetryRead={() => {
           // With no home, invitations decide what setup creates.
           setup.retryRead();
-          void refetchInvites();
+          refetchInvites();
         }}
       />
     </OnboardingStepScaffold>
@@ -109,7 +108,7 @@ const KitchenChoices = ({
 }) => {
   const { t } = useTranslation();
   const offline = useIsApiUnavailable();
-  const receiptItems = useOnboardingProgressStore(state => state.receiptItems);
+  const receiptItems = useOnboardingReceiptItems();
   const staples = useStaplesSelection();
   const canScan = appConfig.features.receipts !== false;
   const added = receiptItems > 0;

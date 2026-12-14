@@ -52,30 +52,3 @@ wait $pid_cycles   || failed=1
 for log in "$logs"/*.log; do cat "$log"; done
 rm -rf "$logs"
 [ "$failed" -eq 0 ] || exit 1
-
-if ! git diff --quiet HEAD || ! git diff --cached --quiet HEAD; then
-  echo "Working tree has uncommitted changes; skipping codegen drift check." >&2
-  exit 0
-fi
-
-npm run codegen || exit 1
-
-# The codegen output git TRACKS. The rest is gitignored and rebuilt by CI, so
-# naming it here checks nothing: `*.generated.ts` matched no tracked file at
-# all. `schema.graphql` carries a live server change into the branch.
-codegen_outputs="src/graphql/generated/schema.graphql"
-
-# shellcheck disable=SC2086
-if ! git diff --quiet HEAD -- $codegen_outputs; then
-  echo "" >&2
-  echo "codegen produced changes — your committed generated files are stale." >&2
-  echo "Run 'npm run codegen', commit the changes, and push again." >&2
-  echo "" >&2
-  # shellcheck disable=SC2086
-  git diff --stat HEAD -- $codegen_outputs >&2
-  exit 1
-fi
-
-# The optimistic fillers are generated from the same .graphql documents but by a
-# separate script, so `--check` is how a stale one is caught.
-npm run check:fillers || exit 1

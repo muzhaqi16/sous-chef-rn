@@ -5,11 +5,11 @@ import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Icon } from '#components/atoms/Icon';
-import { firstNonBlank } from '#utils/firstNonBlank';
+import { firstNonBlank } from '#domain/firstNonBlank';
 
 interface SavedRecipeMetadataPanelProps {
   savedFolder: string | null;
-  savedTags: string[];
+  savedTags: readonly string[];
   savedNotes: string | null;
   savedRating: number | null;
   updatingFolderTags: boolean;

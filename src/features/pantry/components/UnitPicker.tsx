@@ -7,7 +7,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { commonStyles } from '#styles/commonStyles';
 
 import { Text } from '#components/atoms/Text';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { MutedActivityIndicator } from '#components/atoms/themedComponents';
 import { motion } from '#theme/motion';
 import type { PickableUnit } from '#features/pantry/types';

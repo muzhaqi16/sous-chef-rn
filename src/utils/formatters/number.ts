@@ -4,7 +4,7 @@
  * its keypad does not offer. Both follow the DEVICE, because the keypad does
  * (see `deviceLocale`). `Intl` is treated as possibly-absent throughout.
  */
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
 import { getDeviceDecimalSeparator } from '../deviceLocale';
 
@@ -82,25 +82,30 @@ export function formatDecimal(
   return separator === '.' ? trimmed : trimmed.replace('.', separator);
 }
 
+// `undefined` until first built; `null` once Intl rejected the options.
+let percentFormatter: Intl.NumberFormat | null | undefined;
+
+function getPercentFormatter(): Intl.NumberFormat | null {
+  if (percentFormatter !== undefined) return percentFormatter;
+  try {
+    percentFormatter = new Intl.NumberFormat(undefined, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    });
+  } catch {
+    percentFormatter = null;
+  }
+  return percentFormatter;
+}
+
 /** A 0–1 share as the device writes a percentage: `12.4%`, `12,4 %`. */
 export function formatPercent(fraction: number | null | undefined): string {
   if (fraction == null || !Number.isFinite(fraction)) return '';
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'percent',
-      maximumFractionDigits: 1,
-    }).format(fraction);
-  } catch {
-    return `${formatDecimal(fraction * 100, { maximumFractionDigits: 1 })}%`;
-  }
+  const formatter = getPercentFormatter();
+  return formatter
+    ? formatter.format(fraction)
+    : `${formatDecimal(fraction * 100, { maximumFractionDigits: 1 })}%`;
 }
-
-/**
- * Most money in the app carries no currency of its own — only a shopping list
- * has a `currency` field — and those amounts mean US dollars. One place to
- * change when the API exposes a per-user currency.
- */
-export const DEFAULT_CURRENCY = 'USD';
 
 const currencyFormatters = new Map<string, Intl.NumberFormat | null>();
 
@@ -208,10 +213,10 @@ const KM_PER_MILE = 1.609344;
  */
 export function formatDistance(
   km: number,
-  readingSystem: UnitSystem,
+  readingSystem: ReadingSystem,
   t: Translate,
 ): string {
-  const imperial = readingSystem === UnitSystem.Imperial;
+  const imperial = readingSystem === 'IMPERIAL';
   // A tenth is the least shown: one decimal would round a closer store to 0.
   const value = Math.max(imperial ? km / KM_PER_MILE : km, 0.1);
   const distance = formatDecimal(value, {
@@ -229,4 +234,5 @@ export function formatDistance(
 export function resetNumberFormatterCache(): void {
   decimalFormatters.clear();
   currencyFormatters.clear();
+  percentFormatter = undefined;
 }

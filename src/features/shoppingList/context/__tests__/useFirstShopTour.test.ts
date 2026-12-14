@@ -17,10 +17,9 @@ import {
 } from '../FirstShopTourContext';
 
 jest.mock('#store/useAppStore', () => ({
+  ...jest.requireActual('#store/useAppStore'),
   useUserId: () => 'user-1',
   useShowTutorials: () => true,
-  useAppStore: (select: (state: unknown) => unknown) =>
-    select(jest.requireActual('#store').useStore.getState()),
 }));
 
 jest.mock('#components/providers/OverlayBackdropProvider', () => ({

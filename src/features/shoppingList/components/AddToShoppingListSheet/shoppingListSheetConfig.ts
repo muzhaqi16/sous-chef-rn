@@ -1,44 +1,43 @@
-import type { ShoppingListSuggestionItem } from '#features/shoppingList/hooks/useShoppingListSuggestions';
+import type { ListSuggestion } from '#features/shoppingList/domain/suggestion';
 import type { AddItemSheetConfig } from '#features/catalog/ui/AddItemSheet/types';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
-export const shoppingListSheetConfig: AddItemSheetConfig<ShoppingListSuggestionItem> =
-  {
-    titleKey: 'labels.addToShoppingList',
-    testIDPrefix: shoppingListTestIDs.addSheetPrefix,
-    searchPlaceholderKey: 'addItemSheet.searchPlaceholder',
-    suggestionGroups: [
-      {
-        key: 'recentlyDeleted',
-        titleKey: 'addItemSheet.sections.addAgain',
-        priority: 1,
-        accessor: g => g.recentlyDeleted ?? [],
-        dismissible: true,
-      },
-      {
-        key: 'frequentlyAdded',
-        titleKey: 'addItemSheet.sections.favorites',
-        priority: 2,
-        accessor: g => g.frequentlyAdded ?? [],
-        dismissible: true,
-      },
-      {
-        key: 'popular',
-        titleKey: 'addItemSheet.sections.popular',
-        priority: 3,
-        accessor: g => g.popular ?? [],
-        dismissible: true,
-      },
-    ],
-    quickAdd: {
-      toastMessageKey: 'addItemSheet.added',
+export const shoppingListSheetConfig: AddItemSheetConfig<ListSuggestion> = {
+  titleKey: 'labels.addToShoppingList',
+  testIDPrefix: shoppingListTestIDs.addSheetPrefix,
+  searchPlaceholderKey: 'addItemSheet.searchPlaceholder',
+  suggestionGroups: [
+    {
+      key: 'recentlyDeleted',
+      titleKey: 'addItemSheet.sections.addAgain',
+      priority: 1,
+      accessor: g => g.recentlyDeleted ?? [],
+      dismissible: true,
     },
-    addDetails: {
-      enabled: false,
+    {
+      key: 'frequentlyAdded',
+      titleKey: 'addItemSheet.sections.favorites',
+      priority: 2,
+      accessor: g => g.frequentlyAdded ?? [],
+      dismissible: true,
     },
-    deferFetch: true,
-    barcodeSource: 'shoppingList',
-    addManuallyPosition: 'bottom',
-    emptyStateMessageKey: 'addItemSheet.emptyTitle',
-    emptyStateSubtextKey: 'addItemSheet.emptyShoppingListSubtext',
-  };
+    {
+      key: 'popular',
+      titleKey: 'addItemSheet.sections.popular',
+      priority: 3,
+      accessor: g => g.popular ?? [],
+      dismissible: true,
+    },
+  ],
+  quickAdd: {
+    toastMessageKey: 'addItemSheet.added',
+  },
+  addDetails: {
+    enabled: false,
+  },
+  deferFetch: true,
+  barcodeSource: 'shoppingList',
+  addManuallyPosition: 'bottom',
+  emptyStateMessageKey: 'addItemSheet.emptyTitle',
+  emptyStateSubtextKey: 'addItemSheet.emptyShoppingListSubtext',
+};

@@ -14,7 +14,8 @@ import { Text, type TextTone } from '#components/atoms/Text';
 import { kitTestIDs } from '#components/testIDs';
 import { useThemeEpoch } from '#hooks/ui/useThemeEpoch';
 import { useTranslation } from '#i18n';
-import { fromDateKey, toDateKey, todayKey } from '#utils/dateUtils';
+import { todayKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#domain/dateKey';
 import {
   formatCalendarMonthShort,
   formatCalendarMonthYear,
@@ -133,8 +134,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
     (!maxKey || monthKey(year, 0) <= maxKey);
 
   const step = (by: number) => {
-    if (pickingYear === null) setShownMonth(shiftMonths(shownMonth, by));
-    else setPickingYear(pickingYear + by);
+    if (pickingYear === null) setShownMonth(month => shiftMonths(month, by));
+    else setPickingYear(year => (year === null ? year : year + by));
   };
   const canStep = (by: number) =>
     pickingYear === null

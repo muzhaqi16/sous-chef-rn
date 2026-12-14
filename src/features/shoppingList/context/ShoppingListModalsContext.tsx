@@ -1,7 +1,7 @@
 import { DataStateView } from '#components/organisms/DataStateView';
 import React, { createContext, useContext, type ReactNode } from 'react';
 import { createActionsContext } from '#hooks/utils/createActionsContext';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import type { SheetLine } from '#entities/shoppingList/domain/listLine';
 import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
 import { AddToShoppingListSheet } from '#features/shoppingList/components/AddToShoppingListSheet/AddToShoppingListSheet';
 import { QuantityEditSheet } from '#features/shoppingList/components/QuantityEditSheet/QuantityEditSheet';
@@ -9,10 +9,8 @@ import { PurchaseAmountSheet } from '#features/shoppingList/ui/PurchaseAmountShe
 import { AislePickerSheet } from '#features/shoppingList/components/AislePickerSheet';
 import { useAddItemSheet } from '#features/shoppingList/hooks/useAddItemSheet';
 import { useQuantityEditModal } from '#features/shoppingList/hooks/useQuantityEditModal';
-import {
-  usePurchaseAmountModal,
-  type RecordPurchaseAmounts,
-} from '#features/shoppingList/hooks/usePurchaseAmountModal';
+import { usePurchaseAmountModal } from '#features/shoppingList/hooks/usePurchaseAmountModal';
+import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
 import { useMoveToPantryModal } from '#features/shoppingList/hooks/useMoveToPantryModal';
 import { useMoveToAisleModal } from '#features/shoppingList/hooks/useMoveToAisleModal';
 import {
@@ -53,11 +51,11 @@ export function useAnyShoppingListSheetVisible(): boolean {
 interface ShoppingListModalsProviderProps {
   children: ReactNode;
   currentListId: string | undefined;
-  items: ShoppingListItemDisplayFragment[];
-  /** Owned by `useToggleShoppingItem`, threaded down via the screen facade. */
+  items: readonly SheetLine[];
+  /** Owned by `usePurchaseListLine`, threaded down via the screen facade. */
   recordPurchase: (
     itemId: string,
-    amounts: RecordPurchaseAmounts,
+    amounts: PurchaseAmounts,
   ) => Promise<boolean>;
   searchQuery: string;
   onSearchQueryClear: () => void;
@@ -74,9 +72,7 @@ export function ShoppingListModalsProvider({
 }: ShoppingListModalsProviderProps) {
   const addItemSheet = useAddItemSheet({ currentListId });
 
-  const quantityEdit = useQuantityEditModal({
-    items,
-  });
+  const quantityEdit = useQuantityEditModal();
 
   const asksPrice = useListAsksPrice(currentListId);
   // Long-press takes a price with prices off, so prices can be gathered.

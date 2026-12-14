@@ -1,0 +1,45 @@
+mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
+  openPantryItemBatch(input: $input) {
+    __typename
+    ... on OpenPantryItemBatchPayload {
+      converged
+      storageLocation {
+        version
+        id
+        ...StorageLocationReaders
+      }
+      pantryItem {
+        id
+        ...PantryItemReaders
+        ...useOpenPantryItemBatch_pantryItem
+      }
+      pantry {
+        id
+        ...PantryReaders
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+# `lastUsedAt` is set by this mutation: the detail's "last used" row and its
+# correct-weight action read it.
+fragment useOpenPantryItemBatch_pantryItem on PantryItem {
+  id
+  version
+  activeBatchCount
+  lastUsedAt
+}

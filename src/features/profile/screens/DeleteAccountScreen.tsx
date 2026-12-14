@@ -7,7 +7,7 @@ import { alertService } from '#services/alertService';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { Icon, type IconName } from '#components/atoms/Icon';
-import { DeletionBlockerType } from '#graphql/generated/schemaTypes';
+import type { DeletionBlockerType } from '#features/profile/domain/accountDeletion';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { Loading } from '#components/molecules/Loading';
 import { useDeleteAccount } from '#features/profile/hooks/useDeleteAccount';
@@ -25,7 +25,7 @@ interface BlockerCopy {
 }
 
 const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
-  [DeletionBlockerType.HomeOwnership]: {
+  HOME_OWNERSHIP: {
     icon: 'home-outline',
     reason: 'account.deleteBlocker.homeOwnership.reason',
     reasonCounted: 'account.deleteBlocker.homeOwnership.reasonCounted',
@@ -35,7 +35,7 @@ const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
       'account.deleteBlocker.homeOwnership.deleteResource',
     ],
   },
-  [DeletionBlockerType.ShoppingList]: {
+  SHOPPING_LIST: {
     icon: 'cart-outline',
     reason: 'account.deleteBlocker.shoppingList.reason',
     reasonCounted: 'account.deleteBlocker.shoppingList.reasonCounted',
@@ -44,7 +44,7 @@ const BLOCKER_COPY: Record<DeletionBlockerType, BlockerCopy> = {
       'account.deleteBlocker.shoppingList.deleteResource',
     ],
   },
-  [DeletionBlockerType.Other]: {
+  OTHER: {
     icon: 'alert-circle-outline',
     reason: 'account.deleteBlocker.other.reason',
     resolutions: [],
@@ -121,7 +121,7 @@ export const DeleteAccountScreen: React.FC = () => {
   const renderErrorState = () => (
     <View style={styles.centerContainer}>
       <Icon name="alert-circle-outline" size="xl" tone="error" />
-      <Text role="heading" style={styles.errorTitle}>
+      <Text role="heading" accessibilityRole="header" style={styles.errorTitle}>
         {t('account.deleteUnableToCheck')}
       </Text>
       <Text role="body" style={styles.errorText}>
@@ -142,7 +142,11 @@ export const DeleteAccountScreen: React.FC = () => {
     <>
       <View style={styles.blockedWarningContainer}>
         <Icon name="alert-circle-outline" size="xl" tone="warning" />
-        <Text role="subheading" style={styles.blockedWarningTitle}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          style={styles.blockedWarningTitle}
+        >
           {t('account.deleteBlockedTitle')}
         </Text>
       </View>
@@ -156,8 +160,7 @@ export const DeleteAccountScreen: React.FC = () => {
           // A blocker type the server added after this build takes the catch-all
           // copy; read unguarded it is undefined and the screen throws.
           const copy =
-            knownEntry(BLOCKER_COPY, blocker.type) ??
-            BLOCKER_COPY[DeletionBlockerType.Other];
+            knownEntry(BLOCKER_COPY, blocker.type) ?? BLOCKER_COPY.OTHER;
           // The server sends whichever count its own sentence states; a blocker
           // that carries none takes the wording that needs no number, rather
           // than one reading "and it still has 0 other members".
@@ -208,7 +211,12 @@ export const DeleteAccountScreen: React.FC = () => {
     <>
       <View style={styles.warningContainer}>
         <Icon name="warning-outline" size="xl" tone="error" />
-        <Text role="subheading" tone="danger" style={styles.warningTitle}>
+        <Text
+          role="subheading"
+          accessibilityRole="header"
+          tone="danger"
+          style={styles.warningTitle}
+        >
           {t('account.deleteWarningTitle')}
         </Text>
       </View>

@@ -1,3 +1,4 @@
+// Kept rule test (release): docs/rules/README.md § Kept rule tests.
 import { spawnSync } from 'child_process';
 import {
   chmodSync,
@@ -125,7 +126,7 @@ describe('the tool', () => {
   const pinned = devDependencies['@muzhaqi16/api-schema'];
 
   it('is pinned to one published build', () => {
-    expect(pinned).toMatch(/^\d+\.\d+\.\d+-s[0-9a-f]{16}$/);
+    expect(pinned).toMatch(/^\d+\.\d+\.\d+-[0-9a-f]{7}-s[0-9a-f]{16}$/);
   });
 
   it('is never the build whose CLI finds no package', () => {

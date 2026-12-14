@@ -4,6 +4,7 @@ mutation CreateStoreFromPlace($input: CreateStoreFromPlaceInput!) {
   createStoreFromPlace(input: $input) {
     __typename
     ... on CreateStorePayload {
+      converged
       outcome
       store {
         id
@@ -17,7 +18,9 @@ mutation CreateStoreFromPlace($input: CreateStoreFromPlaceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

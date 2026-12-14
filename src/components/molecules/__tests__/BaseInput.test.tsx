@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { lightTheme } from '#theme/themes';
 import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { EmailInput } from '#components/molecules/EmailInput';
 import {
@@ -56,6 +57,66 @@ describe('a labelled text field', () => {
   });
 });
 
+/** The bordered box the input sits in: its nearest host view. */
+const boxOf = (testID: string) => {
+  let node = screen.getByTestId(testID).parent;
+  while (node && typeof node.type !== 'string') node = node.parent;
+  if (!node) throw new Error('no box around the input');
+  return node;
+};
+
+describe('a field in error', () => {
+  // `DynamicFormFields` writes the message itself and hands the input `error`.
+  it.each([
+    ['its form shows', { error: 'Enter an email' }],
+    ['it shows', { errorMessage: 'Enter an email' }],
+  ])('draws the error border for an error %s', (_, errorProps) => {
+    render(<BaseInput label="Email" testID="email" {...errorProps} />);
+
+    expect(boxOf('email')).toHaveStyle({
+      borderColor: lightTheme.colors.error,
+    });
+  });
+
+  it('keeps the error border while it has focus', () => {
+    render(<BaseInput label="Email" error="Enter an email" testID="email" />);
+
+    fireEvent(screen.getByTestId('email'), 'focus');
+
+    expect(boxOf('email')).toHaveStyle({
+      borderColor: lightTheme.colors.error,
+    });
+  });
+
+  it('draws the neutral border without one', () => {
+    render(<BaseInput label="Email" testID="email" />);
+
+    expect(boxOf('email')).toHaveStyle({
+      borderColor: lightTheme.colors.controlBorder,
+    });
+  });
+
+  it('reads its message out as it appears', () => {
+    render(<BaseInput label="Email" errorMessage="Enter an email" />);
+
+    expect(screen.getByText('Enter an email')).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    );
+  });
+});
+
+describe('a required field', () => {
+  it('says so with its name, and draws nothing for it', () => {
+    render(<BaseInput label="Email" required testID="email" />);
+
+    expect(screen.getByTestId('email').props.accessibilityLabel).toBe(
+      t('a11y.requiredField', { label: 'Email' }),
+    );
+    expect(screen.getByText('Email')).toBeTruthy();
+  });
+});
+
 describe('autofill', () => {
   it('offers saved emails on an email field', () => {
     render(<EmailInput testID="email" />);
@@ -63,6 +124,13 @@ describe('autofill', () => {
 
     expect(input.props.autoComplete).toBe('email');
     expect(input.props.textContentType).toBe('emailAddress');
+  });
+
+  // The label names the field; dots would read as a password already in it.
+  it('leaves an empty password field empty', () => {
+    render(<PasswordInput purpose="current" label="Password" testID="pw" />);
+
+    expect(screen.getByTestId('pw').props.placeholder).toBeUndefined();
   });
 
   it.each(PURPOSES)(

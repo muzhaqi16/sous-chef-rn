@@ -51,7 +51,7 @@ revocable server-side without an app release. Same shape as a Sentry DSN.
 ### Spoonacular — no key on the client (2026-10-20)
 
 **Decision: recipe search and discovery go through our API, which alone holds
-the provider key.** The client calls `findRecipes`, `catalogRecipesByIngredients`
+the provider key.** The client calls `searchRecipes`, `catalogRecipesByIngredients`
 and `randomCatalogRecipes`; no build carries a Spoonacular key, and no client
 calls Spoonacular. The API budgets the key's daily quota, which it learns from
 Spoonacular's own responses, and caches results for every user, so one search

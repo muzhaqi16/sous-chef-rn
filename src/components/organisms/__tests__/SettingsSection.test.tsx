@@ -1,3 +1,5 @@
+import { View as HostView } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import type { SettingItem, SettingRowProps } from '../SettingRow';
@@ -60,43 +62,43 @@ describe('SettingsSection', () => {
     expect(screen.getByText('Preferences')).toBeTruthy();
   });
 
-  it('keeps the inset variant’s own title scale', () => {
-    // Folding the inset header into this component took its titles from
-    // 13px/bold to the card variant's 12px/semibold, under a refactor described
-    // as visually neutral. The two variants are allowed to differ; what is not
-    // allowed is for one to change without anyone deciding.
+  it('announces its title as a heading', () => {
     render(
       <SettingsSection
         title="Preferences"
+        description="How the app behaves"
         items={defaultItems}
-        variant="inset"
       />,
     );
+    expect(
+      screen.getByRole('header', { name: 'Preferences' }),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByRole('header')).toHaveLength(1);
+  });
 
-    // Unistyles resolves variants natively, so under Jest the style prop still
-    // carries the variant TABLE rather than the resolved values. Assert the
-    // declaration — which is the decision this test is pinning.
-    const title = screen.getByText('Preferences');
-    const insetTitle = [title.props.style]
-      .flat(Infinity)
-      .filter(Boolean)
-      .map(
-        style =>
-          (
-            style as {
-              variants?: {
-                variant?: {
-                  inset?: { fontSize?: number; fontWeight?: string };
-                };
-              };
-            }
-          ).variants?.variant?.inset,
-      )
-      .find(inset => inset?.fontSize !== undefined);
+  // Every settings screen draws its groups one way: a rounded card in the
+  // page gutter, never full-bleed rows.
+  it('draws its rows on a rounded card inside the gutter', () => {
+    render(<SettingsSection title="Preferences" items={defaultItems} />);
 
-    expect(insetTitle).toEqual(
-      expect.objectContaining({ fontSize: 13, fontWeight: '700' }),
-    );
+    const [card, ...more] = screen
+      .UNSAFE_getAllByType(HostView)
+      .map(view => StyleSheet.flatten(view.props.style))
+      .filter(style => style?.overflow === 'hidden');
+    expect(more).toEqual([]);
+    expect(card?.borderRadius).toEqual(expect.any(Number));
+    expect(card?.marginHorizontal).toBeUndefined();
+  });
+
+  // Each row rules its bottom edge; the card's edge is not a rule.
+  it('clips the rule under its last row', () => {
+    render(<SettingsSection title="Preferences" items={defaultItems} />);
+
+    const pulled = screen
+      .UNSAFE_getAllByType(HostView)
+      .map(view => StyleSheet.flatten(view.props.style)?.marginBottom)
+      .filter(margin => typeof margin === 'number' && margin < 0);
+    expect(pulled).toHaveLength(1);
   });
 
   it('renders all setting items', () => {
