@@ -181,6 +181,31 @@ describe('the scanner', () => {
     expect(screen.getByText(t('status.barcodeScanned'))).toBeTruthy();
   });
 
+  // A pack's QR is a website or a coupon, read before the bars beside it.
+  it("passes over a pack's QR code and opens the retail barcode beside it", async () => {
+    await openScanner();
+    await refocus();
+
+    act(() => {
+      mockScanner.onObjectsScanned?.([
+        { type: 'qr', value: 'https://example.com/coupon' },
+      ]);
+    });
+    expect(mockNav.toSearchResults).not.toHaveBeenCalled();
+    expect(screen.getByText(t('status.scanning'))).toBeTruthy();
+
+    act(() => {
+      mockScanner.onObjectsScanned?.([
+        { type: 'qr', value: 'https://example.com/coupon' },
+        { type: 'ean-13', value: '051500255162' },
+      ]);
+    });
+    expect(mockNav.toSearchResults).toHaveBeenCalledTimes(1);
+    expect(mockNav.toSearchResults).toHaveBeenCalledWith(
+      expect.objectContaining({ barcode: '051500255162', format: 'ean-13' }),
+    );
+  });
+
   it('scans again on request', async () => {
     await openScanner();
     await refocus();

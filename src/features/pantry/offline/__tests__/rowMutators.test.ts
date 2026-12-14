@@ -41,6 +41,7 @@ import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
 import { referenceRows } from '#/test-utils/builders/reference';
+import { todayKey } from '#utils/dateUtils';
 import { PANTRY_ROW_WRITES, type AddStockInputs } from '../localWrites';
 
 /**
@@ -331,6 +332,43 @@ describe('UpdatePantryItem', () => {
       });
     });
   });
+
+  it.each([
+    { edit: 'clears its date', expiresOn: null },
+    { edit: 'dates it today', expiresOn: todayKey() },
+  ])(
+    'reads an expired stack as good once the edit $edit, and after a reopen',
+    ({ expiresOn }) => {
+      rows.applyServer({
+        rows: [
+          {
+            table: 'pantry_item',
+            row: serverStack('s-1', {
+              version: 2,
+              condition: ItemCondition.Expired,
+              expiresOn: '2026-11-20',
+              earliestBatchExpiresOn: '2026-11-20',
+            }),
+          },
+        ],
+      });
+      const write = writeOf(
+        UpdatePantryItemDocument,
+        { input: { id: 's-1', expiresOn } },
+        {
+          entity: { __typename: 'PantryItem', id: 's-1' },
+          fields: { expiresOn },
+        },
+      );
+
+      showsAndHolds(write, () => {
+        expect(stack('s-1')).toMatchObject({
+          expiresOn,
+          condition: ItemCondition.Good,
+        });
+      });
+    },
+  );
 
   it("settles on the server's stack, and keeps what the person saw", () => {
     const write = redate();

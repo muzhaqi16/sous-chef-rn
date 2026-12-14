@@ -24,7 +24,9 @@ import {
   Diet,
   ExternalSource,
   Intolerance,
+  TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
+import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
 import { useRecipeData, type UseRecipeDataParams } from '../useRecipeData';
 import type { CatalogRecipeHint } from '#features/recipes/domain/recipeTarget';
@@ -309,6 +311,38 @@ describe('useRecipeData', () => {
       expect(result.current.displayData?.title).toBe('Held name');
       expect(result.current.lines[0]?.name).toBe('Leek');
       expect(server.requestsFor(GetRecipeDocument)).toEqual([]);
+    });
+
+    // A line with no figures shows none, so the screen cannot tell the failure
+    // from an empty answer: it is reported instead.
+    it('reports a failed read of its figures, and shows its lines without them', async () => {
+      jest.mocked(Telemetry.increment).mockClear();
+      const server = new EdgeServer().fails(RecipeFiguresDocument, {
+        message: 'Internal server error',
+        extensions: { code: TopLevelErrorCode.InternalServerError },
+      });
+      const { result, answered } = renderData(
+        { recipeId: 'r1' },
+        {
+          seed: [aRecipe({ id: 'r1', lines: [{ id: 'l1', name: 'Leek' }] })],
+          network: server,
+        },
+      );
+
+      await answered(RecipeFiguresDocument);
+
+      expect(Telemetry.increment).toHaveBeenCalledWith(
+        'apollo_client_errors_total',
+        1,
+        {
+          operation: getOperationAST(RecipeFiguresDocument)?.name?.value,
+          type: 'graphql',
+        },
+      );
+      expect(result.current.error).toBeNull();
+      expect(result.current.lines.map(line => line.estimatedPrice)).toEqual([
+        null,
+      ]);
     });
 
     it('is not found once the device removed it, whatever the server answers', () => {

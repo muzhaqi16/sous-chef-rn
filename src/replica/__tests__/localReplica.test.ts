@@ -3,6 +3,7 @@ import { createNodeRowDatabase } from '#/test-utils/nodeRowDatabase';
 import { emitHistogram } from '#utils/emitHistogram';
 import { resetLaunchStages } from '#utils/launchStage';
 import { requirePlatform } from '#platform/install';
+import type { SqlConnection } from '#platform/ports';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { memoryRowDatabase } from '#/test-utils/memoryPlatform';
 import {
@@ -29,9 +30,42 @@ import {
 } from '../localReplica';
 import { heldReplica, heldReplicaWrites } from '../heldReplica';
 import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
+import type { RowStore } from '../rowStore';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
+
+/** A page of SQLite's, and of SQLCipher's: 4 KB unless set. */
+const PAGE_BYTES = 4096;
+
+/** What the replica's file takes, in KB: its pages, counted by SQLite. */
+const sizeKbOf = (store: RowStore | null) => {
+  const [counted] = store?.read('PRAGMA page_count') ?? [];
+  return (Number(counted?.page_count) * PAGE_BYTES) / 1024;
+};
+
+/**
+ * The host as the device's SQLCipher build answers: `PRAGMA page_size` comes
+ * back as text, named `cipher_page_size`.
+ */
+function answerAsSqlcipher(): void {
+  const host = requirePlatform('rowDatabase');
+  const open = host.open.bind(host);
+  jest.spyOn(host, 'open').mockImplementation(name => {
+    const opened = open(name);
+    const { connection } = opened;
+    return {
+      ...opened,
+      connection: {
+        ...connection,
+        run: (sql, params) =>
+          sql === 'PRAGMA page_size'
+            ? [{ cipher_page_size: String(PAGE_BYTES) }]
+            : connection.run(sql, params),
+      },
+    };
+  });
+}
 
 beforeEach(() => {
   (globalThis as { __APP_START_TIMESTAMP?: number }).__APP_START_TIMESTAMP =
@@ -70,7 +104,7 @@ describe('the replica at the restore step', () => {
   });
 
   it('reports how it opened, its size, and that held data is ready', () => {
-    openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS);
 
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_replica_open_ms',
@@ -79,12 +113,24 @@ describe('the replica at the restore step', () => {
     );
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_replica_size_kb',
-      expect.any(Number),
+      sizeKbOf(store),
     );
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_launch_stage_ms',
       expect.any(Number),
       { stage: 'held_data_ready' },
+    );
+  });
+
+  it('reports its size from an encrypted database, which states its page size as text', () => {
+    answerAsSqlcipher();
+
+    const store = openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+
+    expect(sizeKbOf(store)).toBeGreaterThan(0);
+    expect(emitHistogram).toHaveBeenCalledWith(
+      'app_replica_size_kb',
+      sizeKbOf(store),
     );
   });
 
@@ -135,6 +181,57 @@ describe('an open that failed', () => {
       .mockImplementationOnce(() => {
         throw new Error('disk I/O error');
       });
+
+  /**
+   * The replica's file as the host opens it, each statement `fails` matches
+   * failing as a disk does partway through; the connection the store gets.
+   */
+  const openFailing = (fails: RegExp): SqlConnection => {
+    const host = requirePlatform('rowDatabase');
+    const { connection, opening } = host.open(REPLICA_DATABASE);
+    const handed: SqlConnection = {
+      ...connection,
+      run: (sql, params) => {
+        if (fails.test(sql)) throw new Error('disk I/O error');
+        return connection.run(sql, params);
+      },
+    };
+    jest
+      .spyOn(host, 'open')
+      .mockReturnValueOnce({ connection: handed, opening });
+    return handed;
+  };
+
+  it('closes the database when its tables fail partway through being made', () => {
+    const close = jest.spyOn(openFailing(/^CREATE TABLE/), 'close');
+
+    expect(
+      restoreReplica(
+        REPLICA_SCOPES,
+        ROW_MUTATORS,
+        showReplicaIn(new InMemoryCache()),
+      ),
+    ).toBe(false);
+
+    expect(heldReplica()).toBeNull();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes a store whose first transaction fails, and the launch goes on without it', () => {
+    const close = jest.spyOn(openFailing(/^BEGIN/), 'close');
+
+    expect(
+      restoreReplica(
+        REPLICA_SCOPES,
+        ROW_MUTATORS,
+        showReplicaIn(new InMemoryCache()),
+      ),
+    ).toBe(false);
+
+    expect(replicaStatus()).toBe('failed');
+    expect(heldReplica()).toBeNull();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 
   it('is reported once, and opens on a retry, its watchers told', () => {
     failOnce();
@@ -249,6 +346,23 @@ describe('a session end', () => {
 
     expect(memoryRowDatabase().holds(REPLICA_DATABASE)).toBe(false);
     expect(memoryRowDatabase().holds('shopping-lists')).toBe(false);
+  });
+
+  it('deletes the file an earlier session left when the store ran in memory', () => {
+    memoryRowDatabase()
+      .open(REPLICA_DATABASE)
+      .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
+    jest
+      .spyOn(requirePlatform('rowDatabase'), 'open')
+      .mockImplementation(name => ({
+        ...createNodeRowDatabase().open(name),
+        opening: 'memory',
+      }));
+    openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+
+    resetSessionScopedStores();
+
+    expect(memoryRowDatabase().holds(REPLICA_DATABASE)).toBe(false);
   });
 });
 

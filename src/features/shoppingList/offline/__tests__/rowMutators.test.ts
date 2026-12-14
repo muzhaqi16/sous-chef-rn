@@ -390,6 +390,27 @@ describe('UpdateShoppingListItem', () => {
     expect(line('line-1')).toMatchObject({ isPurchased: true });
   });
 
+  it('states the share of the list bought as a percentage, as the API does', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'shopping_list',
+          row: {
+            __typename: 'ShoppingList',
+            id: 'list-1',
+            version: 2,
+            totalItems: 4,
+            completedItems: 1,
+          },
+        },
+      ],
+    });
+
+    rows.begin(tick());
+
+    expect(list()).toMatchObject({ completedItems: 2, completionRate: 50 });
+  });
+
   it('edits fields, and captures the line as the person saw it', () => {
     const write = writeOf(
       UpdateShoppingListItemDocument,

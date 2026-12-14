@@ -158,6 +158,27 @@ describe('useEarlierPurchases', () => {
     expect(server.requestsFor(EarlierPurchasesOfItemDocument)).toEqual([]);
   });
 
+  // A product typed over leaves the line naming none until another is picked.
+  it("offers none of a product's purchases once the line names no product", async () => {
+    const server = new EdgeServer().answers(
+      EarlierPurchasesOfItemDocument,
+      purchasesAnswer([purchase(EGGS, '2026-11-15T15:00:00.000Z', ME)]),
+    );
+    let itemId: string | null = 'item-eggs';
+    const { result, rerender } = onDevice(
+      () => useEarlierPurchases(itemId),
+      server,
+    );
+    await drainTimers();
+    expect(result.current.purchases.map(({ id }) => id)).toEqual([EGGS]);
+
+    itemId = null;
+    rerender(undefined);
+    await drainTimers();
+
+    expect(result.current).toEqual({ purchases: [], state: 'empty' });
+  });
+
   // The line is sent at the purchase as it was picked: a change another
   // device made since is the API's to refuse, never sent over.
   it('sends a purchase picked here at the version it was picked at, though it moved since', async () => {

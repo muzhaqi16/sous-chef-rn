@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { ReceiptMatchMethod } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import type { UnitType } from '#domain/measure';
@@ -439,6 +440,54 @@ describe('the receipt for an earlier purchase', () => {
     );
     expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
   });
+
+  // The milk's purchase picked, then the line made cream: Save books the
+  // price on a new purchase of the cream and stocks it, never on the milk's.
+  it.each([
+    [
+      'a suggested product',
+      () =>
+        fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSuggestion(0))),
+    ],
+    [
+      'a typed name',
+      () =>
+        fireEvent.changeText(
+          screen.getByPlaceholderText(t('receipts.review.productPlaceholder')),
+          'Heavy cream',
+        ),
+    ],
+  ])(
+    'drops a purchase picked for the product the line named once it is %s',
+    async (_, makeCream) => {
+      server.answersFrom(EarlierPurchasesOfItemDocument, ({ itemId }) =>
+        earlierPurchases(itemId === 'cat-milk' ? 3 : undefined),
+      );
+      const { onSave } = openSheet({
+        line: MILK,
+        choice: lineChoice({ price: MILK.price }),
+        candidates: [
+          {
+            itemId: 'cat-cream',
+            itemName: 'Heavy cream',
+            detail: null,
+            method: ReceiptMatchMethod.Search,
+          },
+        ],
+      });
+      await drainTimers();
+      fireEvent.press(screen.getByTestId(EGGS_CHIP));
+
+      makeCream();
+      await drainTimers();
+      fireEvent.press(screen.getByTestId(receiptsTestIDs.lineSave));
+
+      await drainTimers();
+      expect(saved(onSave)).toMatchObject({ itemName: 'Heavy cream' });
+      expect(sentAsReceiptFor(saved(onSave))).toBeUndefined();
+      expect(saved(onSave)).not.toHaveProperty('notStocked');
+    },
+  );
 
   // A similar purchase may be another one: it is offered, never assumed.
   it('keeps the line a new purchase unless one is picked', async () => {

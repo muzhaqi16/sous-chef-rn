@@ -317,6 +317,29 @@ describe('StorePickerScreen', () => {
       ]);
     });
 
+    it('sends nothing for a second tap while it is becoming a store, and goes back once', async () => {
+      const server = renderPicker(
+        householdApi(
+          createsFromPlace(listsSaveALot()).holds(CreateStoreFromPlaceDocument),
+          new Map([['s-sal', 'Save-A-Lot']]),
+        ),
+      );
+      typeZip('15221');
+      await server.answered(StorePlacesDocument);
+
+      fireEvent.press(screen.getByText('Save-A-Lot'));
+      await server.receives(CreateStoreFromPlaceDocument);
+      fireEvent.press(screen.getByText('Save-A-Lot'));
+
+      await server.release(CreateStoreFromPlaceDocument);
+      await server.answered(AddUsualStoreDocument);
+      expect(server.requestsFor(CreateStoreFromPlaceDocument)).toHaveLength(1);
+      expect(server.requestsFor(AddUsualStoreDocument)).toEqual([
+        { input: { homeId: 'home-1', target: { storeId: 's-sal' } } },
+      ]);
+      expect(useAppNavigation().goBack).toHaveBeenCalledTimes(1);
+    });
+
     it('makes nothing when the server does not answer', async () => {
       const server = renderPicker(
         listsSaveALot().fails(

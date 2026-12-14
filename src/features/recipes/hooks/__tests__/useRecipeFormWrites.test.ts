@@ -6,6 +6,7 @@ import {
   aRecipeAnswer,
   noOtherRecipes,
 } from '#/test-utils/builders/recipe';
+import { theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -185,6 +186,39 @@ describe('useRecipeFormWrites.createRecipe', () => {
       { name: 'Salt', quantity: null },
     ]);
   });
+
+  it('opens a line with the unit and catalog item it was given, offline', async () => {
+    goOffline();
+    const server = queueing();
+    const writes = renderWrites(server, {
+      seed: [ANA, noOtherRecipes(), theUnits('g')],
+    });
+
+    await sent(() =>
+      writes.current.createRecipe({
+        ...contentOf({
+          lines: [
+            line('Flour', {
+              quantity: 500,
+              unitId: unitIdOf('g'),
+              itemId: 'item-flour',
+            }),
+          ],
+        }),
+        source: null,
+        sourceUrl: null,
+      }),
+    );
+    act(() => writes.current.open(mintedId(server)));
+
+    expect(
+      writes.current.editable?.lines.map(({ name, unit, item }) => ({
+        name,
+        unit: unit?.id,
+        item: item?.id,
+      })),
+    ).toEqual([{ name: 'Flour', unit: unitIdOf('g'), item: 'item-flour' }]);
+  });
 });
 
 describe('useRecipeFormWrites, an edit of a held recipe', () => {
@@ -238,6 +272,40 @@ describe('useRecipeFormWrites, an edit of a held recipe', () => {
       'Rye flour',
       'Water',
     ]);
+  });
+
+  // The form reopens from what the edit left: a line without them would send
+  // neither next time, and the server would clear both.
+  it('keeps a unit and a catalog item the recipe had not used, offline', async () => {
+    goOffline();
+    const writes = renderWrites(queueing(), {
+      seed: [ANA, BREAD, theUnits('g')],
+      recipeId: RECIPE_ID,
+    });
+
+    await sent(() =>
+      writes.current.updateRecipe(RECIPE_ID, {
+        content: contentOf({
+          lines: [
+            line('Flour', {
+              quantity: 500,
+              unitId: unitIdOf('g'),
+              itemId: 'item-flour',
+            }),
+          ],
+        }),
+        seen: writes.current.editable?.seen ?? null,
+        linesUnread: false,
+      }),
+    );
+
+    expect(
+      writes.current.editable?.lines.map(({ name, unit, item }) => ({
+        name,
+        unit: unit?.id,
+        item: item?.id,
+      })),
+    ).toEqual([{ name: 'Flour', unit: unitIdOf('g'), item: 'item-flour' }]);
   });
 });
 

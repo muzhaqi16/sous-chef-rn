@@ -1291,6 +1291,47 @@ describe('useReceiptReview', () => {
       expect(review().storeChoices).toEqual(OFFERED);
     });
 
+    // Two places tapped in a row answer in any order: the first one's late
+    // answer never replaces the place picked last.
+    it('makes the place picked last the store, though the first answers after it', async () => {
+      const api = unsettled()
+        .answersFrom(CreateStoreFromPlaceDocument, variables => ({
+          createStoreFromPlace: {
+            __typename: 'CreateStorePayload',
+            outcome: CreateOutcome.Created,
+            store: {
+              id: `store-${String(sentInput(variables).placeId)}`,
+              name: "Trader Joe's",
+            },
+          },
+        }))
+        .holds(CreateStoreFromPlaceDocument, {
+          when: variables => sentInput(variables).placeId === 'osm-1',
+        });
+      const { review } = await setup({ api, matched: true });
+      const [FIRST] = OFFERED;
+      if (!FIRST || !SECOND) throw new Error('two places are offered');
+
+      let first: Promise<void> | undefined;
+      await act(async () => {
+        first = review().chooseStoreChoice(FIRST);
+      });
+      await api.receives(CreateStoreFromPlaceDocument);
+      await act(() => review().chooseStoreChoice(SECOND));
+      await api.release(CreateStoreFromPlaceDocument);
+      await act(() => first);
+
+      expect(
+        api
+          .requestsFor(CreateStoreFromPlaceDocument)
+          .map(variables => sentInput(variables).placeId),
+      ).toEqual(['osm-1', 'osm-2']);
+      expect(review().store).toEqual({
+        id: 'store-osm-2',
+        name: "Trader Joe's",
+      });
+    });
+
     it('asks beside the store it placed when that store has no address', async () => {
       const { review } = await setup({
         matched: true,

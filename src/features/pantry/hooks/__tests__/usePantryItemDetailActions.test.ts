@@ -11,6 +11,8 @@ import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { t } from '#i18n';
 import { isRecord } from '#utils/isRecord';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
@@ -362,6 +364,42 @@ describe('discarding what expired', () => {
       act(() => result.current.actions.handleDiscardExpired());
 
       expect(lastAlert().title).toBe(title());
+    },
+  );
+
+  // A passed long-life estimate reads "Due a check", never expired.
+  it.each([
+    {
+      held: 'in batches',
+      activeBatchCount: 2,
+      title: () => t('pantryItemDetail.discardPassedBatchesTitle'),
+      body: () => t('pantryItemDetail.discardPassedBatchesBody'),
+    },
+    {
+      held: 'whole',
+      activeBatchCount: 0,
+      title: () => t('pantryItemDetail.discardPassedItemTitle'),
+      body: () =>
+        t('pantryItemDetail.discardPassedItemBody', {
+          quantity: '3',
+          unit: 'c',
+        }),
+    },
+  ])(
+    'asks to discard a stack held $held that is due a check as past its date, never expired',
+    ({ activeBatchCount, title, body }) => {
+      const { result } = renderActions({
+        item: {
+          ...milk,
+          activeBatchCount,
+          expiresOn: addDaysToKey(todayKey(), -10),
+          expiryKind: 'LONG_LIFE_ESTIMATE',
+        },
+      });
+
+      act(() => result.current.actions.handleDiscardExpired());
+
+      expect(lastAlert()).toMatchObject({ title: title(), body: body() });
     },
   );
 
