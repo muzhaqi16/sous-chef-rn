@@ -77,10 +77,9 @@ Every other whole-tree gate and which hook or workflow runs it:
   state from the local API repo's tags.
 - **After every codegen, diff `src/graphql/generated/schema.graphql`** and commit
   it with the change it came with, whichever source codegen took (it prints
-  which; pre-push fails while the committed one differs). Never start the API
-  for it. Its doc comments record BEHAVIOUR changes, so a doc-only diff can be
-  a contract change; the package's `offline-classes.json` and the API's
-  `docs/api/client-*.md` record the rest.
+  which). Never start the API for it. Its doc comments record BEHAVIOUR
+  changes, so a doc-only diff can be a contract change; the package's
+  `offline-classes.json` and the API's `docs/api/client-*.md` record the rest.
 - Conventional Commits (commitlint); PR guidance in `CONTRIBUTING.md`.
 - **Measurement decides what to change.** Numbers from a release build, acted on
   from a device (an emulator and an iOS simulator both run faster than a

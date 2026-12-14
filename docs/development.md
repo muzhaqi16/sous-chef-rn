@@ -203,9 +203,7 @@ build is promoted. Align with the API's dev through:
 npm install --save-dev --save-exact @muzhaqi16/api-schema@dev
 ```
 
-`schema.graphql` is committed; the rest of the output is gitignored. The
-pre-push hook re-runs codegen and fails while the committed schema differs from
-what it writes.
+`schema.graphql` is committed; the rest of the output is gitignored.
 
 ```bash
 npm run codegen:watch          # regenerate on change while developing
@@ -711,7 +709,7 @@ installed. An upgrade PR runs the lifting test.
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files, each finished test file shown as it ends (`__tests__/setup/commitProgress.js`); a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
 | **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                                                                                                        |
-| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check                                                                                                                                                                                                        |
+| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**                                                                                                                                                                                                                                    |
 
 The split is by cost. The five sub-second checks run per commit so a broken
 locale key or a version drift surfaces at the commit that caused it. The four
@@ -723,9 +721,6 @@ pushed on the hook's stdin; when they are all `refs/tags/*` there are no new
 commits to check, and the gates would only be judging the working tree.
 `npm run tag:*` pushes twice — delete, then create — so without the skip it
 would run the whole suite twice for an operation that ships no code.
-
-The codegen drift check is skipped when the working tree is dirty, so it never
-blocks a push mid-edit.
 
 ### i18n
 
@@ -862,10 +857,6 @@ Gradle build keeps its platform's output. It warns about a simulator holding an
 older app version, and never erases one: that wipes its logins. `--android` or
 `--ios` limits a run, and `npm run build:prune -- --max-age-days 0` removes all
 of it.
-
-**"codegen produced changes — your committed generated files are stale"** — the
-tracked `schema.graphql` has drifted; run `npm run codegen`, commit the result,
-push again.
 
 **Android autofill offers nothing on a screen** — the screen's views report
 that they are not laid out, so no autofill session starts

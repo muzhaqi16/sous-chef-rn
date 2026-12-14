@@ -92,8 +92,7 @@ All three must pass — the same checks run in CI on every pull request.
   [Conventional Commits](https://www.conventionalcommits.org/) (e.g.
   `fix: correct pantry item sort order`, `feat(recipes): add review sheet`).
 - **pre-push** — typecheck, compiler bailouts, dead modules and import
-  cycles in parallel, then a codegen drift check.
-  Skipped for a tag-only push.
+  cycles in parallel. Skipped for a tag-only push.
 
 Never bypass a hook (`--no-verify`, `HUSKY=0`). The full matrix and what each
 gate protects: `docs/development.md` § Git hooks.
