@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { ActionMenu, type MenuItem } from '#components/molecules/ActionMenu';
 
@@ -9,7 +9,6 @@ interface ActionTargetProps {
   menu?: readonly MenuItem[];
   disabled: boolean;
   style: StyleProp<ViewStyle>;
-  hitSlop?: number;
   accessibilityLabel?: string;
   testID?: string;
   children: React.ReactNode;
@@ -21,7 +20,6 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
   menu,
   disabled,
   style,
-  hitSlop,
   accessibilityLabel,
   testID,
   children,
@@ -29,11 +27,11 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
   menu && !disabled ? (
     <ActionMenu
       items={menu}
-      hitSlop={hitSlop}
       accessibilityLabel={accessibilityLabel}
+      style={style}
       testID={testID}
     >
-      <View style={style}>{children}</View>
+      {children}
     </ActionMenu>
   ) : (
     <AppPressable
@@ -43,7 +41,6 @@ export const ActionTarget: React.FC<ActionTargetProps> = ({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      hitSlop={hitSlop}
     >
       {children}
     </AppPressable>

@@ -4,7 +4,6 @@ import {
   AccessibilityInfo,
   Platform,
   View,
-  type Insets,
   type ViewProps,
 } from 'react-native';
 
@@ -29,7 +28,6 @@ import { Text } from '#components/atoms/Text';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { hitSlopFor } from '#theme/touchTarget';
 import { requirePlatform } from '#platform/install';
 import { useTranslation } from '#i18n';
 import {
@@ -77,21 +75,6 @@ const ToastIcon: React.FC<{ name: IoniconName; type: ToastType }> = ({
     })}
   />
 );
-
-/** A press target in the card, its touch area padded to the platform floor. */
-const ToastButton: React.FC<React.ComponentProps<typeof Pressable>> = props => {
-  const [hitSlop, setHitSlop] = useState<Insets>();
-  return (
-    <Pressable
-      {...props}
-      hitSlop={hitSlop}
-      onLayout={event => {
-        const { width, height } = event.nativeEvent.layout;
-        setHitSlop(hitSlopFor(width, height));
-      }}
-    />
-  );
-};
 
 type ToastQueueState = {
   current: ToastOptions | null;
@@ -267,20 +250,20 @@ const ToastCard = forwardRef<
         </View>
       </View>
       {actionLabel ? (
-        <ToastButton onPress={onActionPress} style={variantStyles.actionButton}>
+        <Pressable onPress={onActionPress} style={variantStyles.actionButton}>
           <Text role="bodyStrong" style={variantStyles.actionText}>
             {actionLabel}
           </Text>
-        </ToastButton>
+        </Pressable>
       ) : null}
       {closable ? (
-        <ToastButton
+        <Pressable
           onPress={onClosePress}
           accessibilityLabel={t('labels.close')}
           style={variantStyles.closeButton}
         >
           <ToastIcon name="close" type={type} />
-        </ToastButton>
+        </Pressable>
       ) : null}
     </Animated.View>
   );
@@ -518,14 +501,38 @@ const styles = StyleSheet.create(theme => ({
       },
     },
   },
+  // The buttons are laid out at what they draw, their targets pulled to the
+  // floor: the close's start meets the action's, its end the card's edge.
   actionButton: {
+    minWidth: theme.sizes.touchTarget.min,
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginLeft: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.sm,
+    marginVertical: Math.min(
+      0,
+      (theme.type.bodyStrong.lineHeight +
+        2 * theme.spacing.xs -
+        theme.sizes.touchTarget.min) /
+        2,
+    ),
   },
   closeButton: {
-    marginLeft: theme.spacing.xs,
-    padding: theme.spacing.xs,
+    minWidth: theme.sizes.touchTarget.min,
+    minHeight: theme.sizes.touchTarget.min,
+    justifyContent: 'center',
+    paddingStart: theme.spacing.sm,
+    marginEnd:
+      theme.spacing.sm +
+      theme.sizes.icon.sm +
+      theme.spacing.xs -
+      theme.sizes.touchTarget.min,
+    marginVertical:
+      (theme.sizes.icon.sm +
+        2 * theme.spacing.xs -
+        theme.sizes.touchTarget.min) /
+      2,
   },
   actionText: {
     textDecorationLine: 'underline',

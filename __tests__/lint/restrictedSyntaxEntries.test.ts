@@ -124,12 +124,13 @@ const PRODUCTION_FIXTURES: Fixture[] = [
     valid: ['const s = { borderWidth: theme.borderWidth.hairline };'],
   },
   {
-    id: 'hitSlopLiteral',
+    id: 'hitSlopProp',
     invalid: [
       'const a = <Pressable hitSlop={8} />;',
       'const a = <Pressable hitSlop={{ top: 8, bottom: 8 }} />;',
+      'const a = <Pressable hitSlop={hitSlop.md} />;',
     ],
-    valid: ['const a = <Pressable hitSlop={hitSlop.md} />;'],
+    valid: ['const a = <Pressable style={styles.target} />;'],
   },
   {
     id: 'toastLiteral',

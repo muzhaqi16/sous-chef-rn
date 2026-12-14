@@ -226,10 +226,10 @@ const PRODUCTION_SYNTAX = [
       'Use a named step of `theme.borderWidth` (none | hairline | thin | medium | thick | heavy) rather than a literal. A literal is a width the theme cannot change.',
   },
   {
-    id: 'hitSlopLiteral',
-    selector: "JSXAttribute[name.name='hitSlop']:has(Literal[raw=/^[0-9]/])",
+    id: 'hitSlopProp',
+    selector: "JSXAttribute[name.name='hitSlop']",
     message:
-      'Use a step of `hitSlop` from #theme/foundations/sizes (sm | md | lg) rather than a literal.',
+      "Lay the touch target out instead: a box at `theme.sizes.touchTarget.min`, pulled by its slack with a negative margin (`IconButton` `pulled`). Android never delivers a touch past the parent's bounds, so `hitSlop` reaching past it is dead.",
   },
   {
     id: 'toastLiteral',

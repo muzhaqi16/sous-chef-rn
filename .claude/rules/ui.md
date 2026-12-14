@@ -56,7 +56,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 
 - No component root carries an outer margin; the parent's `gap` spaces blocks (`pageTop` under the header, `sectionGap` between sections, `stackGap` within a form, sheet or section); a negative touch-target pull and `layout.rowGap` are the exceptions. `choice`
 - Rows outside a list sit in a `RowGroup`; controls fixed above a list are `ListWithControls`. `choice`
-- Space is measured to what is drawn: a target is pulled by its slack (`pulled`, `start`/`end` beside another target), never `hitSlop`. `choice`
+- Space is measured to what is drawn: a target is pulled by its slack (`pulled`, `start`/`end` beside another target). `choice`
 - A zero-size child still takes a flex `gap`: render `null`, not an empty view. `fact` (react-native 0.88.2; no probe)
 - A row thumbnail carries no margin; a skeleton row uses the row primitives, its container adds no gap and owns the gutter only as a standalone sibling list. `choice`
 

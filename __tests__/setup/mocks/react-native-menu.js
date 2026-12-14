@@ -42,12 +42,14 @@ jest.mock('@react-native-menu/menu', () => {
             ),
           )
       : null;
+    // The native view is the trigger: it takes the style, the name and the tap.
     return React.createElement(
       View,
-      { style },
+      null,
       React.createElement(
         Pressable,
         {
+          style,
           testID,
           accessibilityRole: 'button',
           accessibilityLabel,
