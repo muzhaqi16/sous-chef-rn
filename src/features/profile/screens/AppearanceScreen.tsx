@@ -83,6 +83,7 @@ export default function AppearanceScreen() {
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.themeSection')}</Text>
         <SegmentedControl
+          accessibilityLabel={t('appearance.themeSection')}
           options={[
             ThemePreference.LIGHT,
             ThemePreference.DARK,
@@ -133,6 +134,7 @@ export default function AppearanceScreen() {
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.density')}</Text>
         <SegmentedControl
+          accessibilityLabel={t('appearance.density')}
           options={DENSITY_OPTIONS}
           value={densityPreference}
           formatLabel={v => t(DENSITY_META[v].labelKey)}
@@ -144,6 +146,7 @@ export default function AppearanceScreen() {
       <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.fontScale')}</Text>
         <SegmentedControl
+          accessibilityLabel={t('appearance.fontScale')}
           options={FONT_SCALE_OPTIONS}
           value={fontScalePreference}
           formatLabel={v => t(FONT_SCALE_META[v].labelKey)}

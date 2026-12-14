@@ -63,6 +63,13 @@ afterEach(() => {
 });
 
 describe('AvoidFoodSheet', () => {
+  it('names the choice of why the food is avoided', async () => {
+    await renderSheet(true);
+
+    const group = screen.getByLabelText(t('dietaryProfile.avoidSeverityLabel'));
+    expect(group).toHaveProp('accessibilityRole', 'radiogroup');
+  });
+
   it('avoids the picked food by default, then closes', async () => {
     const { onDismiss, onPick } = await renderSheet(true);
 

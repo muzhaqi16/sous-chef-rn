@@ -27,6 +27,20 @@ const swatch = (labelKey: 'labels.default' | 'storageLocationForm.colorBlue') =>
     name: t(labelKey),
   });
 
+describe('each choice under its own heading', () => {
+  it.each([
+    'appearance.themeSection',
+    'appearance.density',
+    'appearance.fontScale',
+  ] as const)('is a radio group a screen reader names "%s"', key => {
+    render(<AppearanceScreen />);
+
+    const group = screen.getByLabelText(t(key));
+    expect(group).toHaveProp('accessibilityRole', 'radiogroup');
+    expect(within(group).getAllByRole('radio').length).toBeGreaterThan(1);
+  });
+});
+
 describe('the brand colour swatches', () => {
   it('announce each colour as a radio, the saved one checked', () => {
     mockSavedColor = colors.accentSwatches.blue;

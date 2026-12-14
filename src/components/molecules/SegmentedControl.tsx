@@ -18,16 +18,22 @@ import { motion } from '#theme/motion';
 
 const identity = <T extends string>(v: T): string => v;
 
-interface SegmentedControlProps<T extends string> {
-  label?: string;
+/**
+ * What a screen reader calls the group: the label drawn above it, or, under a
+ * heading the caller draws itself, a name only a screen reader reads.
+ */
+type SegmentedControlName =
+  | { label: string; required?: boolean; accessibilityLabel?: never }
+  | { label?: never; required?: never; accessibilityLabel: string };
+
+type SegmentedControlProps<T extends string> = SegmentedControlName & {
   options: readonly T[];
   value: T;
   onChange: (value: T) => void;
   formatLabel?: (value: T) => string;
-  required?: boolean;
   testID?: string;
   size?: 'default' | 'compact';
-}
+};
 
 interface SegmentedTabProps<T extends string> {
   option: T;
@@ -101,6 +107,7 @@ const SegmentedTab = <T extends string>({
 /** Segmented control over any string enum or array, with a spring-driven pill. */
 export const SegmentedControl = <T extends string>({
   label,
+  accessibilityLabel,
   options,
   value,
   onChange,
@@ -164,7 +171,7 @@ export const SegmentedControl = <T extends string>({
         // Kept as a node: Fabric flattens a layout-only View, group role and all.
         collapsable={false}
         accessibilityRole="radiogroup"
-        accessibilityLabel={label}
+        accessibilityLabel={label ?? accessibilityLabel}
       >
         <Animated.View
           style={[variantStyles2.indicator, indicatorAnimatedStyle]}

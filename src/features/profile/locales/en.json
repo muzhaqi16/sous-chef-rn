@@ -143,6 +143,7 @@
     "avoidSearchNeedsConnection": "Searching foods needs a connection. Try again when you're back online.",
     "avoidSuggestionsTitle": "Often avoided",
     "avoidNamed": "Avoid {{name}}",
+    "avoidSeverityLabel": "Reason",
     "avoidSeverity": {
       "preference": "Avoid",
       "intolerance": "Intolerance",

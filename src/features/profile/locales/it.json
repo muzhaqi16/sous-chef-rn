@@ -143,6 +143,7 @@
     "avoidSearchNeedsConnection": "Per cercare alimenti serve una connessione. Riprova quando torni online.",
     "avoidSuggestionsTitle": "Spesso evitati",
     "avoidNamed": "Evita {{name}}",
+    "avoidSeverityLabel": "Motivo",
     "avoidSeverity": {
       "preference": "Evita",
       "intolerance": "Intolleranza",

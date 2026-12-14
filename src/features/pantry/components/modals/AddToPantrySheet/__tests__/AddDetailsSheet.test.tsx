@@ -1,6 +1,9 @@
 import React from 'react';
+import { TextInput } from 'react-native';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { withDeadline } from '#/test-utils/cacheWaits';
+import { isRecord } from '#utils/isRecord';
 import { aPantry } from '#/test-utils/builders/pantry';
 import type { Seed } from '#/test-utils/builders/seed';
 import { theReference } from '#/test-utils/builders/reference';
@@ -168,7 +171,61 @@ describe('the sheet', () => {
   });
 });
 
+/**
+ * The input a focus call was made on (the spy's `this`), by what tells the
+ * inputs apart: a failed match prints these, never the whole input.
+ */
+const fieldOf = (input: unknown) => {
+  const props: unknown = isRecord(input) ? input.props : undefined;
+  return isRecord(props)
+    ? { testID: props.testID, placeholder: props.placeholder }
+    : null;
+};
+
+describe('the return key', () => {
+  /** Presses return on `field`, resolved once another input takes focus. */
+  const pressReturn = (field: ReturnType<typeof screen.getByTestId>) => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    const focused = withDeadline(
+      done => {
+        focus.mockImplementation(() => done());
+        return () => undefined;
+      },
+      () => 'nothing took focus',
+    );
+    fireEvent(field, 'submitEditing');
+    return focused.then(() => fieldOf(focus.mock.contexts.at(-1)));
+  };
+
+  it('moves from Item Name to Brand, then to Category', async () => {
+    renderSheet();
+
+    await expect(
+      pressReturn(screen.getByTestId(pantryTestIDs.addDetailsNameInput)),
+    ).resolves.toMatchObject({
+      placeholder: t('addToPantry.brandPlaceholder'),
+    });
+    await expect(
+      pressReturn(
+        screen.getByPlaceholderText(t('addToPantry.brandPlaceholder')),
+      ),
+    ).resolves.toMatchObject({ placeholder: t('labels.eGDairyProduce') });
+  });
+});
+
 describe('adding', () => {
+  it('focuses Item Name when the add is refused for it', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    renderSheet();
+
+    await submit();
+
+    expect(focus.mock.contexts.map(fieldOf)).toContainEqual(
+      expect.objectContaining({ testID: pantryTestIDs.addDetailsNameInput }),
+    );
+    focus.mockRestore();
+  });
+
   it('refuses an unnamed item on its field, from any page, and says so aloud', async () => {
     const announce = jest.spyOn(requirePlatform('screenReader'), 'announce');
     renderSheet();

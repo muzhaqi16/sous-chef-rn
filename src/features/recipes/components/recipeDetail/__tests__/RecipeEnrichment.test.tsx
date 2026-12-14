@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { RecipeEnrichment } from '../RecipeEnrichment';
 import { RecipeStatus } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
 
 const NUTRITION = {
   calories: 420,
@@ -21,6 +22,17 @@ describe('RecipeEnrichment', () => {
     expect(screen.getByText('22 g')).toBeTruthy(); // protein
     expect(screen.getByText('15 g')).toBeTruthy(); // fat
     expect(screen.getByText('640 mg')).toBeTruthy(); // sodium
+  });
+
+  it('reads each nutrient as one item, its label before its value', () => {
+    render(<RecipeEnrichment nutrition={NUTRITION} />);
+
+    const reads = (label: string, value: string) =>
+      screen.getByLabelText(t('a11y.counterValue', { label, value }));
+    expect(reads(t('recipes.caloriesPerServingLabel'), '420')).toBeTruthy();
+    expect(reads(t('labels.protein'), '22 g')).toBeTruthy();
+    expect(reads(t('recipes.macroFat'), '15 g')).toBeTruthy();
+    expect(reads(t('recipes.macroSodium'), '640 mg')).toBeTruthy();
   });
 
   it('prefers the recipe’s own calories to the nutrition’s', () => {
