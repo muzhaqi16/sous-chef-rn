@@ -10,8 +10,10 @@ import {
 import {
   mirroredFrom,
   refusedMirror,
+  sendsOnline,
   settingsInput,
   type SettingKey,
+  type SettingsChange,
   type SettingValues,
 } from '#domain/serverSettings';
 import { useTranslation } from '#i18n';
@@ -128,13 +130,14 @@ export function useRereadAccount(): () => Promise<{
 /**
  * The one writer of the account's settings: shown on the account's row and the
  * store's mirror at once, replayed when the API is reachable, and put back
- * only when the server refuses it, where no later change has replaced it.
- * Module scope so the timezone effect's dependency never re-arms it. True when
- * the change counts as saved (queued included).
+ * only when the server refuses it, where no later change has replaced it. A
+ * change holding a setting that is never queued (`sendsOnline`) is put back
+ * when it cannot be sent too. Module scope so the timezone effect's dependency
+ * never re-arms it. True when the change counts as saved (queued included).
  */
 export async function applyAccountSettings(
   client: ApolloClient,
-  updates: Partial<SettingValues>,
+  updates: SettingsChange,
   settle: WriteSettle,
 ): Promise<boolean> {
   const userId = signedInUserId() ?? undefined;
@@ -159,6 +162,7 @@ export async function applyAccountSettings(
       client.mutate({ mutation: UpdateUserPreferencesDocument, ...write }),
     settle,
     { userId, fields: updates },
+    sendsOnline(updates) ? { online: true } : {},
   );
   const landed = settled.status !== 'failed';
   if (!landed) {
@@ -179,7 +183,7 @@ export function useUpdateSettings() {
   const client = useApolloClient();
 
   const updateSettings = (
-    updates: Partial<SettingValues>,
+    updates: SettingsChange,
     failureMessage: string = t('settings.updateFailed'),
   ): Promise<boolean> =>
     applyAccountSettings(client, updates, { fallback: failureMessage });

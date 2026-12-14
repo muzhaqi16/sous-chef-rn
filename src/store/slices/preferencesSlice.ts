@@ -9,7 +9,6 @@ import type {
   PantrySortDirection,
 } from './preferenceTypes';
 import type { RootState } from '../index';
-import { DEFAULT_CURRENCY } from '#domain/currency';
 import {
   MIRRORED_SETTINGS,
   type MirroredSettings,
@@ -54,12 +53,9 @@ export interface PreferencesState extends MirroredSettings {
   setShowNavigationLabels: (enabled: boolean) => void;
 
   // Settings the server owns, mirrored so a first paint does not wait on
-  // `GetUserSettings` (`MIRRORED_SETTINGS`).
+  // `GetUserSettings` (`MIRRORED_SETTINGS`). The currency is read by every
+  // money surface: a row read per list cell would be a watcher per row.
   mirrorSettings: (settings: Partial<MirroredSettings>) => void;
-
-  // Currency — mirrored for the same reason, and read by every money surface:
-  // an Apollo watcher per list cell would be a query subscription per row.
-  preferredCurrency: string;
   setPreferredCurrency: (code: string) => void;
 
   // Pantry Sort Preferences
@@ -94,7 +90,6 @@ const initialPreferencesState = {
   hapticFeedbackEnabled: true, // Enabled by default
   showNavigationLabels: true, // Enabled by default
   ...MIRRORED_SETTINGS,
-  preferredCurrency: DEFAULT_CURRENCY,
   pantrySortOption: PREFERENCE_DEFAULTS.pantrySortOption,
   pantrySortDirection: PREFERENCE_DEFAULTS.pantrySortDirection, // Newest first
   primaryColorOverride: null,

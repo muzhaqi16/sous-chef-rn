@@ -165,7 +165,14 @@ feature's `offline/localWrites.ts`), list it in `registry.data.ts`, then send it
 (`src/apollo/pendingWrites/useLocalWrite.ts`), which owns the mutation, its
 local-first marker, the rows and the settle step; `sending` says a send is on
 its way. A send held behind an earlier step passes `ready`, which hands back the
-write to send or null when there is nothing to send. Code that is not a hook,
+write to send or null when there is nothing to send. A change that must never
+read as saved before the server holds it passes `online: true`: the queue
+refuses it offline and never queues a failed send, so the rows go back and the
+person is told; an answer lost after the server took it goes back too, until
+the feed brings the server's copy. The currency is one (`sendsOnline` in
+`src/domain/serverSettings.ts`), sent alone (`SettingsChange`): queued, the
+money on screen would read in a currency the account does not hold. Code that
+is not a hook,
 or that is handed its caller's mutate, uses its core, `sendLocalWrite`. The
 change shows on the rows over the server's copy until the server answers. The
 answer, sent `no-cache`, lands on the rows and reaches no Apollo cache; a

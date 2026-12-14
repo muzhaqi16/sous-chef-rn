@@ -2,6 +2,7 @@ import {
   MIRRORED_SETTINGS,
   mirroredFrom,
   refusedMirror,
+  sendsOnline,
   settingsInput,
 } from '#domain/serverSettings';
 
@@ -22,10 +23,20 @@ describe('settingsInput', () => {
     });
   });
 
-  it('sends the language and the zone as regional settings', () => {
-    expect(settingsInput({ language: 'fr', timezone: 'Europe/Paris' })).toEqual(
-      { regional: { language: 'fr', timezone: 'Europe/Paris' } },
-    );
+  it('sends the language, the zone and the currency as regional settings', () => {
+    expect(
+      settingsInput({
+        language: 'fr',
+        timezone: 'Europe/Paris',
+        preferredCurrency: 'EUR',
+      }),
+    ).toEqual({
+      regional: {
+        language: 'fr',
+        timezone: 'Europe/Paris',
+        preferredCurrency: 'EUR',
+      },
+    });
   });
 
   it('sends no group a change leaves alone', () => {
@@ -35,13 +46,26 @@ describe('settingsInput', () => {
   });
 });
 
+describe('a change sent only online', () => {
+  it('is one that changes the currency', () => {
+    expect(sendsOnline({ preferredCurrency: 'EUR' })).toBe(true);
+  });
+
+  it('is no other change', () => {
+    expect(sendsOnline({ storeMode: false, timezone: 'Europe/Paris' })).toBe(
+      false,
+    );
+  });
+});
+
 describe('the mirrored settings', () => {
-  // Store mode on, prices hidden and not yet answered.
+  // Store mode on, prices hidden and not yet answered, money in dollars.
   it('start a signed-out device at the account defaults', () => {
     expect(MIRRORED_SETTINGS).toEqual({
       showTutorials: true,
       storeMode: true,
       budgetAndPrices: null,
+      preferredCurrency: 'USD',
     });
   });
 

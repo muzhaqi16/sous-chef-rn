@@ -10,7 +10,6 @@ import { resetSessionScopedStores } from './sessionScopedStores';
 import { logger } from '#utils/environment';
 import { getApolloResetBridge } from './apolloResetBridge';
 import { MIRRORED_SETTINGS } from '#domain/serverSettings';
-import { DEFAULT_CURRENCY } from '#domain/currency';
 import { isRecord } from '#utils/isRecord';
 
 const secureStore = () => requirePlatform('secureStore');
@@ -65,11 +64,8 @@ const SESSION_SCOPED_STATE = {
   isHomeSelectionReady: false,
   // The PREVIOUS account's settings. Login seeds them again from the server,
   // so the next person on a shared device starts from the defaults rather than
-  // inheriting someone else's answers.
+  // inheriting someone else's answers, or pricing their pantry in its currency.
   ...MIRRORED_SETTINGS,
-  // Likewise the previous account's: it denominates what the server records
-  // next, so inheriting it would price one person's pantry in another's money.
-  preferredCurrency: DEFAULT_CURRENCY,
 } satisfies Partial<RootState>;
 
 type SetState = (state: Partial<RootState>) => void;

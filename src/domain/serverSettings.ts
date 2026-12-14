@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from '#domain/currency';
 import type { AppTheme, UnitSystem } from '#entities/account/domain/account';
 
 /** The account settings the app writes, under the server's names. */
@@ -13,6 +14,8 @@ export interface SettingValues {
   storeMode: boolean;
   /** Null until the user answers the price prompt or flips the switch. */
   budgetAndPrices: boolean | null;
+  /** An ISO 4217 code, such as EUR: what the server records a new cost in. */
+  preferredCurrency: string;
 }
 
 /** An `updateSettings` input group. */
@@ -32,6 +35,7 @@ const SETTING_GROUPS = {
   timezone: 'regional',
   storeMode: 'shopping',
   budgetAndPrices: 'shopping',
+  preferredCurrency: 'regional',
 } satisfies Record<keyof SettingValues, SettingGroup>;
 
 export type SettingKey = keyof SettingValues;
@@ -44,6 +48,35 @@ export const SETTING_KEYS = Object.keys(SETTING_GROUPS).filter(
 );
 
 /**
+ * Settings sent only while the API is reachable, never queued: the currency
+ * denominates what the server records next, so a queued pick would show money
+ * in a currency the account does not hold.
+ */
+const SENT_ONLINE = { preferredCurrency: true } satisfies Partial<
+  Record<SettingKey, true>
+>;
+
+type SentOnline = keyof typeof SENT_ONLINE;
+
+/** A key the change leaves out. */
+type Without<K extends SettingKey> = Partial<Record<K, never>>;
+
+/**
+ * A change to the account's settings. One sent only online goes alone, or a
+ * setting beside it would be refused offline with it.
+ */
+export type SettingsChange =
+  | (Partial<Omit<SettingValues, SentOnline>> & Without<SentOnline>)
+  | {
+      [K in SentOnline]: Pick<SettingValues, K> &
+        Without<Exclude<SettingKey, K>>;
+    }[SentOnline];
+
+/** True when a change holds a setting that is never queued. */
+export const sendsOnline = (updates: SettingsChange): boolean =>
+  Object.keys(SENT_ONLINE).some(key => key in updates);
+
+/**
  * The settings every host mirrors into its store, so a first paint needs no
  * settings read. Seeded at sign-in (`LoginUser` selects them too) and on each
  * settings read; a sign-out puts back these signed-out values.
@@ -52,6 +85,7 @@ export const MIRRORED_SETTING_KEYS = [
   'showTutorials',
   'storeMode',
   'budgetAndPrices',
+  'preferredCurrency',
 ] satisfies SettingKey[];
 
 export type MirroredSettings = Pick<
@@ -64,6 +98,7 @@ export const MIRRORED_SETTINGS: MirroredSettings = {
   storeMode: true,
   // Null until the user answers the price prompt or flips the switch.
   budgetAndPrices: null,
+  preferredCurrency: DEFAULT_CURRENCY,
 };
 
 /** The `updateSettings` input for a change, each setting in its group. */

@@ -27,7 +27,8 @@ export interface LocalWriteSend<
   TVariables extends OperationVariables = OperationVariables,
 > {
   variables: TVariables;
-  context: { localFirst: true; pendingWriteId: string };
+  /** `localFirst` is false for a write sent online-only, which never queues. */
+  context: { localFirst: boolean; pendingWriteId: string };
   /** Masking applies only to what `mutate` returns; a commit reads the whole answer. */
   update: (cache: ApolloCache, result: { data?: unknown }) => void;
   /** Set for a write the replica holds, whose answer settles in its rows only. */
@@ -181,9 +182,9 @@ export class PendingWrites {
    * create's failure is reported; one naming other rows too goes without it.
    * `settle` runs the mutation and reads its outcome. Queued, the write stays
    * pending and the queue carries it. `given` is what only the caller knows,
-   * such as a new row's display; `seen`, what the person looked at. The rows
-   * it mints read as unconfirmed until it answers, so nothing asks the server
-   * for them first.
+   * such as a new row's display; `seen`, what the person looked at; `online`,
+   * a write the queue never takes. The rows it mints read as unconfirmed until
+   * it answers, so nothing asks the server for them first.
    */
   async send<TData, TVariables extends OperationVariables>(
     document: DocumentNode,
@@ -191,6 +192,7 @@ export class PendingWrites {
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
     given?: LocalInputs,
     seen?: SeenLock,
+    online?: true,
   ): Promise<Settled<TData>> {
     const { subjectIds, mintedIds } = queuedSubject({
       mutation: document,
@@ -202,7 +204,7 @@ export class PendingWrites {
         document,
         variables,
         settle,
-        { given, seen },
+        { given, seen, online },
         subjectIds,
         mintedIds,
       );
@@ -215,7 +217,11 @@ export class PendingWrites {
     document: DocumentNode,
     variables: TVariables,
     settle: (send: LocalWriteSend<TVariables>) => Promise<Settled<TData>>,
-    { given, seen }: { given?: LocalInputs; seen?: SeenLock },
+    {
+      given,
+      seen,
+      online,
+    }: { given?: LocalInputs; seen?: SeenLock; online?: true },
     subjectIds: string[],
     mintedIds: string[],
   ): Promise<Settled<TData>> {
@@ -281,7 +287,7 @@ export class PendingWrites {
       const sentAt = replicaNow();
       const settled = await settle({
         variables: this.onAnsweredVersion({ ...variables, input }, subjectIds),
-        context: { localFirst: true, pendingWriteId: write.id },
+        context: { localFirst: !online, pendingWriteId: write.id },
         update: (_cache, result) => {
           data = result.data;
         },

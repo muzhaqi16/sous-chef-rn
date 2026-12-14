@@ -1,5 +1,7 @@
 import { act } from '@testing-library/react-native';
+import type { ApolloLink } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
+import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import {
   recordMock,
   renderHookWithApollo,
@@ -15,6 +17,7 @@ import { operationLog } from '#/test-utils/operationLog';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { useStore } from '#store';
 import { useLocalWrite } from '../useLocalWrite';
 
 const LIST: ShoppingListNode = {
@@ -31,7 +34,11 @@ const fields = {
 
 let log = operationLog();
 
-const render = (answer: ReturnType<typeof recordMock>) => {
+/** The hook over `answer`, behind `ahead` (the app's offline queue, say). */
+const render = (
+  answer: ReturnType<typeof recordMock>,
+  ahead: ApolloLink[] = [],
+) => {
   const cache = makeCache();
   attachReplicaForSeeds(cache);
   landLists([LIST]);
@@ -41,7 +48,7 @@ const render = (answer: ReturnType<typeof recordMock>) => {
         fallback: 'Could not rename the list',
         present: 'none',
       }),
-    { cache, links: [log.link], operationMocks: [answer.mock] },
+    { cache, links: [...ahead, log.link], operationMocks: [answer.mock] },
   );
   return { ...hook, cache };
 };
@@ -62,6 +69,17 @@ holdListsInReplica();
 beforeEach(() => {
   log = operationLog();
 });
+
+afterEach(() => {
+  useStore.setState({ user: null, isOnline: true });
+});
+
+const SIGNED_IN = {
+  id: 'user-1',
+  email: 'ada@example.com',
+  emailVerified: true,
+  onBoarded: true,
+};
 
 describe('useLocalWrite', () => {
   it('settles applied with the answer, sending the variables it was given', async () => {
@@ -182,6 +200,25 @@ describe('useLocalWrite', () => {
     );
 
     expect(answer.fired).toEqual([renamed]);
+  });
+
+  it('settles an online-only send failed offline, unsent and never queued', async () => {
+    const answer = recordMock(UpdateShoppingListDocument, {
+      data: { updateShoppingList: null },
+    });
+    const { result } = render(answer, [createQueueLink()]);
+    // Signed in, so the queue would take a local-first send.
+    act(() => {
+      useStore.setState({ user: SIGNED_IN, isOnline: false });
+    });
+
+    const settled = await settledBy(() =>
+      result.current.send(variables, fields, { online: true }),
+    );
+
+    expect(settled?.status).toBe('failed');
+    expect(answer.fired).toEqual([]);
+    expect(nameOf()).toBe('Weekly');
   });
 
   it('settles failed, unsent and untold, when its ready step leaves nothing to send', async () => {

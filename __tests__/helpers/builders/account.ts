@@ -141,6 +141,11 @@ export interface AccountSeed {
   emailVerified?: boolean;
   /** False lands the row but leaves the account's feed unread. */
   held?: boolean;
+  /**
+   * False lands the row alone, as the account's feed lands a change made on
+   * another device: the session's mirror (`useSettingsMirror`) follows it.
+   */
+  mirrored?: boolean;
 }
 
 type StoreState = ReturnType<typeof useStore.getState>;
@@ -267,6 +272,7 @@ export const anAccount = ({
   canAccessDevTools,
   emailVerified,
   held = true,
+  mirrored = true,
 }: AccountSeed = {}): Seed => ({
   land() {
     const state = useStore.getState();
@@ -315,7 +321,7 @@ export const anAccount = ({
     });
     if (restrictions.length > 0) landListSeed(restrictions.map(restrictionRow));
     if (brandLists.length > 0) landListSeed(brandLists.map(brandListRow));
-    useStore.getState().mirrorSettings(mirroredFrom(settings));
+    if (mirrored) useStore.getState().mirrorSettings(mirroredFrom(settings));
   },
 });
 

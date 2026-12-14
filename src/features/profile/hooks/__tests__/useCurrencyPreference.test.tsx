@@ -1,41 +1,43 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { theReference } from '#/test-utils/builders/reference';
-import { alertService } from '#services/alertService';
-import type { AlertButton } from '#platform/presenters';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { useSettingsMirror } from '#bootstrap/useSettingsMirror';
 import { DEFAULT_CURRENCY } from '#domain/currency';
-import { useStore } from '#store';
+import { useAccount } from '#entities/account/accountData';
 import { t } from '#i18n';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import type { AlertButton } from '#platform/presenters';
+import { alertService } from '#services/alertService';
+import { handleStoreRehydration, useStore, type RootState } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useCurrencyPreference } from '../useCurrencyPreference';
-
-const ACCOUNT = {
-  id: 'user-1',
-  email: 'ada@example.com',
-  emailVerified: true,
-  onBoarded: true,
-  preferredCurrency: 'USD',
-};
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'ada@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    preferredCurrency: 'USD',
+  });
 });
 
 afterEach(() => {
   jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  useStore.setState({ user: ACCOUNT, preferredCurrency: 'USD' });
-});
-
-afterEach(() => {
-  useStore.setState({ user: null, preferredCurrency: DEFAULT_CURRENCY });
+  useStore.setState({
+    user: null,
+    preferredCurrency: DEFAULT_CURRENCY,
+    isOnline: true,
+  });
 });
 
 /** How the server takes the settings write. */
@@ -56,28 +58,37 @@ const CURRENCIES = theReference({
   ],
 });
 
+/** The account's settings, its money in dollars. */
+const IN_DOLLARS = anAccount({
+  id: 'user-1',
+  settings: { preferredCurrency: 'USD' },
+});
+
+/** The answer to an accepted pick of euros: it states the account's row. */
+const settingsInEuros = { id: 'settings-1', preferredCurrency: 'EUR' };
+const ACCEPTED = {
+  updateSettings: {
+    __typename: 'UpdateSettingsPayload',
+    userSettings: {
+      ...settingsInEuros,
+      user: { id: 'user-1', settings: settingsInEuros },
+    },
+  },
+} as const;
+
 /** A server taking the settings write as `update`. */
 function serverFor(update: Update): EdgeServer {
   const server = new EdgeServer();
   if (update === 'unreachable') {
     return server.fails(
       UpdateUserPreferencesDocument,
-      new Error('Network request failed'),
+      new NetworkRequestError('Network request failed'),
     );
   }
   return server.answers(
     UpdateUserPreferencesDocument,
     update === 'applied'
-      ? {
-          updateSettings: {
-            __typename: 'UpdateSettingsPayload',
-            userSettings: {
-              __typename: 'UserSettings',
-              id: 'settings-1',
-              preferredCurrency: 'EUR',
-            },
-          },
-        }
+      ? ACCEPTED
       : {
           updateSettings: {
             __typename: 'ValidationError',
@@ -89,12 +100,25 @@ function serverFor(update: Update): EdgeServer {
   );
 }
 
-/** The hook on a device whose server takes the settings write as `update`. */
-function renderCurrency(update: Update) {
+/** The picker on a device that mirrors the account's settings, as a session does. */
+function useCurrencyBesideTheMirror() {
+  useSettingsMirror();
+  return {
+    ...useCurrencyPreference(),
+    onRow: useAccount().account?.settings?.preferredCurrency,
+  };
+}
+
+/**
+ * The picker on a device whose server takes the settings write as `update`.
+ * `realLinks` sends through the app's links, its offline queue included.
+ */
+function renderCurrency(update: Update, { realLinks = false } = {}) {
   const server = serverFor(update);
-  const rendered = renderHookOnDevice(() => useCurrencyPreference(), {
+  const rendered = renderHookOnDevice(useCurrencyBesideTheMirror, {
     link: server.link,
-    seed: [CURRENCIES],
+    seed: [CURRENCIES, IN_DOLLARS],
+    realLinks,
   });
   return {
     ...rendered,
@@ -112,14 +136,26 @@ function confirmPick() {
   confirm?.onPress?.();
 }
 
-const mirror = () => useStore.getState().preferredCurrency;
-const record = () => useStore.getState().user?.preferredCurrency;
+/** Picks euros and confirms the prompt. */
+function pickEuros(picker: {
+  current: { selectCurrency: (code: string) => void };
+}) {
+  act(() => picker.current.selectCurrency('EUR'));
+  act(() => confirmPick());
+}
 
-/** The slice a relaunch restores, as it is written: through JSON. */
-const persisted = (): { preferredCurrency?: string; user?: typeof ACCOUNT } => {
+const mirror = () => useStore.getState().preferredCurrency;
+
+/** What a relaunch restores: the persisted slice, through JSON, rehydrated. */
+function relaunchedSlice(): RootState {
   const { partialize } = useStore.persist.getOptions();
-  return JSON.parse(JSON.stringify(partialize!(useStore.getState())));
-};
+  const restored = {
+    ...JSON.parse(JSON.stringify(partialize!(useStore.getState()))),
+    setHydrated: jest.fn(),
+  } as RootState;
+  handleStoreRehydration(restored, undefined);
+  return restored;
+}
 
 describe('useCurrencyPreference', () => {
   it.each([
@@ -132,7 +168,6 @@ describe('useCurrencyPreference', () => {
       const { result } = renderHookOnDevice(() => useCurrencyPreference());
 
       expect(result.current.optionsState).toBe(state);
-      useStore.setState({ isOnline: true });
     },
   );
 
@@ -166,68 +201,90 @@ describe('useCurrencyPreference', () => {
     expect(mirror()).toBe('USD');
   });
 
-  it('writes the pick to the settings, and a saved pick reaches the record a relaunch restores', async () => {
+  it("shows the pick at once and writes it to the account's settings", async () => {
     const { result, sent } = renderCurrency('applied');
 
-    act(() => result.current.selectCurrency('EUR'));
-    act(() => {
-      confirmPick();
-      // Ahead of the round trip: the money on screen re-denominates at once,
-      // while the record waits for the write to be known to have landed.
-      expect(mirror()).toBe('EUR');
-      expect(record()).toBe('USD');
-    });
+    pickEuros(result);
+    // Ahead of the round trip: the money on screen re-denominates at once.
+    expect(result.current.preferredCurrency).toBe('EUR');
 
     await drainTimers();
-    expect(record()).toBe('EUR');
 
     // The settings' own currency, sent as is.
     expect(sent()).toEqual([
       { input: { regional: { preferredCurrency: 'EUR' } } },
     ]);
-
-    expect(mirror()).toBe('EUR');
+    expect(result.current.onRow).toBe('EUR');
     expect(result.current.preferredCurrency).toBe('EUR');
-    // Picked, saved, then relaunched: the record carries the pick, and the
-    // record is what rehydration puts back over the mirror.
-    expect(persisted().user?.preferredCurrency).toBe('EUR');
-    expect(persisted().preferredCurrency).toBe('EUR');
     // Only the confirmation prompt: a saved pick raises no alert of its own.
     expect(alertService.alert).toHaveBeenCalledTimes(1);
   });
 
-  it('restores the mirror and leaves the record alone when the server refuses the pick', async () => {
-    const { result, sent } = renderCurrency('refused');
+  it('keeps a pick the server took through a relaunch', async () => {
+    const first = renderCurrency('applied');
 
-    act(() => result.current.selectCurrency('EUR'));
-    act(() => confirmPick());
-
-    // The refusal is reported: the prompt, then the failure.
+    pickEuros(first.result);
     await drainTimers();
-    expect(alertService.alert).toHaveBeenCalledTimes(2);
 
-    expect(sent()).toHaveLength(1);
-    expect(mirror()).toBe('USD');
-    expect(record()).toBe('USD');
-    expect(result.current.preferredCurrency).toBe('USD');
-    expect(persisted().user?.preferredCurrency).toBe('USD');
+    // The answer is the account's row, which every launch reads.
+    expect(first.result.current.onRow).toBe('EUR');
+
+    // Relaunched: the store comes back from what it persisted, and the mirror
+    // mounts again over the account's row.
+    const restored = relaunchedSlice();
+    first.unmount();
+    act(() => {
+      useStore.setState(restored);
+    });
+    const second = renderHookOnDevice(useCurrencyBesideTheMirror);
+
+    expect(second.result.current.preferredCurrency).toBe('EUR');
   });
 
-  it('restores the mirror and leaves the record alone when the write cannot be sent', async () => {
-    const { result, sent } = renderCurrency('unreachable');
+  it('puts the currency back and says so when the server refuses the pick', async () => {
+    const { result, sent } = renderCurrency('refused');
 
-    act(() => result.current.selectCurrency('EUR'));
-    act(() => confirmPick());
-
+    pickEuros(result);
     await drainTimers();
-    expect(alertService.alert).toHaveBeenCalledTimes(2);
 
+    // The prompt, then the failure.
+    expect(alertService.alert).toHaveBeenCalledTimes(2);
     expect(sent()).toHaveLength(1);
+    expect(result.current.onRow).toBe('USD');
+    expect(result.current.preferredCurrency).toBe('USD');
     expect(mirror()).toBe('USD');
-    expect(record()).toBe('USD');
+  });
+
+  it('puts the currency back and says so when the write cannot reach the server', async () => {
+    const { result, sent } = renderCurrency('unreachable', {
+      realLinks: true,
+    });
+
+    pickEuros(result);
+    await drainTimers();
+
+    // Never queued for later: the send failed, so the pick is undone.
+    expect(sent()).toHaveLength(1);
+    expect(result.current.onRow).toBe('USD');
+    expect(mirror()).toBe('USD');
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
       t('settings.updateFailed'),
     );
+  });
+
+  it('keeps no pick made offline, and says so', async () => {
+    const { result, sent } = renderCurrency('applied', { realLinks: true });
+    act(() => {
+      useStore.setState({ isOnline: false });
+    });
+
+    pickEuros(result);
+    await drainTimers();
+
+    expect(sent()).toEqual([]);
+    expect(result.current.onRow).toBe('USD');
+    expect(mirror()).toBe('USD');
+    expect(alertService.alert).toHaveBeenCalledTimes(2);
   });
 });
