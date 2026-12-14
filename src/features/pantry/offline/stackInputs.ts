@@ -3,7 +3,10 @@ import {
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
+import {
+  measurementProfileInputOf,
+  stockAmountInputOf,
+} from '#entities/pantryItem/stockAmountInput';
 import { PIECE_REF } from '#entities/unit/domain/unit';
 import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import type {
@@ -12,7 +15,6 @@ import type {
   StockAmount,
 } from '#domain/stockAmount';
 import type {
-  MeasurementProfileInput,
   QuantityInput,
   StockAmountInput,
   UnitPriceInput,
@@ -70,6 +72,10 @@ export const unitPriceInputOf = (
   per: { value: 1, unit },
 });
 
+/** A restock's portion definition under the API's names. */
+export const restockProfileInputOf = (profile: MeasurementProfile) =>
+  measurementProfileInputOf(profile);
+
 /**
  * What a restock of a stack records, its unit stated: an amount naming none is
  * in the stack's tracking unit. Null where it names none and the device holds
@@ -110,19 +116,4 @@ export const packageSizeInputOf = ({
 }: PackageSize): QuantityInput => ({
   value: netWeight,
   unit: { id: netWeightUnitId },
-});
-
-/** A stack's portion definition as a write states it; null clears one. */
-export const measurementProfileInputOf = ({
-  portionUnitId,
-  portionsPerTrackingUnit,
-  wholePortionsOnly,
-}: MeasurementProfile): MeasurementProfileInput => ({
-  ...(portionUnitId !== undefined && {
-    portionUnit: portionUnitId === null ? null : { id: portionUnitId },
-  }),
-  ...(portionsPerTrackingUnit !== undefined && { portionsPerTrackingUnit }),
-  ...(wholePortionsOnly !== undefined && {
-    isWholePortionsOnly: wholePortionsOnly,
-  }),
 });

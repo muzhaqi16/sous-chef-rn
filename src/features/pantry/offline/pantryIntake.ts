@@ -24,8 +24,8 @@ import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 import { createPantryItemWrite, type CreateItemInputs } from './localWrites';
 import { PIECE_REF } from '#entities/unit/domain/unit';
+import { measurementProfileInputOf } from '#entities/pantryItem/stockAmountInput';
 import {
-  measurementProfileInputOf,
   packageSizeInputOf,
   unitNamedBy,
   unitPriceInputOf,

@@ -7,7 +7,10 @@ import type {
   LineRequest,
   UnitRef,
 } from '#entities/shoppingList/domain/lineAdd';
-import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
+import {
+  measurementProfileInputOf,
+  stockAmountInputOf,
+} from '#entities/pantryItem/stockAmountInput';
 import { priorityOfRank } from '#entities/shoppingList/linePriority';
 import type { ShoppingListItemRow } from '#entities/shoppingList/listRows.generated';
 import { PIECE_REF } from '#entities/unit/domain/unit';
@@ -198,3 +201,9 @@ export const movedAmountInput = ({
   landsIn,
 }: Pick<MoveToPantryInput, 'amount' | 'landsIn'>): StockAmountInput =>
   stockAmountInputOf(amount, landsIn);
+
+/** A move's portion definition under the API's names; none when it states none. */
+export const movedProfileInput = ({
+  measurementProfile,
+}: Pick<MoveToPantryInput, 'measurementProfile'>) =>
+  measurementProfile && measurementProfileInputOf(measurementProfile);

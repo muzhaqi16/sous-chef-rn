@@ -3,8 +3,8 @@ import {
   useInTrackingUnit,
 } from '#entities/pantryItem/pantryItemData';
 import {
-  measurementProfileInputOf,
   restockAmountInputOf,
+  restockProfileInputOf,
   restockUnitCostOf,
   unnamedUnit,
 } from '#features/pantry/offline/stackInputs';
@@ -182,7 +182,7 @@ export function usePantryRestock(pantryId: string | undefined) {
           portionsPerPackage: packagePortions,
         }),
         ...(measurementProfile && {
-          measurementProfile: measurementProfileInputOf(measurementProfile),
+          measurementProfile: restockProfileInputOf(measurementProfile),
         }),
       }),
       inputs,

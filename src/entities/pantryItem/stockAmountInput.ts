@@ -1,5 +1,6 @@
-import type { StockAmount } from '#domain/stockAmount';
+import type { MeasurementProfile, StockAmount } from '#domain/stockAmount';
 import type {
+  MeasurementProfileInput,
   StockAmountInput,
   UnitRefInput,
 } from '#graphql/generated/schemaTypes';
@@ -30,3 +31,18 @@ export function stockAmountInputOf(
     },
   };
 }
+
+/** A stack's portion definition as a write states it; null clears one. */
+export const measurementProfileInputOf = ({
+  portionUnitId,
+  portionsPerTrackingUnit,
+  wholePortionsOnly,
+}: MeasurementProfile): MeasurementProfileInput => ({
+  ...(portionUnitId !== undefined && {
+    portionUnit: portionUnitId === null ? null : { id: portionUnitId },
+  }),
+  ...(portionsPerTrackingUnit !== undefined && { portionsPerTrackingUnit }),
+  ...(wholePortionsOnly !== undefined && {
+    isWholePortionsOnly: wholePortionsOnly,
+  }),
+});

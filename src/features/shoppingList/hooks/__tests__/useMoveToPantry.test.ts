@@ -173,7 +173,11 @@ describe('moving a line to the pantry', () => {
     await moveLine(server, {
       input: {
         amount: { packages: { count: 2 } },
-        measurementProfile: { portionsPerTrackingUnit: 10 },
+        measurementProfile: {
+          portionUnitId: 'unit-can',
+          portionsPerTrackingUnit: 10,
+          wholePortionsOnly: true,
+        },
         storageState: StorageState.Frozen,
         expiresOn: '2024-12-31',
         removeFromList: false,
@@ -184,7 +188,12 @@ describe('moving a line to the pantry', () => {
 
     expect(sentInput(server)).toMatchObject({
       quantity: { packages: { count: 2 } },
-      measurementProfile: { portionsPerTrackingUnit: 10 },
+      // Under the API's names: the app's would be refused as unknown fields.
+      measurementProfile: {
+        portionUnit: { id: 'unit-can' },
+        portionsPerTrackingUnit: 10,
+        isWholePortionsOnly: true,
+      },
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
       shouldRemoveFromList: false,
