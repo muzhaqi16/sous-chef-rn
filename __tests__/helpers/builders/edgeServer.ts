@@ -12,7 +12,11 @@ import { isRecord } from '#utils/isRecord';
 import { landNamedReference } from '../listRowSeed';
 import { idempotencyKeyOf } from '../idempotencyKey';
 import { operationCounts } from '../operationCounts';
-import { completeAnswer, type DeepPartial } from '../schemaCompletion';
+import {
+  checkSentVariables,
+  completeAnswer,
+  type DeepPartial,
+} from '../schemaCompletion';
 
 /**
  * An answer as the device takes it: the reference data holds each unit,
@@ -559,6 +563,7 @@ export class EdgeServer {
   private serve(request: Received, query: DocumentNode, reply: Reply): void {
     const { operation: name, variables } = request;
     this.received.push(request);
+    checkSentVariables(query, variables);
     const send = () => {
       const refusal = take(this.refusals.get(name), variables);
       if (refusal instanceof Error) {

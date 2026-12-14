@@ -6,6 +6,7 @@ import {
   statedAmount,
   unitLabel,
 } from '#utils/formatQuantity';
+import type { Measure } from '#domain/measure';
 import type { PantryItemFields } from './pantryRows.generated';
 import {
   amountLeftOf,
@@ -28,7 +29,7 @@ interface ReadingUnit {
   symbol: string;
   localizedSymbolForms: { one: string; other: string };
   type: UnitType;
-  displayAsFraction: boolean;
+  isDisplayedAsFraction: boolean;
 }
 
 /** The units a stack's row names, as a write reads them over the rows. */
@@ -39,11 +40,11 @@ export const stackUnitsIn = (
   unitsReadIn(
     read,
     [
-      row.unit,
+      row.trackingUnit,
       row.displayUnit,
       row.consumeUnit,
       row.portionUnit,
-      row.netWeightUnit,
+      row.packageSize?.unit,
       row.displayAmount.unit,
     ].flatMap(unit => (unit ? [unit.id] : [])),
   );
@@ -54,21 +55,21 @@ export function readingOf(
   quantity: number,
   unitId: string,
 ): AmountLeft {
-  const displayAsFraction = unit?.displayAsFraction ?? false;
+  const isDisplayedAsFraction = unit?.isDisplayedAsFraction ?? false;
   const reading: AmountLeft['metric'] = {
-    __typename: 'MeasureReading',
+    __typename: 'QuantityReading',
     value: quantity,
     unitId,
     symbol: unit?.symbol ?? '',
     localizedSymbol: unitLabel(unit, {
       quantity,
-      notation: resolveQuantityNotation(displayAsFraction),
+      notation: resolveQuantityNotation(isDisplayedAsFraction),
     }),
-    displayAsFraction,
+    isDisplayedAsFraction,
     type: unit?.type ?? UnitType.Count,
   };
   return {
-    __typename: 'Measure',
+    __typename: 'Quantity',
     value: quantity,
     unitId,
     metric: reading,
@@ -82,15 +83,22 @@ function shownAmount(
   heldQuantity: number,
   units: UnitIndex,
 ): ShownAmount {
-  const tracking = units.get(row.unit.id) ?? { id: row.unit.id, symbol: '' };
+  const tracking = units.get(row.trackingUnit.id) ?? {
+    id: row.trackingUnit.id,
+    symbol: '',
+  };
   const display = row.displayUnit && units.get(row.displayUnit.id);
   const amount = shownStock(heldQuantity, tracking, display);
   const shownIn = units.get(amount.unit.id);
   return {
     __typename: 'DisplayAmount',
-    quantity: amount.quantity,
+    value: amount.quantity,
     // As the server states it, by the same rule, until it answers.
-    ...statedAmount(amount.quantity, amount.unit, shownIn?.displayAsFraction),
+    ...statedAmount(
+      amount.quantity,
+      amount.unit,
+      shownIn?.isDisplayedAsFraction,
+    ),
     unit: unitRef(amount.unit.id),
   };
 }
@@ -99,6 +107,18 @@ const heldInside = (
   left: number | null | undefined,
   unit: string | null | undefined,
 ) => (left != null && unit ? { left, unit } : null);
+
+/** The net weight its packages hold, in its package size's unit, as its row reads it. */
+export function remainingAt(
+  row: StackRow,
+  left: number | null,
+  units: UnitIndex,
+): StackRow['remaining'] {
+  const unitId = row.packageSize?.unit.id ?? row.remaining?.unitId;
+  return left !== null && unitId
+    ? readingOf(units.get(unitId), left, unitId)
+    : null;
+}
 
 /**
  * A stack's `heldQuantity` moved to `heldQuantity`, with `displayAmount`,
@@ -113,7 +133,7 @@ export function heldStockFields(
   units: UnitIndex,
   shown?: ShownAmount,
 ): Partial<StackRow> {
-  const tracking = units.get(row.unit.id);
+  const tracking = units.get(row.trackingUnit.id);
   const displayAmount = shown ?? shownAmount(row, heldQuantity, units);
   const fullPackages = fullPackagesAfter(
     row.stockBreakdown.fullPackages,
@@ -123,11 +143,11 @@ export function heldStockFields(
   const left = amountLeftOf({
     held: heldQuantity,
     fullPackages,
-    shown: { quantity: displayAmount.quantity, unit: displayAmount.unit.id },
+    shown: { quantity: displayAmount.value, unit: displayAmount.unit.id },
     trackingType: tracking?.type ?? UnitType.Count,
     commonFractions: tracking?.commonFractions ?? null,
     portions: heldInside(row.remainingPortions, row.portionUnit?.id),
-    netWeight: heldInside(row.remainingNetWeight, row.netWeightUnit?.id),
+    netWeight: heldInside(row.remaining?.value, row.packageSize?.unit.id),
   });
   return {
     heldQuantity,
@@ -155,8 +175,8 @@ function movedContents(
   delta: number,
   units: UnitIndex,
   contents?: PackageContents,
-): Pick<StackRow, 'remainingPortions' | 'remainingNetWeight'> {
-  const counted = units.get(row.unit.id)?.type === UnitType.Count;
+): Pick<StackRow, 'remainingPortions' | 'remaining'> {
+  const counted = units.get(row.trackingUnit.id)?.type === UnitType.Count;
   const moved = (left: number | null, perPackage: number | null | undefined) =>
     counted && left != null && perPackage != null
       ? Math.max(0, left + delta * perPackage)
@@ -166,12 +186,17 @@ function movedContents(
       row.remainingPortions,
       contents?.portions ?? row.portionsPerTrackingUnit,
     ),
-    remainingNetWeight:
-      contents?.size && contents.size.netWeightUnitId !== row.netWeightUnit?.id
+    remaining:
+      contents?.size &&
+      contents.size.netWeightUnitId !== row.packageSize?.unit.id
         ? null
-        : moved(
-            row.remainingNetWeight,
-            contents?.size?.netWeight ?? row.netWeight,
+        : remainingAt(
+            row,
+            moved(
+              row.remaining?.value ?? null,
+              contents?.size?.netWeight ?? row.packageSize?.value,
+            ),
+            units,
           ),
   };
 }
@@ -186,7 +211,10 @@ export function bumpStockFields(
 ): Partial<StackRow> {
   const inside = movedContents(row, delta, units, contents);
   return {
-    quantity: Math.max(0, row.quantity + delta),
+    quantity: {
+      __typename: 'Quantity',
+      value: Math.max(0, row.quantity.value + delta),
+    },
     ...inside,
     updatedAt: now,
     lastUsedAt: now,
@@ -212,12 +240,12 @@ export function heldStockAt(
   const inside = {
     ...movedContents(row, held - row.heldQuantity, units),
     ...(stated.remainingNetWeight !== undefined && {
-      remainingNetWeight: stated.remainingNetWeight,
+      remaining: remainingAt(row, stated.remainingNetWeight, units),
     }),
   };
   return {
     ...inside,
-    quantity: held,
+    quantity: { __typename: 'Quantity', value: held },
     ...heldStockFields({ ...row, ...inside }, held, units, stated.shown),
   };
 }
@@ -235,16 +263,18 @@ export function drawInsideFields(
   units: UnitIndex,
 ): Partial<StackRow> | null {
   const portionUnit = row.portionUnit;
-  const held = portionUnit ? row.remainingPortions : row.remainingNetWeight;
-  const statedInside = unitId === (portionUnit ?? row.netWeightUnit)?.id;
-  const counted = units.get(row.unit.id)?.type === UnitType.Count;
+  const held = portionUnit
+    ? row.remainingPortions
+    : row.remaining?.value ?? null;
+  const statedInside = unitId === (portionUnit ?? row.packageSize?.unit)?.id;
+  const counted = units.get(row.trackingUnit.id)?.type === UnitType.Count;
   if (held == null || !statedInside || !counted) {
     return null;
   }
   const left = Math.max(0, held - amount);
   const inside = portionUnit
     ? { remainingPortions: left }
-    : { remainingNetWeight: left };
+    : { remaining: remainingAt(row, left, units) };
   const moved = { ...inside, updatedAt: now, lastUsedAt: now };
   // One batch (or stock held on the row) moves every figure exactly; with more,
   // only the total is known until the server says which package it drew.
@@ -253,7 +283,10 @@ export function drawInsideFields(
     return {
       ...moved,
       // Portions keep exact fractions of a pack; a weighed package counts whole.
-      quantity: portionUnit ? after : packagesStarted(after),
+      quantity: {
+        __typename: 'Quantity',
+        value: portionUnit ? after : packagesStarted(after),
+      },
       ...heldStockFields({ ...row, ...inside }, after, units),
     };
   }
@@ -262,3 +295,26 @@ export function drawInsideFields(
     amountLeft: readingOf(units.get(unitId), left, unitId),
   };
 }
+
+type QuantityRow = PantryItemFields['amountLeft'];
+
+const toReading = ({
+  isDisplayedAsFraction,
+  ...reading
+}: QuantityRow['metric']) => ({
+  ...reading,
+  isDisplayedAsFraction,
+});
+
+/** An amount a row holds in both unit systems, as the app reads it. */
+export const toMeasure = ({
+  value,
+  unitId,
+  metric,
+  imperial,
+}: QuantityRow): Measure => ({
+  value,
+  unitId,
+  metric: toReading(metric),
+  imperial: toReading(imperial),
+});

@@ -54,8 +54,8 @@ export type PlanCopy =
 export interface PlanDates {
   readonly name: string;
   /** The copy's first and last day, as `LocalDate` keys. */
-  readonly startDate: string;
-  readonly endDate: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
 }
 
 const UNHELD: NotMade = { status: 'unheld' };
@@ -110,8 +110,8 @@ export function useMealPlanCopies() {
     if (!source) return UNHELD;
     const derived = duplicatePlan(source, {
       newName: dates.name,
-      newStartDate: dates.startDate,
-      newEndDate: dates.endDate,
+      newStartDate: dates.startsOn,
+      newEndDate: dates.endsOn,
     });
     if (derived === 'duration-differs') return { status: derived };
     return sendPlan(derived);

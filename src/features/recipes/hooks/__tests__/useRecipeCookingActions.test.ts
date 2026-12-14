@@ -16,7 +16,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
 import {
   MarkRecipeAsCookedDocument,
-  MatchRecipeIngredientsToPantryDocument,
+  RecipeIngredientMatchesDocument,
   RecipeCookUsesDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -120,7 +120,7 @@ const usesPage = (
       usageUnit: { id: `unit-${use.unit}` },
       pantryItem: later
         ? { id: use.stack }
-        : { id: use.stack, quantity: use.left ?? 3 },
+        : { id: use.stack, quantity: { value: use.left ?? 3 } },
     },
   })),
   pageInfo: { hasNextPage, endCursor: hasNextPage ? 'cursor-1' : null },
@@ -147,19 +147,24 @@ interface CookAnswer {
 const askedOf = (variables: Record<string, unknown>): UseSeed[] => {
   const { ingredientsUsed } = inputOf(variables);
   return (Array.isArray(ingredientsUsed) ? ingredientsUsed : []).flatMap(
-    (usage: unknown) =>
-      isRecord(usage) &&
-      typeof usage.pantryItemId === 'string' &&
-      typeof usage.actualQuantity === 'number' &&
-      typeof usage.actualUnitId === 'string'
+    (usage: unknown) => {
+      const asked = isRecord(usage) ? usage.actualQuantity : undefined;
+      const unit = isRecord(asked) ? asked.unit : undefined;
+      return isRecord(usage) &&
+        typeof usage.pantryItemId === 'string' &&
+        isRecord(asked) &&
+        typeof asked.value === 'number' &&
+        isRecord(unit) &&
+        typeof unit.id === 'string'
         ? [
             {
               stack: usage.pantryItemId,
-              quantity: usage.actualQuantity,
-              unit: usage.actualUnitId.replace(/^unit-/, ''),
+              quantity: asked.value,
+              unit: unit.id.replace(/^unit-/, ''),
             },
           ]
-        : [],
+        : [];
+    },
   );
 };
 
@@ -207,8 +212,8 @@ const conflicting = (server: EdgeServer, code: ErrorCode) =>
 
 /** A server matching recipe-1's lines as stated. */
 const matching = (...matches: MatchSeed[]) =>
-  new EdgeServer().answers(MatchRecipeIngredientsToPantryDocument, {
-    matchRecipeIngredientsToPantry: matches.map(aMatch),
+  new EdgeServer().answers(RecipeIngredientMatchesDocument, {
+    recipeIngredientMatches: matches.map(aMatch),
   });
 
 const cooksSent = (server: EdgeServer) =>
@@ -283,8 +288,8 @@ describe('a quick cook', () => {
     expect(sent).toEqual({
       id: expect.stringMatching(MINTED),
       recipeId: RECIPE,
-      servings: 4,
-      deductFromPantry: true,
+      servingsCooked: 4,
+      shouldDeductFromPantry: true,
       pantryId: 'pantry-1',
     });
     expect(outcome).toBe('done');
@@ -314,7 +319,7 @@ describe('a quick cook', () => {
     await cook(cooking, { deductFromPantry: false });
 
     expect(cooksSent(server)).toEqual([
-      expect.objectContaining({ deductFromPantry: false }),
+      expect.objectContaining({ shouldDeductFromPantry: false }),
     ]);
     expect(cooksSent(server)[0]).not.toHaveProperty('pantryId');
     expect(success).toHaveBeenCalledWith('Recipe marked as cooked!');
@@ -453,7 +458,7 @@ describe('a quick cook', () => {
 });
 
 describe('the review', () => {
-  // `$servings` is a Float: two and a half servings is asked for as it is.
+  // `$servingsToCook` is a Float: two and a half servings is asked for as it is.
   it('asks for the draws of the servings entered, unrounded, and opens on them', async () => {
     const server = matching({ line: 'ing-1', stack: 'pi-1', unit: 'cup' });
     const cooking = cookingOn(server, [
@@ -463,8 +468,8 @@ describe('the review', () => {
 
     const outcome = await review(cooking, { servings: 2.5 });
 
-    expect(server.requestsFor(MatchRecipeIngredientsToPantryDocument)).toEqual([
-      { recipeId: RECIPE, pantryId: 'pantry-1', servings: 2.5 },
+    expect(server.requestsFor(RecipeIngredientMatchesDocument)).toEqual([
+      { recipeId: RECIPE, pantryId: 'pantry-1', servingsToCook: 2.5 },
     ]);
     expect(outcome).toBe('done');
     expect(cooking.current.ingredientMatching.isSheetVisible).toBe(true);
@@ -552,7 +557,7 @@ describe('the review', () => {
     expect(outcome).toBe('done');
     expect(cooking.current.ingredientMatching.isSheetVisible).toBe(false);
     expect(cooksSent(server)).toEqual([
-      expect.objectContaining({ deductFromPantry: false }),
+      expect.objectContaining({ shouldDeductFromPantry: false }),
     ]);
     expect(success).toHaveBeenCalledWith(
       "Recipe marked as cooked. Your pantry wasn't changed.",
@@ -563,7 +568,7 @@ describe('the review', () => {
   // read fails, and the cook sheet says so, not the review.
   it('stays open with the review off when the review cannot be read, recording nothing', async () => {
     const server = taking(new EdgeServer()).fails(
-      MatchRecipeIngredientsToPantryDocument,
+      RecipeIngredientMatchesDocument,
       new Error('Network request failed'),
     );
     const cooking = cookingOn(server, [theRecipe(), thePantry()]);
@@ -583,9 +588,7 @@ describe('the review', () => {
     const outcome = await review(cooking);
 
     expect(outcome).toBe('reviewUnavailable');
-    expect(server.requestsFor(MatchRecipeIngredientsToPantryDocument)).toEqual(
-      [],
-    );
+    expect(server.requestsFor(RecipeIngredientMatchesDocument)).toEqual([]);
     expect(error).toHaveBeenCalledWith('Recipe or pantry not available');
   });
 });
@@ -614,22 +617,20 @@ describe('confirming the review', () => {
       id: expect.stringMatching(MINTED),
       recipeId: RECIPE,
       pantryId: 'pantry-1',
-      deductFromPantry: true,
-      exactStacks: true,
-      servings: 2,
+      shouldDeductFromPantry: true,
+      shouldUseExactStacks: true,
+      servingsCooked: 2,
       notes: 'Halved it',
       ingredientsUsed: [
         {
           recipeIngredientId: 'ing-1',
           pantryItemId: 'pi-1',
-          actualQuantity: 2,
-          actualUnitId: 'unit-cup',
+          actualQuantity: { value: 2, unit: { id: 'unit-cup' } },
         },
         {
           recipeIngredientId: 'ing-2',
           pantryItemId: 'pi-2',
-          actualQuantity: 3,
-          actualUnitId: 'unit-g',
+          actualQuantity: { value: 3, unit: { id: 'unit-g' } },
         },
       ],
     });
@@ -673,8 +674,7 @@ describe('confirming the review', () => {
         {
           recipeIngredientId: 'ing-oil',
           pantryItemId: 'pi-evoo',
-          actualQuantity: 2,
-          actualUnitId: 'unit-mL',
+          actualQuantity: { value: 2, unit: { id: 'unit-mL' } },
         },
       ],
     ]);
@@ -745,13 +745,8 @@ describe('confirming the review', () => {
   ];
 
   const swapPart = (item: string, name: string, unit: string) => ({
-    quantity: 1,
-    unit: {
-      id: `unit-${unit}`,
-      symbol: unit,
-      localizedSymbolForms: { one: unit, other: unit },
-    },
-    inPantry: true,
+    quantity: { value: 1, unit: { id: `unit-${unit}` } },
+    isInPantry: true,
     item: { id: `item-${item}`, name },
     pantryItem: { id: `stack-${item}` },
   });
@@ -770,7 +765,7 @@ describe('confirming the review', () => {
                 substitutes: [
                   {
                     substitute: { id: 's-milk-lemon' },
-                    scaled: true,
+                    isScaled: true,
                     parts: [
                       swapPart('milk', 'Whole Milk', 'cup'),
                       swapPart('lemon', 'Lemon Juice', 'tbsp'),
@@ -838,21 +833,18 @@ describe('confirming the review', () => {
         {
           recipeIngredientId: 'ing-flour',
           pantryItemId: 'pi-flour',
-          actualQuantity: 2,
-          actualUnitId: 'unit-cup',
+          actualQuantity: { value: 2, unit: { id: 'unit-cup' } },
         },
         {
           recipeIngredientId: 'ing-buttermilk',
           pantryItemId: 'stack-milk',
-          actualQuantity: 2,
-          actualUnitId: 'unit-cup',
+          actualQuantity: { value: 2, unit: { id: 'unit-cup' } },
           substituteId: 's-milk-lemon',
         },
         {
           recipeIngredientId: 'ing-buttermilk',
           pantryItemId: 'stack-lemon',
-          actualQuantity: 2,
-          actualUnitId: 'unit-tbsp',
+          actualQuantity: { value: 2, unit: { id: 'unit-tbsp' } },
           substituteId: 's-milk-lemon',
         },
       ],
@@ -1051,7 +1043,7 @@ describe('what a reviewed cook recorded', () => {
       hasNextPage: true,
     });
     return server.answersFrom(RecipeCookUsesDocument, () => ({
-      recipeCookingLogs: {
+      recipeCookingLogsConnection: {
         edges: [
           {
             node: {
@@ -1094,7 +1086,9 @@ describe('what a reviewed cook recorded', () => {
       uses: [],
       hasNextPage: true,
     }).answers(RecipeCookUsesDocument, {
-      recipeCookingLogs: { edges: [{ node: { id: 'another-cook' } }] },
+      recipeCookingLogsConnection: {
+        edges: [{ node: { id: 'another-cook' } }],
+      },
     });
 
     await cookEggs(server);
@@ -1125,9 +1119,9 @@ describe('skipping the review', () => {
       {
         id: expect.stringMatching(MINTED),
         recipeId: RECIPE,
-        servings: 2,
+        servingsCooked: 2,
         notes: 'Halved it',
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         pantryId: 'pantry-1',
       },
     ]);
@@ -1161,7 +1155,10 @@ describe('skipping the review', () => {
     await server.answered(MarkRecipeAsCookedDocument);
 
     expect(cooksSent(server)).toEqual([
-      expect.objectContaining({ servings: 3, deductFromPantry: false }),
+      expect.objectContaining({
+        servingsCooked: 3,
+        shouldDeductFromPantry: false,
+      }),
     ]);
     expect(success).toHaveBeenCalledWith(
       "Recipe marked as cooked. Your pantry wasn't changed.",
@@ -1200,7 +1197,7 @@ describe('a planned meal', () => {
     await confirm(cooking);
     const [sent] = cooksSent(server);
     return {
-      asked: server.requestsFor(MatchRecipeIngredientsToPantryDocument),
+      asked: server.requestsFor(RecipeIngredientMatchesDocument),
       proposed,
       sent,
     };
@@ -1231,7 +1228,7 @@ describe('a planned meal', () => {
     expect(cooksSent(server)).toEqual([
       expect.objectContaining({
         recipeId: RECIPE,
-        deductFromPantry: false,
+        shouldDeductFromPantry: false,
         mealPlanItemId: 'mpi-1',
         mealPlanItemVersion: 2,
       }),

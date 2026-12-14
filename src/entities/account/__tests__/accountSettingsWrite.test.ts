@@ -82,14 +82,16 @@ describe("the account's settings write", () => {
 
     let landed = false;
     await act(async () => {
-      landed = await result.current.updateSettings({ storeMode: false });
+      landed = await result.current.updateSettings({
+        isStoreModeEnabled: false,
+      });
     });
 
     expect(landed).toBe(true);
-    expect(mirroredSettings().storeMode).toBe(false);
-    expect(result.current.settings?.storeMode).toBe(false);
+    expect(mirroredSettings().isStoreModeEnabled).toBe(false);
+    expect(result.current.settings?.isStoreModeEnabled).toBe(false);
     expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
-      { input: { shopping: { storeMode: false } } },
+      { input: { shopping: { isStoreModeEnabled: false } } },
     ]);
   });
 
@@ -100,12 +102,14 @@ describe("the account's settings write", () => {
 
     let landed = true;
     await act(async () => {
-      landed = await result.current.updateSettings({ budgetAndPrices: true });
+      landed = await result.current.updateSettings({
+        isBudgetAndPricesEnabled: true,
+      });
     });
 
     expect(landed).toBe(false);
-    expect(mirroredSettings().budgetAndPrices).toBeNull();
-    expect(result.current.settings?.budgetAndPrices).toBeNull();
+    expect(mirroredSettings().isBudgetAndPricesEnabled).toBeNull();
+    expect(result.current.settings?.isBudgetAndPricesEnabled).toBeNull();
   });
 
   // `profile/account-settings` § The latest change wins.
@@ -143,7 +147,7 @@ describe("the account's settings write", () => {
     const server = new EdgeServer()
       .holds(UpdateUserPreferencesDocument, { times: 1 })
       .answersFrom(UpdateUserPreferencesDocument, variables =>
-        sentIn(variables, 'shopping', 'budgetAndPrices') === false
+        sentIn(variables, 'shopping', 'isBudgetAndPricesEnabled') === false
           ? { updateSettings: null }
           : refusal,
       );
@@ -152,8 +156,8 @@ describe("the account's settings write", () => {
     let both: Promise<unknown> = Promise.resolve();
     act(() => {
       both = Promise.all([
-        result.current.updateSettings({ budgetAndPrices: true }),
-        result.current.updateSettings({ budgetAndPrices: false }),
+        result.current.updateSettings({ isBudgetAndPricesEnabled: true }),
+        result.current.updateSettings({ isBudgetAndPricesEnabled: false }),
       ]);
     });
     await server.release(UpdateUserPreferencesDocument);
@@ -161,7 +165,7 @@ describe("the account's settings write", () => {
       await both;
     });
 
-    expect(mirroredSettings().budgetAndPrices).toBe(false);
-    expect(result.current.settings?.budgetAndPrices).toBe(false);
+    expect(mirroredSettings().isBudgetAndPricesEnabled).toBe(false);
+    expect(result.current.settings?.isBudgetAndPricesEnabled).toBe(false);
   });
 });

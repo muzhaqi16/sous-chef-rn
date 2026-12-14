@@ -760,8 +760,8 @@ The rules are in `ui.md` § Quantities and money; the mechanisms:
 - **`snapDeductionToCap`.** A waste field seeded with 2.4566 shows `2.457`,
   which parses above the stock; it matches the stock in the seed's decimal or
   fraction form, or in the displayed form, so "use all of it" is never refused.
-- **`QuantityDisplay`** maps the unit's `displayAsFraction` onto its
-  `notation`. Only an explicit `displayAsFraction: false` — a unit nobody
+- **`QuantityDisplay`** maps the unit's `isDisplayedAsFraction` onto its
+  `notation`. Only an explicit `isDisplayedAsFraction: false` — a unit nobody
   halves — opts out of fractions.
 - **`quantityInput`** holds the user's own text ("1 1/4"), but the API echoes
   it back as a stringified float, so a 1/3-cup recipe line comes back carrying

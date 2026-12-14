@@ -16,7 +16,7 @@ export interface Unit {
   readonly type: UnitType;
   readonly isCommon: boolean;
   readonly sortOrder: number;
-  readonly displayAsFraction: boolean;
+  readonly isDisplayedAsFraction: boolean;
   readonly commonFractions: readonly number[] | null;
   readonly conversionFactor: number;
   readonly baseUnitId: string | null;
@@ -26,7 +26,7 @@ export interface Unit {
 /** A currency, retired ones included: a cost recorded in one still shows. */
 export interface Currency {
   readonly id: string;
-  readonly code: string;
+  readonly currencyCode: string;
   readonly name: string;
   readonly symbol: string;
   /** The precision the server stores its amounts in. */

@@ -55,8 +55,8 @@ export interface TutorialState {
   tipFacts: Record<string, string[]>;
 
   markFeatureHintShown: (key: string) => void;
-  /** A sign-in here; `onBoarded`: the account was already set up. */
-  recordSignIn: (userId: string, onBoarded: boolean) => void;
+  /** A sign-in here; `isOnboarded`: the account was already set up. */
+  recordSignIn: (userId: string, isOnboarded: boolean) => void;
   recordUnpromptedTip: (userId: string, at: number) => void;
   /** Getting started items seen done; they stay done on this device. */
   markGettingStartedDone: (userId: string, items: string[]) => void;
@@ -99,11 +99,11 @@ export const createTutorialSlice: StateCreator<
     });
   },
 
-  recordSignIn: (userId, onBoarded) => {
+  recordSignIn: (userId, isOnboarded) => {
     set(state => {
       const first = state.loginCounts[userId] === undefined;
       state.loginCounts[userId] = (state.loginCounts[userId] ?? 0) + 1;
-      if (first && onBoarded) state.toursMetElsewhere[userId] = true;
+      if (first && isOnboarded) state.toursMetElsewhere[userId] = true;
     });
   },
 

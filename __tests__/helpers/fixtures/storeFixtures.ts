@@ -39,7 +39,7 @@ export const usualStoreRow = (
       ? `${ownerHomeId}:${target}`
       : `user:${ownerUserId ?? ''}:${target}`,
     addedVia: UsualStoreSource.Picked,
-    pinned: false,
+    isPinned: false,
     lastUsedAt: null,
     store,
     chain: store?.chain ?? null,

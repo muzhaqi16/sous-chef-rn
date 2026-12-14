@@ -28,8 +28,8 @@ const USER = {
   id: 'user-1',
   email: 'maya@example.com',
   firstName: 'Maya',
-  emailVerified: true,
-  onBoarded: false,
+  isEmailVerified: true,
+  isOnboarded: false,
 };
 
 const invitesOf = (count: number) => ({

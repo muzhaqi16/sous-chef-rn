@@ -344,6 +344,35 @@ describe('using some', () => {
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toHaveLength(2);
   });
 
+  it('states a use picked in no unit in the unit the stack is counted in', async () => {
+    const { result, server } = renderActions(using());
+
+    await consume(result, { quantity: 2 });
+
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          pantryItemId: 'item-1',
+          quantity: { measured: { value: 2, unit: { id: EACH } } },
+        }),
+      },
+    ]);
+  });
+
+  it('states a use in the unit picked', async () => {
+    const { result, server } = renderActions(using());
+
+    await consume(result, { quantity: 2, unitId: 'unit-doz' });
+
+    expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          quantity: { measured: { value: 2, unit: { id: 'unit-doz' } } },
+        }),
+      },
+    ]);
+  });
+
   it('does nothing when no modal is open', async () => {
     const { result, server } = renderActions(using());
 
@@ -520,9 +549,9 @@ describe('using what a package holds', () => {
             id: 'usage-1',
             pantryItem: {
               id: 'item-1',
-              quantity: 2,
+              quantity: { value: 2 },
               heldQuantity: 1.25,
-              remainingNetWeight: 20,
+              remaining: { value: 20, unitId: 'unit-oz' },
               stockBreakdown: { fullPackages: 1 },
             },
           },
@@ -607,7 +636,7 @@ describe('on a stack of pieces shown in dozens', () => {
         of: 'pc',
         factor: 12,
         fractions: [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4],
-        displayAsFraction: true,
+        isDisplayedAsFraction: true,
       },
       displayAmount: { value: held / 12, unit: 'doz' },
     });
@@ -653,6 +682,58 @@ describe('restocking', () => {
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(result.current.actions.restockModal.visible).toBe(true);
+  });
+
+  /** Restocks `quantity` of item-1 in `unitId`, queued, and what was sent. */
+  const restockIn = async (
+    quantity: number,
+    unitId: string,
+    item: PantryItemSeed,
+  ) => {
+    const server = new EdgeServer().answers(RestockPantryItemDocument, {
+      restockPantryItem: null,
+    });
+    const { result } = renderActions(server, { items: [item] });
+    act(() => {
+      result.current.actions.handleRestockItem('item-1');
+    });
+    await act(async () => {
+      await result.current.actions.handleConfirmRestock(
+        quantity,
+        String(quantity),
+        '',
+        unitId,
+      );
+    });
+    return server.requestsFor(RestockPantryItemDocument);
+  };
+
+  it('restocks in the unit shown: 2 kg of a stack counted in grams is 2 kg', async () => {
+    const flour = aPantryItem({
+      id: 'item-1',
+      quantity: 500,
+      unit: { symbol: 'g', type: 'WEIGHT' },
+    });
+
+    expect(await restockIn(2, 'unit-kg', flour)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: 'item-1',
+          quantity: { measured: { value: 2, unit: { id: 'unit-kg' } } },
+        }),
+      },
+    ]);
+  });
+
+  // A stack made offline shows a unit with an empty id, which names none.
+  it('restocks an amount picked in no unit in the unit the stack is counted in', async () => {
+    expect(await restockIn(3, '', fiveOf('item-1'))).toEqual([
+      {
+        input: expect.objectContaining({
+          quantity: { measured: { value: 3, unit: { id: EACH } } },
+        }),
+      },
+    ]);
   });
 });
 
@@ -816,8 +897,8 @@ describe('a refused write', () => {
         createPantryItemUsage: {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
-          message: 'Cannot use more than available quantity',
-          issues: [{ path: 'amount' }],
+          message: 'Quantity must be greater than 0',
+          issues: [{ path: 'quantity.measured.value' }],
         },
       }),
     );
@@ -826,7 +907,7 @@ describe('a refused write', () => {
 
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      t('errors.field.amount'),
+      t('errors.field.quantityMeasuredValue'),
     );
   });
 

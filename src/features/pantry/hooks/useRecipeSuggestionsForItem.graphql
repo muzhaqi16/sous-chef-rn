@@ -1,11 +1,11 @@
 # Catalog recipes that use one pantry item, for its detail page.
-query CatalogRecipesForItem($ingredients: [String!]!, $first: Int) {
+query CatalogRecipesForItem($ingredientNames: [String!]!, $first: Int) {
   # The caller's own restrictions are always screened; this adds the ones
   # members share, as every suggestion surface does.
   catalogRecipesByIngredients(
-    ingredients: $ingredients
+    ingredientNames: $ingredientNames
     first: $first
-    excludeDietaryConflicts: true
+    shouldExcludeDietaryConflicts: true
   ) {
     matches {
       recipe {
@@ -17,6 +17,6 @@ query CatalogRecipesForItem($ingredients: [String!]!, $first: Int) {
         servings
       }
     }
-    catalogAvailable
+    isCatalogAvailable
   }
 }

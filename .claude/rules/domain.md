@@ -15,9 +15,9 @@ about the API (`@muzhaqi16/api-schema` 4.10.9; its SDL doc comments are the
 source), written once as pure functions.
 
 - Expiry is date-only: write with `toDateKey`, read with `fromDateKey` (`src/domain/dateKey.ts`), never `new Date(key)`; an item is expired only from the day after (`src/domain/expiry.ts`). `fact`
-- A pantry `quantity` is the container count and `netWeight` is per container, all-or-nothing on create; send exactly one of `itemId`/`item`; stock amounts go through `src/domain/stockAmount.ts`. `fact`
+- A pantry create states its amount once in `quantity`: `measured` (500 g) or `packages` (2 packs of 500 g), which the server sizes; `packageSize` is one package's content, in a unit other than the stack's; `item` is exactly one of `id`, `inline` or `variationId`; stock amounts go through `src/domain/stockAmount.ts`. `fact`
 - Shopping-list ownership is `ownerships` via `isShoppingListOwner`, never the collaborator `role`. `fact`
-- A vacuous suggestion payload is refused; whether an empty array counts as a change depends on the field; `media.images` stays excluded (set-replace); see `buildSuggestibleItemChanges`. `fact`
+- A vacuous suggestion payload is refused; whether an empty array counts as a change depends on the field; photos stay out of it (`media.photoUploads` attaches uploads as PENDING with the suggestion); see `buildSuggestibleItemChanges`. `fact`
 - Route catalog writes on `Item.canEdit`/`canSuggest`, never `visibility`; `canEdit: false` doesn't imply suggest. `fact`
 - A tick records the purchase price at the list's `targetStoreId`, never the line's `preferredStoreId`, which stays the "buy it at X" hint. `fact`
 - An estimate is never a paid price: an untouched price field ticks unpriced; "to go" is the line's estimate, else `suggestedPrice`; a receipt `DISCOUNT` with `appliesTo: null` is never subtracted. `fact`

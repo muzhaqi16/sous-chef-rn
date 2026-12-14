@@ -14,13 +14,13 @@ import { SearchBrandsDocument } from '#operations/item/item.generated';
 it('shows a query what a cache write changed only once settled', async () => {
   const brand = { id: 'brand-oat', version: 1, name: 'Oatly' };
   const server = new EdgeServer().answers(SearchBrandsDocument, {
-    brands: { edges: [{ node: brand }] },
+    brandsConnection: { edges: [{ node: brand }] },
   });
   const { result } = renderHookOnDevice(
     () => ({
       client: useApolloClient(),
       search: useQuery(SearchBrandsDocument, {
-        variables: { search: 'oa', limit: 20 },
+        variables: { search: 'oa', first: 20 },
       }),
     }),
     { link: server.link },
@@ -28,7 +28,9 @@ it('shows a query what a cache write changed only once settled', async () => {
   await server.answered(SearchBrandsDocument);
   await settled();
   const names = () =>
-    result.current.search.data?.brands.edges.map(({ node }) => node.name);
+    result.current.search.data?.brandsConnection.edges.map(
+      ({ node }) => node.name,
+    );
   expect(names()).toEqual(['Oatly']);
 
   seedFragment(result.current.client.cache, {

@@ -86,7 +86,7 @@ const refusing = (
     },
     results: refused.map(({ id, code, path }) => ({
       pantryItemId: id,
-      success: false,
+      didSucceed: false,
       failure: { code, issues: path ? [{ path }] : [] },
       pantryItem: null,
     })),
@@ -153,7 +153,7 @@ it('records Threw out with the reason picked', async () => {
           {
             pantryItemId: 'eggs',
             answer: 'THREW_OUT',
-            expectedVersion: 4,
+            version: 4,
             wasteReason: 'MOLD',
           },
         ],
@@ -283,7 +283,7 @@ it('says why on what is left inside when the server names it', async () => {
     refusing({
       id: 'milk',
       code: 'VALIDATION_FAILED',
-      path: 'remainingNetWeight',
+      path: 'remaining',
     }),
   );
   await openCheck(server, [carton]);

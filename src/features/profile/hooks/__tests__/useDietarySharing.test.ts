@@ -38,7 +38,7 @@ const applied = (
       canAddItems: true,
       canRemoveItems: true,
       canInviteOthers: true,
-      sharesDietaryNeeds: shared,
+      isSharingDietaryNeeds: shared,
     },
   },
 });
@@ -102,7 +102,7 @@ describe('useDietarySharing', () => {
       {
         input: {
           homeId: 'home-1',
-          shared: true,
+          isSharingDietaryNeeds: true,
         },
       },
     ]);

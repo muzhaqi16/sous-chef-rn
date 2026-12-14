@@ -25,8 +25,8 @@ const source: SourcePlan = {
     servings: 4,
     budget: { amount: 90, currencyCode: 'USD' },
     homeId: 'home-1',
-    startDate: '2026-01-05',
-    endDate: '2026-01-11',
+    startsOn: '2026-01-05',
+    endsOn: '2026-01-11',
   },
   meals: [
     aPlannedMeal({
@@ -36,7 +36,7 @@ const source: SourcePlan = {
       servings: 2,
       notes: 'double the sauce',
     }),
-    aPlannedMeal({ id: 'mpi-2', date: '2026-01-07', mealType: 'LUNCH' }),
+    aPlannedMeal({ id: 'mpi-2', plannedOn: '2026-01-07', mealType: 'LUNCH' }),
   ],
 };
 
@@ -66,8 +66,8 @@ describe('duplicating a meal plan the device holds', () => {
     expect(result.plan).toEqual({
       id: 'minted-1',
       name: 'Week Two',
-      startDate: '2026-01-12',
-      endDate: '2026-01-18',
+      startsOn: '2026-01-12',
+      endsOn: '2026-01-18',
       planType: 'WEEKLY',
       description: 'A week of food',
       servings: 4,
@@ -87,8 +87,8 @@ describe('duplicating a meal plan the device holds', () => {
       {
         plan: {
           ...source.plan,
-          startDate: '2026-01-05',
-          endDate: '2026-01-05',
+          startsOn: '2026-01-05',
+          endsOn: '2026-01-05',
         },
         meals: [dinner!],
       },
@@ -96,16 +96,19 @@ describe('duplicating a meal plan the device holds', () => {
     );
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.plan.startDate).toBe('2026-02-01');
-    expect(result.plan.endDate).toBe('2026-02-01');
-    expect(result.meals.map(i => i.date)).toEqual(['2026-02-01']);
+    expect(result.plan.startsOn).toBe('2026-02-01');
+    expect(result.plan.endsOn).toBe('2026-02-01');
+    expect(result.meals.map(i => i.plannedOn)).toEqual(['2026-02-01']);
   });
 
   it('shifts every meal by the same offset', () => {
     const result = duplicatePlan(source, nextWeek);
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.meals.map(i => i.date)).toEqual(['2026-01-12', '2026-01-14']);
+    expect(result.meals.map(i => i.plannedOn)).toEqual([
+      '2026-01-12',
+      '2026-01-14',
+    ]);
   });
 
   it('keeps each meal on its day of the plan across a month boundary', () => {
@@ -117,16 +120,19 @@ describe('duplicating a meal plan the device holds', () => {
     if (typeof result === 'string') throw new Error(result);
 
     // The first day and the third: the 28th and, past the 31st, the 30th.
-    expect(result.meals.map(i => i.date)).toEqual(['2026-01-28', '2026-01-30']);
+    expect(result.meals.map(i => i.plannedOn)).toEqual([
+      '2026-01-28',
+      '2026-01-30',
+    ]);
   });
 
   it('counts a week holding a 23-hour day as seven days, and shifts by days', () => {
     // 8 March 2026 loses an hour in the US; 29 March does in Europe.
     const springWeek: SourcePlan = {
-      plan: { ...source.plan, startDate: '2026-03-02', endDate: '2026-03-08' },
+      plan: { ...source.plan, startsOn: '2026-03-02', endsOn: '2026-03-08' },
       meals: [
-        { ...dinner!, date: '2026-03-02' },
-        { ...lunch!, date: '2026-03-08' },
+        { ...dinner!, plannedOn: '2026-03-02' },
+        { ...lunch!, plannedOn: '2026-03-08' },
       ],
     };
 
@@ -137,7 +143,10 @@ describe('duplicating a meal plan the device holds', () => {
     });
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.meals.map(i => i.date)).toEqual(['2026-03-23', '2026-03-29']);
+    expect(result.meals.map(i => i.plannedOn)).toEqual([
+      '2026-03-23',
+      '2026-03-29',
+    ]);
   });
 
   it('copies a plan back onto earlier dates', () => {
@@ -148,7 +157,10 @@ describe('duplicating a meal plan the device holds', () => {
     });
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.meals.map(i => i.date)).toEqual(['2025-12-29', '2025-12-31']);
+    expect(result.meals.map(i => i.plannedOn)).toEqual([
+      '2025-12-29',
+      '2025-12-31',
+    ]);
   });
 
   it('names every meal by its recipe or its own name', () => {

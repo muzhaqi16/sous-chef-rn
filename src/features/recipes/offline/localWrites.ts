@@ -83,7 +83,7 @@ import {
 import {
   CreateRecipeReviewDocument,
   DeleteRecipeReviewDocument,
-  ToggleReviewHelpfulDocument,
+  UpdateReviewHelpfulDocument,
   UpdateRecipeReviewDocument,
 } from '#features/recipes/graphql/recipeReview.generated';
 
@@ -155,20 +155,34 @@ function linkedItems(
   );
 }
 
+/**
+ * A line's amount as its row holds it. A unit sent by symbol or name has no id
+ * until the answer states the one the server resolved, so the row holds the
+ * unstated unit until then.
+ */
+function lineQuantity(
+  quantity: RecipeIngredientInput['quantity'],
+): Line['quantity'] {
+  if (!quantity) return null;
+  const value =
+    typeof quantity.value === 'string'
+      ? parseFractionalInput(quantity.value)
+      : quantity.value;
+  return value === null
+    ? null
+    : { __typename: 'Quantity', value, unit: unitRef(quantity.unit.id ?? '') };
+}
+
 /** What a line states, shared by its row and a revision's copy of it. */
 function lineContent(
   input: RecipeIngredientInput,
   index: number,
   items: LineLinks,
 ): Omit<ProposedLine, '__typename'> {
-  const { quantity, unitId, itemId } = input;
+  const { itemId } = input;
   return {
     name: input.name,
-    quantity:
-      typeof quantity === 'string'
-        ? parseFractionalInput(quantity)
-        : quantity ?? null,
-    unit: unitId ? unitRef(unitId) : null,
+    quantity: lineQuantity(input.quantity),
     item: itemId ? items.get(itemId) ?? null : null,
     isOptional: input.isOptional ?? false,
     notes: input.notes ?? null,
@@ -179,19 +193,23 @@ function lineContent(
 }
 
 /** A line a write puts, under an id of its own until the server answers its lines. */
-const lineRow = (
+function lineRow(
   recipeId: string,
   id: string,
   input: RecipeIngredientInput,
   index: number,
   links: LineLinks,
-): Line => ({
-  id,
-  recipeId,
-  image: input.image ?? null,
-  originalText: input.originalText ?? null,
-  ...lineContent(input, index, links),
-});
+): Line {
+  const content = lineContent(input, index, links);
+  return {
+    id,
+    recipeId,
+    // The server shows the catalog item's photo; no input sets a line's own.
+    imageUrl: content.item?.imageUrl ?? null,
+    originalText: input.originalText ?? null,
+    ...content,
+  };
+}
 
 /** A revision's line made live, as a recipe taken down folds it in. */
 const lineFromProposed = (
@@ -201,11 +219,10 @@ const lineFromProposed = (
 ): Line => ({
   id,
   recipeId,
-  image: null,
+  imageUrl: line.item?.imageUrl ?? null,
   originalText: null,
   name: line.name,
   quantity: line.quantity,
-  unit: line.unit,
   item: line.item,
   isOptional: line.isOptional,
   notes: line.notes,
@@ -298,9 +315,7 @@ function statedContent(input: UpdateRecipeInput): StatedContent {
   if (input.tips !== undefined) stated.tips = input.tips;
   if (input.tags) stated.tags = input.tags;
   if (input.instructions) stated.instructions = stepsOf(input.instructions);
-  const imageUrl = input.media?.imageUrl;
   const videoUrl = input.media?.videoUrl;
-  if (imageUrl !== undefined) stated.imageUrl = imageUrl;
   if (videoUrl !== undefined) stated.videoUrl = videoUrl;
   const originalAuthor = input.attribution?.originalAuthor;
   if (originalAuthor !== undefined) stated.originalAuthor = originalAuthor;
@@ -312,7 +327,7 @@ function statedContent(input: UpdateRecipeInput): StatedContent {
   if (calories !== undefined) stated.caloriesPerServing = calories;
   if (metadata?.servings) stated.servings = metadata.servings;
   if (metadata?.difficulty) stated.difficulty = metadata.difficulty;
-  if (metadata?.category) stated.category = metadata.category;
+  if (metadata?.recipeCategory) stated.recipeCategory = metadata.recipeCategory;
   if (metadata?.cuisines) stated.cuisines = metadata.cuisines;
   if (dietary?.diets) stated.diets = dietary.diets;
   if (dietary?.healthGoals) stated.healthGoals = dietary.healthGoals;
@@ -327,9 +342,9 @@ function livePatch(
   content: StatedContent,
 ): Partial<RecipeFields> {
   const patch: Partial<RecipeFields> = { ...content };
-  const source = input.attribution?.source;
+  const sourceName = input.attribution?.sourceName;
   const sourceUrl = input.attribution?.sourceUrl;
-  if (source !== undefined) patch.source = source;
+  if (sourceName !== undefined) patch.sourceName = sourceName;
   if (sourceUrl !== undefined) patch.sourceUrl = sourceUrl;
   const sentTotal = input.timing?.totalTimeMinutes;
   const { prepTimeMinutes: prep, cookTimeMinutes: cook } = content;
@@ -354,7 +369,7 @@ function livePatch(
 const contentOf = (row: RecipeFields, lines: readonly Line[]): Content => ({
   __typename: 'RecipeContent',
   caloriesPerServing: row.caloriesPerServing,
-  category: row.category,
+  recipeCategory: row.recipeCategory,
   cookTimeMinutes: row.cookTimeMinutes,
   cuisines: row.cuisines,
   description: row.description,
@@ -372,7 +387,6 @@ const contentOf = (row: RecipeFields, lines: readonly Line[]): Content => ({
     quantity: line.quantity,
     section: line.section,
     sortOrder: line.sortOrder,
-    unit: line.unit,
   })),
   instructions: row.instructions,
   intolerances: row.intolerances,
@@ -411,14 +425,14 @@ function createdRow(
     createdBy,
     name: input.name,
     description: input.description ?? null,
-    imageUrl: input.media?.imageUrl ?? null,
+    imageUrl: null,
     videoUrl: input.media?.videoUrl ?? null,
     servings: input.metadata?.servings ?? 4,
     prepTimeMinutes: prep,
     cookTimeMinutes: cook,
     totalTimeMinutes: input.timing?.totalTimeMinutes ?? totalOf(prep, cook),
     difficulty: input.metadata?.difficulty ?? Difficulty.Medium,
-    category: input.metadata?.category ?? RecipeCategory.MainCourse,
+    recipeCategory: input.metadata?.recipeCategory ?? RecipeCategory.MainCourse,
     cuisines: input.metadata?.cuisines ?? [],
     diets: input.dietary?.diets ?? [],
     healthGoals: input.dietary?.healthGoals ?? [],
@@ -432,7 +446,7 @@ function createdRow(
         ? RecipeStatus.Draft
         : RecipeStatus.PendingReview,
     originalAuthor: input.attribution?.originalAuthor ?? null,
-    source: input.attribution?.source ?? null,
+    sourceName: input.attribution?.sourceName ?? null,
     sourceUrl: input.attribution?.sourceUrl ?? null,
     tips: input.tips ?? null,
     tags: input.tags ?? [],
@@ -500,7 +514,7 @@ function forkedRow(
     totalTimeMinutes: totalOf(source.prepTimeMinutes, source.cookTimeMinutes),
     servings: source.servings,
     difficulty: source.difficulty,
-    category: source.category,
+    recipeCategory: source.recipeCategory,
     cuisines: source.cuisines,
     caloriesPerServing: source.caloriesPerServing,
     nutritionPerServing: source.nutritionPerServing,
@@ -512,7 +526,7 @@ function forkedRow(
     // Credited to the source's author, else to whom the source credits.
     originalAuthor:
       source.createdBy?.profile?.displayName ?? source.originalAuthor,
-    source: null,
+    sourceName: null,
     sourceUrl: source.sourceUrl,
     tips: null,
     tags: [],
@@ -971,7 +985,7 @@ const createReviewRows: RowMutator<ReviewInputs> = {
       comment,
       helpful: 0,
       // The server marks a review verified from its writer's cooks.
-      verified: false,
+      isVerifiedCook: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -1041,6 +1055,13 @@ const helpfulOf = ({ input }: OperationVariables): boolean | undefined => {
     : undefined;
 };
 
+const votedReviewOf = ({ input }: OperationVariables): string | undefined => {
+  const value: unknown = input;
+  return isRecord(value) && typeof value.reviewId === 'string'
+    ? value.reviewId
+    : undefined;
+};
+
 /** How far a vote moves its review's count from where the person's vote stands. */
 const helpfulStep = (voted: boolean, isHelpful: boolean): number =>
   voted === isHelpful ? 0 : isHelpful ? 1 : -1;
@@ -1054,13 +1075,13 @@ const votedOn = (read: RowRead, voteId: string): boolean =>
  */
 const voteConverged = (data: unknown): boolean =>
   isRecord(data) &&
-  isRecord(data.toggleReviewHelpful) &&
-  data.toggleReviewHelpful.converged === true;
+  isRecord(data.updateReviewHelpful) &&
+  data.updateReviewHelpful.converged === true;
 
 const helpfulVoteRows: RowMutator<HelpfulVoteInputs> = {
   captures: ['shown'],
   capture: (read, variables, { given: { voteId } }) => {
-    const reviewId = inputIdOf(variables);
+    const reviewId = votedReviewOf(variables);
     const isHelpful = helpfulOf(variables);
     const review = reviewId ? read.read(RECIPE_REVIEW_TABLE, reviewId) : null;
     if (!review || !voteId || isHelpful === undefined) return {};
@@ -1072,7 +1093,7 @@ const helpfulVoteRows: RowMutator<HelpfulVoteInputs> = {
     };
   },
   apply: (edit, { variables, inputs: { voteId } }) => {
-    const reviewId = inputIdOf(variables);
+    const reviewId = votedReviewOf(variables);
     const isHelpful = helpfulOf(variables);
     if (!reviewId || isHelpful === undefined) return;
     const step = helpfulStep(votedOn(edit, voteId), isHelpful);
@@ -1092,7 +1113,7 @@ const helpfulVoteRows: RowMutator<HelpfulVoteInputs> = {
   // A converged vote wrote nothing, so the count it moved here is not the
   // server's; the next pull brings the server's.
   commit: (read, { variables, inputs: { shown } }, data) => {
-    const reviewId = inputIdOf(variables);
+    const reviewId = votedReviewOf(variables);
     return reviewId &&
       shown !== undefined &&
       !voteConverged(data) &&
@@ -1120,8 +1141,8 @@ export const deleteRecipeReviewWrite = defineRowWrite(
   { rows: deleteReviewRows },
 );
 export const toggleReviewHelpfulWrite = defineRowWrite(
-  ToggleReviewHelpfulDocument,
-  { rows: helpfulVoteRows },
+  UpdateReviewHelpfulDocument,
+  { subject: { key: 'reviewId' }, rows: helpfulVoteRows },
 );
 
 export const markRecipeAsCookedWrite = defineRowWrite(

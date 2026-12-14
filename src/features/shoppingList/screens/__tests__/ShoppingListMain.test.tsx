@@ -56,7 +56,7 @@ import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFee
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import {
-  AutocompleteItemsDocument,
+  ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -215,7 +215,11 @@ async function openListTab({
     </TabBarActionsProvider>,
     {
       seed: [
-        anAccount({ id: USER_ID, pricesOn, settings: { storeMode } }),
+        anAccount({
+          id: USER_ID,
+          pricesOn,
+          settings: { isStoreModeEnabled: storeMode },
+        }),
         aHome({ ...FAMILY, role, pantries: ['p1'] }),
         ...(lists.length === 0 && !holdLists ? [noShoppingLists] : []),
         ...lists
@@ -257,10 +261,10 @@ beforeEach(() => {
     selectedShoppingListId: 'list-1',
     isOnline: true,
     apiReachable: true,
-    storeMode: false,
-    budgetAndPrices: false,
+    isStoreModeEnabled: false,
+    isBudgetAndPricesEnabled: false,
     // Tips on, none seen yet, and no tip shown unasked yet.
-    showTutorials: true,
+    isTutorialsEnabled: true,
     featureHintsShown: {},
     lastUnpromptedTipAt: {},
   });
@@ -727,16 +731,14 @@ describe('the + menu', () => {
 
   it('searches the catalog for the list’s search, and clears it on an add', async () => {
     server
-      .answers(AutocompleteItemsDocument, {
-        autocompleteItems: {
-          suggestions: [
-            { __typename: 'ItemSuggestion', id: 'item-milk', name: 'Milk' },
-          ],
-        },
+      .answers(ItemSuggestionsDocument, {
+        itemSuggestions: [
+          { __typename: 'ItemSuggestion', id: 'item-milk', name: 'Milk' },
+        ],
       })
       .answers(AddItemToShoppingListDocument, {
         addItemsToShoppingList: {
-          results: [{ success: true, item: { id: 'line-milk' } }],
+          results: [{ didSucceed: true, item: { id: 'line-milk' } }],
         },
       })
       // The search the typing pauses for, left unanswered.
@@ -747,13 +749,13 @@ describe('the + menu', () => {
 
     act(() => menuEntry('search')?.onPress());
     await addSheetOpened();
-    await server.answered(AutocompleteItemsDocument);
+    await server.answered(ItemSuggestionsDocument);
     fireEvent.press(
       screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
     );
     await server.answered(AddItemToShoppingListDocument);
 
-    expect(server.requestsFor(AutocompleteItemsDocument)).toContainEqual({
+    expect(server.requestsFor(ItemSuggestionsDocument)).toContainEqual({
       input: expect.objectContaining({ query: 'Mil' }),
     });
     expect(search.props.value).toBe('');

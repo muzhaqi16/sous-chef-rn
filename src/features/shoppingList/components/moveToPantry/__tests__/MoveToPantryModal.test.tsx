@@ -299,9 +299,13 @@ describe('MoveToPantryModal', () => {
     expect(screen.queryByText('Milk')).toBeNull();
   });
 
-  it('uses unitName when unit.symbol is missing', () => {
-    renderSheet({}, milk({ unit: undefined, unitName: 'gallons' }));
-    expect(screen.getByText(/Shopping list quantity: 2 gallons/)).toBeTruthy();
+  // A line with an amount always has a unit; one with none keeps its typed name.
+  it('names the unit typed on a line holding no amount', () => {
+    renderSheet(
+      {},
+      milk({ quantity: null, unit: undefined, unitName: 'gallons' }),
+    );
+    expect(screen.getByText(/Shopping list quantity: 1 gallons/)).toBeTruthy();
   });
 
   it('shows quantity as 1 when no quantity is set', () => {
@@ -324,8 +328,8 @@ describe('MoveToPantryModal', () => {
               node: {
                 id: 'pu1',
                 version: 1,
-                unitSymbol: unit.symbol,
-                unit: { id: 'u-purchase', type: unit.type },
+                unitText: unit.symbol,
+                quantity: { unit: { id: 'u-purchase', type: unit.type } },
               },
             },
           ],
@@ -336,7 +340,8 @@ describe('MoveToPantryModal', () => {
     const NEEDS_COUNT =
       'A package size goes with a whole number of packages in a counted unit, like 2 jars. Leave it empty for an amount like 500 g.';
     const JAR_LINE = { unit: 'jar', unitType: UnitType.Count, unitName: 'jar' };
-    const NO_UNIT_LINE = { unit: undefined };
+    // A line with an amount always has a unit; only one with none lacks it.
+    const NO_UNIT_LINE = { quantity: null, unit: undefined };
 
     interface OpenWithPurchase {
       /** Overrides on the line being moved. */

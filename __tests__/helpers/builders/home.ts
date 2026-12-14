@@ -99,7 +99,7 @@ export const aHome = ({
           id,
           name,
           role,
-          rights: { ...rights, sharesDietaryNeeds },
+          rights: { ...rights, isSharingDietaryNeeds: sharesDietaryNeeds },
           restrictions,
           pantries,
           defaultPantry,

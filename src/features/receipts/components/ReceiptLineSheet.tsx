@@ -38,26 +38,19 @@ import {
 import { receiptsTestIDs } from '../testIDs';
 import { useEarlierPurchases } from '../hooks/useEarlierPurchases';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 
 // The picker's choice for a line that is a purchase of its own.
 const NEW_PURCHASE = 'new';
 
-/** The form field showing a refusal on the fact the API named; null shows it by the purchase. */
-const refusedField = (
-  on: string | undefined,
-): 'quantityInput' | 'priceInput' | 'itemName' | null => {
-  switch (on) {
-    case 'amount':
-      return 'quantityInput';
-    case 'totalPaid':
-    case 'discount':
-      return 'priceInput';
-    case 'item':
-      return 'itemName';
-    case undefined:
-    default:
-      return null;
-  }
+/** The form field showing a refusal on each line fact. */
+const REFUSED_FIELDS: Record<
+  ReceiptLineFact,
+  'quantityInput' | 'priceInput' | 'itemName'
+> = {
+  quantity: 'quantityInput',
+  price: 'priceInput',
+  item: 'itemName',
 };
 
 interface ReceiptLineFormProps {
@@ -70,7 +63,7 @@ interface ReceiptLineFormProps {
   /** Items the API proposes for the line, best first. */
   candidates: readonly ReceiptCandidate[];
   /** Why the API refused the line last, and the fact it named. */
-  refusal?: { message: string; on?: string };
+  refusal?: { message: string; on?: ReceiptLineFact };
   /** The shopping list line the product and unit being picked would tick off. */
   listItemNameFor: (key: ListMatchKey) => string | undefined;
   /** A product picked before it is saved, so its list line is asked for. */
@@ -115,7 +108,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
   useSheetUnsavedInput(isDirty);
 
   // Shown on the field it names as the sheet opens, until that field changes.
-  const refusedOn = refusedField(refusal?.on);
+  const refusedOn = refusal?.on ? REFUSED_FIELDS[refusal.on] : null;
   const refusedMessage = refusal?.message;
   useEffect(() => {
     if (refusedOn && refusedMessage) {

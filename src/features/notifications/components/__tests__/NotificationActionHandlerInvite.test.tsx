@@ -42,7 +42,7 @@ const inviteNotification = (data: StatedNotificationData): Notification => ({
   id: 'n-invite',
   type: 'HOME_INVITATION',
   isAuthoredContent: false,
-  category: 'HOME',
+  notificationCategory: 'HOME',
   priority: 'NORMAL',
   data,
   isTest: false,

@@ -44,7 +44,7 @@ const HELD = [
 /** The API: a brand search finds Hearty Harvest. */
 const api = () =>
   new EdgeServer().answers(SearchBrandsDocument, {
-    brands: {
+    brandsConnection: {
       totalCount: 1,
       edges: [{ node: { id: 'b9', name: 'Hearty Harvest' } }],
     },
@@ -77,7 +77,7 @@ describe('useBrandAutocomplete', () => {
     await server.answered(SearchBrandsDocument);
 
     expect(server.requestsFor(SearchBrandsDocument)).toEqual([
-      { search: 'he', limit: 20 },
+      { search: 'he', first: 20 },
     ]);
     expect(picker.result.current.displayItems).toEqual([
       { id: 'b9', name: 'Hearty Harvest', isSuggested: false },

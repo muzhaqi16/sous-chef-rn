@@ -111,10 +111,10 @@ mutation DeleteRecipeReview($input: DeleteRecipeReviewInput!) {
 
 # The vote as it stands, which a resend under a spent key answers too. The
 # review's helpful count is not stated.
-mutation ToggleReviewHelpful($input: ToggleReviewHelpfulInput!) {
-  toggleReviewHelpful(input: $input) {
+mutation UpdateReviewHelpful($input: UpdateReviewHelpfulInput!) {
+  updateReviewHelpful(input: $input) {
     __typename
-    ... on ToggleReviewHelpfulPayload {
+    ... on UpdateReviewHelpfulPayload {
       # True when it wrote nothing: a resend, or the vote already held.
       converged
       reviewHelpful {

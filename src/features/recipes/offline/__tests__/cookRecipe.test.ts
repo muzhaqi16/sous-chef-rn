@@ -35,7 +35,7 @@ function stack(id: string, quantity: number, unitId: string, type: UnitType) {
     symbol: unitId,
     type,
     commonFractions: [],
-    displayAsFraction: false,
+    isDisplayedAsFraction: false,
   });
   return {
     ...row,
@@ -87,7 +87,13 @@ const mealOf = () =>
 function cook({ meals, rows }: Device, inputs: CookRecipeInputs) {
   const write = meals.begin(
     MarkRecipeAsCookedDocument,
-    { input: { id: 'cook-1', recipeId: 'recipe-1', deductFromPantry: true } },
+    {
+      input: {
+        id: 'cook-1',
+        recipeId: 'recipe-1',
+        shouldDeductFromPantry: true,
+      },
+    },
     inputs,
   );
   rows.begin(write);
@@ -124,11 +130,11 @@ describe('a reviewed cook', () => {
 
     // 12 - 4 = 8 eggs; 64 - 16 = 48 fl oz.
     expect(heldOf('pi-eggs')).toMatchObject({
-      quantity: 8,
+      quantity: { value: 8 },
       heldQuantity: 8,
     });
     expect(heldOf('pi-milk')).toMatchObject({
-      quantity: 48,
+      quantity: { value: 48 },
       heldQuantity: 48,
     });
   });
@@ -139,8 +145,8 @@ describe('a reviewed cook', () => {
     const write = cook(device, COOK_01);
     refuse(device, write.id);
 
-    expect(heldOf('pi-eggs')).toMatchObject({ quantity: 12 });
-    expect(heldOf('pi-milk')).toMatchObject({ quantity: 64 });
+    expect(heldOf('pi-eggs')).toMatchObject({ quantity: { value: 12 } });
+    expect(heldOf('pi-milk')).toMatchObject({ quantity: { value: 64 } });
   });
 
   it('leaves a draw only the server can convert where it is', () => {
@@ -157,7 +163,7 @@ describe('a reviewed cook', () => {
       now: NOW,
     });
 
-    expect(heldOf('pi-milk')).toMatchObject({ quantity: 64 });
+    expect(heldOf('pi-milk')).toMatchObject({ quantity: { value: 64 } });
   });
 
   it('draws nothing for a cook whose stacks the server picks', () => {
@@ -165,7 +171,7 @@ describe('a reviewed cook', () => {
 
     cook(device, { draws: [], now: NOW });
 
-    expect(heldOf('pi-eggs')).toMatchObject({ quantity: 12 });
+    expect(heldOf('pi-eggs')).toMatchObject({ quantity: { value: 12 } });
   });
 
   it('COOK-02 shows the planned meal it completes done and linked, with the same draws', () => {
@@ -185,8 +191,8 @@ describe('a reviewed cook', () => {
       completedAt: NOW,
       cookingLogId: 'COOK-02-log',
     });
-    expect(heldOf('pi-eggs')).toMatchObject({ quantity: 8 });
-    expect(heldOf('pi-milk')).toMatchObject({ quantity: 48 });
+    expect(heldOf('pi-eggs')).toMatchObject({ quantity: { value: 8 } });
+    expect(heldOf('pi-milk')).toMatchObject({ quantity: { value: 48 } });
   });
 
   it('leaves the meal undone when its cook is refused, a competing cook included', () => {
@@ -205,6 +211,6 @@ describe('a reviewed cook', () => {
       isCompleted: false,
       cookingLogId: null,
     });
-    expect(heldOf('pi-eggs')).toMatchObject({ quantity: 12 });
+    expect(heldOf('pi-eggs')).toMatchObject({ quantity: { value: 12 } });
   });
 });

@@ -43,7 +43,7 @@ export function useUnitAutocomplete() {
     SearchUnitsDocument,
     debouncedSearchTerm.length >= 2
       ? {
-          variables: { query: debouncedSearchTerm, limit: 10 },
+          variables: { query: debouncedSearchTerm, first: 10 },
           fetchPolicy: 'cache-first',
           refetchOn: false,
         }

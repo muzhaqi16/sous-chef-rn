@@ -255,8 +255,8 @@ describe('receiptDraftStore', () => {
       expect(draft()?.checkIn?.closed).toBe(true);
 
       actions().settleCheckIn(checkInId, [
-        { index: 0, success: true },
-        { index: 1, success: true },
+        { index: 0, didSucceed: true },
+        { index: 1, didSucceed: true },
       ]);
 
       expect(draft()).toBeNull();
@@ -267,7 +267,7 @@ describe('receiptDraftStore', () => {
       const checkInId = sending();
       const refusedOn = (field: string | null) => ({
         index: 1,
-        success: false,
+        didSucceed: false,
         failure: { code: ErrorCode.ValidationFailed, field },
       });
 
@@ -278,7 +278,7 @@ describe('receiptDraftStore', () => {
       expect(draft()?.failedOn).toEqual({});
 
       actions().settleCheckIn(checkInId, [refusedOn('amount')]);
-      actions().settleCheckIn(checkInId, [{ index: 1, success: true }]);
+      actions().settleCheckIn(checkInId, [{ index: 1, didSucceed: true }]);
       expect(draft()?.failedOn).toEqual({});
     });
 
@@ -287,10 +287,10 @@ describe('receiptDraftStore', () => {
       actions().closeReceipt();
 
       actions().settleCheckIn(checkInId, [
-        { index: 0, success: true },
+        { index: 0, didSucceed: true },
         {
           index: 1,
-          success: false,
+          didSucceed: false,
           failure: { code: ErrorCode.ValidationFailed },
         },
       ]);
@@ -312,8 +312,8 @@ describe('receiptDraftStore', () => {
         actions().closeReceipt();
 
         actions().settleCheckIn(checkInId, [
-          { index: 0, success: true },
-          { index: 1, success: false, failure },
+          { index: 0, didSucceed: true },
+          { index: 1, didSucceed: false, failure },
         ]);
 
         expect(draft()?.added).toEqual([0]);
@@ -324,7 +324,7 @@ describe('receiptDraftStore', () => {
     it('ignores the answer to a check-in the receipt never sent', () => {
       sending();
       actions().settleCheckIn('another-check-in', [
-        { index: 0, success: false, failure: { code: ErrorCode.Forbidden } },
+        { index: 0, didSucceed: false, failure: { code: ErrorCode.Forbidden } },
       ]);
 
       expect(draft()?.added).toEqual([0, 1]);

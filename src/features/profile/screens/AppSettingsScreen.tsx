@@ -104,7 +104,8 @@ export const AppSettingsScreen: React.FC = () => {
   const userId = useUserId();
   const handleReplayTips = () => {
     if (!userId) return;
-    if (!settings.showTutorials) handleSettingChange('showTutorials', true);
+    if (!settings.isTutorialsEnabled)
+      handleSettingChange('isTutorialsEnabled', true);
     tutorialSession.replay();
     replayTipsFor(userId);
     toastService.success(t('settings.replayTipsDone'));
@@ -194,8 +195,10 @@ export const AppSettingsScreen: React.FC = () => {
           testID={profileTestIDs.settingsShowTutorialsSwitch}
           title={t('settings.showTutorials')}
           description={t('settings.showTutorialsDesc')}
-          value={settings.showTutorials}
-          onValueChange={value => handleSettingChange('showTutorials', value)}
+          value={settings.isTutorialsEnabled}
+          onValueChange={value =>
+            handleSettingChange('isTutorialsEnabled', value)
+          }
         />
         {/* Acts in place, so it promises no screen: a replay, not a chevron. */}
         <SettingPressRow
@@ -256,8 +259,10 @@ export const AppSettingsScreen: React.FC = () => {
               testID={profileTestIDs.settingsStoreModeSwitch}
               title={t('settings.storeMode')}
               description={t('settings.storeModeDesc')}
-              value={settings.storeMode}
-              onValueChange={value => handleSettingChange('storeMode', value)}
+              value={settings.isStoreModeEnabled}
+              onValueChange={value =>
+                handleSettingChange('isStoreModeEnabled', value)
+              }
             />
           ) : null}
           {budgetAndPricesOffered ? (
@@ -265,9 +270,9 @@ export const AppSettingsScreen: React.FC = () => {
               testID={profileTestIDs.settingsBudgetAndPricesSwitch}
               title={t('labels.budgetAndPrices')}
               description={t('settings.budgetAndPricesDesc')}
-              value={settings.budgetAndPrices === true}
+              value={settings.isBudgetAndPricesEnabled === true}
               onValueChange={value =>
-                handleSettingChange('budgetAndPrices', value)
+                handleSettingChange('isBudgetAndPricesEnabled', value)
               }
             />
           ) : null}

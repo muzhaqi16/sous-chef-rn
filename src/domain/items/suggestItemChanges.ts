@@ -61,8 +61,12 @@ export interface SuggestedItemChanges {
   readonly primaryUpc?: string;
   readonly shelfLifeDays?: number;
   readonly shelfLifeOpenedDays?: number;
-  readonly netWeight?: { readonly value: number; readonly kind: NetWeightKind };
-  readonly displayUnit?: PickedOrTyped;
+  /** The figure travels with its unit: changing either states both. */
+  readonly netWeight?: {
+    readonly value: number;
+    readonly unit: PickedOrTyped;
+    readonly kind: NetWeightKind;
+  };
   readonly baseDimension?: BaseDimension;
   /** The brand it takes, found or made by name; it never drops one by itself. */
   readonly brand?: PickedOrTyped;
@@ -152,21 +156,26 @@ export function buildSuggestibleItemChanges(
   // packaging), so only the first entry is diffable. Extra rows are ignored —
   // AddItemForm caps the list at one entry in edit modes.
   const netWeight = formData.netWeights?.[0];
-  // The form's size is a package size, so a size sent says so: a product whose
-  // figure was a serving would otherwise keep reading the new one as a serving.
-  if (netWeight?.value != null && netWeight.value !== original.netWeight) {
-    changes.netWeight = { value: netWeight.value, kind: 'PACKAGE' };
-  }
   // A free-typed unit leaves `unitId` undefined, so the name goes instead (the
   // server finds-or-creates it); an explicit id wins. Diffing only the id would
   // drop a free-typed unit change silently.
   const unitName = norm(netWeight?.unitName);
-  if (netWeight?.unitId) {
-    if (netWeight.unitId !== original.displayUnitId) {
-      changes.displayUnit = { id: netWeight.unitId };
-    }
-  } else if (unitName && unitName !== norm(original.displayUnitName)) {
-    changes.displayUnit = { name: unitName };
+  const unit: PickedOrTyped | undefined = netWeight?.unitId
+    ? { id: netWeight.unitId }
+    : unitName
+    ? { name: unitName }
+    : undefined;
+  const unitChanged = netWeight?.unitId
+    ? netWeight.unitId !== original.displayUnitId
+    : !!unitName && unitName !== norm(original.displayUnitName);
+  // The form's size is a package size, so a size sent says so: a product whose
+  // figure was a serving would otherwise keep reading the new one as a serving.
+  if (
+    netWeight?.value != null &&
+    unit &&
+    (netWeight.value !== original.netWeight || unitChanged)
+  ) {
+    changes.netWeight = { value: netWeight.value, unit, kind: 'PACKAGE' };
   }
   if (
     formData.baseDimension &&

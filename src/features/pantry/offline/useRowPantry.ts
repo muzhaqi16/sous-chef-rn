@@ -42,7 +42,7 @@ const WHOLE_HORIZON_DAYS = 3650;
 const PANTRY_KIND: string = SyncScopeKind.Pantry;
 
 const counted = (row: PantryItemRow): CountedStack => ({
-  quantity: row.quantity,
+  quantity: row.quantity.value,
   heldQuantity: row.heldQuantity,
   minQuantity: row.minQuantity,
   expiresOn: row.expiresOn,

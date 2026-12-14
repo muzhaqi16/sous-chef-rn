@@ -23,7 +23,11 @@ import type {
 import type { RefusalKind } from '#domain/refusal';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
-import { useRows } from '#replica/useRow';
+import { heldRow, useRows } from '#replica/useRow';
+import { toMeasure } from '#entities/pantryItem/stockRows';
+import { unitRefInputOf } from '#entities/unit/unitRefInput';
+import { unnamedUnit } from './stackInputs';
+import type { PantryStockCheckEntryInput } from '#graphql/generated/schemaTypes';
 import {
   type UnitIndex,
   unitOfRow,
@@ -40,7 +44,7 @@ const toStackToCheck = (
   stack: PantryItemRow,
   units: UnitIndex,
 ): StackToCheck | null => {
-  const unit = unitOfRow(units, stack.unit);
+  const unit = unitOfRow(units, stack.trackingUnit);
   return unit ? checkOf(stack, unit.symbol, units) : null;
 };
 
@@ -52,15 +56,14 @@ const checkOf = (
   id: stack.id,
   pantryId: stack.pantryId,
   name: stack.itemName,
-  amountLeft: stack.amountLeft,
+  amountLeft: toMeasure(stack.amountLeft),
   unitSymbol,
-  contents:
-    stack.packageSize && stack.netWeightUnit
-      ? {
-          unitId: stack.netWeightUnit.id,
-          unitSymbol: units.get(stack.netWeightUnit.id)?.symbol ?? '',
-        }
-      : null,
+  contents: stack.packageSize
+    ? {
+        unitId: stack.packageSize.unit.id,
+        unitSymbol: units.get(stack.packageSize.unit.id)?.symbol ?? '',
+      }
+    : null,
   expiresOn: stack.expiresOn,
   stillGoodStepDays: stack.stillGoodStepDays,
   stillGoodKind: stack.stillGoodKind,
@@ -77,7 +80,7 @@ export function useStacksLeftToCheck(
 ): (StackToCheck | null)[] {
   const units = useUnitIndex();
   return useRows(PANTRY_ITEM_TABLE, ids).map(stack =>
-    stack && stack.quantity > 0 ? toStackToCheck(stack, units) : null,
+    stack && stack.quantity.value > 0 ? toStackToCheck(stack, units) : null,
   );
 }
 
@@ -109,6 +112,45 @@ const heldAfter = (choice: StockCheckChoice): number | null => {
       return null;
   }
 };
+
+/**
+ * What one answer sends, against the version its stack was answered at. "Some
+ * left" is counted in the stack's own unit, what its packages hold in theirs;
+ * null where the device holds no unit to state the count in.
+ */
+function entryOf({
+  id,
+  version,
+  choice,
+}: {
+  id: string;
+  version: number;
+  choice: StockCheckChoice;
+}): PantryStockCheckEntryInput | null {
+  const entry = { pantryItemId: id, answer: choice.answer, version };
+  switch (choice.answer) {
+    case 'SOME_LEFT': {
+      const stack = heldRow(PANTRY_ITEM_TABLE, id);
+      const unit = stack && unitRefInputOf(stack.trackingUnit);
+      if (!unit) return null;
+      const { contents } = choice;
+      return {
+        ...entry,
+        quantity: { value: choice.quantity, unit },
+        ...(contents && {
+          remaining: { value: contents.amount, unit: { id: contents.unitId } },
+        }),
+      };
+    }
+    case 'THREW_OUT':
+      return { ...entry, wasteReason: choice.reason };
+    case 'STILL_HAVE':
+    case 'STILL_GOOD':
+    case 'USED_UP':
+    default:
+      return entry;
+  }
+}
 
 /** What became of one pantry's check: `sent` is false when nothing of it went. */
 export interface RecordedCheck {
@@ -147,6 +189,14 @@ export function useRecordStockCheck() {
       );
       return { sent: false, refused: [] };
     }
+    const entries = locked.flatMap(answer => entryOf(answer) ?? []);
+    if (entries.length < locked.length) {
+      await unnamedUnit({
+        ...settle,
+        document: recordPantryStockCheckWrite.document,
+      });
+      return { sent: false, refused: [] };
+    }
     const checkedAt = new Date().toISOString();
     const inputs: StockCheckInputs = {
       pantryId,
@@ -170,32 +220,14 @@ export function useRecordStockCheck() {
           checkedAt,
           // The household's day, which a Still good moves a passed date on from.
           today,
-          entries: locked.map(({ id, version, choice }) => ({
-            pantryItemId: id,
-            answer: choice.answer,
-            expectedVersion: version,
-            ...(choice.answer === 'SOME_LEFT'
-              ? {
-                  quantity: choice.quantity,
-                  ...(choice.contents
-                    ? {
-                        remainingNetWeight: choice.contents.amount,
-                        remainingNetWeightUnitId: choice.contents.unitId,
-                      }
-                    : {}),
-                }
-              : {}),
-            ...(choice.answer === 'THREW_OUT'
-              ? { wasteReason: choice.reason }
-              : {}),
-          })),
+          entries,
         },
       },
       inputs,
     );
     const refused = (appliedPayload(settled.data)?.results ?? []).flatMap(
       result => {
-        if (result.success) return [];
+        if (result.didSucceed) return [];
         const code = result.failure?.code ?? null;
         const field = result.failure?.issues[0]?.path ?? null;
         return [

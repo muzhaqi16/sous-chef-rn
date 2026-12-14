@@ -42,14 +42,14 @@ function reopen(pending: readonly PendingWrite[]) {
   rows.restore(pending);
 }
 
-const move = (removeFromList = false): PendingWrite => {
+const move = (shouldRemoveFromList = false): PendingWrite => {
   const operationName = operationNameOf(MoveShoppingItemToPantryDocument);
   const variables = {
     input: {
       id: 'line-1',
       pantryItemId: 's-new',
       pantryId: 'pantry-1',
-      removeFromList,
+      shouldRemoveFromList,
     },
   };
   const given = {
@@ -99,8 +99,8 @@ const serverLine = (over: Record<string, unknown> = {}) => ({
     id: 'line-1',
     version: 1,
     itemName: 'Milk',
-    quantity: 2,
-    sortOrder: 'a1',
+    quantity: { value: 2, unitId: 'unit-pc', unit: { id: 'unit-pc' } },
+    positionKey: 'a1',
     shoppingList: { id: 'list-1' },
     purchaseInfo: { isPurchased: false, movedToPantryAt: null },
     ...over,

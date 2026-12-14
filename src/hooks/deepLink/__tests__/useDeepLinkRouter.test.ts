@@ -12,8 +12,8 @@ const mockToJoinByShareCode = jest.spyOn(memoryIntents(), 'toJoinByShareCode');
 const SIGNED_IN = {
   id: 'u1',
   email: 'a@b.c',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 const pending = () => useStore.getState().pendingDeepLinkAction;

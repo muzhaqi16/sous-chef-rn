@@ -38,17 +38,17 @@ const ideas = (name: string): IdeasAnswer => ({
         },
       },
     ],
-    catalogAvailable: true,
+    isCatalogAvailable: true,
   },
 });
 
 /** The catalog could not be asked: the API answers with nothing from it. */
 const CATALOG_DOWN: IdeasAnswer = {
-  catalogRecipesByIngredients: { matches: [], catalogAvailable: false },
+  catalogRecipesByIngredients: { matches: [], isCatalogAvailable: false },
 };
 
 const forStew = (sent: OperationVariables) =>
-  JSON.stringify(sent.ingredients) === JSON.stringify(STEW);
+  JSON.stringify(sent.ingredientNames) === JSON.stringify(STEW);
 
 /** A server with a stew for `STEW` (unless `stew` says otherwise) and a soup for the rest. */
 const serving = (stew: () => IdeasAnswer = () => ideas('Stew')) =>
@@ -109,7 +109,7 @@ const askedForStew = (server: EdgeServer) =>
 const askedAbout = (server: EdgeServer) =>
   server
     .requestsFor(CatalogRecipesByIngredientsDocument)
-    .map(sent => sent.ingredients);
+    .map(sent => sent.ingredientNames);
 
 /** The page's first recipe, by name. */
 const shown = (page: ReturnType<typeof useCatalogIdeas>['page']) => {
@@ -206,7 +206,7 @@ describe('the catalog read options, as the pantry ideas read them', () => {
 
     const { result, thenOmelette } = await readIdeas(server);
 
-    expect(result.current.page?.catalogAvailable).toBe(false);
+    expect(result.current.page?.isCatalogAvailable).toBe(false);
     await thenOmelette(2);
     expect(askedAbout(server)).toEqual([STEW, OMELETTE]);
   });

@@ -42,7 +42,7 @@ export const aFeedScopes = (
   scopes: readonly ReachedScopeSeed[],
   { hasNextPage = false }: { hasNextPage?: boolean } = {},
 ): AnswerOf<typeof FeedScopesDocument> => ({
-  syncScopes: {
+  syncScopesConnection: {
     edges: scopes.map(({ kind, id, cursor = HELD_CURSOR }) => ({
       node: { kind, id, cursor },
     })),

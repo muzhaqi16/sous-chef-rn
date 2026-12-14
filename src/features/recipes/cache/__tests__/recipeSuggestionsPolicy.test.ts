@@ -113,7 +113,7 @@ describe('Query.recipeSuggestions', () => {
   it('keeps a screened ranking apart from the unscreened one for the same day and home', () => {
     const cache = makeCache();
     const unscreened = { first: 20, today: '2026-10-14', homeId: 'home-a' };
-    const screened = { ...unscreened, excludeDietaryConflicts: true };
+    const screened = { ...unscreened, shouldExcludeDietaryConflicts: true };
     seedQuery(cache, {
       query: RecipeSuggestionsDocument,
       variables: screened,

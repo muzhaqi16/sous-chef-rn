@@ -57,6 +57,7 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
       return outcomeOf({
         code: null,
         field: null,
+        fieldPath: null,
         title: t('labels.error'),
         body: t('recipes.editIngredientsOverLimit', {
           count: MAX_RECIPE_INGREDIENTS,

@@ -9,7 +9,7 @@ const given = ({
   offered: boolean;
   answer: boolean | null;
 }) => {
-  useStore.setState({ budgetAndPrices: answer });
+  useStore.setState({ isBudgetAndPricesEnabled: answer });
   return renderHookOnDevice(() => useBudgetAndPricesEnabled(), {
     buildFlags: { budgetAndPrices: offered },
   }).result.current;

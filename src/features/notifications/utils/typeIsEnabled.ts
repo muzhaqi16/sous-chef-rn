@@ -13,37 +13,37 @@ export function typeIsEnabled(
     case 'NEW_ITEM_ADDED':
     case 'ITEM_UPDATED':
     case 'ITEM_DELETED':
-      return settings.pantryChanges;
+      return settings.isPantryChangesEnabled;
     case 'LOW_STOCK':
     case 'RUNNING_LOW':
-      return settings.lowStockAlerts;
+      return settings.isLowStockAlertsEnabled;
     case 'EXPIRY_REMINDER':
-      return settings.expirationNotifications;
+      return settings.isExpirationNotificationsEnabled;
     case 'LIST_UPDATED':
-      return settings.shoppingListUpdates;
+      return settings.isShoppingListUpdatesEnabled;
     case 'SHARED_LIST_CHANGED':
-      return settings.sharedListUpdates;
+      return settings.isSharedListUpdatesEnabled;
     case 'MEAL_PLAN_REMINDER':
-      return settings.mealPlanReminders;
+      return settings.isMealPlanRemindersEnabled;
     case 'COOKING_REMINDER':
-      return settings.cookingReminders;
+      return settings.isCookingRemindersEnabled;
     case 'RECIPE_RECOMMENDATIONS':
-      return settings.recipeRecommendations;
+      return settings.isRecipeRecommendationsEnabled;
     case 'WEEKLY_DIGEST':
-      return settings.weeklyDigest;
+      return settings.isWeeklyDigestEnabled;
     case 'MONTHLY_REPORT':
-      return settings.monthlyReport;
+      return settings.isMonthlyReportEnabled;
     case 'COLLABORATION_INVITE':
     case 'COLLABORATION_ACCEPTED':
     case 'COLLABORATION_DECLINED':
     case 'COLLABORATOR_REMOVED':
     case 'COLLABORATOR_ROLE_CHANGED':
     case 'COLLABORATOR_PERMISSIONS_UPDATED':
-      return settings.collaborationInvites;
+      return settings.isCollaborationInvitesEnabled;
     case 'MEMBERSHIP_INVITE':
     case 'HOME_INVITATION':
     case 'HOME_JOINED':
-      return settings.homeInvites;
+      return settings.isHomeInvitesEnabled;
     // Sent whatever the toggles say: a list's reminder date, an account warning.
     case 'LIST_REMINDER':
     case 'ACCOUNT_WARNING':

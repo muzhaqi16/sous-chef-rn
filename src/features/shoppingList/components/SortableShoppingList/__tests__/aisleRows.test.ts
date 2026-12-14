@@ -5,7 +5,7 @@ import type { ShoppingListRowItem } from '../types';
 const line = (id: string, storeDepartment: string): ShoppingListRowItem => ({
   id,
   isPurchased: false,
-  sortOrder: id,
+  positionKey: id,
   storeDepartment,
 });
 

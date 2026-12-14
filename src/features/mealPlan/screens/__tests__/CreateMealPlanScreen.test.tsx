@@ -118,8 +118,8 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     selectedHomeId: 'h1',
     isOnline: true,
@@ -140,8 +140,8 @@ describe('a new meal plan', () => {
     const sent = sentPlan(server);
     expect(sent).toMatchObject({
       name: 'Week one',
-      startDate: toDateKey(START),
-      endDate: toDateKey(addDays(START, 6)),
+      startsOn: toDateKey(START),
+      endsOn: toDateKey(addDays(START, 6)),
       servings: 4,
       homeId: 'h1',
     });
@@ -162,7 +162,7 @@ describe('a new meal plan', () => {
     await server.requested(CreateMealPlanDocument);
 
     expect(sentPlan(server)).toMatchObject({
-      endDate: toDateKey(addDays(addMonths(START, 1), -1)),
+      endsOn: toDateKey(addDays(addMonths(START, 1), -1)),
     });
   });
 

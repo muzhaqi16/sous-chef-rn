@@ -34,7 +34,7 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   deviceReceiptReading: true,
   // Today's Getting started card for a new account; off, Today shows its tiles.
   gettingStarted: true,
-  // Pasted ingredient lines read by the API's `parseIngredientLines`.
+  // Pasted ingredient lines read by the API's `parsedIngredientLines`.
   ingredientPaste: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,

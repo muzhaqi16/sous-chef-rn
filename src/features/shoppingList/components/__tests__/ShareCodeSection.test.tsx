@@ -5,16 +5,17 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { ShareShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { ShareCodeSection } from '../ShareCodeSection';
 
-/** The section over a private list, sharing through `server`. */
+/** The section over a private list held at version 4, sharing through `server`. */
 const renderPrivate = (server: EdgeServer) =>
   renderOnDevice(
     <ShareCodeSection listId="list-1" isPublic={false} shareCode={null} />,
-    { link: server.link },
+    { link: server.link, seed: [aShoppingList({ id: 'list-1', version: 4 })] },
   );
 
 beforeEach(() => {
@@ -65,7 +66,7 @@ describe('ShareCodeSection', () => {
       'Too many requests. Please try again in 10 minutes.',
     );
     expect(server.requestsFor(ShareShoppingListDocument)).toEqual([
-      { input: { id: 'list-1', isPublic: true } },
+      { input: { id: 'list-1', version: 4, isPublic: true } },
     ]);
   });
 

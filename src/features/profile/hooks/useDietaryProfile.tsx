@@ -24,7 +24,10 @@ import {
   removeDietaryRestrictionWrite,
   updateDietaryProfileWrite,
 } from '#features/profile/offline/localWrites';
-import { newRestrictionRow } from '#features/profile/offline/restrictionRow';
+import {
+  newRestrictionRow,
+  restrictionKindInputOf,
+} from '#features/profile/offline/restrictionRow';
 import { useFeedStalled } from '#hooks/data/feedState';
 
 /** The person's dietary profile with their own restrictions, oldest first. */
@@ -122,7 +125,14 @@ export const useDietaryProfile = () => {
   ) => {
     if (!(await ensureProfileExists())) return false;
     const settled = await addRestriction.send(
-      { input: { id, kind: restriction, severity, notes } },
+      {
+        input: {
+          id,
+          restrictionKind: restrictionKindInputOf(restriction),
+          severity,
+          notes,
+        },
+      },
       {
         row: newRestrictionRow(client.cache, id, restriction, severity, notes),
       },

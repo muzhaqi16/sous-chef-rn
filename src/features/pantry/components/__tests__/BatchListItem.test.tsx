@@ -103,9 +103,15 @@ describe('BatchListItem', () => {
     expect(screen.getByText('Corner Market')).toBeTruthy();
   });
 
+  // The stack's packages hold 16 oz unless said; this jar is a 22 oz one.
   it("shows the batch's own package size", () => {
     renderOnDevice(<HeldBatch />, {
-      seed: [held({ netWeight: 22 }, { netWeightUnit: { symbol: 'oz' } })],
+      seed: [
+        held(
+          { netWeight: 22 },
+          { netWeight: 16, netWeightUnit: { symbol: 'oz' } },
+        ),
+      ],
     });
 
     expect(screen.getByText('Package: 22 oz')).toBeTruthy();
@@ -201,7 +207,7 @@ describe('BatchListItem', () => {
               imperial: { value: 6.35, unit: 'oz' },
             },
           },
-          { netWeightUnit: { symbol: 'g', type: 'WEIGHT' } },
+          { netWeight: 180, netWeightUnit: { symbol: 'g', type: 'WEIGHT' } },
         ),
       ],
     });

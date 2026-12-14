@@ -21,8 +21,8 @@ const EMAIL = 'chef@example.com';
 const USER = {
   id: 'user-1',
   email: EMAIL,
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 /** An access token the refresh scheduler can read, expiring in an hour. */

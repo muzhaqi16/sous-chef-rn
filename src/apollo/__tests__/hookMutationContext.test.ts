@@ -5,7 +5,7 @@ import { ApolloProvider, useMutation } from '@apollo/client/react';
 import { of } from 'rxjs';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { ConvertExpiredToWasteDocument } from '#features/pantry/graphql/pantry.generated';
+import { ConvertExpiredPantryItemToWasteDocument } from '#features/pantry/graphql/pantry.generated';
 
 /**
  * Local-first hooks set `context: { localFirst: true }` on `useMutation`, not
@@ -16,7 +16,7 @@ import { ConvertExpiredToWasteDocument } from '#features/pantry/graphql/pantry.g
 function renderWithContextTap(contexts: Array<Record<string, unknown>>) {
   const tap = new ApolloLink(operation => {
     contexts.push(operation.getContext());
-    return of({ data: { convertExpiredToWaste: null } });
+    return of({ data: { convertExpiredPantryItemToWaste: null } });
   });
   const client = new ApolloClient({
     cache: makeCache(),
@@ -27,7 +27,7 @@ function renderWithContextTap(contexts: Array<Record<string, unknown>>) {
     React.createElement(ApolloProvider, { client, children });
   return renderHook(
     () =>
-      useMutation(ConvertExpiredToWasteDocument, {
+      useMutation(ConvertExpiredPantryItemToWasteDocument, {
         context: { localFirst: true },
       }),
     { wrapper },

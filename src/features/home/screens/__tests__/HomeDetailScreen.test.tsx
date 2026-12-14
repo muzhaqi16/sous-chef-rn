@@ -10,11 +10,12 @@ import type { MembershipRole } from '#entities/home/domain/home';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   DeleteHomeDocument,
+  DisableHomeJoinLinkDocument,
   EnableHomeJoinLinkDocument,
   LeaveHomeDocument,
   TransferHomeOwnershipDocument,
   UpdateHomeDocument,
-  UpdateHomeJoinCodeDocument,
+  RotateHomeJoinCodeDocument,
   UpdateMembershipDocument,
 } from '#operations/home/home.generated';
 import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
@@ -71,13 +72,13 @@ async function openHome({
   home = homeOf(),
   surfaceFails = false,
   server = new EdgeServer(),
-  emailVerified = true,
+  isEmailVerified = true,
   realLinks = false,
 }: {
   home?: HomeShape | null;
   surfaceFails?: boolean;
   server?: EdgeServer;
-  emailVerified?: boolean;
+  isEmailVerified?: boolean;
   /** Sends through the app's own links, the offline queue's gate included. */
   realLinks?: boolean;
 } = {}) {
@@ -90,7 +91,7 @@ async function openHome({
     server.answers(HomeInviteSurfaceDocument, {
       home: {
         id: HOME_ID,
-        allowJoinCode: home?.allowJoinCode ?? true,
+        isJoinLinkEnabled: home?.allowJoinCode ?? true,
         joinCode: 'ABC123',
         joinLink: { universal: LINK },
         invitesConnection: { totalCount: 0, edges: [] },
@@ -98,7 +99,7 @@ async function openHome({
     });
   }
   renderOnDevice(<HomeDetailScreen route={{ params: { homeId: HOME_ID } }} />, {
-    seed: [anAccount({ id: 'user-1', emailVerified }), heldHome(home)],
+    seed: [anAccount({ id: 'user-1', isEmailVerified }), heldHome(home)],
     link: server.link,
     realLinks,
   });
@@ -283,7 +284,7 @@ describe('joining by link', () => {
     await server.receives(EnableHomeJoinLinkDocument);
 
     expect(server.requestsFor(EnableHomeJoinLinkDocument)).toEqual([
-      { input: { id: HOME_ID } },
+      { input: { id: HOME_ID, version: 1 } },
     ]);
   });
 
@@ -292,7 +293,7 @@ describe('joining by link', () => {
     await openHome({
       home: homeOf({ allowJoinCode: false }),
       server,
-      emailVerified: false,
+      isEmailVerified: false,
     });
 
     handOn(() => joinSwitch().props.onValueChange(true));
@@ -306,16 +307,14 @@ describe('joining by link', () => {
   });
 
   it('closes with no verified email', async () => {
-    const server = new EdgeServer().holds(UpdateHomeDocument);
-    await openHome({ server, emailVerified: false });
+    const server = new EdgeServer().holds(DisableHomeJoinLinkDocument);
+    await openHome({ server, isEmailVerified: false });
 
     handOn(() => joinSwitch().props.onValueChange(false));
-    await server.receives(UpdateHomeDocument);
+    await server.receives(DisableHomeJoinLinkDocument);
 
-    expect(server.requestsFor(UpdateHomeDocument)).toEqual([
-      {
-        input: expect.objectContaining({ id: HOME_ID, allowJoinCode: false }),
-      },
+    expect(server.requestsFor(DisableHomeJoinLinkDocument)).toEqual([
+      { input: { id: HOME_ID, version: 1 } },
     ]);
   });
 });
@@ -344,16 +343,16 @@ describe('its join code', () => {
   });
 
   it('is replaced once confirmed', async () => {
-    const server = new EdgeServer().holds(UpdateHomeJoinCodeDocument);
+    const server = new EdgeServer().holds(RotateHomeJoinCodeDocument);
     await openHome({ server });
 
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('homeDetail.rotateJoinCodeConfirm')));
     await answerAlert(t('homeDetail.rotateJoinCodeConfirm'));
-    await server.receives(UpdateHomeJoinCodeDocument);
+    await server.receives(RotateHomeJoinCodeDocument);
 
-    expect(server.requestsFor(UpdateHomeJoinCodeDocument)).toEqual([
+    expect(server.requestsFor(RotateHomeJoinCodeDocument)).toEqual([
       { input: { id: HOME_ID } },
     ]);
   });

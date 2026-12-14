@@ -84,7 +84,7 @@ const addsAll = () =>
   new EdgeServer().answers(AddItemToShoppingListDocument, {
     addItemsToShoppingList: {
       __typename: 'AddItemsToShoppingListPayload',
-      results: [{ index: 0, success: true, failure: null }],
+      results: [{ index: 0, didSucceed: true, failure: null }],
     },
   });
 

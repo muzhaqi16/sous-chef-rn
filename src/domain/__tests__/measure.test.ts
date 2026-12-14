@@ -8,13 +8,13 @@ import {
 } from '../measure';
 import { formatReading } from '#utils/formatQuantity';
 
-const lb = { symbol: 'lb', displayAsFraction: false };
-const kg = { symbol: 'kg', displayAsFraction: false };
-const g = { symbol: 'g', displayAsFraction: false };
-const cup = { symbol: 'cup', displayAsFraction: true };
+const lb = { symbol: 'lb', isDisplayedAsFraction: false };
+const kg = { symbol: 'kg', isDisplayedAsFraction: false };
+const g = { symbol: 'g', isDisplayedAsFraction: false };
+const cup = { symbol: 'cup', isDisplayedAsFraction: true };
 const can = {
   symbol: 'can',
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   type: UnitType.Count,
 };
 

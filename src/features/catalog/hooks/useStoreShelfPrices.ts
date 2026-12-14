@@ -146,7 +146,7 @@ function rowOf(
       basis: node.normalizedBasis,
       normalizedPrice: node.normalizedPrice,
     }),
-    wasPrice: node.onPromotion
+    wasPrice: node.isOnPromotion
       ? t('storeShelfPrices.was', { price: money(node.regularPrice) })
       : null,
     usual,
@@ -176,10 +176,10 @@ function similarRowOf(
   const cheapest = cheapestSame.get(
     comparableKey(similar.basis, similar.normalizedPrice.currencyCode),
   );
-  const size = similar.packageNetWeight
+  const size = similar.packageSize
     ? formatPackageSize(
-        similar.packageNetWeight,
-        heldEntry(units, similar.packageNetWeightUnit),
+        similar.packageSize.value,
+        heldEntry(units, similar.packageSize.unit),
       )
     : null;
   return {

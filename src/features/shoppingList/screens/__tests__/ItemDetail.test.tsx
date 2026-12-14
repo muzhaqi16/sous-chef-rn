@@ -21,7 +21,11 @@ import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfP
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { t } from '#i18n';
-import { AddedContext, ItemImageStatus } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  ItemImageStatus,
+  Priority,
+} from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -40,7 +44,7 @@ const bread = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
     quantity: 2,
     unitName: 'loaves',
     category: 'Bakery',
-    priority: 2,
+    priority: Priority.High,
     notes: 'Get whole wheat',
     estimate: usd(4.59),
     store: { id: 'store-1', name: 'Costco' },
@@ -265,8 +269,7 @@ describe('ShoppingListItemDetail', () => {
               product: { id: 'cat-2', name: 'Kroger Whole Milk' },
               price: usd(3.29),
               unit: { id: 'u-gal' },
-              packageNetWeight: null,
-              packageNetWeightUnit: null,
+              packageSize: null,
               normalizedPrice: usd(0.87),
               basis: 'PER_L',
             },

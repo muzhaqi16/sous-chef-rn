@@ -38,10 +38,10 @@ const accepted = (
 ): AnswerOf<typeof CreateRecipeCaptureDocument> => ({
   createRecipeCapture: {
     __typename: 'CreateRecipeCapturePayload',
-    capture: {
+    recipeCapture: {
       id: 'capture-1',
       status,
-      alreadySaved: false,
+      wasAlreadySaved: false,
       recipe: status === RecipeCaptureStatus.Saved ? { id: 'recipe-1' } : null,
       draft:
         status === RecipeCaptureStatus.Saved ? { name: 'Miso salmon' } : null,

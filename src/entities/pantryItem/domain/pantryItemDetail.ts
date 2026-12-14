@@ -14,7 +14,7 @@ export type UnitName = Pick<
 
 /** A stack's packages: how many, of what, and how much each holds. */
 export interface PackageBreakdown {
-  readonly count: number;
+  readonly contentQuantity: number;
   readonly contentUnit: UnitName;
   readonly perUnitNetWeight: number | null;
   readonly perUnitNetWeightUnit: UnitName | null;
@@ -27,7 +27,7 @@ export interface PackageBreakdown {
 
 /** A stack's first acquisition; a restock's is on its own batch. */
 export interface StackPurchase {
-  readonly purchaseDate: string;
+  readonly purchasedAt: string;
   readonly totalPrice: Money | null;
 }
 

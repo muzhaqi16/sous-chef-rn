@@ -25,26 +25,29 @@ export interface AccountProfile {
   readonly avatar: string | null;
   readonly phone: string | null;
   /** A calendar date, `YYYY-MM-DD`. */
-  readonly dateOfBirth: string | null;
+  readonly bornOn: string | null;
   readonly gender: string | null;
   readonly profileVisibility: ProfileVisibility;
 }
 
-/** What an edit changes on the profile: a field left out is left as it is. */
-export type ProfileChanges = Partial<AccountProfile>;
+/**
+ * What an edit changes on the profile: a field left out is left as it is. The
+ * avatar is set by confirming its upload, never by an edit.
+ */
+export type ProfileChanges = Partial<Omit<AccountProfile, 'avatar'>>;
 
 /** How the app looks and reads for the person, on every device they use. */
 export interface AccountSettings {
   readonly id: string;
   readonly theme: AppTheme;
-  readonly compactMode: boolean;
-  readonly showTutorials: boolean;
+  readonly isCompactModeEnabled: boolean;
+  readonly isTutorialsEnabled: boolean;
   readonly preferredUnitSystem: UnitSystem;
   /** The system the device's region reads, which SYSTEM follows. */
   readonly deviceUnitSystem: UnitSystem;
-  readonly storeMode: boolean;
+  readonly isStoreModeEnabled: boolean;
   /** Null until the person answers the price prompt or flips the switch. */
-  readonly budgetAndPrices: boolean | null;
+  readonly isBudgetAndPricesEnabled: boolean | null;
   /** The ISO code money is kept and shown in. */
   readonly preferredCurrency: string;
   /** The IANA zone the account is timed in; "UTC" until a device writes its own. */

@@ -5,7 +5,7 @@ import { toastService } from '#services/toastService';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { CreateOutcome, ErrorCode } from '#graphql/generated/schemaTypes';
 
 /**
  * Flags a catalog item for admin moderation with a free-text reason — a REPORT,
@@ -45,10 +45,10 @@ export function useReportItem() {
     );
 
     // Already reported and waiting on an admin: it landed, so a retry cannot
-    // improve on it. A server without `alreadyReported` answers with a Conflict.
+    // improve on it. A server that predates `outcome` answers with a Conflict.
     const repeated =
       settled.failure?.code === ErrorCode.Conflict ||
-      appliedPayload(settled.data)?.alreadyReported === true;
+      appliedPayload(settled.data)?.outcome === CreateOutcome.Merged;
     if (repeated) {
       toastService.info(t('reportItem.alreadyReportedBody'));
       return true;

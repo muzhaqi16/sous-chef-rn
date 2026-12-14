@@ -178,12 +178,12 @@ describe('completeLocalStack', () => {
   });
 
   it('counts in the stated unit and guesses none', () => {
-    expect(stackOf({ itemName: 'Flour', unitId: 'unit-g' }).unit.id).toBe(
-      'unit-g',
-    );
+    expect(
+      stackOf({ itemName: 'Flour', unitId: 'unit-g' }).trackingUnit.id,
+    ).toBe('unit-g');
     // No stated unit: the neutral stand-in, never the catalog's display unit,
     // which a replay would send as a choice the server did not make.
-    expect(stackOf({ itemName: 'Flour' }).unit.id).toBe('');
+    expect(stackOf({ itemName: 'Flour' }).trackingUnit.id).toBe('');
   });
 
   // IN-05: an acquisition keeps the size it was bought in.
@@ -197,9 +197,8 @@ describe('completeLocalStack', () => {
         packageSize: { netWeight: 24, netWeightUnitId: 'unit-oz' },
       }),
     ).toMatchObject({
-      netWeight: 24,
-      remainingNetWeight: 48,
-      netWeightUnit: { id: 'unit-oz' },
+      packageSize: { value: 24, unitId: 'unit-oz', unit: { id: 'unit-oz' } },
+      remaining: { value: 48, unitId: 'unit-oz' },
     });
   });
 

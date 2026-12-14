@@ -11,6 +11,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { theReference } from '#/test-utils/builders/reference';
 import { InFormSheet } from '#/test-utils/inFormSheet';
 import { t } from '#i18n';
 import { FieldRendererProvider } from '#components/molecules/fieldRenderers';
@@ -25,6 +26,9 @@ interface Rights {
   canEdit?: boolean;
   canSuggest?: boolean;
 }
+
+/** The unit the item's size names: units are reference data the device holds. */
+const GRAM = { id: 'unit-g', name: 'g', symbol: 'g' };
 
 /** A 1 kg item; by default a public one the person may suggest edits to. */
 const milk = (
@@ -42,13 +46,12 @@ const milk = (
     primaryUpc: null,
     shelfLifeDays: null,
     shelfLifeOpenedDays: null,
-    netWeight: 1000,
+    netWeight: { value: 1000, unitId: 'unit-g' },
     netWeightKind: 'PACKAGE' as const,
     baseDimension: null,
     imageUrl: null,
     canEdit,
     canSuggest,
-    displayUnit: { id: 'unit-g', name: 'g', symbol: 'g' },
     brands: [],
   },
 });
@@ -70,7 +73,7 @@ const openEdit = async (server: EdgeServer, scan?: typeof SCANNED_PACK) => {
         <SuggestEditForm itemId="item-1" scan={scan} onClose={jest.fn()} />
       </InFormSheet>
     </FieldRendererProvider>,
-    { link: server.link },
+    { seed: [theReference({ units: [GRAM] })], link: server.link },
   );
   await server.answered(GetItemForEditDocument);
   await act(async () => undefined);

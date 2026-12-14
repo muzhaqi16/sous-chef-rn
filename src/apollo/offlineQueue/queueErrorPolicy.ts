@@ -18,6 +18,7 @@ import {
   ALREADY_APPLIED,
   elementResultsOf,
   isErrorTypename,
+  isRefusedElement,
   type MutationErrorTypename,
 } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
@@ -119,7 +120,7 @@ interface FailedRow {
 
 function failedRowsOf(payload: unknown): FailedRow[] {
   return elementResultsOf(payload).flatMap(result => {
-    if (!isRecord(result) || result.success !== false) return [];
+    if (!isRefusedElement(result)) return [];
     const failure = isRecord(result.failure) ? result.failure : {};
     return [
       {

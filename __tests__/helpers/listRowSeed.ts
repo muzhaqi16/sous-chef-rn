@@ -353,7 +353,7 @@ export const statedReference = (
   );
   if (stated.__typename === UNIT_TABLE.typename) {
     return {
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       hasStandardCountFactor: false,
       baseUnitId: null,
       ...formsOf('localizedSymbolForms', stated.symbol),

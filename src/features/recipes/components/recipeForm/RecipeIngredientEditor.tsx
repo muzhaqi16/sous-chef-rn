@@ -12,6 +12,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { ItemAutocompleteField } from '#features/catalog/ui/autocomplete/ItemAutocompleteField';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
+import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
 import { FormInput } from '#components/atoms/FormInput';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { FieldRow } from '#components/atoms/FieldRow';
@@ -72,6 +73,7 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
   const itemId = useWatch({ control, name: 'itemId' });
+  const { heldUnitFor } = useHeldUnitResolver();
   const originalText = ingredient?.originalText ?? null;
 
   // Offered only while the line is unlinked as the capture left it.
@@ -89,14 +91,16 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
     // No amount above zero is a line stating none ("salt, to taste"), never an
     // invented 1: the API deducts, prices and converts only a stated amount.
     const parsedQuantity = parseFractionalInput(values.quantity);
+    // A unit typed and not picked is the held unit it names, else its text.
+    const typedUnit = values.unitId ? null : heldUnitFor(values.unit);
     onSave({
       id: ingredient?.id ?? `temp-ing-${generateId()}`,
       name: values.name,
       quantity:
         parsedQuantity !== null && parsedQuantity > 0 ? parsedQuantity : null,
       itemId: values.itemId,
-      unitId: values.unitId,
-      unitLabel: values.unit,
+      unitId: values.unitId ?? typedUnit?.id ?? null,
+      unitLabel: typedUnit?.label ?? values.unit,
       originalText,
       preparation: values.preparation,
       section: values.section,

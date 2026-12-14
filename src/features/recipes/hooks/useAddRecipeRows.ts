@@ -70,8 +70,8 @@ export function useAddRecipeRows() {
               itemName: display.itemName,
               quantity: display.quantity,
               quantityInput: null,
-              unitName: display.unitName,
-              category: null,
+              unitLabel: display.unitName,
+              categoryName: null,
               itemId: display.itemId,
               unitId: undefined,
             }

@@ -81,14 +81,14 @@ function TabBar() {
 const mealAction = () => shell.addMenu?.find(action => action.key === 'meal');
 
 const WEEK = {
-  startDate: toDateKey(addDays(TODAY, -2)),
-  endDate: toDateKey(addDays(TODAY, 4)),
+  startsOn: toDateKey(addDays(TODAY, -2)),
+  endsOn: toDateKey(addDays(TODAY, 4)),
 };
 
 /** Lasagna for dinner today, for three. */
 const LASAGNA = aPlannedMeal({
   id: 'mpi-1',
-  date: toDateKey(TODAY),
+  plannedOn: toDateKey(TODAY),
   mealType: 'DINNER',
   servings: 3,
   recipe: { id: 'recipe-1' },
@@ -271,7 +271,7 @@ describe('a meal', () => {
             id: mintedIdOf(variables),
             version: 1,
             mealPlanId: 'plan-1',
-            date: toDateKey(TODAY),
+            plannedOn: toDateKey(TODAY),
             mealType: MealType.Lunch,
             servings: 4,
             recipe: { id: 'recipe-1', version: 1 },
@@ -302,7 +302,7 @@ describe('a meal', () => {
         mealPlanId: 'plan-1',
         meal: { recipeId: 'recipe-1' },
         mealType: 'LUNCH',
-        date: toDateKey(TODAY),
+        plannedOn: toDateKey(TODAY),
       }),
     ]);
     const [sent = {}] = server.requestsFor(CreateMealPlanItemDocument);
@@ -357,7 +357,7 @@ describe('a meal', () => {
       expect.objectContaining({
         id: 'mpi-1',
         isCompleted: true,
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         servings: 3,
       }),
     ]);
@@ -402,7 +402,7 @@ describe('a meal', () => {
               id: 'mpi-1',
               version: 2,
               mealPlanId: 'plan-1',
-              date: toDateKey(TODAY),
+              plannedOn: toDateKey(TODAY),
               mealType: MealType.Dinner,
               servings: 3,
               recipe: { id: 'recipe-1', version: 1 },
@@ -444,8 +444,8 @@ describe('a meal', () => {
     expect(inputsSent(server, MarkRecipeAsCookedDocument)).toEqual([
       expect.objectContaining({
         recipeId: 'recipe-1',
-        servings: 4,
-        deductFromPantry: true,
+        servingsCooked: 4,
+        shouldDeductFromPantry: true,
         mealPlanItemId: 'mpi-1',
         mealPlanItemVersion: 1,
       }),

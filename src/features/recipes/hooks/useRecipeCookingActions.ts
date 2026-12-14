@@ -96,9 +96,12 @@ export function useRecipeCookingActions({
     const settled = await markCooked.send(
       {
         input: {
-          ...vars,
-          ...deductingFrom(vars.deductFromPantry, pantryId),
           id,
+          recipeId: vars.recipeId,
+          servingsCooked: vars.servings,
+          shouldDeductFromPantry: vars.deductFromPantry,
+          notes: vars.notes,
+          ...deductingFrom(vars.deductFromPantry, pantryId),
         },
       },
       inputs,

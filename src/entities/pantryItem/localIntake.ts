@@ -1,12 +1,25 @@
-import type { CreatePantryItemInput } from '#graphql/generated/schemaTypes';
-import { localQuantity } from '#domain/stockAmount';
+import type {
+  CreatePantryItemInput,
+  QuantityInput,
+} from '#graphql/generated/schemaTypes';
+import { flexibleQuantityValue, type PackageSize } from '#domain/stockAmount';
 import type { LocalPantryItem } from './writeLocalPantryItem';
 
 /** What an add states, as the row it shows before the server answers reads it. */
 export type IntakeStatement = Pick<
   CreatePantryItemInput,
-  'item' | 'amount' | 'storage' | 'purchase' | 'measurementProfile'
+  'item' | 'quantity' | 'storage' | 'purchase' | 'measurementProfile'
 >;
+
+/** A package's size as the row holds it: only one stated by a held unit's id. */
+function heldSizeOf(
+  size: QuantityInput | null | undefined,
+): PackageSize | null {
+  const netWeight = size ? flexibleQuantityValue(size.value) : null;
+  return size?.unit.id && netWeight !== null
+    ? { netWeight, netWeightUnitId: size.unit.id }
+    : null;
+}
 
 /**
  * The row an add shows before the server answers. An item typed inline is
@@ -19,18 +32,19 @@ export function localIntakeRow(
   input: IntakeStatement,
   local?: Omit<LocalPantryItem, 'pantryId' | 'itemName'>,
 ): LocalPantryItem {
-  const { portionUnitId, portionsPerTrackingUnit } =
+  const { portionUnit, portionsPerTrackingUnit } =
     input.measurementProfile ?? {};
-  const { measured, packages } = input.amount;
+  const { measured, packages } = input.quantity;
+  const portionUnitId = portionUnit?.id;
   return {
     pantryId,
     itemName,
     itemId: input.item.id ?? input.item.inline?.id ?? null,
-    quantity: localQuantity(input.amount),
-    unitId: measured?.unit?.id ?? measured?.unitId ?? packages?.unitId,
+    quantity: measured ? flexibleQuantityValue(measured.value) : packages.count,
+    unitId: measured ? measured.unit.id : packages.unit?.id,
     storageState: input.storage?.storageState,
     acquisitionMethod: input.purchase?.acquisitionMethod,
-    packageSize: packages?.size,
+    packageSize: heldSizeOf(packages?.size),
     portions:
       portionUnitId && portionsPerTrackingUnit
         ? { unitId: portionUnitId, perPackage: portionsPerTrackingUnit }

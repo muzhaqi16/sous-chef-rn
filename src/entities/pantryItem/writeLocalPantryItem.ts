@@ -2,9 +2,9 @@ import type {
   AcquisitionMethod,
   ItemCondition,
   StorageState,
-  PackageSizeInput,
 } from '#graphql/generated/schemaTypes';
 import type { Money } from '#domain/money';
+import type { PackageSize } from '#domain/stockAmount';
 
 /** What a create site knows about the row it adds. */
 export interface LocalPantryItem {
@@ -31,7 +31,7 @@ export interface LocalPantryItem {
   costPerUnit?: Money | null;
   /** What one package holds as a count: 10 cans to the case. */
   portions?: { unitId: string; perPackage: number } | null;
-  packageSize?: PackageSizeInput | null;
+  packageSize?: PackageSize | null;
   /** An aggregate of acquisitions whose sizes differ; null needs server conversion. */
   remainingNetWeight?: number | null;
   brand?: { id: string; name: string } | null;

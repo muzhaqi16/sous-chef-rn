@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -7,14 +8,18 @@ import { EnableHomeJoinLinkDocument } from '#operations/home/home.generated';
 import { useHouseholdInvite } from '../useHouseholdInvite';
 
 // Sharing the server's own link is pinned in OnboardingCompleteScreen.test.tsx.
-async function linkWhenServerSends(joinCode: string | null) {
-  const server = new EdgeServer().answers(EnableHomeJoinLinkDocument, {
+async function linkWhenServerSends(
+  joinCode: string | null,
+  server = new EdgeServer(),
+) {
+  server.answers(EnableHomeJoinLinkDocument, {
     enableHomeJoinLink: {
       __typename: 'UpdateHomePayload',
       home: { __typename: 'Home', id: 'home-1', joinCode, joinLink: null },
     },
   });
   const { result } = renderHookOnDevice(() => useHouseholdInvite('home-1'), {
+    seed: [aHome({ id: 'home-1' })],
     link: server.link,
   });
   let link: string | null = null;
@@ -29,6 +34,15 @@ describe('useHouseholdInvite', () => {
     expect(await linkWhenServerSends('XYZ789')).toBe(
       'https://app.souschef.dev/join-home/XYZ789',
     );
+  });
+
+  it('mints the link at the version of the home the device holds', async () => {
+    const server = new EdgeServer();
+    await linkWhenServerSends('XYZ789', server);
+
+    expect(server.requestsFor(EnableHomeJoinLinkDocument)).toEqual([
+      { input: { id: 'home-1', version: 1 } },
+    ]);
   });
 
   it('has no link without a join code', async () => {

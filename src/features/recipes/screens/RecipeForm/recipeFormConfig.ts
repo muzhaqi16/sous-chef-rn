@@ -80,7 +80,6 @@ const stepSchema: ObjectSchema<StepFormState> = object({
 export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
   name: string().trim().required(lazyMessage('recipes.nameRequired')),
   description: string().defined(),
-  imageUrl: httpUrl('errors.field.imageUrl'),
   videoUrl: httpUrl('errors.field.videoUrl'),
   servings: string().defined(),
   prepTimeMinutes: string().defined(),
@@ -134,7 +133,6 @@ export const recipeFormSchema: ObjectSchema<RecipeFormState> = object({
 export const recipeFormDefaults = (): RecipeFormState => ({
   name: '',
   description: '',
-  imageUrl: '',
   videoUrl: '',
   servings: String(DEFAULT_SERVINGS),
   prepTimeMinutes: '',

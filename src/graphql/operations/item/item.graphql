@@ -2,13 +2,10 @@
 # QUERIES
 # ============================================
 
-query AutocompleteItems($input: AutocompleteInput!) {
-  autocompleteItems(input: $input) {
-    suggestions {
-      id
-      ...ItemAutocomplete_itemSuggestion
-    }
-    totalCount
+query ItemSuggestions($input: ItemSuggestionsInput!) {
+  itemSuggestions(input: $input) {
+    id
+    ...ItemAutocomplete_itemSuggestion
   }
 }
 
@@ -30,8 +27,8 @@ query SearchItemsSemantic(
   }
 }
 
-query SearchBrands($search: String!, $limit: Int) {
-  brands(filters: { search: $search }, first: $limit) {
+query SearchBrands($search: String!, $first: Int) {
+  brandsConnection(filters: { search: $search }, first: $first) {
     edges {
       node {
         version
@@ -46,15 +43,12 @@ query SearchBrands($search: String!, $limit: Int) {
   }
 }
 
-query AutocompleteCategories($input: AutocompleteCategoryInput!) {
-  autocompleteCategories(input: $input) {
-    suggestions {
-      id
-      name
-      type
-      icon
-    }
-    totalCount
+query CategorySuggestions($input: CategorySuggestionsInput!) {
+  categorySuggestions(input: $input) {
+    id
+    name
+    type
+    icon
   }
 }
 
@@ -74,8 +68,11 @@ mutation CreateItem($input: CreateItemInput!) {
         description
         canEdit
         canSuggest
-        netWeight
-        displayUnit {
+        netWeight {
+          value
+          unitId
+        }
+        preferredTrackingUnit {
           id
         }
         packageSize {
@@ -86,7 +83,7 @@ mutation CreateItem($input: CreateItemInput!) {
             unitId
             symbol
             localizedSymbol
-            displayAsFraction
+            isDisplayedAsFraction
             type
           }
           imperial {
@@ -94,7 +91,7 @@ mutation CreateItem($input: CreateItemInput!) {
             unitId
             symbol
             localizedSymbol
-            displayAsFraction
+            isDisplayedAsFraction
             type
           }
         }
@@ -127,8 +124,8 @@ mutation CreateItem($input: CreateItemInput!) {
           id
           unitId
           isDefault
-          packageSize
-          retailUnit
+          contentQuantity
+          isRetailUnit
           contentUnitId
           unit {
             id
@@ -163,7 +160,7 @@ mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
       converged
       itemId
       surface
-      dismissed
+      isDismissed
     }
     ... on Error {
       code
@@ -193,7 +190,7 @@ mutation CreateItemReport($input: CreateItemReportInput!) {
     ... on CreateItemReportPayload {
       # A repeat of the caller's own open report: nothing new was recorded.
       converged
-      alreadyReported
+      outcome
       item {
         id
         ...ItemReaders

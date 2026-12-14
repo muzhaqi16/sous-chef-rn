@@ -67,7 +67,7 @@ const thisWeek = aMealPlan({
       customMealName: null,
       servings: 2,
     }),
-    aPlannedMeal({ id: 'mpi-2', date: '2026-01-07', mealType: 'LUNCH' }),
+    aPlannedMeal({ id: 'mpi-2', plannedOn: '2026-01-07', mealType: 'LUNCH' }),
   ],
 });
 
@@ -90,7 +90,10 @@ function onTemplates(server: EdgeServer, seed: readonly Seed[] = []) {
           id,
           dayOffset,
         })),
-        planMeals: usePlannedMeals(shown).map(({ id, date }) => ({ id, date })),
+        planMeals: usePlannedMeals(shown).map(({ id, plannedOn: date }) => ({
+          id,
+          date,
+        })),
         ...useMealTemplateActions(),
       };
     },
@@ -163,8 +166,8 @@ describe('laying a template onto dates', () => {
           id: planId,
           name: 'Weeknights',
           // Three days, counted inclusively.
-          startDate: '2026-01-30',
-          endDate: '2026-02-01',
+          startsOn: '2026-01-30',
+          endsOn: '2026-02-01',
           planType: 'WEEKLY',
           // The server counts the template's use with the plan made from it.
           templateId: TEMPLATE_ID,
@@ -198,7 +201,7 @@ describe('laying a template onto dates', () => {
       templates.current.planMeals.map(meal => ({
         input: expect.objectContaining({
           id: meal.id,
-          date: meal.date,
+          plannedOn: meal.date,
           mealPlanId: planId,
         }),
       })),
@@ -269,7 +272,7 @@ describe('cutting a template from a plan', () => {
               meal: { customMealName: 'Leftovers' },
             },
           ],
-          category: 'CUSTOM',
+          templateCategory: 'CUSTOM',
           defaultServings: 4,
           homeId: 'home-1',
         },

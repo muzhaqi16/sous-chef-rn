@@ -3,7 +3,7 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
+import { QuantityConversionDocument } from '#operations/item/conversions.generated';
 import { useConversionPreview } from '../useConversionPreview';
 
 // 1 1/4 cup of this item weighs 177.4412 g.
@@ -70,8 +70,10 @@ describe('useConversionPreview', () => {
 
   it('asks the server once the input holds still, for the latest amount only', async () => {
     const server = new EdgeServer().answersFrom(
-      ConvertQuantityDocument,
-      vars => ({ convertQuantity: { value: Number(vars.quantity) * 14.787 } }),
+      QuantityConversionDocument,
+      vars => ({
+        quantityConversion: { value: Number(vars.quantity.value) * 14.787 },
+      }),
     );
     const { result, type } = preview(
       {
@@ -95,8 +97,11 @@ describe('useConversionPreview', () => {
     await drainTimers();
     expect(result.current.previewText).toBe('2 tbsp ≈ 29.574 mL');
     expect(result.current.previewLoading).toBe(false);
-    expect(server.requestsFor(ConvertQuantityDocument)).toEqual([
-      expect.objectContaining({ quantity: 2, fromUnitId: 'tbsp' }),
+    expect(server.requestsFor(QuantityConversionDocument)).toEqual([
+      expect.objectContaining({
+        quantity: { value: 2, unit: { id: 'tbsp' } },
+        toUnit: { id: 'ml' },
+      }),
     ]);
   });
 });

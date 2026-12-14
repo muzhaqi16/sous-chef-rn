@@ -7,7 +7,11 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
 
 import type { Unmasked } from '@apollo/client/masking';
 import type { DeepPartial } from '@apollo/client/utilities';
-import { AddedContext, EntryImageSource } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  EntryImageSource,
+  Priority,
+} from '#graphql/generated/schemaTypes';
 import { makeCache } from '../cache';
 import { money } from '#/test-utils/fixtures/money';
 import {
@@ -38,21 +42,37 @@ import { seedFragment } from '#/test-utils/apolloMockProvider';
 
 const ITEM_CACHE_ID = 'ShoppingListItem:si1';
 
+const LEMON = {
+  __typename: 'Quantity',
+  value: 1,
+  unitId: 'unit-pc',
+  unit: { __typename: 'Unit', id: 'unit-pc' },
+} as const;
+
+const ONE_PIECE = {
+  __typename: 'QuantityReading',
+  value: 1,
+  unitId: 'unit-pc',
+  symbol: 'pc',
+  localizedSymbol: 'pc',
+  isDisplayedAsFraction: false,
+  type: 'COUNT',
+} as const;
+
 const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
   __typename: 'ShoppingListItem',
   version: 1,
   brand: null,
-  netWeight: null,
-  netWeightUnit: null,
+  packageSize: null,
   id: 'si1',
   image: null,
   itemName: 'Lemon juice',
-  quantity: 1,
+  quantity: { ...LEMON, metric: ONE_PIECE, imperial: ONE_PIECE },
   quantityInput: '1',
-  unitName: 'lemon',
-  category: 'Produce',
+  unitLabel: 'lemon',
+  categoryName: 'Produce',
   notes: null,
-  priority: 0,
+  priority: Priority.Low,
   createdAt: '2025-12-19T00:00:00.000Z',
   updatedAt: '2026-08-19T00:00:00.000Z',
   priceEstimate: { __typename: 'PriceEstimate', estimated: money(2.5) },
@@ -66,7 +86,7 @@ const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
     isPurchased: true,
     purchasedQuantity: 2,
     purchasedPrice: money(3.5),
-    purchaseDate: '2026-08-19T00:00:00.000Z',
+    purchasedAt: '2026-08-19T00:00:00.000Z',
     purchasedBy: {
       __typename: 'User',
       id: 'u1',
@@ -79,7 +99,7 @@ const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
       },
     },
   },
-  source: {
+  sourceInfo: {
     __typename: 'ShoppingListItemSource',
     addedContext: AddedContext.Manual,
     isFromMealPlan: false,
@@ -100,9 +120,9 @@ const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
   item: null,
   purchaseHistory: {
     __typename: 'PurchaseHistorySummary',
-    previouslyPurchased: true,
+    wasPreviouslyPurchased: true,
     purchaseCount: 2,
-    lastPurchaseDate: '2026-08-19T00:00:00.000Z',
+    lastPurchasedAt: '2026-08-19T00:00:00.000Z',
   },
 };
 
@@ -117,7 +137,7 @@ const narrowItem: Unmasked<UseToggleShoppingItem_ItemFragment> = {
   __typename: 'ShoppingListItem',
   id: 'si1',
   itemName: 'Lemon juice',
-  quantity: 1,
+  quantity: LEMON,
   quantityInput: '1',
   purchaseInfo: {
     __typename: 'ShoppingListItemPurchaseInfo',
@@ -126,11 +146,10 @@ const narrowItem: Unmasked<UseToggleShoppingItem_ItemFragment> = {
   },
   version: 3,
   updatedAt: '2026-08-19T00:01:00.000Z',
-  category: 'Produce',
+  categoryName: 'Produce',
   notes: null,
-  unitName: 'lemon',
-  unit: null,
-  sortOrder: 'a0',
+  unitLabel: 'lemon',
+  positionKey: 'a0',
   item: null,
 };
 
@@ -168,14 +187,14 @@ describe('nested value objects on ShoppingListItem', () => {
 
     const afterNarrowWrite = readDetail(cache);
     // Without the type policy this is null — the read is incomplete because
-    // purchasedQuantity / purchasedPrice / purchaseDate / purchasedBy were
+    // purchasedQuantity / purchasedPrice / purchasedAt / purchasedBy were
     // replaced away by a write that only knew about `isPurchased`.
     expect(afterNarrowWrite).not.toBeNull();
     expect(afterNarrowWrite?.purchaseInfo).toMatchObject({
       isPurchased: true,
       purchasedQuantity: 2,
       purchasedPrice: money(3.5),
-      purchaseDate: '2026-08-19T00:00:00.000Z',
+      purchasedAt: '2026-08-19T00:00:00.000Z',
     });
     expect(
       afterNarrowWrite?.purchaseInfo?.purchasedBy?.profile?.displayName,
@@ -202,6 +221,41 @@ describe('nested value objects on ShoppingListItem', () => {
     // Merging preserves siblings; it does not make the object stale. The field
     // the writer actually selected still wins.
     expect(readDetail(cache)?.purchaseInfo?.isPurchased).toBe(false);
+  });
+
+  // A quantity has no id: its readings follow from its figure.
+  describe("a line's quantity", () => {
+    const writeNarrowQuantity = (
+      cache: ReturnType<typeof makeCache>,
+      value: number,
+    ) =>
+      seedFragment(cache, {
+        id: ITEM_CACHE_ID,
+        fragment: UseToggleShoppingItem_ItemFragmentDoc,
+        fragmentName: 'useToggleShoppingItem_item',
+        data: { ...narrowItem, quantity: { ...LEMON, value } },
+      });
+
+    it('keeps its readings through a write of the same figure', () => {
+      const cache = seedFullItem();
+
+      writeNarrowQuantity(cache, 1);
+
+      expect(readDetail(cache)?.quantity).toMatchObject({
+        value: 1,
+        metric: ONE_PIECE,
+        imperial: ONE_PIECE,
+      });
+    });
+
+    it('keeps no reading of a figure a write changed', () => {
+      const cache = seedFullItem();
+
+      writeNarrowQuantity(cache, 2);
+
+      // The full read is incomplete until an answer reads the new figure.
+      expect(readDetail(cache)).toBeNull();
+    });
   });
 
   // The five purchase fields are ONE FACT. Preserving siblings across a write
@@ -241,7 +295,7 @@ describe('nested value objects on ShoppingListItem', () => {
       expect(purchaseInfo?.purchasedBy).toBeNull();
       expect(purchaseInfo?.purchasedQuantity).toBeNull();
       expect(purchaseInfo?.purchasedPrice).toBeNull();
-      expect(purchaseInfo?.purchaseDate).toBeNull();
+      expect(purchaseInfo?.purchasedAt).toBeNull();
     });
 
     it('clears by writing null, so the detail screen still renders', () => {
@@ -308,12 +362,10 @@ describe('the entry photo on ShoppingListItem', () => {
         __typename: 'ShoppingListItem',
         id: 'si1',
         itemName: 'Lemon juice',
-        quantity: 1,
-        category: 'Produce',
-        unitName: 'lemon',
+        quantity: LEMON,
+        categoryName: 'Produce',
+        unitLabel: 'lemon',
         version: 3,
-        unit: null,
-        amount: null,
         image,
         item: null,
       },

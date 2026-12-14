@@ -116,7 +116,7 @@ export const templateFormValues = (
   template: MealTemplate,
 ): TemplateFormValues => ({
   name: template.name,
-  category: template.category,
+  category: template.templateCategory,
   description: template.description ?? '',
   defaultServings: String(template.servings),
   tags: template.tags.join(', '),
@@ -157,7 +157,7 @@ export const newMealTemplate = (
   meals: readonly NewTemplateMeal[],
 ): NewMealTemplate => ({
   name: values.name.trim(),
-  category: values.category,
+  templateCategory: values.category,
   description: values.description.trim() || undefined,
   servings: servingsOf(values.defaultServings),
   tags: parseCommaTags(values.tags),
@@ -170,7 +170,7 @@ export const templateChanges = (
   dirty: TemplateFormDirty,
 ): MealTemplateChanges => ({
   ...(dirty.name && { name: values.name.trim() }),
-  ...(dirty.category && { category: values.category }),
+  ...(dirty.category && { templateCategory: values.category }),
   ...(dirty.description && {
     description: values.description.trim() || null,
   }),

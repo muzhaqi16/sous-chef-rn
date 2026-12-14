@@ -4,12 +4,13 @@ import {
   dependencyIdsOf,
   inputOnSurvivingRow,
   queuedSubject,
+  restatedVersions,
   withoutSubjects,
 } from '#apollo/offlineQueue/queuedSubject';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import type { RowAdoption } from '#apollo/offlineQueue/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
+import { returnedVersionOf } from '#apollo/utils/returnedVersion';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
@@ -286,7 +287,7 @@ export class PendingWrites {
       const { input } = remaining ?? current;
       const sentAt = replicaNow();
       const settled = await settle({
-        variables: this.onAnsweredVersion({ ...variables, input }, subjectIds),
+        variables: this.onAnsweredVersion(document, { ...variables, input }),
         context: { localFirst: !online, pendingWriteId: write.id },
         update: (_cache, result) => {
           data = result.data;
@@ -501,17 +502,16 @@ export class PendingWrites {
 
   /** Versions only rise, so what an answer returned is never older than the lock. */
   private onAnsweredVersion<TVariables extends OperationVariables>(
+    mutation: DocumentNode,
     variables: TVariables,
-    subjectIds: readonly string[],
   ): TVariables {
-    const { input } = variables;
-    const [subject] = subjectIds;
-    if (!isRecord(input) || !subject) return variables;
-    const lock = versionOf(input);
-    const answered = this.answeredVersions.get(subject);
-    return lock === undefined || answered === undefined || answered <= lock
+    const input = restatedVersions({ mutation, variables }, (rowId, lock) => {
+      const answered = this.answeredVersions.get(rowId);
+      return answered !== undefined && answered > lock ? answered : lock;
+    });
+    return input === undefined || input === variables.input
       ? variables
-      : { ...variables, input: { ...input, version: answered } };
+      : { ...variables, input };
   }
 }
 

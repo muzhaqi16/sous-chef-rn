@@ -38,9 +38,9 @@ export interface ProfileSeed {
 /** Settings beyond `readsIn` and `pricesOn`; unstated, the server's own. */
 export interface SettingsSeed {
   theme?: AppTheme;
-  compactMode?: boolean;
-  showTutorials?: boolean;
-  storeMode?: boolean;
+  isCompactModeEnabled?: boolean;
+  isTutorialsEnabled?: boolean;
+  isStoreModeEnabled?: boolean;
   /** Overrides `readsIn` for the person's choice, SYSTEM included. */
   preferredUnitSystem?: UnitSystem;
   preferredCurrency?: string;
@@ -62,23 +62,23 @@ export interface DietaryProfileSeed {
 /** What the person is told of, and when; each one unstated is the server's. */
 export interface NotificationPreferencesSeed {
   id?: string;
-  emailEnabled?: boolean;
-  pushEnabled?: boolean;
-  expirationNotifications?: boolean;
+  isEmailEnabled?: boolean;
+  isPushEnabled?: boolean;
+  isExpirationNotificationsEnabled?: boolean;
   expirationNotificationFrequency?: ExpirationFrequency;
   expirationDaysThreshold?: number;
-  lowStockAlerts?: boolean;
-  pantryChanges?: boolean;
-  shoppingListUpdates?: boolean;
-  collaborationInvites?: boolean;
-  homeInvites?: boolean;
-  sharedListUpdates?: boolean;
-  recipeRecommendations?: boolean;
-  mealPlanReminders?: boolean;
-  cookingReminders?: boolean;
-  weeklyDigest?: boolean;
-  monthlyReport?: boolean;
-  quietHoursEnabled?: boolean;
+  isLowStockAlertsEnabled?: boolean;
+  isPantryChangesEnabled?: boolean;
+  isShoppingListUpdatesEnabled?: boolean;
+  isCollaborationInvitesEnabled?: boolean;
+  isHomeInvitesEnabled?: boolean;
+  isSharedListUpdatesEnabled?: boolean;
+  isRecipeRecommendationsEnabled?: boolean;
+  isMealPlanRemindersEnabled?: boolean;
+  isCookingRemindersEnabled?: boolean;
+  isWeeklyDigestEnabled?: boolean;
+  isMonthlyReportEnabled?: boolean;
+  isQuietHoursEnabled?: boolean;
   /** A wall-clock time, `HH:mm`. */
   quietHoursStart?: string | null;
   quietHoursEnd?: string | null;
@@ -110,7 +110,7 @@ export interface ListedBrandSeed {
 export interface BrandListSeed {
   id: string;
   name: string;
-  enabled?: boolean;
+  isEnabled?: boolean;
   version?: number;
   brands?: readonly ListedBrandSeed[];
 }
@@ -138,7 +138,7 @@ export interface AccountSeed {
   /** Whether the person may open the developer tools, on the row and the session's user. */
   canAccessDevTools?: boolean;
   /** Whether the person's email is verified, on the row and the session's user; verified unless said. */
-  emailVerified?: boolean;
+  isEmailVerified?: boolean;
   /** False lands the row but leaves the account's feed unread. */
   held?: boolean;
   /**
@@ -190,23 +190,23 @@ const notificationPreferencesRow = (
 ): NotificationPreferencesRowSeed => ({
   __typename: 'NotificationPreferences',
   id: 'notification-preferences-1',
-  emailEnabled: false,
-  pushEnabled: false,
-  expirationNotifications: false,
+  isEmailEnabled: false,
+  isPushEnabled: false,
+  isExpirationNotificationsEnabled: false,
   expirationNotificationFrequency: 'DAILY_MORNING',
   expirationDaysThreshold: 3,
-  lowStockAlerts: false,
-  pantryChanges: false,
-  shoppingListUpdates: false,
-  collaborationInvites: true,
-  homeInvites: true,
-  sharedListUpdates: false,
-  recipeRecommendations: false,
-  mealPlanReminders: false,
-  cookingReminders: false,
-  weeklyDigest: false,
-  monthlyReport: false,
-  quietHoursEnabled: false,
+  isLowStockAlertsEnabled: false,
+  isPantryChangesEnabled: false,
+  isShoppingListUpdatesEnabled: false,
+  isCollaborationInvitesEnabled: true,
+  isHomeInvitesEnabled: true,
+  isSharedListUpdatesEnabled: false,
+  isRecipeRecommendationsEnabled: false,
+  isMealPlanRemindersEnabled: false,
+  isCookingRemindersEnabled: false,
+  isWeeklyDigestEnabled: false,
+  isMonthlyReportEnabled: false,
+  isQuietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',
   quietHoursTimezone: 'UTC',
@@ -235,14 +235,14 @@ const restrictionRow = (
 const brandListRow = ({
   id,
   name,
-  enabled = true,
+  isEnabled = true,
   version = 1,
   brands = [],
 }: BrandListSeed) => ({
   __typename: 'BrandList',
   id,
   name,
-  enabled,
+  isEnabled,
   version,
   entries: brands.map(brand => ({
     __typename: 'BrandListEntry',
@@ -270,7 +270,7 @@ export const anAccount = ({
   brandLists = [],
   defaultHomeId = null,
   canAccessDevTools,
-  emailVerified,
+  isEmailVerified,
   held = true,
   mirrored = true,
 }: AccountSeed = {}): Seed => ({
@@ -282,8 +282,8 @@ export const anAccount = ({
         user: {
           id,
           email: null,
-          emailVerified: emailVerified ?? true,
-          onBoarded: true,
+          isEmailVerified: isEmailVerified ?? true,
+          isOnboarded: true,
         },
       });
     }
@@ -293,14 +293,14 @@ export const anAccount = ({
         user: {
           ...user,
           ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
-          ...(emailVerified === undefined ? {} : { emailVerified }),
+          ...(isEmailVerified === undefined ? {} : { isEmailVerified }),
         },
       });
     }
     const settings = more && {
       preferredUnitSystem: readsIn,
       deviceUnitSystem: readsIn,
-      budgetAndPrices: pricesOn,
+      isBudgetAndPricesEnabled: pricesOn,
       ...more,
     };
     writeUserSettings(settings, {
@@ -315,7 +315,7 @@ export const anAccount = ({
               notifications && notificationPreferencesRow(notifications),
           }),
       canAccessDevTools,
-      emailVerified,
+      isEmailVerified,
       defaultHomeId,
       held,
     });

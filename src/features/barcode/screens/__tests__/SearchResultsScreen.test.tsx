@@ -16,6 +16,8 @@ import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.g
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
+import { CreateImageUploadUrlDocument } from '#operations/image/imageUpload.generated';
+import { CreateItemDocument } from '#operations/item/item.generated';
 import { SearchResultsScreen } from '../SearchResultsScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -35,7 +37,7 @@ const lookingUp = ({
 }: { upc?: ProductSeed; sku?: ProductSeed } = {}) =>
   new EdgeServer().answersFrom(ItemByLookupDocument, variables =>
     aLookupAnswer(
-      isRecord(variables.lookup) && 'upc' in variables.lookup ? upc : sku,
+      isRecord(variables.lookup) && 'barcode' in variables.lookup ? upc : sku,
     ),
   );
 
@@ -207,6 +209,32 @@ describe('the found product', () => {
 
     expect(formIsOpen()).toBe(true);
     expect(screen.getByDisplayValue('Oat Milk')).toBeTruthy();
+  });
+
+  it("creates a new version with none of the scanned item's photos", async () => {
+    const server = lookingUp({
+      upc: {
+        ...OAT_MILK,
+        imageUrl: 'https://cdn.test/oat-thumb.jpg',
+        photos: [{ url: 'https://cdn.test/oat-front.jpg' }],
+      },
+    }).answers(CreateItemDocument, {
+      createItem: {
+        __typename: 'CreateItemPayload',
+        item: { __typename: 'Item', id: 'item-variant', imageUrl: null },
+      },
+    });
+    await openFound({ server });
+    const user = userEvent.setup();
+
+    await user.press(screen.getByText(t('barcode.newVersion')));
+    await user.press(screen.getByTestId(catalogTestIDs.addItemFormSubmit));
+    await server.answered(CreateItemDocument);
+
+    const [created] = server.requestsFor(CreateItemDocument);
+    expect(created?.input).toMatchObject({ name: 'Oat Milk' });
+    expect(created?.input).not.toHaveProperty('media');
+    expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual([]);
   });
 });
 

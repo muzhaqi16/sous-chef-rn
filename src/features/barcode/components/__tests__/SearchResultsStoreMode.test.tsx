@@ -87,7 +87,7 @@ const addsLines = (server: EdgeServer) =>
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            success: true,
+            didSucceed: true,
             item: {
               __typename: 'ShoppingListItem',
               id: isRecord(sent) ? String(sent.id) : '',
@@ -176,7 +176,7 @@ const shelfPrices = (server: EdgeServer, { similar = false } = {}) =>
         {
           store: { __typename: 'Store', id: 's-aldi', name: 'ALDI' },
           price: { __typename: 'CurrencyAmount', ...usd(1.99) },
-          onPromotion: false,
+          isOnPromotion: false,
           isCurrent: true,
           normalizedPrice: null,
           normalizedBasis: null,
@@ -396,7 +396,7 @@ describe('putting it in the cart', () => {
           __typename: 'AddItemsToShoppingListPayload',
           results: [
             {
-              success: true,
+              didSucceed: true,
               item: { __typename: 'ShoppingListItem', id: 'line-held' },
             },
           ],
@@ -425,7 +425,7 @@ describe('putting it in the cart', () => {
             __typename: 'AddItemsToShoppingListPayload',
             results: [
               {
-                success: false,
+                didSucceed: false,
                 item: null,
                 failure: { code: 'FORBIDDEN', message: 'no' },
               },

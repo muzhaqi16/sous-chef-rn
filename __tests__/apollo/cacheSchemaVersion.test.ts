@@ -36,8 +36,10 @@ import { createHash } from 'crypto';
 // shipped since. Recipes' and usual stores' list policies went with their
 // queries: a stranded key, no purge. The cache stores every answer it is
 // handed now that no pending write's answer is marked: no purge. A full read
-// is batched (`syncSnapshots`), and no feed answer is cached: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '04871467e1503f08';
+// is batched (`syncSnapshots`), and no feed answer is cached: no purge. A
+// Quantity keeps the readings a narrower answer leaves out (`valueTypePolicies`),
+// which shape-12's purge covers.
+const REVIEWED_CACHE_POLICY_HASH = 'f5d6741069923dd2';
 
 const FEATURES = join('src', 'features');
 
@@ -51,6 +53,7 @@ const shapeFiles = (): string[] => {
   return [
     join('src', 'apollo', 'cache.ts'),
     join('src', 'apollo', 'cacheFieldPolicies.ts'),
+    join('src', 'apollo', 'valueTypePolicies.ts'),
     join('src', 'apollo', 'feed', 'feedTypePolicies.ts'),
     // The assembly, not just the parts: dropping a feature from
     // `FEATURE_TYPE_POLICIES` uninstalls every policy it declares while the
@@ -65,6 +68,9 @@ const shapeFiles = (): string[] => {
  * redefinition are different reasons to purge, and only the first moves the
  * hash above. Without this, a bump made for the second reason is invisible.
  */
+// shape-12: the API's vocabulary release keeps field names with a new shape
+// (`ShoppingListItem.quantity` a number then, a Quantity now), which an old
+// blob would hand a reader as the old value.
 // shape-11: local writes hold no layer in Apollo's cache any more, so a blob
 // holding one is not restored.
 // shape-10: the API's group 10 contract (money as CurrencyAmount, typed
@@ -73,7 +79,7 @@ const shapeFiles = (): string[] => {
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
-const REVIEWED_CACHE_VERSION = 'shape-11';
+const REVIEWED_CACHE_VERSION = 'shape-12';
 
 it('the persisted cache version matches the decision recorded here', () => {
   const source = readFileSync(

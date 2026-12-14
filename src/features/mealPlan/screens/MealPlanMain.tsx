@@ -92,7 +92,9 @@ const MealPlanMainFallback: React.FC<{ testID?: string }> = ({ testID }) => {
       scroll="list"
       gutter="none"
     >
-      <MealPlanSkeleton daysWithMeals={new Set(meals.map(meal => meal.date))} />
+      <MealPlanSkeleton
+        daysWithMeals={new Set(meals.map(meal => meal.plannedOn))}
+      />
     </Screen>
   );
 };
@@ -193,11 +195,11 @@ const MealPlanMainInner: React.FC = () => {
   const permissions = useMealPlanPermissions(activeMealPlan);
 
   const calendar = useMealPlanCalendar({
-    minDate: activeMealPlan?.startDate
-      ? parseISO(activeMealPlan.startDate)
+    minDate: activeMealPlan?.startsOn
+      ? parseISO(activeMealPlan.startsOn)
       : undefined,
-    maxDate: activeMealPlan?.endDate
-      ? parseISO(activeMealPlan.endDate)
+    maxDate: activeMealPlan?.endsOn
+      ? parseISO(activeMealPlan.endsOn)
       : undefined,
   });
   const day = useDailyMeals(meals, calendar.selectedDate);

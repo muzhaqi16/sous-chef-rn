@@ -29,7 +29,7 @@ query ListSavings($listId: ID!) {
         currencyCode
       }
       savingVsTarget {
-        amount {
+        savedAmount {
           amount
           currencyCode
         }
@@ -38,7 +38,7 @@ query ListSavings($listId: ID!) {
           currencyCode
         }
         coveredLines
-        aboutTheSame
+        isAboutTheSame
       }
       lines {
         kind
@@ -51,15 +51,17 @@ query ListSavings($listId: ID!) {
           id
           name
         }
-        amount {
+        totalPrice {
           amount
           currencyCode
         }
         isCurrent
         observedAt
-        packageNetWeight
-        packageNetWeightUnit {
-          id
+        packageSize {
+          value
+          unit {
+            id
+          }
         }
       }
     }

@@ -45,7 +45,7 @@ export const handleTokenRefreshOnResume = async (
 };
 
 /**
- * The signed-in user as persisted. `email` / `emailVerified` / `role` are
+ * The signed-in user as persisted. `email` / `isEmailVerified` / `role` are
  * API-gated, null unless the caller is that user or an admin: read them with a
  * fallback, never assert (`firstNonBlank` where a blank must fall through).
  */
@@ -55,8 +55,8 @@ type AccountRole = 'USER' | 'MODERATOR' | 'ADMIN' | 'SUPER_ADMIN';
 export interface User {
   id: string;
   email: string | null;
-  emailVerified: boolean | null;
-  onBoarded: boolean;
+  isEmailVerified: boolean | null;
+  isOnboarded: boolean;
   role?: AccountRole | null;
   canAccessDevTools?: boolean;
   firstName?: string;
@@ -323,7 +323,7 @@ export const createAuthSlice: StateCreator<
     setEmailVerified: verified => {
       set(state => {
         if (state.user) {
-          state.user.emailVerified = verified;
+          state.user.isEmailVerified = verified;
         }
       });
     },
@@ -331,7 +331,7 @@ export const createAuthSlice: StateCreator<
     setOnboarded: onboarded => {
       set(state => {
         if (state.user) {
-          state.user.onBoarded = onboarded;
+          state.user.isOnboarded = onboarded;
         }
       });
     },

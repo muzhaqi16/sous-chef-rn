@@ -9,15 +9,14 @@ import {
 import type { CreateListInputs } from '#entities/shoppingList/localWrites';
 import type { CreateShoppingListMutationVariables } from '#features/shoppingList/graphql/shoppingList.generated';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
-import {
-  AddedContext,
-  type BatchAddShoppingListItemInput,
-} from '#graphql/generated/schemaTypes';
+import type { LineRequest } from '#entities/shoppingList/domain/lineAdd';
+import { AddedContext } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
+import { addedLineInput } from './lineInputs';
 
-/** A line as a write sends it, under the id the device minted for it. */
-type SentLine = BatchAddShoppingListItemInput & { id: string };
+/** A line as a write asks for it, under the id the device minted for it. */
+type SentLine = LineRequest & { readonly id: string };
 
 /** Lines as a write sends them, each with the row it shows until the server answers. */
 export interface LinesToSend<TItem> {
@@ -54,21 +53,21 @@ export function newLines(
         itemName: line.name || t('labels.item'),
         quantity: line.quantity,
         quantityInput: line.quantityInput,
-        unitName: line.unitName,
-        category: line.category,
+        unitLabel: line.unitLabel,
+        categoryName: line.categoryName,
         itemId: itemIdOf(item),
         unitId: line.unitId,
-        sortOrder: line.sortOrder,
+        positionKey: line.positionKey,
       }),
     );
     return {
       id: line.id,
       item,
-      ...lineUnitFields(line.unitId, line.unitName),
+      ...lineUnitFields(line.unitId, line.unitLabel),
       ...(line.quantity != null && { quantity: line.quantity }),
       ...(line.notes != null && { notes: line.notes }),
-      ...(line.category != null && { category: line.category }),
-      ...(line.sortOrder != null && { sortOrder: line.sortOrder }),
+      ...(line.categoryName != null && { categoryName: line.categoryName }),
+      ...(line.positionKey != null && { positionKey: line.positionKey }),
       ...(line.source && {
         recipeContext: {
           ...line.source,
@@ -81,7 +80,7 @@ export function newLines(
 }
 
 /** The create of `list` under `id`, carrying `lines`; a setting it does not carry is left out, never sent null. */
-export function newListWrite<TItem extends BatchAddShoppingListItemInput>(
+export function newListWrite<TItem extends SentLine>(
   list: NewShoppingList,
   id: string,
   owner: CreateListInputs['owner'],
@@ -103,7 +102,12 @@ export function newListWrite<TItem extends BatchAddShoppingListItemInput>(
           },
         }),
         ...(list.mealPlanId != null && { mealPlanId: list.mealPlanId }),
-        ...(lines.items.length > 0 && { items: [...lines.items] }),
+        ...(lines.items.length > 0 && {
+          items: lines.items.map(line => ({
+            ...addedLineInput(line),
+            id: line.id,
+          })),
+        }),
       },
     },
     inputs: {

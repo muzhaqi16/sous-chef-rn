@@ -47,16 +47,16 @@ export function useProductBrandListings(
     const list = lists?.find(held => held.id === match.brandList.id);
     // A match stays on the item after its list or entry is gone.
     const entry = list?.brands.find(brand => brand.entryId === match.entry.id);
-    if (!list?.enabled || !entry) continue;
+    if (!list?.isEnabled || !entry) continue;
     byList.set(list.id, {
       key: `${list.id}:${entry.entryId}`,
       listName: list.name,
-      viaParent: match.viaParent ? entry.name : null,
+      viaParent: match.isMatchedViaParent ? entry.name : null,
       reason: entry.reason,
     });
   }
   for (const list of lists ?? []) {
-    if (!list.enabled) continue;
+    if (!list.isEnabled) continue;
     const entry = list.brands.find(brand => brand.brandId === scannedBrandId);
     if (!entry) continue;
     byList.set(list.id, {

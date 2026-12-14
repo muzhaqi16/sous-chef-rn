@@ -102,7 +102,7 @@ describe('usePantryRestock', () => {
     });
     expect(sentRestock(server)).toMatchObject({
       id: ROW_ID,
-      amount: { measured: { quantity: 2 } },
+      quantity: { measured: { value: 2, unit: { id: 'unit-bag' } } },
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });
@@ -114,7 +114,7 @@ describe('usePantryRestock', () => {
         pantryItemUsage: {
           pantryItem: {
             id: ROW_ID,
-            quantity: 6,
+            quantity: { value: 6 },
             expiresOn: '2026-10-15',
             version: 5,
           },
@@ -150,7 +150,7 @@ describe('usePantryRestock', () => {
   });
 
   it('puts the amount and the batch count back when the restock is refused', async () => {
-    const { result } = restockOver(refused('VALIDATION_FAILED', 'amount'));
+    const { result } = restockOver(refused('VALIDATION_FAILED', 'quantity'));
 
     expect(
       await restock(result, {
@@ -168,7 +168,7 @@ describe('usePantryRestock', () => {
 
   it('runs the handler the caller gave for a refusal code', async () => {
     const onUnitInvalid = jest.fn();
-    const { result } = restockOver(refused('UNIT_INVALID', 'amount'), null);
+    const { result } = restockOver(refused('UNIT_INVALID', 'quantity'), null);
 
     await restock(result, {
       amount: { measured: { quantity: 1, unitId: 'unit-slice' } },
@@ -190,7 +190,7 @@ describe('usePantryRestock', () => {
       });
 
       expect(sentRestock(server)).toMatchObject({
-        amount: { measured: { quantity: 1, unitId: 'unit-bag' } },
+        quantity: { measured: { value: 1, unit: { id: 'unit-bag' } } },
       });
     });
 
@@ -209,13 +209,13 @@ describe('usePantryRestock', () => {
       expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
       expect(sentRestock(server)).toMatchObject({
         id: ROW_ID,
-        amount: { packages: { count: 2 } },
+        quantity: { packages: { count: 2 } },
       });
     });
 
     it('says when the server could not size the packages', async () => {
       const { result } = restockOver(
-        refused('VALIDATION_FAILED', 'amount.packages.size'),
+        refused('VALIDATION_FAILED', 'quantity.packages.size'),
         null,
       );
 
@@ -245,8 +245,8 @@ describe('usePantryRestock', () => {
       const added = server.requestsFor(CreatePantryItemDocument);
       expect(added).toHaveLength(1);
       expect(added[0]?.input).toMatchObject({
-        amount: { packages: { count: 1, unitId: 'unit-box' } },
-        forceAdd: true,
+        quantity: { packages: { count: 1, unit: { id: 'unit-box' } } },
+        shouldForceAdd: true,
       });
     });
 
@@ -261,7 +261,12 @@ describe('usePantryRestock', () => {
       });
 
       expect(sentRestock(server)).toMatchObject({
-        amount: { packages: { count: 6, size } },
+        quantity: {
+          packages: {
+            count: 6,
+            size: { value: 250, unit: { id: 'unit-ml' } },
+          },
+        },
       });
     });
   });

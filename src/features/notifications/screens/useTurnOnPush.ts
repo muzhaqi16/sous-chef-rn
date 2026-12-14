@@ -44,7 +44,7 @@ export function useTurnOnPush(
       return false;
     }
 
-    const saved = await writeSettings({ ...alongside, pushEnabled: true });
+    const saved = await writeSettings({ ...alongside, isPushEnabled: true });
     if (!saved) {
       alertService.alert(t('labels.error'), t('notifications.updateFailed'));
       return false;

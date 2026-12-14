@@ -37,11 +37,11 @@ const sentIds = (server: EdgeServer, document: DocumentNode) =>
     .map(({ input }) => (isRecord(input) ? input.id : undefined));
 
 /** The person with no home yet, signed in under a verified email unless said. */
-const withNoHome = (server: EdgeServer, { emailVerified = true } = {}) =>
+const withNoHome = (server: EdgeServer, { isEmailVerified = true } = {}) =>
   renderHookOnDevice(
     () => useHomeMutations({ setSelectedPantryId: jest.fn() }),
     {
-      seed: [anAccount({ id: 'user-1', emailVerified }), noHomes],
+      seed: [anAccount({ id: 'user-1', isEmailVerified }), noHomes],
       link: server.link,
     },
   );
@@ -60,8 +60,8 @@ describe('creating a home', () => {
         input: expect.objectContaining({
           id: expect.any(String),
           name: 'My Home',
-          allowJoinCode: true,
-          createDefaultPantry: false,
+          isJoinLinkEnabled: true,
+          shouldCreateDefaultPantry: false,
         }),
       },
     ]);
@@ -70,10 +70,10 @@ describe('creating a home', () => {
   it.each([
     [
       'as asked',
-      { emailVerified: true },
+      { isEmailVerified: true },
       { name: 'Test', allowJoinCode: false },
     ],
-    ['for an unverified email', { emailVerified: false }, 'Test'],
+    ['for an unverified email', { isEmailVerified: false }, 'Test'],
   ])('opens no join code %s', async (_, account, home) => {
     const server = creating();
     const { result } = withNoHome(server, account);
@@ -82,7 +82,10 @@ describe('creating a home', () => {
 
     expect(server.requestsFor(CreateHomeDocument)).toEqual([
       {
-        input: expect.objectContaining({ name: 'Test', allowJoinCode: false }),
+        input: expect.objectContaining({
+          name: 'Test',
+          isJoinLinkEnabled: false,
+        }),
       },
     ]);
   });

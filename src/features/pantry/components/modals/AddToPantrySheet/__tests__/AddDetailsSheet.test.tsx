@@ -57,7 +57,7 @@ const location = (
   name,
   type: StorageType.Cabinet,
   isDefault: false,
-  temperature,
+  storageState: temperature,
 });
 const LOCATIONS = [
   location('loc-freezer', 'Chest freezer', StorageState.Frozen),
@@ -359,7 +359,7 @@ describe('what one package holds', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { netWeight: { netWeight: 5, netWeightUnitId: 'oz' } },
+      input: { packageSize: { value: 5, unit: { id: 'oz' } } },
     });
   });
 
@@ -378,7 +378,7 @@ describe('what one package holds', () => {
     expect(await sentAdd()).toMatchObject({
       input: {
         measurementProfile: {
-          portionUnitId: 'can',
+          portionUnit: { id: 'can' },
           portionsPerTrackingUnit: 6,
         },
       },
@@ -415,9 +415,9 @@ describe('units typed, not picked', () => {
 
     expect(await sentAdd()).toMatchObject({
       input: {
-        amount: { measured: { unit: { id: 'pack' } } },
+        quantity: { measured: { unit: { id: 'pack' } } },
         measurementProfile: {
-          portionUnitId: 'can',
+          portionUnit: { id: 'can' },
           portionsPerTrackingUnit: 8,
         },
       },
@@ -473,7 +473,7 @@ describe('where it is kept', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { storage: { location: { name: 'Attic' } } },
+      input: { storage: { storageLocation: { name: 'Attic' } } },
     });
   });
 
@@ -489,7 +489,7 @@ describe('where it is kept', () => {
     await submit();
 
     expect(await sentAdd()).toMatchObject({
-      input: { storage: { location: { name: 'Attic' } } },
+      input: { storage: { storageLocation: { name: 'Attic' } } },
     });
   });
 });

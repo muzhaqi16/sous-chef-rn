@@ -35,8 +35,8 @@ import {
 const COOK = {
   id: 'u1',
   email: 'cook@example.com',
-  emailVerified: false,
-  onBoarded: true,
+  isEmailVerified: false,
+  isOnboarded: true,
 };
 const CODE = '123456';
 
@@ -49,7 +49,7 @@ const answering = () =>
     .answers(VerifyEmailDocument, {
       verifyEmail: {
         __typename: 'VerifyEmailPayload',
-        user: { __typename: 'User', id: COOK.id, emailVerified: true },
+        user: { __typename: 'User', id: COOK.id, isEmailVerified: true },
       },
     })
     .answers(ResendVerificationEmailDocument, {
@@ -178,7 +178,7 @@ describe('the sign-in gate', () => {
     expect(server.requestsFor(VerifyEmailDocument)).toEqual([
       { input: { code: CODE, email: COOK.email } },
     ]);
-    expect(useStore.getState().user?.emailVerified).toBe(true);
+    expect(useStore.getState().user?.isEmailVerified).toBe(true);
     // The root navigator swaps the gate away; it draws nothing meanwhile.
     expect(view.toJSON()).toBeNull();
   });
@@ -196,7 +196,7 @@ describe('the sign-in gate', () => {
     expect(
       screen.getByLabelText(t('auth.verificationCodeInputLabel')),
     ).toHaveDisplayValue('');
-    expect(useStore.getState().user?.emailVerified).toBe(false);
+    expect(useStore.getState().user?.isEmailVerified).toBe(false);
   });
 
   it('says a code that never reached the server failed, instead of doing nothing', async () => {
@@ -294,7 +294,7 @@ describe('the sign-in gate', () => {
 
   it('draws nothing for a verified user or with no one signed in', async () => {
     const verified = await openCodeEntry('gate', {
-      user: { ...COOK, emailVerified: true },
+      user: { ...COOK, isEmailVerified: true },
     });
     expect(verified.view.toJSON()).toBeNull();
     verified.view.unmount();
@@ -325,7 +325,7 @@ describe('opened from inside the app', () => {
     typeCode();
     await answered(server, VerifyEmailDocument);
 
-    expect(useStore.getState().user?.emailVerified).toBe(true);
+    expect(useStore.getState().user?.isEmailVerified).toBe(true);
     expect(toastService.success).toHaveBeenCalledWith(
       t('auth.emailVerifiedToast'),
     );

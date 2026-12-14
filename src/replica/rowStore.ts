@@ -222,8 +222,6 @@ export class RowStore {
     readonly opening: RowDatabaseOpening,
     /** Whether a table holding rows was brought to a new definition. */
     readonly migrated: boolean,
-    /** Whether this open made the database: it held no table before. */
-    readonly created: boolean,
   ) {}
 
   /**
@@ -257,7 +255,7 @@ export class RowStore {
       connection.close();
       throw error;
     }
-    return new RowStore(connection, opening, changed, created);
+    return new RowStore(connection, opening, changed);
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {

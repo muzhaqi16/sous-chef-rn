@@ -5,7 +5,7 @@ import { QuantityInputFeedback } from '../QuantityInputFeedback';
 const cups = (quantity: number) => ({
   quantity,
   unit: { symbol: 'cup' },
-  displayAsFraction: true,
+  isDisplayedAsFraction: true,
 });
 
 const props = {
@@ -40,7 +40,7 @@ describe('QuantityInputFeedback', () => {
     const dozens = {
       quantity: 3,
       unit: { symbol: 'doz' },
-      displayAsFraction: null,
+      isDisplayedAsFraction: null,
     };
     const { rerender } = render(
       <QuantityInputFeedback
@@ -50,7 +50,7 @@ describe('QuantityInputFeedback', () => {
         remaining={{
           quantity: 11,
           unit: { symbol: 'pc' },
-          displayAsFraction: false,
+          isDisplayedAsFraction: false,
         }}
       />,
     );
@@ -64,7 +64,7 @@ describe('QuantityInputFeedback', () => {
         remaining={{
           quantity: -4,
           unit: { symbol: 'pc' },
-          displayAsFraction: false,
+          isDisplayedAsFraction: false,
         }}
       />,
     );

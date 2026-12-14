@@ -38,7 +38,7 @@ const reading = (
   unitId,
   symbol,
   localizedSymbol: symbol,
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   type,
 });
 

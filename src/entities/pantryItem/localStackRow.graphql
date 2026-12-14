@@ -27,7 +27,7 @@ fragment localStackRow_item on Item {
     perspective
     isPrimary
     status
-    credit {
+    imageCredit {
       text
       license
       licenseUrl
@@ -60,8 +60,10 @@ fragment localStackRow_item on Item {
       calcium
       iron
       potassium
-      servingSize
-      servingUnit
+      servingSize {
+        value
+        unitText
+      }
     }
     typicalOf {
       version

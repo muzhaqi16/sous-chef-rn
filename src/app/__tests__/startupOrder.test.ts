@@ -52,8 +52,8 @@ beforeEach(() => {
     user: {
       id: 'u-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     accessToken: 'token-1',
     refreshToken: 'refresh-1',

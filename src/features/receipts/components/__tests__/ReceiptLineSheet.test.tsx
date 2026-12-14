@@ -18,6 +18,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { ReceiptLineSheet } from '../ReceiptLineSheet';
 import { useEarlierPurchases } from '../../hooks/useEarlierPurchases';
 import { EarlierPurchasesOfItemDocument } from '../../hooks/useEarlierPurchases.generated';
+import type { ReceiptLineFact } from '#features/receipts/domain/lineFact';
 import { receiptsTestIDs } from '../../testIDs';
 import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { checkInLineToSend } from '../../offline/checkInLine';
@@ -131,9 +132,9 @@ const earlierPurchases = (version?: number, quantity = 12) => ({
         node: {
           id: EGGS,
           version: read,
-          purchaseDate: '2026-11-15T15:00:00.000Z',
-          quantity,
-          unitSymbol: 'pc',
+          purchasedAt: '2026-11-15T15:00:00.000Z',
+          quantity: { value: quantity },
+          unitText: 'pc',
           purchasedBy: { id: ME },
         },
       })),
@@ -206,7 +207,7 @@ const renderSheet = (
     refusal,
   }: {
     choice?: ReturnType<typeof lineChoice>;
-    refusal?: { message: string; on?: string };
+    refusal?: { message: string; on?: ReceiptLineFact };
   } = {},
 ) => openSheet({ line, choice, refusal });
 
@@ -420,26 +421,29 @@ describe('the receipt for an earlier purchase', () => {
     expect(sentAsReceiptFor(saved(onSave))).toEqual({ id: EGGS, version: 4 });
   });
 
-  // A conflicting fact fails the line on that field, for review.
-  it('shows a refusal on the field it names', async () => {
-    renderSheet(MILK, {
-      choice: lineChoice({
-        price: MILK.price,
-        notStocked: true,
-        existingPurchase: pickedPurchase(EGGS, 3),
-      }),
-      refusal: {
-        message: t('receipts.review.purchaseDiffersPaid'),
-        on: 'totalPaid',
-      },
-    });
+  // A conflicting fact fails the line on that field, for review, never by the
+  // purchase. The quantity input renders nothing here (mocked above).
+  it.each([
+    ['quantity', t('receipts.review.purchaseDiffersAmount'), false],
+    ['price', t('receipts.review.purchaseDiffersPaid'), true],
+    ['item', t('receipts.review.purchaseDiffersItem'), true],
+  ] as const)(
+    'shows a refusal on its %s under that field',
+    async (on, message, fieldShown) => {
+      renderSheet(MILK, {
+        choice: lineChoice({
+          price: MILK.price,
+          notStocked: true,
+          existingPurchase: pickedPurchase(EGGS, 3),
+        }),
+        refusal: { message, on },
+      });
 
-    await drainTimers();
-    expect(screen.getByTestId('field-Total paid-error')).toHaveTextContent(
-      t('receipts.review.purchaseDiffersPaid'),
-    );
-    expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
-  });
+      await drainTimers();
+      expect(screen.queryByTestId(receiptsTestIDs.lineRefusal)).toBeNull();
+      expect(screen.queryByText(message) !== null).toBe(fieldShown);
+    },
+  );
 
   // The milk's purchase picked, then the line made cream: Save books the
   // price on a new purchase of the cream and stocks it, never on the milk's.

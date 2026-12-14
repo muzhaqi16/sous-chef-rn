@@ -24,8 +24,10 @@ import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { DEFAULT_CURRENCY } from '#domain/currency';
+import { unitIdOf } from '#/test-utils/builders/reference';
 import {
   useEditList,
+  useEditListLine,
   usePurchaseListLine,
   useRemoveListLines,
 } from '../listWrites';
@@ -148,6 +150,29 @@ describe('a tick', () => {
   });
 });
 
+describe("a line's quantity changed alone", () => {
+  it('is sent in the unit the line holds: 2 cans made 4 sends 4 cans', async () => {
+    const server = queuing();
+    const { result } = renderHookOnDevice(() => useEditListLine(), {
+      seed: [milk({ quantity: 2, unit: 'can' })],
+      link: server.link,
+    });
+
+    act(() => {
+      void result.current.setQuantity('line-1', '4', null);
+    });
+    await server.receives(UpdateShoppingListItemDocument);
+
+    expect(sent(server)).toEqual([
+      {
+        id: 'line-1',
+        version: 3,
+        quantity: { value: '4', unit: { id: unitIdOf('can') } },
+      },
+    ]);
+  });
+});
+
 describe("store mode's mark", () => {
   it('puts an open line in the cart, naming the product bought', async () => {
     const server = new EdgeServer();
@@ -162,7 +187,7 @@ describe("store mode's mark", () => {
       expect.objectContaining({
         purchaseTracking: {
           isPurchased: true,
-          purchasedItem: { variation: 'var-1' },
+          purchasedItem: { variationId: 'var-1' },
         },
       }),
     ]);
@@ -212,7 +237,7 @@ describe('a recorded purchase', () => {
           isPurchased: true,
           purchasedQuantity: 2,
           purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
-          purchasedItem: { variation: 'var-1' },
+          purchasedItem: { variationId: 'var-1' },
         },
       },
     ]);
@@ -233,9 +258,7 @@ describe('a recorded purchase', () => {
             purchasedQuantity: 2,
             purchasedPrice: { amount: 4.5, currencyCode: 'EUR' },
           },
-          unit: null,
-          unitName: null,
-          amount: null,
+          unitLabel: null,
         },
         shoppingList: { id: 'list-1' },
       },
@@ -378,7 +401,7 @@ const stopTrackingPrices: ListChange = [
 describe("a list's settings", () => {
   it.each<[...ListChange, Record<string, unknown>]>([
     [...rename, { name: 'Weekly Run' }],
-    [...stopTrackingPrices, { settings: { priceTracking: false } }],
+    [...stopTrackingPrices, { settings: { isPriceTrackingEnabled: false } }],
   ])(
     'keep %s queued, sent at the version held, and it stands',
     async (_, change, read, shown, input) => {

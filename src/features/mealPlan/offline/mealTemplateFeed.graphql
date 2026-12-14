@@ -16,7 +16,7 @@ query MealTemplateFeedChanges($input: SyncChangesInput!) {
         version
         name
         description
-        category
+        templateCategory
         tags
         durationDays
         defaultServings
@@ -71,7 +71,7 @@ query MealTemplateFeedSnapshot($input: SyncSnapshotsInput!) {
           version
           name
           description
-          category
+          templateCategory
           tags
           durationDays
           defaultServings

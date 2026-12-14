@@ -193,7 +193,7 @@ const toNotification = (row: NotificationRow): Notification => {
   return {
     id: row.id,
     type: row.type,
-    category: row.category ?? 'SYSTEM',
+    notificationCategory: row.notificationCategory ?? 'SYSTEM',
     priority: row.priority,
     isAuthoredContent: row.isAuthoredContent,
     title: row.title,
@@ -221,7 +221,11 @@ const readFeed = (
     rowDb(store)
       .select()
       .from(notificationRows)
-      .where(category ? eq(notificationRows.category, category) : undefined)
+      .where(
+        category
+          ? eq(notificationRows.notificationCategory, category)
+          : undefined,
+      )
       .orderBy(desc(notificationRows.sentAt))
       .all(),
     previous,

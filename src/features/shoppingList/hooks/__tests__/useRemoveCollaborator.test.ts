@@ -15,7 +15,7 @@ const applied: Answer = server =>
     removeShoppingListCollaborator: {
       __typename: 'RemoveShoppingListCollaboratorPayload',
       converged: false,
-      collaborator: { id: 'collab-1' },
+      shoppingListCollaborator: { id: 'collab-1' },
     },
   });
 // Removed twice: the server reads the missing row as the removal it asked for.
@@ -24,7 +24,7 @@ const converged: Answer = server =>
     removeShoppingListCollaborator: {
       __typename: 'RemoveShoppingListCollaboratorPayload',
       converged: true,
-      collaborator: null,
+      shoppingListCollaborator: null,
     },
   });
 // The list itself was deleted meanwhile, so there is no row to find.

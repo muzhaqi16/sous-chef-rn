@@ -55,7 +55,7 @@ describe('store persist options', () => {
       ['preferredCurrency', 'EUR'],
       // An opt-out whose default is the OPPOSITE of the user's choice: losing
       // it turns every tutorial back on for someone who switched them off.
-      ['showTutorials', false],
+      ['isTutorialsEnabled', false],
     ])('round-trips %s through persist and rehydrate', (key, value) => {
       const { partialize } = useStore.persist.getOptions();
       const source = { ...useStore.getState(), [key]: value };

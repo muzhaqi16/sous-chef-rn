@@ -8,28 +8,62 @@ fragment PantryItemBatchReaders on PantryItemBatch {
   }
   createdAt
   depletedAt
-  expiresAtIsManual
   expiresOn
   expiryKind
+  isExpiryManual
   isOpened
-  netWeight
   notes
   openedAt
   packageSize {
-    ...MeasureReaders
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unitId
+    value
   }
   pantryItemId
   portionsPerTrackingUnit
   purchase {
     id
-    purchaseDate
+    purchasedAt
     version
   }
-  quantity
-  remaining {
-    ...MeasureReaders
+  quantity {
+    value
   }
-  remainingNetWeight
+  remaining {
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unitId
+    value
+  }
   status
   store {
     id

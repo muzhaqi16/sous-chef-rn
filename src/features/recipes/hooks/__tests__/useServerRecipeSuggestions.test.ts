@@ -119,7 +119,7 @@ describe('useServerRecipeSuggestions', () => {
           first: 20,
           today: todayKey(),
           homeId,
-          excludeDietaryConflicts: true,
+          shouldExcludeDietaryConflicts: true,
         },
       ]);
     },

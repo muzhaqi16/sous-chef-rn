@@ -17,7 +17,7 @@ import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
+import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import {
   AddItemToShoppingListDocument,
@@ -30,8 +30,8 @@ import {
   type ShoppingItemFormData,
 } from '#features/shoppingList/hooks/shoppingItemFormConfig';
 import {
-  AutocompleteCategoriesDocument,
-  AutocompleteItemsDocument,
+  CategorySuggestionsDocument,
+  ItemSuggestionsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
@@ -79,8 +79,8 @@ const MILK = aListLine({
  */
 const catalog = () =>
   new EdgeServer()
-    .answers(AutocompleteItemsDocument, {
-      autocompleteItems: { suggestions: [] },
+    .answers(ItemSuggestionsDocument, {
+      itemSuggestions: [],
     })
     .answersFrom(SearchUnitsDocument, variables => {
       const query: unknown = variables.query;
@@ -91,15 +91,17 @@ const catalog = () =>
       };
     })
     .answers(SearchBrandsDocument, {
-      brands: {
+      brandsConnection: {
         edges: [{ node: { id: 'brand-horizon', name: 'Horizon' } }],
       },
     })
     .answers(SearchStoresDocument, {
-      stores: { edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }] },
+      storesConnection: {
+        edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }],
+      },
     })
-    .answers(AutocompleteCategoriesDocument, {
-      autocompleteCategories: { suggestions: [] },
+    .answers(CategorySuggestionsDocument, {
+      categorySuggestions: [],
     });
 
 /** The queue takes an add: it answers with its payload null. */
@@ -358,12 +360,11 @@ describe('an add', () => {
 
     expect(sentLine(server)).toMatchObject({
       item: { inline: { name: 'Oat milk' } },
-      quantity: '2',
-      unit: { id: 'unit-l' },
+      quantity: { value: '2', unit: { id: 'unit-l' } },
       brand: { id: 'brand-horizon' },
-      netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' },
+      packageSize: { value: 500, unit: { id: 'unit-g' } },
       pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
-      priority: 2,
+      priority: Priority.High,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
     });
@@ -372,27 +373,25 @@ describe('an add', () => {
 
   it('takes a catalog item’s name, unit and category', async () => {
     const server = renderForm({
-      server: addTaken().answers(AutocompleteItemsDocument, {
-        autocompleteItems: {
-          suggestions: [
-            {
-              id: 'item-milk',
-              name: 'Whole milk',
-              defaultUnit: {
-                id: 'unit-l',
-                name: 'liter',
-                symbol: 'L',
-                localizedSymbol: 'L',
-                localizedSymbolForms: { one: 'L', other: 'L' },
-              },
-              category: { id: 'cat-dairy', name: 'Dairy' },
+      server: addTaken().answers(ItemSuggestionsDocument, {
+        itemSuggestions: [
+          {
+            id: 'item-milk',
+            name: 'Whole milk',
+            defaultUnit: {
+              id: 'unit-l',
+              name: 'liter',
+              symbol: 'L',
+              localizedSymbol: 'L',
+              localizedSymbolForms: { one: 'L', other: 'L' },
             },
-          ],
-        },
+            category: { id: 'cat-dairy', name: 'Dairy' },
+          },
+        ],
       }),
     });
 
-    await pick(server, ADD.nameInput, 'Whole', AutocompleteItemsDocument);
+    await pick(server, ADD.nameInput, 'Whole', ItemSuggestionsDocument);
     expect(screen.getByTestId(ADD.nameInput)).toHaveDisplayValue('Whole milk');
     expect(screen.getByTestId(ADD.unitPicker)).toHaveDisplayValue('L');
     expect(
@@ -402,8 +401,8 @@ describe('an add', () => {
     await server.answered(AddItemToShoppingListDocument);
 
     expect(sentLine(server)).toMatchObject({
-      unit: { id: 'unit-l' },
-      category: 'Dairy',
+      quantity: { value: '1', unit: { id: 'unit-l' } },
+      categoryName: 'Dairy',
     });
   });
 
@@ -416,7 +415,10 @@ describe('an add', () => {
     await save(ADD);
     await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(server)).toMatchObject({ quantity: '2.5' });
+    // A figure naming no unit is in pieces.
+    expect(sentLine(server)).toMatchObject({
+      quantity: { value: '2.5', unit: { name: 'piece' } },
+    });
   });
 
   it('asks for no price, and sends none, with prices turned off', async () => {

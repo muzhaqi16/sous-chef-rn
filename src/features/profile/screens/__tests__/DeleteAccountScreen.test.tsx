@@ -6,7 +6,7 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { CanDeleteAccountDocument } from '#operations/auth/user.generated';
+import { AccountDeletionEligibilityDocument } from '#operations/auth/user.generated';
 import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
 import { DeleteAccountScreen } from '../DeleteAccountScreen';
 import type { BaseInputProps } from '#components/molecules/BaseInput/BaseInput';
@@ -62,9 +62,9 @@ jest.mock('#components/molecules/Loading', () => {
 
 /** A server that answers whether the account may go: blocked by `blockers`. */
 const deciding = (blockers: DeletionBlocker[]) =>
-  new EdgeServer().answers(CanDeleteAccountDocument, {
-    canDeleteAccount: {
-      __typename: 'CanDeleteAccountResult',
+  new EdgeServer().answers(AccountDeletionEligibilityDocument, {
+    accountDeletionEligibility: {
+      __typename: 'AccountDeletionEligibility',
       canDelete: blockers.length === 0,
       blockers,
     },
@@ -154,7 +154,7 @@ describe('DeleteAccountScreen - loading state', () => {
   });
 
   it('shows loading state when checking eligibility', () => {
-    openOn(deciding([]).holds(CanDeleteAccountDocument));
+    openOn(deciding([]).holds(AccountDeletionEligibilityDocument));
     expect(screen.getByText('Checking account status...')).toBeTruthy();
   });
 });
@@ -167,7 +167,7 @@ describe('DeleteAccountScreen - error state', () => {
   it('shows error state on eligibility check failure', async () => {
     openOn(
       new EdgeServer().fails(
-        CanDeleteAccountDocument,
+        AccountDeletionEligibilityDocument,
         new Error('Network error'),
       ),
     );
@@ -184,7 +184,7 @@ describe('DeleteAccountScreen - error state', () => {
 
   it('asks again on a retry after an error', async () => {
     const server = new EdgeServer().fails(
-      CanDeleteAccountDocument,
+      AccountDeletionEligibilityDocument,
       new Error('Network error'),
     );
     openOn(server);
@@ -193,7 +193,9 @@ describe('DeleteAccountScreen - error state', () => {
     await userEvent.setup().press(screen.getByText('Retry'));
     await drainTimers();
 
-    expect(server.requestsFor(CanDeleteAccountDocument)).toHaveLength(2);
+    expect(server.requestsFor(AccountDeletionEligibilityDocument)).toHaveLength(
+      2,
+    );
   });
 });
 

@@ -27,7 +27,6 @@ describe('RecipeCategoryFields', () => {
   const defaultState: RecipeFormState = {
     name: 'Test Recipe',
     description: '',
-    imageUrl: '',
     videoUrl: '',
     servings: '4',
     prepTimeMinutes: '10',

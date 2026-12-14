@@ -33,7 +33,7 @@ export function pantryActionShared(
     leftAfter: drawn => ({
       quantity: state.trackingQuantity - drawn,
       unit: state.trackingUnit,
-      displayAsFraction: state.displayAsFractionOf(state.trackingUnitId),
+      isDisplayedAsFraction: state.displayAsFractionOf(state.trackingUnitId),
     }),
     packagesOfNetWeight: () => null,
     pantryItemId: 'pi1',
@@ -74,7 +74,7 @@ export function eggsShared(
       return {
         quantity: shown.quantity,
         unit: shown.unit,
-        displayAsFraction: shown.unit === PIECE ? false : null,
+        isDisplayedAsFraction: shown.unit === PIECE ? false : null,
       };
     },
   });

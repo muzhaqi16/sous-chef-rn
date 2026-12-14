@@ -218,7 +218,7 @@ export type NotificationAction =
 export interface Notification {
   readonly id: string;
   readonly type: NotificationType;
-  readonly category: NotificationCategory;
+  readonly notificationCategory: NotificationCategory;
   readonly priority: NotificationPriority;
   /**
    * Whether a person wrote `title` and `message`. Only then do they reach the

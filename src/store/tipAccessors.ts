@@ -36,7 +36,7 @@ export const recordTipFact = (userId: string, fact: TipFact): void => {
 export const hasTipFact = (fact: TipFact, userId?: string): boolean =>
   !!userId && (useStore.getState().tipFacts[userId] ?? []).includes(fact);
 
-/** A sign-in here; `onBoarded`: the account was already set up. */
-export const recordSignIn = (userId: string, onBoarded: boolean): void => {
-  useStore.getState().recordSignIn(userId, onBoarded);
+/** A sign-in here; `isOnboarded`: the account was already set up. */
+export const recordSignIn = (userId: string, isOnboarded: boolean): void => {
+  useStore.getState().recordSignIn(userId, isOnboarded);
 };

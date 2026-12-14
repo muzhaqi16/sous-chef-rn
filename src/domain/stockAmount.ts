@@ -58,7 +58,7 @@ interface StockAmountOptions {
   packageSize?: PackageSize | null;
   /**
    * The unit `quantity` is in: a measured amount's, or the COUNT unit packages
-   * are counted in. Omitted, the write's default unit.
+   * are counted in. Omitted or empty, the unit of the record it lands on.
    */
   unitId?: string | null;
 }
@@ -76,11 +76,11 @@ export function stockAmountOf(
       packages: {
         count: quantity,
         ...(packageSize ? { size: packageSize } : {}),
-        ...(unitId == null ? {} : { unitId }),
+        ...(unitId ? { unitId } : {}),
       },
     };
   }
-  return { measured: unitId == null ? { quantity } : { quantity, unitId } };
+  return { measured: unitId ? { quantity, unitId } : { quantity } };
 }
 
 /** What one package holds, as a person states it: 5 lb, or 10 can. */

@@ -26,9 +26,6 @@ fragment ItemReaders on Item {
     isPrimary
   }
   description
-  displayUnit {
-    id
-  }
   imageCredit {
     license
     licenseUrl
@@ -47,10 +44,30 @@ fragment ItemReaders on Item {
     upc
   }
   name
-  netWeight
+  netWeight {
+    unitId
+    value
+  }
   netWeightKind
   packageSize {
-    ...MeasureReaders
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unitId
+    value
   }
   packs {
     container {
@@ -58,12 +75,32 @@ fragment ItemReaders on Item {
     }
     count
     each {
-      ...MeasureReaders
+      imperial {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      metric {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      unitId
+      value
     }
   }
   photos {
     id
     ...ItemPhotoReaders
+  }
+  preferredTrackingUnit {
+    id
   }
   primaryUpc
   quickAddUnit {

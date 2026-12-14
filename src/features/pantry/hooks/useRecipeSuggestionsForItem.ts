@@ -29,7 +29,9 @@ export function useRecipeSuggestionsForItem(
   // Empty for a name the API would refuse, which leaves nothing to ask about.
   const ingredients = catalogIngredientNames(itemName ? [itemName] : []);
   const asked = ingredients.length > 0;
-  const variables = asked ? { ingredients, first: SUGGESTION_COUNT } : null;
+  const variables = asked
+    ? { ingredientNames: ingredients, first: SUGGESTION_COUNT }
+    : null;
   const readOptions = useCatalogReadOptions(
     CatalogRecipesForItemDocument,
     variables,

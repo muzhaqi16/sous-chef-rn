@@ -16,12 +16,13 @@ import { WastePantryItemBatchDocument } from '#features/pantry/graphql/pantry.ge
 import { alertService } from '#services/alertService';
 import { useWastePantryItemBatch } from '../useWastePantryItemBatch';
 
-// A stack of 5 whose batch of 2 is thrown out.
+// A stack of 5, held at version 4, whose batch of 2 is thrown out.
 const stack = aPantry({
   id: 'p1',
   items: [
     aPantryItem({
       id: 'stack-1',
+      version: 4,
       quantity: 5,
       batches: [
         aPantryItemBatch({ id: 'b1', quantity: 2 }),
@@ -70,7 +71,9 @@ describe('useWastePantryItemBatch', () => {
     expect(server.requestsFor(WastePantryItemBatchDocument)).toEqual([
       {
         input: expect.objectContaining({
-          id: 'b1',
+          batchId: 'b1',
+          // The batch's own version, not its stack's.
+          version: 1,
           wasteReason: 'MOLD',
           isComposted: false,
           isRecycled: false,
@@ -90,7 +93,7 @@ describe('useWastePantryItemBatch', () => {
         __typename: 'ValidationError',
         code: 'VALIDATION_FAILED',
         message: 'bad batch',
-        issues: [{ path: 'id' }],
+        issues: [{ path: 'notes' }],
       },
     });
     const { result } = wasteOn(server);
@@ -110,5 +113,22 @@ describe('useWastePantryItemBatch', () => {
       'Error',
       'Could not mark this as wasted.',
     );
+  });
+
+  it('sends nothing for a batch the device holds no version of', async () => {
+    const server = new EdgeServer();
+    const { result } = wasteOn(server);
+
+    let settled: unknown;
+    await act(async () => {
+      settled = await result.current.write.wasteBatch(
+        { ...batch, id: 'b-unheld' },
+        details,
+      );
+    });
+
+    expect(settled).toBe('failed');
+    expect(server.requestsFor(WastePantryItemBatchDocument)).toEqual([]);
+    expect(result.current.stack).toMatchObject({ quantity: 5 });
   });
 });

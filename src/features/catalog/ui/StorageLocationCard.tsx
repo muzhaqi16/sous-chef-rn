@@ -29,9 +29,9 @@ interface StorageLocationCardLocation {
   type: StorageType;
   name: string;
   color?: string | null;
-  temperature?: StorageState | null;
+  storageState?: StorageState | null;
   capacity?: number | null;
-  capacityUnit?: string | null;
+  capacityUnitText?: string | null;
   itemCount?: number;
   description?: string | null;
   parentLocation?: { id: string } | null;
@@ -72,11 +72,11 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
     knownEntry(STORAGE_TYPE_LABEL_KEYS, location.type) ??
     STORAGE_TYPE_LABEL_KEYS.CUSTOM;
   const typeLabel = t(`storageLocationForm.${typeKey}`);
-  const temperatureLabelKey = location.temperature
-    ? TEMPERATURE_LABEL_KEYS[location.temperature]
+  const temperatureLabelKey = location.storageState
+    ? TEMPERATURE_LABEL_KEYS[location.storageState]
     : null;
   const { capacity } = location;
-  const capacityUnit = firstNonBlank(location.capacityUnit);
+  const capacityUnit = firstNonBlank(location.capacityUnitText);
   let capacityText: string | null = null;
   if (capacity != null && capacity > 0) {
     capacityText = capacityUnit

@@ -24,6 +24,7 @@ const SCALARS = {
   DateTime: 'string',
   Date: 'string',
   LocalDate: 'string',
+  LocalTime: 'string',
   EmailAddress: 'string',
   URL: 'string',
   TimeZone: 'string',

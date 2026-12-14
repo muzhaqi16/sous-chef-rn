@@ -15,10 +15,10 @@ jest.mock('#components/atoms/Icon', () => ({
 const photo = (overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id: 'photo-1',
   url: 'https://cdn.example.com/front.jpg',
-  perspective: 'front',
+  perspective: 'FRONT',
   isPrimary: true,
   status: 'APPROVED',
-  credit: null,
+  imageCredit: null,
   variants: [
     {
       id: 'image-1',
@@ -112,7 +112,7 @@ describe('ItemPhotoCarousel', () => {
     const back = photo({
       id: 'back',
       url: 'https://cdn.example.com/b.jpg',
-      perspective: 'back',
+      perspective: 'BACK',
       isPrimary: false,
       variants: [],
     });
@@ -148,7 +148,7 @@ describe('ItemPhotoCarousel', () => {
       <ItemPhotoCarousel
         photos={[
           photo({
-            credit: {
+            imageCredit: {
               text: 'Open Food Facts',
               license: 'CC BY-SA 3.0',
               licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',

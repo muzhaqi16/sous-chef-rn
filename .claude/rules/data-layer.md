@@ -85,5 +85,5 @@ Review rules; lint holds the rest and names it in its finding. Skill:
 - A `UNIT_INVALID` refusal's `message` is unlocalizable English: its alert is the app's copy around `denial` and `validUnits` (`unitRefusalBody` in `settleMutation.ts`). `fact`
 - `DuplicatePantryItemError` is a member of `createPantryItem`'s result union, not a top-level error: branch on `__typename` and select its fields. `fact`
 - Id-only unit inputs never mint: resolve typed text with `useResolveUnit`/`useHeldUnitResolver` (held units, then `unitBySymbol`); by-name writes mint count units only. `fact`
-- A pre-join preview reads `resolveShareLink`, never `homeByJoinCode`'s member-only connections; `homeLink()` keeps only `HOME_JOIN`. `fact`
+- A pre-join preview reads `shareLinkPreview`, never `homeByJoinCode`'s member-only connections; `homeLink()` keeps only `HOME_JOIN`. `fact`
 - The store-route default walk is read from `storeRoute` with no store and cached as the offline fallback, never from the SDL's enum order or a list. `fact`

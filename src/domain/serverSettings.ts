@@ -4,16 +4,16 @@ import type { AppTheme, UnitSystem } from '#entities/account/domain/account';
 /** The account settings the app writes, under the server's names. */
 export interface SettingValues {
   theme: AppTheme;
-  compactMode: boolean;
-  showTutorials: boolean;
+  isCompactModeEnabled: boolean;
+  isTutorialsEnabled: boolean;
   preferredUnitSystem: UnitSystem;
   /** A language tag, such as 'en' or 'en-US'. */
   language: string;
   /** An IANA time zone, such as America/New_York. */
   timezone: string;
-  storeMode: boolean;
+  isStoreModeEnabled: boolean;
   /** Null until the user answers the price prompt or flips the switch. */
-  budgetAndPrices: boolean | null;
+  isBudgetAndPricesEnabled: boolean | null;
   /** An ISO 4217 code, such as EUR: what the server records a new cost in. */
   preferredCurrency: string;
 }
@@ -28,13 +28,13 @@ type SettingGroup = 'ui' | 'regional' | 'shopping';
  */
 const SETTING_GROUPS = {
   theme: 'ui',
-  compactMode: 'ui',
-  showTutorials: 'ui',
+  isCompactModeEnabled: 'ui',
+  isTutorialsEnabled: 'ui',
   preferredUnitSystem: 'regional',
   language: 'regional',
   timezone: 'regional',
-  storeMode: 'shopping',
-  budgetAndPrices: 'shopping',
+  isStoreModeEnabled: 'shopping',
+  isBudgetAndPricesEnabled: 'shopping',
   preferredCurrency: 'regional',
 } satisfies Record<keyof SettingValues, SettingGroup>;
 
@@ -82,9 +82,9 @@ export const sendsOnline = (updates: SettingsChange): boolean =>
  * settings read; a sign-out puts back these signed-out values.
  */
 export const MIRRORED_SETTING_KEYS = [
-  'showTutorials',
-  'storeMode',
-  'budgetAndPrices',
+  'isTutorialsEnabled',
+  'isStoreModeEnabled',
+  'isBudgetAndPricesEnabled',
   'preferredCurrency',
 ] satisfies SettingKey[];
 
@@ -94,10 +94,10 @@ export type MirroredSettings = Pick<
 >;
 
 export const MIRRORED_SETTINGS: MirroredSettings = {
-  showTutorials: true,
-  storeMode: true,
+  isTutorialsEnabled: true,
+  isStoreModeEnabled: true,
   // Null until the user answers the price prompt or flips the switch.
-  budgetAndPrices: null,
+  isBudgetAndPricesEnabled: null,
   preferredCurrency: DEFAULT_CURRENCY,
 };
 

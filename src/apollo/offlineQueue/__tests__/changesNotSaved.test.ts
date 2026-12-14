@@ -58,8 +58,8 @@ jest.mock('#apollo/clientRegistry', () => ({
 const USER = {
   id: 'user-1',
   email: 'test@souschef.dev',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 const ITEM_ID = 'item-1';
 const ROW = {

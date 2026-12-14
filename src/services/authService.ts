@@ -60,13 +60,13 @@ import {
   landAccountAnswer,
   landRawAccountRow,
 } from '#entities/account/accountRow';
+import { mirroredFrom } from '#domain/serverSettings';
 import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { isRecord } from '#utils/isRecord';
 import {
   deviceRegionCurrency,
   isUnchosenCurrency,
 } from '#domain/regionCurrency';
-import type { MirroredSettings } from '#domain/serverSettings';
 import type {
   NewAccount,
   SignInCredentials,
@@ -148,19 +148,25 @@ async function applyRegionCurrencyDefault(
 }
 
 // The masked AuthPayload resolved into a plain LoginUser via the Apollo cache.
-// Sign-in seeds the settings mirror from it, so it selects every mirrored
-// setting: a new device paints the account's values before any settings read.
 interface ResolvedAuthPayload {
   accessToken: string;
   refreshToken: string;
-  user: LoginUserFragment & {
-    settings: Pick<
-      NonNullable<LoginUserFragment['settings']>,
-      keyof MirroredSettings
-    > | null;
-  };
+  user: LoginUserFragment;
   account: Account_RowFragment | null;
 }
+
+/**
+ * The signed-in user as the store keeps it. Sign-in seeds the settings mirror
+ * from it, so it states every mirrored setting: a new device paints the
+ * account's values before any settings read.
+ */
+const authUserOf = ({ settings, ...user }: LoginUserFragment) => ({
+  ...user,
+  settings: settings && {
+    ...mirroredFrom(settings),
+    preferredCurrency: settings.preferredCurrency,
+  },
+});
 
 // Resolve the masked AuthPayload.user ref into a plain LoginUser by reading
 // from the Apollo cache. The mutation has already written the user entity to
@@ -243,7 +249,7 @@ async function handleLogin(
   // `user`, so setting it first flashes main_app behind the gate. Deciding
   // first commits auth and the final navigation state together.
   let gate: PostSignInGate = null;
-  if (loginCredentials && user.emailVerified && user.onBoarded) {
+  if (loginCredentials && user.isEmailVerified && user.isOnboarded) {
     gate = await sessionHost().postSignInGate(
       user,
       loginCredentials.email,
@@ -252,7 +258,7 @@ async function handleLogin(
     );
   }
 
-  if (!startSession(user, accessToken, refreshToken)) return false;
+  if (!startSession(authUserOf(user), accessToken, refreshToken)) return false;
   if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
@@ -260,17 +266,17 @@ async function handleLogin(
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
-  recordSignIn(user.id, user.onBoarded);
+  recordSignIn(user.id, user.isOnboarded);
 
   // Navigation flow control
-  if (!user.emailVerified) {
+  if (!user.isEmailVerified) {
     // A previous session's "skip for now" doesn't carry into a fresh login;
     // clearing it also keeps resolveNavTarget from routing past this screen.
     recordAccountNavigationState(user.id, { verificationSkipped: false });
     enterAppStage('verification');
     return true;
   }
-  if (!user.onBoarded) {
+  if (!user.isOnboarded) {
     enterAppStage('onboarding');
     return true;
   }
@@ -407,10 +413,21 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
     async () => {
       // Bound to the device, as `login` explains.
       await ensureDeviceId();
-      const acquisition = registrationAcquisition();
+      const tags = registrationAcquisition();
       return requireApolloClient().mutate({
         mutation: RegisterDocument,
-        variables: { input: acquisition ? { ...input, acquisition } : input },
+        variables: {
+          input: tags
+            ? {
+                ...input,
+                acquisition: {
+                  utmSource: tags.source,
+                  utmMedium: tags.medium,
+                  utmCampaign: tags.campaign,
+                },
+              }
+            : input,
+        },
       });
     },
     {
@@ -444,7 +461,7 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   // `register` answers alike for an address that already has an account, so
   // only an unverified account admitted here is a sign-up.
   const user = signedInUser();
-  if (user && !user.emailVerified) {
+  if (user && !user.isEmailVerified) {
     attributeInstallTo(user.id);
     trackFunnelStep('signup_completed', 'email_password');
   }

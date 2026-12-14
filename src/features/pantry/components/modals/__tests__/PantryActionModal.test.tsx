@@ -306,12 +306,12 @@ describe('a stack of pieces shown in dozens', () => {
     expect(shared().leftAfter(12)).toEqual({
       quantity: 2,
       unit: expect.objectContaining({ symbol: 'doz' }),
-      displayAsFraction: null,
+      isDisplayedAsFraction: null,
     });
     expect(shared().leftAfter(25)).toEqual({
       quantity: 11,
       unit: expect.objectContaining({ symbol: 'pc' }),
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
     });
     expect(shared().exactFactor).toBe(1);
   });

@@ -1,6 +1,11 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { UnitType } from '#domain/measure';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import { settleMutation } from '#apollo/utils/settleMutation';
+import type { Measure, UnitType } from '#domain/measure';
 import { toShownNutrition } from '#domain/nutrition';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
@@ -20,6 +25,7 @@ import {
 import {
   type UnitIndex,
   unitIndexIn,
+  unitOfAmount,
   unitOfRow,
   useUnitIndex,
 } from '#entities/unit/unitData';
@@ -49,7 +55,12 @@ import {
 } from './pantryRows.generated';
 import { openPantryItemBatchWrite } from './pantryItemWrites';
 import { inTrackingUnit } from './stock';
+import { toMeasure } from './stockRows';
 import { todayKey } from '#utils/dateUtils';
+
+const measureOrNull = (
+  quantity: PantryItemRow['amountLeft'] | null,
+): Measure | null => quantity && toMeasure(quantity);
 
 /**
  * A stack as the app reads it. Its amount is the server's reading, so it shows
@@ -60,19 +71,19 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   pantryId: row.pantryId,
   itemId: row.itemId,
   name: row.itemName,
-  quantity: row.quantity,
-  unitId: row.unit.id,
-  unit: unitOfRow(units, row.unit),
+  quantity: row.quantity.value,
+  unitId: row.trackingUnit.id,
+  unit: unitOfRow(units, row.trackingUnit),
   displayUnit: heldEntry(units, row.displayUnit),
-  netWeightUnit: heldEntry(units, row.netWeightUnit),
+  netWeightUnit: heldEntry(units, row.packageSize?.unit),
   portionUnitId: row.portionUnitId,
-  amountLeft: row.amountLeft,
+  amountLeft: toMeasure(row.amountLeft),
   displayAmount: {
-    quantity: row.displayAmount.quantity,
+    quantity: row.displayAmount.value,
     unitId: row.displayAmount.unit.id,
   },
-  remaining: row.remaining,
-  remainingNetWeight: row.remainingNetWeight,
+  remaining: measureOrNull(row.remaining),
+  remainingNetWeight: row.remaining?.value ?? null,
   lastUsedAt: row.lastUsedAt,
   image: {
     entryImage: row.image
@@ -89,7 +100,7 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   storageLocationName: row.storageLocation?.name ?? null,
   fullPackages: row.stockBreakdown.fullPackages,
   activeBatchCount: row.activeBatchCount,
-  netWeight: row.netWeight,
+  netWeight: row.packageSize?.value ?? null,
   consumeUnitId: row.consumeUnit?.id ?? null,
   portionUnit: heldEntry(units, row.portionUnit),
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
@@ -104,24 +115,28 @@ const toPantryItem = (row: PantryItemRow, units: UnitIndex): PantryItem => ({
   createdAt: row.createdAt,
 });
 
-const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
+const toPantryItemBatch = (
+  row: PantryItemBatchRow,
+  units: UnitIndex,
+): PantryItemBatch => ({
   id: row.id,
   pantryItemId: row.pantryItemId,
   batchNumber: row.batchNumber,
-  quantity: row.quantity,
+  quantity: row.quantity.value,
   status: row.status,
   isOpened: row.isOpened,
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
-  expiresAtIsManual: row.expiresAtIsManual,
-  netWeight: row.netWeight,
-  packageSize: row.packageSize,
-  remaining: row.remaining,
-  remainingNetWeight: row.remainingNetWeight,
+  isExpiryManual: row.isExpiryManual,
+  netWeight: row.packageSize?.value ?? null,
+  netWeightUnit: unitOfAmount(units, row.packageSize),
+  packageSize: measureOrNull(row.packageSize),
+  remaining: measureOrNull(row.remaining),
+  remainingNetWeight: row.remaining?.value ?? null,
   storeName: row.store?.name ?? null,
   costPerUnit: row.costPerUnit,
   totalCost: row.totalCost,
-  purchasedOn: row.purchase?.purchaseDate ?? null,
+  purchasedOn: row.purchase?.purchasedAt ?? null,
   createdAt: row.createdAt,
   depletedAt: row.depletedAt,
   notes: row.notes,
@@ -135,13 +150,13 @@ const breakdownOf = (
   const contentUnit = breakdown && units.get(breakdown.contentUnit.id);
   return breakdown && contentUnit
     ? {
-        count: breakdown.count,
+        contentQuantity: breakdown.contentQuantity,
         contentUnit,
-        perUnitNetWeight: breakdown.perUnitNetWeight,
-        perUnitNetWeightUnit: heldEntry(units, breakdown.perUnitNetWeightUnit),
-        totalNetWeight: breakdown.totalNetWeight,
-        perUnit: breakdown.perUnit,
-        total: breakdown.total,
+        perUnitNetWeight: breakdown.perUnit?.value ?? null,
+        perUnitNetWeightUnit: heldEntry(units, breakdown.perUnit?.unit),
+        totalNetWeight: breakdown.total?.value ?? null,
+        perUnit: measureOrNull(breakdown.perUnit),
+        total: measureOrNull(breakdown.total),
       }
     : null;
 };
@@ -156,14 +171,14 @@ const toPantryItemDetail = (
   costPerUnit: row.costPerUnit,
   totalCost: row.totalCost,
   purchase: row.purchase && {
-    purchaseDate: row.purchase.purchaseDate,
+    purchasedAt: row.purchase.purchasedAt,
     totalPrice: row.purchase.totalPrice,
   },
   storeName: row.store?.name ?? null,
   earliestBatchExpiresOn: row.earliestBatchExpiresOn,
   stillGoodStepDays: row.stillGoodStepDays,
   stillGoodKind: row.stillGoodKind,
-  packageSize: row.packageSize,
+  packageSize: measureOrNull(row.packageSize),
   packageBreakdown: breakdownOf(row.packageBreakdown, units),
   entryImage: row.image && {
     url: row.image.url,
@@ -242,6 +257,7 @@ export function useStackUnits(id: string | null): StackUnits | null {
 const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 
 const STACK_TABLES = [PANTRY_ITEM_TABLE.name, UNIT_TABLE.name];
+const BATCH_TABLES = [PANTRY_ITEM_BATCH_TABLE.name, UNIT_TABLE.name];
 
 /** The stacks of `ids` the device holds whole, live, in that order. */
 export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
@@ -293,7 +309,7 @@ export const useStackedItems = (): readonly HeldItem[] =>
           .orderBy(desc(pantryItemRows.createdAt), asc(pantryItemRows.id))
           .all()
           .filter(heldWhole)
-          .map(({ item, itemName, unit, brand }): HeldItem => {
+          .map(({ item, itemName, trackingUnit, brand }): HeldItem => {
             const [first] = item.categories;
             const primary =
               item.categories.find(entry => entry.isPrimary) ?? first;
@@ -302,7 +318,7 @@ export const useStackedItems = (): readonly HeldItem[] =>
               id: item.id,
               name: itemName,
               imageUrl: item.imageUrl,
-              unit: unitOfRow(units, unit),
+              unit: unitOfRow(units, trackingUnit),
               brand: brand && { id: brand.id, name: brand.name },
               category: category && { id: category.id, name: category.name },
             };
@@ -411,7 +427,8 @@ export function usePantryItemsOf(
 /** A batch the device holds, live; null until it holds all of it. */
 export function usePantryItemBatch(id: string | null): PantryItemBatch | null {
   const row = useRow(PANTRY_ITEM_BATCH_TABLE, id);
-  return row ? toPantryItemBatch(row) : null;
+  const units = useUnitIndex();
+  return row ? toPantryItemBatch(row, units) : null;
 }
 
 /** A stack's batches the device holds, live, in no particular order. */
@@ -420,7 +437,7 @@ export function usePantryItemBatches(
 ): readonly PantryItemBatch[] {
   return useTableRead<MappedRows<PantryItemBatch>>(
     pantryItemId ? heldReplica() : null,
-    PANTRY_ITEM_BATCH_TABLE.name,
+    BATCH_TABLES,
     `pantryItemBatches:${pantryItemId ?? ''}`,
     (store, previous) =>
       pantryItemId
@@ -432,7 +449,8 @@ export function usePantryItemBatches(
               .orderBy(asc(pantryItemBatchRows.id))
               .all(),
             previous,
-            toPantryItemBatch,
+            row => toPantryItemBatch(row, unitIndexIn(store)),
+            unitIndexIn(store),
           )
         : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
@@ -445,16 +463,25 @@ export function usePantryItemBatches(
  */
 export function useOpenPantryItemBatch() {
   const { t } = useTranslation();
-  const markOpened = useLocalWrite(openPantryItemBatchWrite, {
-    fallback: t('errors.openBatchFailed'),
-  });
+  const settle: WriteSettle = { fallback: t('errors.openBatchFailed') };
+  const markOpened = useLocalWrite(openPantryItemBatchWrite, settle);
 
   const openBatch = async (batchId: string): Promise<boolean> => {
+    // The batch's own version is the lock, not its stack's.
+    const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
+    if (!batch) {
+      await settleMutation(
+        () => Promise.reject(new UnreadVersionError('PantryItemBatch')),
+        { ...settle, document: openPantryItemBatchWrite.document },
+      );
+      return false;
+    }
     const settled = await markOpened.send(
       {
         input: {
-          id: batchId,
+          batchId,
           today: todayKey(),
+          version: batch.version,
         },
       },
       {
@@ -536,11 +563,11 @@ export function findHeldPantryItemDuplicate(
     const matched = itemId
       ? stack.itemId === itemId
       : normalizeName(stack.itemName) === itemName;
-    if (matched && (!unitId || stack.unit.id === unitId)) {
+    if (matched && (!unitId || stack.trackingUnit.id === unitId)) {
       return {
         existingPantryItemId: stack.id,
         existingPantryItemIds: [stack.id],
-        quantity: stack.quantity,
+        quantity: stack.quantity.value,
       };
     }
   }
@@ -548,7 +575,7 @@ export function findHeldPantryItemDuplicate(
 }
 
 const unitOf = (stack: PantryItemRow, units: UnitIndex): HeldUnit | null => {
-  const unit = units.get(stack.unit.id);
+  const unit = units.get(stack.trackingUnit.id);
   return unit ? { id: unit.id, type: unit.type } : null;
 };
 

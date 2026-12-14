@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { useUpdateUser, useUser } from '#store/useAppStore';
 import { useAccountRow } from '#entities/account/accountRow';
-import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
 import { usePricePrompt } from '#features/shoppingList/hooks/usePricePrompt';
 import { useSettingsMirror } from './useSettingsMirror';
 
@@ -21,7 +20,6 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
 
   // The account's settings, mirrored for the first paint of the next launch.
   useSettingsMirror();
-  useBudgetAndPricesCarryOver();
   usePricePrompt();
 
   // The store's copy of the profile follows the account's row, which the feed

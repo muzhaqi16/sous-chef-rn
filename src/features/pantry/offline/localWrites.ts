@@ -34,7 +34,7 @@ import {
 } from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
-  ConvertExpiredToWasteDocument,
+  ConvertExpiredPantryItemToWasteDocument,
   CorrectPantryItemPackageSizeDocument,
   CreatePantryDocument,
   CreatePantryItemDocument,
@@ -61,6 +61,7 @@ import {
   pantryItemRows,
   pantryRows,
   type PantryItemFields,
+  type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import {
   bumpStockFields,
@@ -68,6 +69,7 @@ import {
   heldStockAt,
   heldStockFields,
   readingOf,
+  remainingAt,
   stackUnitsIn,
 } from '#entities/pantryItem/stockRows';
 import {
@@ -90,6 +92,14 @@ function stackIdOf(variables: OperationVariables): string | null {
   if (!isRecord(input)) return null;
   const id: unknown = input.pantryItemId ?? input.id;
   return typeof id === 'string' ? id : null;
+}
+
+/** The batch a batch write names. */
+function batchIdOf(variables: OperationVariables): string | null {
+  const input: unknown = variables.input;
+  return isRecord(input) && typeof input.batchId === 'string'
+    ? input.batchId
+    : null;
 }
 
 export type CreateItemInputs = { row: LocalPantryItem; now: string };
@@ -202,7 +212,15 @@ export type RemovePantryInputs = { homeId?: string | null };
 const pantryRowConflict: ConflictRead<EntityFieldsInputs> = {
   typename: 'PantryItem',
   query: PantryItemForConflictDocument,
-  changed: ({ fields }) => fields,
+  // The conflict read states a package size by its figure alone.
+  changed: ({ fields: { packageSize, ...fields } }) => ({
+    ...fields,
+    ...(packageSize !== undefined && {
+      packageSize: isRecord(packageSize)
+        ? { value: packageSize.value }
+        : packageSize,
+    }),
+  }),
 };
 
 /** The date an update sets: undefined when it leaves the date alone. */
@@ -212,7 +230,7 @@ function expiryOf(variables: OperationVariables): string | null | undefined {
   return typeof input.expiresOn === 'string' ? input.expiresOn : null;
 }
 
-type PantryRowInputs = EntityFieldsInputs & {
+type PantryRowInputs = EntityFieldsInputs<PantryItemRow> & {
   /** The day the edit was made: a date not before it has expired nothing. */
   today?: string;
 };
@@ -286,10 +304,16 @@ const unitChangeConflict: ConflictRead<UnitChangeInputs> = {
   typename: 'PantryItem',
   query: PantryItemForConflictDocument,
   changed: ({ toUnit, quantity }) => ({
-    unit: { id: toUnit.id },
-    ...(quantity !== null && { quantity }),
+    trackingUnit: { id: toUnit.id },
+    ...(quantity !== null && { quantity: { value: quantity } }),
   }),
 };
+
+/** The amount a change shows, under the row's name for its figure. */
+const displayAmountOf = ({
+  quantity,
+  ...shown
+}: NonNullable<UnitChangeInputs['shown']>) => ({ ...shown, value: quantity });
 
 const unitChangeRows: RowMutator<UnitChangeInputs> = {
   apply: (edit, { variables, inputs }) => {
@@ -298,9 +322,10 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
     if (!id || quantity === null || !edit.read(PANTRY_ITEM_TABLE, id)) return;
     const held = inputs.heldQuantity ?? quantity;
     const unit = unitRef(toUnit.id);
+    const display = shown && displayAmountOf(shown);
     edit.patch(PANTRY_ITEM_TABLE, id, {
-      unit,
-      quantity,
+      trackingUnit: unit,
+      quantity: { __typename: 'Quantity', value: quantity },
       heldQuantity: held,
       amountLeft: readingOf(
         unitsReadIn(edit, [unit.id]).get(unit.id),
@@ -309,14 +334,10 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
       ),
       minQuantity: inputs.minQuantity,
       restockQuantity: inputs.restockQuantity,
-      ...(shown && {
-        displayAmount: { __typename: 'DisplayAmount', ...shown, unit },
+      ...(display && {
+        displayAmount: { __typename: 'DisplayAmount', ...display, unit },
       }),
-      ...(inputs.dropsNetWeight && {
-        netWeight: null,
-        netWeightUnit: null,
-        remainingNetWeight: null,
-      }),
+      ...(inputs.dropsNetWeight && { packageSize: null, remaining: null }),
       ...(inputs.dropsPortions && {
         portionUnitId: null,
         portionUnit: null,
@@ -327,7 +348,7 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
     for (const batch of inputs.batches) {
       if (edit.read(PANTRY_ITEM_BATCH_TABLE, batch.batchId)) {
         edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.batchId, {
-          quantity: batch.quantity,
+          quantity: { __typename: 'Quantity', value: batch.quantity },
         });
       }
     }
@@ -394,7 +415,7 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     for (const batch of active) {
       edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
         expiresOn,
-        expiresAtIsManual: true,
+        isExpiryManual: true,
         expiryKind: typedExpiryKind(expiresOn),
       });
     }
@@ -415,18 +436,16 @@ const setStockRows: RowMutator<SetStockInputs> = {
     const id = stackIdOf(variables);
     const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
     if (!id || !stack || held === undefined) return;
+    const units = stackUnitsIn(edit, stack);
     const inside =
-      remainingNetWeight === undefined ? {} : { remainingNetWeight };
+      remainingNetWeight === undefined
+        ? {}
+        : { remaining: remainingAt(stack, remainingNetWeight, units) };
     edit.patch(PANTRY_ITEM_TABLE, id, {
-      quantity: held,
+      quantity: { __typename: 'Quantity', value: held },
       ...inside,
       updatedAt: now,
-      ...heldStockFields(
-        { ...stack, ...inside },
-        held,
-        stackUnitsIn(edit, stack),
-        shown,
-      ),
+      ...heldStockFields({ ...stack, ...inside }, held, units, shown),
     });
   },
 };
@@ -451,7 +470,7 @@ function stillGoodRows(
     if (due) {
       edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
         expiresOn: move.expiresOn,
-        expiresAtIsManual: false,
+        isExpiryManual: false,
         expiryKind: move.expiryKind,
       });
     }
@@ -521,9 +540,9 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
         : null;
       if (batch) {
         // As the server draws it: opened, and emptied it is depleted.
-        const left = Math.max(0, batch.quantity + delta);
+        const left = Math.max(0, batch.quantity.value + delta);
         edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
-          quantity: left,
+          quantity: { __typename: 'Quantity', value: left },
           ...(left === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
           isOpened: true,
           openedAt: batch.openedAt ?? now,
@@ -551,11 +570,11 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
 /** A whole batch thrown out: it is wasted, and its stack holds that much less. */
 const wasteBatchRows: RowMutator<WasteBatchInputs> = {
   apply: (edit, { variables, inputs: { pantryItemId, held, now } }) => {
-    const batchId = inputIdOf(variables);
+    const batchId = batchIdOf(variables);
     if (!batchId || !edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)) return;
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batchId, {
       status: BatchStatus.Wasted,
-      quantity: 0,
+      quantity: { __typename: 'Quantity', value: 0 },
       depletedAt: now,
     });
     const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
@@ -594,7 +613,7 @@ const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
     // A batched stack moves on the server's recompute, which its answer states.
     if (!id || !stack || !whole) return;
     edit.patch(PANTRY_ITEM_TABLE, id, {
-      quantity: 0,
+      quantity: { __typename: 'Quantity', value: 0 },
       condition: ItemCondition.Spoiled,
       updatedAt: now,
       ...heldStockFields(stack, 0, stackUnitsIn(edit, stack)),
@@ -699,7 +718,7 @@ const markDefaultPantryRows: RowMutator<MarkDefaultPantryInputs> = {
 export const createPantryItemWrite = defineRowWrite(CreatePantryItemDocument, {
   rows: createItemRows,
   prepare: preparePantryItemCreate,
-  // Replayed with `forceAdd`, so a stack for the same item and unit that
+  // Replayed with `shouldForceAdd`, so a stack for the same item and unit that
   // another member added meanwhile absorbs it under its own id.
   mergeReporter: adoptAnsweredStack('id'),
 });
@@ -753,13 +772,14 @@ export const restockPantryItemWrite = defineRowWrite(
   { rows: addStockRows, mergeReporter: adoptAnsweredStack('id') },
 );
 export const convertExpiredToWasteWrite = defineRowWrite(
-  ConvertExpiredToWasteDocument,
+  ConvertExpiredPantryItemToWasteDocument,
   { rows: discardExpiredRows, mergeReporter: adoptAnsweredStack('id') },
 );
 /** A whole batch thrown out: it is wasted, and its stack holds that much less. */
 export const wastePantryItemBatchWrite = defineRowWrite(
   WastePantryItemBatchDocument,
   {
+    subject: { key: 'batchId' },
     // It moves its stack, so it stays behind that stack's writes.
     orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
     rows: wasteBatchRows,

@@ -26,7 +26,38 @@ type ServerLine = ServerReceipt['lines'][number];
 /** A line as the review reads it, its units those the device holds. */
 type ReadLine = Parameters<typeof fromServerReceipt>[0]['lines'][number];
 
-const UNSTATED = {
+/** A line as the API returns it: a field it leaves out is null. */
+const line = (
+  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
+): ServerLine => ({
+  __typename: 'ParsedReceiptLine',
+  productName: null,
+  name: null,
+  articleCode: null,
+  quantity: null,
+  unitPrice: null,
+  totalPrice: null,
+  appliesTo: null,
+  packages: null,
+  ...fields,
+});
+
+/** An amount as printed: `unitText` as the receipt has it, `unitId` the unit it names. */
+const printed = (
+  value: number,
+  unitText: string,
+  unitId?: string,
+): NonNullable<ServerLine['quantity']> => ({
+  __typename: 'PrintedQuantity',
+  value,
+  unitText,
+  unit: unitId === undefined ? null : { __typename: 'Unit', id: unitId },
+});
+
+/** A line as the review reads it, a field the API left out null. */
+const readLine = (
+  fields: Pick<ReadLine, 'text' | 'kind'> & Partial<ReadLine>,
+): ReadLine => ({
   product: null,
   name: null,
   code: null,
@@ -37,17 +68,8 @@ const UNSTATED = {
   amount: null,
   appliesTo: null,
   packages: null,
-} as const;
-
-/** A line as the API returns it: a field it leaves out is null. */
-const line = (
-  fields: Pick<ServerLine, 'text' | 'kind'> & Partial<ServerLine>,
-): ServerLine => ({ __typename: 'ParsedReceiptLine', ...UNSTATED, ...fields });
-
-/** A line as the review reads it, a field the API left out null. */
-const readLine = (
-  fields: Pick<ReadLine, 'text' | 'kind'> & Partial<ReadLine>,
-): ReadLine => ({ ...UNSTATED, ...fields });
+  ...fields,
+});
 
 const merchant = (name: string | null): ServerReceipt['merchant'] => ({
   __typename: 'ParsedReceiptMerchant',
@@ -308,28 +330,27 @@ describe('fromServerReceipt', () => {
       receipt: {
         __typename: 'ParsedReceipt',
         purchasedOn: null,
-        purchaseTime: null,
+        purchaseTimeOfDay: null,
         merchant: merchant('KROGER'),
         lines: [
           line({
             text: 'KRO WHL MILK 3.29 F',
             kind: ReceiptLineKind.Item,
-            product: 'KRO WHL MILK',
-            amount: money(3.29),
+            productName: 'KRO WHL MILK',
+            totalPrice: money(3.29),
           }),
           line({
             text: 'SC KROGER SAVINGS 0.50-',
             kind: ReceiptLineKind.Discount,
-            amount: money(-0.5),
+            totalPrice: money(-0.5),
             appliesTo: 0,
           }),
           line({
             text: 'BANANAS 1.26',
             kind: ReceiptLineKind.Item,
-            product: 'BANANAS',
-            quantity: 2.14,
-            unit: 'lb',
-            amount: money(1.26),
+            productName: 'BANANAS',
+            quantity: printed(2.14, 'lb'),
+            totalPrice: money(1.26),
           }),
           line({
             text: '2.14 lb @ 0.59 /lb',
@@ -339,7 +360,7 @@ describe('fromServerReceipt', () => {
           line({
             text: 'SUBTOTAL 4.55',
             kind: ReceiptLineKind.Subtotal,
-            amount: money(4.55),
+            totalPrice: money(4.55),
           }),
         ],
       },
@@ -424,20 +445,20 @@ describe('outcomeOf', () => {
   const MILK = line({
     text: 'GV WHOLE MILK 3.48 N',
     kind: ReceiptLineKind.Item,
-    product: 'GV WHOLE MILK',
-    amount: money(3.48),
+    productName: 'GV WHOLE MILK',
+    totalPrice: money(3.48),
   });
 
   /** A parse the server finished, reading one item unless told otherwise. */
   const parsed = ({
     warnings = [],
     purchasedOn = null,
-    purchaseTime = null,
+    purchaseTimeOfDay = null,
     lines = [MILK],
   }: {
     warnings?: Warning[];
     purchasedOn?: string | null;
-    purchaseTime?: string | null;
+    purchaseTimeOfDay?: string | null;
     lines?: ServerLine[];
   } = {}): ReceiptParseReadersFragment => ({
     __typename: 'ReceiptParse',
@@ -447,7 +468,7 @@ describe('outcomeOf', () => {
     receipt: {
       __typename: 'ParsedReceipt',
       purchasedOn,
-      purchaseTime,
+      purchaseTimeOfDay,
       merchant: merchant('WALMART'),
       lines,
     },
@@ -473,7 +494,7 @@ describe('outcomeOf', () => {
             line({
               text: 'TOTAL 3.48',
               kind: ReceiptLineKind.Total,
-              amount: money(3.48),
+              totalPrice: money(3.48),
             }),
           ],
         }),
@@ -486,9 +507,8 @@ describe('outcomeOf', () => {
     const tomatoes = line({
       text: 'TOMATOES 2 PC',
       kind: ReceiptLineKind.Item,
-      unit: 'pc',
-      amount: money(2.5),
-      measureUnit: { __typename: 'Unit', id: 'unit-pc' },
+      quantity: printed(2, 'pc', 'unit-pc'),
+      totalPrice: money(2.5),
     });
 
     const outcome = outcomeOf(parsed({ lines: [tomatoes] }));
@@ -510,8 +530,8 @@ describe('outcomeOf', () => {
     const peso = line({
       text: 'LECHE ENTERA 32.50',
       kind: ReceiptLineKind.Item,
-      product: 'LECHE ENTERA',
-      amount: money(32.5, 'MXN'),
+      productName: 'LECHE ENTERA',
+      totalPrice: money(32.5, 'MXN'),
     });
     expect(outcomeOf(parsed({ lines: [peso] }))).toMatchObject({
       parsed: { currency: 'MXN' },
@@ -522,7 +542,7 @@ describe('outcomeOf', () => {
     const unpriced = line({
       text: 'GV WHOLE MILK',
       kind: ReceiptLineKind.Item,
-      product: 'GV WHOLE MILK',
+      productName: 'GV WHOLE MILK',
     });
     expect(outcomeOf(parsed({ lines: [unpriced] }))).not.toHaveProperty(
       'parsed.currency',
@@ -560,17 +580,22 @@ describe('outcomeOf', () => {
 
   it('keeps the time printed with the day', () => {
     expect(
-      outcomeOf(parsed({ purchasedOn: '2026-09-30', purchaseTime: '18:42' })),
+      outcomeOf(
+        parsed({ purchasedOn: '2026-09-30', purchaseTimeOfDay: '18:42' }),
+      ),
     ).toMatchObject({ purchasedOn: '2026-09-30', purchaseTime: '18:42' });
   });
 
   it.each([
-    ['without a day it can date', { purchaseTime: '18:42' }],
+    ['without a day it can date', { purchaseTimeOfDay: '18:42' }],
     [
       'with a day it drops',
-      { purchasedOn: '2026-12-29', purchaseTime: '18:42' },
+      { purchasedOn: '2026-12-29', purchaseTimeOfDay: '18:42' },
     ],
-    ['that is no time', { purchasedOn: '2026-09-30', purchaseTime: '25:61' }],
+    [
+      'that is no time',
+      { purchasedOn: '2026-09-30', purchaseTimeOfDay: '25:61' },
+    ],
   ])('drops a time %s', (_name, read) => {
     expect(outcomeOf(parsed(read))).not.toHaveProperty('purchaseTime');
   });

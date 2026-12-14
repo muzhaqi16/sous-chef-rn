@@ -94,7 +94,7 @@ export function useUsualStoreWrites(homeId: string | null) {
             input: {
               homeId: inputs.owner.ownerHomeId,
               target: storeChoiceTarget(choice),
-              pinned,
+              isPinned: pinned,
             },
           },
           pinning,

@@ -25,7 +25,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
   const homeName = useHeldHome(template.homeId)?.name;
   const usageCount = useMealTemplateUsage(template.id);
 
-  const category = t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category]);
+  const category = t(TEMPLATE_CATEGORY_LABEL_KEYS[template.templateCategory]);
   const days = t('labels.durationDays', { count: template.durationDays });
   const servings = t('labels.servingsCount', {
     count: template.servings,

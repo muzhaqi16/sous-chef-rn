@@ -14,14 +14,14 @@ const currenciesIn = (store: RowStore): readonly Currency[] | null =>
     ? rowDb(store)
         .select({
           id: currencyRows.id,
-          code: currencyRows.code,
+          currencyCode: currencyRows.currencyCode,
           name: currencyRows.name,
           symbol: currencyRows.symbol,
           decimalPlaces: currencyRows.decimalPlaces,
           isActive: currencyRows.isActive,
         })
         .from(currencyRows)
-        .orderBy(asc(currencyRows.code))
+        .orderBy(asc(currencyRows.currencyCode))
         .all()
     : null;
 

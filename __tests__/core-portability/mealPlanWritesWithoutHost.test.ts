@@ -43,20 +43,26 @@ const dayFrom = (offset: number): Date => {
   );
 };
 const WEEK = {
-  startDate: toDateKey(dayFrom(0)),
-  endDate: toDateKey(dayFrom(6)),
+  startsOn: toDateKey(dayFrom(0)),
+  endsOn: toDateKey(dayFrom(6)),
 };
 
 /** Creates each meal under the id and on the day the client sent, and removes it. */
 const answering = () =>
   new EdgeServer()
     .answersFrom(CreateMealPlanItemDocument, variables => {
-      const { id, date } = variables.input as { id: string; date: string };
+      const { id, plannedOn } = variables.input as {
+        id: string;
+        plannedOn: string;
+      };
       return {
         createMealPlanItem: {
           __typename: 'CreateMealPlanItemPayload',
-          mealPlanItem: { id, date, mealPlanId: PLAN_ID },
-          mealPlan: { id: PLAN_ID, ...WEEK },
+          mealPlanItem: { id, plannedOn, mealPlanId: PLAN_ID },
+          mealPlan: {
+            id: PLAN_ID,
+            ...WEEK,
+          },
         },
       };
     })
@@ -72,8 +78,8 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
     {
       id: 'user-1',
       email: 'chef@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     ACCESS_TOKEN,
     'refresh-token',
@@ -91,7 +97,7 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
     () => ({
       add: useAddRecipeToMealPlan({ planId: PLAN_ID }),
       items: useMealPlanItemActions(),
-      meals: usePlannedMeals(PLAN_ID).map(meal => [meal.id, meal.date]),
+      meals: usePlannedMeals(PLAN_ID).map(meal => [meal.id, meal.plannedOn]),
     }),
     client,
   );
@@ -115,7 +121,7 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
       mealPlanId: PLAN_ID,
       meal: { recipeId: 'recipe-1' },
       mealType: MealType.Dinner,
-      date: toDateKey(day),
+      plannedOn: toDateKey(day),
     },
   });
   const mealId = String((sent?.input as { id: string } | undefined)?.id);

@@ -15,6 +15,7 @@ import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
   UseStorePriceMemory_ItemFragmentDoc,
+  type HouseholdUsualUnitPriceQueryVariables,
 } from './useStorePriceMemory.generated';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { unitLabel } from '#utils/formatQuantity';
@@ -26,7 +27,7 @@ export interface LastPaidLine {
   price: string;
   storeName: string | null;
   paidOn: string;
-  onSale: boolean;
+  isOnSale: boolean;
 }
 
 /** The typical price at the store being shopped, else its chain. */
@@ -87,7 +88,11 @@ export function useStorePriceMemory(
     HouseholdUsualUnitPriceDocument,
     shown && ownUnit
       ? {
-          variables: { itemId, homeId: shown.homeId, unitId: ownUnit.id },
+          variables: {
+            itemId,
+            homeId: shown.homeId,
+            unit: { id: ownUnit.id },
+          },
           fetchPolicy: 'cache-first',
         }
       : skipToken,
@@ -113,35 +118,39 @@ export function useStorePriceMemory(
               unit: unitLabel(heldEntry(units, last.unit)),
             }),
       storeName: last.store?.name ?? null,
-      paidOn: formatMonthDay(new Date(last.paidAt)),
-      onSale: last.onSale,
+      paidOn: formatMonthDay(new Date(last.purchasedAt)),
+      isOnSale: last.isOnSale,
     };
   }
 
   const comparison = paid.complete ? paid.data.priceComparison : undefined;
   const store = shopped ? shopped.targetStore : undefined;
   const rows = (comparison?.rows ?? []).filter(
-    row => row.meetsMinimumSample && (basis === null || row.basis === basis),
+    row => row.hasMinimumSample && (basis === null || row.basis === basis),
   );
   const atStore =
     store &&
     rows.find(
       row =>
-        row.scope === PriceComparisonScope.Store && row.store?.id === store.id,
+        row.priceScope === PriceComparisonScope.Store &&
+        row.store?.id === store.id,
     );
   const chain = store?.chain;
   const atChain =
     chain &&
     rows.find(
       row =>
-        row.scope === PriceComparisonScope.Chain && row.chain?.id === chain.id,
+        row.priceScope === PriceComparisonScope.Chain &&
+        row.chain?.id === chain.id,
     );
   const typicalRow = atStore ?? atChain;
 
-  // `skipToken` keeps the last run's answer, which may be another unit's.
-  const asked = ownUnitPrice.variables;
+  // `skipToken` keeps the last run's answer, which may be another unit's, and
+  // holds no variables before a first run.
+  const asked: Partial<HouseholdUsualUnitPriceQueryVariables> =
+    ownUnitPrice.variables;
   const ownUsual =
-    ownUnit && asked.unitId === ownUnit.id && asked.homeId === shown?.homeId
+    ownUnit && asked.unit?.id === ownUnit.id && asked.homeId === shown?.homeId
       ? ownUnitPrice.data?.item?.householdPriceSummary.usual?.unitPrice
       : undefined;
   const usualPerUnit = (ownUnit ? ownUsual : usual?.unitPrice) ?? null;

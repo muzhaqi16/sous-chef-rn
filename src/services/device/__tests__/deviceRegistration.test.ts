@@ -78,8 +78,8 @@ registerMobileSessionHost();
 const USER = {
   id: 'u1',
   email: 'u1@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 const REGISTERED: AnswerOf<typeof RegisterDeviceDocument> = {
@@ -295,7 +295,7 @@ describe('registerDeviceInBackground — a new locale', () => {
     registerDeviceInBackground();
     await landed;
 
-    const location = registration().location;
+    const location = registration().networkLocation;
     expect(location).toHaveProperty('language', null);
     // Nor a country it never read.
     expect(location).not.toHaveProperty('ipCountry');
@@ -309,7 +309,7 @@ describe('registerDeviceInBackground — a new locale', () => {
     registerDeviceInBackground();
     await landed;
 
-    expect(registration().location).not.toHaveProperty('ipAddress');
+    expect(registration().networkLocation).not.toHaveProperty('ipAddress');
   });
 });
 

@@ -94,10 +94,10 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
                   <View key={part.key} style={styles.part}>
                     <Icon
                       name={
-                        part.inPantry ? 'checkmark-circle' : 'ellipse-outline'
+                        part.isInPantry ? 'checkmark-circle' : 'ellipse-outline'
                       }
                       size="sm"
-                      tone={part.inPantry ? 'success' : 'iconSecondary'}
+                      tone={part.isInPantry ? 'success' : 'iconSecondary'}
                     />
                     <Text role="body" style={styles.partText}>
                       {part.text}

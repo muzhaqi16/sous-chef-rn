@@ -11,8 +11,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'ada@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     preferredCurrency: 'USD',
   });

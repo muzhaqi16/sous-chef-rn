@@ -167,8 +167,8 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             itemName,
             quantity: parseQuantityInput() ?? 1,
             quantityInput: apiQuantityText,
-            unitName: unit || null,
-            category: category || null,
+            unitLabel: unit || null,
+            categoryName: category || null,
             unitId: unitData.unit?.id ?? undefined,
           },
           {
@@ -177,7 +177,7 @@ const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
             quantity: apiQuantityText,
             ...unitData,
             notes,
-            category,
+            categoryName: category,
             ...(showPrices &&
               estimatedPrice && {
                 pricing: {

@@ -13,6 +13,6 @@ export interface Category {
   readonly id: string;
   readonly name: string;
   readonly type: CategoryKind;
-  /** Its icon's name or URL; null when it has none. */
+  /** Its icon's name, never a link; null when it has none. */
   readonly icon: string | null;
 }

@@ -54,7 +54,6 @@ function changesInput({
   shelfLifeDays,
   shelfLifeOpenedDays,
   netWeight,
-  displayUnit,
   baseDimension,
   replacesBrandId,
   ...item
@@ -71,8 +70,10 @@ function changesInput({
   const packageInfo: PackageInfoInput = {
     ...(netWeight === undefined
       ? {}
-      : { netWeight: netWeight.value, netWeightKind: netWeight.kind }),
-    ...(displayUnit === undefined ? {} : { displayUnit }),
+      : {
+          netWeight: { value: netWeight.value, unit: netWeight.unit },
+          netWeightKind: netWeight.kind,
+        }),
     ...(baseDimension === undefined ? {} : { baseDimension }),
   };
   return {
@@ -215,7 +216,7 @@ export function useSuggestItemEdit() {
     // The server collapses a byte-identical pending suggestion onto the
     // existing one and silently drops the new note, so a note that differs
     // from what we sent is the only signal that nothing new was recorded.
-    const collapsed = payload.suggestion.note.trim() !== note;
+    const collapsed = payload.itemEditSuggestion.note.trim() !== note;
 
     await uploadImages(uploadItemImages, images, original.id);
     if (collapsed) toastService.info(t('suggestItemEdit.duplicateBody'));

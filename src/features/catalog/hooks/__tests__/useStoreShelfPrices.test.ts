@@ -49,7 +49,7 @@ const appletonAt = (
 interface Visit {
   listId?: string | null;
   /** The currencies the device holds; unstated, none. */
-  currencies?: { id: string; code: string; decimalPlaces: number }[];
+  currencies?: { id: string; currencyCode: string; decimalPlaces: number }[];
   pricesOn?: boolean;
   /** The store the held list is for; unstated, the list is not held. */
   listStore?: { id: string; name: string };
@@ -183,7 +183,11 @@ describe('useStoreShelfPrices', () => {
     it('reads in its own currency and decimal places', async () => {
       const row = await onlyRow(
         at(KROGER, { price: 298, currency: 'JPY', per: 'pc' }),
-        { currencies: [{ id: 'cur-jpy', code: 'JPY', decimalPlaces: 0 }] },
+        {
+          currencies: [
+            { id: 'cur-jpy', currencyCode: 'JPY', decimalPlaces: 0 },
+          ],
+        },
       );
 
       expect(row.price).toContain('¥298');

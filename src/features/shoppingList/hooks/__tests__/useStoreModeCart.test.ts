@@ -113,7 +113,7 @@ describe('useStoreModeCart', () => {
     [
       "the scanned barcode's record, so the price lands on the product",
       { ...JIF, variationId: 'var-jif' },
-      { variation: 'var-jif' },
+      { variationId: 'var-jif' },
     ],
   ])(
     'ticks with no price by marking the line bought, naming %s',

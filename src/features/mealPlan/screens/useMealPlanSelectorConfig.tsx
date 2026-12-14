@@ -25,13 +25,7 @@ import {
 /** What the selector lists and filters a plan by. */
 type ListedPlan = Pick<
   MealPlan,
-  | 'id'
-  | 'name'
-  | 'description'
-  | 'planType'
-  | 'startDate'
-  | 'endDate'
-  | 'homeId'
+  'id' | 'name' | 'description' | 'planType' | 'startsOn' | 'endsOn' | 'homeId'
 >;
 
 interface UseMealPlanSelectorConfigOptions {
@@ -91,7 +85,7 @@ export function useMealPlanSelectorConfig(
         <View style={styles.itemContent}>
           <Text role="bodyStrong">{item.name}</Text>
           <Text role="caption" tone="secondary" style={styles.itemSubtext}>
-            {formatPlanDateRange(item.startDate, item.endDate)} ·{' '}
+            {formatPlanDateRange(item.startsOn, item.endsOn)} ·{' '}
             {t(MEAL_PLAN_TYPE_LABEL_KEYS[item.planType])}
             {` · ${
               (item.homeId ? homeNames.get(item.homeId) : undefined) ??

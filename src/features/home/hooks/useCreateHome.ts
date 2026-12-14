@@ -16,7 +16,7 @@ export type CreateHomeOutcome =
 /**
  * The one home create. Local-first: the home and the creator's Owner
  * membership are written under a minted id before firing.
- * `createDefaultPantry` is forced OFF — a server-minted pantry id is one no
+ * `shouldCreateDefaultPantry` is forced OFF — a server-minted pantry id is one no
  * offline pantry write could name as its parent.
  */
 export function useCreateHome() {
@@ -33,21 +33,23 @@ export function useCreateHome() {
     fallback: string = t('errors.createHomeFailed'),
   ): Promise<CreateHomeOutcome> => {
     const id = generateEntityId();
-    const input = {
-      ...home,
-      tags: home.tags?.slice(),
-      id,
-      createDefaultPantry: false,
-    };
-
     const inputs: CreateHomeInputs = {
-      home: input,
+      home: {
+        id,
+        name: home.name,
+        description: home.description,
+        type: home.type,
+        isPublic: home.isPublic,
+        isJoinLinkEnabled: home.allowJoinCode,
+        tags: home.tags?.slice(),
+        shouldCreateDefaultPantry: false,
+      },
       creator: user
         ? { id: user.id, email: user.email, displayName: user.displayName }
         : undefined,
       now: new Date().toISOString(),
     };
-    const settled = await create.send({ input }, inputs, {
+    const settled = await create.send({ input: inputs.home }, inputs, {
       settle: { fallback },
     });
 

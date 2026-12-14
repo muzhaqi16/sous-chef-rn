@@ -7,7 +7,7 @@ import {
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
+import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { pastedLines } from '#features/recipes/utils/pastedIngredients';
 import { PasteIngredientsSheet } from '../PasteIngredientsSheet';
 
@@ -18,13 +18,11 @@ beforeEach(() => {
 /** The server reads each pasted line back as written. */
 function renderSheet(room: number) {
   const server = new EdgeServer().answersFrom(
-    ParseIngredientLinesDocument,
+    ParsedIngredientLinesDocument,
     vars => ({
-      parseIngredientLines: {
-        lines: (vars.input as { lines: string[] }).lines.map(line => ({
-          originalText: line,
-        })),
-      },
+      parsedIngredientLines: (
+        vars.input as { lineTexts: string[] }
+      ).lineTexts.map(line => ({ originalText: line })),
     }),
   );
   const onPasted = jest.fn();
@@ -58,10 +56,15 @@ describe('PasteIngredientsSheet', () => {
 
     paste('2 cups flour\n\nsalt, to taste');
     await add();
-    await server.answered(ParseIngredientLinesDocument);
+    await server.answered(ParsedIngredientLinesDocument);
 
-    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([
-      { input: { lines: ['2 cups flour', 'salt, to taste'], locale: 'en-US' } },
+    expect(server.requestsFor(ParsedIngredientLinesDocument)).toEqual([
+      {
+        input: {
+          lineTexts: ['2 cups flour', 'salt, to taste'],
+          locale: 'en-US',
+        },
+      },
     ]);
     expect(onPasted).toHaveBeenCalledTimes(1);
     expect(onPasted.mock.calls[0][0]).toEqual([
@@ -107,7 +110,7 @@ describe('PasteIngredientsSheet', () => {
     expect(
       screen.getByText(t('recipes.pasteIngredientsRequired')),
     ).toBeTruthy();
-    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([]);
+    expect(server.requestsFor(ParsedIngredientLinesDocument)).toEqual([]);
     expect(onPasted).not.toHaveBeenCalled();
   });
 

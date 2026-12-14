@@ -4,13 +4,17 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { QuantityDisplay } from '#components/atoms/QuantityDisplay';
 import { Text } from '#components/atoms/Text';
-import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
+import {
+  formatQuantityWithUnit,
+  unitLabel,
+  type UnitLabelSource,
+} from '#utils/formatQuantity';
 
 interface FormattedItemSubtitleProps {
   quantity?: number | null;
   initialQuantity?: number | null;
   quantityInput?: string | null;
-  displayAsFraction?: boolean | null;
+  isDisplayedAsFraction?: boolean | null;
   netWeight?: number | null;
   unit?: UnitLabelSource | null;
   additionalInfo?: string; // For storage state, category, etc.
@@ -24,7 +28,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
   quantity,
   initialQuantity,
   quantityInput,
-  displayAsFraction,
+  isDisplayedAsFraction,
   netWeight,
   unit,
   additionalInfo,
@@ -45,9 +49,8 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
   const hasQuantity = displayQuantity != null && displayQuantity >= 0;
   const hasWeight = displayWeight != null && displayWeight > 0;
   const hasUnit = unitLabel(unit) !== '';
-  // The weight's unit agrees with the weight, written as a plain number.
-  const weightUnit = unitLabel(unit, {
-    quantity: displayWeight,
+  // A weight is written as a plain number, never a fraction.
+  const weightText = formatQuantityWithUnit(displayWeight, unit, {
     notation: 'decimal',
   });
 
@@ -61,7 +64,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
       return (
         <View style={styles.container}>
           <Text role="caption" tone="primary">
-            {displayWeight} {weightUnit}
+            {weightText}
           </Text>
           {!!additionalInfo && (
             <>
@@ -77,13 +80,13 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
       );
     }
 
-    // Quantity > 1 or partial single item: show "2 × 100g" format
+    // Any other count: "2 × 100 g"
     return (
       <View style={styles.container}>
         <QuantityDisplay
           quantity={displayQuantity}
-          quantityInput={isPartialSingleItem ? undefined : quantityInput}
-          displayAsFraction={displayAsFraction}
+          quantityInput={quantityInput}
+          isDisplayedAsFraction={isDisplayedAsFraction}
           showUnit={false}
           style={styles.quantity}
         />
@@ -91,15 +94,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
           {' × '}
         </Text>
         <Text role="caption" tone="secondary">
-          {isPartialSingleItem
-            ? t('itemSubtitle.weightRemaining', {
-                weight: displayWeight,
-                unit: weightUnit,
-              })
-            : t('itemSubtitle.weight', {
-                weight: displayWeight,
-                unit: weightUnit,
-              })}
+          {weightText}
         </Text>
         {!!additionalInfo && (
           <>
@@ -123,7 +118,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
           quantity={displayQuantity}
           quantityInput={isPartialSingleItem ? undefined : quantityInput}
           unit={unit}
-          displayAsFraction={displayAsFraction}
+          isDisplayedAsFraction={isDisplayedAsFraction}
           style={styles.quantity}
         />
         {!!isPartialSingleItem && (
@@ -153,7 +148,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
     return (
       <View style={styles.container}>
         <Text role="caption" tone="primary">
-          {displayWeight} {weightUnit}
+          {weightText}
         </Text>
         {!!additionalInfo && (
           <>
@@ -176,7 +171,7 @@ export const FormattedItemSubtitle: React.FC<FormattedItemSubtitleProps> = ({
         <QuantityDisplay
           quantity={displayQuantity}
           quantityInput={isPartialSingleItem ? undefined : quantityInput}
-          displayAsFraction={displayAsFraction}
+          isDisplayedAsFraction={isDisplayedAsFraction}
           showUnit={false}
           style={styles.quantity}
         />

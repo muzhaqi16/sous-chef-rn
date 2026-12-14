@@ -4,7 +4,7 @@
 query GetPendingListInvites($first: Int!) {
   me {
     id
-    pendingCollaborationInvitesConnection(first: $first) {
+    pendingShoppingListInvitesConnection(first: $first) {
       edges {
         node {
           id

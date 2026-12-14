@@ -43,8 +43,8 @@ async function arrive({
     user: {
       id: 'user-1',
       email: 'maya@example.com',
-      emailVerified: true,
-      onBoarded: false,
+      isEmailVerified: true,
+      isOnboarded: false,
       ...(firstName ? { firstName } : {}),
     },
   });

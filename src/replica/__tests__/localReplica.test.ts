@@ -335,17 +335,14 @@ describe('a session end', () => {
     ]);
   });
 
-  it('deletes a database this process never opened, and the retired one', () => {
-    for (const name of [REPLICA_DATABASE, 'shopping-lists']) {
-      memoryRowDatabase()
-        .open(name)
-        .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
-    }
+  it('deletes a database this process never opened', () => {
+    memoryRowDatabase()
+      .open(REPLICA_DATABASE)
+      .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
 
     resetSessionScopedStores();
 
     expect(memoryRowDatabase().holds(REPLICA_DATABASE)).toBe(false);
-    expect(memoryRowDatabase().holds('shopping-lists')).toBe(false);
   });
 
   it('deletes the file an earlier session left when the store ran in memory', () => {

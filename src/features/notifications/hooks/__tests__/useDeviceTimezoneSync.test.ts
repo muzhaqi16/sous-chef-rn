@@ -93,7 +93,7 @@ function syncing({
           settings: hasSettings ? {} : null,
           notifications: {
             id: 'prefs-1',
-            quietHoursEnabled: true,
+            isQuietHoursEnabled: true,
             quietHoursTimezone: 'UTC',
             ...notifications,
           },
@@ -132,7 +132,10 @@ describe('the quiet-hours zone', () => {
       UpdateNotificationPreferencesDocument,
       preferencesSaved(NEW_YORK),
     );
-    const sync = syncing({ notifications: { quietHoursEnabled }, server });
+    const sync = syncing({
+      notifications: { isQuietHoursEnabled: quietHoursEnabled },
+      server,
+    });
 
     await server.answered(UpdateNotificationPreferencesDocument);
 

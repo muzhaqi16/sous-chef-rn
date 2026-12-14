@@ -176,23 +176,25 @@ describe('buildSuggestibleItemChanges', () => {
     );
 
     expect(diff.changes).toEqual({
-      netWeight: { value: 750, kind: 'PACKAGE' },
+      netWeight: { value: 750, unit: { id: 'unit-g' }, kind: 'PACKAGE' },
     });
   });
 
   // A unit the catalog doesn't have comes back from the picker with no unitId.
-  // The server resolves a display unit by name find-or-create, so the change
-  // has to travel by name or it is silently lost.
-  it('names the display unit when the unit was free-typed', () => {
+  // The server finds or creates a unit by name, so the change has to travel by
+  // name or it is silently lost.
+  it('names the unit when it was free-typed, with the figure it travels with', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({ netWeights: [{ value: 500, unitName: 'punnet' }] }),
     );
 
-    expect(diff.changes).toEqual({ displayUnit: { name: 'punnet' } });
+    expect(diff.changes).toEqual({
+      netWeight: { value: 500, unit: { name: 'punnet' }, kind: 'PACKAGE' },
+    });
   });
 
-  it('refers to the display unit by id when the picker resolved it', () => {
+  it('refers to the unit by id when the picker resolved it', () => {
     const diff = buildSuggestibleItemChanges(
       snapshot(),
       unchangedForm({
@@ -200,7 +202,9 @@ describe('buildSuggestibleItemChanges', () => {
       }),
     );
 
-    expect(diff.changes).toEqual({ displayUnit: { id: 'unit-oz' } });
+    expect(diff.changes).toEqual({
+      netWeight: { value: 500, unit: { id: 'unit-oz' }, kind: 'PACKAGE' },
+    });
   });
 
   it('does not treat a re-typed identical unit name as a change', () => {

@@ -93,6 +93,34 @@ describe('marking the pantry the default', () => {
       expect(stood).toBe(stuck);
     },
   );
+
+  it('sends the flag at the version the device holds', async () => {
+    const server = new EdgeServer().answers(MarkPantryAsDefaultDocument, {
+      markPantryAsDefault: null,
+    });
+    const result = settings(server);
+
+    await act(async () => {
+      await result.current.setDefault('pantry-1');
+    });
+
+    expect(server.requestsFor(MarkPantryAsDefaultDocument)).toEqual([
+      { input: { id: 'pantry-1', version: 5 } },
+    ]);
+  });
+
+  it('sends nothing for a pantry the device holds no version of', async () => {
+    const server = new EdgeServer();
+    const result = settings(server);
+
+    let stood: boolean | undefined;
+    await act(async () => {
+      stood = await result.current.setDefault('pantry-unheld');
+    });
+
+    expect(stood).toBe(false);
+    expect(server.requestsFor(MarkPantryAsDefaultDocument)).toEqual([]);
+  });
 });
 
 describe('a default toggle and a save inside one round trip', () => {

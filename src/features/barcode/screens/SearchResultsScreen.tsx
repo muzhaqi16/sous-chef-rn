@@ -23,7 +23,10 @@ import { Screen } from '#components/templates/Screen';
 import { writesItemDirectly } from '#domain/itemWriteAccess';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
-/** Build form initialData from a ScannedItem for edit/variant modes */
+/**
+ * A variant's form, from the scanned item: no photo, since the variant's
+ * photos are only those uploaded to it.
+ */
 function buildInitialDataFromItem(item: ScannedItem): AddItemFormInitialData {
   return {
     name: item.name,
@@ -32,7 +35,6 @@ function buildInitialDataFromItem(item: ScannedItem): AddItemFormInitialData {
     vendor: item.brandName,
     brandId: item.brandId,
     brandName: item.brandName,
-    imageUrl: item.imageUrl,
     type: item.type,
     storageState: item.storageState,
     shelfLifeDays: item.shelfLifeDays,

@@ -19,7 +19,7 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
     amount
     currencyCode
   }
-  purchaseDate
+  purchasedAt
   purchasedBy {
     id
     displayName
@@ -43,7 +43,36 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
 fragment AddedShoppingListItemFields on ShoppingListItem {
   id
   itemName
-  quantity
+  # The row reads it in the user's unit system; null on a local line.
+  quantity {
+    value
+    unit {
+      id
+    }
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      isDisplayedAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      isDisplayedAsFraction
+      type
+    }
+  }
+  packageSize {
+    value
+    unit {
+      id
+    }
+  }
   quantityInput
   purchaseInfo {
     isPurchased
@@ -53,41 +82,17 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   }
   version
   updatedAt
-  category
+  categoryName
   notes
-  unitName
-  unit {
-    id
-  }
-  # The row reads it in the user's unit system; null on a local line.
-  amount {
-    value
-    unitId
-    metric {
-      value
-      unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
-    }
-    imperial {
-      value
-      unitId
-      symbol
-      localizedSymbol
-      displayAsFraction
-      type
-    }
-  }
-  sortOrder
+  unitLabel
+  positionKey
   # The row reads it; a write that leaves it out blanks the row.
   suggestedPrice {
     price {
       amount
       currencyCode
     }
-    substitute
+    isSubstitute
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
@@ -125,10 +130,6 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   }
   # What the edit form reads off a listed line.
   priority
-  netWeight
-  netWeightUnit {
-    id
-  }
   storeInfo {
     preferredStore {
       id

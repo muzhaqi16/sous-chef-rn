@@ -8,6 +8,7 @@ import {
 import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useStorageLocationsRead } from '#features/catalog/hooks/useStorageLocationsRead';
+import type { NewStorageLocation } from '#entities/storageLocation/domain/storageLocation';
 
 const HOME_ID = 'home-1';
 const SPICE_RACK = { name: 'Spice Rack', type: 'PANTRY_SHELF' } as const;
@@ -57,10 +58,10 @@ function renderCreate(server: EdgeServer, homeId: string | undefined) {
       link: server.link,
     },
   );
-  const create = async () => {
+  const create = async (location: NewStorageLocation = SPICE_RACK) => {
     let created: boolean | undefined;
     await act(async () => {
-      created = await result.current.create.createLocation(SPICE_RACK);
+      created = await result.current.create.createLocation(location);
     });
     return created;
   };
@@ -79,6 +80,26 @@ describe('useCreateStorageLocation', () => {
       name: 'Spice Rack',
       homeId: HOME_ID,
     });
+  });
+
+  it('sends a temperature, and a capacity with its unit, under the names the API takes', async () => {
+    const server = answering();
+    const { create } = renderCreate(server, HOME_ID);
+
+    await create({
+      ...SPICE_RACK,
+      storageState: 'AMBIENT',
+      capacity: 12,
+      capacityUnitText: 'jars',
+    });
+
+    const sent = sentInput(server);
+    expect(sent).toMatchObject({
+      storageState: 'AMBIENT',
+      capacity: { value: 12, unitText: 'jars' },
+    });
+    expect(sent).not.toHaveProperty('temperature');
+    expect(sent).not.toHaveProperty('capacityUnitText');
   });
 
   it('adds nothing and sends nothing without a home', async () => {

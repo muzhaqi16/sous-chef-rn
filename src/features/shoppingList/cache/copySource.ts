@@ -3,7 +3,11 @@
  * both start from one of these.
  */
 
-import type { CopyableList } from '#features/shoppingList/utils/listFromTemplate';
+import type {
+  CopyableLine,
+  CopyableList,
+} from '#features/shoppingList/utils/listFromTemplate';
+import { lineUnitIdOf } from '#entities/shoppingList/lineQuantity';
 import { asc, eq } from 'drizzle-orm';
 import {
   shoppingListItemRows,
@@ -42,7 +46,7 @@ export function readCopyableList(id: string): CopySource {
     .where(eq(shoppingListItemRows.listId, id))
     .orderBy(
       asc(shoppingListItemRows.isPurchased),
-      asc(shoppingListItemRows.sortOrder),
+      asc(shoppingListItemRows.positionKey),
       asc(shoppingListItemRows.id),
     )
     .all();
@@ -55,18 +59,20 @@ export function readCopyableList(id: string): CopySource {
       budgetAmount: list.budgetAmount,
       tags: list.tags,
       homeId: list.homeId,
-      lines: lines.map(line => ({
-        id: line.id,
-        itemName: line.itemName,
-        quantity: line.quantity,
-        quantityInput: line.quantityInput,
-        category: line.category,
-        notes: line.notes,
-        unitName: line.unitName,
-        unitId: line.unit?.id,
-        itemId: line.item?.id,
-        sortOrder: line.sortOrder,
-      })),
+      lines: lines.map(
+        (line): CopyableLine => ({
+          id: line.id,
+          itemName: line.itemName,
+          quantity: line.quantity?.value ?? null,
+          quantityInput: line.quantityInput,
+          categoryName: line.categoryName,
+          notes: line.notes,
+          unitLabel: line.unitLabel,
+          unitId: lineUnitIdOf(line.quantity),
+          itemId: line.item?.id,
+          positionKey: line.positionKey,
+        }),
+      ),
     },
   };
 }

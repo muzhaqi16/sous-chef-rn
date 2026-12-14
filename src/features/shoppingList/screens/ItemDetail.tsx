@@ -217,7 +217,7 @@ const ShoppingListItemDetailContent: React.FC<
     : [];
 
   // The line's own label first: a counted line reads "3 cans" of pieces.
-  const lineLabel = firstNonBlank(item.unitName);
+  const lineLabel = firstNonBlank(item.unitLabel);
   const lineUnit = lineLabel ? { symbol: lineLabel } : item.item?.displayUnit;
 
   // Priority is stored as an Int (0 low, 1 medium, 2 high); map it back to the
@@ -308,9 +308,9 @@ const ShoppingListItemDetailContent: React.FC<
               unit={lineUnit}
             />
           </DetailRow>
-          {!!item.category && (
+          {!!item.categoryName && (
             <DetailRow label={t('labels.category')}>
-              <Text role="label">{item.category}</Text>
+              <Text role="label">{item.categoryName}</Text>
             </DetailRow>
           )}
           {!!item.brand?.name && (

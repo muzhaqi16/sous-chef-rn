@@ -30,7 +30,7 @@ const queueing = () =>
     .answers(RemoveDietaryRestrictionDocument, { removeRestriction: null })
     .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null })
     .answers(CommonlyAvoidedFoodsDocument, {
-      items: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
+      itemsConnection: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
     });
 
 type Route = React.ComponentProps<typeof DietaryStepScreen>['route'];
@@ -209,7 +209,7 @@ describe('DietaryStepScreen', () => {
     await server.answered(UpdateDietaryProfileDocument);
 
     expect(added(server)).toEqual([
-      expect.objectContaining({ kind: { diet: 'VEGETARIAN' } }),
+      expect.objectContaining({ restrictionKind: { diet: 'VEGETARIAN' } }),
     ]);
     expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
       { input: { religiousDiet: 'KOSHER' } },
@@ -238,7 +238,7 @@ describe('DietaryStepScreen', () => {
 
     expect(added(server)).toEqual([
       expect.objectContaining({
-        kind: { intolerance: 'PEANUT' },
+        restrictionKind: { intolerance: 'PEANUT' },
         severity: 'ALLERGY',
       }),
     ]);
@@ -261,7 +261,7 @@ describe('DietaryStepScreen', () => {
 
     expect(added(server)).toEqual([
       expect.objectContaining({
-        kind: { intolerance: 'DAIRY' },
+        restrictionKind: { intolerance: 'DAIRY' },
         severity: 'INTOLERANCE',
       }),
     ]);
@@ -278,8 +278,8 @@ describe('DietaryStepScreen', () => {
     await server.answered(AddDietaryRestrictionDocument, 2);
 
     expect(added(server)).toEqual([
-      expect.objectContaining({ kind: { diet: 'KETO' } }),
-      expect.objectContaining({ kind: { diet: 'VEGAN' } }),
+      expect.objectContaining({ restrictionKind: { diet: 'KETO' } }),
+      expect.objectContaining({ restrictionKind: { diet: 'VEGAN' } }),
     ]);
   });
 
@@ -304,7 +304,10 @@ describe('DietaryStepScreen', () => {
     await server.answered(AddDietaryRestrictionDocument);
 
     expect(added(server)).toEqual([
-      expect.objectContaining({ kind: { item: 'bacon' }, severity: 'ALLERGY' }),
+      expect.objectContaining({
+        restrictionKind: { itemId: 'bacon' },
+        severity: 'ALLERGY',
+      }),
     ]);
   });
 

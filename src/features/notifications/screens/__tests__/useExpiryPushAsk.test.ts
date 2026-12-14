@@ -35,7 +35,7 @@ const RICE = { id: 'rice', name: 'Rice', expiresOn: null };
 const onboarding: Seed = {
   land() {
     const { user } = useStore.getState();
-    if (user) useStore.setState({ user: { ...user, onBoarded: false } });
+    if (user) useStore.setState({ user: { ...user, isOnboarded: false } });
   },
 };
 
@@ -80,7 +80,7 @@ async function openPantry({
     .mockResolvedValue(allowed ? 'granted' : 'denied');
   const notifications: NotificationPreferencesSeed = {
     id: 'prefs-1',
-    pushEnabled,
+    isPushEnabled: pushEnabled,
   };
   const view = renderHookOnDevice(
     () =>
@@ -166,8 +166,8 @@ describe('useExpiryPushAsk', () => {
           notificationPreferences: {
             __typename: 'NotificationPreferences',
             id: 'prefs-1',
-            pushEnabled: true,
-            expirationNotifications: true,
+            isPushEnabled: true,
+            isExpirationNotificationsEnabled: true,
           },
         },
       },
@@ -181,8 +181,8 @@ describe('useExpiryPushAsk', () => {
     expect(server.requestsFor(UpdateNotificationPreferencesDocument)).toEqual([
       {
         input: {
-          channels: { pushEnabled: true },
-          expiration: { expirationNotifications: true },
+          channels: { isPushEnabled: true },
+          expiration: { isExpirationNotificationsEnabled: true },
         },
       },
     ]);

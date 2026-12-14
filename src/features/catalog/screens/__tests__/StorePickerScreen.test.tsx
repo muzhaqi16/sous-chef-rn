@@ -364,7 +364,7 @@ describe('StorePickerScreen', () => {
       householdApi(
         createsByName(
           new EdgeServer().answers(SearchStoresDocument, {
-            stores: { edges: [] },
+            storesConnection: { edges: [] },
           }),
         ),
         new Map(),
@@ -392,7 +392,7 @@ describe('StorePickerScreen', () => {
     const server = renderPicker(
       householdApi(
         new EdgeServer().answers(SearchStoresDocument, {
-          stores: {
+          storesConnection: {
             edges: [
               {
                 node: {
@@ -428,7 +428,7 @@ describe('StorePickerScreen', () => {
   it("marks a store the household has, and doesn't add it twice", async () => {
     const server = renderPicker(
       new EdgeServer().answers(SearchStoresDocument, {
-        stores: { edges: [{ node: banksville }] },
+        storesConnection: { edges: [{ node: banksville }] },
       }),
     );
 
@@ -551,7 +551,7 @@ describe('StorePickerScreen', () => {
     it('offers no tap on a store the household had before the visit', async () => {
       const server = visit(
         new EdgeServer().answers(SearchStoresDocument, {
-          stores: { edges: [{ node: banksville }] },
+          storesConnection: { edges: [{ node: banksville }] },
         }),
       );
 
@@ -566,7 +566,7 @@ describe('StorePickerScreen', () => {
       const server = visit(
         createsByName(
           new EdgeServer().answers(SearchStoresDocument, {
-            stores: { edges: [] },
+            storesConnection: { edges: [] },
           }),
         ),
       );

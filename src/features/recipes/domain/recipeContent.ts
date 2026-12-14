@@ -17,6 +17,8 @@ export interface RecipeLineContent {
   /** Null when the line states no amount ("salt, to taste"). */
   readonly quantity: number | null;
   readonly unitId: string | null;
+  /** The unit as typed where no held unit matched it; null when `unitId` names it. */
+  readonly unitName: string | null;
   readonly itemId: string | null;
   /** The line as it was written or captured. */
   readonly originalText: string | null;
@@ -34,7 +36,6 @@ export interface RecipeContent {
   readonly name: string;
   readonly description: string | null;
   readonly status: RecipeStatus;
-  readonly imageUrl: string | null;
   readonly videoUrl: string | null;
   /** Null when blank: an edit then keeps the servings the recipe has. */
   readonly servings: number | null;
@@ -42,7 +43,7 @@ export interface RecipeContent {
   readonly cookTimeMinutes: number | null;
   readonly caloriesPerServing: number | null;
   readonly difficulty: Difficulty | null;
-  readonly category: RecipeCategory | null;
+  readonly recipeCategory: RecipeCategory | null;
   readonly cuisines: readonly Cuisine[];
   readonly diets: readonly Diet[];
   readonly healthGoals: readonly HealthGoal[];
@@ -73,7 +74,7 @@ export interface RecipeEdit {
 
 /** One line of a recipe as its edit opens. */
 export interface EditableLine
-  extends Omit<RecipeLineContent, 'unitId' | 'itemId'> {
+  extends Omit<RecipeLineContent, 'unitId' | 'unitName' | 'itemId'> {
   readonly unit: IngredientUnit | null;
   readonly item: { readonly id: string } | null;
   readonly sortOrder: number;

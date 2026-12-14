@@ -10,7 +10,7 @@ query MoveToPantryPurchaseInfo($id: ID!) {
     # An explicit ordering: `first: 1` unordered is not the latest purchase.
     purchasesConnection(
       first: 1
-      orderBy: [{ field: PURCHASE_DATE, direction: DESC }]
+      orderBy: [{ field: PURCHASED_AT, direction: DESC }]
     ) {
       # A selection writing `edges` writes a PAGE, and a page with no
       # `pageInfo` merges as "this covers the whole list" — which would strip
@@ -23,9 +23,11 @@ query MoveToPantryPurchaseInfo($id: ID!) {
         node {
           version
           id
-          unitSymbol
-          unit {
-            id
+          unitText
+          quantity {
+            unit {
+              id
+            }
           }
         }
       }

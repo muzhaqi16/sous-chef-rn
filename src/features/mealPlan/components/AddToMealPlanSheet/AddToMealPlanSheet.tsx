@@ -57,10 +57,10 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
   } = useAddRecipeToMealPlan({ planId: selectedPlanId });
 
   const minDate = activePlan
-    ? startOfDay(parseISO(activePlan.startDate))
+    ? startOfDay(parseISO(activePlan.startsOn))
     : undefined;
   const maxDate = activePlan
-    ? startOfDay(parseISO(activePlan.endDate))
+    ? startOfDay(parseISO(activePlan.endsOn))
     : undefined;
 
   const calendar = useMealPlanCalendar({ minDate, maxDate });
@@ -110,8 +110,8 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
               key: plan.id,
               label: plan.name,
               detail: formatDateRange(
-                parseISO(plan.startDate),
-                parseISO(plan.endDate),
+                parseISO(plan.startsOn),
+                parseISO(plan.endsOn),
               ),
             }))}
             selected={activePlanId}

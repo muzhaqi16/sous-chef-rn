@@ -102,14 +102,15 @@ export function useStoreSearch({
       if (place) return;
       onFailedRead(
         searchStores({
-          variables: { search: term, limit: 20, withPrices: markPrices },
+          variables: { search: term, first: 20, withPrices: markPrices },
         }),
         error => logger.warn('Store search failed', error),
       );
     },
     getResults: () =>
-      named.data?.stores.edges.map(edge => withChain(edge.node, chainIndex)) ??
-      [],
+      named.data?.storesConnection.edges.map(edge =>
+        withChain(edge.node, chainIndex),
+      ) ?? [],
     loading: named.loading,
     keyExtractor: store => store.id,
     minChars: MIN_TERM,
@@ -131,7 +132,10 @@ export function useStoreSearch({
               near: place.point ? { point: place.point } : { zip: place.zip },
               // Unnamed, the server lists what groceries come from; a typed
               // name says what is wanted, whatever kind of shop it is.
-              ...(search && { search, categories: EVERY_KIND_OF_SHOP }),
+              ...(search && {
+                search,
+                storePlaceCategories: EVERY_KIND_OF_SHOP,
+              }),
             },
             withPrices: markPrices,
           },

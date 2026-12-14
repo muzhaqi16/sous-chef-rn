@@ -1,6 +1,6 @@
 import type {
   CreateItemInput,
-  ItemNetWeightInput,
+  QuantityInput,
   ItemUnitInput,
 } from '#graphql/generated/schemaTypes';
 import type {
@@ -11,7 +11,7 @@ import type {
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { refByIdOrName } from '#utils/refInput';
 
-const toNetWeightInput = (row: NetWeightRow): ItemNetWeightInput[] => {
+const toNetWeightInput = (row: NetWeightRow): QuantityInput[] => {
   const unit = refByIdOrName(row.unitId, row.unitName);
   return unit ? [{ unit, value: row.value }] : [];
 };
@@ -23,7 +23,7 @@ const toItemUnitInput = (row: ItemUnitRow): ItemUnitInput[] => {
     {
       unit,
       isDefault: row.isDefault,
-      packageSize: row.packageSize,
+      contentQuantity: row.packageSize,
       contentUnit: refByIdOrName(row.contentUnitId, row.contentUnitName),
     },
   ];
@@ -65,7 +65,6 @@ export function mapFormToCreateItemInput(
     unitConfig: data.units?.length
       ? { units: data.units.flatMap(toItemUnitInput) }
       : undefined,
-    media: data.imageUrl ? { imageUrl: data.imageUrl } : undefined,
     storeSkus:
       data.sku && data.storeId
         ? [{ sku: data.sku, storeId: data.storeId }]

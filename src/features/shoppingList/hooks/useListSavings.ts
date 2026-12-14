@@ -115,10 +115,10 @@ function toListSavings(
     isTarget: boolean,
   ): SavingsLine => {
     const kind = savingsLineKindOf(line.kind);
-    const amount = kind === 'none' ? null : line.amount;
+    const amount = kind === 'none' ? null : line.totalPrice;
     const there = isTarget ? undefined : atTarget.get(line.line.id);
     const thereKind = there ? savingsLineKindOf(there.kind) : 'none';
-    const thereAmount = thereKind === 'none' ? null : there?.amount ?? null;
+    const thereAmount = thereKind === 'none' ? null : there?.totalPrice ?? null;
     // Only shelf prices at both compare, as the server's saving counts them,
     // and only in one currency.
     const gap =
@@ -129,10 +129,10 @@ function toListSavings(
       onShelf(thereKind)
         ? minor(thereAmount) - minor(amount)
         : 0;
-    const size = line.packageNetWeight
+    const size = line.packageSize
       ? formatPackageSize(
-          line.packageNetWeight,
-          heldEntry(units, line.packageNetWeightUnit),
+          line.packageSize.value,
+          heldEntry(units, line.packageSize.unit),
         )
       : null;
     return {
@@ -180,11 +180,11 @@ function toListSavings(
       total: candidate.total === null ? null : money(candidate.total),
       saving: !saving
         ? null
-        : saving.aboutTheSame
+        : saving.isAboutTheSame
         ? { kind: 'aboutTheSame', coveredLines: saving.coveredLines }
         : {
-            kind: saving.amount.amount > 0 ? 'save' : 'more',
-            amount: roughly(saving.amount),
+            kind: saving.savedAmount.amount > 0 ? 'save' : 'more',
+            amount: roughly(saving.savedAmount),
             coveredLines: saving.coveredLines,
           },
       standIn: candidate.standIn

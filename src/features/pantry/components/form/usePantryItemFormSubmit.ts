@@ -135,7 +135,7 @@ async function saveEdit(
             : edited.quantity,
         packageSize: packageSizeOf(values),
         shownBefore: formatQuantityWithUnit(edited.quantity, edited.unit, {
-          notation: resolveQuantityNotation(edited.unit.displayAsFraction),
+          notation: resolveQuantityNotation(edited.unit.isDisplayedAsFraction),
         }),
       },
     );

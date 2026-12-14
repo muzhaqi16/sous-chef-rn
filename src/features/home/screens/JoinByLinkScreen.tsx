@@ -12,9 +12,9 @@ import { SubScreen } from '#components/templates/SubScreen';
 
 /**
  * Entry point for a link whose type is unknown up front (`join/:code`):
- * `resolveShareLink` identifies it, then this `replace`s itself with the
+ * `shareLinkPreview` identifies it, then this `replace`s itself with the
  * matching join screen, which owns preview, auth gate and mutation.
- * `resolveShareLink` is `@optionalAuth`, so it works while logged out.
+ * `shareLinkPreview` is `@optionalAuth`, so it works while logged out.
  */
 export const JoinByLinkScreen: React.FC<
   StaticScreenProps<{ code?: string } | undefined>

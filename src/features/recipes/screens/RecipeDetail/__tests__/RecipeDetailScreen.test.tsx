@@ -30,6 +30,7 @@ import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalog
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
+  CreateOutcome,
   Diet,
   DietaryAlertState,
   ExternalSource,
@@ -157,8 +158,8 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     selectedPantryId: 'p1',
     isOnline: true,
@@ -644,7 +645,7 @@ describe('a catalog recipe', () => {
       upsertExternalRecipe: {
         __typename: 'UpsertExternalRecipePayload',
         recipe,
-        created: true,
+        outcome: CreateOutcome.Created,
       },
     });
   const cannotOpen = (server: EdgeServer) =>

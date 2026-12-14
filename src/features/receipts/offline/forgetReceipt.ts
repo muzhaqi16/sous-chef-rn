@@ -1,5 +1,8 @@
 import type { ApolloCache } from '@apollo/client';
+import { rootFieldOf } from '#apollo/utils/documentOperation';
 import { scheduleIdle } from '#utils/scheduleIdle';
+import { ReceiptResolutionDocument } from '../hooks/useReceiptMatches.generated';
+import { ReceiptParseDocument } from '../hooks/useServerReceiptParse.generated';
 
 /**
  * Drops an ended receipt's parse and line lookups, which nothing else reads
@@ -11,8 +14,9 @@ export function forgetReceipt(
   parseId: string | undefined,
 ): void {
   scheduleIdle(() => {
-    cache.evict({ id: 'ROOT_QUERY', fieldName: 'resolveReceiptLines' });
-    cache.evict({ id: 'ROOT_QUERY', fieldName: 'receiptParse' });
+    for (const read of [ReceiptResolutionDocument, ReceiptParseDocument]) {
+      cache.evict({ id: 'ROOT_QUERY', fieldName: rootFieldOf(read) });
+    }
     if (parseId) {
       cache.evict({
         id: cache.identify({ __typename: 'ReceiptParse', id: parseId }),

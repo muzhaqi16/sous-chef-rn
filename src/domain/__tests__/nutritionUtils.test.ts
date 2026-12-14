@@ -35,7 +35,7 @@ const EMPTY_FACTS: NutritionFactsValues = {
   iron: null,
   potassium: null,
   servingSize: null,
-  servingUnit: null,
+  servingUnitText: null,
 };
 
 // `Item.nutritionFacts` as the API returns it: flat numbers in canonical units.
@@ -53,7 +53,7 @@ const facts: NutritionFactsValues = {
   calcium: 150,
   potassium: 500,
   servingSize: 100,
-  servingUnit: 'g',
+  servingUnitText: 'g',
 };
 
 describe('hasNutritionData', () => {
@@ -82,16 +82,20 @@ describe('formatServing', () => {
   });
 
   it('writes a fractional serving as a cooking fraction', () => {
-    expect(formatServing({ servingSize: 0.5, servingUnit: 'cup' })).toBe(
+    expect(formatServing({ servingSize: 0.5, servingUnitText: 'cup' })).toBe(
       '1/2 cup',
     );
   });
 
   it('returns null without a unit or a positive size', () => {
-    expect(formatServing({ servingSize: 30, servingUnit: null })).toBeNull();
-    expect(formatServing({ servingSize: 30, servingUnit: ' ' })).toBeNull();
-    expect(formatServing({ servingSize: 0, servingUnit: 'g' })).toBeNull();
-    expect(formatServing({ servingSize: null, servingUnit: 'g' })).toBeNull();
+    expect(
+      formatServing({ servingSize: 30, servingUnitText: null }),
+    ).toBeNull();
+    expect(formatServing({ servingSize: 30, servingUnitText: ' ' })).toBeNull();
+    expect(formatServing({ servingSize: 0, servingUnitText: 'g' })).toBeNull();
+    expect(
+      formatServing({ servingSize: null, servingUnitText: 'g' }),
+    ).toBeNull();
   });
 });
 

@@ -42,7 +42,6 @@ export interface RecipeFormState {
   // Basic
   name: string;
   description: string;
-  imageUrl: string;
   videoUrl: string;
   servings: string;
   prepTimeMinutes: string;

@@ -129,7 +129,7 @@ const AdjustQuantityForm: React.FC<
             })
           : formatQuantityForInput(pantryItem.quantity, {
               notation: resolveQuantityNotation(
-                pantryItem.unit.displayAsFraction,
+                pantryItem.unit.isDisplayedAsFraction,
               ),
             }),
         reason: '',
@@ -210,7 +210,7 @@ const AdjustQuantityForm: React.FC<
               ) : (
                 <FormattedItemSubtitle
                   quantity={pantryItem.quantity}
-                  displayAsFraction={pantryItem.unit.displayAsFraction}
+                  isDisplayedAsFraction={pantryItem.unit.isDisplayedAsFraction}
                   unit={pantryItem.unit}
                 />
               )}

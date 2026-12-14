@@ -14,6 +14,7 @@ import {
   settleMutation,
   type Settled,
   type SettleOptions,
+  type SettleStatus,
 } from '#apollo/utils/settleMutation';
 import { localBrand } from '#entities/brand/localBrand';
 import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
@@ -39,9 +40,11 @@ import type {
 } from '#features/pantry/types';
 import type {
   InventoryThresholdsInput,
-  NetWeightInput,
+  QuantityInput,
   StorageDetailsInput,
+  UnitRefInput,
   UpdatePantryItemInput,
+  WastePantryItemBatchInput,
 } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
@@ -51,22 +54,45 @@ import { statedAmount } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData';
+import { readingOf } from '#entities/pantryItem/stockRows';
+import { unnamedUnit } from './stackInputs';
+import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import {
   adjustPantryItemQuantityWrite,
   changePantryItemItemWrite,
   correctPantryItemPackageSizeWrite,
+  markPantryAsDefaultWrite,
   updatePantryItemQuantityWrite,
+  wastePantryItemBatchWrite,
+  type WasteBatchInputs,
   updatePantryItemWrite,
   updatePantryWrite,
   type SetStockInputs,
 } from './localWrites';
 
 /** A write on a stack the device holds no version of: it fails unsent. */
-const unread = (settle: SettleOptions): Promise<Settled<unknown>> =>
+const unread = (
+  settle: SettleOptions,
+  typename = 'PantryItem',
+): Promise<Settled<unknown>> =>
   settleMutation(
-    () => Promise.reject(new UnreadVersionError('PantryItem')),
+    () => Promise.reject(new UnreadVersionError(typename)),
     settle,
   );
+
+/** The unit a held stack's own amount is in, as a write states it. */
+const trackingUnitOf = (stack: PantryItemRow) =>
+  unitRefInputOf(stack.trackingUnit);
+
+/** The unit a held stack's net weight is in, as a write states it. */
+const packageUnitOf = (stack: PantryItemRow) =>
+  stack.packageSize && unitRefInputOf(stack.packageSize.unit);
+
+/** `unitId` as a write states it, else the record's own unit. */
+const statedOr = (
+  unitId: string | undefined,
+  landsIn: UnitRefInput | null,
+): UnitRefInput | null => (unitId ? { id: unitId } : landsIn);
 
 /** A recount: what the stack holds, set absolutely. */
 export function useAdjustPantryItemQuantity() {
@@ -87,6 +113,21 @@ export function useAdjustPantryItemQuantity() {
       });
       return false;
     }
+    const quantityUnit = statedOr(
+      units.newQuantityUnitId,
+      trackingUnitOf(stack),
+    );
+    const remainingUnit =
+      remainingNetWeight == null
+        ? null
+        : statedOr(units.remainingNetWeightUnitId, packageUnitOf(stack));
+    if (!quantityUnit || (remainingNetWeight != null && !remainingUnit)) {
+      await unnamedUnit({
+        ...settle,
+        document: adjustPantryItemQuantityWrite.document,
+      });
+      return false;
+    }
     // A figure stated in another unit is not shown ahead: only the server
     // converts it.
     const statedInOwnUnit = !units.newQuantityUnitId;
@@ -102,11 +143,13 @@ export function useAdjustPantryItemQuantity() {
       {
         input: {
           id,
-          newQuantity,
+          quantity: { value: newQuantity, unit: quantityUnit },
           reason,
           version: stack.version,
-          ...(remainingNetWeight != null ? { remainingNetWeight } : {}),
-          ...units,
+          ...(remainingNetWeight != null &&
+            remainingUnit && {
+              remaining: { value: remainingNetWeight, unit: remainingUnit },
+            }),
         },
       },
       inputs,
@@ -118,11 +161,14 @@ export function useAdjustPantryItemQuantity() {
 }
 
 function scaledRemaining(
-  batch: Pick<PantryItemBatchRow, 'netWeight' | 'remainingNetWeight'>,
+  {
+    packageSize,
+    remaining,
+  }: Pick<PantryItemBatchRow, 'packageSize' | 'remaining'>,
   netWeight: number,
 ): number | null {
-  if (batch.remainingNetWeight == null || !batch.netWeight) return null;
-  return batch.remainingNetWeight * (netWeight / batch.netWeight);
+  if (!remaining || !packageSize?.value) return null;
+  return remaining.value * (netWeight / packageSize.value);
 }
 
 /**
@@ -166,7 +212,7 @@ export function useCorrectPackageSize() {
               id: pantryItemId,
               version: stack.version,
               measurementProfile: {
-                portionUnitId: unitId,
+                portionUnit: { id: unitId },
                 portionsPerTrackingUnit: amount,
               },
             },
@@ -185,12 +231,15 @@ export function useCorrectPackageSize() {
     const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
     // A batch's size is recorded in the stack's net-weight unit; a size stated
     // in another unit is converted by the server, so only its answer is shown.
-    const sameUnit = unitType !== 'COUNT' && stack.netWeightUnit?.id === unitId;
+    const sameUnit =
+      unitType !== 'COUNT' && stack.packageSize?.unit.id === unitId;
+    const unit = unitIndexIn(heldReplica()).get(unitId);
+    const left = batch && scaledRemaining(batch, amount);
     const corrected =
       batch && sameUnit
         ? {
-            netWeight: amount,
-            remainingNetWeight: scaledRemaining(batch, amount),
+            packageSize: readingOf(unit, amount, unitId),
+            remaining: left === null ? null : readingOf(unit, left, unitId),
           }
         : {};
 
@@ -202,9 +251,7 @@ export function useCorrectPackageSize() {
             correction:
               unitType === 'COUNT'
                 ? { portionsPerTrackingUnit: amount }
-                : {
-                    packageSize: { netWeight: amount, netWeightUnitId: unitId },
-                  },
+                : { packageSize: { value: amount, unit: { id: unitId } } },
             reason,
             version: stack.version,
           },
@@ -224,15 +271,35 @@ type FieldsInput = Omit<UpdatePantryItemInput, 'id' | 'version'>;
 
 const refTo = ({ id, name }: PickedName) => (id ? { id } : { name });
 
+/**
+ * The package size an edit sends: null clears it, as a unit cleared alone does.
+ * A figure goes in the unit typed, else the stack's own; null where neither is
+ * held, and undefined where the edit leaves the size alone.
+ */
+function packageSizeOf(
+  { netWeight, netWeightUnitId }: PantryItemChanges,
+  stack: PantryItemRow,
+): QuantityInput | null | undefined {
+  if (netWeight === undefined) {
+    return netWeightUnitId === null ? null : undefined;
+  }
+  if (netWeight === null) return null;
+  const unit = netWeightUnitId ? { id: netWeightUnitId } : packageUnitOf(stack);
+  return unit && { value: netWeight, unit };
+}
+
 /** The input a change sends: empty when it changes nothing. */
-function fieldsInputOf(changes: PantryItemChanges): FieldsInput {
+function fieldsInputOf(
+  changes: PantryItemChanges,
+  packageSize: QuantityInput | null | undefined,
+): FieldsInput {
   const input: FieldsInput = {};
   if (changes.name !== undefined) input.itemName = changes.name;
   const storage: StorageDetailsInput = {};
   if (changes.storageState) storage.storageState = changes.storageState;
   if (changes.condition) storage.condition = changes.condition;
   if (changes.location !== undefined) {
-    storage.location = changes.location && refTo(changes.location);
+    storage.storageLocation = changes.location && refTo(changes.location);
   }
   if (changes.storageNotes !== undefined) {
     storage.storageNotes = changes.storageNotes;
@@ -248,12 +315,7 @@ function fieldsInputOf(changes: PantryItemChanges): FieldsInput {
     thresholds.restockQuantity = changes.restockQuantity;
   }
   if (Object.keys(thresholds).length > 0) input.thresholds = thresholds;
-  const size: NetWeightInput = {};
-  if (changes.netWeight !== undefined) size.netWeight = changes.netWeight;
-  if (changes.netWeightUnitId !== undefined) {
-    size.netWeightUnitId = changes.netWeightUnitId;
-  }
-  if (Object.keys(size).length > 0) input.netWeight = size;
+  if (packageSize !== undefined) input.packageSize = packageSize;
   if (changes.brand !== undefined) {
     input.brand = changes.brand && refTo(changes.brand);
   }
@@ -268,9 +330,10 @@ function shownFields(
 ): Partial<PantryItemFields> {
   const { location, brand, netWeight, netWeightUnitId } = changes;
   // A size in another unit restates every batch, which only the server does.
+  const sizeUnitId = stack.packageSize?.unit.id;
   const sizeShown =
     netWeight !== undefined &&
-    (!netWeightUnitId || netWeightUnitId === stack.netWeightUnit?.id);
+    (!netWeightUnitId || netWeightUnitId === sizeUnitId);
   return {
     updatedAt: new Date().toISOString(),
     ...(changes.name !== undefined && { itemName: changes.name }),
@@ -284,7 +347,19 @@ function shownFields(
     ...(changes.restockQuantity !== undefined && {
       restockQuantity: changes.restockQuantity,
     }),
-    ...(sizeShown && { netWeight }),
+    ...(sizeShown && {
+      packageSize:
+        netWeight === null || !sizeUnitId
+          ? null
+          : {
+              ...readingOf(
+                unitIndexIn(heldReplica()).get(sizeUnitId),
+                netWeight,
+                sizeUnitId,
+              ),
+              unit: unitRef(sizeUnitId),
+            },
+    }),
     ...(changes.storageNotes !== undefined && {
       storageNotes: changes.storageNotes,
     }),
@@ -321,13 +396,28 @@ export function useUpdatePantryItem() {
     id: string,
     changes: PantryItemChanges,
   ): Promise<boolean> => {
-    const input = fieldsInputOf(changes);
-    if (Object.keys(input).length === 0) return true;
+    const sizeChanged =
+      changes.netWeight !== undefined || changes.netWeightUnitId === null;
+    if (
+      !sizeChanged &&
+      Object.keys(fieldsInputOf(changes, undefined)).length === 0
+    ) {
+      return true;
+    }
     const stack = heldRow(PANTRY_ITEM_TABLE, id);
     if (!stack) {
       await unread({ ...settle, document: updatePantryItemWrite.document });
       return false;
     }
+    const packageSize = packageSizeOf(changes, stack);
+    if (typeof changes.netWeight === 'number' && !packageSize) {
+      await unnamedUnit({
+        ...settle,
+        document: updatePantryItemWrite.document,
+      });
+      return false;
+    }
+    const input = fieldsInputOf(changes, packageSize);
     const settled = await update.send(
       { input: { ...input, id, version: stack.version } },
       {
@@ -378,6 +468,14 @@ export function useUpdatePantryItemQuantity() {
       inShownUnit && stack.displayUnit
         ? unitIndexIn(heldReplica()).get(stack.displayUnit.id)
         : undefined;
+    const unit = statedIn ? { id: statedIn.id } : trackingUnitOf(stack);
+    if (!unit) {
+      await unnamedUnit({
+        ...settle,
+        document: updatePantryItemQuantityWrite.document,
+      });
+      return false;
+    }
     // A dozen counts in pieces, the unit its factor is stated against.
     const inputs: SetStockInputs = {
       held: statedIn ? typed * statedIn.conversionFactor : typed,
@@ -385,8 +483,8 @@ export function useUpdatePantryItemQuantity() {
       ...(statedIn && {
         shown: {
           __typename: 'DisplayAmount',
-          quantity: typed,
-          ...statedAmount(typed, statedIn, statedIn.displayAsFraction),
+          value: typed,
+          ...statedAmount(typed, statedIn, statedIn.isDisplayedAsFraction),
           unit: unitRef(statedIn.id),
         },
       }),
@@ -397,8 +495,7 @@ export function useUpdatePantryItemQuantity() {
           id,
           // Fraction kept, separators normalized: the server parses the text
           // and refuses a comma decimal.
-          quantity: normalizeNumericTextForApi(quantity),
-          ...(statedIn && { unitId: statedIn.id }),
+          quantity: { value: normalizeNumericTextForApi(quantity), unit },
           version: stack.version,
         },
       },
@@ -417,7 +514,7 @@ export function useUpdatePantryItemQuantity() {
  * already reported.
  */
 type MoveOutcome =
-  | { status: 'moved'; receiptCorrectionRecorded: boolean }
+  | { status: 'moved'; wasReceiptCorrectionRecorded: boolean }
   | { status: 'duplicate'; existingPantryItemId: string }
   | { status: 'failed' };
 
@@ -448,7 +545,7 @@ export function useMovePantryItem() {
     }
     const held = findHeldPantryItemDuplicate(stack.pantryId, {
       itemId: picked.id,
-      unitId: stack.unit.id,
+      unitId: stack.trackingUnit.id,
     });
     if (held) {
       return {
@@ -462,14 +559,14 @@ export function useMovePantryItem() {
     );
     // Queued: the household's next receipt learns of it once the server has it.
     if (settled.status === 'queued') {
-      return { status: 'moved', receiptCorrectionRecorded: false };
+      return { status: 'moved', wasReceiptCorrectionRecorded: false };
     }
 
     const payload = appliedPayload(settled.data);
     if (payload) {
       return {
         status: 'moved',
-        receiptCorrectionRecorded: payload.receiptCorrectionRecorded,
+        wasReceiptCorrectionRecorded: payload.wasReceiptCorrectionRecorded,
       };
     }
     const refusal = settled.data?.changePantryItemItem;
@@ -518,4 +615,59 @@ export function useSavePantry() {
   };
 
   return { savePantry };
+}
+
+/**
+ * Makes a pantry its home's default, at the version the device holds: false
+ * when the flag did not stick, so the caller can put its switch back.
+ */
+export function useMarkPantryAsDefault() {
+  const { t } = useTranslation();
+  const settle: WriteSettle = { fallback: t('errors.saveSettingsFailed') };
+  const markAsDefault = useLocalWrite(markPantryAsDefaultWrite, settle);
+
+  const setDefault = async (id: string): Promise<boolean> => {
+    const pantry = heldRow(PANTRY_TABLE, id);
+    if (!pantry) {
+      await unread(
+        { ...settle, document: markPantryAsDefaultWrite.document },
+        'Pantry',
+      );
+      return false;
+    }
+    const settled = await markAsDefault.send(
+      { input: { id, version: pantry.version } },
+      { entity: { __typename: 'Pantry', id }, fields: { isDefault: true } },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { setDefault };
+}
+
+/**
+ * Throws one batch out whole, at the batch's own version: its lock, not its
+ * stack's. A batch the device holds no version of fails unsent.
+ */
+export function useWasteBatch(settle: WriteSettle) {
+  const waste = useLocalWrite(wastePantryItemBatchWrite, settle);
+
+  const send = async (
+    input: Omit<WastePantryItemBatchInput, 'version'>,
+    inputs: WasteBatchInputs,
+  ): Promise<SettleStatus> => {
+    const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, input.batchId);
+    const settled = batch
+      ? await waste.send(
+          { input: { ...input, version: batch.version } },
+          inputs,
+        )
+      : await unread(
+          { ...settle, document: wastePantryItemBatchWrite.document },
+          'PantryItemBatch',
+        );
+    return settled.status;
+  };
+
+  return { send };
 }

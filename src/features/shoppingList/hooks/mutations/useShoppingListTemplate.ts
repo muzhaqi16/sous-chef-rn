@@ -8,17 +8,15 @@
 import { useTranslation } from '#i18n';
 import { listFromTemplate } from '#features/shoppingList/utils/listFromTemplate';
 import { useCopyShoppingList } from './useCopyShoppingList';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { useMarkListTemplate } from '#features/shoppingList/offline/listStateWrites';
 import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#domain/firstNonBlank';
-import { markShoppingListAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
-import { ListStatus } from '#graphql/generated/schemaTypes';
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
   const currency = usePreferredCurrency();
-  const mark = useLocalWrite(markShoppingListAsTemplateWrite, {
+  const mark = useMarkListTemplate({
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
   });
   const {
@@ -26,20 +24,6 @@ export function useShoppingListTemplate() {
     copyList,
     copying: creating,
   } = useCopyShoppingList(t('shoppingListScreens.failedToCreateFromTemplate'));
-
-  const markAsTemplate = async (
-    id: string,
-    templateName: string,
-  ): Promise<boolean> => {
-    const settled = await mark.send(
-      { input: { id, templateName } },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { status: ListStatus.Template, templateName },
-      },
-    );
-    return settled.status !== 'failed';
-  };
 
   /**
    * `homeId` overrides the template's own link; leaving it out keeps the
@@ -73,7 +57,7 @@ export function useShoppingListTemplate() {
   };
 
   return {
-    markAsTemplate,
+    markAsTemplate: mark.markTemplate,
     createFromTemplate,
     marking: mark.sending,
     creating,

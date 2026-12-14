@@ -13,7 +13,7 @@ import { AddBrandSheet } from '../AddBrandSheet';
 /** A catalog whose every brand search finds ChipCo and SodaCo. */
 const catalog = () =>
   new EdgeServer().answers(SearchBrandsDocument, {
-    brands: {
+    brandsConnection: {
       edges: [
         { node: { __typename: 'Brand', id: 'b-chips', name: 'ChipCo' } },
         { node: { __typename: 'Brand', id: 'b-soda', name: 'SodaCo' } },

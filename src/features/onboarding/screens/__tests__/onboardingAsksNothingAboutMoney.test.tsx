@@ -34,7 +34,7 @@ jest.mock('#services/device/deviceRegistration', () => ({
 const answering = () =>
   new EdgeServer()
     .answers(GetOnboardingItemsDocument, {
-      items: {
+      itemsConnection: {
         edges: [
           {
             cursor: 'c0',
@@ -56,7 +56,7 @@ const answering = () =>
     .answers(CompleteOnboardingDocument, {
       completeOnboarding: {
         __typename: 'CompleteOnboardingPayload',
-        user: { __typename: 'User', id: 'user-1', onBoarded: true },
+        user: { __typename: 'User', id: 'user-1', isOnboarded: true },
       },
     });
 
@@ -100,8 +100,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'new@example.com',
-      emailVerified: true,
-      onBoarded: false,
+      isEmailVerified: true,
+      isOnboarded: false,
     },
   });
   jest.spyOn(alertService, 'alert').mockImplementation(() => {});

@@ -22,13 +22,13 @@ const aStack = (
   name: string,
   amount: number,
   symbol = 'mL',
-  displayAsFraction = false,
+  isDisplayedAsFraction = false,
 ): PantryItemSeed =>
   aPantryItem({
     id,
     name,
     quantity: amount,
-    unit: { symbol, displayAsFraction },
+    unit: { symbol, isDisplayedAsFraction },
   });
 
 interface SwapSeed {

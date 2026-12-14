@@ -2,7 +2,7 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
+import { QuantityConversionDocument } from '#operations/item/conversions.generated';
 import { useConvertAvailableQuantity } from '../useConvertAvailableQuantity';
 
 const options = {
@@ -15,9 +15,9 @@ const options = {
 
 it('converts on the initial render and re-evaluates when stock changes', async () => {
   const server = new EdgeServer().answersFrom(
-    ConvertQuantityDocument,
+    QuantityConversionDocument,
     variables => ({
-      convertQuantity: { value: Number(variables.quantity) * 16 },
+      quantityConversion: { value: Number(variables.quantity.value) * 16 },
     }),
   );
   let held = options;
@@ -25,22 +25,22 @@ it('converts on the initial render and re-evaluates when stock changes', async (
     () => useConvertAvailableQuantity(held),
     { link: server.link },
   );
-  await server.answered(ConvertQuantityDocument);
+  await server.answered(QuantityConversionDocument);
   expect(result.current.availableInSelectedUnit).toBe(32);
   held = { ...options, availableInTrackingUnit: 1 };
   rerender(undefined);
-  await server.answered(ConvertQuantityDocument, 2);
+  await server.answered(QuantityConversionDocument, 2);
   expect(result.current.availableInSelectedUnit).toBe(16);
 });
 it('distinguishes a refused conversion from a missing network answer', async () => {
-  const server = new EdgeServer().answers(ConvertQuantityDocument, {
-    convertQuantity: null,
+  const server = new EdgeServer().answers(QuantityConversionDocument, {
+    quantityConversion: null,
   });
   const { result } = renderHookOnDevice(
     () => useConvertAvailableQuantity(options),
     { link: server.link },
   );
-  await server.answered(ConvertQuantityDocument);
+  await server.answered(QuantityConversionDocument);
   expect(result.current).toMatchObject({
     availableInSelectedUnit: null,
     conversionUnavailable: true,

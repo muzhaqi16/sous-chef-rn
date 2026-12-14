@@ -155,11 +155,16 @@ const discard = () => {
   });
 };
 
+/** `value` of the unit `unitId` names, as a restock states it. */
+const measured = (value: number, unitId: string) => ({
+  measured: { value, unit: { id: unitId } },
+});
+
 /** A restock as the server receives it: a pound of the flour, unless said. */
 const restocked = (over: Record<string, unknown> = {}) => ({
   input: {
     id: 'flour',
-    amount: { measured: { quantity: 1, unitId: 'unit-lbs' } },
+    quantity: measured(1, 'unit-lbs'),
     expiresOn: null,
     today: todayKey(),
     ...over,
@@ -209,7 +214,7 @@ describe('restocking', () => {
 
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       restocked({
-        amount: { measured: { quantity: 2, unitId: 'unit-lbs' } },
+        quantity: measured(2, 'unit-lbs'),
         notes: 'on sale',
         costPerUnit: { amount: 1.25, currencyCode: 'USD' },
         totalCost: { amount: 2.5, currencyCode: 'USD' },
@@ -329,7 +334,7 @@ describe('a package of a different size', () => {
   const soupRestocked = (over: Record<string, unknown>) =>
     restocked({
       id: 'soup',
-      amount: { measured: { quantity: 1, unitId: 'unit-case' } },
+      quantity: measured(1, 'unit-case'),
       ...over,
     });
 
@@ -376,11 +381,11 @@ describe('a package of a different size', () => {
 
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       soupRestocked({
-        amount: {
+        quantity: {
           packages: {
             count: 1,
-            unitId: 'unit-case',
-            size: { netWeight: 3, netWeightUnitId: 'unit-lb' },
+            unit: { id: 'unit-case' },
+            size: { value: 3, unit: { id: 'unit-lb' } },
           },
         },
       }),
@@ -425,7 +430,7 @@ describe('a package of a different size', () => {
     expect(server.requestsFor(RestockPantryItemDocument)).toEqual([
       soupRestocked({
         measurementProfile: {
-          portionUnitId: 'unit-can',
+          portionUnit: { id: 'unit-can' },
           portionsPerTrackingUnit: 12,
         },
       }),
@@ -438,7 +443,7 @@ describe('a package of a different size', () => {
         restockPantryItem: {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
-          issues: [{ path: 'amount.packages.size' }],
+          issues: [{ path: 'quantity.packages.size' }],
         },
       }),
     });

@@ -14,8 +14,10 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
         node {
           version
           id
-          purchaseDate
-          quantity
+          purchasedAt
+          quantity {
+            value
+          }
           unitPrice {
             amount
             currencyCode
@@ -24,7 +26,7 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
             amount
             currencyCode
           }
-          unitSymbol
+          unitText
           # Who recorded the purchase; null once their account is gone. `email`
           # is nullable by design (the API gates it to self-or-admin), which
           # the row's displayName -> email -> "Someone" fallback covers.
@@ -57,16 +59,16 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
 # Fields are inlined per section rather than shared via a named fragment: data
 # masking is enabled globally, so a `...Fragment` spread would hide these fields
 # from the hook's direct reads (the rows render plain props, not useFragment).
-query GetShoppingListSuggestions($id: ID!, $limit: Int = 20) {
+query GetShoppingListSuggestions($id: ID!, $first: Int = 20) {
   shoppingList(id: $id) {
     version
     id
-    suggestions(limit: $limit) {
+    suggestions(first: $first) {
       recentlyDeleted {
         id
         itemId
         name
-        category
+        categoryName
         imageUrl
         defaultUnitId
       }
@@ -74,7 +76,7 @@ query GetShoppingListSuggestions($id: ID!, $limit: Int = 20) {
         id
         itemId
         name
-        category
+        categoryName
         imageUrl
         defaultUnitId
       }
@@ -82,7 +84,7 @@ query GetShoppingListSuggestions($id: ID!, $limit: Int = 20) {
         id
         itemId
         name
-        category
+        categoryName
         imageUrl
         defaultUnitId
       }
@@ -108,7 +110,7 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
       }
       itemResults {
         index
-        success
+        didSucceed
         outcome
         failure {
           code
@@ -116,7 +118,7 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
           message
           errorId
         }
-        packageSizeCleared
+        wasPackageSizeCleared
         item {
           id
           ...ShoppingListItemReaders
@@ -218,12 +220,12 @@ mutation MarkShoppingListAsActive($input: MarkShoppingListAsActiveInput!) {
   }
 }
 
-mutation CreateRecurringShoppingList(
-  $input: CreateRecurringShoppingListInput!
+mutation UpdateShoppingListRecurrence(
+  $input: UpdateShoppingListRecurrenceInput!
 ) {
-  createRecurringShoppingList(input: $input) {
+  updateShoppingListRecurrence(input: $input) {
     __typename
-    ... on CreateRecurringShoppingListPayload {
+    ... on UpdateShoppingListRecurrencePayload {
       converged
       shoppingList {
         id
@@ -247,10 +249,10 @@ mutation CreateRecurringShoppingList(
   }
 }
 
-mutation CancelRecurring($input: CancelRecurringInput!) {
-  cancelRecurring(input: $input) {
+mutation CancelShoppingListRecurrence($input: CancelShoppingListRecurrenceInput!) {
+  cancelShoppingListRecurrence(input: $input) {
     __typename
-    ... on CancelRecurringPayload {
+    ... on CancelShoppingListRecurrencePayload {
       converged
       shoppingList {
         id
@@ -415,7 +417,7 @@ mutation AddCollaborator($input: InviteToShoppingListInput!) {
     ... on InviteToShoppingListPayload {
       # The invited collaborator and the list reach their rows through the feed.
       converged
-      collaborator {
+      shoppingListCollaborator {
         id
       }
       shoppingList {
@@ -446,7 +448,7 @@ mutation RemoveCollaborator($input: RemoveShoppingListCollaboratorInput!) {
     ... on RemoveShoppingListCollaboratorPayload {
       # True when the removal was already done: a replay, or another device.
       converged
-      collaborator {
+      shoppingListCollaborator {
         id
       }
       shoppingList {
@@ -484,7 +486,7 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
       }
       results {
         index
-        success
+        didSucceed
         outcome
         failure {
           code
@@ -492,7 +494,7 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
           message
           errorId
         }
-        packageSizeCleared
+        wasPackageSizeCleared
         item {
           id
           ...ShoppingListItemReaders
@@ -587,7 +589,7 @@ mutation UpdateCollaboratorRole($input: UpdateCollaboratorRoleInput!) {
     ... on UpdateCollaboratorRolePayload {
       # The collaborator and the list reach their rows through the feed.
       converged
-      collaborator {
+      shoppingListCollaborator {
         id
       }
       shoppingList {
@@ -620,7 +622,7 @@ mutation UpdateCollaboratorPermissions(
     ... on UpdateCollaboratorPermissionsPayload {
       # The collaborator and the list reach their rows through the feed.
       converged
-      collaborator {
+      shoppingListCollaborator {
         id
       }
       shoppingList {
@@ -688,7 +690,10 @@ mutation MoveShoppingItemToPantry($input: MoveShoppingItemToPantryInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -707,7 +712,7 @@ mutation BulkRemoveItemsFromShoppingList(
     ... on BulkRemoveItemsFromShoppingListPayload {
       converged
       summary {
-        total
+        totalCount
         succeeded
         failed
         skipped

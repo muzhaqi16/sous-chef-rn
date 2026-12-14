@@ -298,7 +298,7 @@ export const useStore = create<RootState>()(
       ),
       {
         name: STORAGE_KEY,
-        version: 16,
+        version: 17,
         storage: createJSONStorage(() => zustandStorage),
         onRehydrateStorage: () => handleStoreRehydration,
         // Hydrated by `startPersistedStores()`: creating the store reads nothing.

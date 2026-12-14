@@ -5,10 +5,10 @@ fragment account_row on User {
   id
   email
   displayName
-  emailVerified
+  isEmailVerified
   role
   canAccessDevTools
-  onBoarded
+  isOnboarded
   createdAt
   defaultHomeId
   profile {
@@ -19,45 +19,45 @@ fragment account_row on User {
     bio
     avatar
     phone
-    dateOfBirth
+    bornOn
     gender
     profileVisibility
   }
   settings {
     id
     theme
-    compactMode
-    showTutorials
-    shareUsageData
-    shareWithPartners
-    personalizedAds
+    isCompactModeEnabled
+    isTutorialsEnabled
+    isUsageDataSharingEnabled
+    isPartnerSharingEnabled
+    isPersonalizedAdsEnabled
     preferredUnitSystem
     deviceUnitSystem
     language
     timezone
     preferredCurrency
-    storeMode
-    budgetAndPrices
+    isStoreModeEnabled
+    isBudgetAndPricesEnabled
   }
   notificationPreferences {
     id
-    emailEnabled
-    pushEnabled
-    expirationNotifications
+    isEmailEnabled
+    isPushEnabled
+    isExpirationNotificationsEnabled
     expirationNotificationFrequency
     expirationDaysThreshold
-    lowStockAlerts
-    shoppingListUpdates
-    pantryChanges
-    recipeRecommendations
-    mealPlanReminders
-    cookingReminders
-    collaborationInvites
-    homeInvites
-    sharedListUpdates
-    weeklyDigest
-    monthlyReport
-    quietHoursEnabled
+    isLowStockAlertsEnabled
+    isShoppingListUpdatesEnabled
+    isPantryChangesEnabled
+    isRecipeRecommendationsEnabled
+    isMealPlanRemindersEnabled
+    isCookingRemindersEnabled
+    isCollaborationInvitesEnabled
+    isHomeInvitesEnabled
+    isSharedListUpdatesEnabled
+    isWeeklyDigestEnabled
+    isMonthlyReportEnabled
+    isQuietHoursEnabled
     quietHoursStart
     quietHoursEnd
     quietHoursTimezone

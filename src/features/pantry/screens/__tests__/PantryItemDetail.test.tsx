@@ -232,7 +232,7 @@ describe('what the stack is', () => {
       stack: {
         ...MILK,
         quantity: 1.25,
-        unit: { symbol: 'cup', type: 'VOLUME', displayAsFraction: true },
+        unit: { symbol: 'cup', type: 'VOLUME', isDisplayedAsFraction: true },
       },
     });
 
@@ -648,7 +648,7 @@ describe('vouching for a stack past its date', () => {
             {
               pantryItemId: 'pi1',
               answer: 'STILL_GOOD',
-              expectedVersion: 3,
+              version: 3,
             },
           ],
         }),

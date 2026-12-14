@@ -105,7 +105,7 @@ export function useInviteByToken(token: string | undefined) {
     shoppingListInvite && listFragment.complete
       ? {
           inviterName: listFragment.data.inviterName,
-          inviter: listFragment.data.invitedBy,
+          inviter: listFragment.data.inviter,
           name: listFragment.data.shoppingList.name,
           description: listFragment.data.shoppingList.description,
         }

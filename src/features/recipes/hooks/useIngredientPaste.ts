@@ -4,7 +4,7 @@ import { toastService } from '#services/toastService';
 import { errorCopy, errorService } from '#services/errorService';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { useIsApiUnavailable } from '#store/useAppStore';
-import { ParseIngredientLinesDocument } from './useIngredientPaste.generated';
+import { ParsedIngredientLinesDocument } from './useIngredientPaste.generated';
 import {
   toPastedIngredient,
   type PastedIngredient,
@@ -20,7 +20,7 @@ export function useIngredientPaste() {
   const { t } = useTranslation();
   const unavailable = useIsApiUnavailable();
   const units = useUnitIndex();
-  const [parse, { loading }] = useLazyQuery(ParseIngredientLinesDocument, {
+  const [parse, { loading }] = useLazyQuery(ParsedIngredientLinesDocument, {
     fetchPolicy: 'no-cache',
     refetchOn: false,
   });
@@ -31,7 +31,7 @@ export function useIngredientPaste() {
   ): Promise<PastedIngredient[] | null> => {
     const locale = getDeviceLocale();
     // Built before the try: a value block inside one stops the compiler.
-    const input = { lines: [...lines], ...(locale && { locale }) };
+    const input = { lineTexts: [...lines], ...(locale && { locale }) };
     let result;
     try {
       result = await parse({ variables: { input } });
@@ -40,7 +40,7 @@ export function useIngredientPaste() {
         operation: 'Parse pasted ingredient lines',
       });
     }
-    const parsed = result?.data?.parseIngredientLines.lines;
+    const parsed = result?.data?.parsedIngredientLines;
     if (!parsed) {
       toastService.error(
         errorCopy(result?.error, t, t('recipes.pasteIngredientsFailed')),
@@ -48,7 +48,11 @@ export function useIngredientPaste() {
       return null;
     }
     return parsed.map(line =>
-      toPastedIngredient({ ...line, unit: heldEntry(units, line.unit) }),
+      toPastedIngredient({
+        ...line,
+        quantity: line.quantity?.value ?? null,
+        unit: heldEntry(units, line.quantity?.unit),
+      }),
     );
   };
 

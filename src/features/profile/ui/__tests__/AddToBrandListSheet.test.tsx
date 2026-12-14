@@ -10,10 +10,10 @@ const LISTS = [
   {
     id: 'l-boycott',
     name: 'Boycott',
-    enabled: true,
+    isEnabled: true,
     brands: [{ entryId: 'e-1', brandId: 'b-jif', name: 'Jif', reason: null }],
   },
-  { id: 'l-avoid', name: 'Avoid', enabled: true, brands: [] },
+  { id: 'l-avoid', name: 'Avoid', isEnabled: true, brands: [] },
 ];
 
 beforeEach(() => {

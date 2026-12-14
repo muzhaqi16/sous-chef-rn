@@ -6,6 +6,7 @@ declare const t: (key: string, options?: Record<string, unknown>) => string;
 declare const toastService: { show: (message: string) => void };
 declare const logger: { info: (...args: unknown[]) => void };
 declare function formatQuantityForDisplay(value: number): string;
+declare function formatQuantityWithUnit(value: number, unit: { symbol: string }): string;
 declare function formatDate(value: string): string;
 declare function money(value: number): string;
 declare const count: number;
@@ -27,13 +28,9 @@ testTypedRule(
     valid: [
       // One key holds the sentence and picks the plural form.
       code("export const a = <Text>{t('items.count', { count })}</Text>;"),
-      // A formatted quantity beside its unit symbol: "1 1/4 cup".
+      // A quantity and its unit as the one formatter writes them: "1 1/4 cup".
       code(
-        'export const a = <Text>{formatQuantityForDisplay(count)} {unit.symbol}</Text>;',
-      ),
-      code('export const a = <Text>{count} {unitSymbol}</Text>;'),
-      code(
-        'export const a = <Chip label={`${formatQuantityForDisplay(count)} ${unit.symbol}`} />;',
+        'export const a = <Text>{formatQuantityWithUnit(count, unit)}</Text>;',
       ),
       // Separators, percentages and ranges carry no word.
       code('export const a = <Text>{count} · {label}</Text>;'),
@@ -52,14 +49,6 @@ testTypedRule(
       code('export const key = `${count}-${id}`;'),
       code('export const a = <Chip testID={`${count} ${label}`} />;'),
       code('logger.info(`${count} ${label}`);'),
-      // A unit reached through a conditional, a holder or a helper.
-      code(
-        "export const a = <Text>{formatQuantityForDisplay(count)}{unit.symbol ? ` ${unit.symbol}` : ''}</Text>;",
-      ),
-      code('export const a = <Text>{count} {unit.name}</Text>;'),
-      code(
-        'declare function getUnitDisplayText(u: { symbol: string }): string;\nexport const quantityText = `${count} ${getUnitDisplayText(unit)}`;',
-      ),
       // A unit symbol written as a literal: "250g", "(5s)", "1.5 kg".
       code('export const formatGrams = (grams: number) => `${grams}g`;'),
       code('export const a = <Chip label={`${label} (${count}s)`} />;'),
@@ -78,6 +67,15 @@ testTypedRule(
       code('export const a = <Text>{count}<Text>{label}</Text></Text>;'),
     ],
     invalid: [
+      // A unit joined by hand, whatever its name: the formatter writes it.
+      ...[
+        'export const a = <Text>{formatQuantityForDisplay(count)} {unit.symbol}</Text>;',
+        'export const a = <Text>{count} {unitSymbol}</Text>;',
+        'export const a = <Text>{count} {unit.name}</Text>;',
+        'export const a = <Chip label={`${formatQuantityForDisplay(count)} ${unit.symbol}`} />;',
+        "export const a = <Text>{formatQuantityForDisplay(count)}{unit.symbol ? ` ${unit.symbol}` : ''}</Text>;",
+        'declare function getUnitDisplayText(u: { symbol: string }): string;\nexport const quantityText = `${count} ${getUnitDisplayText(unit)}`;',
+      ].map(body => ({ code: code(body), errors: ['concatenated'] })),
       {
         code: code('export const a = <Text>{count} {label}</Text>;'),
         errors: ['concatenated'],

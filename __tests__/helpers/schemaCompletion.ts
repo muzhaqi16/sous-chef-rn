@@ -22,6 +22,8 @@ import {
   executeSync,
   extendSchema,
   getNamedType,
+  getOperationAST,
+  getVariableValues,
   getNullableType,
   GraphQLNonNull,
   isAbstractType,
@@ -196,9 +198,11 @@ if (typeof beforeEach === 'function') {
     resetMockedSchema();
     unknownFixtureKeys.length = 0;
     misrepresentedFixtureValues.length = 0;
+    unsendableVariables.length = 0;
   });
   afterEach(throwOnUnknownFixtureKeys);
   afterEach(throwOnMisrepresentedFixtureValues);
+  afterEach(throwOnUnsendableVariables);
   // A mock served after the file's last test has no `afterEach` left to read
   // what it recorded, and a dropped finding reads as a pass. A test that does
   // not await its own mutation is in exactly that position — the result lands
@@ -207,6 +211,7 @@ if (typeof beforeEach === 'function') {
   afterAll(() => {
     throwOnUnknownFixtureKeys();
     throwOnMisrepresentedFixtureValues();
+    throwOnUnsendableVariables();
   });
 }
 
@@ -376,6 +381,39 @@ function reportUnknownFixtureKeys(
 ): void {
   const name = operationName(document);
   for (const key of keys) unknownFixtureKeys.push(`${name}: ${key}`);
+}
+
+const unsendableVariables: string[] = [];
+
+/**
+ * Records variables the API refuses before it runs anything: it coerces them
+ * against the schema, so an input field the schema lacks fails the request. As
+ * the wire carries them: JSON drops an `undefined` key.
+ */
+export function checkSentVariables(
+  document: DocumentNode,
+  variables: Record<string, unknown>,
+): void {
+  const operation = getOperationAST(document);
+  if (!operation) return;
+  const { errors } = getVariableValues(
+    getBaseSchema(),
+    operation.variableDefinitions ?? [],
+    JSON.parse(JSON.stringify(variables)),
+  );
+  for (const error of errors ?? []) {
+    unsendableVariables.push(`${operationName(document)}: ${error.message}`);
+  }
+}
+
+export function throwOnUnsendableVariables(): void {
+  if (unsendableVariables.length === 0) return;
+  const seen = [...new Set(unsendableVariables)];
+  unsendableVariables.length = 0;
+  throw new Error(
+    'A request sent variables the API refuses:\n' +
+      seen.map(issue => `  - ${issue}`).join('\n'),
+  );
 }
 
 /**

@@ -31,6 +31,8 @@ const SCALARS = {
   Date: 'string',
   // YYYY-MM-DD with no time or zone; parse with `fromDateKey`, never `new Date()`.
   LocalDate: 'string',
+  // HH:mm, "00:00" to "23:59", with no seconds and no zone.
+  LocalTime: 'string',
   // Format-checked strings: a malformed value is refused as BAD_USER_INPUT
   // before any resolver runs, not answered with a ValidationError.
   EmailAddress: 'string',

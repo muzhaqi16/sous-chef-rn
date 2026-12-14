@@ -20,7 +20,7 @@ jest.mock('#components/atoms/Icon', () => ({
 /** A server finding two bacons for any term. */
 const findingBacon = () =>
   new EdgeServer().answers(SearchAvoidableFoodsDocument, {
-    searchItems: {
+    searchItemsConnection: {
       edges: [
         { node: { id: 'bacon', name: 'Bacon' } },
         { node: { id: 'turkey-bacon', name: 'Turkey Bacon' } },

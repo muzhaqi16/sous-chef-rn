@@ -35,7 +35,7 @@ const PIECE = { id: 'unit-pc', name: 'piece', symbol: 'pc', type: COUNT };
 const CAN = { id: 'unit-can', name: 'can', symbol: 'can', type: COUNT };
 
 /** One package counted in a piece, sized by the record: what a scan adds. */
-const ONE_PACKAGE = { packages: { count: 1, unitId: 'unit-pc' } };
+const ONE_PACKAGE = { packages: { count: 1, unit: { id: 'unit-pc' } } };
 
 const MILK: ScannedItem = {
   id: 'item-1',
@@ -186,9 +186,9 @@ describe('a pantry add', () => {
     await pressAdd();
 
     const sent = await sentAdd(server);
-    expect(sent.amount).toEqual(ONE_PACKAGE);
-    expect(sent.item).toEqual({ variation: 'esm-1' });
-    for (const key of ['quantity', 'netWeight', 'unit', 'consumeUnit']) {
+    expect(sent.quantity).toEqual(ONE_PACKAGE);
+    expect(sent.item).toEqual({ variationId: 'esm-1' });
+    for (const key of ['packageSize', 'unit', 'consumeUnit']) {
       expect(sent).not.toHaveProperty(key);
     }
     expect(sent.measurementProfile).toBeUndefined();
@@ -232,7 +232,7 @@ describe('a pantry add', () => {
     act(() => theReference({ units: [PIECE] }).land());
     await pressAdd();
 
-    expect((await sentAdd(server)).amount).toEqual(ONE_PACKAGE);
+    expect((await sentAdd(server)).quantity).toEqual(ONE_PACKAGE);
   });
 
   it('sends a package size the person changed', async () => {
@@ -258,11 +258,11 @@ describe('a pantry add', () => {
     typeInto(barcodeTestIDs.scanAmountSize, '2');
     await pressAdd();
 
-    expect((await sentAdd(server)).amount).toEqual({
+    expect((await sentAdd(server)).quantity).toEqual({
       packages: {
         count: 1,
-        unitId: 'unit-pc',
-        size: { netWeight: 2, netWeightUnitId: 'unit-kg' },
+        unit: { id: 'unit-pc' },
+        size: { value: 2, unit: { id: 'unit-kg' } },
       },
     });
   });
@@ -301,11 +301,11 @@ describe('a pantry add', () => {
     expect(screen.getByText('6 can of 250 ml')).toBeTruthy();
     await pressAdd();
 
-    expect((await sentAdd(server)).amount).toEqual({
+    expect((await sentAdd(server)).quantity).toEqual({
       packages: {
         count: 6,
-        unitId: 'unit-can',
-        size: { netWeight: 250, netWeightUnitId: 'unit-ml' },
+        unit: { id: 'unit-can' },
+        size: { value: 250, unit: { id: 'unit-ml' } },
       },
     });
   });
@@ -376,9 +376,9 @@ describe('a pantry add with a unit typed, not picked', () => {
     await pressAdd();
 
     expect(await sentAdd(server)).toMatchObject({
-      amount: ONE_PACKAGE,
+      quantity: ONE_PACKAGE,
       measurementProfile: {
-        portionUnitId: 'unit-can',
+        portionUnit: { id: 'unit-can' },
         portionsPerTrackingUnit: 12,
       },
     });
@@ -400,7 +400,7 @@ describe('a pantry add with a unit typed, not picked', () => {
     await pressAdd();
 
     expect(await sentAdd(server)).toMatchObject({
-      measurementProfile: { portionUnitId: 'unit-can' },
+      measurementProfile: { portionUnit: { id: 'unit-can' } },
     });
     expect(server.requestsFor(GetUnitBySymbolDocument)).toEqual([
       { symbol: 'lattine' },
@@ -436,22 +436,32 @@ describe('a pantry add that cannot go', () => {
     expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
   });
 
-  it('shows a refused size on the size field, opened, and no alert', async () => {
-    const onScanAnother = jest.fn();
-    const { server } = openResults({
-      props: { item: OFF_MILK, onScanAnother },
-      server: refusingOn('netWeight'),
-    });
+  // Each path as the API names the part of the amount it refused.
+  it.each([
+    ['quantity.packages.size', () => t('errors.field.quantityPackagesSize')],
+    ['packageSize.unit', () => t('errors.field.unit')],
+    ['quantity.measured.unit', () => t('errors.field.quantityMeasuredUnit')],
+    ['quantity.measured.value', () => t('errors.field.quantityMeasuredValue')],
+    ['trackingUnit', () => t('errors.field.trackingUnit')],
+  ])(
+    'shows a refusal on %s on its amount field, opened, and no alert',
+    async (path, says) => {
+      const onScanAnother = jest.fn();
+      const { server } = openResults({
+        props: { item: OFF_MILK, onScanAnother },
+        server: refusingOn(path),
+      });
 
-    await pressAdd();
-    await server.answered(CreatePantryItemDocument);
+      await pressAdd();
+      await server.answered(CreatePantryItemDocument);
 
-    expect(screen.getByText(t('errors.field.netWeight'))).toBeTruthy();
-    expect(screen.getByTestId(barcodeTestIDs.scanAmountSize)).toBeTruthy();
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(onScanAnother).not.toHaveBeenCalled();
-    expect(screen.getByText(addLabel.pantry())).toBeTruthy();
-  });
+      expect(screen.getByText(says())).toBeTruthy();
+      expect(screen.getByTestId(barcodeTestIDs.scanAmountSize)).toBeTruthy();
+      expect(alertService.alert).not.toHaveBeenCalled();
+      expect(onScanAnother).not.toHaveBeenCalled();
+      expect(screen.getByText(addLabel.pantry())).toBeTruthy();
+    },
+  );
 
   it('alerts a refusal no amount field can show, naming the input', async () => {
     const { server } = openResults({
@@ -480,8 +490,8 @@ describe('a product from Open Food Facts', () => {
     await pressAdd();
 
     const sent = await sentAdd(server);
-    expect(sent.amount).toEqual(ONE_PACKAGE);
-    expect(sent.item).toEqual({ variation: 'off-1' });
+    expect(sent.quantity).toEqual(ONE_PACKAGE);
+    expect(sent.item).toEqual({ variationId: 'off-1' });
   });
 
   it('adds in one tap when the record states its pack size', async () => {
@@ -493,7 +503,7 @@ describe('a product from Open Food Facts', () => {
 
     await pressAdd();
 
-    expect((await sentAdd(server)).amount).toEqual(ONE_PACKAGE);
+    expect((await sentAdd(server)).quantity).toEqual(ONE_PACKAGE);
   });
 });
 
@@ -534,10 +544,35 @@ describe('a list add', () => {
     const items = isRecord(sent?.input) ? sent.input.items : null;
     const [line] = Array.isArray(items) ? items : [];
     if (!isRecord(line)) throw new Error('no line was sent');
-    expect(line.item).toEqual({ variation: 'esm-1' });
+    expect(line.item).toEqual({ variationId: 'esm-1' });
     expect(line.brand).toBeUndefined();
     expect(line.netWeight).toBeUndefined();
-    expect(line.unit).toBeUndefined();
+  });
+
+  it.each([
+    ['the piece the device holds', MILK, [PIECE], { id: PIECE.id }],
+    ["the API's piece by name, with none held", MILK, [CAN], { name: 'piece' }],
+    [
+      "the item's preferred unit",
+      { ...MILK, preferredUnit: CAN },
+      [PIECE, CAN],
+      { id: CAN.id },
+    ],
+  ])('adds one of it, counted in %s', async (_name, item, units, unit) => {
+    const { server } = openResults({
+      props: { ...LIST, item },
+      server: onTheList(),
+      seed: [aShoppingList({ id: 'list-1' }), theReference({ units })],
+    });
+
+    await pressAdd(addLabel.shoppingList());
+    await server.receives(AddItemToShoppingListDocument);
+
+    const [sent] = server.requestsFor(AddItemToShoppingListDocument);
+    const items = isRecord(sent?.input) ? sent.input.items : null;
+    const [line] = Array.isArray(items) ? items : [];
+    if (!isRecord(line)) throw new Error('no line was sent');
+    expect(line.quantity).toEqual({ value: 1, unit });
   });
 
   it('moves on once added', async () => {

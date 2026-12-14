@@ -57,13 +57,13 @@ const MILK_RECEIPT = {
     {
       text: 'GV WHOLE MILK 007874235186 F 3.48 N',
       kind: ReceiptLineKind.Item,
-      product: 'GV WHOLE MILK',
-      amount: { amount: 3.48, currencyCode: 'USD' },
+      productName: 'GV WHOLE MILK',
+      totalPrice: { amount: 3.48, currencyCode: 'USD' },
     },
     {
       text: 'TOTAL 3.48',
       kind: ReceiptLineKind.Total,
-      amount: { amount: 3.48, currencyCode: 'USD' },
+      totalPrice: { amount: 3.48, currencyCode: 'USD' },
     },
   ],
 };
@@ -388,7 +388,7 @@ describe('useServerReceiptParse', () => {
       input: {
         id: expect.any(String),
         photos: ['receipt-photos/u1/p1.jpg'],
-        photosMasked: true,
+        hasMaskedPhotos: true,
         locale: expect.any(String),
       },
     });

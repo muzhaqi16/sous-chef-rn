@@ -14,7 +14,7 @@ export const pantryTypePolicies: TypePolicies = {
       // `today` only moves the expiring window; keying on it would empty a warm
       // cache at midnight.
       suggestions: {
-        keyArgs: ['limit', 'expirationDays'],
+        keyArgs: ['first'],
         merge(existing: unknown, incoming: unknown) {
           if (incoming == null) return existing;
           return incoming;
@@ -23,14 +23,14 @@ export const pantryTypePolicies: TypePolicies = {
       // Judged on the viewer's day, cached without it: a new day keeps the last
       // check offline until the read confirms the day (`useStockCheck`).
       stockToConfirm: {
-        keyArgs: ['limit'],
+        keyArgs: ['first'],
       },
     },
   },
   PantryItem: {
     merge: true, // Enable automatic field-level merging for partial data
     fields: {
-      unit: {
+      trackingUnit: {
         merge: false, // Always replace unit with incoming data, never merge
       },
       // The amount as shown is one value: a new one replaces the old whole.

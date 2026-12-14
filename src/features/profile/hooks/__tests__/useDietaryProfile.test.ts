@@ -70,8 +70,8 @@ const acceptingAdds = (server: EdgeServer) =>
       __typename: 'AddRestrictionPayload',
       dietaryRestriction: {
         id: String(variables.input.id),
-        diet: variables.input.kind.diet ?? null,
-        intolerance: variables.input.kind.intolerance ?? null,
+        diet: variables.input.restrictionKind.diet ?? null,
+        intolerance: variables.input.restrictionKind.intolerance ?? null,
         healthGoal: null,
         religiousDiet: null,
         item: null,
@@ -240,7 +240,7 @@ describe('useDietaryProfile', () => {
       {
         input: {
           id: expect.any(String),
-          kind: { intolerance: 'PEANUT' },
+          restrictionKind: { intolerance: 'PEANUT' },
           severity: 'ALLERGY',
           notes: 'No nuts',
         },
@@ -281,7 +281,7 @@ describe('useDietaryProfile', () => {
     expect(server.requestsFor(AddDietaryRestrictionDocument)).toEqual([
       {
         input: expect.objectContaining({
-          kind: { item: 'product-smoked-bacon-16oz' },
+          restrictionKind: { itemId: 'product-smoked-bacon-16oz' },
         }),
       },
     ]);

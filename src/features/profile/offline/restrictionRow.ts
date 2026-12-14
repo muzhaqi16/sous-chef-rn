@@ -1,5 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import type { DietaryRestrictionFields } from '#entities/account/accountRows.generated';
+import type { RestrictionKindInput } from '#graphql/generated/schemaTypes';
 import type {
   RestrictionKind,
   RestrictionSeverity,
@@ -40,4 +41,11 @@ export function newRestrictionRow(
     severity,
     notes: notes ?? null,
   };
+}
+
+/** What a restriction is about, as `addDietaryRestriction` takes it. */
+export function restrictionKindInputOf(
+  kind: RestrictionKind,
+): RestrictionKindInput {
+  return kind.item === undefined ? kind : { itemId: kind.item };
 }

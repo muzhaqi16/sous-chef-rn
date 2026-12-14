@@ -90,8 +90,8 @@ export function newMealPlan(
     name: values.name.trim(),
     description: values.description.trim() || undefined,
     planType,
-    startDate: toDateKey(startDate),
-    endDate: toDateKey(planEndDate(startDate, planType)),
+    startsOn: toDateKey(startDate),
+    endsOn: toDateKey(planEndDate(startDate, planType)),
     servings: parseInt(values.servings) || DEFAULT_PLAN_SERVINGS,
     budget: Number.isNaN(amount) ? undefined : { amount, currencyCode },
     dietaryProfileId:

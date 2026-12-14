@@ -10,8 +10,8 @@ const signIn = (createdAt: string) =>
       user: {
         id: 'u1',
         email: 'new@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         createdAt,
       },
       tipFacts: {},

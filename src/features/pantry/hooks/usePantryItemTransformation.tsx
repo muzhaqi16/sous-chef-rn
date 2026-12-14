@@ -51,7 +51,7 @@ export const formatStorageState = (
 type BreakdownMeasure = MeasureShape & { value: number; unitId: string };
 
 interface PackageBreakdown {
-  count: number;
+  contentQuantity: number;
   contentUnit: UnitLabelSource;
   perUnitNetWeight?: number | null;
   perUnitNetWeightUnit?: (UnitLabelSource & { id?: string }) | null;
@@ -100,7 +100,9 @@ export const formatPackageBreakdown = (
   system?: ReadingSystem,
 ): string | null => {
   if (!breakdown) return null;
-  const unit = unitLabel(breakdown.contentUnit, { quantity: breakdown.count });
+  const unit = unitLabel(breakdown.contentUnit, {
+    quantity: breakdown.contentQuantity,
+  });
   const storedUnit = breakdown.perUnitNetWeightUnit;
   if (breakdown.perUnitNetWeight && storedUnit && unitLabel(storedUnit)) {
     const { weight, weightUnit } = breakdownWeight(
@@ -110,14 +112,14 @@ export const formatPackageBreakdown = (
       system,
     );
     return translate('pantryItemCard.packageContents', {
-      count: breakdown.count,
+      count: breakdown.contentQuantity,
       weight,
       weightUnit,
       unit,
     });
   }
   return translate('itemSubtitle.contentUnitCount', {
-    count: breakdown.count,
+    count: breakdown.contentQuantity,
     unit,
   });
 };

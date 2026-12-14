@@ -73,7 +73,7 @@ describe('useUnitAutocomplete', () => {
     await search(picker, server, 'cu');
 
     expect(server.requestsFor(SearchUnitsDocument)).toEqual([
-      { query: 'cu', limit: 10 },
+      { query: 'cu', first: 10 },
     ]);
     expect(idsOf(picker.result.current.displayItems)).toEqual(['u1', 'u-cc']);
     act(() => picker.result.current.handleSearchTermChange(''));

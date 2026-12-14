@@ -59,7 +59,7 @@ const STAPLES = [
 const offering = () =>
   new EdgeServer()
     .answers(GetOnboardingItemsDocument, {
-      items: {
+      itemsConnection: {
         edges: STAPLES.map((node, index) => ({ cursor: `c${index}`, node })),
         pageInfo: { hasNextPage: false, endCursor: null },
       },
@@ -120,7 +120,7 @@ describe('useStaplesSelection', () => {
         homeId: 'home-1',
         first: 50,
         filters: {
-          curation: { showInOnboarding: true },
+          curation: { isShownInOnboarding: true },
           level: 'CONCEPT',
           types: ['FOOD', 'FOUNDATION'],
         },
@@ -136,7 +136,7 @@ describe('useStaplesSelection', () => {
     expect(namesIn(result.current.groups, 'AMBIENT')).toEqual(['Rice']);
   });
 
-  it('adds each pick where it is kept, one in no unit, and counts it', async () => {
+  it('adds each pick where it is kept, and counts it', async () => {
     const server = offering();
     const result = await staplesOver(server);
     act(() => {
@@ -152,7 +152,6 @@ describe('useStaplesSelection', () => {
       expect.objectContaining({
         pantryId: 'p1',
         item: { id: 'milk' },
-        amount: { measured: { quantity: 1 } },
         storage: { storageState: 'REFRIGERATED', condition: 'GOOD' },
       }),
       expect.objectContaining({
@@ -161,6 +160,23 @@ describe('useStaplesSelection', () => {
       }),
     ]);
     expect(useOnboardingProgressStore.getState().stapleItems).toBe(2);
+  });
+
+  // `units/stated-units` § Adding a staple in onboarding: milk counted in
+  // litres is sent as one package of milk, not 1 L.
+  it('adds a staple as one package, never one of a measure', async () => {
+    const server = offering();
+    const result = await staplesOver(server);
+    act(() => result.current.toggle('milk'));
+
+    await save(result);
+
+    expect(created(server)).toEqual([
+      expect.objectContaining({
+        item: { id: 'milk' },
+        quantity: { packages: { count: 1 } },
+      }),
+    ]);
   });
 
   it('never counts a refused add', async () => {

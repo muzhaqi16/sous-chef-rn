@@ -111,14 +111,14 @@ export const NotificationSettingsScreen: React.FC = () => {
   useResyncPermissionOnReturn({
     checkPermissions,
     hasPermission,
-    pushEnabled: settings.pushEnabled,
+    pushEnabled: settings.isPushEnabled,
   });
 
   const handleSettingChange = (
     key: keyof NotificationSettings,
     value: boolean | string | number | ExpirationFrequency,
   ) => {
-    if (key === 'pushEnabled' && value === true) {
+    if (key === 'isPushEnabled' && value === true) {
       void executeWithLoadingState(
         async () => {
           await turnOnPush();
@@ -219,7 +219,7 @@ export const NotificationSettingsScreen: React.FC = () => {
       )}
 
       {/* Permission Status Banner */}
-      {hasPermission === false && !!settings.pushEnabled && (
+      {hasPermission === false && !!settings.isPushEnabled && (
         <AlertBanner
           title={t('notifications.disabledTitle')}
           subtitle={t('notifications.disabledSubtitle')}
@@ -265,16 +265,18 @@ export const NotificationSettingsScreen: React.FC = () => {
 
       <SettingsSection title={t('notifications.pantry')}>
         <SettingSwitch
-          testID={notificationsTestIDs.settingSwitch('expirationNotifications')}
+          testID={notificationsTestIDs.settingSwitch(
+            'isExpirationNotificationsEnabled',
+          )}
           title={t('notifications.expirationAlerts')}
           description={t('notifications.expirationAlertsDesc')}
-          value={settings.expirationNotifications}
+          value={settings.isExpirationNotificationsEnabled}
           onValueChange={value =>
-            handleSettingChange('expirationNotifications', value)
+            handleSettingChange('isExpirationNotificationsEnabled', value)
           }
         />
 
-        {!!settings.expirationNotifications && (
+        {!!settings.isExpirationNotificationsEnabled && (
           <>
             <SettingPressRow
               indent
@@ -344,7 +346,7 @@ export const NotificationSettingsScreen: React.FC = () => {
 
       <SettingsSection title={t('notifications.quietHours')}>
         {renderSettings(QUIET_HOURS_SETTINGS, settings, handleSettingChange, t)}
-        {!!settings.quietHoursEnabled && (
+        {!!settings.isQuietHoursEnabled && (
           <View style={styles.quietHoursInfo}>
             <Text role="bodyStrong" style={styles.quietHoursText}>
               {t('notifications.quietHoursLabel', {

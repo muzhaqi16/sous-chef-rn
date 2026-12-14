@@ -1,4 +1,5 @@
 import { ApolloClient, gql, type TypedDocumentNode } from '@apollo/client';
+import { isRecord } from '#utils/isRecord';
 import { MockLink } from '@apollo/client/testing';
 import type { DocumentNode } from 'graphql';
 import { QueueManager } from '#apollo/offlineQueue/queueManager';
@@ -73,7 +74,7 @@ const gqlPantryIdAndUnit = gql`
   fragment ReplaySeed on PantryItem {
     id
     pantryId
-    unit {
+    trackingUnit {
       id
       symbol
       name
@@ -104,9 +105,10 @@ function readWrite(variables: Record<string, unknown>) {
       : undefined;
   const str = (value: unknown) =>
     typeof value === 'string' ? value : undefined;
+  const { quantity } = input;
   return {
     version: num(input.version),
-    quantity: num(input.quantity),
+    quantity: isRecord(quantity) ? num(quantity.value) : undefined,
     storageNotes: str(input.storageNotes),
     itemName: str(input.itemName),
   };
@@ -150,7 +152,12 @@ function fakePantryServer() {
               field === 'updatePantryItem'
                 ? 'UpdatePantryItemPayload'
                 : 'UpdatePantryItemQuantityPayload',
-            pantryItem: { __typename: 'PantryItem', id: 'item-1', ...row },
+            pantryItem: {
+              __typename: 'PantryItem',
+              id: 'item-1',
+              ...row,
+              quantity: { __typename: 'Quantity', value: row.quantity },
+            },
           },
         },
       };
@@ -182,7 +189,7 @@ function startServer() {
       __typename: 'PantryItem',
       id: 'item-1',
       pantryId: 'pantry-1',
-      unit: asAbbreviation({
+      trackingUnit: asAbbreviation({
         __typename: 'Unit',
         id: 'unit-1',
         symbol: 'L',
@@ -219,8 +226,7 @@ const quantityWrite = (id: string) =>
     variables: {
       input: {
         id: 'item-1',
-        quantity: '3',
-        unitId: 'unit-1',
+        quantity: { value: '3', unit: { id: 'unit-1' } },
         version: 1,
       },
     },

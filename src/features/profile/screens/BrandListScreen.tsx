@@ -83,7 +83,7 @@ const BrandListContent: React.FC<BrandListScreenProps> = ({ route }) => {
         <View style={styles.content}>
           <SettingSwitch
             title={t('brandLists.applies')}
-            value={list.enabled}
+            value={list.isEnabled}
             onValueChange={enabled => {
               void setEnabled(list.id, enabled);
             }}

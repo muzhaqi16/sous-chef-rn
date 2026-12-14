@@ -37,7 +37,9 @@ const readingServer = () =>
     .answers(MyFeatureFlagsDocument, {
       me: {
         id: ME,
-        featureFlags: [{ flag: FeatureFlagName.ReceiptParsing, enabled: true }],
+        featureFlags: [
+          { flag: FeatureFlagName.ReceiptParsing, isEnabled: true },
+        ],
       },
     })
     .answersFrom(CreateReceiptParseDocument, variables => ({

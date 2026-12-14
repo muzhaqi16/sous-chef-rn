@@ -10,6 +10,8 @@ import {
 } from '#replica/localReplica';
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { heldRow } from '#replica/useRow';
+import { PANTRY_ITEM_BATCH_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
   clientOver,
@@ -43,7 +45,7 @@ const batch = (id: string, pantryItemId: string) => ({
   id,
   version: 1,
   pantryItemId,
-  quantity: 1,
+  quantity: { __typename: 'Quantity', value: 1 },
 });
 
 const ids = (table: string) =>
@@ -105,7 +107,12 @@ describe('the pantry feed over the replica', () => {
       pantryPull: () =>
         pulled([
           page(PANTRY, {
-            changed: [{ ...batch('b-1', 's-1'), quantity: 0.5 }],
+            changed: [
+              {
+                ...batch('b-1', 's-1'),
+                quantity: { __typename: 'Quantity', value: 0.5 },
+              },
+            ],
           }),
         ]),
     });
@@ -118,12 +125,7 @@ describe('the pantry feed over the replica', () => {
     ]);
     answer.data?.forEach(each => each.apply());
 
-    expect(
-      heldReplica()?.read(
-        'SELECT quantity FROM pantry_item_batch WHERE id = ?',
-        ['b-1'],
-      )[0]?.quantity,
-    ).toBe(0.5);
+    expect(heldRow(PANTRY_ITEM_BATCH_TABLE, 'b-1')?.quantity.value).toBe(0.5);
   });
 
   it("replaces a pantry's stacks and their batches with a full read", async () => {

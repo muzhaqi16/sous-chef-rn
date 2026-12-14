@@ -43,7 +43,7 @@ const thisWeek = aMealPlan({
       servings: 2,
       notes: 'double the sauce',
     }),
-    aPlannedMeal({ id: 'mpi-2', date: '2026-01-07', mealType: 'LUNCH' }),
+    aPlannedMeal({ id: 'mpi-2', plannedOn: '2026-01-07', mealType: 'LUNCH' }),
   ],
 });
 
@@ -64,10 +64,13 @@ function onPlans(server: EdgeServer, seed: readonly Seed[] = []) {
         show,
         plan: plan && {
           name: plan.name,
-          startDate: plan.startDate,
-          endDate: plan.endDate,
+          startDate: plan.startsOn,
+          endDate: plan.endsOn,
         },
-        meals: usePlannedMeals(shown).map(({ id, date }) => ({ id, date })),
+        meals: usePlannedMeals(shown).map(({ id, plannedOn: date }) => ({
+          id,
+          date,
+        })),
         ...useDuplicateMealPlan(),
       };
     },
@@ -160,8 +163,8 @@ describe('duplicating a meal plan', () => {
         input: {
           id: copyId,
           name: 'Week Two',
-          startDate: '2026-01-12',
-          endDate: '2026-01-18',
+          startsOn: '2026-01-12',
+          endsOn: '2026-01-18',
           planType: 'WEEKLY',
           description: 'A week of food',
           servings: 4,
@@ -175,7 +178,7 @@ describe('duplicating a meal plan', () => {
       {
         id: expect.any(String),
         mealPlanId: copyId,
-        date: '2026-01-12',
+        plannedOn: '2026-01-12',
         mealType: 'DINNER',
         meal: { recipeId: 'recipe-1' },
         servings: 2,
@@ -184,7 +187,7 @@ describe('duplicating a meal plan', () => {
       {
         id: expect.any(String),
         mealPlanId: copyId,
-        date: '2026-01-14',
+        plannedOn: '2026-01-14',
         mealType: 'LUNCH',
         meal: { customMealName: 'Leftovers' },
       },
@@ -202,7 +205,7 @@ describe('duplicating a meal plan', () => {
     act(() => plans.current.show(mintedId(server, CreateMealPlanDocument)));
 
     expect(plans.current.meals).toEqual(
-      mealsSent(server).map(({ id, date }) => ({ id, date })),
+      mealsSent(server).map(({ id, plannedOn }) => ({ id, date: plannedOn })),
     );
     expect(plans.current.meals.map(meal => meal.date)).toEqual([
       '2026-01-12',
@@ -218,7 +221,7 @@ describe('duplicating a meal plan', () => {
           __typename: 'ValidationError',
           code: 'VALIDATION_FAILED',
           message: 'out of range',
-          issues: [{ path: 'date' }],
+          issues: [{ path: 'plannedOn' }],
         },
       });
     const plans = onPlans(server, [thisWeek]);

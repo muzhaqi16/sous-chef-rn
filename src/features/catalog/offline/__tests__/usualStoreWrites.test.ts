@@ -88,16 +88,16 @@ describe('the usual-store writes offline', () => {
     expect(queued()).toEqual([
       [
         'UpdateUsualStore',
-        { input: { homeId: 'home-1', target, pinned: true } },
+        { input: { homeId: 'home-1', target, isPinned: true } },
       ],
       [
         'UpdateUsualStore',
-        { input: { homeId: 'home-1', target, pinned: false } },
+        { input: { homeId: 'home-1', target, isPinned: false } },
       ],
     ]);
     expect(result.current.read.stores?.[0]).toMatchObject({
       key: 'store:s2',
-      pinned: false,
+      isPinned: false,
     });
     expect(alertService.alert).not.toHaveBeenCalled();
   });

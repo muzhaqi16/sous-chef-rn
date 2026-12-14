@@ -27,14 +27,14 @@ const dayFrom = (offset: number, hours = 12, minutes = 0): Date => {
 const thisWeek = () =>
   aMealPlan({
     id: 'plan-1',
-    startDate: toDateKey(dayFrom(0)),
-    endDate: toDateKey(dayFrom(6)),
+    startsOn: toDateKey(dayFrom(0)),
+    endsOn: toDateKey(dayFrom(6)),
   });
 const nextWeek = () =>
   aMealPlan({
     id: 'plan-2',
-    startDate: toDateKey(dayFrom(7)),
-    endDate: toDateKey(dayFrom(13)),
+    startsOn: toDateKey(dayFrom(7)),
+    endsOn: toDateKey(dayFrom(13)),
   });
 
 /** The server queueing the meal, as the offline queue answers. */
@@ -111,7 +111,7 @@ describe('useAddRecipeToMealPlan', () => {
             mealPlanId: 'plan-1',
             meal: { recipeId: 'r-1' },
             mealType: 'DINNER',
-            date: toDateKey(dayFrom(2)),
+            plannedOn: toDateKey(dayFrom(2)),
           },
         },
       ]);

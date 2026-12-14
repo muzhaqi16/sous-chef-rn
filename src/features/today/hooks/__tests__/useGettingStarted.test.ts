@@ -23,8 +23,8 @@ const signIn = (createdAt: string) =>
       user: {
         id: 'user-1',
         email: 'new@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         createdAt,
       },
       selectedHomeId: 'h1',

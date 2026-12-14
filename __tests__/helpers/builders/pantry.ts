@@ -27,7 +27,7 @@ import type { Seed } from './seed';
 export interface UnitSeed {
   symbol: string;
   type?: UnitType;
-  displayAsFraction?: boolean;
+  isDisplayedAsFraction?: boolean;
 }
 
 /** A count multiple of another unit: a dozen is twelve pieces. */
@@ -203,20 +203,20 @@ const unitId = (symbol: string) => `unit-${symbol}`;
 export const aUnit = ({
   symbol,
   type = 'COUNT',
-  displayAsFraction = false,
+  isDisplayedAsFraction = false,
 }: UnitSeed): Unit => ({
   id: unitId(symbol),
   name: symbol,
   symbol,
   type,
-  displayAsFraction,
+  isDisplayedAsFraction,
   localizedSymbolForms: { one: symbol, other: symbol },
 });
 
 const unitRow = ({
   symbol,
   type = 'COUNT',
-  displayAsFraction = false,
+  isDisplayedAsFraction = false,
 }: UnitSeed) =>
   asAbbreviation({
     __typename: 'Unit',
@@ -224,7 +224,7 @@ const unitRow = ({
     name: symbol,
     symbol,
     type,
-    displayAsFraction,
+    isDisplayedAsFraction,
     commonFractions: null,
   });
 
@@ -244,27 +244,66 @@ const countedUnitRow = ({
 const readingRow = (
   { value, unit }: FigureSeed,
   type: UnitType,
-  displayAsFraction: boolean,
+  isDisplayedAsFraction: boolean,
 ) =>
   readingAsAbbreviation({
-    __typename: 'MeasureReading',
+    __typename: 'QuantityReading',
     value,
     unitId: unitId(unit),
     symbol: unit,
-    displayAsFraction,
+    isDisplayedAsFraction,
     type,
   });
 
 const measureRow = (
   { metric, imperial, type = 'COUNT', ...stored }: MeasureSeed,
-  displayAsFraction = false,
+  isDisplayedAsFraction = false,
 ) => ({
-  __typename: 'Measure',
+  __typename: 'Quantity',
   value: stored.value,
   unitId: unitId(stored.unit),
-  metric: readingRow(metric ?? stored, type, displayAsFraction),
-  imperial: readingRow(imperial ?? stored, type, displayAsFraction),
+  metric: readingRow(metric ?? stored, type, isDisplayedAsFraction),
+  imperial: readingRow(imperial ?? stored, type, isDisplayedAsFraction),
 });
+
+/** One package's contents: the seed's measure, else its net weight in its unit. */
+const packageSizeRow = (
+  size: MeasureSeed | null | undefined,
+  netWeight: number | null | undefined,
+  netWeightUnit: UnitSeed | undefined,
+) => {
+  const stated =
+    size ??
+    (netWeight != null && netWeightUnit
+      ? {
+          value: netWeight,
+          unit: netWeightUnit.symbol,
+          type: netWeightUnit.type,
+        }
+      : null);
+  return stated
+    ? {
+        ...measureRow(stated),
+        unit: unitRow(
+          netWeightUnit?.symbol === stated.unit
+            ? netWeightUnit
+            : { symbol: stated.unit, type: stated.type },
+        ),
+      }
+    : null;
+};
+
+/** What is left of the contents: the seed's measure, else its figure in `unit`. */
+const remainingRow = (
+  remaining: MeasureSeed | null | undefined,
+  remainingNetWeight: number | null | undefined,
+  unit: string | undefined,
+) => {
+  if (remaining) return measureRow(remaining);
+  return remainingNetWeight != null && unit
+    ? measureRow({ value: remainingNetWeight, unit })
+    : null;
+};
 
 const moneyRow = (money: Money | null | undefined) =>
   money ? { __typename: 'CurrencyAmount', ...money } : null;
@@ -427,13 +466,13 @@ const keptFields = ({
 const stackFields = (item: PantryItemSeed) => {
   const unit = item.unit ?? PIECE;
   const quantity = item.quantity ?? 1;
-  const asFraction = unit.displayAsFraction ?? false;
+  const asFraction = unit.isDisplayedAsFraction ?? false;
   const shown = item.displayAmount ?? { value: quantity, unit: unit.symbol };
   return {
     version: item.version ?? 1,
     displayAmount: {
       __typename: 'DisplayAmount',
-      quantity: shown.value,
+      value: shown.value,
       localizedSymbol: shown.unit,
       fraction: null,
       unit: asAbbreviation({
@@ -450,8 +489,11 @@ const stackFields = (item: PantryItemSeed) => {
       },
       asFraction,
     ),
-    remaining: item.remaining ? measureRow(item.remaining) : null,
-    remainingNetWeight: item.remainingNetWeight ?? null,
+    remaining: remainingRow(
+      item.remaining,
+      item.remainingNetWeight,
+      item.packageSize?.unit ?? item.netWeightUnit?.symbol,
+    ),
     lastUsedAt: item.lastUsedAt ?? null,
     ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
@@ -460,8 +502,11 @@ const stackFields = (item: PantryItemSeed) => {
       : null,
     portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
     remainingPortions: item.remainingPortions ?? null,
-    netWeight: item.netWeight ?? null,
-    packageSize: item.packageSize ? measureRow(item.packageSize) : null,
+    packageSize: packageSizeRow(
+      item.packageSize,
+      item.netWeight,
+      item.netWeightUnit,
+    ),
     stockBreakdown: {
       __typename: 'StockBreakdown',
       fullPackages: item.fullPackages ?? item.heldQuantity ?? quantity,
@@ -496,12 +541,17 @@ const batchRow = (
   {
     storeName,
     purchasedOn,
+    quantity,
+    expiresAtIsManual = false,
+    netWeight,
     packageSize,
     remaining,
+    remainingNetWeight,
     costPerUnit,
     totalCost,
     ...batch
   }: PantryItemBatchSeed,
+  netWeightUnit: UnitSeed | undefined,
 ) => ({
   __typename: 'PantryItemBatch',
   pantryItemId,
@@ -509,16 +559,21 @@ const batchRow = (
   isOpened: false,
   expiresOn: null,
   expiryKind: null,
-  expiresAtIsManual: false,
-  netWeight: null,
-  remainingNetWeight: null,
   depletedAt: null,
   notes: null,
   ...batch,
+  ...(quantity !== undefined && {
+    quantity: { __typename: 'Quantity', value: quantity },
+  }),
+  isExpiryManual: expiresAtIsManual,
   costPerUnit: moneyRow(costPerUnit),
   totalCost: moneyRow(totalCost),
-  packageSize: packageSize ? measureRow(packageSize) : null,
-  remaining: remaining ? measureRow(remaining) : null,
+  packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),
+  remaining: remainingRow(
+    remaining,
+    remainingNetWeight,
+    packageSize?.unit ?? netWeightUnit?.symbol,
+  ),
   store: storeName
     ? { __typename: 'Store', id: `store-${storeName}`, name: storeName }
     : null,
@@ -526,7 +581,7 @@ const batchRow = (
     ? {
         __typename: 'Purchase',
         id: `purchase-${batch.id}`,
-        purchaseDate: purchasedOn,
+        purchasedAt: purchasedOn,
       }
     : null,
 });
@@ -568,16 +623,17 @@ export const aPantry = ({
         quantity: item.quantity,
         heldQuantity: item.heldQuantity,
         unit: item.madeHere
-          ? PANTRY_ITEM_DEFAULTS.fields.unit
+          ? PANTRY_ITEM_DEFAULTS.fields.trackingUnit
           : unitRow(item.unit ?? PIECE),
         displayUnit: item.displayUnit && countedUnitRow(item.displayUnit),
-        netWeightUnit: item.netWeightUnit && unitRow(item.netWeightUnit),
         fields: stackFields(item),
       })),
     });
     landListSeed(
       items.flatMap(item =>
-        (item.batches ?? []).map(batch => batchRow(item.id, batch)),
+        (item.batches ?? []).map(batch =>
+          batchRow(item.id, batch, item.netWeightUnit),
+        ),
       ),
     );
   },

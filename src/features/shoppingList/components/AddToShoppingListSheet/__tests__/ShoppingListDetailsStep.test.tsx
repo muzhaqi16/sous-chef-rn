@@ -17,12 +17,12 @@ import { withDeadline } from '#/test-utils/cacheWaits';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
+import { ErrorCode, Priority, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
-  AutocompleteCategoriesDocument,
+  CategorySuggestionsDocument,
   SearchBrandsDocument,
 } from '#operations/item/item.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
@@ -57,15 +57,17 @@ const catalog = () =>
       };
     })
     .answers(SearchBrandsDocument, {
-      brands: {
+      brandsConnection: {
         edges: [{ node: { id: 'brand-horizon', name: 'Horizon' } }],
       },
     })
     .answers(SearchStoresDocument, {
-      stores: { edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }] },
+      storesConnection: {
+        edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }],
+      },
     })
-    .answers(AutocompleteCategoriesDocument, {
-      autocompleteCategories: { suggestions: [] },
+    .answers(CategorySuggestionsDocument, {
+      categorySuggestions: [],
     });
 
 /** The queue takes an add: it answers with its payload null. */
@@ -206,15 +208,14 @@ describe('the details step', () => {
 
     expect(sentLine(server)).toMatchObject({
       item: { inline: { name: 'Oat milk' } },
-      quantity: '2',
-      unit: { id: 'unit-l' },
+      quantity: { value: '2', unit: { id: 'unit-l' } },
       brand: { id: 'brand-horizon' },
-      netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' },
+      packageSize: { value: 500, unit: { id: 'unit-g' } },
       pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
-      priority: 2,
+      priority: Priority.High,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
-      category: 'Dairy',
+      categoryName: 'Dairy',
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
@@ -244,7 +245,7 @@ describe('the details step', () => {
     fireEvent.changeText(screen.getByPlaceholderText('e.g., 4.99'), '3.50');
 
     await act(async () => {
-      useStore.setState({ budgetAndPrices: false });
+      useStore.setState({ isBudgetAndPricesEnabled: false });
     });
 
     expect(

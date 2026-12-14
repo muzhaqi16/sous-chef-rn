@@ -26,7 +26,9 @@ export interface MadeChange {
   /** The list changed; a list the device holds names the change. */
   listId: string;
   /** What changed; the list switched off unless stated. */
-  fields?: { name?: string; enabled?: boolean };
+  fields?: { name?: string; isEnabled?: boolean };
+  /** The version the device holds of the list; 1 unless stated. */
+  version?: number;
 }
 
 export interface RefusedChange extends MadeChange {
@@ -71,12 +73,12 @@ function deviceOver(server: EdgeServer): ApolloClient {
 /** Sends the change from the device, through its local write and queue. */
 async function make(
   client: ApolloClient,
-  { listId, fields = { enabled: false } }: MadeChange,
+  { listId, fields = { isEnabled: false }, version = 1 }: MadeChange,
 ): Promise<void> {
   await sendLocalWrite(
     client.cache,
     updateBrandListWrite,
-    { input: { id: listId, ...fields } },
+    { input: { id: listId, version, ...fields } },
     write => client.mutate({ mutation: UpdateBrandListDocument, ...write }),
     { fallback: '', present: 'none' },
     { entity: { __typename: 'BrandList', id: listId }, fields },

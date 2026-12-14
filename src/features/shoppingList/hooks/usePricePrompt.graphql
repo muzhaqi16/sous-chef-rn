@@ -6,7 +6,7 @@ query PricePromptReadiness($id: ID!) {
     id
     version
     priceReadiness {
-      enough
+      hasEnoughData
     }
   }
 }

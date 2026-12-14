@@ -27,8 +27,8 @@ const toMealPlan = (row: MealPlanRow): MealPlan => ({
   name: row.name,
   description: row.description,
   planType: row.planType,
-  startDate: row.startDate,
-  endDate: row.endDate,
+  startsOn: row.startsOn,
+  endsOn: row.endsOn,
   homeId: row.homeId,
   servings: row.planServings,
   ownerId: row.user.id,
@@ -44,7 +44,7 @@ const toMealPlan = (row: MealPlanRow): MealPlan => ({
 
 const toPlannedMeal = (row: MealPlanItemRow): PlannedMeal => ({
   id: row.id,
-  date: row.date,
+  plannedOn: row.plannedOn,
   mealType: row.mealType,
   recipe: row.recipe ? { id: row.recipe.id } : null,
   customMealName: row.customMealName,
@@ -63,7 +63,7 @@ const readPlans = (
     rowDb(store)
       .select()
       .from(mealPlanRows)
-      .orderBy(desc(mealPlanRows.startDate), asc(mealPlanRows.id))
+      .orderBy(desc(mealPlanRows.startsOn), asc(mealPlanRows.id))
       .all(),
     previous,
     toMealPlan,

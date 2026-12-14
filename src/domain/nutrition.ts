@@ -36,7 +36,7 @@ export type NutritionSummaryFacts = Pick<
   | 'iron'
   | 'potassium'
   | 'servingSize'
-  | 'servingUnit'
+  | 'servingUnitText'
 >;
 
 type NutrientField =
@@ -59,7 +59,7 @@ type NutrientField =
 /** Every nutrient column of `NutritionFacts`, plus its serving. */
 export type NutritionFactsValues = Record<NutrientField, number | null> & {
   servingSize: number | null;
-  servingUnit: string | null;
+  servingUnitText: string | null;
 };
 
 /** Nutrition to show for an item, and whose: a null `typicalOf` is the item's own. */
@@ -75,13 +75,25 @@ export interface ShownNutritionValues {
  */
 export function toShownNutrition(
   shown:
-    | { facts: NutritionFactsValues; typicalOf?: { name: string } | null }
+    | {
+        facts: Omit<NutritionFactsValues, 'servingSize' | 'servingUnitText'> & {
+          servingSize: { value: number; unitText: string | null } | null;
+        };
+        typicalOf?: { name: string } | null;
+      }
     | null
     | undefined,
 ): ShownNutritionValues | null {
-  return shown
-    ? { facts: shown.facts, typicalOf: shown.typicalOf?.name ?? null }
-    : null;
+  if (!shown) return null;
+  const { servingSize, ...nutrients } = shown.facts;
+  return {
+    facts: {
+      ...nutrients,
+      servingSize: servingSize?.value ?? null,
+      servingUnitText: servingSize?.unitText ?? null,
+    },
+    typicalOf: shown.typicalOf?.name ?? null,
+  };
 }
 
 // =============================================================================

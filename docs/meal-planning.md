@@ -118,7 +118,7 @@ the feed has read it, the copy a pick from search left in the cache names the ca
 (`useRecipeSummaries_recipe`); with none, the card says it is loading, or offline
 that the recipe shows once online. A recipe the device removed says it is unavailable.
 
-A plan's `startDate` / `endDate` and a meal's `date` are calendar days (`LocalDate`,
+A plan's `startsOn` / `endsOn` and a meal's `plannedOn` are calendar days (`LocalDate`,
 `YYYY-MM-DD`): sent with `toDateKey`, compared as keys, and turned into a `Date` only
 with `fromDateKey` — `new Date('2026-09-21')` is UTC midnight, the previous day west of
 UTC. Both ends of a plan are days of the plan. `updateMealPlan` and `updateMealPlanItem`
@@ -134,7 +134,7 @@ template, and the feed pulls its rows.
 ```graphql
 id: ID                 # client-minted CUID2; a replay converges on the existing row
 mealPlanId: ID!
-date: DateTime!
+plannedOn: LocalDate!
 mealType: MealType!
 meal: MealRefInput!    # @oneOf: exactly one of { recipeId: ID } | { customMealName: String }
 servings: Int
@@ -143,11 +143,10 @@ calories: Float        # manual nutrition override; protein, carbs, fat likewise
 protein: Float
 carbs: Float
 fat: Float
-estimatedCost: Float
 ```
 
-`UpdateMealPlanItemInput` adds `isCompleted`, `completedAt`, `deductFromPantry`,
-`actualCost` and `usedPantryItems`; its `meal` is optional.
+`UpdateMealPlanItemInput` adds `isCompleted`, `completedAt` and
+`shouldDeductFromPantry`; its `meal` is optional.
 
 `MealType`: `BREAKFAST`, `BRUNCH`, `LUNCH`, `SNACK`, `DINNER`, `DESSERT` — the order
 `useDailyMeals` groups in. Once a day has any meal, the Breakfast, Lunch, Dinner and
@@ -163,7 +162,7 @@ they hold a meal.
 date is derived), start date, servings, budget, "track nutrition" (links the user's
 dietary profile), and personal vs a home. It calls `useMealPlanActions().createMealPlan`,
 which mints the id, writes the plan row and marks the create unconfirmed until the
-server answers. A refusal naming `name` or `startDate` is set on that field; others alert. The
+server answers. A refusal naming `name` or `startsOn` is set on that field; others alert. The
 screen can also start from a template.
 
 Entry points: the empty state, and the plan selector's actions (create, create from
@@ -181,7 +180,7 @@ template, new template).
      `loadMore`) while the query is empty and filtered client-side by name with
      `filterByTerm`;
    - once the query is non-empty, an "add custom" row that calls `onAddCustomMeal`;
-   - at 3+ characters, the first page of `searchRecipes` (`useRecipeTextSearch`; a newer
+   - at 3+ characters, the first page of `searchRecipesConnection` (`useRecipeTextSearch`; a newer
      query supersedes the one in flight), leaving out saved recipes already listed. A
      held recipe is added by id; a catalog one is first opened through
      `upsertExternalRecipe`, then the recipe it returns is added;
@@ -213,7 +212,7 @@ A recipe meal is cooked as it is completed, once. Checking one with no cook yet
   read is `VERSION_CONFLICT`; either moves no stock and re-reads the plan. The cooking
   log keeps the servings and notes; the meal keeps its planned servings.
 - Off, `MarkCookedModal` (whole servings, deduct, notes) completes the meal with
-  `UpdateMealPlanItem` and `deductFromPantry`, and the server cooks it.
+  `UpdateMealPlanItem` and `shouldDeductFromPantry`, and the server cooks it.
 
 Checking a custom meal, unchecking, or checking a meal a cook already completed
 toggles directly through `toggleCompleted`: `UpdateMealPlanItem` as a pending write

@@ -94,16 +94,16 @@ describe('useDietaryIntake', () => {
     expect(ok).toBe(true);
     expect(added(server)).toEqual([
       expect.objectContaining({
-        kind: { intolerance: 'PEANUT' },
+        restrictionKind: { intolerance: 'PEANUT' },
         severity: 'ALLERGY',
       }),
       expect.objectContaining({
-        kind: { diet: 'VEGETARIAN' },
+        restrictionKind: { diet: 'VEGETARIAN' },
         severity: 'PREFERENCE',
       }),
-      expect.objectContaining({ kind: { diet: 'KETO' } }),
+      expect.objectContaining({ restrictionKind: { diet: 'KETO' } }),
       expect.objectContaining({
-        kind: { item: 'bacon' },
+        restrictionKind: { itemId: 'bacon' },
         severity: 'PREFERENCE',
       }),
     ]);
@@ -143,7 +143,7 @@ describe('useDietaryIntake', () => {
     await save(result, sesame);
     expect(added(server)).toEqual([
       expect.objectContaining({
-        kind: { intolerance: 'SESAME' },
+        restrictionKind: { intolerance: 'SESAME' },
         severity: 'ALLERGY',
       }),
     ]);
@@ -200,7 +200,7 @@ describe('useDietaryIntake', () => {
 
     expect(removed(server)).toEqual([{ input: { id: addedId(server) } }]);
     expect(added(server)[1]).toMatchObject({
-      kind: { intolerance: 'DAIRY' },
+      restrictionKind: { intolerance: 'DAIRY' },
       severity: 'INTOLERANCE',
     });
   });

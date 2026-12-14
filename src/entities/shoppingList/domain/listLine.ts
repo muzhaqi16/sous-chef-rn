@@ -42,13 +42,13 @@ export interface NewListLine {
   readonly itemId?: string | null;
   readonly unitId?: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
-  readonly unitName?: string | null;
+  readonly unitLabel?: string | null;
   readonly quantity?: number | null;
   readonly quantityInput?: string | null;
-  readonly category?: string | null;
+  readonly categoryName?: string | null;
   readonly notes?: string | null;
   /** Where it sits among the list's lines. */
-  readonly sortOrder?: string | null;
+  readonly positionKey?: string | null;
   readonly source?: PlannedSource;
 }
 
@@ -81,7 +81,7 @@ export interface LinePurchase {
   readonly isPurchased: boolean;
   /** When it went into a pantry; a stocked line shows it. */
   readonly movedToPantryAt: string | null;
-  readonly purchaseDate: string | null;
+  readonly purchasedAt: string | null;
   readonly purchasedBy: LinePerson | null;
   readonly purchasedPrice: Money | null;
   readonly purchasedQuantity: number | null;
@@ -96,14 +96,14 @@ export interface ListedLine {
   /** The amount as typed; the API echoes it as a float string. */
   readonly quantityInput: string | null;
   readonly updatedAt: string;
-  readonly category: string | null;
+  readonly categoryName: string | null;
   readonly notes: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
-  readonly unitName: string | null;
+  readonly unitLabel: string | null;
   readonly unit: LineUnit | null;
   /** Its amount's readings in both systems. */
   readonly amount: Measure | null;
-  readonly sortOrder: string;
+  readonly positionKey: string;
   readonly storeDepartment: Aisle;
   /** The aisle the person moved it to, over the item's own. */
   readonly storeDepartmentOverride: Aisle | null;
@@ -129,7 +129,7 @@ export interface SheetLine {
   readonly id: string;
   readonly itemName: string | null;
   readonly quantity: number | null;
-  readonly unitName: string | null;
+  readonly unitLabel: string | null;
   readonly unit: LineUnit | null;
   readonly item: { readonly id: string } | null;
 }
@@ -142,10 +142,10 @@ export interface EditedLine {
   /** The amount as typed; the API echoes it as a float string. */
   readonly quantityInput: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
-  readonly unitName: string | null;
+  readonly unitLabel: string | null;
   readonly unitId: string | null;
   readonly notes: string | null;
-  readonly category: string | null;
+  readonly categoryName: string | null;
   readonly priority: number;
   readonly estimatedPrice: Money | null;
   readonly preferredStore: {
@@ -179,8 +179,8 @@ export interface LineDetail {
   /** The amount as typed; the API echoes it as a float string. */
   readonly quantityInput: string | null;
   /** The unit as typed, for a line naming none of the catalog's. */
-  readonly unitName: string | null;
-  readonly category: string | null;
+  readonly unitLabel: string | null;
+  readonly categoryName: string | null;
   readonly priority: number;
   readonly notes: string | null;
   readonly createdAt: string;

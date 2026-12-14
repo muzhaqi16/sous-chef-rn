@@ -16,7 +16,7 @@ export type AppSettings = Omit<
 /** What a user with no settings row reads: the server's defaults. */
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'SYSTEM',
-  compactMode: false,
+  isCompactModeEnabled: false,
   preferredUnitSystem: 'SYSTEM',
   ...MIRRORED_SETTINGS,
 };
@@ -44,8 +44,8 @@ export const useAppSettings = () => {
   const resetToDefaults = async () => {
     const defaultSettings: Partial<AppSettings> = {
       theme: 'SYSTEM',
-      compactMode: false,
-      showTutorials: true,
+      isCompactModeEnabled: false,
+      isTutorialsEnabled: true,
       preferredUnitSystem: 'SYSTEM',
     };
 

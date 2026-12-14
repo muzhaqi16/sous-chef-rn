@@ -47,7 +47,7 @@ describe('formatPackageBreakdown', () => {
   it('formats breakdown with per-unit weight', () => {
     const result = formatPackageBreakdown(
       {
-        count: 12,
+        contentQuantity: 12,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 12,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -59,7 +59,7 @@ describe('formatPackageBreakdown', () => {
   it('writes a fractional per-unit weight as a decimal', () => {
     const result = formatPackageBreakdown(
       {
-        count: 4,
+        contentQuantity: 4,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 14.5,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -71,7 +71,7 @@ describe('formatPackageBreakdown', () => {
   it('formats breakdown without per-unit weight', () => {
     const result = formatPackageBreakdown(
       {
-        count: 6,
+        contentQuantity: 6,
         contentUnit: { name: 'bottles', symbol: 'btl' },
       },
       t,
@@ -87,7 +87,7 @@ describe('formatPackageBreakdownFull', () => {
   it('appends total when available', () => {
     const result = formatPackageBreakdownFull(
       {
-        count: 12,
+        contentQuantity: 12,
         contentUnit: { name: 'cans' },
         perUnitNetWeight: 12,
         perUnitNetWeightUnit: { symbol: 'oz' },
@@ -104,7 +104,7 @@ describe('formatPackageBreakdownFull', () => {
       value,
       unitId,
       symbol,
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       type: UnitType.Weight,
     });
     const measure = (value: number, metric: number, imperial: number) => ({
@@ -114,7 +114,7 @@ describe('formatPackageBreakdownFull', () => {
       imperial: reading(imperial, 'unit-oz', 'oz'),
     });
     const cans = {
-      count: 12,
+      contentQuantity: 12,
       contentUnit: { name: 'cans' },
       perUnitNetWeight: 340.19,
       perUnitNetWeightUnit: { id: 'unit-g', symbol: 'g' },
@@ -153,8 +153,8 @@ describe('formatAmountLeft', () => {
     value: number,
     symbol: string,
     type: UnitType = UnitType.Count,
-    displayAsFraction = false,
-  ) => ({ value, unitId: `u-${symbol}`, symbol, type, displayAsFraction });
+    isDisplayedAsFraction = false,
+  ) => ({ value, unitId: `u-${symbol}`, symbol, type, isDisplayedAsFraction });
   const left = (metric: ReturnType<typeof reading>, imperial = metric) => ({
     amountLeft: { metric, imperial },
   });

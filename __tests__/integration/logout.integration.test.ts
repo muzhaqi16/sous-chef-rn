@@ -22,7 +22,9 @@ const flagsFor = (
 ): AnswerOf<typeof MyFeatureFlagsDocument> => ({
   me: {
     id,
-    featureFlags: [{ flag: FeatureFlagName.RecipeCaptureUrl, enabled }],
+    featureFlags: [
+      { flag: FeatureFlagName.RecipeCaptureUrl, isEnabled: enabled },
+    ],
   },
 });
 
@@ -53,8 +55,8 @@ it("answers the next person from the server, never from the last one's cache", a
       {
         id: 'user-2',
         email: 'next@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
       },
       'next-access',
       'next-refresh',

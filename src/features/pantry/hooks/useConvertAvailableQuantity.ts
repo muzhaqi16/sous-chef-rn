@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
+import { QuantityConversionDocument } from '#operations/item/conversions.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 
 interface UseConvertAvailableQuantityOptions {
@@ -41,23 +41,22 @@ export function useConvertAvailableQuantity({
     local === null && pantryItemId && selectedUnitId && fromUnitId
       ? {
           pantryItemId,
-          quantity: fromQuantity,
-          fromUnitId,
-          toUnitId: selectedUnitId,
+          quantity: { value: fromQuantity, unit: { id: fromUnitId } },
+          toUnit: { id: selectedUnitId },
         }
       : null;
   const { data, loading, error } = useQuery(
-    ConvertQuantityDocument,
+    QuantityConversionDocument,
     request
       ? { variables: request, fetchPolicy: 'network-only', refetchOn: false }
       : skipToken,
   );
-  useApolloErrorLogger(ConvertQuantityDocument, error);
+  useApolloErrorLogger(QuantityConversionDocument, error);
   return {
     availableInSelectedUnit:
-      local ?? (request ? data?.convertQuantity?.value ?? null : null),
+      local ?? (request ? data?.quantityConversion?.value ?? null : null),
     availableLoading: !!request && loading,
     conversionUnavailable:
-      !!request && !loading && !error && data?.convertQuantity === null,
+      !!request && !loading && !error && data?.quantityConversion === null,
   };
 }

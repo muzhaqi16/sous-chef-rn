@@ -81,9 +81,9 @@ export function useShoppingListItemForm(
         (typed && typedValue == null
           ? typed
           : formatQuantityForInput(typedValue ?? item.quantity)) || '1',
-      unit: item.unitName ?? '',
+      unit: item.unitLabel ?? '',
       notes: item.notes ?? '',
-      category: item.category ?? '',
+      category: item.categoryName ?? '',
       selectedUnitId: item.unitId,
       estimatedPrice: formatNumberForInput(item.estimatedPrice?.amount),
       priority: item.priority,
@@ -151,7 +151,7 @@ export function useShoppingListItemForm(
         ? lineUnitFields(v.selectedUnitId, v.unit) ?? { unit: null }
         : {}),
       ...(dirtyFields.notes && { notes: v.notes }),
-      ...(dirtyFields.category && { category: v.category }),
+      ...(dirtyFields.category && { categoryName: v.category }),
       // An emptied price is a clear: `PricingEstimatesInput.estimatedPrice` takes null.
       ...(dirtyFields.estimatedPrice && {
         pricing: {

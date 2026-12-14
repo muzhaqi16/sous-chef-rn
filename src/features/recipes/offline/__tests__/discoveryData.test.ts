@@ -68,7 +68,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
         first: 20,
         today: addDaysToKey(today, -1),
         homeId,
-        excludeDietaryConflicts: true,
+        shouldExcludeDietaryConflicts: true,
       },
       data: { recipeSuggestions: [suggestion('r-yesterday')] },
     });
@@ -92,7 +92,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
 
     expect(ids(result.current)).toEqual(['r-today']);
     expect(todays.fired).toEqual([
-      { first: 20, today, excludeDietaryConflicts: true },
+      { first: 20, today, shouldExcludeDietaryConflicts: true },
     ]);
   });
 
@@ -153,7 +153,7 @@ describe("useSuggestionsRead: yesterday's ranking on a new day", () => {
 });
 
 describe('useCatalogIdeas: the page the cache holds', () => {
-  const VARIABLES = { ingredients: ['tomato'], first: 25 };
+  const VARIABLES = { ingredientNames: ['tomato'], first: 25 };
 
   type Match =
     CatalogRecipesByIngredientsQuery['catalogRecipesByIngredients']['matches'][number];
@@ -176,12 +176,12 @@ describe('useCatalogIdeas: the page the cache holds', () => {
 
   const page = (
     count: number,
-    catalogAvailable = true,
+    isCatalogAvailable = true,
   ): CatalogRecipesByIngredientsQuery => ({
     __typename: 'Query',
     catalogRecipesByIngredients: {
       __typename: 'CatalogRecipeMatches',
-      catalogAvailable,
+      isCatalogAvailable,
       matches: Array.from({ length: count }, (_, index) => match(index + 1)),
     },
   });

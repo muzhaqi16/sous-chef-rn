@@ -184,7 +184,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     );
 
     expect(writes.current.itemData).toMatchObject({
-      unitName: 'cans',
+      unitLabel: 'cans',
       unitId: 'unit-1',
       netWeight: 500,
       netWeightUnit: { id: 'unit-2', symbol: 'g' },
@@ -215,7 +215,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     expect(writes.current.itemData).toMatchObject({
       brand: null,
       unitId: null,
-      unitName: null,
+      unitLabel: null,
       netWeight: null,
       netWeightUnit: null,
       preferredStore: null,
@@ -241,8 +241,8 @@ const adds = (
       results: [
         {
           index: 0,
-          success: true,
-          packageSizeCleared,
+          didSucceed: true,
+          wasPackageSizeCleared: packageSizeCleared,
           item: {
             id: sentLineId(variables),
             version: 1,

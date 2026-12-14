@@ -12,23 +12,23 @@ mutation UpdateNotificationPreferences(
       notificationPreferences {
         id
         userId
-        emailEnabled
-        pushEnabled
-        expirationNotifications
+        isEmailEnabled
+        isPushEnabled
+        isExpirationNotificationsEnabled
         expirationNotificationFrequency
         expirationDaysThreshold
-        lowStockAlerts
-        shoppingListUpdates
-        pantryChanges
-        recipeRecommendations
-        mealPlanReminders
-        cookingReminders
-        collaborationInvites
-        homeInvites
-        sharedListUpdates
-        weeklyDigest
-        monthlyReport
-        quietHoursEnabled
+        isLowStockAlertsEnabled
+        isShoppingListUpdatesEnabled
+        isPantryChangesEnabled
+        isRecipeRecommendationsEnabled
+        isMealPlanRemindersEnabled
+        isCookingRemindersEnabled
+        isCollaborationInvitesEnabled
+        isHomeInvitesEnabled
+        isSharedListUpdatesEnabled
+        isWeeklyDigestEnabled
+        isMonthlyReportEnabled
+        isQuietHoursEnabled
         quietHoursStart
         quietHoursEnd
         quietHoursTimezone

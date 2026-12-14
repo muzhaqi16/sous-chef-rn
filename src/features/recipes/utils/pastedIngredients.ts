@@ -2,7 +2,7 @@ import type { ReadIngredientLine } from '#features/recipes/domain/capture';
 import type { IngredientFormState } from '#features/recipes/types';
 import { unitLabel } from '#utils/formatQuantity';
 
-/** The longest line `parseIngredientLines` reads. */
+/** The longest line `parsedIngredientLines` reads. */
 export const MAX_PASTED_LINE_LENGTH = 500;
 
 export type PastedIngredient = Omit<IngredientFormState, 'id' | 'sortOrder'>;

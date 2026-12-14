@@ -16,7 +16,7 @@ fragment unit_row on Unit {
   isMetric
   isCommon
   sortOrder
-  displayAsFraction
+  isDisplayedAsFraction
   commonFractions
   minPrecision
   conversionFactor

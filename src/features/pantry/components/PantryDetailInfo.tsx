@@ -88,7 +88,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const costPerUnit = pricing?.isRateDiluted ? null : item.costPerUnit;
   // `item.purchase` is the FIRST acquisition; a restock's is on its own batch.
   const fromBatch = pricing?.lastPurchase ?? null;
-  const purchaseDate = fromBatch?.date ?? item.purchase?.purchaseDate;
+  const purchaseDate = fromBatch?.date ?? item.purchase?.purchasedAt;
   const purchaseTotal = fromBatch
     ? fromBatch.totalCost
     : item.purchase?.totalPrice;

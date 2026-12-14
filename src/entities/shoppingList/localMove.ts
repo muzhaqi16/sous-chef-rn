@@ -1,10 +1,13 @@
 import {
   AcquisitionMethod,
-  type StockAmountInput,
   type StorageState,
   type UnitType,
 } from '#graphql/generated/schemaTypes';
-import { localQuantity, packagesNeedSizing } from '#domain/stockAmount';
+import {
+  localQuantity,
+  packagesNeedSizing,
+  type StockAmount,
+} from '#domain/stockAmount';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import type { Money } from '#domain/money';
 import { unitPriceFromTotal } from './domain/purchasePrice';
@@ -20,7 +23,7 @@ export interface LocalMoveArgs {
   pantryId: string;
   /** The minted id the move sends, so the cached row and the server's are one. */
   pantryItemId: string;
-  amount: StockAmountInput;
+  amount: StockAmount;
   storageState?: StorageState;
   expiresOn?: string;
   /** The total paid, in the currency it was paid in. */

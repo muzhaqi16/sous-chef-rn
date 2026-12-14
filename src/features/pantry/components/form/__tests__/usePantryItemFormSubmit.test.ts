@@ -23,7 +23,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import {
   ChangePantryItemUnitDocument,
-  PreviewPantryItemUnitChangeDocument,
+  PantryItemUnitChangePreviewDocument,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import type {
   PantryItemFormValues,
@@ -104,25 +104,25 @@ const changing = (
   }: { after?: number; refusedField?: string } = {},
 ) =>
   taking()
-    .answers(PreviewPantryItemUnitChangeDocument, {
-      previewPantryItemUnitChange: {
+    .answers(PantryItemUnitChangePreviewDocument, {
+      pantryItemUnitChangePreview: {
         version: 7,
         method: refusedField ? null : 'CONVERSION',
-        exact: refusedField ? null : true,
-        quantityIgnored: false,
+        isExact: refusedField ? null : true,
+        willIgnoreQuantity: false,
         fromUnit: previewUnit(from.unit),
         toUnit: previewUnit(to),
         quantityBefore: from.quantity,
         quantityAfter: refusedField ? null : after,
         batches: [],
         minQuantityAfter: null,
-        dropsNetWeight: false,
-        dropsPortions: false,
-        dropsThresholds: false,
+        willDropNetWeight: false,
+        willDropPortions: false,
+        willDropThresholds: false,
         conflictingPantryItemId: null,
         displayAmountAfter: null,
         refusal: refusedField
-          ? { code: 'VALIDATION_FAILED', field: refusedField }
+          ? { code: 'VALIDATION_FAILED', fieldName: refusedField }
           : null,
       },
     })
@@ -269,10 +269,14 @@ describe('the amount', () => {
 
     expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
       expect.objectContaining({
-        input: { id: 'milk', quantity: '3', version: 1 },
+        input: {
+          id: 'milk',
+          quantity: { value: '3', unit: { id: 'unit-L' } },
+          version: 1,
+        },
       }),
     ]);
-    expect(sent(form.server)).not.toContain('PreviewPantryItemUnitChange');
+    expect(sent(form.server)).not.toContain('PantryItemUnitChangePreview');
     expect(form.onSuccess).toHaveBeenCalledTimes(1);
   });
 
@@ -287,7 +291,9 @@ describe('the amount', () => {
 
     expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
       expect.objectContaining({
-        input: expect.objectContaining({ quantity: '1.23456' }),
+        input: expect.objectContaining({
+          quantity: { value: '1.23456', unit: { id: 'unit-L' } },
+        }),
       }),
     ]);
   });
@@ -319,10 +325,12 @@ describe('the amount', () => {
 
     await form.save({ unit: 'doz', quantityInput: '1' });
 
-    expect(sent(form.server)).not.toContain('PreviewPantryItemUnitChange');
+    expect(sent(form.server)).not.toContain('PantryItemUnitChangePreview');
     expect(form.server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
       expect.objectContaining({
-        input: expect.objectContaining({ quantity: '1', unitId: 'unit-doz' }),
+        input: expect.objectContaining({
+          quantity: { value: '1', unit: { id: 'unit-doz' } },
+        }),
       }),
     ]);
   });
@@ -378,7 +386,10 @@ describe('the other fields', () => {
         input: {
           id: 'milk',
           version: 1,
-          storage: { location: { id: 'loc-1' }, storageNotes: 'Top shelf' },
+          storage: {
+            storageLocation: { id: 'loc-1' },
+            storageNotes: 'Top shelf',
+          },
           brand: { id: 'brand-1' },
         },
       }),
@@ -438,7 +449,7 @@ describe('the other fields', () => {
     expect(form.server.requestsFor(UpdatePantryItemDocument)).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({
-          netWeight: { netWeight: 12, netWeightUnitId: 'unit-oz' },
+          packageSize: { value: 12, unit: { id: 'unit-oz' } },
         }),
       }),
     ]);
@@ -498,9 +509,13 @@ describe('a unit change', () => {
 
     await saveAnswering(form, { unit: 'kg', quantityInput: '1' });
 
-    const setToOne = { unitId: 'unit-kg', resolution: 'RECOUNT', quantity: 1 };
+    const setToOne = {
+      trackingUnit: { id: 'unit-kg' },
+      resolution: 'RECOUNT',
+      quantity: { value: 1, unit: { id: 'unit-kg' } },
+    };
     expect(
-      form.server.requestsFor(PreviewPantryItemUnitChangeDocument),
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
     ).toContainEqual({ input: { id: 'milk', ...setToOne } });
     // Made at the version the confirmed preview read, and nothing else sent.
     expect(form.server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
@@ -514,8 +529,8 @@ describe('a unit change', () => {
       },
     ]);
     expect(sent(form.server)).toEqual([
-      'PreviewPantryItemUnitChange',
-      'PreviewPantryItemUnitChange',
+      'PantryItemUnitChangePreview',
+      'PantryItemUnitChangePreview',
       'ChangePantryItemUnit',
     ]);
     expect(form.onSuccess).toHaveBeenCalledTimes(1);
@@ -534,12 +549,12 @@ describe('a unit change', () => {
     await form.save({ unit: 'kg', netWeight: '32', netWeightUnit: 'oz' });
 
     expect(
-      form.server.requestsFor(PreviewPantryItemUnitChangeDocument),
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
     ).toContainEqual({
       input: {
         id: 'milk',
-        unitId: 'unit-kg',
-        packageSize: { netWeight: 32, netWeightUnitId: 'unit-oz' },
+        trackingUnit: { id: 'unit-kg' },
+        packageSize: { value: 32, unit: { id: 'unit-oz' } },
       },
     });
   });
@@ -597,8 +612,8 @@ describe('a unit change', () => {
     await saveAnswering(form, { unit: 'kg', notes: 'Top shelf' }, 'cancel');
 
     expect(sent(form.server)).toEqual([
-      'PreviewPantryItemUnitChange',
-      'PreviewPantryItemUnitChange',
+      'PantryItemUnitChangePreview',
+      'PantryItemUnitChangePreview',
     ]);
     expect(form.onSuccess).not.toHaveBeenCalled();
   });
@@ -613,8 +628,10 @@ describe('a unit change', () => {
     await saveAnswering(form, { unit: 'sticks' });
 
     expect(
-      form.server.requestsFor(PreviewPantryItemUnitChangeDocument),
-    ).toContainEqual({ input: { id: 'milk', unitId: 'unit-stick' } });
+      form.server.requestsFor(PantryItemUnitChangePreviewDocument),
+    ).toContainEqual({
+      input: { id: 'milk', trackingUnit: { id: 'unit-stick' } },
+    });
   });
 
   it('reports a typed unit it cannot resolve on its field, sending nothing', async () => {
@@ -640,7 +657,11 @@ it('stands an amount and a notes edit made together, with no version conflict', 
     .answers(UpdatePantryItemQuantityDocument, {
       updatePantryItemQuantity: {
         __typename: 'UpdatePantryItemQuantityPayload',
-        pantryItem: { id: 'milk', quantity: 3, version: VERSION + 1 },
+        pantryItem: {
+          id: 'milk',
+          quantity: { value: 3 },
+          version: VERSION + 1,
+        },
       },
     })
     .answers(UpdatePantryItemDocument, {
@@ -648,7 +669,7 @@ it('stands an amount and a notes edit made together, with no version conflict', 
         __typename: 'UpdatePantryItemPayload',
         pantryItem: {
           id: 'milk',
-          quantity: 3,
+          quantity: { value: 3 },
           storageNotes: 'Top shelf',
           version: VERSION + 2,
         },

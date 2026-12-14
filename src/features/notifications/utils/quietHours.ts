@@ -5,7 +5,7 @@
  */
 
 interface QuietHoursConfig {
-  quietHoursEnabled: boolean;
+  isQuietHoursEnabled: boolean;
   quietHoursStart: string | null; // "HH:mm"
   quietHoursEnd: string | null; // "HH:mm"
   quietHoursTimezone: string | null; // IANA, e.g. "America/New_York"
@@ -65,7 +65,7 @@ export function computeIsQuietTime(
   now: Date = new Date(),
 ): boolean {
   if (
-    !config.quietHoursEnabled ||
+    !config.isQuietHoursEnabled ||
     !config.quietHoursStart ||
     !config.quietHoursEnd
   ) {

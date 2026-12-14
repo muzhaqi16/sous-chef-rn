@@ -21,7 +21,7 @@ import {
 } from '#hooks/settings/useMoney';
 import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
 import { isCalendarDayInstant, purchaseDay } from '#domain/dateKey';
-import { formatQuantityForDisplay } from '#utils/formatQuantity';
+import { formatQuantityWithUnit } from '#utils/formatQuantity';
 import { personName } from '#utils/formatters/memberFormatters';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -113,7 +113,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
           </Text>
         </View>
         <Text role="label" style={styles.purchaseDate}>
-          {formatDate(purchase.purchaseDate)}
+          {formatDate(purchase.purchasedAt)}
         </Text>
       </View>
 
@@ -129,8 +129,9 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               {t('purchaseHistory.quantityLabel')}
             </Text>
             <Text role="label">
-              {formatQuantityForDisplay(purchase.quantity)}{' '}
-              {purchase.unitSymbol}
+              {formatQuantityWithUnit(purchase.quantity, {
+                symbol: purchase.unitText,
+              })}
             </Text>
           </View>
 
@@ -151,7 +152,7 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
               <View style={styles.purchasePriceCell}>
                 <Text role="label">{priceText}</Text>
                 {!!perUnitText && (
-                  <PerUnitHint price={perUnitText} unit={purchase.unitSymbol} />
+                  <PerUnitHint price={perUnitText} unit={purchase.unitText} />
                 )}
               </View>
             </View>

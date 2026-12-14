@@ -28,7 +28,7 @@ const UNSTATED_UNIT: Unit = {
   type: 'COUNT',
   isCommon: false,
   sortOrder: 0,
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   commonFractions: null,
   conversionFactor: 1,
   baseUnitId: null,
@@ -44,6 +44,12 @@ export const unitOfRow = (
   ref: { readonly id: string },
 ): Unit | null =>
   ref.id === UNSTATED_UNIT.id ? UNSTATED_UNIT : units.get(ref.id) ?? null;
+
+/** The held unit an amount is in; null for no amount, or a unit the device lacks. */
+export const unitOfAmount = (
+  units: UnitIndex,
+  amount: { readonly unitId: string } | null | undefined,
+): Unit | null => (amount ? units.get(amount.unitId) ?? null : null);
 
 /** A unit as a row names it: by id, the reference data holding the rest. */
 export const unitRef = (id: string): { __typename: 'Unit'; id: string } => ({

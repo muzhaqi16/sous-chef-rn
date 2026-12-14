@@ -19,7 +19,7 @@ fragment useStoreShelfPrices_item on Item {
       amount
       currencyCode
     }
-    onPromotion
+    isOnPromotion
     typicalPrice {
       amount
       currencyCode
@@ -58,9 +58,11 @@ fragment useStoreShelfPrices_item on Item {
     unit {
       id
     }
-    packageNetWeight
-    packageNetWeightUnit {
-      id
+    packageSize {
+      value
+      unit {
+        id
+      }
     }
     normalizedPrice {
       amount

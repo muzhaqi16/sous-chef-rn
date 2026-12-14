@@ -82,7 +82,7 @@ const answering = () =>
       .answers(CompleteOnboardingDocument, {
         completeOnboarding: {
           __typename: 'CompleteOnboardingPayload',
-          user: { __typename: 'User', id: ME, onBoarded: true },
+          user: { __typename: 'User', id: ME, isOnboarded: true },
         },
       })
       .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null }),
@@ -95,7 +95,7 @@ interface Visit {
   homeAndPantry?: boolean;
   shoppingList?: boolean;
   firstName?: string;
-  emailVerified?: boolean;
+  isEmailVerified?: boolean;
   signedIn?: boolean;
   stores?: readonly UsualStoreSeed[];
   server?: EdgeServer;
@@ -107,7 +107,7 @@ async function arrive({
   homeAndPantry = true,
   shoppingList = true,
   firstName,
-  emailVerified = true,
+  isEmailVerified = true,
   signedIn = true,
   stores = [],
   server = answering(),
@@ -117,8 +117,8 @@ async function arrive({
       ? {
           id: ME,
           email: 'cook@example.com',
-          emailVerified,
-          onBoarded: false,
+          isEmailVerified,
+          isOnboarded: false,
           ...(firstName ? { firstName } : {}),
         }
       : null,
@@ -140,7 +140,7 @@ async function arrive({
     seed.push(
       anAccount({
         dietaryProfile: { id: 'profile-1', cooksFor: done.cooksFor ?? null },
-        emailVerified,
+        isEmailVerified,
       }),
     );
   }
@@ -201,7 +201,7 @@ describe('finishing', () => {
     getStarted();
     await server.answered(CompleteOnboardingDocument);
 
-    expect(useStore.getState().user?.onBoarded).toBe(true);
+    expect(useStore.getState().user?.isOnboarded).toBe(true);
     expect(
       renderHook(() => useTutorialSession()).result.current.onboardingFinished,
     ).toBe(true);
@@ -239,7 +239,7 @@ describe('finishing', () => {
     expect(
       screen.getByText(t('onBoarding.completeOnboardingError')),
     ).toBeTruthy();
-    expect(useStore.getState().user?.onBoarded).toBe(false);
+    expect(useStore.getState().user?.isOnboarded).toBe(false);
   });
 
   it('without an account, says so and sends nothing', async () => {
@@ -414,7 +414,7 @@ describe('the invite link', () => {
   it('stops at the email gate for an unverified account', async () => {
     const server = await arrive({
       done: { cooksFor: 3 },
-      emailVerified: false,
+      isEmailVerified: false,
     });
 
     invite();
@@ -436,7 +436,7 @@ describe('the invite link', () => {
     getStarted();
     await server.answered(CompleteOnboardingDocument);
 
-    expect(useStore.getState().user?.onBoarded).toBe(true);
+    expect(useStore.getState().user?.isOnboarded).toBe(true);
   });
 
   it('clears the failure once a retry shares the link', async () => {
@@ -464,7 +464,7 @@ describe('the store card', () => {
     getStarted();
     await server.answered(CompleteOnboardingDocument);
 
-    expect(useStore.getState().user?.onBoarded).toBe(true);
+    expect(useStore.getState().user?.isOnboarded).toBe(true);
     expect(navigatedTo()).toEqual([]);
     expect(screen.queryByText(t('storePicker.zipLabel'))).toBeNull();
     expect(screen.queryByText(t('storePicker.nearMe'))).toBeNull();

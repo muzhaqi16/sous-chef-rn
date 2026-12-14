@@ -59,9 +59,9 @@ beforeEach(() => {
 // The presigned POST the server hands back. `fields` is the storage policy and
 // is non-null on the payload — the upload is rejected without every entry.
 const PRESIGN_FIELDS = [
-  { name: 'key', value: 'items/i1/a' },
-  { name: 'policy', value: 'eyJ0' },
-  { name: 'x-amz-signature', value: 'sig' },
+  { name: 'key', stringValue: 'items/i1/a' },
+  { name: 'policy', stringValue: 'eyJ0' },
+  { name: 'x-amz-signature', stringValue: 'sig' },
 ];
 
 const recordPresign = ({ held = false }: { held?: boolean } = {}) =>
@@ -148,6 +148,16 @@ describe('useImageUpload', () => {
       const names = appendSpy.mock.calls.map(([name]) => name);
 
       expect(names).toEqual(['key', 'policy', 'x-amz-signature', 'file']);
+    });
+
+    it('sends each policy field with the value the server stated', async () => {
+      await runUpload();
+
+      const policy = appendSpy.mock.calls
+        .filter(([name]) => name !== 'file')
+        .map(([name, value]) => ({ name, stringValue: value }));
+
+      expect(policy).toEqual(PRESIGN_FIELDS);
     });
 
     it('posts a receipt photo for its key, with no confirm step', async () => {
@@ -251,7 +261,11 @@ describe('useImageUpload', () => {
       const uploaded = await runUpload();
 
       expect(uploaded).toEqual([
-        { imageUrl: 'https://cdn.test/a.jpg', perspective: 'front' },
+        {
+          imageUrl: 'https://cdn.test/a.jpg',
+          perspective: 'front',
+          isPrimary: false,
+        },
       ]);
     });
 
@@ -320,7 +334,7 @@ describe('useImageUpload', () => {
 
   // The hero flag rides the confirm, not the presign — until the object is
   // confirmed there is no ItemImage row to promote.
-  describe('makePrimary', () => {
+  describe('the main photo', () => {
     const file = { uri: 'file://a.jpg', fileName: 'a.jpg', fileSize: 1024 };
 
     // The batch carries the flag per file, so the starred photo is promoted no
@@ -341,11 +355,10 @@ describe('useImageUpload', () => {
         ),
       );
 
-      const flags = fired.map(
-        variables =>
-          (variables as { input: { makePrimary?: boolean } }).input.makePrimary,
-      );
-      expect(flags).toEqual([undefined, true]);
+      expect(fired).toEqual([
+        { input: expect.not.objectContaining({ shouldMakePrimary: true }) },
+        { input: expect.objectContaining({ shouldMakePrimary: true }) },
+      ]);
     });
   });
 

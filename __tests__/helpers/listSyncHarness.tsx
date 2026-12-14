@@ -40,6 +40,7 @@ import {
   SuggestionSurface,
   UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
+import { piecesOf } from '#/test-utils/builders/quantity';
 import { authService } from '#services/authService';
 import { storage } from '#store/deviceStorage';
 import { useStore } from '#store';
@@ -60,7 +61,7 @@ import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
 import { useNotSuggested } from '#entities/dismissedSuggestion/dismissedSuggestionData';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
-import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
+import type { LineEdit } from '#entities/shoppingList/domain/lineAdd';
 import { completeAnswer } from './schemaCompletion';
 import { withDeadline } from './cacheWaits';
 import { operationLog } from './operationLog';
@@ -76,8 +77,8 @@ import { operationLog } from './operationLog';
 export const USER = {
   id: 'user-1',
   email: 'test@souschef.dev',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 export const OTHER_USER = {
   ...USER,
@@ -101,14 +102,15 @@ export interface ServerLine {
   itemName: string;
   /** What the catalog resolves the line's item to: its id, or a typed name. */
   itemKey: string;
+  /** How many, in pieces. */
   quantity: number;
-  category: string | null;
+  categoryName: string | null;
   notes: string | null;
   /** The aisle a member moved the line to, over its item's own. */
   aisle: StoreDepartment | null;
   isPurchased: boolean;
   version: number;
-  sortOrder: string;
+  positionKey: string;
 }
 
 interface ServerList {
@@ -156,7 +158,9 @@ const unavailable = (id: string) => ({
   rows: [],
 });
 
-const quantityOf = (value: unknown, fallback: number): number => {
+/** The figure a `QuantityInput` states, a number or text such as "2". */
+const quantityOf = (input: unknown, fallback: number): number => {
+  const { value } = record(input);
   if (typeof value === 'number') return value;
   if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value);
@@ -174,7 +178,7 @@ function itemKeyOf(ref: unknown): string {
   return typeof id === 'string' ? id : 'unknown';
 }
 
-const LINE_FIELDS = ['itemName', 'quantity', 'category', 'notes'] as const;
+const LINE_FIELDS = ['itemName', 'quantity', 'categoryName', 'notes'] as const;
 
 /**
  * A server holding one account's shopping lists. Every answer is completed from
@@ -401,12 +405,12 @@ export class ListServer {
       itemName,
       itemKey: `typed:${itemName.toLowerCase()}`,
       quantity: 1,
-      category: null,
+      categoryName: null,
       notes: null,
       aisle: null,
       isPurchased: false,
       version: 1,
-      sortOrder: `a${String(this.nextId).padStart(4, '0')}`,
+      positionKey: `a${String(this.nextId).padStart(4, '0')}`,
       ...over,
     };
     this.nextId += 1;
@@ -418,7 +422,7 @@ export class ListServer {
   private linesOf(listId: string): ServerLine[] {
     return [...this.lines.values()]
       .filter(line => line.listId === listId)
-      .sort((a, b) => a.sortOrder.localeCompare(b.sortOrder));
+      .sort((a, b) => a.positionKey.localeCompare(b.positionKey));
   }
 
   private listRow(list: ServerList) {
@@ -440,11 +444,11 @@ export class ListServer {
       id: line.id,
       version: line.version,
       itemName: line.itemName,
-      quantity: line.quantity,
+      quantity: piecesOf(line.quantity),
       quantityInput: String(line.quantity),
-      category: line.category,
+      categoryName: line.categoryName,
       notes: line.notes,
-      sortOrder: line.sortOrder,
+      positionKey: line.positionKey,
       storeDepartment: line.aisle ?? StoreDepartment.Other,
       storeDepartmentOverride: line.aisle,
       purchaseInfo: { isPurchased: line.isPurchased },
@@ -477,7 +481,7 @@ export class ListServer {
     if (replayed) {
       return {
         index,
-        success: true,
+        didSucceed: true,
         outcome: 'CREATED',
         item: this.lineRow(replayed),
       };
@@ -491,7 +495,7 @@ export class ListServer {
       if (key) this.folded.set(key, held.id);
       return {
         index,
-        success: true,
+        didSucceed: true,
         outcome: 'MERGED',
         item: this.lineRow(held),
       };
@@ -504,13 +508,14 @@ export class ListServer {
         ...(typeof entry.id === 'string' && { id: entry.id }),
         itemKey,
         quantity,
-        category: typeof entry.category === 'string' ? entry.category : null,
+        categoryName:
+          typeof entry.categoryName === 'string' ? entry.categoryName : null,
         notes: typeof entry.notes === 'string' ? entry.notes : null,
       },
     );
     return {
       index,
-      success: true,
+      didSucceed: true,
       outcome: 'CREATED',
       item: this.lineRow(line),
     };
@@ -555,9 +560,9 @@ export class ListServer {
       if (typeof input.itemName === 'string') line.itemName = input.itemName;
       if ('quantity' in input)
         line.quantity = quantityOf(input.quantity, line.quantity);
-      if ('category' in input)
-        line.category =
-          typeof input.category === 'string' ? input.category : null;
+      if ('categoryName' in input)
+        line.categoryName =
+          typeof input.categoryName === 'string' ? input.categoryName : null;
       if ('notes' in input)
         line.notes = typeof input.notes === 'string' ? input.notes : null;
       line.version += 1;
@@ -622,9 +627,9 @@ export class ListServer {
         createShoppingList: {
           __typename: 'CreateShoppingListPayload',
           shoppingList: this.listRow(list),
-          itemResults: itemResults.map(({ index, success, item }) => ({
+          itemResults: itemResults.map(({ index, didSucceed, item }) => ({
             index,
-            success,
+            didSucceed,
             item,
           })),
         },
@@ -670,9 +675,9 @@ export class ListServer {
     },
 
     UpdateSuggestionDismissal: variables => {
-      const { itemId, surface, dismissed } = record(variables.input);
+      const { itemId, surface, isDismissed } = record(variables.input);
       const id = `user:${USER.id}:${String(itemId)}:${String(surface)}`;
-      if (dismissed === true) {
+      if (isDismissed === true) {
         if (!this.dismissals.has(id)) {
           this.dismissals.set(id, {
             itemId: String(itemId),
@@ -688,7 +693,7 @@ export class ListServer {
           __typename: 'UpdateSuggestionDismissalPayload',
           itemId,
           surface,
-          dismissed,
+          isDismissed,
         },
       };
     },
@@ -700,7 +705,7 @@ export class ListServer {
         node: { kind, id, cursor: this.cursor() },
       });
       return {
-        syncScopes: {
+        syncScopesConnection: {
           edges: [
             ...[...this.lists.values()].map(list =>
               scope(SyncScopeKind.ShoppingList, list.id),
@@ -915,8 +920,6 @@ export interface ShownLine {
   isPurchased: boolean;
 }
 
-export type LineEdit = Omit<UpdateShoppingListItemInput, 'id' | 'version'>;
-
 const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
 
 /** The list as its screens use it: the lines, and what can be done to them. */
@@ -944,7 +947,7 @@ export function useListUnderTest(listId: string) {
         id: node.id,
         itemName: node.itemName ?? '',
         quantity: node.quantity ?? 0,
-        category: node.category ?? null,
+        category: node.categoryName ?? null,
         aisle: node.storeDepartment,
         isPurchased: node.purchaseInfo.isPurchased,
       }),

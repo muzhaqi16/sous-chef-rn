@@ -6,6 +6,7 @@ import { RefreshControl } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { DeepPartial } from '@apollo/client/utilities';
 import { anAccount } from '#/test-utils/builders/account';
+import { namedUnit, theUnits, unitIdOf } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -100,11 +101,18 @@ const spent = (amount: number, currencyCode: string) => ({
   currencyCode,
 });
 
+// The device holds no unit here, so each reads as the answer names it.
 const unitCost = (
   amount: number,
   currencyCode: string,
   unitSymbol: string | null,
-) => ({ cost: spent(amount, currencyCode), unitSymbol, unit: null });
+) => ({
+  cost: spent(amount, currencyCode),
+  unit:
+    unitSymbol === null
+      ? null
+      : { id: `unit-${unitSymbol}`, symbol: unitSymbol },
+});
 
 interface Open {
   ledgerAnswer?: LedgerAnswer;
@@ -140,7 +148,7 @@ async function openAnalytics({
       .answers(GetPantryLedgerAnalyticsDocument, ledgerAnswer),
   );
   renderOnDevice(<PantryAnalytics route={{ params: { pantryId: 'p1' } }} />, {
-    seed: [anAccount({ pricesOn })],
+    seed: [anAccount({ pricesOn }), theUnits('g', 'l', 'cup')],
     link: server.link,
   });
   for (const read of READS) await server.answered(read);
@@ -162,7 +170,7 @@ describe('the screen', () => {
     expect(server.requestsFor(GetPantryUsageAnalyticsDocument)).toEqual([
       {
         pantryId: 'p1',
-        filter: { dateRange: 'LAST_MONTH', topItemsLimit: 10 },
+        filter: { dateRangePreset: 'LAST_MONTH', topItemsLimit: 10 },
       },
     ]);
   });
@@ -175,7 +183,7 @@ describe('the screen', () => {
 
     for (const read of READS) {
       expect(server.requestsFor(read).at(-1)).toMatchObject({
-        filter: { dateRange: 'LAST_WEEK' },
+        filter: { dateRangePreset: 'LAST_WEEK' },
       });
     }
   });
@@ -297,14 +305,14 @@ describe('waste', () => {
             itemId: 'milk',
             itemName: 'Milk',
             count: 2,
-            unitName: 'L',
+            unit: namedUnit('l'),
             valueByCurrency: [spent(4, 'USD')],
           },
           {
             itemId: 'milk',
             itemName: 'Milk',
             count: 1,
-            unitName: 'cup',
+            unit: namedUnit('cup'),
             valueByCurrency: [spent(1, 'USD')],
           },
         ],
@@ -391,10 +399,8 @@ describe('the ledger', () => {
           netQuantity: -177.4412,
           additionsByUnit: [
             {
-              unitId: 'u1',
-              unitSymbol: 'g',
-              unitName: 'Grams',
-              unit: null,
+              unitId: unitIdOf('g'),
+              unit: namedUnit('g'),
               totalQuantity: 1500,
               count: 3,
             },
@@ -427,7 +433,7 @@ describe('the ledger', () => {
 
     it('shows a spend in two currencies as two amounts, never one total', async () => {
       await openCosts({
-        totalSpent: [spent(45.99, 'USD'), spent(12, 'EUR')],
+        totalSpentByCurrency: [spent(45.99, 'USD'), spent(12, 'EUR')],
         averageCostPerUnit: [],
       });
 
@@ -435,7 +441,7 @@ describe('the ledger', () => {
     });
 
     it('shows an unknown spend, never zero, when nothing was costed', async () => {
-      await openCosts({ totalSpent: [], averageCostPerUnit: [] });
+      await openCosts({ totalSpentByCurrency: [], averageCostPerUnit: [] });
 
       expect(screen.getByText(UNKNOWN_AMOUNT)).toBeTruthy();
       expect(screen.queryByText(avgCostPerUnit())).toBeNull();
@@ -443,7 +449,7 @@ describe('the ledger', () => {
 
     it('shows the one average on a card that names its unit', async () => {
       await openCosts({
-        totalSpent: [spent(45.99, 'USD')],
+        totalSpentByCurrency: [spent(45.99, 'USD')],
         averageCostPerUnit: [unitCost(4.6, 'USD', 'kg')],
       });
 
@@ -455,7 +461,7 @@ describe('the ledger', () => {
     // A kilogram and a piece do not average: no single figure on a card.
     it('lists several averages apart, each with its unit, instead of one card', async () => {
       await openCosts({
-        totalSpent: [spent(45.99, 'USD')],
+        totalSpentByCurrency: [spent(45.99, 'USD')],
         averageCostPerUnit: [
           unitCost(4.6, 'USD', 'kg'),
           unitCost(0.5, 'USD', 'pc'),
@@ -478,7 +484,7 @@ describe('with budget & prices off', () => {
         summary: { additionCount: 50 },
         costAnalytics: {
           costByStore: [],
-          totalSpent: [spent(45.99, 'USD')],
+          totalSpentByCurrency: [spent(45.99, 'USD')],
           averageCostPerUnit: [unitCost(4.6, 'USD', 'kg')],
         },
       }),

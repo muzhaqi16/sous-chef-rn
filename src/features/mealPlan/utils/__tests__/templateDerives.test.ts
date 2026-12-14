@@ -65,7 +65,7 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
-    expect(meals.map(i => i.date)).toEqual(['2026-02-02', '2026-02-04']);
+    expect(meals.map(i => i.plannedOn)).toEqual(['2026-02-02', '2026-02-04']);
   });
 
   it('ends the plan on its last covered day, counted inclusively', () => {
@@ -76,7 +76,7 @@ describe('laying a template onto dates', () => {
     });
 
     // Three days starting Monday ends Wednesday, not Thursday.
-    expect(plan.endDate).toBe('2026-02-04');
+    expect(plan.endsOn).toBe('2026-02-04');
   });
 
   it('starts and ends a one-day template on the same date', () => {
@@ -86,8 +86,8 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
-    expect(plan.startDate).toBe('2026-02-02');
-    expect(plan.endDate).toBe('2026-02-02');
+    expect(plan.startsOn).toBe('2026-02-02');
+    expect(plan.endsOn).toBe('2026-02-02');
   });
 
   it('treats a template stating no days as one day', () => {
@@ -97,7 +97,7 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
-    expect(plan.endDate).toBe('2026-02-02');
+    expect(plan.endsOn).toBe('2026-02-02');
   });
 
   it('covers a meal that falls past the declared length', () => {
@@ -107,7 +107,7 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
-    expect(plan.endDate).toBe('2026-02-04');
+    expect(plan.endsOn).toBe('2026-02-04');
   });
 
   it('lays the days out across a month boundary', () => {
@@ -117,8 +117,8 @@ describe('laying a template onto dates', () => {
       mintId,
     });
 
-    expect(plan.endDate).toBe('2026-02-04');
-    expect(meals.map(i => i.date)).toEqual(['2026-01-29', '2026-01-31']);
+    expect(plan.endsOn).toBe('2026-02-04');
+    expect(meals.map(i => i.plannedOn)).toEqual(['2026-01-29', '2026-01-31']);
   });
 
   // 8 March 2026 loses an hour in the US; 29 March does in Europe.
@@ -140,8 +140,8 @@ describe('laying a template onto dates', () => {
         { startDate, planType: 'WEEKLY', mintId },
       );
 
-      expect(meals.map(i => i.date)).toEqual(days);
-      expect(plan.endDate).toBe(days[2]);
+      expect(meals.map(i => i.plannedOn)).toEqual(days);
+      expect(plan.endsOn).toBe(days[2]);
     },
   );
 
@@ -168,8 +168,8 @@ describe('laying a template onto dates', () => {
     expect(plan).toEqual({
       id: 'minted-1',
       name: 'Weeknights',
-      startDate: '2026-02-02',
-      endDate: '2026-02-04',
+      startsOn: '2026-02-02',
+      endsOn: '2026-02-04',
       planType: 'MONTHLY',
       templateId: 'template-1',
       description: 'Quick dinners',
@@ -258,7 +258,7 @@ describe('cutting a template from a plan', () => {
   });
   const lunch = aPlannedMeal({
     id: 'mpi-2',
-    date: '2026-01-08',
+    plannedOn: '2026-01-08',
     mealType: 'LUNCH',
   });
   /** A week from the 5th: a recipe dinner on its first day, leftovers on its fourth. */
@@ -266,8 +266,8 @@ describe('cutting a template from a plan', () => {
     plan: {
       servings: 4,
       homeId: 'home-1',
-      startDate: '2026-01-05',
-      endDate: '2026-01-11',
+      startsOn: '2026-01-05',
+      endsOn: '2026-01-11',
     },
     meals: [dinner, lunch],
   };
@@ -290,8 +290,8 @@ describe('cutting a template from a plan', () => {
       {
         plan: {
           ...source.plan,
-          startDate: '2026-01-05',
-          endDate: '2026-01-05',
+          startsOn: '2026-01-05',
+          endsOn: '2026-01-05',
         },
         meals: [dinner],
       },
@@ -307,12 +307,12 @@ describe('cutting a template from a plan', () => {
       {
         plan: {
           ...source.plan,
-          startDate: '2026-01-29',
-          endDate: '2026-02-04',
+          startsOn: '2026-01-29',
+          endsOn: '2026-02-04',
         },
         meals: [
-          { ...dinner, date: '2026-01-31' },
-          { ...lunch, date: '2026-02-04' },
+          { ...dinner, plannedOn: '2026-01-31' },
+          { ...lunch, plannedOn: '2026-02-04' },
         ],
       },
       { name: 'Cut', mintId },
@@ -331,8 +331,8 @@ describe('cutting a template from a plan', () => {
     (startDate, mealDate, endDate) => {
       const { template } = templateFromPlan(
         {
-          plan: { ...source.plan, startDate, endDate },
-          meals: [{ ...dinner, date: mealDate }],
+          plan: { ...source.plan, startsOn: startDate, endsOn: endDate },
+          meals: [{ ...dinner, plannedOn: mealDate }],
         },
         { name: 'Cut', mintId },
       );
@@ -366,12 +366,12 @@ describe('cutting a template from a plan', () => {
           }),
         ),
       },
-      { startDate: source.plan.startDate, planType: 'WEEKLY', mintId },
+      { startDate: source.plan.startsOn, planType: 'WEEKLY', mintId },
     );
 
-    expect(relaid.plan.endDate).toBe(source.plan.endDate);
-    expect(relaid.meals.map(i => i.date)).toEqual(
-      source.meals.map(meal => meal.date),
+    expect(relaid.plan.endsOn).toBe(source.plan.endsOn);
+    expect(relaid.meals.map(i => i.plannedOn)).toEqual(
+      source.meals.map(meal => meal.plannedOn),
     );
   });
 
@@ -389,7 +389,7 @@ describe('cutting a template from a plan', () => {
       mintId,
     });
 
-    expect(template.category).toBe('CUSTOM');
+    expect(template.templateCategory).toBe('CUSTOM');
     expect(template.tags).toEqual(['fast']);
   });
 });
@@ -398,7 +398,7 @@ describe('duplicating a template', () => {
   const source: SourceTemplate = {
     template: {
       description: 'Quick dinners',
-      category: 'CUSTOM',
+      templateCategory: 'CUSTOM',
       durationDays: 3,
       servings: 2,
       tags: ['quick'],

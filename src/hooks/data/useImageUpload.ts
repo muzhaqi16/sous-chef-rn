@@ -108,7 +108,7 @@ export interface PresignedUploadData {
   url: string;
   key: string;
   /** The presigned POST policy — opaque to us, forwarded verbatim. */
-  fields: ReadonlyArray<{ name: string; value: string }>;
+  fields: ReadonlyArray<{ name: string; stringValue: string }>;
 }
 
 export interface ImageUploadOptions {
@@ -138,6 +138,13 @@ export interface ItemImageUploadOptions extends ImageUploadOptions {
    * PENDING submission keeps the existing hero. A first photo is primary anyway.
    */
   makePrimary?: boolean;
+}
+
+/** A photo that reached the item, and whether it was asked to be its main one. */
+export interface UploadedItemImage {
+  imageUrl: string;
+  perspective: string;
+  isPrimary: boolean;
 }
 
 export const useImageUpload = () => {
@@ -180,7 +187,7 @@ export const useImageUpload = () => {
   ): Promise<void> => {
     const form = new FormData();
     for (const field of uploadData.fields) {
-      form.append(field.name, field.value);
+      form.append(field.name, field.stringValue);
     }
     requirePlatform('fileParts').append(form, 'file', file, mimeType);
 
@@ -414,7 +421,12 @@ export const useImageUpload = () => {
         async (key: string) => {
           const { data } = await confirmItemUpload({
             variables: {
-              input: { itemId, key, perspective, makePrimary },
+              input: {
+                itemId,
+                key,
+                perspective,
+                shouldMakePrimary: makePrimary,
+              },
             },
           });
           const payload = appliedPayload(data);
@@ -450,8 +462,8 @@ export const useImageUpload = () => {
     files: Array<ImageFile & { perspective?: string; isPrimary?: boolean }>,
     itemId: string,
     options: ImageUploadOptions = {},
-  ): Promise<Array<{ imageUrl: string; perspective: string }>> => {
-    const results: Array<{ imageUrl: string; perspective: string }> = [];
+  ): Promise<UploadedItemImage[]> => {
+    const results: UploadedItemImage[] = [];
     // Written from `onError`, which control-flow narrowing cannot see into.
     const stop: { fatal: UserFacingUploadError | null } = { fatal: null };
 
@@ -466,7 +478,11 @@ export const useImageUpload = () => {
         },
       });
       if (imageUrl) {
-        results.push({ imageUrl, perspective: file.perspective ?? 'front' });
+        results.push({
+          imageUrl,
+          perspective: file.perspective ?? 'front',
+          isPrimary: file.isPrimary ?? false,
+        });
       }
       if (stop.fatal) break;
     }

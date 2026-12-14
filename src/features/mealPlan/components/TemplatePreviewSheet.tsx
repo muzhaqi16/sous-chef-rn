@@ -235,7 +235,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
             {homeName ? ` · ${homeName}` : ''}
           </Text>
           <Text role="label" tone="primary">
-            {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category])}
+            {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.templateCategory])}
           </Text>
         </View>
       </View>

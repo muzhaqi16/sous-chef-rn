@@ -56,8 +56,8 @@ const plan = (seed?: Partial<MealPlanSeed>) =>
   aMealPlan({
     id: 'mp-1',
     name: 'Weekly Plan',
-    startDate: '2024-03-01',
-    endDate: '2024-03-07',
+    startsOn: '2024-03-01',
+    endsOn: '2024-03-07',
     ...seed,
   });
 
@@ -100,8 +100,8 @@ beforeEach(() => {
       id: 'user-1',
       email: 'a@b.c',
       displayName: 'John Doe',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
 });

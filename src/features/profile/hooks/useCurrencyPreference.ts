@@ -37,17 +37,17 @@ export function useCurrencyPreference() {
     isEmpty: !offered.length,
   });
   const options: CurrencyOption[] = offered.map(currency => ({
-    value: currency.code,
+    value: currency.currencyCode,
     // Deliberately unlocalized: a currency's name and symbol are its own, and
     // the code disambiguates the dollars and the kronor from each other.
-    label: `${currency.code} — ${currency.name} (${currency.symbol})`,
+    label: `${currency.currencyCode} — ${currency.name} (${currency.symbol})`,
   }));
 
   // The picker needs the full name to tell two dollars apart; a settings row
   // has one line beside its label, where the name only truncates.
-  const selected = currencies?.find(c => c.code === preferredCurrency);
+  const selected = currencies?.find(c => c.currencyCode === preferredCurrency);
   const currentLabel = selected
-    ? `${selected.code} (${selected.symbol})`
+    ? `${selected.currencyCode} (${selected.symbol})`
     : preferredCurrency;
 
   /**

@@ -54,7 +54,7 @@ export interface Recipe {
   readonly isGlutenFree: boolean;
   readonly isDairyFree: boolean;
   /** Where it was published, and the author the provider credits. */
-  readonly source: string | null;
+  readonly sourceName: string | null;
   readonly sourceUrl: string | null;
   readonly originalAuthor: string | null;
   readonly dataAttributions: readonly DataAttributionValue[];

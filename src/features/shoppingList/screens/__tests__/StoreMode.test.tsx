@@ -329,7 +329,7 @@ describe('the store', () => {
   it('is chosen for the list by whoever may edit it', async () => {
     const server = await openTrip({
       server: walkingProduceThenDairy().answers(SearchStoresDocument, {
-        stores: {
+        storesConnection: {
           __typename: 'StoreConnection',
           edges: [
             {

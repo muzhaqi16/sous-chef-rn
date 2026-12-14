@@ -17,7 +17,7 @@ query ItemByLookup(
   $withPrices: Boolean = false
   $withShelfPrices: Boolean = false
 ) {
-  items(filters: { lookup: $lookup }, first: 1) {
+  itemsConnection(filters: { lookup: $lookup }, first: 1) {
     edges {
       cursor
       node {
@@ -47,7 +47,7 @@ query ItemByLookup(
         photos {
           id
           url
-          credit {
+          imageCredit {
             text
             license
             licenseUrl
@@ -56,7 +56,10 @@ query ItemByLookup(
         }
         name
         description
-        netWeight
+        netWeight {
+          value
+          unitId
+        }
         primaryUpc
         type
         # Together these decide whether the card offers an edit action at all,
@@ -71,9 +74,6 @@ query ItemByLookup(
         shelfLifeOpenedDays
         tags
         netWeightKind
-        displayUnit {
-          id
-        }
         # The scanned pack's PACKAGE size, read in each unit system with the
         # label's own figure: what the card and the add's size prefill show.
         packageSize {
@@ -84,7 +84,7 @@ query ItemByLookup(
             unitId
             symbol
             localizedSymbol
-            displayAsFraction
+            isDisplayedAsFraction
             type
           }
           imperial {
@@ -92,7 +92,7 @@ query ItemByLookup(
             unitId
             symbol
             localizedSymbol
-            displayAsFraction
+            isDisplayedAsFraction
             type
           }
         }
@@ -109,7 +109,7 @@ query ItemByLookup(
               unitId
               symbol
               localizedSymbol
-              displayAsFraction
+              isDisplayedAsFraction
               type
             }
             imperial {
@@ -117,7 +117,7 @@ query ItemByLookup(
               unitId
               symbol
               localizedSymbol
-              displayAsFraction
+              isDisplayedAsFraction
               type
             }
           }
@@ -145,8 +145,10 @@ query ItemByLookup(
             calcium
             iron
             potassium
-            servingSize
-            servingUnit
+            servingSize {
+              value
+              unitText
+            }
           }
           typicalOf {
             version
@@ -156,6 +158,10 @@ query ItemByLookup(
         }
         # A count unit here is the add's package unit; a measure is not.
         trackingUnit(pantryId: $pantryId) {
+          id
+        }
+        # The unit a list line naming none is counted in, before a piece.
+        preferredTrackingUnit {
           id
         }
         # The container households count it in. `trackingUnit` ends in it only
@@ -215,8 +221,12 @@ fragment useSearchResults_item on Item {
   imageUrl
   canEdit
   canSuggest
-  netWeight
-  displayUnit {
+  netWeight {
+    value
+    unitId
+  }
+  # The unit a list line naming none is counted in, before a piece.
+  preferredTrackingUnit {
     id
   }
   packageSize {
@@ -227,7 +237,7 @@ fragment useSearchResults_item on Item {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -235,7 +245,7 @@ fragment useSearchResults_item on Item {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
@@ -258,8 +268,10 @@ fragment useSearchResults_item on Item {
       calcium
       iron
       potassium
-      servingSize
-      servingUnit
+      servingSize {
+        value
+        unitText
+      }
     }
     typicalOf {
       id

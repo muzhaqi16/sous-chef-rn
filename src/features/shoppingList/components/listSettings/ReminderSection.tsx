@@ -5,6 +5,7 @@ import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 import { DatePickerField } from '#components/molecules/DatePickerField';
+import { fromDateKey } from '#domain/dateKey';
 import { listSettingsStyles as styles } from './styles';
 
 interface ReminderSectionProps {
@@ -35,7 +36,7 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
 
       <DatePickerField
         label={t('shoppingListScreens.reminderDateLabel')}
-        value={reminderDate ? new Date(reminderDate) : null}
+        value={reminderDate ? fromDateKey(reminderDate) : null}
         onChange={handleSetReminderDate}
         minimumDate={new Date()}
         placeholder={t('shoppingListScreens.setReminderPlaceholder')}

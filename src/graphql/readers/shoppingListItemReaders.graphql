@@ -11,15 +11,12 @@ fragment ShoppingListItemReaders on ShoppingListItem {
       displayName
     }
   }
-  amount {
-    ...MeasureReaders
-  }
   brand {
     id
     name
     version
   }
-  category
+  categoryName
   createdAt
   image {
     catalogImageId
@@ -30,15 +27,16 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     id
     canEdit
     canSuggest
-    displayUnit {
-      id
-    }
     images {
       id
       kind
       url
     }
     imageUrl
+    netWeight {
+      unitId
+      value
+    }
     photos {
       id
       ...ItemPhotoReaders
@@ -59,11 +57,14 @@ fragment ShoppingListItemReaders on ShoppingListItem {
       displayName
     }
   }
-  netWeight
-  netWeightUnit {
-    id
-  }
   notes
+  packageSize {
+    unit {
+      id
+    }
+    value
+  }
+  positionKey
   priceEstimate {
     estimated {
       amount
@@ -72,14 +73,14 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   }
   priority
   purchaseHistory {
-    lastPurchaseDate
-    previouslyPurchased
+    lastPurchasedAt
     purchaseCount
+    wasPreviouslyPurchased
   }
   purchaseInfo {
     isPurchased
     movedToPantryAt
-    purchaseDate
+    purchasedAt
     purchasedBy {
       id
       displayName
@@ -95,14 +96,35 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     }
     purchasedQuantity
   }
-  quantity
+  quantity {
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unit {
+      id
+    }
+    unitId
+    value
+  }
   quantityInput
   shoppingList {
     id
     version
   }
-  sortOrder
-  source {
+  sourceInfo {
     addedContext
     isFromMealPlan
   }
@@ -115,16 +137,13 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     }
   }
   suggestedPrice {
+    isSubstitute
     price {
       amount
       currencyCode
     }
-    substitute
   }
-  unit {
-    id
-  }
-  unitName
+  unitLabel
   updatedAt
   version
 }

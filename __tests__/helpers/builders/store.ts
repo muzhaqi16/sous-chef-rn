@@ -40,7 +40,7 @@ export interface UsualStoreSeed extends OwnerSeed {
   store?: StoreSeed;
   /** The chain it names as any of its stores, when it names no store. */
   chain?: StoreChain;
-  pinned?: boolean;
+  isPinned?: boolean;
   addedVia?: UsualStoreSource;
   lastUsedAt?: string | null;
 }
@@ -77,7 +77,7 @@ const ownerOf = ({ home = 'home-1', user = 'user-1' }: OwnerSeed) => ({
 export const usualStoreAnswer = ({
   store,
   chain,
-  pinned = false,
+  isPinned = false,
   addedVia = 'PICKED',
   lastUsedAt = null,
   ...owner
@@ -91,7 +91,7 @@ export const usualStoreAnswer = ({
       ? `${ownerHomeId}:${target}`
       : `user:${ownerUserId ?? ''}:${target}`,
     addedVia,
-    pinned,
+    isPinned,
     lastUsedAt,
     ownerHomeId,
     ownerUserId,

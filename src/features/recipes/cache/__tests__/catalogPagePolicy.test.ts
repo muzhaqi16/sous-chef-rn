@@ -12,13 +12,13 @@ import {
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const page = (
-  catalogAvailable: boolean,
+  isCatalogAvailable: boolean,
   ...names: string[]
 ): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
     __typename: 'CatalogRecipeDraw',
-    catalogAvailable,
+    isCatalogAvailable,
     recipes: names.map(name => ({
       __typename: 'CatalogRecipeHit',
       provider: ExternalSource.Spoonacular,
@@ -74,7 +74,7 @@ describe('catalog page policy', () => {
     });
 
     expect(read(cache, variables)?.randomCatalogRecipes).toMatchObject({
-      catalogAvailable: false,
+      isCatalogAvailable: false,
       recipes: [],
     });
     expect(
@@ -119,7 +119,7 @@ describe('catalog page policy', () => {
     expect(read(cache, VARIABLES)?.randomCatalogRecipes.recipes).toHaveLength(
       1,
     );
-    expect(read(cache, other)?.randomCatalogRecipes.catalogAvailable).toBe(
+    expect(read(cache, other)?.randomCatalogRecipes.isCatalogAvailable).toBe(
       false,
     );
   });

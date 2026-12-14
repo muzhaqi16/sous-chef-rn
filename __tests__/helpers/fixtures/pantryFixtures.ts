@@ -30,7 +30,6 @@ export interface PantryItemFixture {
   heldQuantity?: number;
   unit?: Record<string, unknown>;
   displayUnit?: Record<string, unknown>;
-  netWeightUnit?: Record<string, unknown>;
   /** Any other column of the row, as the server states it. */
   fields?: Record<string, unknown>;
 }
@@ -59,7 +58,7 @@ const piece = {
   name: 'piece',
   symbol: 'pc',
   type: UnitType.Count,
-  displayAsFraction: false,
+  isDisplayedAsFraction: false,
   commonFractions: null,
 };
 
@@ -67,11 +66,11 @@ const piece = {
 export function stackRow(pantryId: string, item: PantryItemFixture) {
   const held = item.heldQuantity ?? item.quantity ?? 1;
   const reading = readingAsAbbreviation({
-    __typename: 'MeasureReading',
+    __typename: 'QuantityReading',
     value: held,
     unitId: piece.id,
     symbol: piece.symbol,
-    displayAsFraction: false,
+    isDisplayedAsFraction: false,
     type: UnitType.Count,
   });
   return {
@@ -81,12 +80,12 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
     pantryId,
     itemId: `item-${item.id}`,
     itemName: item.itemName ?? `Item ${item.id}`,
-    quantity: item.quantity ?? 1,
+    quantity: { __typename: 'Quantity', value: item.quantity ?? 1 },
     heldQuantity: held,
     stockBreakdown: { __typename: 'StockBreakdown', fullPackages: held },
     displayAmount: {
       __typename: 'DisplayAmount',
-      quantity: held,
+      value: held,
       localizedSymbol: piece.symbol,
       fraction: null,
       unit: asAbbreviation({
@@ -96,18 +95,18 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
       }),
     },
     amountLeft: {
-      __typename: 'Measure',
+      __typename: 'Quantity',
       value: held,
       unitId: piece.id,
       metric: reading,
       imperial: reading,
     },
-    unit: item.unit ?? asAbbreviation(piece),
+    trackingUnit: item.unit ?? asAbbreviation(piece),
     displayUnit: item.displayUnit ?? null,
     consumeUnit: null,
-    netWeightUnit: item.netWeightUnit ?? null,
+    packageSize: null,
     portionUnit: null,
-    remainingNetWeight: null,
+    remaining: null,
     remainingPortions: null,
     activeBatchCount: 0,
     item: { __typename: 'Item', id: `item-${item.id}`, version: 1 },
@@ -147,7 +146,7 @@ export function landPantry(pantry: PantryFixture): void {
       homeId,
       name: location.name ?? `Location ${location.id}`,
       type: location.type ?? StorageType.PantryShelf,
-      temperature: location.temperature ?? null,
+      storageState: location.temperature ?? null,
       isDefault: false,
       parentLocation: null,
     })),

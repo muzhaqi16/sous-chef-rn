@@ -163,7 +163,7 @@ describe('an add', () => {
     expect(sentInput(server)).toMatchObject({
       id: added().id,
       pantryId: PANTRY_ID,
-      forceAdd: true,
+      shouldForceAdd: true,
       today: todayKey(),
     });
   });
@@ -246,7 +246,9 @@ describe('a typed item', () => {
     const { itemId } = added();
     expect(itemId).toEqual(expect.any(String));
     expect(sentInput(server)).toMatchObject({
-      item: { inline: { id: itemId, name: 'Cubanelle pepper', brand: 'Farm' } },
+      item: {
+        inline: { id: itemId, name: 'Cubanelle pepper', brandName: 'Farm' },
+      },
     });
   });
 

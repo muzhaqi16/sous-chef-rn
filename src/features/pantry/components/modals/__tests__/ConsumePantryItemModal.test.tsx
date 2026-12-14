@@ -86,12 +86,16 @@ const MORE_THAN_HELD = (amount = '5') =>
 const LEFT_WOULD_BE = (amount: string) =>
   t('deduction.exceedsAvailable', { amount, unit: 'lbs' });
 
+/** `value` of the unit `symbol` names, as a use states it. */
+const measured = (value: number, symbol = 'lbs') => ({
+  measured: { value, unit: { id: `unit-${symbol}` } },
+});
+
 /** A use as the server receives it: a pound of the flour, unless said. */
 const used = (over: Record<string, unknown> = {}) => ({
   input: {
     pantryItemId: 'flour',
-    amount: { quantity: 1 },
-    usageUnitId: 'unit-lbs',
+    quantity: measured(1),
     purpose: 'GENERAL',
     today: todayKey(),
     ...over,
@@ -133,7 +137,7 @@ it('uses all it holds, with the notes its optional details take', async () => {
   await server.receives(CreatePantryItemUsageDocument);
 
   expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
-    used({ amount: { quantity: 5 }, notes: 'For dinner' }),
+    used({ quantity: measured(5), notes: 'For dinner' }),
   ]);
 });
 
@@ -160,8 +164,7 @@ it.each<[string, string, number, number]>([
     expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
       used({
         pantryItemId: 'stack',
-        amount: { quantity: increment },
-        usageUnitId: `unit-${symbol}`,
+        quantity: measured(increment, symbol),
       }),
     ]);
   },
@@ -309,8 +312,7 @@ describe('an amount it cannot use', () => {
 
       expect(server.requestsFor(CreatePantryItemUsageDocument)).toEqual([
         used({
-          amount: { all: true },
-          usageUnitId: undefined,
+          quantity: { isWholeStack: true },
           targetBatchId: 'b1',
         }),
       ]);

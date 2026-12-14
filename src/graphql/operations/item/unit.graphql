@@ -10,15 +10,12 @@ query GetUnitBySymbol($symbol: String!) {
     updatedAt
     baseUnit {
       id
-      name
-      symbol
-      type
     }
   }
 }
 
-query SearchUnits($query: String!, $type: UnitType, $limit: Int) {
-  searchUnits(query: $query, type: $type, limit: $limit) {
+query SearchUnits($query: String!, $type: UnitType, $first: Int) {
+  searchUnits(query: $query, type: $type, first: $first) {
     id
   }
 }

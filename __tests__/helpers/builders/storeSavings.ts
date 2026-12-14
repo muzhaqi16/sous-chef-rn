@@ -89,14 +89,19 @@ const cellOf = ({
     id: line.id,
   },
   kind: match,
-  amount: price && moneyRow(price),
+  totalPrice: price && moneyRow(price),
   isCurrent: lastSeen === undefined,
   observedAt: lastSeen ?? SEEN_TODAY,
   product: product
     ? { __typename: 'Item', version: 1, id: product.id, name: product.name }
     : null,
-  packageNetWeight: product?.size?.weight ?? null,
-  packageNetWeightUnit: product?.size ? namedUnit(product.size.unit) : null,
+  packageSize: product?.size
+    ? {
+        __typename: 'Quantity',
+        value: product.size.weight,
+        unit: namedUnit(product.size.unit),
+      }
+    : null,
 });
 
 const candidateOf = ({
@@ -123,10 +128,10 @@ const candidateOf = ({
   savingVsTarget: saving
     ? {
         __typename: 'StoreSaving',
-        amount: moneyRow(usd(saving.amount)),
+        savedAmount: moneyRow(usd(saving.amount)),
         targetAmount: moneyRow(usd(60)),
         coveredLines: saving.coveredLines,
-        aboutTheSame: saving.aboutTheSame ?? false,
+        isAboutTheSame: saving.aboutTheSame ?? false,
       }
     : null,
   lines: prices.map(cellOf),

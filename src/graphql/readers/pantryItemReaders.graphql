@@ -4,7 +4,24 @@ fragment PantryItemReaders on PantryItem {
   acquisitionMethod
   activeBatchCount
   amountLeft {
-    ...MeasureReaders
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unitId
+    value
   }
   brand {
     id
@@ -33,10 +50,10 @@ fragment PantryItemReaders on PantryItem {
   displayAmount {
     fraction
     localizedSymbol
-    quantity
     unit {
       id
     }
+    value
   }
   displayUnit {
     id
@@ -51,6 +68,7 @@ fragment PantryItemReaders on PantryItem {
     url
   }
   isLowStock
+  isLowStockAlertEnabled
   item {
     id
     canEdit
@@ -84,31 +102,78 @@ fragment PantryItemReaders on PantryItem {
   itemId
   itemName
   lastUsedAt
-  lowStockAlert
   minQuantity
-  netWeight
-  netWeightUnit {
-    id
-  }
   packageBreakdown {
+    contentQuantity
     contentUnit {
       id
     }
-    count
     perUnit {
-      ...MeasureReaders
-    }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
+      imperial {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      metric {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      unit {
+        id
+      }
+      unitId
+      value
     }
     total {
-      ...MeasureReaders
+      imperial {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      metric {
+        isDisplayedAsFraction
+        localizedSymbol
+        symbol
+        type
+        unitId
+        value
+      }
+      unitId
+      value
     }
-    totalNetWeight
   }
   packageSize {
-    ...MeasureReaders
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unit {
+      id
+    }
+    unitId
+    value
   }
   pantryId
   portionsPerTrackingUnit
@@ -118,8 +183,10 @@ fragment PantryItemReaders on PantryItem {
   portionUnitId
   purchase {
     id
-    purchaseDate
-    quantity
+    purchasedAt
+    quantity {
+      value
+    }
     totalPrice {
       amount
       currencyCode
@@ -130,11 +197,29 @@ fragment PantryItemReaders on PantryItem {
     }
     version
   }
-  quantity
-  remaining {
-    ...MeasureReaders
+  quantity {
+    value
   }
-  remainingNetWeight
+  remaining {
+    imperial {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    metric {
+      isDisplayedAsFraction
+      localizedSymbol
+      symbol
+      type
+      unitId
+      value
+    }
+    unitId
+    value
+  }
   remainingPortions
   restockQuantity
   restockUnits {
@@ -169,7 +254,7 @@ fragment PantryItemReaders on PantryItem {
     amount
     currencyCode
   }
-  unit {
+  trackingUnit {
     id
   }
   updatedAt

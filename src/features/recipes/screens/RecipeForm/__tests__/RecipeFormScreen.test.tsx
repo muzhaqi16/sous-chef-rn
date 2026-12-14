@@ -1,9 +1,16 @@
 import React from 'react';
 import type { DocumentNode } from 'graphql';
-import { act, screen, userEvent, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native';
 import { usePreventRemove } from '@react-navigation/native';
 import { anAccount } from '#/test-utils/builders/account';
 import { aRecipeAnswer } from '#/test-utils/builders/recipe';
+import { namedUnit, theUnits } from '#/test-utils/builders/reference';
 import {
   EdgeServer,
   renderOnDevice,
@@ -32,7 +39,7 @@ import {
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
-import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
+import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { kitTestIDs } from '#components/testIDs';
@@ -72,7 +79,7 @@ const serving = ({ paste = true }: { paste?: boolean } = {}) =>
     me: {
       id: 'user-1',
       featureFlags: paste
-        ? [{ flag: FeatureFlagName.IngredientPaste, enabled: true }]
+        ? [{ flag: FeatureFlagName.IngredientPaste, isEnabled: true }]
         : [],
     },
   });
@@ -93,7 +100,7 @@ function openForm(
   params?: { recipeId?: string; captureId?: string },
 ) {
   return renderOnDevice(<RecipeFormScreen route={{ params }} />, {
-    seed: [anAccount({ id: 'user-1' })],
+    seed: [anAccount({ id: 'user-1' }), theUnits('tbsp')],
     link: server.link,
   });
 }
@@ -360,24 +367,72 @@ describe('its lists', () => {
   });
 });
 
+// The unit field drops a pick on each keystroke, so a unit typed in full is
+// text until the save resolves it.
+describe('a unit typed on an ingredient, not picked', () => {
+  it.each([
+    {
+      name: 'a held unit, by its id',
+      typed: 'tbsp',
+      unit: { id: 'unit-tbsp' },
+    },
+    {
+      name: 'no held unit, by the name typed',
+      typed: 'pinches',
+      unit: { name: 'pinches' },
+    },
+  ])('sends $name', async ({ typed, unit }) => {
+    const server = serving().holds(CreateRecipeDocument);
+    openForm(server);
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByPlaceholderText(t('recipes.namePlaceholder')),
+      'Miso salmon',
+    );
+    await user.press(ingredients().getByText(t('recipes.addIngredient')));
+    await user.type(
+      ingredientEditor().getByPlaceholderText(
+        t('recipes.ingredientNamePlaceholder'),
+      ),
+      'Miso',
+    );
+    fireEvent.changeText(
+      ingredientEditor().getByPlaceholderText(
+        t('recipes.quantityNoAmountPlaceholder'),
+      ),
+      '2',
+    );
+    fireEvent.changeText(
+      ingredientEditor().getByPlaceholderText(t('labels.pcsKgEtc')),
+      typed,
+    );
+    await user.press(ingredientEditor().getByLabelText(t('labels.save')));
+    await addStep(user, 'Roast');
+
+    await user.press(formSave());
+    await server.requested(CreateRecipeDocument);
+
+    expect(firstInput(server, CreateRecipeDocument)).toMatchObject({
+      ingredients: [{ name: 'Miso', quantity: { value: 2, unit } }],
+    });
+  });
+});
+
 describe('pasting ingredients', () => {
   it('reads pasted lines into the list, offering only the room it has', async () => {
-    const server = serving().answers(ParseIngredientLinesDocument, {
-      parseIngredientLines: {
-        lines: [
-          {
-            originalText: '2 cups flour',
-            name: 'flour',
-            quantity: 2,
-            unit: null,
-            preparation: null,
-            note: null,
-            isOptional: false,
-            section: null,
-            item: null,
-          },
-        ],
-      },
+    const server = serving().answers(ParsedIngredientLinesDocument, {
+      parsedIngredientLines: [
+        {
+          originalText: '2 cups flour',
+          name: 'flour',
+          quantity: { value: 2, unit: namedUnit('cup') },
+          preparation: null,
+          note: null,
+          isOptional: false,
+          section: null,
+          item: null,
+        },
+      ],
     });
     openForm(server);
     await server.answered(MyFeatureFlagsDocument);
@@ -397,7 +452,7 @@ describe('pasting ingredients', () => {
       '2 cups flour',
     );
     await user.press(screen.getByTestId(recipesTestIDs.pasteIngredientsAdd));
-    await server.answered(ParseIngredientLinesDocument);
+    await server.answered(ParsedIngredientLinesDocument);
 
     expect(ingredients().getByText('flour')).toBeTruthy();
   });
@@ -423,7 +478,6 @@ describe('a capture', () => {
     originalText: text,
     name: text,
     quantity: null,
-    unit: null,
     item: null,
     candidates: [],
   });
@@ -469,8 +523,8 @@ describe('a capture', () => {
     });
     const server = captured(creating(serving()), 'capture-2', {
       name: 'Miso salmon',
-      imageUrl: null,
-      author: 'Ana',
+      imageUploadKey: null,
+      authorName: 'Ana',
       sourceName: 'instagram.com',
       lines: [line('salmon')],
       steps: [{ number: 1, text: 'Roast', section: null }],
@@ -484,7 +538,7 @@ describe('a capture', () => {
     expect(firstInput(server, CreateRecipeDocument)).toMatchObject({
       attribution: {
         originalAuthor: 'Ana',
-        source: 'instagram.com',
+        sourceName: 'instagram.com',
         sourceUrl: 'https://www.instagram.com/p/abc/',
       },
     });
@@ -531,7 +585,13 @@ describe('an edit', () => {
           id: 'recipe-1',
           version: 3,
           name: 'Feast',
-          ingredients: [expect.objectContaining({ name: 'Salt', quantity: 1 })],
+          // A count the recipe states keeps its unit, pieces.
+          ingredients: [
+            expect.objectContaining({
+              name: 'Salt',
+              quantity: { value: 1, unit: { id: 'unit-pc' } },
+            }),
+          ],
         }),
         ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
       },
@@ -654,7 +714,7 @@ describe('an edit', () => {
               { length: MAX_RECIPE_INGREDIENTS + 1 },
               (_, sortOrder) => ({
                 name: `Ingredient ${sortOrder}`,
-                quantity: 1,
+                quantity: { value: 1, unit: namedUnit('pc') },
                 sortOrder,
               }),
             ),
@@ -686,14 +746,13 @@ describe('each entry the schema refuses', () => {
   ][] = [
     ['nothing entered', {}, async () => undefined],
     [
-      'an image URL with no scheme, tips past their limit and a tag too many',
-      { imageUrl: 'example.com', tips: TIPS, tags: TAGS },
+      'a video URL with no scheme, tips past their limit and a tag too many',
+      { videoUrl: 'example.com', tips: TIPS, tags: TAGS },
       async user => {
-        // The video URL shares the placeholder, below the image's.
-        const [imageUrl] = screen.getAllByPlaceholderText(
-          t('recipes.imageUrlPlaceholder'),
+        await user.type(
+          screen.getByPlaceholderText(t('recipes.imageUrlPlaceholder')),
+          'example.com',
         );
-        await user.type(imageUrl!, 'example.com');
         await user.paste(
           screen.getByPlaceholderText(t('recipes.tipsPlaceholder')),
           TIPS,

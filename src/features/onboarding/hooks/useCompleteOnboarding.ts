@@ -17,7 +17,7 @@ export function useCompleteOnboarding(userId: string | undefined) {
         {},
         {
           entity: userId ? { __typename: 'User', id: userId } : undefined,
-          fields: { onBoarded: true },
+          fields: { isOnboarded: true },
         },
       );
       if (settled.status === 'failed') return false;

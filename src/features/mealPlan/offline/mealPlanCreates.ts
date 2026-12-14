@@ -33,8 +33,8 @@ const planInput = (
   name: plan.name,
   description: plan.description,
   planType: plan.planType,
-  startDate: plan.startDate,
-  endDate: plan.endDate,
+  startsOn: plan.startsOn,
+  endsOn: plan.endsOn,
   servings: plan.servings,
   // Stated as an input: an answer's `__typename` is no input field.
   budgetAmount: plan.budget && {
@@ -51,7 +51,7 @@ const mealInput = (
 ): CreateMealPlanItemInput & { id: string } => ({
   id: meal.id ?? generateEntityId(),
   mealPlanId: meal.mealPlanId,
-  date: meal.date,
+  plannedOn: meal.plannedOn,
   mealType: meal.mealType,
   meal: meal.meal,
   servings: meal.servings,
@@ -64,7 +64,7 @@ const templateInput = (
   id: template.id ?? generateEntityId(),
   name: template.name,
   description: template.description,
-  category: template.category,
+  templateCategory: template.templateCategory,
   durationDays: template.durationDays,
   defaultServings: template.servings,
   tags: template.tags && [...template.tags],

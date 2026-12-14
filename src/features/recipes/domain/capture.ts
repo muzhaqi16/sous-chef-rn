@@ -27,12 +27,13 @@ export interface CaptureLine extends ReadIngredientLine {
 export interface CaptureDraft {
   readonly name: string | null;
   readonly description: string | null;
-  readonly imageUrl: string | null;
+  /** The page's photo, staged on the server as an upload; it expires a day after the capture. */
+  readonly imageUploadKey: string | null;
   readonly servings: number | null;
   readonly prepTimeMinutes: number | null;
   readonly cookTimeMinutes: number | null;
   /** Who the page credits. */
-  readonly author: string | null;
+  readonly authorName: string | null;
   /** The publisher or site the page names. */
   readonly sourceName: string | null;
   readonly lines: readonly CaptureLine[];
@@ -89,9 +90,9 @@ export type MeasurementBasis =
 /** What a capture's ending is read from. */
 export interface CaptureSummary {
   readonly status: CaptureStatus;
-  readonly alreadySaved: boolean;
+  readonly wasAlreadySaved: boolean;
   /** A newer server can send a code this build was compiled without. */
-  readonly failure: CaptureFailure | null;
+  readonly failureReason: CaptureFailure | null;
   /** Null once the person deleted it. */
   readonly recipe: { readonly id: string } | null;
   readonly draft: { readonly name: string | null } | null;

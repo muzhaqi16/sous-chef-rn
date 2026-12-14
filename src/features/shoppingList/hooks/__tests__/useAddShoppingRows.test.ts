@@ -85,7 +85,7 @@ describe('useAddShoppingRows reports a batch once', () => {
           results: [
             {
               index: 0,
-              success: true,
+              didSucceed: true,
               outcome: CreateOutcome.Merged,
               item: { id: 'sli-9' },
             },
@@ -161,7 +161,7 @@ describe('adding lines in the app’s values to a list', () => {
             {
               id: 'line-1',
               item: { itemId: 'item-1' },
-              quantity: 6,
+              quantity: { value: 6, unit: { id: 'unit-1' } },
               recipeContext: {
                 mealPlanId: 'plan-1',
                 mealPlanItemId: 'meal-1',

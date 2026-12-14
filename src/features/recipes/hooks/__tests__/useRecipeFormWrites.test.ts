@@ -49,6 +49,7 @@ const line = (
   name,
   quantity: null,
   unitId: null,
+  unitName: null,
   itemId: null,
   originalText: null,
   preparation: null,
@@ -63,14 +64,13 @@ const contentOf = (fields: Partial<RecipeContent> = {}): RecipeContent => ({
   name: 'Bread',
   description: null,
   status: 'DRAFT',
-  imageUrl: null,
   videoUrl: null,
   servings: null,
   prepTimeMinutes: null,
   cookTimeMinutes: null,
   caloriesPerServing: null,
   difficulty: null,
-  category: null,
+  recipeCategory: null,
   cuisines: [],
   diets: [],
   healthGoals: [],
@@ -160,7 +160,10 @@ describe('useRecipeFormWrites.createRecipe', () => {
       writes.current.createRecipe({
         ...contentOf({
           servings: 2,
-          lines: [line('Flour', { quantity: 1.5 }), line('Salt')],
+          lines: [
+            line('Flour', { quantity: 1.5, unitId: 'unit-cup' }),
+            line('Salt'),
+          ],
           steps: ['Knead'],
         }),
         source: null,
@@ -359,14 +362,13 @@ describe('useRecipeFormWrites.updateRecipe', () => {
           ingredients: [
             {
               name: 'Flour',
-              quantity: 2,
-              unitId: 'unit-cup',
+              quantity: { value: 2, unit: { id: 'unit-cup' } },
               isOptional: false,
               sortOrder: 0,
             },
           ],
           instructions: [{ text: 'Knead' }],
-          media: { imageUrl: null, videoUrl: null },
+          media: { videoUrl: null },
           metadata: { servings: 2, cuisines: [] },
           timing: { prepTimeMinutes: null, cookTimeMinutes: null },
           nutrition: { caloriesPerServing: null },
@@ -404,7 +406,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
           attribution: { originalAuthor: null },
           ingredients: [],
           instructions: [],
-          media: { imageUrl: null, videoUrl: null },
+          media: { videoUrl: null },
           metadata: { cuisines: [] },
           timing: { prepTimeMinutes: null, cookTimeMinutes: null },
           nutrition: { caloriesPerServing: null },
@@ -434,6 +436,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
       failure: {
         code: null,
         field: null,
+        fieldPath: null,
         title: t('labels.error'),
         body: "This recipe has more than 100 ingredients, so it can't be saved in full. Nothing was changed.",
       },
@@ -495,6 +498,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
       status: 'rejected',
       failure: expect.objectContaining({
         field: null,
+        fieldPath: null,
         body: t('recipes.updateRecipeFailed'),
       }),
     };

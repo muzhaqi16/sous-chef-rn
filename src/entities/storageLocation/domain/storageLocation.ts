@@ -40,11 +40,11 @@ export interface StorageLocation {
   readonly name: string;
   readonly type: StorageType;
   readonly isDefault: boolean;
-  readonly temperature: StorageState | null;
+  readonly storageState: StorageState | null;
   readonly description: string | null;
   readonly color: string | null;
   readonly capacity: number | null;
-  readonly capacityUnit: string | null;
+  readonly capacityUnitText: string | null;
   readonly isClimateControlled: boolean;
   readonly sortOrder: number;
   /** The location it sits in, if any. */
@@ -55,22 +55,28 @@ export interface StorageLocation {
   readonly itemCount: number;
 }
 
+/** A capacity and its unit change together: an edit states both or neither. */
+type CapacityChange =
+  | { readonly capacity?: undefined; readonly capacityUnitText?: undefined }
+  | {
+      readonly capacity: number | null;
+      readonly capacityUnitText: string | null;
+    };
+
 /** What an edit of a location changes; a field left out stays as it is. */
-export interface StorageLocationChanges {
+export type StorageLocationChanges = CapacityChange & {
   readonly name?: string;
   readonly type?: StorageType;
   readonly parentLocationId?: string | null;
   readonly description?: string | null;
-  readonly temperature?: StorageState | null;
+  readonly storageState?: StorageState | null;
   readonly color?: string | null;
   readonly isClimateControlled?: boolean | null;
-  readonly capacity?: number | null;
-  readonly capacityUnit?: string | null;
   readonly isDefault?: boolean | null;
-}
+};
 
 /** What a person states of a location they add. */
-export interface NewStorageLocation extends StorageLocationChanges {
+export type NewStorageLocation = StorageLocationChanges & {
   readonly name: string;
   readonly type: StorageType;
-}
+};

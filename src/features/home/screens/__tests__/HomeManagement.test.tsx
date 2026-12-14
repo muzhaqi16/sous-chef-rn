@@ -23,7 +23,7 @@ import {
   CreateHomeDocument,
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
-  ResolveShareLinkDocument,
+  ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
@@ -60,17 +60,17 @@ function openHomes({
   homes = [KITCHEN, CABIN],
   held = true,
   server = new EdgeServer(),
-  emailVerified = true,
+  isEmailVerified = true,
 }: {
   homes?: Held[];
   held?: boolean;
   server?: EdgeServer;
-  emailVerified?: boolean;
+  isEmailVerified?: boolean;
 } = {}) {
   const seed: Seed[] = [
     anAccount({
       id: 'user-1',
-      emailVerified,
+      isEmailVerified,
       defaultHomeId: homes.find(home => home.isDefault)?.id ?? null,
     }),
     ...(held
@@ -206,7 +206,7 @@ describe('an invite', () => {
   });
 
   it('asks for a verified email first', async () => {
-    openHomes({ emailVerified: false });
+    openHomes({ isEmailVerified: false });
 
     await userEvent
       .setup()
@@ -236,7 +236,10 @@ describe('a new home', () => {
 
     expect(server.requestsFor(CreateHomeDocument)).toEqual([
       {
-        input: expect.objectContaining({ name: 'Loft', allowJoinCode: true }),
+        input: expect.objectContaining({
+          name: 'Loft',
+          isJoinLinkEnabled: true,
+        }),
       },
     ]);
     expect(
@@ -272,7 +275,7 @@ describe('a new home', () => {
   });
 
   it('offers no join code to an unverified email', async () => {
-    openHomes({ emailVerified: false });
+    openHomes({ isEmailVerified: false });
 
     await openForm(userEvent.setup());
 
@@ -308,8 +311,8 @@ describe('a new home', () => {
 describe('joining by code', () => {
   it('previews a code once it is long enough, joins it, and closes the form', async () => {
     const server = new EdgeServer()
-      .answers(ResolveShareLinkDocument, {
-        resolveShareLink: {
+      .answers(ShareLinkPreviewDocument, {
+        shareLinkPreview: {
           targetType: 'HOME_JOIN',
           name: 'Loft',
           memberCount: 3,
@@ -327,10 +330,10 @@ describe('joining by code', () => {
 
     fireEvent.changeText(code, 'ABC');
     fireEvent(code, 'blur');
-    expect(server.requestsFor(ResolveShareLinkDocument)).toEqual([]);
+    expect(server.requestsFor(ShareLinkPreviewDocument)).toEqual([]);
     fireEvent.changeText(code, 'ABCD');
     fireEvent(code, 'blur');
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
     expect(screen.getByText('Loft')).toBeOnTheScreen();
 
     await user.press(screen.getByText(t('homeManagement.join')));
@@ -347,7 +350,7 @@ describe('joining by code', () => {
 
   it('asks for a verified email first', async () => {
     const server = new EdgeServer().holds(JoinHomeByCodeDocument);
-    openHomes({ server, emailVerified: false });
+    openHomes({ server, isEmailVerified: false });
     const user = userEvent.setup();
 
     fireEvent.changeText(await joinMode(user), 'ABCD');
@@ -378,7 +381,7 @@ describe('making a home the default', () => {
     const server = new EdgeServer().answers(MarkHomeAsDefaultDocument, {
       markHomeAsDefault: {
         __typename: 'MarkHomeAsDefaultPayload',
-        settings: { user: { id: 'user-1', defaultHomeId: CABIN.id } },
+        userSettings: { user: { id: 'user-1', defaultHomeId: CABIN.id } },
         defaultPantry: null,
       },
     });

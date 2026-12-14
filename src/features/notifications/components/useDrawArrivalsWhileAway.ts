@@ -32,7 +32,7 @@ export function useDrawArrivalsWhileAway(signedIn: boolean): void {
           body: copy.message,
           data: {
             notificationId: notification.id,
-            category: notification.category,
+            category: notification.notificationCategory,
           },
         });
       }

@@ -4,7 +4,7 @@ import {
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
+import { ParsedIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { useIngredientPaste } from '../useIngredientPaste';
@@ -29,28 +29,26 @@ async function parsedRows(server: EdgeServer, lines: string[]) {
   return rows;
 }
 
-const PARSED: AnswerOf<typeof ParseIngredientLinesDocument> = {
-  parseIngredientLines: {
-    lines: [
-      { name: 'flour', originalText: '2 cups flour' },
-      { name: 'salt', originalText: 'salt, to taste' },
-    ],
-  },
+const PARSED: AnswerOf<typeof ParsedIngredientLinesDocument> = {
+  parsedIngredientLines: [
+    { name: 'flour', originalText: '2 cups flour' },
+    { name: 'salt', originalText: 'salt, to taste' },
+  ],
 };
 
 describe('useIngredientPaste', () => {
   it('turns the lines into rows in the order sent, with the device locale', async () => {
     const server = new EdgeServer().answers(
-      ParseIngredientLinesDocument,
+      ParsedIngredientLinesDocument,
       PARSED,
     );
 
     const rows = await parsedRows(server, ['2 cups flour', 'salt, to taste']);
 
-    expect(server.requestsFor(ParseIngredientLinesDocument)).toEqual([
+    expect(server.requestsFor(ParsedIngredientLinesDocument)).toEqual([
       {
         input: {
-          lines: ['2 cups flour', 'salt, to taste'],
+          lineTexts: ['2 cups flour', 'salt, to taste'],
           locale: 'en-AU',
         },
       },
@@ -72,7 +70,7 @@ describe('useIngredientPaste', () => {
       name: 'says it could not read them, and adds nothing, when the request fails',
       server: () =>
         new EdgeServer().fails(
-          ParseIngredientLinesDocument,
+          ParsedIngredientLinesDocument,
           new Error('network down'),
         ),
       copy: "Couldn't read those ingredients. Try again.",
@@ -80,7 +78,7 @@ describe('useIngredientPaste', () => {
     {
       name: 'says a plan is needed, and adds nothing, when the server refuses for one',
       server: () =>
-        new EdgeServer().fails(ParseIngredientLinesDocument, {
+        new EdgeServer().fails(ParsedIngredientLinesDocument, {
           message: 'refused',
           extensions: {
             code: TopLevelErrorCode.PremiumRequired,

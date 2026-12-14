@@ -53,8 +53,8 @@ const BARE = aHome({ id: 'h1', name: 'Test Home' });
 const COOK = {
   id: ME,
   email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 interface Stock {
@@ -106,21 +106,21 @@ const WEEKLY = aShoppingList({
 const thisWeek = (meals: readonly PlannedMeal[]) =>
   aMealPlan({
     id: 'mp1',
-    startDate: addDaysToKey(TODAY, -1),
-    endDate: addDaysToKey(TODAY, 5),
+    startsOn: addDaysToKey(TODAY, -1),
+    endsOn: addDaysToKey(TODAY, 5),
     meals,
   });
 
 const MEALS = [
   aPlannedMeal({
     id: 'mi1',
-    date: TODAY,
+    plannedOn: TODAY,
     recipe: { id: 'r1' },
     customMealName: null,
   }),
   aPlannedMeal({
     id: 'mi2',
-    date: addDaysToKey(TODAY, 1),
+    plannedOn: addDaysToKey(TODAY, 1),
     mealType: 'LUNCH',
     recipe: { id: 'r2' },
     customMealName: null,
@@ -131,7 +131,9 @@ const MEALS = [
 const suggestionsFlag = (enabled: boolean) => ({
   me: {
     id: ME,
-    featureFlags: [{ flag: FeatureFlagName.PantrySuggestions, enabled }],
+    featureFlags: [
+      { flag: FeatureFlagName.PantrySuggestions, isEnabled: enabled },
+    ],
   },
 });
 
@@ -503,9 +505,9 @@ describe('the plan covering today', () => {
       more: [
         aMealPlan({
           id: 'mp-next',
-          startDate: addDaysToKey(TODAY, 6),
-          endDate: addDaysToKey(TODAY, 12),
-          meals: [aPlannedMeal({ id: 'mi-next', date: TODAY })],
+          startsOn: addDaysToKey(TODAY, 6),
+          endsOn: addDaysToKey(TODAY, 12),
+          meals: [aPlannedMeal({ id: 'mi-next', plannedOn: TODAY })],
         }),
       ],
     });
@@ -521,10 +523,10 @@ describe('the plan covering today', () => {
       more: [
         aMealPlan({
           id: 'mp-old',
-          startDate: addDaysToKey(TODAY, -9),
-          endDate: addDaysToKey(TODAY, -3),
+          startsOn: addDaysToKey(TODAY, -9),
+          endsOn: addDaysToKey(TODAY, -3),
           meals: [
-            aPlannedMeal({ id: 'mi-old', date: addDaysToKey(TODAY, -5) }),
+            aPlannedMeal({ id: 'mi-old', plannedOn: addDaysToKey(TODAY, -5) }),
           ],
         }),
       ],

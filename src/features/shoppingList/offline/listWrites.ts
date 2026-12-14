@@ -1,6 +1,7 @@
 /** The list's writes and its lines': each takes ids and values, and reads its lock as it sends. */
 import { useApolloClient } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import type { LocalWriteBinding } from '#apollo/pendingWrites/types';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -27,6 +28,7 @@ import type {
   ShownLabels,
 } from '#entities/shoppingList/domain/lineAdd';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
+import { localLineQuantity } from '#entities/shoppingList/lineQuantity';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import {
   ListStatus,
@@ -34,10 +36,10 @@ import {
   type PurchasedItemInput,
   type PurchaseTrackingInput,
   type UpdateShoppingListInput,
-  type UpdateShoppingListItemInput,
 } from '#graphql/generated/schemaTypes';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { heldRow } from '#replica/useRow';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
@@ -49,17 +51,22 @@ import {
   updateShoppingListWrite,
 } from './localWrites';
 import { editedLineFields } from './editedLineFields';
+import {
+  lineUnitOf,
+  lineUpdateInput,
+  type LineUpdateInput,
+} from './lineInputs';
 
 const purchasedItem = (product: BoughtProduct): PurchasedItemInput =>
   'variationId' in product
-    ? { variation: product.variationId }
+    ? { variationId: product.variationId }
     : { itemId: product.itemId };
 
 /** Queued is not a failure: the change stands and replays. */
 const stands = (status: SettleStatus) => status !== 'failed';
 
 interface LineUpdate {
-  input: Omit<UpdateShoppingListItemInput, 'id' | 'version'>;
+  input: LineUpdateInput;
   inputs: UpdateRowInputs;
 }
 
@@ -149,7 +156,7 @@ export function usePurchaseListLine() {
             purchasedPrice: {
               amount: purchasedPrice,
               currencyCode: resolveCurrency(
-                heldRow(SHOPPING_LIST_TABLE, line.listId)?.currency,
+                heldRow(SHOPPING_LIST_TABLE, line.listId)?.currencyCode,
                 preferred,
               ),
             },
@@ -187,16 +194,26 @@ export function useEditListLine() {
         const parsed = parseFractionalInput(typed);
         // A figure in another unit waits for the server's line: shown here it
         // would read in the old unit.
-        const sameUnit = unitId === null || unitId === line.unit?.id;
+        const sameUnit = unitId === null || unitId === line.quantity?.unitId;
         return {
           input: {
-            quantity: quantityInput,
-            // An omitted unit is left as it is; null would clear it.
-            ...(unitId !== null && { unit: { id: unitId } }),
+            quantity: {
+              value: quantityInput,
+              unit: unitId === null ? lineUnitOf(line) : { id: unitId },
+            },
           },
           inputs: {
             fields: sameUnit
-              ? { quantityInput, ...(parsed !== null && { quantity: parsed }) }
+              ? {
+                  quantityInput,
+                  ...(parsed !== null && {
+                    quantity: localLineQuantity(
+                      line.quantity,
+                      parsed,
+                      unitId ?? line.quantity?.unitId ?? '',
+                    ),
+                  }),
+                }
               : {},
           },
         };
@@ -236,10 +253,13 @@ export function useEditLineFields() {
   ) =>
     send(
       lineId,
-      () => ({
-        input,
-        inputs: { fields: editedLineFields(cache, input, labels) },
-      }),
+      line => {
+        const sent = lineUpdateInput(input, line);
+        return {
+          input: sent,
+          inputs: { fields: editedLineFields(cache, sent, line, labels) },
+        };
+      },
       onConflictRefresh,
     );
 }
@@ -277,40 +297,68 @@ export function useRemoveListLines() {
   };
 }
 
-interface ListUpdate {
-  input: Omit<UpdateShoppingListInput, 'id' | 'version'>;
+interface ListSet<TInput> {
+  input: TInput;
   /** What the list's row shows meanwhile. */
   fields: Partial<ShoppingListRow>;
 }
 
 /**
- * Sends an update of the list as the device holds it at send, its version the
- * lock. A list it does not hold fails unsent.
+ * Sends `write`, a change to the list's own fields, built from the list as the
+ * device holds it at send: its input carries that row's version, the lock. A
+ * list it does not hold fails unsent.
  */
-function useListUpdate(settle: WriteSettle) {
-  const update = useLocalWrite(updateShoppingListWrite, settle);
-  return async (
+export function useHeldListWrite<
+  TData,
+  TInput extends { id: string; version: number },
+>(
+  write: LocalWriteBinding<TData, { input: TInput }, EntityFieldsInputs>,
+  settle: WriteSettle,
+) {
+  const local = useLocalWrite(write, settle);
+  const send = async (
     listId: string,
-    build: (list: ShoppingListRow) => ListUpdate,
+    build: (list: ShoppingListRow) => ListSet<TInput>,
   ): Promise<SettleStatus> => {
     const list = heldRow(SHOPPING_LIST_TABLE, listId);
     if (!list) {
       await settleMutation(
         () => Promise.reject(new UnreadVersionError('ShoppingList')),
-        { ...settle, document: updateShoppingListWrite.document },
+        { ...settle, document: write.document },
       );
       return 'failed';
     }
     const { input, fields } = build(list);
-    const settled = await update.send(
-      { input: { ...input, id: listId, version: list.version } },
+    // The list as the device held it: a stale change is compared with it.
+    const settled = await local.send(
+      { input },
       {
         entity: { __typename: 'ShoppingList', id: listId },
-        fields: { ...fields, updatedAt: new Date().toISOString() },
+        fields,
+        baseline: { ...list },
       },
     );
     return settled.status;
   };
+  return { send, sending: local.sending };
+}
+
+/** An update of the list's settings, stamped as edited now. */
+function useListUpdate(settle: WriteSettle) {
+  const { send } = useHeldListWrite(updateShoppingListWrite, settle);
+  return (
+    listId: string,
+    build: (
+      list: ShoppingListRow,
+    ) => ListSet<Omit<UpdateShoppingListInput, 'id' | 'version'>>,
+  ): Promise<SettleStatus> =>
+    send(listId, list => {
+      const { input, fields } = build(list);
+      return {
+        input: { ...input, id: listId, version: list.version },
+        fields: { ...fields, updatedAt: new Date().toISOString() },
+      };
+    });
 }
 
 /**
@@ -349,12 +397,12 @@ export function useEditList() {
               ? null
               : {
                   amount,
-                  currencyCode: resolveCurrency(list.currency, preferred),
+                  currencyCode: resolveCurrency(list.currencyCode, preferred),
                 };
           return {
             input: {
-              planning: list.currency
-                ? { budgetAmount, currency: list.currency }
+              planning: list.currencyCode
+                ? { budgetAmount, currencyCode: list.currencyCode }
                 : { budgetAmount },
             },
             fields: {
@@ -395,8 +443,8 @@ export function useEditList() {
     setPriceTracking: async (listId: string, on: boolean) =>
       stands(
         await send(listId, () => ({
-          input: { settings: { priceTracking: on } },
-          fields: { priceTracking: on },
+          input: { settings: { isPriceTrackingEnabled: on } },
+          fields: { isPriceTrackingEnabled: on },
         })),
       ),
   };

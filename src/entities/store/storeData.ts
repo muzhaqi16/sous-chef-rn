@@ -45,7 +45,7 @@ const toUsualStore = (row: UsualStoreRow, chains: ChainIndex): UsualStore => ({
   id: row.id,
   store: row.store && toStore(row.store, chains),
   chain: heldEntry(chains, row.chain),
-  pinned: row.pinned,
+  isPinned: row.isPinned,
   addedVia: row.addedVia,
   lastUsedAt: row.lastUsedAt,
 });

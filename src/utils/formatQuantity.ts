@@ -35,13 +35,13 @@ export function formatQuantity(value: number): string {
 export type QuantityNotation = 'mixed' | 'fraction' | 'decimal';
 
 /**
- * The unit's `displayAsFraction` decides; absent it, a cooking fraction wins over
+ * The unit's `isDisplayedAsFraction` decides; absent it, a cooking fraction wins over
  * a decimal. Only an explicit `false` (a unit nobody halves) opts out.
  */
 export function resolveQuantityNotation(
-  displayAsFraction: boolean | null | undefined,
+  isDisplayedAsFraction: boolean | null | undefined,
 ): QuantityNotation {
-  return displayAsFraction === false ? 'decimal' : 'mixed';
+  return isDisplayedAsFraction === false ? 'decimal' : 'mixed';
 }
 
 /**
@@ -214,11 +214,11 @@ export function formatQuantityWithUnit(
 
 /** A reading's unit's own notation; a count as every count reads. */
 export function readingNotation(
-  reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
+  reading: Pick<MeasureReadingShape, 'isDisplayedAsFraction' | 'type'>,
 ): QuantityNotation {
   return reading.type === 'COUNT'
     ? 'mixed'
-    : resolveQuantityNotation(reading.displayAsFraction);
+    : resolveQuantityNotation(reading.isDisplayedAsFraction);
 }
 
 /** "3 lb", "1 1/2 cup", "1 1/2 can": a measure in its unit's own notation. */
@@ -308,9 +308,9 @@ export function formatAmountWithUnit(amount: HeldAmount): string {
 export function statedAmount(
   quantity: number,
   unit: UnitLabelSource,
-  displayAsFraction: boolean | null | undefined,
+  isDisplayedAsFraction: boolean | null | undefined,
 ): { fraction: string | null; localizedSymbol: string } {
-  const notation = resolveQuantityNotation(displayAsFraction);
+  const notation = resolveQuantityNotation(isDisplayedAsFraction);
   const figure = formatQuantityAsFraction(Math.abs(quantity), notation);
   const fraction = figure.includes('/') ? figure.split(' ').pop() : null;
   return {

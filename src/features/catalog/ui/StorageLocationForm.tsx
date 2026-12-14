@@ -35,11 +35,11 @@ export interface StorageLocationFormInitialData {
   type?: StorageType;
   parentLocationId?: string | null;
   description?: string | null;
-  temperature?: StorageState | null;
+  storageState?: StorageState | null;
   color?: string | null;
   isClimateControlled?: boolean | null;
   capacity?: number | null;
-  capacityUnit?: string | null;
+  capacityUnitText?: string | null;
   isDefault?: boolean | null;
 }
 
@@ -49,11 +49,11 @@ export interface StorageLocationFormValues {
   type: StorageType;
   parentLocationId: string | null;
   description: string | null;
-  temperature: StorageState | null;
+  storageState: StorageState | null;
   color: string | null;
   isClimateControlled: boolean | null;
   capacity: number | null;
-  capacityUnit: string | null;
+  capacityUnitText: string | null;
   /** Absent when editing the current default, which this form cannot unset. */
   isDefault?: boolean | null;
 }
@@ -75,11 +75,11 @@ const seedFields = (
   type: initialData?.type ?? 'PANTRY_SHELF',
   parentLocationId: initialData?.parentLocationId ?? null,
   description: initialData?.description ?? '',
-  temperature: initialData?.temperature ?? 'NONE',
+  temperature: initialData?.storageState ?? 'NONE',
   color: firstNonBlank(initialData?.color) ?? null,
   isClimateControlled: initialData?.isClimateControlled ?? false,
   capacity: formatNumberForInput(initialData?.capacity),
-  capacityUnit: initialData?.capacityUnit ?? '',
+  capacityUnit: initialData?.capacityUnitText ?? '',
   isDefault: initialData?.isDefault ?? false,
 });
 
@@ -129,12 +129,12 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       type: fields.type,
       parentLocationId: fields.parentLocationId,
       description: fields.description.trim() || null,
-      temperature: fields.temperature !== 'NONE' ? fields.temperature : null,
+      storageState: fields.temperature !== 'NONE' ? fields.temperature : null,
       color: fields.color,
       // `null` reads as "unchanged" to the API, so an unticked box sends false.
       isClimateControlled: fields.isClimateControlled,
       capacity: capacityValue > 0 ? capacityValue : null,
-      capacityUnit: fields.capacityUnit || null,
+      capacityUnitText: fields.capacityUnit || null,
       // The API refuses unsetting the current default: it moves only by
       // another location taking it, so the current default states nothing.
       ...(initialData?.isDefault ? {} : { isDefault: fields.isDefault }),

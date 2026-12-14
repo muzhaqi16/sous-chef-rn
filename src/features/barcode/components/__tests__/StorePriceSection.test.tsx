@@ -12,7 +12,7 @@ describe('StorePriceSection', () => {
           price: '$14.30/kg',
           storeName: 'Giant Eagle',
           paidOn: 'Oct 2',
-          onSale: true,
+          isOnSale: true,
         }}
         usual="$7.69/kg"
         typical={{ price: '$9.50/kg', chainName: null }}
@@ -37,7 +37,7 @@ describe('StorePriceSection', () => {
           price: '$3.49/jar',
           storeName: null,
           paidOn: 'Oct 2',
-          onSale: false,
+          isOnSale: false,
         }}
         usual={null}
         typical={{ price: '$8.10/kg', chainName: 'Giant Eagle' }}

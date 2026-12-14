@@ -24,8 +24,8 @@ const mockState: Record<string, unknown> = {
   user: {
     id: 'u1',
     email: 'test@example.com',
-    emailVerified: true,
-    onBoarded: true,
+    isEmailVerified: true,
+    isOnboarded: true,
   },
   accessToken: 'access-token-123',
   refreshToken: 'refresh-token-456',
@@ -82,8 +82,8 @@ afterEach(() => {
     user: {
       id: 'u1',
       email: 'test@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     isHomeSelectionReady: true,

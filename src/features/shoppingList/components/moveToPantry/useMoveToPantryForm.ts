@@ -77,8 +77,8 @@ export function useMoveToPantryForm({
         id: shoppingListItem.unit.id,
         type: shoppingListItem.unit.type,
       }
-    : shoppingListItem.unitName
-    ? { label: shoppingListItem.unitName, id: null, type: null }
+    : shoppingListItem.unitLabel
+    ? { label: shoppingListItem.unitLabel, id: null, type: null }
     : purchasedUnit
     ? {
         label: purchasedUnit.symbol,
@@ -244,7 +244,11 @@ export function useMoveToPantryForm({
   // its field too.
   const [isMoving, setIsMoving] = useState(false);
   const onValid = async (values: MoveToPantryFormValues) => {
-    const built = buildMoveToPantryInput(values, askPrice);
+    const built = buildMoveToPantryInput(
+      values,
+      askPrice,
+      shoppingListItem.unit?.id ?? null,
+    );
     if ('missing' in built) {
       setError(built.missing.field, { message: t(built.missing.key) });
       return;

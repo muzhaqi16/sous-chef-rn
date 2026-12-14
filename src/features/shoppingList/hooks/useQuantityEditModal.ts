@@ -6,9 +6,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
 import { useEditListLine } from '#features/shoppingList/offline/listWrites';
-import { useListLine } from '#features/shoppingList/offline/useListLine';
-import { useUnitIndex } from '#entities/unit/unitData';
-import { heldEntry } from '#utils/heldEntry';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
 
 export interface QuantityEditItem {
   id: string;
@@ -16,7 +14,7 @@ export interface QuantityEditItem {
   quantity: number;
   unitName: string | null;
   unitId: string | null;
-  category: string | null;
+  categoryName: string | null;
   itemUnits: Array<{
     id: string;
     unit: UnitLabelSource;
@@ -45,14 +43,13 @@ export function useQuantityEditModal(): UseQuantityEditModalResult {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const line = useListLine(selectedItemId);
-  const units = useUnitIndex();
+  const line = useListedLine(selectedItemId);
 
   // The sheet opens on the amount as the row reads it, and saves what is typed
   // in that unit; an untouched sheet saves nothing.
   const readingSystem = useReadingSystem();
   const shown = line ? shownLineReading(line, readingSystem) : null;
-  const storedUnit = heldEntry(units, line?.unit);
+  const storedUnit = line?.unit;
   // A reading names its own unit, carried whole like the stored one.
   const shownUnit = shown
     ? { id: shown.unitId, unit: shown }
@@ -65,9 +62,9 @@ export function useQuantityEditModal(): UseQuantityEditModalResult {
         quantity: shown?.value ?? line.quantity ?? 0,
         unitName:
           // As the sheet's chip reads it, so an untouched sheet saves nothing.
-          firstNonBlank(unitLabel(shownUnit?.unit), line.unitName) ?? null,
+          firstNonBlank(unitLabel(shownUnit?.unit), line.unitLabel) ?? null,
         unitId: shownUnit?.id ?? null,
-        category: firstNonBlank(line.category) ?? null,
+        categoryName: firstNonBlank(line.categoryName) ?? null,
         // The line holds no unit list: the shown unit is the only option.
         itemUnits: shownUnit
           ? [{ ...shownUnit, isDefault: true, isPreferred: true }]

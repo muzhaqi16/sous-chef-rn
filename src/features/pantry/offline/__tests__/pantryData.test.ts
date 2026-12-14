@@ -50,6 +50,7 @@ const jars = (over: Partial<PantryItemSeed> = {}) =>
     version: 3,
     quantity: 2,
     unit: { symbol: 'jar' },
+    netWeight: 32,
     netWeightUnit: { symbol: 'oz', type: 'WEIGHT' },
     remainingNetWeight: 16,
     batches: [
@@ -110,7 +111,7 @@ describe('a latest write', () => {
       sent: {
         input: {
           id: 'jars',
-          newQuantity: 1.5,
+          quantity: { value: 1.5, unit: { id: 'unit-jar' } },
           reason: 'Recount',
           version: 4,
         },
@@ -124,7 +125,7 @@ describe('a latest write', () => {
         input: {
           batchId: 'b1',
           correction: {
-            packageSize: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+            packageSize: { value: 22, unit: { id: 'unit-oz' } },
           },
           reason: 'Label misread',
           version: 4,
@@ -168,7 +169,13 @@ describe('a latest write', () => {
       document: UpdatePantryItemQuantityDocument,
       send: (writes: Writes) =>
         writes.updateQuantity('jars', { quantity: '3' }),
-      sent: { input: { id: 'jars', quantity: '3', version: 4 } },
+      sent: {
+        input: {
+          id: 'jars',
+          quantity: { value: '3', unit: { id: 'unit-jar' } },
+          version: 4,
+        },
+      },
     },
   ])(
     'sends $write at the version the device holds as it sends',
@@ -311,7 +318,13 @@ describe('an amount set', () => {
       displayAmount: { quantity: 2, unitId: 'unit-doz' },
     });
     expect(server.requestsFor(UpdatePantryItemQuantityDocument)).toEqual([
-      { input: { id: 'eggs', quantity: '2', unitId: 'unit-doz', version: 1 } },
+      {
+        input: {
+          id: 'eggs',
+          quantity: { value: '2', unit: { id: 'unit-doz' } },
+          version: 1,
+        },
+      },
     ]);
   });
 });
@@ -363,7 +376,11 @@ describe('a recount', () => {
 
     expect(stands).toBe(true);
     expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
-      { input: expect.objectContaining({ remainingNetWeight: 10 }) },
+      {
+        input: expect.objectContaining({
+          remaining: { value: 10, unit: { id: 'unit-oz' } },
+        }),
+      },
     ]);
     expect(writes.current.stack).toMatchObject({
       quantity: 1.5,
@@ -376,16 +393,18 @@ describe('a recount', () => {
     {
       stated: 'the count',
       units: { newQuantityUnitId: 'unit-lb' },
+      sent: { quantity: { value: 1.5, unit: { id: 'unit-lb' } } },
       shown: { quantity: 2, remainingNetWeight: 16 },
     },
     {
       stated: 'the weight left',
       units: { remainingNetWeightUnitId: 'unit-g' },
+      sent: { remaining: { value: 300, unit: { id: 'unit-g' } } },
       shown: { quantity: 1.5, remainingNetWeight: 16 },
     },
   ])(
     'sends $stated in another unit, and shows it only once the server has',
-    async ({ units, shown }) => {
+    async ({ units, sent, shown }) => {
       const server = new EdgeServer();
       const writes = onDevice(server);
 
@@ -400,7 +419,7 @@ describe('a recount', () => {
       await server.receives(AdjustPantryItemQuantityDocument);
 
       expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([
-        { input: expect.objectContaining(units) },
+        { input: expect.objectContaining(sent) },
       ]);
       expect(writes.current.stack).toMatchObject(shown);
     },
@@ -465,7 +484,7 @@ describe('a package size correction', () => {
           id: 'jars',
           version: 3,
           measurementProfile: {
-            portionUnitId: 'unit-can',
+            portionUnit: { id: 'unit-can' },
             portionsPerTrackingUnit: 10,
           },
         },
@@ -704,7 +723,7 @@ describe('an edit of a stack', () => {
     expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({
-          storage: { location: { id: 'loc-2' } },
+          storage: { storageLocation: { id: 'loc-2' } },
           brand: { name: 'Sunrise' },
         }),
       }),
@@ -776,7 +795,11 @@ describe('an edit of a stack', () => {
       path: 'itemName',
       says: () => t('errors.field.itemName'),
     },
-    { naming: 'the unit', path: 'unit', says: () => t('errors.field.unit') },
+    {
+      naming: 'the unit',
+      path: 'trackingUnit',
+      says: () => t('errors.field.trackingUnit'),
+    },
     {
       naming: 'a field it has no words for',
       path: 'shelfLife',
@@ -824,7 +847,7 @@ describe('a move onto another item', () => {
     const server = new EdgeServer().answers(ChangePantryItemItemDocument, {
       changePantryItemItem: {
         __typename: 'ChangePantryItemItemPayload',
-        receiptCorrectionRecorded: false,
+        wasReceiptCorrectionRecorded: false,
       },
     });
     const writes = onDevice(
@@ -850,7 +873,7 @@ describe('a move onto another item', () => {
     });
     expect(outcome).toEqual({
       status: 'moved',
-      receiptCorrectionRecorded: false,
+      wasReceiptCorrectionRecorded: false,
     });
     expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([]);
 

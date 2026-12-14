@@ -3,7 +3,6 @@
     "name": "Nombre de la receta",
     "namePlaceholder": "p. ej., Pollo Tikka Masala",
     "descriptionPlaceholder": "Una breve descripción de la receta...",
-    "imageUrl": "URL de imagen",
     "imageUrlPlaceholder": "https://...",
     "videoUrl": "URL del vídeo",
     "caloriesPerServing": "Calorías/Ración",

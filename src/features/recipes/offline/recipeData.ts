@@ -241,7 +241,7 @@ const toRecipe = (row: RecipeFields): Recipe => ({
   isVegan: row.diets.includes(Diet.Vegan),
   isGlutenFree: row.diets.includes(Diet.GlutenFree),
   isDairyFree: row.freeOf.includes(Intolerance.Dairy),
-  source: row.source,
+  sourceName: row.sourceName,
   sourceUrl: row.sourceUrl,
   originalAuthor: row.originalAuthor,
   dataAttributions: row.dataAttributions,
@@ -273,13 +273,12 @@ const toRecipeIngredient = (
 ): RecipeIngredient => ({
   id: line.id,
   name: line.name,
-  quantity: line.quantity,
-  unit: heldEntry(units, line.unit),
+  quantity: line.quantity?.value ?? null,
+  unit: heldEntry(units, line.quantity?.unit),
   isOptional: line.isOptional,
   originalText: line.originalText,
   item: line.item ? { id: line.item.id } : null,
-  // The API resolves `image` to an absolute address, a catalog item's first.
-  imageUrl: line.image ?? line.item?.imageUrl ?? null,
+  imageUrl: line.imageUrl ?? line.item?.imageUrl ?? null,
   estimatedPrice: line.estimatedPrice,
   convertedQuantity: convertedIn(line.convertedQuantity, units),
 });

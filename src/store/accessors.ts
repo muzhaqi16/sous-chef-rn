@@ -17,9 +17,18 @@ export const isUsageDataDeclined = (): boolean =>
 
 /** The account's settings as the store mirrors them. */
 export const mirroredSettings = (): MirroredSettings => {
-  const { showTutorials, storeMode, budgetAndPrices, preferredCurrency } =
-    useStore.getState();
-  return { showTutorials, storeMode, budgetAndPrices, preferredCurrency };
+  const {
+    isTutorialsEnabled,
+    isStoreModeEnabled,
+    isBudgetAndPricesEnabled,
+    preferredCurrency,
+  } = useStore.getState();
+  return {
+    isTutorialsEnabled,
+    isStoreModeEnabled,
+    isBudgetAndPricesEnabled,
+    preferredCurrency,
+  };
 };
 
 /** Mirrors the settings given; the others keep their values. */

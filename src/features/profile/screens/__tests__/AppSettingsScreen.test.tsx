@@ -31,7 +31,11 @@ async function openSettings(server = new EdgeServer()) {
         id: 'user-1',
         readsIn: 'IMPERIAL',
         pricesOn: true,
-        settings: { showTutorials: false, storeMode: false, language: 'en' },
+        settings: {
+          isTutorialsEnabled: false,
+          isStoreModeEnabled: false,
+          language: 'en',
+        },
       }),
     ],
     link: server.link,
@@ -133,9 +137,12 @@ describe('app settings', () => {
   it.each([
     [
       profileTestIDs.settingsShowTutorialsSwitch,
-      { ui: { showTutorials: true } },
+      { ui: { isTutorialsEnabled: true } },
     ],
-    [profileTestIDs.settingsStoreModeSwitch, { shopping: { storeMode: true } }],
+    [
+      profileTestIDs.settingsStoreModeSwitch,
+      { shopping: { isStoreModeEnabled: true } },
+    ],
   ])('saves the switch %s', async (testID, input) => {
     const server = await openSettings(saving());
 
@@ -191,7 +198,7 @@ describe('app settings', () => {
     await server.receives(UpdateUserPreferencesDocument);
 
     expect(sent(server)).toMatchObject({
-      ui: { showTutorials: true },
+      ui: { isTutorialsEnabled: true },
     });
     expect(toastService.success).toHaveBeenCalledWith(
       t('settings.replayTipsDone'),

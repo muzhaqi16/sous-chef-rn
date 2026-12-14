@@ -68,7 +68,7 @@ export function useQuantityFeedback(
   const inActiveUnit = (quantity: number): ShownQuantity => ({
     quantity,
     unit: shared.activeUnit,
-    displayAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
+    isDisplayedAsFraction: shared.displayAsFractionOf(shared.activeUnitId),
   });
   let remaining: ShownQuantity | null = null;
   let available: ShownQuantity | null = null;
@@ -114,7 +114,7 @@ export function useQuantityFeedback(
     const inNetWeight = (quantity: number): ShownQuantity => ({
       quantity,
       unit,
-      displayAsFraction: shared.displayAsFractionOf(shared.netWeightUnitId),
+      isDisplayedAsFraction: shared.displayAsFractionOf(shared.netWeightUnitId),
     });
     available = inNetWeight(shared.remainingNetWeight);
     if (netWeightDrawn !== null) {

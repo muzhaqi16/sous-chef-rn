@@ -129,7 +129,7 @@ function RowUnderTest({
             item={{
               id: ID,
               isPurchased,
-              sortOrder: ID,
+              positionKey: ID,
               storeDepartment: StoreDepartment.Other,
             }}
             index={index}
@@ -375,7 +375,7 @@ describe('a line waiting to sync', () => {
       screen.getByTestId(shoppingListTestIDs.itemPendingSync(ID)),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText(`Milk, ${t('status.syncing')}, 4`),
+      screen.getByLabelText(`Milk, ${t('status.syncing')}, 4 pc`),
     ).toBeTruthy();
   });
 });
@@ -385,7 +385,7 @@ describe('a bought line', () => {
     renderRow({ line: milk({ bought: true }), isPurchased: true });
 
     expect(
-      screen.getByLabelText(`Milk, ${t('labels.purchased')}, Dairy, 1`),
+      screen.getByLabelText(`Milk, ${t('labels.purchased')}, Dairy, 1 pc`),
     ).toBeTruthy();
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.itemMoveToPantry(ID)),
@@ -408,7 +408,7 @@ describe('a bought line', () => {
     ).not.toBeOnTheScreen();
     expect(
       screen.getByLabelText(
-        `Milk, ${t('labels.purchased')}, Dairy, 1, ${t(
+        `Milk, ${t('labels.purchased')}, Dairy, 1 pc, ${t(
           'shoppingList.alreadyInPantry',
         )}`,
       ),
@@ -530,10 +530,10 @@ describe('the first row under the List’s tips', () => {
       user: {
         id: USER_ID,
         email: 'cook@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
       },
-      showTutorials: true,
+      isTutorialsEnabled: true,
       featureHintsShown: {},
       lastUnpromptedTipAt: {},
     });

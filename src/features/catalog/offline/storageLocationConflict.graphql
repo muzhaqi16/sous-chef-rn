@@ -13,11 +13,13 @@ fragment StorageLocationConflict_storageLocation on StorageLocation {
   name
   type
   color
-  temperature
+  storageState
   description
   isClimateControlled
-  capacity
-  capacityUnit
+  capacity {
+    value
+    unitText
+  }
   isDefault
   parentLocation {
     version

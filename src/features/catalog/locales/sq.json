@@ -390,8 +390,6 @@
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% e mbetur)",
-    "weight": "{{weight}} {{unit}}",
-    "weightRemaining": "{{weight}} {{unit}} të mbetura",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
   },

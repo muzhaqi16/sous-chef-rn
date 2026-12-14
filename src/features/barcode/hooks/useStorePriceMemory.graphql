@@ -29,8 +29,8 @@ fragment useStorePriceMemory_item on Item {
         id
         name
       }
-      paidAt
-      onSale
+      purchasedAt
+      isOnSale
     }
     usual {
       basis
@@ -48,12 +48,12 @@ fragment useStorePriceMemory_item on Item {
   priceComparison {
     rows {
       basis
-      scope
+      priceScope
       medianPrice {
         amount
         currencyCode
       }
-      meetsMinimumSample
+      hasMinimumSample
       store {
         id
       }
@@ -78,13 +78,13 @@ query StorePriceMemory($itemId: ID!, $homeId: ID!) {
 # The usual per one of a list line's own unit, when the price sheet counts in
 # it. The summary's objects merge (`catalogTypePolicies`), so this joins what
 # the lookup stored rather than replacing it.
-query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unitId: ID!) {
+query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unit: UnitRefInput!) {
   item(id: $itemId) {
     version
     id
     householdPriceSummary(homeId: $homeId) {
       usual {
-        unitPrice(unitId: $unitId) {
+        unitPrice(unit: $unit) {
           amount
           currencyCode
         }

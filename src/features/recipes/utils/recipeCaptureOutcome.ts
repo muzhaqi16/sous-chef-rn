@@ -3,6 +3,7 @@ import type { Refusal } from '#domain/refusal';
 import type {
   CaptureFailure,
   CaptureField,
+  CaptureStatus,
   CaptureSummary,
   CaptureWarningCode,
   MeasurementBasis,
@@ -72,6 +73,21 @@ export const UNANSWERED_CAPTURE: CaptureOutcome = {
   copy: UNAVAILABLE,
 };
 
+/** A capture as the API answers it, in the app's names. */
+export const captureSummaryOf = (capture: {
+  status: CaptureStatus;
+  wasAlreadySaved: boolean;
+  failureReason: CaptureFailure | null;
+  recipe: { id: string } | null;
+  draft: { name: string | null } | null;
+}): CaptureSummary => ({
+  status: capture.status,
+  wasAlreadySaved: capture.wasAlreadySaved,
+  failureReason: capture.failureReason,
+  recipe: capture.recipe,
+  draft: capture.draft,
+});
+
 /** How a capture ended; undefined while it is still reading. */
 export function captureOutcomeOf(
   capture: CaptureSummary,
@@ -84,13 +100,13 @@ export function captureOutcomeOf(
         kind: 'saved',
         recipe: capture.recipe,
         draftName: capture.draft?.name ?? null,
-        alreadySaved: capture.alreadySaved,
+        alreadySaved: capture.wasAlreadySaved,
       };
     case 'INCOMPLETE':
       return { kind: 'incomplete' };
     case 'FAILED':
     case 'UNAVAILABLE': {
-      const { failure } = capture;
+      const { failureReason: failure } = capture;
       return {
         kind: 'failed',
         copy:

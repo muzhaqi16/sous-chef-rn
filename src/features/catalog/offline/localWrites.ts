@@ -8,7 +8,10 @@ import { deleteRow } from '#apollo/pendingWrites/rowRemovals';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
-import type { LocalStorageLocation } from '#entities/storageLocation/storageLocations';
+import {
+  capacityRow,
+  type LocalStorageLocation,
+} from '#entities/storageLocation/storageLocations';
 import type { StoreChoice } from '#domain/stores';
 import type { NewStore } from '#entities/store/domain/store';
 import {
@@ -54,8 +57,10 @@ import {
   STORAGE_LOCATION_DEFAULTS,
   STORAGE_LOCATION_TABLE,
   type StorageLocationFields,
+  type StorageLocationRow,
 } from '#entities/home/homeRows.generated';
 import { columnFieldsOf } from '#replica/rowTables';
+import type { RowFieldEdits } from '#replica/entityFieldsMutator';
 import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
   CreateStorageLocationDocument,
@@ -79,7 +84,7 @@ export type CreateLocationInputs = {
 export type LocationFieldsInputs = {
   id: string;
   /** What the row shows meanwhile, in its own field names. */
-  fields: Readonly<Record<string, unknown>>;
+  fields: RowFieldEdits<StorageLocationRow>;
   /** The default the server moves off, which its answer does not state. */
   displacedId?: string;
   /** The row as the person saw it, for an edit that settles its conflicts. */
@@ -177,7 +182,7 @@ export const addingUsualStore = (
       id: inputs.id,
       ...inputs.owner,
       addedVia: UsualStoreSource.Picked,
-      pinned: false,
+      isPinned: false,
       lastUsedAt: new Date().toISOString(),
       store,
       chain: choice.chain
@@ -245,7 +250,7 @@ const addUsualStoreRows: RowMutator<AddUsualStoreInputs> = {
 const pinUsualStoreRows: RowMutator<PinUsualStoreInputs> = {
   leftOut: ownersList.leftOut,
   apply: (edit, { inputs: { id, pinned } }) => {
-    edit.patch(USUAL_STORE_TABLE, id, { pinned });
+    edit.patch(USUAL_STORE_TABLE, id, { isPinned: pinned });
   },
 };
 
@@ -304,11 +309,10 @@ function completeLocation({
       name: location.name,
       type: location.type,
       color: location.color ?? null,
-      temperature: location.temperature ?? null,
+      storageState: location.storageState ?? null,
       description: location.description ?? null,
       isClimateControlled: location.isClimateControlled ?? false,
-      capacity: location.capacity ?? null,
-      capacityUnit: location.capacityUnit ?? null,
+      capacity: capacityRow(location.capacity),
       sortOrder: location.sortOrder ?? 0,
       isDefault: location.isDefault ?? false,
       parentLocation: location.parentLocationId
@@ -373,9 +377,10 @@ export const createStorageLocationWrite = defineRowWrite(
   CreateStorageLocationDocument,
   { rows: createLocationRows },
 );
+/** A set, so a stale one is sent again at the newer version. */
 export const markStorageLocationAsDefaultWrite = defineRowWrite(
   MarkStorageLocationAsDefaultDocument,
-  { rows: locationFieldsRows },
+  { conflict: locationConflict, rows: updateLocationRows },
 );
 export const deleteStorageLocationWrite = defineRowWrite(
   DeleteStorageLocationDocument,

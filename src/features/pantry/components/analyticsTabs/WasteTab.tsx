@@ -41,7 +41,7 @@ export const WasteTab: React.FC<
 
   const wasteReasonData =
     wasteData?.wasteByReason.map(item => ({
-      label: formatReason(item.reason, t),
+      label: formatReason(item.wasteReason, t),
       value: item.count,
       percentage: item.percentage,
     })) ?? [];

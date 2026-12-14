@@ -18,8 +18,8 @@ import { OwedAccountSetup } from '../OwedAccountSetup';
 const USER = {
   id: 'user-1',
   email: 'maya@example.com',
-  emailVerified: true,
-  onBoarded: false,
+  isEmailVerified: true,
+  isOnboarded: false,
 };
 
 const invitesOf = (count: number) => ({

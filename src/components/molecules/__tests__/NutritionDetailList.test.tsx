@@ -20,7 +20,7 @@ const facts: NutritionFactsValues = {
   iron: null,
   potassium: null,
   servingSize: 100,
-  servingUnit: 'g',
+  servingUnitText: 'g',
 };
 
 describe('NutritionDetailList', () => {

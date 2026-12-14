@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import {
-  ConvertQuantityDocument,
-  CanConvertDocument,
+  QuantityConversionDocument,
+  ConversionAvailabilityDocument,
 } from '#operations/item/conversions.generated';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -49,10 +49,10 @@ const DEBOUNCE_MS = 500;
 const formatSide = (
   quantity: number,
   unit: UnitLabelSource,
-  displayAsFraction: boolean | null | undefined,
+  isDisplayedAsFraction: boolean | null | undefined,
 ): string =>
   formatQuantityWithUnit(quantity, unit, {
-    notation: resolveQuantityNotation(displayAsFraction),
+    notation: resolveQuantityNotation(isDisplayedAsFraction),
   });
 
 export function useConversionPreview({
@@ -84,13 +84,13 @@ export function useConversionPreview({
   // rather than per keystroke — and asked even when a local ratio makes the
   // preview itself free, since an assumed density is invisible in the number.
   const { data: certaintyData, error: certaintyError } = useQuery(
-    CanConvertDocument,
+    ConversionAvailabilityDocument,
     unitPair
       ? {
           variables: {
             pantryItemId,
-            fromUnitId: unitPair.fromUnitId,
-            toUnitId: unitPair.toUnitId,
+            fromUnit: { id: unitPair.fromUnitId },
+            toUnit: { id: unitPair.toUnitId },
           },
           fetchPolicy: 'cache-first',
           refetchOn: false,
@@ -112,22 +112,29 @@ export function useConversionPreview({
     loading: converting,
     error: convertError,
   } = useQuery(
-    ConvertQuantityDocument,
+    QuantityConversionDocument,
     settledRequest
       ? {
-          variables: settledRequest,
+          variables: {
+            pantryItemId: settledRequest.pantryItemId,
+            quantity: {
+              value: settledRequest.quantity,
+              unit: { id: settledRequest.fromUnitId },
+            },
+            toUnit: { id: settledRequest.toUnitId },
+          },
           fetchPolicy: 'network-only',
           refetchOn: false,
         }
       : skipToken,
   );
 
-  useApolloErrorLogger(CanConvertDocument, certaintyError);
-  useApolloErrorLogger(ConvertQuantityDocument, convertError);
+  useApolloErrorLogger(ConversionAvailabilityDocument, certaintyError);
+  useApolloErrorLogger(QuantityConversionDocument, convertError);
 
-  const availability = certaintyData?.canConvert;
+  const availability = certaintyData?.conversionAvailability;
   const confidence =
-    unitPair && availability?.available ? availability.confidence : null;
+    unitPair && availability?.isAvailable ? availability.confidence : null;
 
   let convertedValue: number | null = null;
   let previewLoading = false;
@@ -137,7 +144,7 @@ export function useConversionPreview({
     previewLoading = !settledRequest || converting;
     convertedValue = previewLoading
       ? null
-      : convertData?.convertQuantity?.value ?? null;
+      : convertData?.quantityConversion?.value ?? null;
   }
 
   const previewText =

@@ -1,7 +1,7 @@
 import { skipToken, useMutation, useQuery } from '@apollo/client/react';
 import {
   JoinHomeByCodeDocument,
-  ResolveShareLinkDocument,
+  ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { holdsHome } from '#entities/home/homeData';
 import { homeLink } from '#features/home/domain/shareLink';
@@ -38,12 +38,12 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
   // The pre-join preview: `homeByJoinCode` serves a whole Home whose
   // connections a non-member may not read, so its answer nulls for them.
   const { data, loading, error, refetch } = useQuery(
-    ResolveShareLinkDocument,
+    ShareLinkPreviewDocument,
     asked ? { variables: { code }, refetchOn: false } : skipToken,
   );
   // A null link is the server's "no match"; a failed read is `undefined`.
   const held = usePreservedQueryData(data, undefined, code);
-  const home = homeLink(held?.resolveShareLink);
+  const home = homeLink(held?.shareLinkPreview);
   const previewState = useDataState({
     loading,
     error,

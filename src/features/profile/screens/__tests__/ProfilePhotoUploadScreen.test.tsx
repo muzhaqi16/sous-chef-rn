@@ -7,7 +7,6 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { heldAccountRow } from '#entities/account/accountRow';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -80,8 +79,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     pendingCroppedImage: null,
     isOnline: true,
@@ -127,7 +126,9 @@ describe('the profile photo screen', () => {
 
   it('takes back a cropped photo, offering no second crop, and uploads that one', async () => {
     const storage = new ObjectStorage();
-    const server = openUpload(uploading().holds(UpdateUserProfileDocument));
+    const server = openUpload(
+      uploading().holds(ConfirmProfileImageUploadDocument),
+    );
     const user = userEvent.setup();
     await pick(user);
 
@@ -144,7 +145,7 @@ describe('the profile photo screen', () => {
     expect(screen.queryByLabelText(t('a11y.cropPhoto'))).not.toBeOnTheScreen();
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await server.receives(UpdateUserProfileDocument);
+    await server.receives(ConfirmProfileImageUploadDocument);
     storage.restore();
 
     expect(server.requestsFor(CreateImageUploadUrlDocument)).toMatchObject([
@@ -153,8 +154,8 @@ describe('the profile photo screen', () => {
     expect(storage.posted.mock.calls).toEqual([
       ['https://store.example/upload'],
     ]);
-    expect(server.requestsFor(UpdateUserProfileDocument)).toMatchObject([
-      { input: { avatar: 'https://cdn.example/avatars/user-1.jpg' } },
+    expect(server.requestsFor(ConfirmProfileImageUploadDocument)).toEqual([
+      { input: { key: 'avatars/user-1.jpg' } },
     ]);
   });
 
@@ -195,30 +196,20 @@ describe('the profile photo screen', () => {
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
-  it("leaves once the avatar is set, showing it on the account's row", async () => {
+  // The confirm sets the avatar: the profile write takes none.
+  it('leaves once the upload is confirmed, writing no profile', async () => {
     const storage = new ObjectStorage();
-    const avatar = 'https://cdn.example/avatars/user-1.jpg';
-    const server = openUpload(
-      uploading().answers(UpdateUserProfileDocument, {
-        updateProfile: {
-          __typename: 'UpdateProfilePayload',
-          userProfile: {
-            avatar,
-            user: { id: 'user-1', profile: { avatar } },
-          },
-        },
-      }),
-    );
+    const server = openUpload(uploading());
     const user = userEvent.setup();
     await pick(user);
 
     await user.press(screen.getByText(t('profile.uploadPhoto')));
-    await server.answered(UpdateUserProfileDocument);
+    await server.answered(ConfirmProfileImageUploadDocument);
     await act(async () => undefined);
     storage.restore();
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
-    expect(heldAccountRow('user-1')?.profile?.avatar).toBe(avatar);
+    expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([]);
   });
 
   it('says so when the upload fails, and stays', async () => {

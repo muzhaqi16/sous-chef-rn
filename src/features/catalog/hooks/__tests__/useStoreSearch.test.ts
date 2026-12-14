@@ -109,7 +109,7 @@ describe('useStoreSearch', () => {
 
   it('finds stores by name with their addresses, and offers the whole chain first', async () => {
     const server = new EdgeServer().answers(SearchStoresDocument, {
-      stores: { edges: [{ node: wilkinsburg }] },
+      storesConnection: { edges: [{ node: wilkinsburg }] },
     });
     const result = renderSearch(server);
 
@@ -118,7 +118,7 @@ describe('useStoreSearch', () => {
 
     // Only the picker marks priced stores.
     expect(server.requestsFor(SearchStoresDocument)).toEqual([
-      { search: 'aldi', limit: 20, withPrices: false },
+      { search: 'aldi', first: 20, withPrices: false },
     ]);
     expect(result.current.options).toEqual([
       expect.objectContaining({
@@ -139,7 +139,7 @@ describe('useStoreSearch', () => {
       .answers(StorePlacesDocument, {
         storePlaces: [heldAt(6.4, wilkinsburg)],
       })
-      .answers(SearchStoresDocument, { stores: { edges: [] } });
+      .answers(SearchStoresDocument, { storesConnection: { edges: [] } });
     const result = renderSearch(server, { point: { lat: 40.44, lng: -79.99 } });
     await server.answered(StorePlacesDocument);
 
@@ -150,7 +150,7 @@ describe('useStoreSearch', () => {
       input: {
         near: { point: { lat: 40.44, lng: -79.99 } },
         search: 'aldi',
-        categories: Object.values(StorePlaceCategory),
+        storePlaceCategories: Object.values(StorePlaceCategory),
       },
       withPrices: false,
     });

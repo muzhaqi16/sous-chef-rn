@@ -19,11 +19,11 @@ const mockAlert = jest.mocked(alertService.alert);
 const unit = (
   id: string,
   symbol: string,
-  displayAsFraction = true,
+  isDisplayedAsFraction = true,
 ): PreviewUnit => ({
   id,
   symbol,
-  displayAsFraction,
+  isDisplayedAsFraction,
   localizedSymbolForms: { one: symbol, other: symbol },
 });
 
@@ -36,8 +36,8 @@ const converted = (
   over: Partial<UnitChangePreview> = {},
 ): UnitChangePreview => ({
   method: 'CONVERSION',
-  exact: true,
-  quantityIgnored: false,
+  isExact: true,
+  willIgnoreQuantity: false,
   fromUnit: PC,
   toUnit: DOZ,
   quantityBefore: 1,
@@ -46,9 +46,9 @@ const converted = (
   batches: [],
   minQuantityAfter: null,
   restockQuantityAfter: null,
-  dropsNetWeight: false,
-  dropsPortions: false,
-  dropsThresholds: false,
+  willDropNetWeight: false,
+  willDropPortions: false,
+  willDropThresholds: false,
   conflictingPantryItemId: null,
   displayAmountAfter: null,
   refusal: null,
@@ -62,7 +62,7 @@ const setTo = (
 ): UnitChangePreview =>
   converted({
     method: 'RECOUNT',
-    exact: null,
+    isExact: null,
     quantityAfter: quantity,
     ...over,
   });
@@ -193,7 +193,7 @@ describe('runUnitChange', () => {
 
     it('lists what each choice leaves behind where they differ', async () => {
       const d = deps(
-        ready(converted({ dropsThresholds: true })),
+        ready(converted({ willDropThresholds: true })),
         ready(setTo(1, { minQuantityAfter: 6 })),
       );
       pressNext('Cancel');
@@ -213,8 +213,8 @@ describe('runUnitChange', () => {
 
     it('lists it once where they agree', async () => {
       const d = deps(
-        ready(converted({ dropsNetWeight: true })),
-        ready(setTo(1, { dropsNetWeight: true })),
+        ready(converted({ willDropNetWeight: true })),
+        ready(setTo(1, { willDropNetWeight: true })),
       );
       pressNext('Cancel');
 
@@ -260,7 +260,9 @@ describe('runUnitChange', () => {
     it('converts where setting would leave something else behind', async () => {
       const d = deps(
         ready(noisy),
-        ready(setTo(12, { fromUnit: DOZ, toUnit: PC, dropsNetWeight: true })),
+        ready(
+          setTo(12, { fromUnit: DOZ, toUnit: PC, willDropNetWeight: true }),
+        ),
       );
       pressNext('Change unit');
 
@@ -377,7 +379,7 @@ describe('runUnitChange', () => {
   it('only converts an empty stack, which takes no amount', async () => {
     const d = deps(
       ready(converted({ quantityBefore: 0, quantityAfter: 0 })),
-      ready(setTo(0, { quantityIgnored: true })),
+      ready(setTo(0, { willIgnoreQuantity: true })),
     );
     pressNext('Change unit');
 
@@ -396,7 +398,7 @@ describe('runUnitChange', () => {
       toUnit: LB,
       quantityBefore: 2,
       method: null,
-      exact: null,
+      isExact: null,
       quantityAfter: null,
       refusal: refusal('quantity'),
     });
@@ -446,7 +448,7 @@ describe('runUnitChange', () => {
     const estimate = converted({
       toUnit: LB,
       quantityBefore: 2,
-      exact: false,
+      isExact: false,
       quantityAfter: 1.5,
       refusal: refusal('resolution', true),
     });
@@ -490,7 +492,7 @@ describe('runUnitChange', () => {
       fromUnit: LB,
       toUnit: STICK,
       method: null,
-      exact: null,
+      isExact: null,
       quantityAfter: null,
       refusal: refusal('packageSize'),
     });

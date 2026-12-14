@@ -44,7 +44,7 @@ export function useVerifyEmail() {
   const verifiedSignedInUserId = async (): Promise<string | null> => {
     if (!signedInUserId) return null;
     const account = await rereadAccount();
-    return account?.id === signedInUserId && account.emailVerified
+    return account?.id === signedInUserId && account.isEmailVerified
       ? account.id
       : null;
   };

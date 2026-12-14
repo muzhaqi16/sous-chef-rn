@@ -75,12 +75,12 @@ const selectVerificationSkipped = (state: RootState) => {
 };
 
 const selectHasUnverifiedEmail = (state: RootState) =>
-  state.user != null && !state.user.emailVerified;
+  state.user != null && !state.user.isEmailVerified;
 
 const selectTheme = (state: RootState) => state.theme;
 const selectShowNavigationLabels = (state: RootState) =>
   state.showNavigationLabels;
-const selectShowTutorials = (state: RootState) => state.showTutorials;
+const selectShowTutorials = (state: RootState) => state.isTutorialsEnabled;
 
 // Grouped selectors return fresh object literals — always via useShallow.
 

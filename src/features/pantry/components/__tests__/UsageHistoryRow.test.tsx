@@ -138,7 +138,7 @@ describe('UsageHistoryRow', () => {
       value,
       unitId,
       symbol,
-      displayAsFraction: false,
+      isDisplayedAsFraction: false,
       type: 'WEIGHT',
     });
     const recount = record({

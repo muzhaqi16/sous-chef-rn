@@ -188,7 +188,7 @@ it('turns price tracking off at once, offline', async () => {
   await server.receives(UpdateShoppingListDocument);
 
   expect(sentChanges(server)).toMatchObject([
-    { input: { id: 'list-1', settings: { priceTracking: false } } },
+    { input: { id: 'list-1', settings: { isPriceTrackingEnabled: false } } },
   ]);
   expect(result.current.list?.tracksPrices).toBe(false);
 });

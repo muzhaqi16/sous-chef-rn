@@ -48,7 +48,7 @@ const takesAdds = (server: EdgeServer) =>
   server.answers(AddItemToShoppingListDocument, {
     addItemsToShoppingList: {
       __typename: 'AddItemsToShoppingListPayload',
-      results: [{ index: 0, success: true, item: { id: 'srv-line' } }],
+      results: [{ index: 0, didSucceed: true, item: { id: 'srv-line' } }],
     },
   });
 

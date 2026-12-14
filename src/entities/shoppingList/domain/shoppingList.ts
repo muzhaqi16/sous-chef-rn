@@ -6,7 +6,7 @@ export interface ShoppingList {
   readonly id: string;
   readonly name: string;
   /** The currency its prices are in; null records them in the account's. */
-  readonly currency: string | null;
+  readonly currencyCode: string | null;
   /** Whether recording a line asks what it cost. */
   readonly tracksPrices: boolean;
 }
@@ -55,11 +55,13 @@ export interface ListDetail extends ShoppingList {
   /** What its bought lines cost. */
   readonly totalCost: Money | null;
   readonly targetStore: ListStore | null;
-  readonly completedShopDate: string | null;
+  readonly completedAt: string | null;
   readonly isRecurring: boolean;
   readonly recurringPattern: RepeatPattern | null;
+  /** The day it next repeats on, as `YYYY-MM-DD`. */
   readonly nextRecurringDate: string | null;
   readonly reminderEnabled: boolean;
+  /** The day it reminds on, as `YYYY-MM-DD`. */
   readonly reminderDate: string | null;
   readonly shareCode: string | null;
   /** The link that opens the list for whoever is sent it. */

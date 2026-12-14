@@ -96,9 +96,9 @@ fragment listFeed_list on ShoppingList {
   }
   canMoveToPantry
   completedItems
-  completedShopDate
+  completedAt
   completionRate
-  currency
+  currencyCode
   description
   home {
     id
@@ -110,7 +110,7 @@ fragment listFeed_list on ShoppingList {
   isPublic
   isRecurring
   name
-  nextRecurringDate
+  nextRecurrenceOn
   ownerships {
     id
     user {
@@ -119,12 +119,12 @@ fragment listFeed_list on ShoppingList {
     }
     userId
   }
-  priceTracking
+  isPriceTrackingEnabled
   recurringInterval
   recurringPattern
   remainingItems
-  reminderDate
-  reminderEnabled
+  reminderOn
+  isReminderEnabled
   shareCode
   shareLink {
     universal
@@ -164,7 +164,7 @@ fragment listFeed_line on ShoppingListItem {
   }
   # Quantity read in each unit system: the row shows a weight or volume in the
   # user's while it is still the figure quantity holds.
-  amount {
+  quantity {
     value
     unitId
     metric {
@@ -172,7 +172,7 @@ fragment listFeed_line on ShoppingListItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -180,8 +180,17 @@ fragment listFeed_line on ShoppingListItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
+    }
+    unit {
+      id
+    }
+  }
+  packageSize {
+    value
+    unit {
+      id
     }
   }
   brand {
@@ -189,7 +198,7 @@ fragment listFeed_line on ShoppingListItem {
     name
     version
   }
-  category
+  categoryName
   createdAt
   image {
     catalogImageId
@@ -210,10 +219,6 @@ fragment listFeed_line on ShoppingListItem {
       displayName
     }
   }
-  netWeight
-  netWeightUnit {
-    id
-  }
   notes
   priceEstimate {
     estimated {
@@ -223,21 +228,20 @@ fragment listFeed_line on ShoppingListItem {
   }
   priority
   purchaseHistory {
-    lastPurchaseDate
-    previouslyPurchased
+    lastPurchasedAt
+    wasPreviouslyPurchased
     purchaseCount
   }
   purchaseInfo {
     ...ShoppingListItemPurchaseInfoFragment
   }
-  quantity
   quantityInput
   shoppingList {
     id
     version
   }
-  sortOrder
-  source {
+  positionKey
+  sourceInfo {
     addedContext
     isFromMealPlan
   }
@@ -254,12 +258,9 @@ fragment listFeed_line on ShoppingListItem {
       amount
       currencyCode
     }
-    substitute
+    isSubstitute
   }
-  unit {
-    id
-  }
-  unitName
+  unitLabel
   updatedAt
   version
 }
@@ -269,8 +270,9 @@ fragment listFeed_lineItem on Item {
   id
   canEdit
   canSuggest
-  displayUnit {
-    id
+  netWeight {
+    value
+    unitId
   }
   images {
     id
@@ -280,7 +282,7 @@ fragment listFeed_lineItem on Item {
   imageUrl
   photos {
     id
-    credit {
+    imageCredit {
       license
       licenseUrl
       sourceUrl
@@ -308,8 +310,10 @@ fragment listFeed_lineItem on Item {
       potassium
       protein
       saturatedFat
-      servingSize
-      servingUnit
+      servingSize {
+        value
+        unitText
+      }
       sodium
       totalCarbs
       totalFat
@@ -361,8 +365,8 @@ fragment listFeed_collaborator on ShoppingListCollaborator {
   }
   collaboratorId
   email
-  invitedAt
-  invitedBy {
+  sentAt
+  inviter {
     id
     displayName
     email

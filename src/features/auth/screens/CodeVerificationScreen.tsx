@@ -134,7 +134,7 @@ export function CodeVerificationScreen({
   // Under `gate` the root navigator swaps this screen away as the flag flips, so
   // rendering nothing avoids a stale frame; the other contexts navigate
   // themselves and must stay mounted to do it.
-  if (context === 'gate' && (!user || user.emailVerified)) {
+  if (context === 'gate' && (!user || user.isEmailVerified)) {
     return null;
   }
 
@@ -160,7 +160,7 @@ export function CodeVerificationScreen({
     }
 
     // A patch: the store's updateUser assigns these fields onto the existing user.
-    updateUser({ emailVerified: true });
+    updateUser({ isEmailVerified: true });
 
     if (context === 'inApp') {
       // Pushed over the app, so it owns its dismissal — leaving it to the root

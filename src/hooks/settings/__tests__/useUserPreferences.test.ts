@@ -11,7 +11,9 @@ import {
 
 const signIn = (id: string | null) =>
   useStore.setState({
-    user: id ? { id, email: null, emailVerified: true, onBoarded: true } : null,
+    user: id
+      ? { id, email: null, isEmailVerified: true, isOnboarded: true }
+      : null,
   });
 
 const holdPreferences = (map: Record<string, UserPreferences>) =>

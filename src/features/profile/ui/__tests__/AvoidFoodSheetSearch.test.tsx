@@ -28,7 +28,7 @@ const TURKEY_BACON = { id: 'turkey-bacon', name: 'Turkey Bacon' };
 /** A server whose search finds `foods`, for any term. */
 const finding = (foods: Array<{ id: string; name: string }>) =>
   new EdgeServer().answers(SearchAvoidableFoodsDocument, {
-    searchItems: { edges: foods.map(node => ({ node })) },
+    searchItemsConnection: { edges: foods.map(node => ({ node })) },
   });
 
 const MILK = { id: 'milk', name: 'Milk' };
@@ -40,7 +40,7 @@ const suggesting = (
   server = new EdgeServer(),
 ) =>
   server.answers(CommonlyAvoidedFoodsDocument, {
-    items: { edges: foods.map(node => ({ node })) },
+    itemsConnection: { edges: foods.map(node => ({ node })) },
   });
 
 const searches = (server: EdgeServer) =>
@@ -59,12 +59,12 @@ const type = (text: string) => {
 const row = (id: string) =>
   screen.queryByTestId(profileTestIDs.avoidCandidate(id));
 
-/** The `filters` the document sends `searchItems`, as plain values. */
+/** The `filters` the document sends `searchItemsConnection`, as plain values. */
 const searchFilters = () => {
   let filters: unknown;
   visit(SearchAvoidableFoodsDocument, {
     Field(field) {
-      if (field.name.value !== 'searchItems') return;
+      if (field.name.value !== 'searchItemsConnection') return;
       const argument = field.arguments?.find(
         arg => arg.name.value === 'filters',
       );

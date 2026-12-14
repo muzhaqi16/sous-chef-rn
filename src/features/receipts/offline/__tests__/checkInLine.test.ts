@@ -41,12 +41,12 @@ describe('checkInLineOf', () => {
         purchaseId: 'pur-1',
         pantryItemId: 'pi-1',
         item: { id: 'item-mayo' },
-        amount: { packages: { count: 1 } },
+        quantity: { packages: { count: 1 } },
         totalPaid: { amount: 6.49, currencyCode: 'USD' },
         discount: { amount: 1, currencyCode: 'USD' },
         rawText: 'MAYONNAISE AC',
         resolvedBy: ReceiptMatchMethod.Search,
-        edited: false,
+        wasEdited: false,
       },
     });
   });
@@ -85,7 +85,7 @@ describe('checkInLineOf', () => {
       input: {
         item: { inline: { id: 'item-new', name: 'Cubanelle pepper' } },
         resolvedBy: null,
-        edited: true,
+        wasEdited: true,
       },
     });
     expect(result).not.toHaveProperty('input.discount');
@@ -104,8 +104,8 @@ describe('checkInLineOf', () => {
     expect(result).toMatchObject({
       input: {
         shoppingListItemId: 'line-eggs',
-        amount: { measured: { quantity: 12, unitId: 'unit-pc' } },
-        stock: false,
+        quantity: { measured: { value: 12, unit: { id: 'unit-pc' } } },
+        shouldAddToPantry: false,
       },
     });
     expect(result).not.toHaveProperty('input.pantryItemId');
@@ -140,7 +140,7 @@ describe('checkInLineOf', () => {
     });
 
     expect(result).toMatchObject({
-      input: { resolvedBy: ReceiptMatchMethod.Search, edited: true },
+      input: { resolvedBy: ReceiptMatchMethod.Search, wasEdited: true },
     });
   });
 
@@ -159,7 +159,7 @@ describe('checkInLineOf', () => {
     });
 
     expect(result).toMatchObject({
-      input: { resolvedBy: ReceiptMatchMethod.Search, edited: true },
+      input: { resolvedBy: ReceiptMatchMethod.Search, wasEdited: true },
     });
   });
 
@@ -229,7 +229,7 @@ describe('checkInLineOf', () => {
     expect(result).toMatchObject({
       input: {
         purchaseId: 'pur-1',
-        stock: false,
+        shouldAddToPantry: false,
         existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
         totalPaid: { amount: 4, currencyCode: 'USD' },
       },

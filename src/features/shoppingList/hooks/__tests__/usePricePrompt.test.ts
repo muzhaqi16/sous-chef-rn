@@ -15,11 +15,11 @@ import { PricePromptReadinessDocument } from '../usePricePrompt.generated';
 /** The signed-in person working in `list-1`; the server says whether its prices are enough. */
 const given = async ({
   account = [anAccount({ id: 'user-1', pricesOn: null })],
-  readiness = { enough: true },
+  readiness = { hasEnoughData: true },
   pricesOffered = true,
 }: {
   account?: Seed[];
-  readiness?: { enough: boolean } | null;
+  readiness?: { hasEnoughData: boolean } | null;
   pricesOffered?: boolean;
 } = {}) => {
   useStore.setState({ selectedShoppingListId: 'list-1' });
@@ -70,7 +70,7 @@ describe('usePricePrompt', () => {
   });
 
   it('does not ask before price data is enough', async () => {
-    await given({ readiness: { enough: false } });
+    await given({ readiness: { hasEnoughData: false } });
 
     expect(asked()).toHaveLength(0);
   });
@@ -116,10 +116,10 @@ describe('usePricePrompt', () => {
 
     press(label);
 
-    expect(useStore.getState().budgetAndPrices).toBe(pricesOn);
+    expect(useStore.getState().isBudgetAndPricesEnabled).toBe(pricesOn);
     await drainTimers();
     expect(server.requestsFor(UpdateUserPreferencesDocument)).toEqual([
-      { input: { shopping: { budgetAndPrices: pricesOn } } },
+      { input: { shopping: { isBudgetAndPricesEnabled: pricesOn } } },
     ]);
   });
 });

@@ -11,10 +11,10 @@ fragment ShoppingListReaders on ShoppingList {
     currencyCode
   }
   canMoveToPantry
+  completedAt
   completedItems
-  completedShopDate
   completionRate
-  currency
+  currencyCode
   description
   home {
     id
@@ -23,10 +23,12 @@ fragment ShoppingListReaders on ShoppingList {
   }
   homeId
   isDefault
+  isPriceTrackingEnabled
   isPublic
   isRecurring
+  isReminderEnabled
   name
-  nextRecurringDate
+  nextRecurrenceOn
   ownerships {
     id
     user {
@@ -41,12 +43,10 @@ fragment ShoppingListReaders on ShoppingList {
     }
     userId
   }
-  priceTracking
   recurringInterval
   recurringPattern
   remainingItems
-  reminderDate
-  reminderEnabled
+  reminderOn
   shareCode
   shareLink {
     universal

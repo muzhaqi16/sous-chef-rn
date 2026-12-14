@@ -18,23 +18,24 @@ import {
 type Preferences = NonNullable<AccountRow['notificationPreferences']>;
 
 const toSettings = (preferences: Preferences): NotificationSettings => ({
-  emailEnabled: preferences.emailEnabled,
-  pushEnabled: preferences.pushEnabled,
-  expirationNotifications: preferences.expirationNotifications,
+  isEmailEnabled: preferences.isEmailEnabled,
+  isPushEnabled: preferences.isPushEnabled,
+  isExpirationNotificationsEnabled:
+    preferences.isExpirationNotificationsEnabled,
   expirationNotificationFrequency: preferences.expirationNotificationFrequency,
   expirationDaysThreshold: preferences.expirationDaysThreshold,
-  lowStockAlerts: preferences.lowStockAlerts,
-  pantryChanges: preferences.pantryChanges,
-  shoppingListUpdates: preferences.shoppingListUpdates,
-  collaborationInvites: preferences.collaborationInvites,
-  homeInvites: preferences.homeInvites,
-  sharedListUpdates: preferences.sharedListUpdates,
-  recipeRecommendations: preferences.recipeRecommendations,
-  mealPlanReminders: preferences.mealPlanReminders,
-  cookingReminders: preferences.cookingReminders,
-  weeklyDigest: preferences.weeklyDigest,
-  monthlyReport: preferences.monthlyReport,
-  quietHoursEnabled: preferences.quietHoursEnabled,
+  isLowStockAlertsEnabled: preferences.isLowStockAlertsEnabled,
+  isPantryChangesEnabled: preferences.isPantryChangesEnabled,
+  isShoppingListUpdatesEnabled: preferences.isShoppingListUpdatesEnabled,
+  isCollaborationInvitesEnabled: preferences.isCollaborationInvitesEnabled,
+  isHomeInvitesEnabled: preferences.isHomeInvitesEnabled,
+  isSharedListUpdatesEnabled: preferences.isSharedListUpdatesEnabled,
+  isRecipeRecommendationsEnabled: preferences.isRecipeRecommendationsEnabled,
+  isMealPlanRemindersEnabled: preferences.isMealPlanRemindersEnabled,
+  isCookingRemindersEnabled: preferences.isCookingRemindersEnabled,
+  isWeeklyDigestEnabled: preferences.isWeeklyDigestEnabled,
+  isMonthlyReportEnabled: preferences.isMonthlyReportEnabled,
+  isQuietHoursEnabled: preferences.isQuietHoursEnabled,
   quietHoursStart:
     preferences.quietHoursStart ?? UNSTATED_SETTINGS.quietHoursStart,
   quietHoursEnd: preferences.quietHoursEnd ?? UNSTATED_SETTINGS.quietHoursEnd,
@@ -80,36 +81,85 @@ function keysOf<T extends object>(table: {
 }
 
 const CHANNELS_KEYS = keysOf<ChannelsInput>({
-  emailEnabled: true,
-  pushEnabled: true,
+  isEmailEnabled: true,
+  isPushEnabled: true,
 });
 
 const EXPIRATION_KEYS = keysOf<ExpirationInput>({
-  expirationNotifications: true,
+  isExpirationNotificationsEnabled: true,
   expirationNotificationFrequency: true,
   expirationDaysThreshold: true,
 });
 
 const FEATURES_KEYS = keysOf<FeaturesInput>({
-  lowStockAlerts: true,
-  pantryChanges: true,
-  shoppingListUpdates: true,
-  collaborationInvites: true,
-  homeInvites: true,
-  sharedListUpdates: true,
-  recipeRecommendations: true,
-  mealPlanReminders: true,
-  cookingReminders: true,
-  weeklyDigest: true,
-  monthlyReport: true,
+  isLowStockAlertsEnabled: true,
+  isPantryChangesEnabled: true,
+  isShoppingListUpdatesEnabled: true,
+  isCollaborationInvitesEnabled: true,
+  isHomeInvitesEnabled: true,
+  isSharedListUpdatesEnabled: true,
+  isRecipeRecommendationsEnabled: true,
+  isMealPlanRemindersEnabled: true,
+  isCookingRemindersEnabled: true,
+  isWeeklyDigestEnabled: true,
+  isMonthlyReportEnabled: true,
 });
 
 const QUIET_HOURS_KEYS = keysOf<QuietHoursInput>({
-  quietHoursEnabled: true,
+  isQuietHoursEnabled: true,
   quietHoursStart: true,
   quietHoursEnd: true,
   quietHoursTimezone: true,
 });
+
+const PREFERENCE_KEYS: readonly FlatPreferenceKey[] = [
+  ...CHANNELS_KEYS,
+  ...EXPIRATION_KEYS,
+  ...FEATURES_KEYS,
+  ...QUIET_HOURS_KEYS,
+];
+
+/** The preferences the input names, as the account's row holds them. */
+type PreferenceColumns = Pick<Preferences, FlatPreferenceKey>;
+
+/** A change under the server's names; a setting it leaves out is undefined. */
+const toColumns = (
+  settings: Partial<NotificationSettings>,
+): { [K in FlatPreferenceKey]: PreferenceColumns[K] | undefined } => ({
+  isEmailEnabled: settings.isEmailEnabled,
+  isPushEnabled: settings.isPushEnabled,
+  isExpirationNotificationsEnabled: settings.isExpirationNotificationsEnabled,
+  expirationNotificationFrequency: settings.expirationNotificationFrequency,
+  expirationDaysThreshold: settings.expirationDaysThreshold,
+  isLowStockAlertsEnabled: settings.isLowStockAlertsEnabled,
+  isPantryChangesEnabled: settings.isPantryChangesEnabled,
+  isShoppingListUpdatesEnabled: settings.isShoppingListUpdatesEnabled,
+  isCollaborationInvitesEnabled: settings.isCollaborationInvitesEnabled,
+  isHomeInvitesEnabled: settings.isHomeInvitesEnabled,
+  isSharedListUpdatesEnabled: settings.isSharedListUpdatesEnabled,
+  isRecipeRecommendationsEnabled: settings.isRecipeRecommendationsEnabled,
+  isMealPlanRemindersEnabled: settings.isMealPlanRemindersEnabled,
+  isCookingRemindersEnabled: settings.isCookingRemindersEnabled,
+  isWeeklyDigestEnabled: settings.isWeeklyDigestEnabled,
+  isMonthlyReportEnabled: settings.isMonthlyReportEnabled,
+  isQuietHoursEnabled: settings.isQuietHoursEnabled,
+  quietHoursStart: settings.quietHoursStart,
+  quietHoursEnd: settings.quietHoursEnd,
+  quietHoursTimezone: settings.quietHoursTimezone,
+});
+
+/** The columns among `keys` a change states, leaving out the ones it does not. */
+function statedColumns<K extends FlatPreferenceKey>(
+  columns: { [P in K]: PreferenceColumns[P] | undefined },
+  keys: readonly K[],
+): Partial<Pick<PreferenceColumns, K>> {
+  const stated: Partial<Pick<PreferenceColumns, K>> = {};
+  for (const key of keys) {
+    const value = columns[key];
+    if (value !== undefined) stated[key] = value;
+  }
+  return stated;
+}
 
 /** The keys of `flat` in `keys`, a null sent as omitted; `undefined` when none is present. */
 function pickBucket<K extends FlatPreferenceKey>(
@@ -126,11 +176,9 @@ function pickBucket<K extends FlatPreferenceKey>(
   return present ? bucket : undefined;
 }
 
-/** A settings key with no home in the input schema makes the call site fail to compile. */
+/** The input for the stated columns, each in its bucket. */
 function toNestedInput(
-  flat: FlatPreferencesInput & {
-    [K in Exclude<keyof NotificationSettings, FlatPreferenceKey>]?: never;
-  },
+  flat: FlatPreferencesInput,
 ): UpdateNotificationPreferencesInput {
   const input: UpdateNotificationPreferencesInput = {};
   const channels = pickBucket(flat, CHANNELS_KEYS);
@@ -153,17 +201,18 @@ async function saveSettings(
     write: LocalWriteSend<{ input: UpdateNotificationPreferencesInput }>,
   ) => Promise<{ data?: unknown; error?: unknown }>,
 ): Promise<boolean> {
+  const fields = statedColumns(toColumns(updates), PREFERENCE_KEYS);
   const settled = await sendLocalWrite(
     cache,
     updateNotificationPreferencesWrite,
-    { input: toNestedInput(updates) },
+    { input: toNestedInput(fields) },
     mutate,
     {
       fallback: t('notifications.updateFailed'),
       // The screen alerts off the returned boolean; the timezone sync logs.
       present: 'none',
     },
-    { userId, fields: { ...updates } },
+    { userId, fields },
   );
   return settled.status !== 'failed';
 }

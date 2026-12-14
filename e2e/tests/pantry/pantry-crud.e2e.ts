@@ -150,7 +150,7 @@ describe('Pantry CRUD', () => {
       await pantryScreen.addItem(itemName, '0.25', 'kg');
 
       await pantryScreen.expectItemInPantry(itemName);
-      // Only a unit with `displayAsFraction: false` opts out of fractions.
+      // Only a unit with `isDisplayedAsFraction: false` opts out of fractions.
       await pantryScreen.expectQuantityRendered('1/4 kg');
     });
 

@@ -222,7 +222,10 @@ describe('prepareReplay', () => {
         }),
       );
 
-      expect(replayed.input).toMatchObject({ id: 'row-1', forceAdd: true });
+      expect(replayed.input).toMatchObject({
+        id: 'row-1',
+        shouldForceAdd: true,
+      });
     });
 
     it('leaves an update to the stack it names', async () => {
@@ -232,7 +235,7 @@ describe('prepareReplay', () => {
         }),
       );
 
-      expect(replayed.input).not.toHaveProperty('forceAdd');
+      expect(replayed.input).not.toHaveProperty('shouldForceAdd');
     });
   });
 });

@@ -10,11 +10,11 @@ import {
  */
 const catalogPage: FieldPolicy<StoreObject> = {
   merge(existing, incoming, { readField }) {
-    if (readField<boolean>('catalogAvailable', incoming) !== false) {
+    if (readField<boolean>('isCatalogAvailable', incoming) !== false) {
       return incoming;
     }
     return existing !== undefined &&
-      readField<boolean>('catalogAvailable', existing) === true
+      readField<boolean>('isCatalogAvailable', existing) === true
       ? existing
       : incoming;
   },
@@ -39,7 +39,7 @@ export const recipesTypePolicies: TypePolicies = {
       // own entry: an unscreened one must never answer for it. No `today`: a new
       // day keeps the last ranking until the server answers for it.
       recipeSuggestions: {
-        keyArgs: ['homeId', 'excludeDietaryConflicts'],
+        keyArgs: ['homeId', 'shouldExcludeDietaryConflicts'],
         merge: (_existing: unknown, incoming: unknown) => incoming,
       },
       catalogRecipesByIngredients: catalogPage,

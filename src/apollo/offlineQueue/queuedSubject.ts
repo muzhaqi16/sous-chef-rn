@@ -4,6 +4,7 @@ import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import type { WriteSubject } from '#apollo/pendingWrites/types';
 import type { QueuedMutation, RowAdoption } from './types';
 import { isRecord } from '#utils/isRecord';
+import { versionOf } from '#apollo/utils/returnedVersion';
 import type { Holds } from '#replica/rowTables';
 
 export interface QueuedSubject {
@@ -91,6 +92,58 @@ export function queuedSubject({
       (inputTypeNameOf(mutation)?.startsWith('Create') ?? false));
 
   return { subjectIds, sourceIds, mintedIds: mints ? subjectIds : [] };
+}
+
+/** Each row a write states a version for, with that version: its own, or each listed entry's. */
+export function statedVersions({
+  mutation,
+  variables,
+}: {
+  mutation: DocumentNode;
+  variables?: QueuedMutation['variables'];
+}): Map<string, number> {
+  const stated = new Map<string, number>();
+  restatedVersions({ mutation, variables }, (rowId, version) => {
+    stated.set(rowId, version);
+    return version;
+  });
+  return stated;
+}
+
+/**
+ * A write's input with each version it states put as `restate` says: the
+ * input's own `version` for its one subject, each listed entry's for a list.
+ * The same input when none changes; undefined with no input.
+ */
+export function restatedVersions(
+  {
+    mutation,
+    variables,
+  }: { mutation: DocumentNode; variables?: QueuedMutation['variables'] },
+  restate: (rowId: string, version: number) => number,
+): Record<string, unknown> | undefined {
+  const fields: unknown = variables?.input;
+  if (!isRecord(fields)) return undefined;
+  const subject = subjectOf(mutation);
+  const key = subject.key ?? 'id';
+  const rowKey = subject.rowKey ?? 'id';
+  const value = fields[key];
+  if (!Array.isArray(value)) {
+    const version = versionOf(fields);
+    if (!isId(value) || version === undefined) return fields;
+    const next = restate(value, version);
+    return next === version ? fields : { ...fields, version: next };
+  }
+  const entries = value.map((entry: unknown) => {
+    const rowId = entryId(entry, rowKey);
+    const version = versionOf(entry);
+    if (!isRecord(entry) || !isId(rowId) || version === undefined) return entry;
+    const next = restate(rowId, version);
+    return next === version ? entry : { ...entry, version: next };
+  });
+  return entries.some((entry, at) => entry !== value[at])
+    ? { ...fields, [key]: entries }
+    : fields;
 }
 
 /**
@@ -228,6 +281,7 @@ export type SubjectIdKey =
   | 'recipeId'
   | 'mealPlanId'
   | 'batchId'
+  | 'reviewId'
   | 'clientId'
   | 'newRecipeId';
 
@@ -246,6 +300,7 @@ export type NeverQueuedReference =
   | 'grossWeightUnitId'
   // Catalog rows are created online only.
   | 'brandId'
+  | 'variationId'
   // Store chains are server-owned reference data.
   | 'chainId'
   // One per user, minted by the server at sign-up.

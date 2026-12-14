@@ -208,8 +208,8 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   ) => {
     setSelectedStorageLocationId(locationId);
     // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.temperature && location.temperature !== 'NONE') {
-      setStorageState(location.temperature);
+    if (location?.storageState && location.storageState !== 'NONE') {
+      setStorageState(location.storageState);
     }
   };
 

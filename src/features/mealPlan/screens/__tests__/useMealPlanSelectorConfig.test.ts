@@ -12,8 +12,8 @@ const week = (id: string, startDate: string, endDate: string): ListedPlan => ({
   name: id,
   description: null,
   planType: 'WEEKLY',
-  startDate,
-  endDate,
+  startsOn: startDate,
+  endsOn: endDate,
   homeId: null,
 });
 

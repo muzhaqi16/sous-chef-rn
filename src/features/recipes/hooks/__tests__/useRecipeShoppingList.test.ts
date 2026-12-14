@@ -197,8 +197,7 @@ const sentRow = (
 ) => ({
   id: rowId(n),
   item: { inline: { id: typedItemId(n), name } },
-  quantity: 2,
-  unit: { id: 'unit-cup' },
+  quantity: { value: 2, unit: { id: 'unit-cup' } },
   recipeContext: {
     recipeId: 'recipe-1',
     recipeIngredientId,
@@ -382,7 +381,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
         id: rowId(1),
         itemName: 'Flour',
         quantity: 2,
-        unitName: 'cup',
+        unitLabel: 'cup',
         // The item the request sends the typed name under.
         item: expect.objectContaining({ id: typedItemId(1) }),
       }),
@@ -519,7 +518,11 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
         {
           input: {
             shoppingListId: listId,
-            items: [expect.objectContaining({ quantity: 2 })],
+            items: [
+              expect.objectContaining({
+                quantity: { value: 2, unit: { id: 'unit-cup' } },
+              }),
+            ],
           },
         },
       ]);

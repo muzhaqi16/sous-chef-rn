@@ -737,9 +737,9 @@ describe('classifyError — a disposition decides what the code does not', () =>
 describe('a batch answer, row by row', () => {
   const answer = (...dispositions: string[]) => ({
     results: [
-      { success: true, failure: null },
+      { didSucceed: true, failure: null },
       ...dispositions.map((disposition, index) => ({
-        success: false,
+        didSucceed: false,
         failure: { code: `ROW_${index}`, disposition },
       })),
     ],

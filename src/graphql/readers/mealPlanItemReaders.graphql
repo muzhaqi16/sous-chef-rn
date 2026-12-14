@@ -5,11 +5,11 @@ fragment MealPlanItemReaders on MealPlanItem {
   completedAt
   cookingLogId
   customMealName
-  date
   isCompleted
   mealPlanId
   mealType
   notes
+  plannedOn
   recipe {
     id
     version

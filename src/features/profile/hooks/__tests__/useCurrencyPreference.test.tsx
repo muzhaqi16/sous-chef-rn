@@ -24,8 +24,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'ada@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     preferredCurrency: 'USD',
   });
@@ -48,13 +48,25 @@ const CURRENCIES = theReference({
   currencies: [
     {
       id: 'c-usd',
-      code: 'USD',
+      currencyCode: 'USD',
       name: 'US Dollar',
       symbol: '$',
       isActive: true,
     },
-    { id: 'c-eur', code: 'EUR', name: 'Euro', symbol: '€', isActive: true },
-    { id: 'c-ltl', code: 'LTL', name: 'Litas', symbol: 'Lt', isActive: false },
+    {
+      id: 'c-eur',
+      currencyCode: 'EUR',
+      name: 'Euro',
+      symbol: '€',
+      isActive: true,
+    },
+    {
+      id: 'c-ltl',
+      currencyCode: 'LTL',
+      name: 'Litas',
+      symbol: 'Lt',
+      isActive: false,
+    },
   ],
 });
 

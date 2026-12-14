@@ -9,23 +9,22 @@ import { useTranslation } from '#i18n';
 import { nextRecurringList } from '#features/shoppingList/utils/nextRecurringList';
 import { useCopyShoppingList } from './useCopyShoppingList';
 import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import {
+  useCancelListSchedule,
+  useListSchedule,
+} from '#features/shoppingList/offline/listStateWrites';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { toastService } from '#services/toastService';
-import {
-  cancelRecurringWrite,
-  createRecurringShoppingListWrite,
-} from '#features/shoppingList/offline/localWrites';
 import { readListRow } from '#features/shoppingList/offline/readListRow';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function useRecurringShoppingList() {
   const { t } = useTranslation();
   const currency = usePreferredCurrency();
-  const setup = useLocalWrite(createRecurringShoppingListWrite, {
+  const setup = useListSchedule({
     fallback: t('shoppingListScreens.failedToSetRecurring'),
   });
-  const cancel = useLocalWrite(cancelRecurringWrite, {
+  const cancelRecurring = useCancelListSchedule({
     fallback: t('shoppingListScreens.failedToCancelRecurring'),
   });
   const {
@@ -34,37 +33,11 @@ export function useRecurringShoppingList() {
     copying: generating,
   } = useCopyShoppingList(t('shoppingListScreens.failedToGenerateNext'));
 
-  const setRecurring = async (
+  const setRecurring = (
     id: string,
     pattern: RepeatPattern,
     interval: number,
-  ): Promise<boolean> => {
-    const settled = await setup.send(
-      {
-        input: { id, recurringPattern: pattern, recurringInterval: interval },
-      },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: {
-          isRecurring: true,
-          recurringPattern: pattern,
-          recurringInterval: interval,
-        },
-      },
-    );
-    return settled.status !== 'failed';
-  };
-
-  const cancelRecurring = async (id: string): Promise<boolean> => {
-    const settled = await cancel.send(
-      { input: { id } },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { isRecurring: false },
-      },
-    );
-    return settled.status !== 'failed';
-  };
+  ): Promise<boolean> => setup.schedule(id, pattern, interval);
 
   /** The next occurrence's list id, or null when it could not be rolled. */
   const generateNext = async (id: string): Promise<string | null> => {
@@ -100,7 +73,7 @@ export function useRecurringShoppingList() {
 
     // The occurrence is the list, not its lines: refused lines are already
     // taken back and reported, and holding the pointer would roll it twice.
-    await advancePointer(id, recurrence, derived.nextRecurringDate);
+    await advancePointer(id, recurrence, derived.nextRecurrenceOn);
 
     if (derived.skipped.length > 0) {
       toastService.info(
@@ -113,7 +86,7 @@ export function useRecurringShoppingList() {
   };
 
   /**
-   * Moves the source list's `nextRecurringDate` on. Both schedule fields are
+   * Moves the source list's `nextRecurrenceOn` on. Both schedule fields are
    * nullable and the input's are not, so a list recurring without them keeps
    * its pointer rather than having one guessed for it. The server also stamps
    * `lastRecurredAt` here, which no client input reaches.
@@ -124,19 +97,16 @@ export function useRecurringShoppingList() {
       recurringPattern: RepeatPattern | null;
       recurringInterval: number | null;
     },
-    nextRecurringDate: string,
+    nextRecurrenceOn: string,
   ) {
     const { recurringPattern, recurringInterval } = recurrence;
     if (recurringPattern == null || recurringInterval == null) return;
 
-    await setup.send(
-      {
-        input: { id, recurringPattern, recurringInterval, nextRecurringDate },
-      },
-      {
-        entity: { __typename: 'ShoppingList', id },
-        fields: { nextRecurringDate },
-      },
+    await setup.advance(
+      id,
+      recurringPattern,
+      recurringInterval,
+      nextRecurrenceOn,
     );
   }
 

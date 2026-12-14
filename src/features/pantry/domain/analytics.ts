@@ -65,7 +65,7 @@ export interface WasteAnalytics {
   readonly periodStart: string;
   readonly periodEnd: string;
   readonly valueByCurrency: readonly Money[];
-  readonly wasteByReason: readonly (Share & { reason: WasteReason })[];
+  readonly wasteByReason: readonly (Share & { wasteReason: WasteReason })[];
   readonly topWastedItems: readonly (RankedFood & {
     valueByCurrency: readonly Money[];
   })[];
@@ -75,8 +75,9 @@ export interface WasteAnalytics {
 /** What a period's additions or uses came to in one unit. */
 export interface UnitTotal {
   readonly unitId: string;
-  readonly unitName: string;
-  readonly unitSymbol: string;
+  /** Null when the answer names no unit. */
+  readonly unitName: string | null;
+  readonly unitSymbol: string | null;
   readonly totalQuantity: number;
   readonly count: number;
   readonly unit: LabelledUnit | null;
@@ -115,13 +116,13 @@ export interface LedgerAnalytics {
     readonly additionCost: readonly Money[];
   }[];
   readonly costAnalytics: {
-    readonly totalSpent: readonly Money[];
+    readonly totalSpentByCurrency: readonly Money[];
     readonly averageCostPerUnit: readonly UnitCost[];
     readonly costByStore: readonly {
       readonly storeId: string | null;
       readonly storeName: string | null;
       readonly itemCount: number;
-      readonly totalSpent: readonly Money[];
+      readonly totalSpentByCurrency: readonly Money[];
       readonly averageCostPerUnit: readonly UnitCost[];
     }[];
   } | null;

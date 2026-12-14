@@ -2,6 +2,8 @@ import { findHeldPantryItemDuplicate } from '#entities/pantryItem/pantryItemData
 import { heldPantryLocations } from '#features/pantry/offline/useRowPantry';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
+import { useUnitIndex } from '#entities/unit/unitData';
+import { boughtAmountOf } from '#domain/stockAmount';
 
 interface UseAddToPantryArgs {
   pantryId: string | undefined;
@@ -14,6 +16,7 @@ interface UseAddToPantryArgs {
  */
 export function useAddToPantry({ pantryId }: UseAddToPantryArgs) {
   const intake = usePantryIntake(pantryId);
+  const units = useUnitIndex();
 
   const { restock } = usePantryRestock(pantryId);
 
@@ -47,12 +50,23 @@ export function useAddToPantry({ pantryId }: UseAddToPantryArgs) {
       present: 'none',
     });
 
-  /** The sheet adds one of a catalog item: the server fills the unit. */
-  const addItem = (itemId: string, itemName: string) =>
-    intake.addItem(itemName, {
+  /**
+   * The sheet adds one of a catalog item, in `unitId` where that unit counts,
+   * else one package: a stack held by weight or volume takes it at its size.
+   */
+  const addItem = (
+    itemId: string,
+    itemName: string,
+    unitId: string | null | undefined,
+  ) => {
+    const unit = unitId ? units.get(unitId) : undefined;
+    return intake.addItem(itemName, {
       item: { id: itemId },
-      amount: { measured: { quantity: 1 } },
+      amount: boughtAmountOf(1, {
+        heldUnit: unit ? { id: unit.id, type: unit.type } : null,
+      }),
     });
+  };
 
   return {
     addItem,

@@ -49,7 +49,17 @@ export function completeLocalStack(
 ): PantryItemFields {
   const quantity = row.quantity ?? 1;
   // The stated unit only: the API resolves an unstated one from data the device lacks.
-  const unit = row.unitId ? unitRef(row.unitId) : fields.unit;
+  const unit = row.unitId ? unitRef(row.unitId) : fields.trackingUnit;
+  const size = row.packageSize;
+  const units = unitsReadIn(
+    read,
+    size ? [unit.id, size.netWeightUnitId] : [unit.id],
+  );
+  const remaining = size
+    ? row.remainingNetWeight === undefined
+      ? quantity * size.netWeight
+      : row.remainingNetWeight
+    : null;
   const costPerUnit: PantryItemFields['costPerUnit'] = row.costPerUnit
     ? {
         __typename: 'CurrencyAmount',
@@ -72,27 +82,33 @@ export function completeLocalStack(
       firstNonBlank(row.itemId) ?? localItemIdFor(id),
       row.itemName,
     ),
-    quantity,
+    quantity: { __typename: 'Quantity', value: quantity },
     // Fresh stock: every package is whole, so what is held is the count.
     heldQuantity: quantity,
     stockBreakdown: {
       ...fields.stockBreakdown,
       fullPackages: Math.floor(quantity),
     },
-    unit,
-    amountLeft: readingOf(
-      unitsReadIn(read, [unit.id]).get(unit.id),
-      quantity,
-      unit.id,
-    ),
-    displayAmount: { ...fields.displayAmount, quantity, unit },
-    ...(row.packageSize && {
-      netWeight: row.packageSize.netWeight,
-      netWeightUnit: unitRef(row.packageSize.netWeightUnitId),
-      remainingNetWeight:
-        row.remainingNetWeight === undefined
-          ? quantity * row.packageSize.netWeight
-          : row.remainingNetWeight,
+    trackingUnit: unit,
+    amountLeft: readingOf(units.get(unit.id), quantity, unit.id),
+    displayAmount: { ...fields.displayAmount, value: quantity, unit },
+    ...(size && {
+      packageSize: {
+        ...readingOf(
+          units.get(size.netWeightUnitId),
+          size.netWeight,
+          size.netWeightUnitId,
+        ),
+        unit: unitRef(size.netWeightUnitId),
+      },
+      remaining:
+        remaining === null
+          ? null
+          : readingOf(
+              units.get(size.netWeightUnitId),
+              remaining,
+              size.netWeightUnitId,
+            ),
     }),
     ...(row.portions && {
       portionUnitId: row.portions.unitId,

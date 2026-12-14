@@ -56,7 +56,7 @@ describe('StoreModeHeader', () => {
 
   it('asks for the store when the list names none, and picks it here', async () => {
     const server = new EdgeServer().answers(SearchStoresDocument, {
-      stores: {
+      storesConnection: {
         edges: [{ node: { id: 'store-1', name: 'Aldi', address: null } }],
         totalCount: 1,
       },

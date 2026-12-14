@@ -3,7 +3,6 @@ fragment RecipeReaders on Recipe {
   id
   averageRating
   caloriesPerServing
-  category
   cookTimeMinutes
   createdBy {
     id
@@ -63,7 +62,6 @@ fragment RecipeReaders on Recipe {
     id
     proposed {
       caloriesPerServing
-      category
       cookTimeMinutes
       cuisines
       description
@@ -82,12 +80,14 @@ fragment RecipeReaders on Recipe {
         name
         notes
         preparation
-        quantity
+        quantity {
+          unit {
+            id
+          }
+          value
+        }
         section
         sortOrder
-        unit {
-          id
-        }
       }
       instructions {
         number
@@ -99,6 +99,7 @@ fragment RecipeReaders on Recipe {
       notes
       originalAuthor
       prepTimeMinutes
+      recipeCategory
       servings
       tags
       tips
@@ -113,13 +114,14 @@ fragment RecipeReaders on Recipe {
   rating3Count
   rating4Count
   rating5Count
+  recipeCategory
   reviewNote
   servings
-  source
   sourceMapping {
     id
     syncStatus
   }
+  sourceName
   sourceUrl
   status
   tags

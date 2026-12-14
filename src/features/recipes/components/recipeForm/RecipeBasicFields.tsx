@@ -52,24 +52,6 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
 
       <Controller
         control={control}
-        name="imageUrl"
-        render={({ field, fieldState }) => (
-          <FormInput
-            ref={field.ref}
-            label={t('recipes.imageUrl')}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            placeholder={t('recipes.imageUrlPlaceholder')}
-            keyboardType="url"
-            autoCapitalize="none"
-            error={fieldState.error?.message}
-          />
-        )}
-      />
-
-      <Controller
-        control={control}
         name="videoUrl"
         render={({ field, fieldState }) => (
           <FormInput

@@ -30,7 +30,7 @@ import {
   parsedReceipt,
 } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
-import { ResolveReceiptLinesDocument } from '../../hooks/useReceiptMatches.generated';
+import { ReceiptResolutionDocument } from '../../hooks/useReceiptMatches.generated';
 import {
   useReceiptDraftStore,
   type ReceiptDraft,
@@ -51,7 +51,7 @@ jest.mock('#hooks/navigation/useAppNavigation', () => ({
 }));
 
 type PrintedLine = Parameters<typeof parsedReceipt>[0][number];
-type Resolved = AnswerOf<typeof ResolveReceiptLinesDocument>;
+type Resolved = AnswerOf<typeof ReceiptResolutionDocument>;
 
 /** An item line as printed, at the price printed for it. */
 const item = (
@@ -104,9 +104,9 @@ const milkAndBread = (draft: Partial<ReceiptDraft> = {}) =>
 
 /** The API places the receipt at Giant Eagle, matching none of its lines. */
 const atGiantEagle = (
-  resolved: Partial<Resolved['resolveReceiptLines']> = {},
+  resolved: Partial<Resolved['receiptResolution']> = {},
 ): Resolved => ({
-  resolveReceiptLines: {
+  receiptResolution: {
     store: { ...GIANT_EAGLE, ...NOWHERE },
     lines: [],
     proposedStore: null,
@@ -119,7 +119,7 @@ const atGiantEagle = (
 /** The API: it records every check-in line and knows no unit the device does not. */
 const anApi = (resolved: Resolved = atGiantEagle()) =>
   new EdgeServer()
-    .answers(ResolveReceiptLinesDocument, resolved)
+    .answers(ReceiptResolutionDocument, resolved)
     .answersFrom(CreateReceiptCheckInDocument, checkInAnswer())
     .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
 
@@ -193,7 +193,7 @@ async function openReview(
       link: api.link,
     },
   );
-  if (matched) await api.answered(ResolveReceiptLinesDocument);
+  if (matched) await api.answered(ReceiptResolutionDocument);
   return view;
 }
 
@@ -489,7 +489,7 @@ describe('ReceiptReviewScreen Add', () => {
             lines: [
               {
                 clientId: '1',
-                confidence: ReceiptMatchConfidence.Low,
+                matchConfidence: ReceiptMatchConfidence.Low,
                 best: { method: ReceiptMatchMethod.Search, item: potatoes },
                 candidates: [{ item: potatoes }],
               },
@@ -619,7 +619,7 @@ describe('ReceiptReviewScreen Add', () => {
       }),
       {
         api: anApi().fails(
-          ResolveReceiptLinesDocument,
+          ReceiptResolutionDocument,
           new Error('Network request failed'),
         ),
       },
@@ -635,7 +635,7 @@ describe('ReceiptReviewScreen Add', () => {
         added: [0],
       }),
       {
-        api: anApi().holds(ResolveReceiptLinesDocument),
+        api: anApi().holds(ReceiptResolutionDocument),
         matched: false,
       },
     );
@@ -740,8 +740,8 @@ describe('ReceiptReviewScreen store', () => {
 
     // Picked: offered no more, and the lines are matched at that store.
     expect(screen.queryByTestId(receiptsTestIDs.reviewStoreOffer)).toBeNull();
-    await api.receives(ResolveReceiptLinesDocument, 2);
-    expect(api.requestsFor(ResolveReceiptLinesDocument)[1]).toEqual({
+    await api.receives(ReceiptResolutionDocument, 2);
+    expect(api.requestsFor(ReceiptResolutionDocument)[1]).toEqual({
       input: expect.objectContaining({ storeId: 'store-label' }),
     });
   });

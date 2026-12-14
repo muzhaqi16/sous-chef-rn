@@ -28,7 +28,7 @@ export function useDailyMeals(
   // A meal's day is a `LocalDate` key: compared as one, never through an
   // instant, which reads the key as UTC midnight.
   const selectedDay = toDateKey(selectedDate);
-  const dayMeals = meals.filter(meal => meal.date === selectedDay);
+  const dayMeals = meals.filter(meal => meal.plannedOn === selectedDay);
   const recipeNames = usePlannedRecipes(
     dayMeals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
   );
@@ -61,6 +61,6 @@ export function useDailyMeals(
     // A day with no meal yields no groups, core slots included.
     isEmpty: dailyMeals.length === 0,
     /** Date keys of every day holding a meal, for the calendar's markers. */
-    daysWithMeals: new Set(meals.map(meal => meal.date)),
+    daysWithMeals: new Set(meals.map(meal => meal.plannedOn)),
   };
 }

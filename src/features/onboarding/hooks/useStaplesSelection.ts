@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { TranslationKey } from '#i18n';
 import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
+import { stockAmountOf } from '#domain/stockAmount';
 import { errorService } from '#services/errorService';
 import { executeWriteWithFinally } from '#utils/finallyHelpers';
 import { useSelectedPantryId } from '#store/useAppStore';
@@ -78,11 +79,11 @@ export function useStaplesSelection() {
         const [added, removed] = await Promise.all([
           Promise.all(
             toAdd.map(item =>
-              // One in no unit: the server picks the one the pantry or the
-              // food is usually tracked in, never a recipe measure.
+              // One package, as the server read a staple naming no unit: eggs
+              // land as 1 piece, milk as its recorded pack, else as one counted.
               pantry.addItem(item.name, {
                 item: { id: item.id },
-                amount: { measured: { quantity: 1 } },
+                amount: stockAmountOf(1, { asPackages: true }),
                 storage: {
                   storageState: groupOf(item.storageState),
                   condition: 'GOOD',

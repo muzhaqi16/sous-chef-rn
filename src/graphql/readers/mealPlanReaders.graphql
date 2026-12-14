@@ -17,7 +17,7 @@ fragment MealPlanReaders on MealPlan {
   dietaryProfile {
     id
   }
-  endDate
+  endsOn
   homeId
   name
   nutritionGoalProgress {
@@ -70,7 +70,7 @@ fragment MealPlanReaders on MealPlan {
   }
   planType
   planServings: servings
-  startDate
+  startsOn
   updatedAt
   user {
     id

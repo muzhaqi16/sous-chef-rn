@@ -30,6 +30,7 @@ import type {
 import { UpdateRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import type {
   CreateRecipeInput,
+  QuantityInput,
   RecipeIngredientInput,
   UpdateRecipeInput,
 } from '#graphql/generated/schemaTypes';
@@ -45,6 +46,7 @@ import {
 } from './localWrites';
 import { useRecipeRows } from './recipeData';
 import { type UnitIndex, useUnitIndex } from '#entities/unit/unitData';
+import { unitRefInputOf } from '#entities/unit/unitRefInput';
 import { heldEntry } from '#utils/heldEntry';
 
 type ProposedLine = NonNullable<
@@ -56,8 +58,8 @@ const lineOf = (
   units: UnitIndex,
 ): EditableLine => ({
   name: line.name,
-  quantity: line.quantity,
-  unit: heldEntry(units, line.unit),
+  quantity: line.quantity?.value ?? null,
+  unit: heldEntry(units, line.quantity?.unit),
   item: line.item ? { id: line.item.id } : null,
   // A proposed revision's lines carry no line as written.
   originalText: 'originalText' in line ? line.originalText : null,
@@ -84,14 +86,13 @@ function editableOf(
     name: content.name,
     description: content.description,
     status: recipe.status,
-    imageUrl: content.imageUrl,
     videoUrl: content.videoUrl,
     servings: content.servings,
     prepTimeMinutes: content.prepTimeMinutes,
     cookTimeMinutes: content.cookTimeMinutes,
     caloriesPerServing: content.caloriesPerServing,
     difficulty: content.difficulty,
-    category: content.category,
+    recipeCategory: content.recipeCategory,
     cuisines: content.cuisines,
     diets: content.diets,
     healthGoals: content.healthGoals,
@@ -133,14 +134,31 @@ export function useEditableRecipe(recipeId: string | undefined) {
   };
 }
 
+/**
+ * A line's amount in its unit: by id where a held unit names it, else by the
+ * name typed. Undefined with no unit, as the API takes no amount without one.
+ */
+function quantityInputOf({
+  quantity,
+  unitId,
+  unitName,
+}: RecipeLineContent): QuantityInput | null | undefined {
+  if (quantity === null) return null;
+  const unit = unitId
+    ? unitRefInputOf({ id: unitId })
+    : unitName
+    ? { name: unitName }
+    : null;
+  return unit ? { value: quantity, unit } : undefined;
+}
+
 const lineInputOf = (
   line: RecipeLineContent,
   sortOrder: number,
 ): RecipeIngredientInput => ({
   name: line.name,
-  quantity: line.quantity,
+  quantity: quantityInputOf(line),
   ...(line.originalText && { originalText: line.originalText }),
-  unitId: line.unitId ?? undefined,
   itemId: line.itemId ?? undefined,
   preparation: line.preparation ?? undefined,
   section: line.section ?? undefined,
@@ -166,20 +184,17 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
       originalAuthor || source || sourceUrl
         ? {
             originalAuthor: originalAuthor ?? undefined,
-            source: source ?? undefined,
+            sourceName: source ?? undefined,
             sourceUrl: sourceUrl ?? undefined,
           }
         : undefined,
     ingredients: recipe.lines.map(lineInputOf),
     instructions: recipe.steps.map(text => ({ text })),
-    media: {
-      imageUrl: recipe.imageUrl ?? undefined,
-      videoUrl: recipe.videoUrl ?? undefined,
-    },
+    media: { videoUrl: recipe.videoUrl ?? undefined },
     metadata: {
       servings: recipe.servings ?? undefined,
       difficulty: recipe.difficulty ?? undefined,
-      category: recipe.category ?? undefined,
+      recipeCategory: recipe.recipeCategory ?? undefined,
       cuisines: listOrUnstated(recipe.cuisines),
     },
     timing: {
@@ -213,11 +228,11 @@ function updateInputOf(
     tags: [...content.tags],
     attribution: { originalAuthor: content.originalAuthor },
     instructions: content.steps.map(text => ({ text })),
-    media: { imageUrl: content.imageUrl, videoUrl: content.videoUrl },
+    media: { videoUrl: content.videoUrl },
     metadata: {
       servings: content.servings ?? undefined,
       difficulty: content.difficulty ?? undefined,
-      category: content.category ?? undefined,
+      recipeCategory: content.recipeCategory ?? undefined,
       cuisines: [...content.cuisines],
     },
     timing: {

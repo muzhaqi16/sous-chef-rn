@@ -14,9 +14,9 @@ interface AuthTokens {
   user: {
     id: string;
     email: string;
-    emailVerified: boolean;
+    isEmailVerified: boolean;
     role: string;
-    onBoarded: boolean;
+    isOnboarded: boolean;
     createdAt: string;
   };
 }
@@ -127,9 +127,9 @@ export async function getAuthTokens(): Promise<AuthTokens> {
               user {
                 id
                 email
-                emailVerified
+                isEmailVerified
                 role
-                onBoarded
+                isOnboarded
                 createdAt
                 # \`setAuth\` flattens these onto the store user. Without them an
                 # injected session has no name, so the header greets with the

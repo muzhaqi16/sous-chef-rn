@@ -113,7 +113,7 @@ fragment pantryReplica_pantryItem on PantryItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -121,7 +121,7 @@ fragment pantryReplica_pantryItem on PantryItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
@@ -144,7 +144,7 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   createdAt
   displayAmount {
-    quantity
+    value
     localizedSymbol
     fraction
     unit {
@@ -175,31 +175,25 @@ fragment pantryReplica_pantryItem on PantryItem {
   itemId
   itemName
   lastUsedAt
-  lowStockAlert
+  isLowStockAlertEnabled
   minQuantity
-  netWeight
-  netWeightUnit {
-    id
-  }
   packageBreakdown {
-    count
+    contentQuantity
     contentUnit {
       id
     }
-    perUnitNetWeight
-    perUnitNetWeightUnit {
-      id
-    }
-    totalNetWeight
     perUnit {
       value
       unitId
+      unit {
+        id
+      }
       metric {
         value
         unitId
         symbol
         localizedSymbol
-        displayAsFraction
+        isDisplayedAsFraction
         type
       }
       imperial {
@@ -207,7 +201,7 @@ fragment pantryReplica_pantryItem on PantryItem {
         unitId
         symbol
         localizedSymbol
-        displayAsFraction
+        isDisplayedAsFraction
         type
       }
     }
@@ -219,7 +213,7 @@ fragment pantryReplica_pantryItem on PantryItem {
         unitId
         symbol
         localizedSymbol
-        displayAsFraction
+        isDisplayedAsFraction
         type
       }
       imperial {
@@ -227,21 +221,24 @@ fragment pantryReplica_pantryItem on PantryItem {
         unitId
         symbol
         localizedSymbol
-        displayAsFraction
+        isDisplayedAsFraction
         type
       }
     }
   }
-  # netWeight read in each unit system, with the label's figure where it has one.
+  # Read in each unit system, with the label's figure where it has one.
   packageSize {
     value
     unitId
+    unit {
+      id
+    }
     metric {
       value
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -249,7 +246,7 @@ fragment pantryReplica_pantryItem on PantryItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
@@ -262,8 +259,10 @@ fragment pantryReplica_pantryItem on PantryItem {
   purchase {
     version
     id
-    purchaseDate
-    quantity
+    purchasedAt
+    quantity {
+      value
+    }
     unitPrice {
       amount
       currencyCode
@@ -273,8 +272,9 @@ fragment pantryReplica_pantryItem on PantryItem {
       currencyCode
     }
   }
-  quantity
-  # remainingNetWeight read in each unit system.
+  quantity {
+    value
+  }
   remaining {
     value
     unitId
@@ -283,7 +283,7 @@ fragment pantryReplica_pantryItem on PantryItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -291,11 +291,10 @@ fragment pantryReplica_pantryItem on PantryItem {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
-  remainingNetWeight
   remainingPortions
   restockQuantity
   # Where Still good moves the date once it has come.
@@ -324,7 +323,7 @@ fragment pantryReplica_pantryItem on PantryItem {
     amount
     currencyCode
   }
-  unit {
+  trackingUnit {
     id
   }
   updatedAt
@@ -336,10 +335,12 @@ fragment pantryReplica_batch on PantryItemBatch {
   version
   id
   batchNumber
-  quantity
+  quantity {
+    value
+  }
   status
   expiresOn
-  expiresAtIsManual
+  isExpiryManual
   # A stated date or a shelf-life estimate; null with no date.
   expiryKind
   costPerUnit {
@@ -358,11 +359,8 @@ fragment pantryReplica_batch on PantryItemBatch {
   isOpened
   openedAt
   depletedAt
-  # This package's own size, in the stack's net-weight unit; the stack's
-  # netWeight is only the default new stock inherits.
-  netWeight
-  remainingNetWeight
-  # netWeight read in each unit system, with the label's figure where it has one.
+  # This package's own size, read in each unit system with the label's figure
+  # where it has one; the stack's packageSize is only the default new stock inherits.
   packageSize {
     value
     unitId
@@ -371,7 +369,7 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -379,11 +377,10 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
-  # remainingNetWeight read in each unit system.
   remaining {
     value
     unitId
@@ -392,7 +389,7 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
     imperial {
@@ -400,7 +397,7 @@ fragment pantryReplica_batch on PantryItemBatch {
       unitId
       symbol
       localizedSymbol
-      displayAsFraction
+      isDisplayedAsFraction
       type
     }
   }
@@ -410,7 +407,7 @@ fragment pantryReplica_batch on PantryItemBatch {
   purchase {
     version
     id
-    purchaseDate
+    purchasedAt
   }
   createdAt
   updatedAt

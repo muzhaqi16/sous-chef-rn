@@ -14,7 +14,8 @@ export function inTrackingUnit(
   amount: number,
   unitId: string | null | undefined,
 ): number | null {
-  const trackingUnitId = heldRow(PANTRY_ITEM_TABLE, pantryItemId)?.unit.id;
+  const trackingUnitId = heldRow(PANTRY_ITEM_TABLE, pantryItemId)?.trackingUnit
+    .id;
   if (!unitId || unitId === trackingUnitId) return amount;
   const entered = unitIndexIn(heldReplica()).get(unitId);
   const factor = entered ? countFactorOver(entered, trackingUnitId) : null;

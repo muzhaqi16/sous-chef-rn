@@ -29,9 +29,9 @@ const typicalAt = (
   enough: boolean,
 ) => ({
   basis: 'PER_KG' as const,
-  scope,
+  priceScope: scope,
   medianPrice: dollars(medianPrice),
-  meetsMinimumSample: enough,
+  hasMinimumSample: enough,
   store: scope === 'STORE' ? { id } : null,
   chain: scope === 'CHAIN' ? { id } : null,
 });
@@ -48,7 +48,7 @@ interface Memory {
     normalizedPrice: number | null;
     basis: 'PER_KG' | 'EACH' | null;
     store: { id: string; name: string } | null;
-    onSale?: boolean;
+    isOnSale?: boolean;
   };
   usual?: {
     medianPrice: number;
@@ -67,8 +67,8 @@ const remembering = ({ lastPaid, usual, rows = [] }: Memory) =>
       householdPriceSummary: {
         lastPaid: lastPaid
           ? {
-              paidAt: PAID_AT,
-              onSale: lastPaid.onSale ?? false,
+              purchasedAt: PAID_AT,
+              isOnSale: lastPaid.isOnSale ?? false,
               unitPrice: dollars(lastPaid.unitPrice),
               unit: { id: JAR.id },
               normalizedPrice:
@@ -148,7 +148,7 @@ describe('what the household paid, at the shelf', () => {
           normalizedPrice: 14.3,
           basis: 'PER_KG',
           store: { id: 'store-1', name: 'Giant Eagle' },
-          onSale: true,
+          isOnSale: true,
         },
       }),
     );
@@ -157,7 +157,7 @@ describe('what the household paid, at the shelf', () => {
       price: t('labels.pricePer.kg', { price: usd(14.3) }),
       storeName: 'Giant Eagle',
       paidOn: formatMonthDay(new Date(PAID_AT)),
-      onSale: true,
+      isOnSale: true,
     });
     expect(result.current.usual).toBeNull();
   });
@@ -291,7 +291,7 @@ describe('a shelf price against the usual', () => {
     await server.answered(HouseholdUsualUnitPriceDocument);
 
     expect(server.requestsFor(HouseholdUsualUnitPriceDocument)).toEqual([
-      { itemId: 'pb', homeId: 'home-1', unitId: 'u-lb' },
+      { itemId: 'pb', homeId: 'home-1', unit: { id: 'u-lb' } },
     ]);
     expect(result.current.compareToUsual(5.99)).toBe(
       t('barcode.price.sameAsUsual', {

@@ -439,8 +439,7 @@ const refusedField = (
   switch (field) {
     case 'quantity':
       return 'left';
-    case 'remainingNetWeight':
-    case 'remainingNetWeightUnitId':
+    case 'remaining':
       return 'inside';
     case 'wasteReason':
       return 'answer';

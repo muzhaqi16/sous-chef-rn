@@ -267,7 +267,34 @@ describe('a location', () => {
     });
   });
 
-  it('is made the default', async () => {
+  it('is edited keeping the temperature and capacity it holds', async () => {
+    const server = openLocations({
+      held: [
+        PANTRY,
+        KITCHEN,
+        {
+          ...FRIDGE,
+          storageState: 'REFRIGERATED',
+          capacity: { value: 40, unitText: 'litres' },
+        },
+      ],
+      server: new EdgeServer().holds(UpdateStorageLocationDocument),
+    });
+
+    await pressIn('Fridge', t('labels.edit'));
+    await nameAndConfirm('Big fridge', t('labels.update'));
+    await server.receives(UpdateStorageLocationDocument);
+
+    expect(
+      server.requestsFor(UpdateStorageLocationDocument)[0]?.input,
+    ).toMatchObject({
+      id: FRIDGE.id,
+      storageState: 'REFRIGERATED',
+      capacity: { value: 40, unitText: 'litres' },
+    });
+  });
+
+  it('is made the default, against the version the device holds', async () => {
     const server = openLocations({
       server: new EdgeServer().holds(MarkStorageLocationAsDefaultDocument),
     });
@@ -279,6 +306,7 @@ describe('a location', () => {
       server.requestsFor(MarkStorageLocationAsDefaultDocument)[0]?.input,
     ).toEqual({
       id: KITCHEN.id,
+      version: 1,
     });
   });
 

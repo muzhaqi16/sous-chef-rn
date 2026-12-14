@@ -25,7 +25,10 @@ fragment useItemForEdit_item on Item {
   primaryUpc
   shelfLifeDays
   shelfLifeOpenedDays
-  netWeight
+  netWeight {
+    value
+    unitId
+  }
   netWeightKind
   baseDimension
   imageUrl
@@ -51,9 +54,6 @@ fragment useItemForEdit_item on Item {
   # transient and surface as a ConflictError / rate-limit error on submit.
   canEdit
   canSuggest
-  displayUnit {
-    id
-  }
   brands {
     id
     brand {

@@ -40,10 +40,10 @@ describe('a queued check-in', () => {
     createReceiptCheckIn: {
       __typename: 'CreateReceiptCheckInPayload',
       results: [
-        { index: 0, success: true, pantryItem: { id: 'held-stack' } },
+        { index: 0, didSucceed: true, pantryItem: { id: 'held-stack' } },
         {
           index: 2,
-          success: false,
+          didSucceed: false,
           failure: {
             code: 'VALIDATION_FAILED',
             issues: [{ path: 'totalPaid', message: 'Must be positive' }],
@@ -101,13 +101,13 @@ describe('a queued check-in', () => {
         createReceiptCheckIn: {
           __typename: 'CreateReceiptCheckInPayload',
           results: [
-            { index: 0, success: true, pantryItem: { id: 'pi-3' } },
+            { index: 0, didSucceed: true, pantryItem: { id: 'pi-3' } },
             {
               index: 1,
-              success: false,
+              didSucceed: false,
               failure: { code: 'VALIDATION_FAILED' },
             },
-            { index: 2, success: true, pantryItem: { id: 'pi-9' } },
+            { index: 2, didSucceed: true, pantryItem: { id: 'pi-9' } },
           ],
         },
       },
@@ -132,7 +132,7 @@ describe('a queued check-in', () => {
       {
         createReceiptCheckIn: {
           __typename: 'CreateReceiptCheckInPayload',
-          results: [{ index: 0, success: true, pantryItem: { id: 'pi-0' } }],
+          results: [{ index: 0, didSucceed: true, pantryItem: { id: 'pi-0' } }],
         },
       },
     );

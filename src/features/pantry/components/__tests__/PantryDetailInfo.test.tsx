@@ -20,7 +20,7 @@ const LITRES: Item = {
     name: 'liters',
     symbol: 'L',
     type: 'VOLUME',
-    displayAsFraction: false,
+    isDisplayedAsFraction: false,
     localizedSymbolForms: { one: 'L', other: 'L' },
     commonFractions: null,
   },
@@ -75,7 +75,7 @@ describe('PantryDetailInfo', () => {
       quantity: 5,
       costPerUnit: usd(0.59),
       totalCost: usd(2.95),
-      purchase: { purchaseDate: '2026-08-30T00:00:00Z', totalPrice: usd(2.95) },
+      purchase: { purchasedAt: '2026-08-30T00:00:00Z', totalPrice: usd(2.95) },
     });
 
     // A receipt's day is UTC midnight, the day it names in every zone.
@@ -112,7 +112,7 @@ describe('PantryDetailInfo', () => {
           costPerUnit: usd(0.59),
           totalCost: usd(2.95),
           purchase: {
-            purchaseDate: '2026-08-30T00:00:00Z',
+            purchasedAt: '2026-08-30T00:00:00Z',
             totalPrice: usd(2.95),
           },
         },

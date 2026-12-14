@@ -37,8 +37,8 @@ const PROFILE: ProfileSeed = { firstName: 'Ana', lastName: 'Lima' };
 /** The currencies the profile offers, as the device holds them. */
 const CURRENCIES = theReference({
   currencies: [
-    { id: 'cur-usd', code: 'USD', name: 'US Dollar', isActive: true },
-    { id: 'cur-eur', code: 'EUR', name: 'Euro', isActive: true },
+    { id: 'cur-usd', currencyCode: 'USD', name: 'US Dollar', isActive: true },
+    { id: 'cur-eur', currencyCode: 'EUR', name: 'Euro', isActive: true },
   ],
 });
 
@@ -124,8 +124,8 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
       canAccessDevTools: false,
     },
     isOnline: true,
@@ -208,7 +208,7 @@ describe('the profile screen', () => {
 describe('its banners', () => {
   it('ask an unverified address to be verified, and open that', async () => {
     useStore.setState(state => ({
-      user: state.user ? { ...state.user, emailVerified: false } : null,
+      user: state.user ? { ...state.user, isEmailVerified: false } : null,
     }));
     await openProfile();
 

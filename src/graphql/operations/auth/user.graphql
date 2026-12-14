@@ -1,8 +1,8 @@
 # QUERIES
 # ============================================
 
-query CanDeleteAccount {
-  canDeleteAccount {
+query AccountDeletionEligibility {
+  accountDeletionEligibility {
     canDelete
     blockers {
       type
@@ -37,7 +37,7 @@ mutation UpdateUserProfile($input: UpdateProfileInput!) {
         coverImage
         phone
         website
-        dateOfBirth
+        bornOn
         gender
         profileVisibility
         createdAt
@@ -133,7 +133,7 @@ mutation CompleteOnboarding {
         ...UserReaders
         role
         canAccessDevTools
-        onBoarded
+        isOnboarded
         createdAt
       }
     }

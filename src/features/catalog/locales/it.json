@@ -390,8 +390,6 @@
   },
   "itemSubtitle": {
     "percentRemaining": "({{percent}}% rimanente)",
-    "weight": "{{weight}} {{unit}}",
-    "weightRemaining": "{{weight}} {{unit}} rimanenti",
     "contentUnitCount_one": "{{count}} {{unit}}",
     "contentUnitCount_other": "{{count}} {{unit}}"
   },

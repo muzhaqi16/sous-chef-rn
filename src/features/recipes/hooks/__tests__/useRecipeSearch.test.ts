@@ -22,7 +22,7 @@ import {
 import { useStore } from '#store';
 import { useRecipeSearch, type SearchOutcome } from '../useRecipeSearch';
 import { CatalogRecipesByIngredientsDocument } from '../useCatalogDiscovery.generated';
-import { SearchRecipesDocument } from '../useRecipeSearch.generated';
+import { SearchRecipesConnectionDocument } from '../useRecipeSearch.generated';
 
 const held = (id: string, name: string): SearchResultSeed => ({
   recipe: { id, name },
@@ -53,7 +53,7 @@ const threePagesCutShort = (after: unknown) => {
 
 /** The API, answering a text search with the page for its cursor. */
 const network = (pageFor: (after: unknown) => ReturnType<typeof page>) =>
-  new EdgeServer().answersFrom(SearchRecipesDocument, ({ after }) =>
+  new EdgeServer().answersFrom(SearchRecipesConnectionDocument, ({ after }) =>
     pageFor(after),
   );
 
@@ -119,7 +119,7 @@ describe('useRecipeSearch', () => {
     );
 
     expect(outcome).toEqual({ status: 'shown', partial: false });
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([
       { query: 'lentil', filters: {}, first: 25, after: null },
     ]);
     expect(listed(result.current.rows)).toEqual([
@@ -148,10 +148,12 @@ describe('useRecipeSearch', () => {
       }),
     );
 
-    expect(server.requestsFor(SearchRecipesDocument)[0]?.filters).toEqual({
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[0]?.filters,
+    ).toEqual({
       diets: [Diet.Vegan],
       intolerances: [Intolerance.Peanut],
-      category: RecipeCategory.Dinner,
+      recipeCategory: RecipeCategory.Dinner,
       maxReadyTime: 30,
     });
   });
@@ -171,7 +173,7 @@ describe('useRecipeSearch', () => {
 
     await settled(() => result.current.loadMore());
 
-    expect(server.requestsFor(SearchRecipesDocument)[1]).toEqual({
+    expect(server.requestsFor(SearchRecipesConnectionDocument)[1]).toEqual({
       query: 'lentil',
       filters: {},
       first: 25,
@@ -204,10 +206,12 @@ describe('useRecipeSearch', () => {
 
   it('lets a newer search win over one still in flight', async () => {
     const server = new EdgeServer()
-      .answersFrom(SearchRecipesDocument, ({ query }) =>
+      .answersFrom(SearchRecipesConnectionDocument, ({ query }) =>
         page([held(`r-${String(query)}`, String(query))]),
       )
-      .holds(SearchRecipesDocument, { when: ({ query }) => query === 'old' });
+      .holds(SearchRecipesConnectionDocument, {
+        when: ({ query }) => query === 'old',
+      });
     const { result } = renderSearch(server);
 
     let older: Promise<SearchOutcome> = Promise.resolve({
@@ -216,10 +220,10 @@ describe('useRecipeSearch', () => {
     act(() => {
       older = result.current.search('old', DEFAULT_FILTERS);
     });
-    await server.receives(SearchRecipesDocument);
+    await server.receives(SearchRecipesConnectionDocument);
     expect(result.current.loading).toBe(true);
     await settled(() => result.current.search('new', DEFAULT_FILTERS));
-    await server.release(SearchRecipesDocument);
+    await server.release(SearchRecipesConnectionDocument);
     const outcome = await settled(() => older);
 
     expect(outcome).toEqual({ status: 'superseded' });
@@ -255,7 +259,7 @@ describe('useRecipeSearch', () => {
     );
     const { result } = renderSearch(server);
     await start(result);
-    server.holds(SearchRecipesDocument);
+    server.holds(SearchRecipesConnectionDocument);
 
     let inFlight: Promise<SearchOutcome> = Promise.resolve({
       status: 'superseded',
@@ -263,12 +267,12 @@ describe('useRecipeSearch', () => {
     act(() => {
       inFlight = pending(result);
     });
-    await server.receives(SearchRecipesDocument, sent);
+    await server.receives(SearchRecipesConnectionDocument, sent);
     expect(busy(result)).toBe(true);
     act(() => {
       result.current.clear();
     });
-    await server.release(SearchRecipesDocument);
+    await server.release(SearchRecipesConnectionDocument);
     const outcome = await settled(() => inFlight);
 
     expect(outcome).toEqual({ status: 'superseded' });
@@ -286,7 +290,10 @@ describe('useRecipeSearch', () => {
     await settled(() => result.current.search('soup', DEFAULT_FILTERS));
 
     useStore.setState({ isOnline: true, apiReachable: false });
-    server.fails(SearchRecipesDocument, new Error('Network request failed'));
+    server.fails(
+      SearchRecipesConnectionDocument,
+      new Error('Network request failed'),
+    );
     const outcome = await settled(() =>
       result.current.search('stew', DEFAULT_FILTERS),
     );
@@ -309,7 +316,7 @@ describe('useRecipeSearch', () => {
       const server = network(() => page([held('r-1', 'Tomato soup')]));
       const { result } = renderSearch(server);
       await settled(() => result.current.search('soup', DEFAULT_FILTERS));
-      server.fails(SearchRecipesDocument, error);
+      server.fails(SearchRecipesConnectionDocument, error);
 
       const outcome = await settled(() =>
         result.current.search('stew', DEFAULT_FILTERS),
@@ -324,7 +331,7 @@ describe('useRecipeSearch', () => {
   it('keeps the rows it shows when a later page fails', async () => {
     const server = network(() =>
       page([held('r-1', 'First')], { after: 'cursor-1', more: true }),
-    ).fails(SearchRecipesDocument, new Error('boom'), {
+    ).fails(SearchRecipesConnectionDocument, new Error('boom'), {
       when: ({ after }) => after === 'cursor-1',
     });
     const { result } = renderSearch(server);
@@ -334,7 +341,7 @@ describe('useRecipeSearch', () => {
 
     // No page came: the list stops growing, with nothing to say.
     expect(outcome).toEqual({ status: 'superseded' });
-    expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(2);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(2);
     expect(listed(result.current.rows)).toEqual(['recipe r-1']);
     expect(result.current.loadingMore).toBe(false);
   });
@@ -350,7 +357,7 @@ describe('useRecipeSearch', () => {
             recipe: { providerRecipeId: '42', name: 'Tomato pasta' },
           },
         ],
-        catalogAvailable: true,
+        isCatalogAvailable: true,
       },
     });
     const { result } = renderSearch(server);
@@ -366,7 +373,7 @@ describe('useRecipeSearch', () => {
     expect(outcome).toEqual({ status: 'shown', partial: false });
     const [sent] = server.requestsFor(CatalogRecipesByIngredientsDocument);
     expect(sent).toEqual({
-      ingredients: [
+      ingredientNames: [
         'beans',
         'black',
         ...Array.from({ length: 18 }, (_, i) => `item-${i}`),
@@ -391,7 +398,7 @@ describe('useRecipeSearch', () => {
 
     await settled(() => result.current.loadMore());
 
-    expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(3);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(3);
   });
 
   it('goes on from where the catalog stopped on a pull, keeping the rows shown', async () => {
@@ -401,7 +408,9 @@ describe('useRecipeSearch', () => {
 
     const outcome = await settled(() => result.current.retry(DEFAULT_FILTERS));
 
-    expect(server.requestsFor(SearchRecipesDocument)[3]).toMatchObject({
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[3],
+    ).toMatchObject({
       query: 'stew',
       after: 'cursor-3',
     });
@@ -419,7 +428,7 @@ describe('useRecipeSearch', () => {
     const { result } = renderSearch(server);
     await stewToItsThirdPage(result);
     server.fails(
-      SearchRecipesDocument,
+      SearchRecipesConnectionDocument,
       refusal(TopLevelErrorCode.ValidationFailed),
       { when: ({ after }) => after === 'cursor-3' },
     );
@@ -427,7 +436,9 @@ describe('useRecipeSearch', () => {
     await settled(() => result.current.retry(DEFAULT_FILTERS));
 
     expect(
-      server.requestsFor(SearchRecipesDocument).map(sent => sent.after),
+      server
+        .requestsFor(SearchRecipesConnectionDocument)
+        .map(sent => sent.after),
     ).toEqual([null, 'cursor-1', 'cursor-2', 'cursor-3', null]);
     expect(listed(result.current.rows)).toEqual(['recipe r-1']);
   });
@@ -435,22 +446,22 @@ describe('useRecipeSearch', () => {
   it('asks the API again for the last search on a pull, an ingredient search included', async () => {
     const server = network(() => page([held('r-1', 'Lentil stew')]));
     server.answers(CatalogRecipesByIngredientsDocument, {
-      catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
+      catalogRecipesByIngredients: { matches: [], isCatalogAvailable: true },
     });
     const { result } = renderSearch(server);
 
     await settled(() => result.current.searchByIngredients(['Tomato']));
     await settled(() => result.current.retry(DEFAULT_FILTERS));
     expect(server.requestsFor(CatalogRecipesByIngredientsDocument)).toEqual([
-      { ingredients: ['tomato'], first: 25 },
-      { ingredients: ['tomato'], first: 25 },
+      { ingredientNames: ['tomato'], first: 25 },
+      { ingredientNames: ['tomato'], first: 25 },
     ]);
 
     await settled(() => result.current.search('lentil', DEFAULT_FILTERS));
     await settled(() =>
       result.current.retry({ ...DEFAULT_FILTERS, diet: [Diet.Vegan] }),
     );
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([
       { query: 'lentil', filters: {}, first: 25, after: null },
       {
         query: 'lentil',

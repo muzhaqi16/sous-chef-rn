@@ -2,7 +2,7 @@ import { logger } from '#utils/environment';
 import { useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client/react';
 import {
-  AutocompleteItemsDocument,
+  ItemSuggestionsDocument,
   SearchItemsSemanticDocument,
 } from '#operations/item/item.generated';
 import type {
@@ -113,7 +113,7 @@ const SEMANTIC_QUIET_MS = 600;
 
 export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const [fetchItems, { data, loading, variables }] = useLazyQuery(
-    AutocompleteItemsDocument,
+    ItemSuggestionsDocument,
     { refetchOn: false },
   );
   const [
@@ -132,7 +132,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   const search = (term: string) => {
     setActiveTerm(term);
     onFailedRead(
-      fetchItems({ variables: { input: { query: term, limit: 10 } } }),
+      fetchItems({ variables: { input: { query: term, first: 10 } } }),
       error => logger.warn('Item autocomplete failed', error),
     );
   };
@@ -140,7 +140,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // Semantic search catches typos, OCR noise and natural language the tsvector
   // autocomplete misses; it is auth-gated and embedding-priced, so it fires only
   // once autocomplete has finished empty.
-  const found = data?.autocompleteItems.suggestions;
+  const found = data?.itemSuggestions;
   const hasAutocompleteResults = !!found?.length;
   const autocompleteFoundNothing =
     activeTerm !== '' &&

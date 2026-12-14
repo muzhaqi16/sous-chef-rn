@@ -123,8 +123,8 @@ export const shoppingItemSchema = object({
       return !context.parent.netWeightUnitId;
     },
   ),
-  // Satisfied by `netWeightUnitId` alone — `NetWeightInput` has no symbol field,
-  // so a unit typed but never resolved to an id is structurally unsendable.
+  // Satisfied by `netWeightUnitId` alone: the package size goes by unit id, as a
+  // symbol or name the API does not hold creates a count unit, never a weight.
   netWeightUnit: string().test(
     'net-weight-needs-unit',
     lazyMessage('labels.pleaseSelectAUnitForTheNetWeight'),

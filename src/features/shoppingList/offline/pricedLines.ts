@@ -32,12 +32,12 @@ function pricedLinesOf(
 ): PricedLines | null {
   const db = rowDb(store);
   const list = db
-    .select({ currency: shoppingListRows.currency })
+    .select({ currencyCode: shoppingListRows.currencyCode })
     .from(shoppingListRows)
     .where(eq(shoppingListRows.id, listId))
     .get();
   if (!list) return null;
-  const currency = resolveCurrency(list.currency, preferred);
+  const currency = resolveCurrency(list.currencyCode, preferred);
   const unbought = db
     .select()
     .from(shoppingListItemRows)
@@ -57,7 +57,7 @@ function pricedLinesOf(
     const price = line.priceEstimate.estimated ?? line.suggestedPrice?.price;
     if (price?.currencyCode !== currency) continue;
     pricedLines += 1;
-    sum += price.amount * (line.quantity ?? 1);
+    sum += price.amount * (line.quantity?.value ?? 1);
   }
   return { currency, sum, pricedLines, lines: unbought.length };
 }

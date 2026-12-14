@@ -119,19 +119,24 @@ describe('what is sent', () => {
       { quantityInput: '1 1/2' },
       {
         pantryId: PANTRY_ID,
-        amount: { measured: { quantity: 1.5, unit: { id: 'unit-cup' } } },
+        quantity: { measured: { value: 1.5, unit: { id: 'unit-cup' } } },
         today: todayKey(),
       },
     ],
     [
       'a unit typed by its name',
       { unitId: null },
-      { amount: { measured: { unit: { name: 'cups' } } } },
+      { quantity: { measured: { unit: { name: 'cups' } } } },
     ],
     [
-      'no unit for none',
+      'a whole count with no unit as that many packages, which the server counts in the item’s own unit',
       { unit: '', unitId: null },
-      { amount: { measured: { unit: undefined } } },
+      { quantity: { packages: { count: 2 } } },
+    ],
+    [
+      'a fraction with no unit in pieces',
+      { quantityInput: '1 1/2', unit: '', unitId: null },
+      { quantity: { measured: { value: 1.5, unit: { name: 'piece' } } } },
     ],
     [
       'the item by its trimmed name, brand and category',
@@ -140,7 +145,7 @@ describe('what is sent', () => {
         item: {
           inline: {
             name: 'Milk',
-            brand: 'Organic Valley',
+            brandName: 'Organic Valley',
             category: { name: 'Dairy' },
           },
         },
@@ -149,7 +154,7 @@ describe('what is sent', () => {
     [
       'no brand for one of spaces',
       { brand: '  ' },
-      { item: { inline: { brand: undefined } } },
+      { item: { inline: { brandName: undefined } } },
     ],
     [
       'how it is kept',
@@ -159,12 +164,12 @@ describe('what is sent', () => {
     [
       'a picked location by its id',
       { selectedStorageLocationId: 'loc-1', storageLocation: 'Chest freezer' },
-      { storage: { location: { id: 'loc-1' } } },
+      { storage: { storageLocation: { id: 'loc-1' } } },
     ],
     [
       'a typed location by its name',
       { storageLocation: 'Top shelf' },
-      { storage: { location: { name: 'Top shelf' } } },
+      { storage: { storageLocation: { name: 'Top shelf' } } },
     ],
     [
       'trimmed notes',
@@ -194,7 +199,7 @@ describe('what is sent', () => {
     [
       'a measure inside a package as its size',
       { sizeInput: '500', sizeUnitId: 'unit-g', sizeUnitType: 'WEIGHT' },
-      { netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' } },
+      { packageSize: { value: 500, unit: { id: 'unit-g' } } },
     ],
     [
       'a count inside a package as what it is used by',
@@ -206,9 +211,9 @@ describe('what is sent', () => {
         sizeUnitType: 'COUNT',
       },
       {
-        netWeight: undefined,
+        packageSize: undefined,
         measurementProfile: {
-          portionUnitId: 'unit-can',
+          portionUnit: { id: 'unit-can' },
           portionsPerTrackingUnit: 10,
         },
       },
@@ -221,10 +226,15 @@ describe('what is sent', () => {
         sizeUnitId: 'unit-lb',
         sizeUnitType: 'WEIGHT',
       },
-      { netWeight: undefined, measurementProfile: undefined },
+      { packageSize: undefined, measurementProfile: undefined },
     ],
-  ])('%s', async (_what, over, input) => {
-    expect(await sent(form(over))).toMatchObject(input);
+  ])('%s', async (_what, over, expected) => {
+    const input = await sent(form(over));
+    // A field expected undefined is not sent at all.
+    for (const [field, value] of Object.entries(expected)) {
+      if (value === undefined) expect(input).not.toHaveProperty(field);
+      else expect(input).toMatchObject({ [field]: value });
+    }
   });
 });
 
@@ -234,9 +244,7 @@ describe('what was paid', () => {
     ['a cost of nothing', true, { costPerUnit: '0' }],
     ['a cost with prices off', false, { costPerUnit: '4.99' }],
   ])('is not stated for %s', async (_what, pricesOn, over) => {
-    expect(await sent(form(over), pricesOn)).toMatchObject({
-      purchase: undefined,
-    });
+    expect(await sent(form(over), pricesOn)).not.toHaveProperty('purchase');
   });
 
   it.each<[string, boolean, Partial<AddPantryItemFormData>, object]>([

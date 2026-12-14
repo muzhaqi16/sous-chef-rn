@@ -105,15 +105,17 @@ describe("a check-in's lines on the device", () => {
     index: number,
     input: Partial<CheckInLineToSend['input']> = {},
     itemName = `Item ${index}`,
+    amount: CheckInLineToSend['amount'] = { packages: { count: 1 } },
   ): CheckInLineToSend => ({
     index,
     itemName,
     stocked: true,
+    amount,
     input: {
       purchaseId: `pur-${index}`,
       pantryItemId: `pi-${index}`,
       item: { id: 'cat-milk' },
-      amount: { packages: { count: 1 } },
+      quantity: { packages: { count: 1 } },
       ...input,
     },
   });
@@ -133,7 +135,9 @@ describe("a check-in's lines on the device", () => {
 
   it('keeps apart one item bought in two units', () => {
     const inUnit = (index: number, unitId: string) =>
-      sent(index, { amount: { packages: { count: 1, unitId } } });
+      sent(index, {
+        quantity: { packages: { count: 1, unit: { id: unitId } } },
+      });
     expect(
       shown([inUnit(0, 'unit-a'), inUnit(1, 'unit-b')]).map(
         ({ joined }) => joined,
@@ -163,9 +167,10 @@ describe("a check-in's lines on the device", () => {
           0,
           {
             shoppingListItemId: 'line-1',
-            amount: { measured: { quantity: 0.5, unitId: 'unit-lb' } },
+            quantity: { measured: { value: 0.5, unit: { id: 'unit-lb' } } },
           },
           'Spinach',
+          { measured: { quantity: 0.5, unitId: 'unit-lb' } },
         ),
         listLine: { id: 'line-1', unit: null, item: { id: 'cat-milk' } },
       },
@@ -176,7 +181,7 @@ describe("a check-in's lines on the device", () => {
   it('ticks the list line of a line kept out of the pantry', () => {
     const [kept] = localCheckInLines(PANTRY_ID, [
       {
-        ...sent(0, { pantryItemId: undefined, stock: false }),
+        ...sent(0, { pantryItemId: undefined, shouldAddToPantry: false }),
         stocked: false,
         listLine: { id: 'line-1', unit: null },
       },

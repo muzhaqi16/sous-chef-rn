@@ -28,7 +28,7 @@ import {
 import {
   CreateRecipeReviewDocument,
   DeleteRecipeReviewDocument,
-  ToggleReviewHelpfulDocument,
+  UpdateReviewHelpfulDocument,
   UpdateRecipeReviewDocument,
 } from '#features/recipes/graphql/recipeReview.generated';
 import { useRecipeData } from '#features/recipes/hooks/useRecipeData';
@@ -352,10 +352,29 @@ describe('a recipe the device holds', () => {
       voted: false,
       shown: 4,
       server: () =>
-        new EdgeServer().answers(ToggleReviewHelpfulDocument, {
-          toggleReviewHelpful: {
-            __typename: 'ToggleReviewHelpfulPayload',
+        new EdgeServer().answers(UpdateReviewHelpfulDocument, {
+          updateReviewHelpful: {
+            __typename: 'UpdateReviewHelpfulPayload',
             converged: false,
+            reviewHelpful: {
+              id: 'user:user-1:rev-1',
+              reviewId: 'rev-1',
+              isHelpful: true,
+            },
+          },
+        }),
+    },
+    // The server held the vote already, so the count moved here is not its
+    // count: the held one stands until the next pull.
+    {
+      name: 'nothing, once the server answers that it held the vote already',
+      voted: false,
+      shown: 3,
+      server: () =>
+        new EdgeServer().answers(UpdateReviewHelpfulDocument, {
+          updateReviewHelpful: {
+            __typename: 'UpdateReviewHelpfulPayload',
+            converged: true,
             reviewHelpful: {
               id: 'user:user-1:rev-1',
               reviewId: 'rev-1',
@@ -369,8 +388,8 @@ describe('a recipe the device holds', () => {
       voted: true,
       shown: 2,
       server: () =>
-        new EdgeServer().answers(ToggleReviewHelpfulDocument, {
-          toggleReviewHelpful: null,
+        new EdgeServer().answers(UpdateReviewHelpfulDocument, {
+          updateReviewHelpful: null,
         }),
     },
   ])('moves the helpful count by $name', async ({ voted, shown, ...edge }) => {
@@ -384,12 +403,12 @@ describe('a recipe the device holds', () => {
     );
 
     await press(screen.getByText(t('recipes.helpfulWithCount', { count: 3 })));
-    await server.answered(ToggleReviewHelpfulDocument);
+    await server.answered(UpdateReviewHelpfulDocument);
 
-    expect(server.requestsFor(ToggleReviewHelpfulDocument)).toEqual([
+    expect(server.requestsFor(UpdateReviewHelpfulDocument)).toEqual([
       {
         input: {
-          id: 'rev-1',
+          reviewId: 'rev-1',
           isHelpful: !voted,
         },
       },
@@ -441,8 +460,8 @@ describe('a recipe no held scope reaches', () => {
 
   it("reads its reviews online, and the person's vote from the device", async () => {
     const server = serverWith([ITS_REVIEW]).answers(
-      ToggleReviewHelpfulDocument,
-      { toggleReviewHelpful: null },
+      UpdateReviewHelpfulDocument,
+      { updateReviewHelpful: null },
     );
     openReviews([theHelpfulVotes(ME.id, 'rev-9')], {
       recipeId: 'r9',
@@ -452,11 +471,14 @@ describe('a recipe no held scope reaches', () => {
 
     expect(reviewers()).toEqual(['Bo']);
     await press(screen.getByText(t('recipes.helpfulWithCount', { count: 2 })));
-    await server.receives(ToggleReviewHelpfulDocument);
+    await server.receives(UpdateReviewHelpfulDocument);
 
-    expect(server.requestsFor(ToggleReviewHelpfulDocument)).toEqual([
+    expect(server.requestsFor(UpdateReviewHelpfulDocument)).toEqual([
       expect.objectContaining({
-        input: expect.objectContaining({ id: 'rev-9', isHelpful: false }),
+        input: expect.objectContaining({
+          reviewId: 'rev-9',
+          isHelpful: false,
+        }),
       }),
     ]);
   });

@@ -5,6 +5,10 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
 import { useInTrackingUnit } from '#entities/pantryItem/pantryItemData';
+import {
+  unnamedUnit,
+  usageAmountInputOf,
+} from '#features/pantry/offline/stackInputs';
 import type {
   UsagePurpose,
   WasteReason,
@@ -79,15 +83,24 @@ export function useRecordPantryUsage() {
       batchId: batchId ?? null,
       now: new Date().toISOString(),
     };
-    const today = todayKey();
+    const amount = usageAmountInputOf(pantryItemId, {
+      quantity,
+      unitId: usageUnitId,
+      whole: all && !!batchId,
+    });
+    if (!amount) {
+      const settled = await unnamedUnit({
+        fallback,
+        document: createPantryItemUsageWrite.document,
+      });
+      return settled.status;
+    }
     const input: CreatePantryItemUsageInput = {
       pantryItemId,
-      ...(all && batchId
-        ? { amount: { all: true }, targetBatchId: batchId }
-        : { amount: { quantity }, usageUnitId }),
+      quantity: amount,
       ...usage,
       ...(batchId ? { targetBatchId: batchId } : {}),
-      today,
+      today: todayKey(),
     };
     try {
       const settled = await createUsage.send({ input }, inputs, {

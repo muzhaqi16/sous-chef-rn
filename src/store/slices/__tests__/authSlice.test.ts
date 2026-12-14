@@ -18,8 +18,8 @@ registerTokenRefreshBridge({
 const testUser = {
   id: 'user-1',
   email: 'Test@Example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
   firstName: 'Test',
   lastName: 'User',
 };
@@ -72,26 +72,29 @@ describe('authSlice', () => {
       it('start at the account defaults', () => {
         const state = createTestStore().getState();
 
-        expect(state.storeMode).toBe(true);
-        expect(state.budgetAndPrices).toBeNull();
+        expect(state.isStoreModeEnabled).toBe(true);
+        expect(state.isBudgetAndPricesEnabled).toBeNull();
       });
 
       // A new device shows the account's values before any settings read.
       it('seed from the login payload, overriding the mirror', () => {
         const store = createTestStore();
-        store.getState().mirrorSettings({ budgetAndPrices: true });
+        store.getState().mirrorSettings({ isBudgetAndPricesEnabled: true });
 
         store.getState().setAuth(
           {
             ...testUser,
-            settings: { storeMode: false, budgetAndPrices: null },
+            settings: {
+              isStoreModeEnabled: false,
+              isBudgetAndPricesEnabled: null,
+            },
           },
           'a',
           'r',
         );
 
-        expect(store.getState().storeMode).toBe(false);
-        expect(store.getState().budgetAndPrices).toBeNull();
+        expect(store.getState().isStoreModeEnabled).toBe(false);
+        expect(store.getState().isBudgetAndPricesEnabled).toBeNull();
       });
     });
 
@@ -103,41 +106,41 @@ describe('authSlice', () => {
       // someone who turned tutorials off and is then marked seen.
       it('seeds a disabled setting from the login payload', () => {
         const store = createTestStore();
-        store.getState().mirrorSettings({ showTutorials: true });
+        store.getState().mirrorSettings({ isTutorialsEnabled: true });
 
         store
           .getState()
           .setAuth(
-            { ...testUser, settings: { showTutorials: false } },
+            { ...testUser, settings: { isTutorialsEnabled: false } },
             'a',
             'r',
           );
 
-        expect(store.getState().showTutorials).toBe(false);
+        expect(store.getState().isTutorialsEnabled).toBe(false);
       });
 
       it('seeds an enabled setting too', () => {
         const store = createTestStore();
-        store.getState().mirrorSettings({ showTutorials: false });
+        store.getState().mirrorSettings({ isTutorialsEnabled: false });
 
         store
           .getState()
           .setAuth(
-            { ...testUser, settings: { showTutorials: true } },
+            { ...testUser, settings: { isTutorialsEnabled: true } },
             'a',
             'r',
           );
 
-        expect(store.getState().showTutorials).toBe(true);
+        expect(store.getState().isTutorialsEnabled).toBe(true);
       });
 
       it('leaves the current value alone when the payload carries none', () => {
         const store = createTestStore();
-        store.getState().mirrorSettings({ showTutorials: false });
+        store.getState().mirrorSettings({ isTutorialsEnabled: false });
 
         store.getState().setAuth(testUser, 'a', 'r');
 
-        expect(store.getState().showTutorials).toBe(false);
+        expect(store.getState().isTutorialsEnabled).toBe(false);
       });
     });
 
@@ -325,20 +328,20 @@ describe('authSlice', () => {
   });
 
   describe('setEmailVerified', () => {
-    it('updates emailVerified on user', () => {
+    it('updates isEmailVerified on user', () => {
       const store = createTestStore();
       store.getState().setAuth(testUser, 'a', 'r');
       store.getState().setEmailVerified(false);
-      expect(store.getState().user?.emailVerified).toBe(false);
+      expect(store.getState().user?.isEmailVerified).toBe(false);
     });
   });
 
   describe('setOnboarded', () => {
-    it('updates onBoarded on user', () => {
+    it('updates isOnboarded on user', () => {
       const store = createTestStore();
       store.getState().setAuth(testUser, 'a', 'r');
       store.getState().setOnboarded(false);
-      expect(store.getState().user?.onBoarded).toBe(false);
+      expect(store.getState().user?.isOnboarded).toBe(false);
     });
   });
 

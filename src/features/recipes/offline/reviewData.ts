@@ -63,7 +63,7 @@ const toRecipeReview = (row: RecipeReviewFields): RecipeReview => ({
   rating: row.rating,
   comment: row.comment,
   helpfulCount: row.helpful,
-  isVerified: row.verified,
+  isVerified: row.isVerifiedCook,
   createdAt: row.createdAt,
   author: row.user
     ? {
@@ -228,7 +228,7 @@ export function useRecipeReviewData(recipeId: string) {
   ): Promise<boolean> => {
     if (!userId) return false;
     const settled = await voteWrite.send(
-      { input: { id: reviewId, isHelpful } },
+      { input: { reviewId, isHelpful } },
       { voteId: helpfulVoteId(userId, reviewId) },
     );
     return stands(settled.status);

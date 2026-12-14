@@ -82,7 +82,7 @@ export function useMealPlanItemHandlers({
       mealPlanId: activePlanId,
       meal,
       mealType,
-      date: toDateKey(selectedDate),
+      plannedOn: toDateKey(selectedDate),
     });
     if (result) sheets.close('addMeal');
   };

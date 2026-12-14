@@ -66,8 +66,8 @@ export function planFromTemplate(
   const plan = {
     id: planId,
     name: firstNonBlank(options.name)?.trim() ?? template.name,
-    startDate: options.startDate,
-    endDate: addDaysToKey(options.startDate, span),
+    startsOn: options.startDate,
+    endsOn: addDaysToKey(options.startDate, span),
     planType: options.planType,
     // The server counts the template's use with the plan it was made into.
     templateId: template.id,
@@ -94,7 +94,7 @@ export function planFromTemplate(
     laid.push({
       id: mint(),
       mealPlanId: planId,
-      date: addDaysToKey(options.startDate, meal.dayOffset),
+      plannedOn: addDaysToKey(options.startDate, meal.dayOffset),
       mealType: meal.mealType,
       meal: reference,
       ...(meal.servings != null && { servings: meal.servings }),

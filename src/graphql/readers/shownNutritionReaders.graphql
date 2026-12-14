@@ -11,8 +11,10 @@ fragment ShownNutritionReaders on ShownNutrition {
     potassium
     protein
     saturatedFat
-    servingSize
-    servingUnit
+    servingSize {
+      unitText
+      value
+    }
     sodium
     totalCarbs
     totalFat

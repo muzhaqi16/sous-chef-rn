@@ -12,7 +12,6 @@ import {
   refusedMirror,
   sendsOnline,
   settingsInput,
-  type SettingKey,
   type SettingsChange,
   type SettingValues,
 } from '#domain/serverSettings';
@@ -64,19 +63,19 @@ const toAccount = (row: AccountRow): Account => ({
     bio: row.profile.bio,
     avatar: row.profile.avatar,
     phone: row.profile.phone,
-    dateOfBirth: row.profile.dateOfBirth,
+    bornOn: row.profile.bornOn,
     gender: row.profile.gender,
     profileVisibility: row.profile.profileVisibility,
   },
   settings: row.settings && {
     id: row.settings.id,
     theme: row.settings.theme,
-    compactMode: row.settings.compactMode,
-    showTutorials: row.settings.showTutorials,
+    isCompactModeEnabled: row.settings.isCompactModeEnabled,
+    isTutorialsEnabled: row.settings.isTutorialsEnabled,
     preferredUnitSystem: row.settings.preferredUnitSystem,
     deviceUnitSystem: row.settings.deviceUnitSystem,
-    storeMode: row.settings.storeMode,
-    budgetAndPrices: row.settings.budgetAndPrices,
+    isStoreModeEnabled: row.settings.isStoreModeEnabled,
+    isBudgetAndPricesEnabled: row.settings.isBudgetAndPricesEnabled,
     preferredCurrency: row.settings.preferredCurrency,
     timezone: row.settings.timezone,
   },
@@ -118,12 +117,12 @@ export function useAccount() {
  */
 export function useRereadAccount(): () => Promise<{
   id: string;
-  emailVerified: boolean;
+  isEmailVerified: boolean;
 } | null> {
   const client = useApolloClient();
   return async () => {
     const row = await rereadAccountRow(client);
-    return row && { id: row.id, emailVerified: row.emailVerified === true };
+    return row && { id: row.id, isEmailVerified: row.isEmailVerified === true };
   };
 }
 
@@ -141,12 +140,7 @@ export async function applyAccountSettings(
   settle: WriteSettle,
 ): Promise<boolean> {
   const userId = signedInUserId() ?? undefined;
-  // Every setting the app writes is a column of the account's row: one the
-  // row leaves out reads as its default on every device.
-  const settings:
-    | Pick<NonNullable<AccountRow['settings']>, SettingKey>
-    | null
-    | undefined = userId ? heldAccountRow(userId)?.settings : null;
+  const settings = userId ? heldAccountRow(userId)?.settings : null;
   // The store's mirror is no row, so its refusal is put back here.
   const previous = snapshotFields<SettingValues>(
     settings ?? mirroredSettings(),
@@ -281,7 +275,7 @@ const readBrandLists = (store: RowStore): readonly BrandList[] => {
     .map(list => ({
       id: list.id,
       name: list.name,
-      enabled: list.enabled,
+      isEnabled: list.isEnabled,
       brands: entries
         .filter(entry => entry.brandListId === list.id)
         .map(entry => ({

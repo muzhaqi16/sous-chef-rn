@@ -65,7 +65,7 @@ export const QuantityInputFeedback: React.FC<QuantityInputFeedbackProps> = ({
           onSelect={onFractionSelect}
           selectedValue={selectedFractionValue}
           unit={consumeUnit}
-          displayAsFraction
+          isDisplayedAsFraction
         />
       ) : null}
       {showRemaining || showConversion ? (

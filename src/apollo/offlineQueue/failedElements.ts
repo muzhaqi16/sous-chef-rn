@@ -1,14 +1,17 @@
 import type { LocalInputs } from '#replica/pendingWrite';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
-import { elementResultsOf } from '#apollo/utils/mutationPayload';
+import {
+  elementResultsOf,
+  isRefusedElement,
+} from '#apollo/utils/mutationPayload';
 import type { RefusedRowsNarrower } from './types';
 
 /** The places in the request of the elements a batch answer failed. */
 function failedPlaces(payload: unknown): ReadonlySet<number> {
   return new Set(
     elementResultsOf(payload).flatMap((result: unknown, at: number) =>
-      isRecord(result) && result.success === false
+      isRefusedElement(result)
         ? [typeof result.index === 'number' ? result.index : at]
         : [],
     ),

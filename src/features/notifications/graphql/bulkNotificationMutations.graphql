@@ -11,7 +11,7 @@ mutation MarkAllNotificationsAsRead {
     ... on MarkAllNotificationsAsReadPayload {
       converged
       summary {
-        total
+        totalCount
       }
     }
     ... on Error {
@@ -35,7 +35,7 @@ mutation BulkDeleteNotifications($input: BulkDeleteNotificationsInput!) {
     ... on BulkDeleteNotificationsPayload {
       converged
       summary {
-        total
+        totalCount
       }
     }
     ... on Error {

@@ -15,7 +15,7 @@ const CATALOG_FIELDS: readonly CatalogField[] = [
 export const noteCatalogAnswer: AnswerNote = (data, variables) => {
   for (const field of CATALOG_FIELDS) {
     const page = data[field];
-    if (isRecord(page) && page.catalogAvailable !== false) {
+    if (isRecord(page) && page.isCatalogAvailable !== false) {
       recordCatalogFetch(catalogFetchKey(field, variables), Date.now());
     }
   }

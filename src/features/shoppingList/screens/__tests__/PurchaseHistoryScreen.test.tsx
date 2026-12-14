@@ -40,11 +40,11 @@ const purchaser = (
 /** Two kilograms of Milk for $5.00, recorded by Sam. */
 const purchase = {
   id: 'p1',
-  purchaseDate: '2026-01-15T10:00:00Z',
+  purchasedAt: '2026-01-15T10:00:00Z',
   quantity: 2,
   unitPrice: usd(2.5),
   totalPrice: usd(5),
-  unitSymbol: 'kg',
+  unitText: 'kg',
   purchasedBy: purchaser('Sam'),
 } satisfies ItemPurchase;
 
@@ -59,7 +59,21 @@ function openHistory(
     shoppingListItem: {
       id: '1',
       purchasesConnection: {
-        edges: purchases.map(node => ({ node })),
+        edges: purchases.map(
+          ({
+            purchasedAt: purchaseDate,
+            quantity,
+            unitText: unitSymbol,
+            ...node
+          }) => ({
+            node: {
+              ...node,
+              purchasedAt: purchaseDate,
+              quantity: { value: quantity },
+              unitText: unitSymbol,
+            },
+          }),
+        ),
         pageInfo: {
           hasNextPage,
           endCursor: hasNextPage ? 'cursor-1' : null,
@@ -123,7 +137,7 @@ describe('PurchaseHistoryScreen', () => {
   // UTC midnight with no time of day; local time reads it as the day before
   // west of UTC.
   it("dates a receipt's purchase by its printed day alone", async () => {
-    await showHistory([{ ...purchase, purchaseDate: '2026-10-17T00:00:00Z' }]);
+    await showHistory([{ ...purchase, purchasedAt: '2026-10-17T00:00:00Z' }]);
 
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
   });

@@ -28,7 +28,7 @@ const SERVER_MESSAGE = 'Alice invited you to join "The Smiths"';
 const makeNotification = (overrides?: Partial<Notification>): Notification => ({
   id: 'notif-1',
   type: 'HOME_INVITATION',
-  category: 'HOME',
+  notificationCategory: 'HOME',
   priority: 'NORMAL',
   isAuthoredContent: false,
   title: SERVER_TITLE,

@@ -75,7 +75,7 @@ export type ServerParseOutcome =
 /** One line's outcome, as a check-in answers it. */
 export interface CheckInLineOutcome {
   index: number;
-  success: boolean;
+  didSucceed: boolean;
   /** `field` names the fact the API refused the line on, where it names one. */
   failure?: { code: string; field?: string | null } | null;
 }
@@ -269,7 +269,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
             if (!draft?.checkIn?.ids.includes(checkInId)) return {};
             const refused = new Set(
               results
-                .filter(result => !result.success)
+                .filter(result => !result.didSucceed)
                 .map(result => result.index),
             );
             // A line counts as added once sent; one refused goes back out.
@@ -277,14 +277,14 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
               ...new Set([
                 ...(draft.added ?? []),
                 ...results
-                  .filter(result => result.success)
+                  .filter(result => result.didSucceed)
                   .map(result => result.index),
               ]),
             ].filter(index => !refused.has(index));
             const failed: Partial<Record<number, string | null>> = {};
             const failedOn: Partial<Record<number, string>> = {};
-            for (const { index, success, failure } of results) {
-              if (success) continue;
+            for (const { index, didSucceed, failure } of results) {
+              if (didSucceed) continue;
               failed[index] =
                 failure && ERROR_CODES.has(failure.code) ? failure.code : null;
               if (failure?.field) failedOn[index] = failure.field;

@@ -101,7 +101,7 @@ export const newUsualStoreOf = (
       id: usualStoreIdOf(each, choice),
       ...each,
       addedVia: UsualStoreSource.Receipt,
-      pinned: false,
+      isPinned: false,
       lastUsedAt: usedAt,
       store: named,
       chain: named.chain,
@@ -147,7 +147,7 @@ export const localCheckInLines = (
   lines: readonly CheckInLineToSend[],
 ): LocalCheckInLine[] => {
   const firstRows = new Map<string, { row: LocalPantryItem }>();
-  return lines.map(({ input, itemName, listLine }) => {
+  return lines.map(({ input, amount, itemName, listLine }) => {
     const listLineId = listLine?.id;
     const { pantryItemId } = input;
     if (!pantryItemId) return { listLineId };
@@ -155,13 +155,13 @@ export const localCheckInLines = (
       ? localMoveRow({
           item: listLine,
           pantryId,
-          amount: input.amount,
+          amount,
           // An unread price stays unknown on the row, never zero.
           totalCost: input.totalPaid ?? undefined,
         })
       : localIntakeRow(pantryId, itemName, {
           item: input.item,
-          amount: input.amount,
+          quantity: input.quantity,
           purchase: { acquisitionMethod: AcquisitionMethod.Purchased },
         });
     const stack = { id: pantryItemId, row };

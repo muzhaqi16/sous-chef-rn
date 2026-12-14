@@ -12,6 +12,7 @@ import type { CreateRecipeCaptureInput } from '#graphql/generated/schemaTypes';
 import { CreateRecipeCaptureDocument } from './useRecipeCapture.generated';
 import { useCaptureOutcomeReporter } from './useCaptureOutcomeReporter';
 import {
+  captureSummaryOf,
   classifyCaptureCreate,
   type CaptureCreateResult,
 } from '#features/recipes/utils/recipeCaptureOutcome';
@@ -102,7 +103,7 @@ export function useRecipeCapture() {
     if (accepted) noteTipFact('recipeAdded');
     return classifyCaptureCreate({
       accepted,
-      capture,
+      capture: capture && captureSummaryOf(capture),
       refusedField: settled.failure?.field ?? null,
       refusal: settled.failure?.refusal ?? null,
       error: settled.error,

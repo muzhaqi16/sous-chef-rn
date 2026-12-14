@@ -106,7 +106,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   // Defaults until the row is held: the hooks below run before the empty cell
   // returns.
   const itemName = line?.itemName ?? '';
-  const category = line?.category ?? null;
+  const category = line?.categoryName ?? null;
   const categoryLabel = firstNonBlank(category?.split(',')[0])?.trim();
   const quantity = line?.quantity ?? 0;
   const quantityInput = line?.quantityInput ?? null;
@@ -151,7 +151,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const shownAs = { quantity: shownQuantity, notation: shownNotation };
   const unitDisplay = shownReading
     ? unitLabel(shownReading, shownAs)
-    : firstNonBlank(line?.unitName, unitLabel(line?.unit, shownAs));
+    : firstNonBlank(line?.unitLabel, unitLabel(line?.unit, shownAs));
   const shownQuantityInput = shownReading ? null : quantityInput;
   // `resolveImageUrl` takes a structural { item?: { images, imageUrl } }, so the
   // line feeds it directly.

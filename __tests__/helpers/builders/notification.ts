@@ -111,7 +111,7 @@ export const aNotification = ({
       __typename: 'Notification',
       id,
       type,
-      category,
+      notificationCategory: category,
       priority,
       data: statedPayload(data),
       sentAt,

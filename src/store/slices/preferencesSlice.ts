@@ -17,18 +17,12 @@ import {
 // Per-user preferences (keyed by userId)
 export interface UserPreferences {
   showShoppingListImages: boolean;
-  /**
-   * The device's Budget & prices switch from before the account kept it: read
-   * once to carry an "on" over. A `false` may be a default, never an answer.
-   */
-  budgetAndPrices?: boolean;
   /** Onboarding went past setup with the account unread; finish it when read. */
   accountSetupOwed?: boolean;
 }
 
 export const defaultUserPreferences: Required<UserPreferences> = {
   showShoppingListImages: true,
-  budgetAndPrices: false,
   accountSetupOwed: false,
 };
 

@@ -28,16 +28,16 @@ const EGGS = 'purchase-eggs';
 
 const purchase = (
   id: string,
-  purchaseDate: string,
+  purchasedAt: string,
   buyer: string,
   { quantity = 12, version = 3 } = {},
 ) => ({
   node: {
     id,
     version,
-    purchaseDate,
-    quantity,
-    unitSymbol: 'pc',
+    purchasedAt,
+    quantity: { value: quantity },
+    unitText: 'pc',
     purchasedBy: { id: buyer },
   },
 });

@@ -19,8 +19,8 @@ export type NotificationPreferencesRowSeed = NonNullable<
 const SETTINGS_OWNER = {
   id: 'user-1',
   email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
+  isEmailVerified: true,
+  isOnboarded: true,
 };
 
 /**
@@ -38,7 +38,7 @@ export function writeUserSettings(
     profile,
     notificationPreferences,
     canAccessDevTools,
-    emailVerified,
+    isEmailVerified,
     defaultHomeId = null,
     held = true,
   }: {
@@ -46,7 +46,7 @@ export function writeUserSettings(
     profile?: ProfileRowSeed | null;
     notificationPreferences?: NotificationPreferencesRowSeed | null;
     canAccessDevTools?: boolean;
-    emailVerified?: boolean;
+    isEmailVerified?: boolean;
     defaultHomeId?: string | null;
     held?: boolean;
   } = {},
@@ -63,23 +63,23 @@ export function writeUserSettings(
         ? {}
         : { notificationPreferences }),
       ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
-      ...(emailVerified === undefined ? {} : { emailVerified }),
+      ...(isEmailVerified === undefined ? {} : { isEmailVerified }),
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',
         theme: AppTheme.System,
-        compactMode: false,
-        showTutorials: true,
-        shareUsageData: false,
-        shareWithPartners: false,
-        personalizedAds: false,
+        isCompactModeEnabled: false,
+        isTutorialsEnabled: true,
+        isUsageDataSharingEnabled: false,
+        isPartnerSharingEnabled: false,
+        isPersonalizedAdsEnabled: false,
         preferredUnitSystem: UnitSystem.System,
         deviceUnitSystem: UnitSystem.Metric,
         language: 'en-US',
         timezone: 'America/New_York',
         preferredCurrency: 'USD',
-        storeMode: true,
-        budgetAndPrices: null,
+        isStoreModeEnabled: true,
+        isBudgetAndPricesEnabled: null,
         ...overrides,
       },
     },

@@ -51,6 +51,7 @@ const ListSettingsContent: React.FC<
     canEdit,
     canDelete,
     formatDate,
+    formatDay,
     details: {
       save,
       homes,
@@ -347,7 +348,7 @@ const ListSettingsContent: React.FC<
       />
 
       <RecurringSection
-        formatDate={formatDate}
+        formatDate={formatDay}
         generating={generating}
         handleGenerateNext={handleGenerateNext}
         handleStopRecurring={handleStopRecurring}

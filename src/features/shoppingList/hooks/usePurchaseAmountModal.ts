@@ -63,7 +63,15 @@ export function usePurchaseAmountModal(
     : null;
   // In the list's currency, which the sheet shows the price in.
   const liveEstimatedPrice = liveItem?.priceEstimate.estimated?.amount ?? null;
-  const selectedItemRaw = liveItem ?? fallbackItem;
+  const selectedItemRaw = liveItem
+    ? {
+        id: liveItem.id,
+        itemName: liveItem.itemName,
+        quantity: liveItem.quantity?.value ?? null,
+        unit: heldEntry(units, liveItem.quantity?.unit),
+        unitLabel: liveItem.unitLabel,
+      }
+    : fallbackItem;
 
   const selectedItem: PurchaseAmountItem | null = selectedItemRaw
     ? {
@@ -72,8 +80,8 @@ export function usePurchaseAmountModal(
         requestedQuantity: selectedItemRaw.quantity ?? 1,
         unitName:
           firstNonBlank(
-            unitLabel(heldEntry(units, selectedItemRaw.unit)),
-            selectedItemRaw.unitName,
+            unitLabel(selectedItemRaw.unit),
+            selectedItemRaw.unitLabel,
           ) ?? null,
         estimatedPrice: liveEstimatedPrice,
       }

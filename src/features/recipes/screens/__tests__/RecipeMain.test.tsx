@@ -35,7 +35,7 @@ import {
   CatalogRecipesByIngredientsDocument,
   RandomCatalogRecipesDocument,
 } from '#features/recipes/hooks/useCatalogDiscovery.generated';
-import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
+import { SearchRecipesConnectionDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import {
@@ -110,7 +110,7 @@ const STEW = hit('102', 'Bean stew');
 const randomAnswer = (
   recipes: Hit[],
 ): AnswerOf<typeof RandomCatalogRecipesDocument> => ({
-  randomCatalogRecipes: { recipes, catalogAvailable: true },
+  randomCatalogRecipes: { recipes, isCatalogAvailable: true },
 });
 
 const pantryAnswer = (
@@ -118,7 +118,7 @@ const pantryAnswer = (
 ): AnswerOf<typeof CatalogRecipesByIngredientsDocument> => ({
   catalogRecipesByIngredients: {
     matches: recipes.map(recipe => ({ recipe })),
-    catalogAvailable: true,
+    isCatalogAvailable: true,
   },
 });
 
@@ -268,8 +268,8 @@ const searchAnswer = (
     hasNextPage = false,
     catalogAvailable = true,
   }: { hasNextPage?: boolean; catalogAvailable?: boolean } = {},
-): AnswerOf<typeof SearchRecipesDocument> => ({
-  searchRecipes: {
+): AnswerOf<typeof SearchRecipesConnectionDocument> => ({
+  searchRecipesConnection: {
     edges: names.map((name, index) => ({
       cursor: `c-${index}`,
       node: {
@@ -283,7 +283,7 @@ const searchAnswer = (
       hasNextPage,
       endCursor: hasNextPage ? `c-${names.length - 1}` : null,
     },
-    catalogAvailable,
+    isCatalogAvailable: catalogAvailable,
   },
 });
 
@@ -294,12 +294,12 @@ beforeEach(() => {
     user: {
       id: ME,
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     apiReachable: true,
-    showTutorials: true,
+    isTutorialsEnabled: true,
     // Tips on, none seen yet, and nothing done that a tip waits for.
     featureHintsShown: {},
     lastUnpromptedTipAt: {},
@@ -385,9 +385,9 @@ describe('a search by name', () => {
   it('lists what it found under a count, and clears back to the ideas', async () => {
     const { server } = await openRecipes();
 
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     expect(
       screen.getByText(t('recipes.resultSingular', { count: 1 })),
     ).toBeTruthy();
@@ -397,11 +397,11 @@ describe('a search by name', () => {
     ).not.toBeOnTheScreen();
 
     server.answers(
-      SearchRecipesDocument,
+      SearchRecipesConnectionDocument,
       searchAnswer(['Lasagna', 'Lentil soup']),
     );
     searchFor('l');
-    await server.answered(SearchRecipesDocument, 2);
+    await server.answered(SearchRecipesConnectionDocument, 2);
     expect(
       screen.getByText(t('recipes.resultPlural', { count: 2 })),
     ).toBeTruthy();
@@ -416,10 +416,10 @@ describe('a search by name', () => {
 
   it('opens a recipe the API holds by its id, with its own title', async () => {
     const { server } = await openRecipes();
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
 
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     fireEvent.press(screen.getByText('Lasagna'));
 
     // Its own title shows while the recipe is read.
@@ -432,18 +432,18 @@ describe('a search by name', () => {
   it('shows neither the ideas nor the last search while one is out', async () => {
     const { server } = await openRecipes();
     server
-      .answers(SearchRecipesDocument, searchAnswer(['Lasagna']))
-      .holds(SearchRecipesDocument);
+      .answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']))
+      .holds(SearchRecipesConnectionDocument);
 
     searchFor('lasagna');
-    await server.requested(SearchRecipesDocument);
+    await server.requested(SearchRecipesConnectionDocument);
     expect(screen.queryByText('Tomato soup')).not.toBeOnTheScreen();
-    await server.release(SearchRecipesDocument);
+    await server.release(SearchRecipesConnectionDocument);
     expect(screen.getByText('Lasagna')).toBeTruthy();
 
-    server.holds(SearchRecipesDocument);
+    server.holds(SearchRecipesConnectionDocument);
     searchFor('lentil');
-    await server.requested(SearchRecipesDocument, 2);
+    await server.requested(SearchRecipesConnectionDocument, 2);
 
     expect(screen.queryByText('Lasagna')).not.toBeOnTheScreen();
   });
@@ -451,16 +451,18 @@ describe('a search by name', () => {
   it('reads its next page at the end of the list', async () => {
     const { server } = await openRecipes();
     server.answers(
-      SearchRecipesDocument,
+      SearchRecipesConnectionDocument,
       searchAnswer(['Lasagna', 'Lentil soup'], { hasNextPage: true }),
     );
 
     searchFor('l');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     fireEvent(listShowing('Lasagna'), 'endReached');
-    await server.requested(SearchRecipesDocument, 2);
+    await server.requested(SearchRecipesConnectionDocument, 2);
 
-    expect(server.requestsFor(SearchRecipesDocument).at(-1)).toMatchObject({
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument).at(-1),
+    ).toMatchObject({
       after: 'c-1',
     });
   });
@@ -490,13 +492,13 @@ describe('the diet filter', () => {
 
   it('lists its filters over a text search only', async () => {
     const { server } = await openRecipes({ profile: VEGETARIAN });
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     expect(
       screen.queryByTestId(recipesTestIDs.activeFiltersSummary),
     ).not.toBeOnTheScreen();
 
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
     expect(
       screen.getByTestId(recipesTestIDs.activeFiltersSummary),
@@ -574,7 +576,7 @@ describe('the search modes', () => {
   // Picks survive a switch back to name search, where filters do apply.
   it('never tell a name search that filters apply only to text search', async () => {
     const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     const user = userEvent.setup();
     await user.press(
       screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
@@ -583,7 +585,7 @@ describe('the search modes', () => {
     await user.press(screen.getByText('Tomato'));
     await user.press(screen.getByTestId(recipesTestIDs.searchModeTab('name')));
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
     await user.press(screen.getByLabelText(t('recipes.dietaryRestrictions')));
     sheetOpened(t('recipeFilters.title'));
@@ -597,10 +599,10 @@ describe('the search modes', () => {
   // An empty ingredient search would otherwise stay on screen in name mode.
   it("drop the other mode's search on a switch", async () => {
     const { server } = await openRecipes({ pantry: ['Tomato', 'Beans'] });
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     const user = userEvent.setup();
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
 
     await user.press(
       screen.getByTestId(recipesTestIDs.searchModeTab('ingredients')),
@@ -730,14 +732,14 @@ describe('what a search says', () => {
   /** Waits out the search's own settling after its answer lands. */
   const searched = async (server: EdgeServer, query: string, nth = 1) => {
     searchFor(query);
-    await server.answered(SearchRecipesDocument, nth);
+    await server.answered(SearchRecipesConnectionDocument, nth);
     await act(async () => undefined);
   };
 
   it('says the catalog may hold more when it could not be searched', async () => {
     const { server } = await openRecipes();
     server.answers(
-      SearchRecipesDocument,
+      SearchRecipesConnectionDocument,
       searchAnswer(['Lasagna'], { catalogAvailable: false }),
     );
 
@@ -765,7 +767,7 @@ describe('what a search says', () => {
     ],
   ])('alerts %s', async (_, refusal, said) => {
     const { server } = await openRecipes();
-    server.fails(SearchRecipesDocument, refusal);
+    server.fails(SearchRecipesConnectionDocument, refusal);
 
     await searched(server, 'pasta');
 
@@ -778,16 +780,16 @@ describe('what a search says', () => {
     searchFor('   ');
     await act(async () => undefined);
 
-    expect(server.requestsFor(SearchRecipesDocument)).toEqual([]);
+    expect(server.requestsFor(SearchRecipesConnectionDocument)).toEqual([]);
   });
 
   it('repeats the search on a pull, leaving the ideas be', async () => {
     const { server } = await openRecipes();
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     await searched(server, 'lasagna');
 
     pull();
-    await server.requested(SearchRecipesDocument, 2);
+    await server.requested(SearchRecipesConnectionDocument, 2);
 
     expect(server.requestsFor(RandomCatalogRecipesDocument)).toHaveLength(1);
   });
@@ -797,10 +799,17 @@ describe('what a search says', () => {
     const outage = async () => {
       const { server } = await openRecipes();
       server
-        .fails(SearchRecipesDocument, new Error('Network request failed'), {
-          times: 1,
-        })
-        .answers(SearchRecipesDocument, searchAnswer(['Tomato soup']));
+        .fails(
+          SearchRecipesConnectionDocument,
+          new Error('Network request failed'),
+          {
+            times: 1,
+          },
+        )
+        .answers(
+          SearchRecipesConnectionDocument,
+          searchAnswer(['Tomato soup']),
+        );
       await act(async () => {
         useStore.setState({ apiReachable: false });
       });
@@ -831,14 +840,16 @@ describe('what a search says', () => {
     it('runs once the API is back', async () => {
       const server = await outage();
       await searched(server, 'soup');
-      expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(1);
+      expect(server.requestsFor(SearchRecipesConnectionDocument)).toHaveLength(
+        1,
+      );
 
       await act(async () => {
         useStore.setState({ apiReachable: true });
       });
 
       await expect(
-        server.answered(SearchRecipesDocument, 2),
+        server.answered(SearchRecipesConnectionDocument, 2),
       ).resolves.toBeUndefined();
     });
   });
@@ -881,12 +892,14 @@ describe('the filters', () => {
     const { server } = await openRecipes({
       profile: { diets: [Diet.Vegetarian], maxCookTimeMinutes: 30 },
     });
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
 
     searchFor('lasagna');
-    await server.requested(SearchRecipesDocument);
+    await server.requested(SearchRecipesConnectionDocument);
 
-    expect(server.requestsFor(SearchRecipesDocument)[0]).toMatchObject({
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[0],
+    ).toMatchObject({
       filters: { diets: [Diet.Vegetarian], maxReadyTime: 30 },
     });
   });
@@ -895,9 +908,9 @@ describe('the filters', () => {
     const { server } = await openRecipes({
       profile: { diets: [Diet.Vegetarian] },
     });
-    server.answers(SearchRecipesDocument, searchAnswer(['Lasagna']));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer(['Lasagna']));
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     const user = userEvent.setup();
 
     await user.press(screen.getByTestId(recipesTestIDs.activeFiltersSummary));
@@ -906,20 +919,20 @@ describe('the filters', () => {
         t('recipes.removeFilterA11y', { filter: t('recipes.diet.VEGETARIAN') }),
       ),
     );
-    await server.requested(SearchRecipesDocument, 2);
+    await server.requested(SearchRecipesConnectionDocument, 2);
 
-    expect(server.requestsFor(SearchRecipesDocument)[1]).not.toHaveProperty(
-      'filters.diets',
-    );
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[1],
+    ).not.toHaveProperty('filters.diets');
   });
 
   it('are blamed for a search that found nothing, and cleared to search again', async () => {
     const { server } = await openRecipes({
       profile: { diets: [Diet.Vegetarian] },
     });
-    server.answers(SearchRecipesDocument, searchAnswer([]));
+    server.answers(SearchRecipesConnectionDocument, searchAnswer([]));
     searchFor('lasagna');
-    await server.answered(SearchRecipesDocument);
+    await server.answered(SearchRecipesConnectionDocument);
     await act(async () => undefined);
 
     expect(
@@ -928,11 +941,11 @@ describe('the filters', () => {
     await userEvent
       .setup()
       .press(screen.getByText(t('recipes.clearFiltersAction')));
-    await server.requested(SearchRecipesDocument, 2);
+    await server.requested(SearchRecipesConnectionDocument, 2);
 
-    expect(server.requestsFor(SearchRecipesDocument)[1]).not.toHaveProperty(
-      'filters.diets',
-    );
+    expect(
+      server.requestsFor(SearchRecipesConnectionDocument)[1],
+    ).not.toHaveProperty('filters.diets');
   });
 });
 

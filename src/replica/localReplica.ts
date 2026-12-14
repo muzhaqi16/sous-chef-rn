@@ -38,9 +38,6 @@ export const keptAcrossSessions = (
 /** The one database every scope's rows are held in. */
 export const REPLICA_DATABASE = 'local-replica';
 
-/** Databases earlier builds held rows in, removed when the replica is made. */
-const RETIRED_DATABASES = ['shopping-lists'];
-
 let heldTables: readonly string[] = [];
 let keptScopes: KeptAcrossSessions = { kinds: [], tables: [] };
 /** Where the open replica's writes are shown; told null when it closes. */
@@ -82,7 +79,6 @@ export function openReplica(
     performance.now() - started,
   );
   emitHistogram('app_replica_size_kb', Math.round(store.bytes() / 1024));
-  if (store.created) removeRetired();
   launchStage('held_data_ready');
   return store;
 }
@@ -97,12 +93,6 @@ function reportOpen(
 ): void {
   emitHistogram('app_replica_open_ms', ms, { outcome });
   markDuration(`replicaOpen:${outcome}`, ms);
-}
-
-function removeRetired(): void {
-  for (const name of RETIRED_DATABASES) {
-    requirePlatform('rowDatabase').remove(name);
-  }
 }
 
 /**
@@ -302,13 +292,12 @@ export function holdsKind(store: RowStore, kind: string): boolean {
 // owns: the connection stays for the process, and the pending writes clear and
 // come back through the client's own. A file this process did not open, or held
 // in memory instead, may hold an earlier session's rows, so it is deleted, rows
-// and all, with the ones earlier builds held rows in.
+// and all.
 registerSessionScopedStore('localReplica', () => {
   const opened = heldReplica();
   opened?.empty(heldTables, keptScopes);
   if (!opened || opened.opening === 'memory') {
     requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
-    removeRetired();
   }
 });
 

@@ -236,11 +236,11 @@ describe('dayAsInstant', () => {
 });
 
 describe('keepDayInsidePlan', () => {
-  const week = { startDate: '2026-09-21', endDate: '2026-09-27' };
+  const week = { startsOn: '2026-09-21', endsOn: '2026-09-27' };
   const instant = '2026-09-30T10:00:00.000Z';
 
   // The plan, the days, and where each day lands.
-  it.each<[string, PlanBounds | undefined, string[], string[]]>([
+  it.each<[string, PlanBounds | null, string[], string[]]>([
     [
       'leaves a day inside the plan where it is',
       week,
@@ -267,19 +267,19 @@ describe('keepDayInsidePlan', () => {
     ],
     [
       'holds every day on the one day of a one-day plan',
-      { startDate: '2026-09-21', endDate: '2026-09-21' },
+      { startsOn: '2026-09-21', endsOn: '2026-09-21' },
       ['2026-09-20', '2026-09-21', '2026-09-22'],
       ['2026-09-21', '2026-09-21', '2026-09-21'],
     ],
     [
       'spans a month boundary by the keys alone',
-      { startDate: '2026-09-28', endDate: '2026-10-04' },
+      { startsOn: '2026-09-28', endsOn: '2026-10-04' },
       ['2026-10-01', '2026-09-27', '2026-10-05'],
       ['2026-10-01', '2026-09-28', '2026-10-04'],
     ],
     [
       'leaves the day unchanged when the plan is not known',
-      undefined,
+      null,
       ['2026-09-30'],
       ['2026-09-30'],
     ],
@@ -297,14 +297,14 @@ describe('keepDayInsidePlan', () => {
     // An instant orders against a key by its text, not by its day.
     expect(
       keepDayInsidePlan('2026-09-30', {
-        startDate: '2026-09-20T22:00:00.000Z',
-        endDate: '2026-09-27',
+        startsOn: '2026-09-20T22:00:00.000Z',
+        endsOn: '2026-09-27',
       }),
     ).toBe('2026-09-30');
     expect(
       keepDayInsidePlan('2026-09-30', {
-        startDate: '2026-09-21',
-        endDate: '2026-09-26T22:00:00.000Z',
+        startsOn: '2026-09-21',
+        endsOn: '2026-09-26T22:00:00.000Z',
       }),
     ).toBe('2026-09-30');
   });
@@ -317,7 +317,7 @@ describe('keepDayInsidePlan', () => {
           inZone<string[]>(
             timeZone,
             `({ keepDayInsidePlan }) => {
-              const week = { startDate: '2026-09-21', endDate: '2026-09-27' };
+              const week = { startsOn: '2026-09-21', endsOn: '2026-09-27' };
               return ['2026-09-20', '2026-09-21', '2026-09-27', '2026-09-28'].map(
                 day => keepDayInsidePlan(day, week),
               );

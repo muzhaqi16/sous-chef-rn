@@ -5,7 +5,7 @@ import { kitTestIDs } from '#components/testIDs';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
   JoinHomeByCodeDocument,
-  ResolveShareLinkDocument,
+  ShareLinkPreviewDocument,
 } from '#operations/home/home.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -32,10 +32,10 @@ const routeTo = (joinCode?: string, list?: string) => ({
 
 /** A server that previews the home each code names; null names nothing. */
 const previewing = (homes: Record<string, string | null>) =>
-  new EdgeServer().answersFrom(ResolveShareLinkDocument, ({ code }) => {
+  new EdgeServer().answersFrom(ShareLinkPreviewDocument, ({ code }) => {
     const name = typeof code === 'string' ? homes[code] : undefined;
     return {
-      resolveShareLink: name
+      shareLinkPreview: name
         ? { targetType: 'HOME_JOIN', name, memberCount: 2 }
         : null,
     };
@@ -79,7 +79,7 @@ describe('a code a link carries', () => {
   it('previews the home it names', async () => {
     const server = previewing({ ABC123: 'Family Home' });
     open(server);
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
 
     expect(screen.getByText('Family Home')).toBeOnTheScreen();
     expect(screen.getByText('2 members')).toBeOnTheScreen();
@@ -93,11 +93,11 @@ describe('a code a link carries', () => {
   it('previews the home a second link names', async () => {
     const server = previewing({ ABC123: 'Family Home', XYZ789: 'Beach House' });
     const view = open(server);
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
     expect(screen.getByText('Family Home')).toBeOnTheScreen();
 
     view.rerender(<JoinHomeByCodeScreen route={routeTo('XYZ789')} />);
-    await server.answered(ResolveShareLinkDocument, 2);
+    await server.answered(ShareLinkPreviewDocument, 2);
 
     expect(screen.getByText('Beach House')).toBeOnTheScreen();
     expect(screen.queryByText('Family Home')).toBeNull();
@@ -106,7 +106,7 @@ describe('a code a link carries', () => {
   it('says the home is not found when the code names none, and opens entry on it', async () => {
     const server = previewing({});
     open(server, routeTo('BADCODE'));
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
 
     expect(screen.getByText('Home not found')).toBeOnTheScreen();
 
@@ -119,18 +119,18 @@ describe('a code a link carries', () => {
 
   it('offers a retry when the preview cannot be read, never "not found"', async () => {
     const server = previewing({ ABC123: 'Family Home' }).fails(
-      ResolveShareLinkDocument,
+      ShareLinkPreviewDocument,
       new Error('network down'),
       { times: 1 },
     );
     open(server);
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
 
     expect(screen.getByTestId(kitTestIDs.stateError)).toBeOnTheScreen();
     expect(screen.queryByText('Home not found')).toBeNull();
 
     await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await server.answered(ResolveShareLinkDocument, 2);
+    await server.answered(ShareLinkPreviewDocument, 2);
 
     expect(screen.getByText('Family Home')).toBeOnTheScreen();
   });
@@ -153,7 +153,7 @@ describe('joining', () => {
       ...(held ? [aHome({ id: 'home-1', name: 'Family Home' })] : []),
       aHome({ id: 'home-0', name: 'Our Place' }),
     ]);
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
     await userEvent
       .setup()
       .press(screen.getByRole('button', { name: t('labels.joinHome') }));
@@ -219,9 +219,9 @@ describe('typing a code', () => {
       '  XYZ789 ',
     );
     await userEvent.setup().press(screen.getByText(t('joinHome.findHome')));
-    await server.answered(ResolveShareLinkDocument);
+    await server.answered(ShareLinkPreviewDocument);
 
-    expect(server.requestsFor(ResolveShareLinkDocument)).toEqual([
+    expect(server.requestsFor(ShareLinkPreviewDocument)).toEqual([
       { code: 'XYZ789' },
     ]);
     expect(screen.getByText('Beach House')).toBeOnTheScreen();

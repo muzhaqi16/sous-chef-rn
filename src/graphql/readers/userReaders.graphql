@@ -23,44 +23,44 @@ fragment UserReaders on User {
   }
   displayName
   email
-  emailVerified
   featureFlags {
-    enabled
     flag
+    isEnabled
   }
+  isEmailVerified
+  isOnboarded
   mealTimes {
     mealType
     time
   }
   notificationPreferences {
     id
-    collaborationInvites
-    cookingReminders
-    emailEnabled
     expirationDaysThreshold
     expirationNotificationFrequency
-    expirationNotifications
-    homeInvites
-    lowStockAlerts
-    mealPlanReminders
-    monthlyReport
-    pantryChanges
-    pushEnabled
-    quietHoursEnabled
+    isCollaborationInvitesEnabled
+    isCookingRemindersEnabled
+    isEmailEnabled
+    isExpirationNotificationsEnabled
+    isHomeInvitesEnabled
+    isLowStockAlertsEnabled
+    isMealPlanRemindersEnabled
+    isMonthlyReportEnabled
+    isPantryChangesEnabled
+    isPushEnabled
+    isQuietHoursEnabled
+    isRecipeRecommendationsEnabled
+    isSharedListUpdatesEnabled
+    isShoppingListUpdatesEnabled
+    isWeeklyDigestEnabled
     quietHoursEnd
     quietHoursStart
     quietHoursTimezone
-    recipeRecommendations
-    sharedListUpdates
-    shoppingListUpdates
-    weeklyDigest
   }
-  onBoarded
   profile {
     id
     avatar
     bio
-    dateOfBirth
+    bornOn
     displayName
     firstName
     gender
@@ -71,17 +71,17 @@ fragment UserReaders on User {
   role
   settings {
     id
-    budgetAndPrices
-    compactMode
     deviceUnitSystem
+    isBudgetAndPricesEnabled
+    isCompactModeEnabled
+    isPartnerSharingEnabled
+    isPersonalizedAdsEnabled
+    isStoreModeEnabled
+    isTutorialsEnabled
+    isUsageDataSharingEnabled
     language
-    personalizedAds
     preferredCurrency
     preferredUnitSystem
-    shareUsageData
-    shareWithPartners
-    showTutorials
-    storeMode
     theme
     timezone
   }

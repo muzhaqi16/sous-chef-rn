@@ -10,8 +10,8 @@ beforeEach(() => {
     user: {
       id: 'u1',
       email: 'test@test.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     userNavigationStates: {},
   });

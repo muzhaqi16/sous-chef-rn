@@ -19,6 +19,7 @@ import {
   type CollaboratorStatus,
   type ItemImageStatus,
   type ListStatus,
+  type Priority,
   type RecurringPattern,
 } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
@@ -74,8 +75,7 @@ export interface ShoppingListLineSeed {
   /** A photo of its own, over its item's: the household's unless stated. */
   photo?: { url: string; source?: EntryImageSource };
   notes?: string;
-  /** 0 low, 1 medium, 2 high. */
-  priority?: number;
+  priority?: Priority;
   brand?: { id: string; name: string };
   /** The store it is to be bought at. */
   store?: { id: string; name: string };
@@ -151,7 +151,7 @@ export interface ListCollaboratorSeed {
 export interface ListRepeatSeed {
   pattern: RecurringPattern | null;
   interval?: number | null;
-  /** When its next list is due. */
+  /** The day its next list is due, as `YYYY-MM-DD`. */
   next?: string;
 }
 
@@ -186,8 +186,8 @@ export interface ShoppingListSeed {
   /** The home it is shared in. */
   home?: { id: string; name: string };
   repeats?: ListRepeatSeed;
-  /** The moment it reminds the person to shop. */
-  remindsAt?: string;
+  /** The day it reminds the person to shop, as `YYYY-MM-DD`. */
+  remindsOn?: string;
   budget?: Money;
   /** What its lines cost, as the server sums them. */
   totalCost?: Money;
@@ -221,11 +221,11 @@ const unitRow = (symbol: string, type?: UnitType) =>
 
 const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
   readingAsAbbreviation({
-    __typename: 'MeasureReading',
+    __typename: 'QuantityReading',
     value,
     unitId: `unit-${unit}`,
     symbol: unit,
-    displayAsFraction: false,
+    isDisplayedAsFraction: false,
     type,
   });
 
@@ -234,12 +234,39 @@ const measureRow = ({
   imperial,
   type = 'COUNT',
   ...stored
-}: MeasureSeed) => ({
+}: MeasureSeed & { unitType?: UnitType }): NonNullable<
+  ListLine['quantity']
+> => ({
+  __typename: 'Quantity',
   value: stored.value,
   unitId: `unit-${stored.unit}`,
+  unit: unitRow(stored.unit, stored.unitType),
   metric: readingRow(metric ?? stored, type),
   imperial: readingRow(imperial ?? stored, type),
 });
+
+/**
+ * A line's amount: its count in its unit, read as `amount` says. A count
+ * with no unit is in pieces and a unit with no count is one, as the server
+ * answers them.
+ */
+const lineQuantityRow = (
+  quantity: number | undefined,
+  unit: string | undefined,
+  type: UnitType | undefined,
+  amount: MeasureSeed | undefined,
+) => {
+  if (quantity === undefined && unit === undefined) {
+    return amount && measureRow(amount);
+  }
+  return measureRow({
+    ...amount,
+    value: quantity ?? 1,
+    unit: unit ?? amount?.unit ?? 'pc',
+    type: type ?? amount?.type,
+    unitType: type,
+  });
+};
 
 const personRow = (
   person: LinePersonSeed,
@@ -332,7 +359,7 @@ const lineRow = ({
         ? { __typename: 'CurrencyAmount', ...purchase.price }
         : null,
       purchasedBy: purchase?.by ? personRow(purchase.by) : null,
-      purchaseDate: purchase?.on ?? null,
+      purchasedAt: purchase?.on ?? null,
     },
     image: photo
       ? {
@@ -349,8 +376,13 @@ const lineRow = ({
       __typename: 'ShoppingListItemStoreInfo',
       preferredStore: store ? { __typename: 'Store', ...store } : null,
     },
-    netWeight: packageSize?.weight ?? null,
-    netWeightUnit: packageSize ? unitRow(packageSize.unit) : null,
+    packageSize: packageSize
+      ? {
+          __typename: 'Quantity',
+          value: packageSize.weight,
+          unit: unitRow(packageSize.unit),
+        }
+      : null,
     addedBy: addedBy
       ? {
           __typename: 'User',
@@ -362,7 +394,7 @@ const lineRow = ({
       : null,
     ...(editedBy && { lastEditedBy: personRow(editedBy) }),
     ...((addedFrom !== undefined || fromMealPlan !== undefined) && {
-      source: {
+      sourceInfo: {
         __typename: 'ShoppingListItemSource',
         addedContext: addedFrom ?? AddedContext.Manual,
         isFromMealPlan: fromMealPlan ?? false,
@@ -371,26 +403,27 @@ const lineRow = ({
     ...(history && {
       purchaseHistory: {
         __typename: 'PurchaseHistorySummary',
-        previouslyPurchased: history.count > 0,
+        wasPreviouslyPurchased: history.count > 0,
         purchaseCount: history.count,
-        lastPurchaseDate: history.lastOn ?? null,
+        lastPurchasedAt: history.lastOn ?? null,
       },
     }),
     ...(quantity !== undefined && {
-      quantity,
       quantityInput: quantity === null ? null : String(quantity),
     }),
-    unit: unit === undefined ? null : unitRow(unit, unitType),
-    unitName: unitName ?? null,
-    amount: amount ? measureRow(amount) : null,
-    ...(category !== undefined && { category }),
+    quantity:
+      quantity === null
+        ? null
+        : lineQuantityRow(quantity, unit, unitType, amount) ?? null,
+    unitLabel: unitName ?? null,
+    ...(category !== undefined && { categoryName: category }),
     ...(aisle !== undefined && {
       storeDepartment: aisle,
       storeDepartmentOverride: movedTo ?? null,
     }),
     priceEstimate: { estimated: estimate ?? null },
     suggestedPrice: suggestedPrice
-      ? { price: suggestedPrice, substitute: suggestedFromSimilar }
+      ? { price: suggestedPrice, isSubstitute: suggestedFromSimilar }
       : null,
     ...((itemId !== undefined || itemAisle !== undefined || catalogItem) && {
       item: {
@@ -451,7 +484,7 @@ export const aShoppingList = ({
   collaborators = [],
   home,
   repeats,
-  remindsAt,
+  remindsOn,
   budget,
   totalCost,
   store,
@@ -470,16 +503,16 @@ export const aShoppingList = ({
       ...(status !== undefined && { status }),
       templateName: templateName ?? null,
       basedOnTemplate: null,
-      completedShopDate: null,
+      completedAt: null,
       isDefault,
       ownerships: owner ? [listOwner(owner.id, owner.name)] : [],
       ...(home && { homeId: home.id, home }),
       isRecurring: !!repeats,
       recurringPattern: repeats?.pattern ?? null,
       recurringInterval: repeats ? intervalOf(repeats) : null,
-      nextRecurringDate: repeats?.next ?? null,
-      reminderEnabled: !!remindsAt,
-      reminderDate: remindsAt ?? null,
+      nextRecurrenceOn: repeats?.next ?? null,
+      isReminderEnabled: !!remindsOn,
+      reminderOn: remindsOn ?? null,
       budgetAmount: budget ?? null,
       totalCost: totalCost ?? null,
       targetStore: store ? targetStoreRow(store) : null,
@@ -488,8 +521,8 @@ export const aShoppingList = ({
       shareLink: sharing?.link
         ? { __typename: 'ShareLink', universal: sharing.link }
         : null,
-      currency,
-      priceTracking: tracksPrices,
+      currencyCode: currency,
+      isPriceTrackingEnabled: tracksPrices,
       totalItems,
       completedItems,
       remainingItems: totalItems - completedItems,

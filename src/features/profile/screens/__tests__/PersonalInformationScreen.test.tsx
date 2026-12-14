@@ -57,8 +57,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
     isOnline: true,
     apiReachable: true,
@@ -85,7 +85,7 @@ describe('personal information', () => {
     ['bio', 'Cooks on Sundays', { bio: 'Cooks on Sundays' }],
     ['phone', '555 0100', { phone: '555 0100' }],
     ['gender', 'female', { gender: 'female' }],
-    ['dateOfBirth', '', { dateOfBirth: null }],
+    ['dateOfBirth', '', { bornOn: null }],
     ['profileVisibility', 'FRIENDS', { profileVisibility: 'FRIENDS' }],
   ])('saves %s as edited', async (key, value, sent) => {
     const server = await openInfo(saving());

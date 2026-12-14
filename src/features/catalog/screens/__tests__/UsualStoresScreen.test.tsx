@@ -60,7 +60,7 @@ const renderScreen = (
   });
 
 const pinnedIn = ({ input }: OperationVariables) =>
-  isRecord(input) && input.pinned === true;
+  isRecord(input) && input.isPinned === true;
 
 const pinOf = (key: string) =>
   screen.getByTestId(catalogTestIDs.usualStorePin(key));
@@ -138,7 +138,7 @@ describe('UsualStoresScreen', () => {
     expect(screen.getByText('Pinned')).toBeTruthy();
     await server.receives(UpdateUsualStoreDocument);
     expect(sent(server, UpdateUsualStoreDocument)).toEqual([
-      { homeId: 'home-1', target: { storeId: 's2' }, pinned: true },
+      { homeId: 'home-1', target: { storeId: 's2' }, isPinned: true },
     ]);
   });
 
@@ -150,7 +150,7 @@ describe('UsualStoresScreen', () => {
           usualStores: [
             usualStoreAnswer({
               ...MARKET_DISTRICT,
-              pinned: pinnedIn(variables),
+              isPinned: pinnedIn(variables),
             }),
             usualStoreAnswer(BANKSVILLE),
           ],
@@ -176,8 +176,8 @@ describe('UsualStoresScreen', () => {
     await server.answered(UpdateUsualStoreDocument, 2);
     expect(screen.queryByText('Pinned')).toBeNull();
     expect(sent(server, UpdateUsualStoreDocument)).toEqual([
-      { homeId: 'home-1', target: { storeId: 's2' }, pinned: true },
-      { homeId: 'home-1', target: { storeId: 's2' }, pinned: false },
+      { homeId: 'home-1', target: { storeId: 's2' }, isPinned: true },
+      { homeId: 'home-1', target: { storeId: 's2' }, isPinned: false },
     ]);
   });
 

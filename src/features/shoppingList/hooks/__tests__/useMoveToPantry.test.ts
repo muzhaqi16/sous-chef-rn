@@ -33,7 +33,7 @@ const BOUGHT: SheetLine = {
   id: 'line-1',
   itemName: 'Milk',
   quantity: 1,
-  unitName: null,
+  unitLabel: null,
   unit: null,
   item: null,
 };
@@ -41,6 +41,7 @@ const BOUGHT: SheetLine = {
 const MOVE: MoveToPantryInput = {
   pantryId: 'pantry-1',
   amount: { measured: { quantity: 2 } },
+  landsIn: { id: 'unit-L' },
   removeFromList: true,
 };
 
@@ -158,8 +159,9 @@ describe('moving a line to the pantry', () => {
         id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
-        amount: { measured: { quantity: 2 } },
-        removeFromList: true,
+        // An amount naming no unit lands in the one the move names.
+        quantity: { measured: { value: 2, unit: { id: 'unit-L' } } },
+        shouldRemoveFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
@@ -181,11 +183,11 @@ describe('moving a line to the pantry', () => {
     });
 
     expect(sentInput(server)).toMatchObject({
-      amount: { packages: { count: 2 } },
+      quantity: { packages: { count: 2 } },
       measurementProfile: { portionsPerTrackingUnit: 10 },
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
-      removeFromList: false,
+      shouldRemoveFromList: false,
       totalCost: { amount: 5.99, currencyCode: 'USD' },
       notes: 'Keep frozen',
     });

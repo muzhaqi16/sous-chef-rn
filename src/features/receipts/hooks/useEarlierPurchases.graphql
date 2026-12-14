@@ -12,7 +12,7 @@ query EarlierPurchasesOfItem(
     id
     version
     purchasesConnection(
-      filters: { itemId: $itemId, fromDate: $fromDate, toDate: $toDate }
+      filters: { itemId: $itemId, purchasedAtOrAfter: $fromDate, purchasedAtOrBefore: $toDate }
       first: 100
       after: $after
     ) {
@@ -20,9 +20,11 @@ query EarlierPurchasesOfItem(
         node {
           id
           version
-          purchaseDate
-          quantity
-          unitSymbol
+          purchasedAt
+          quantity {
+            value
+          }
+          unitText
           purchasedBy {
             id
           }

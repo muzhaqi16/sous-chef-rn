@@ -67,8 +67,8 @@ const signIn = (preferredCurrency: string | null) => {
         __typename: 'User',
         id: USER_ID,
         email: 'ada@example.com',
-        emailVerified: true,
-        onBoarded: true,
+        isEmailVerified: true,
+        isOnboarded: true,
         settings:
           preferredCurrency === null
             ? null

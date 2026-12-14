@@ -117,7 +117,7 @@ beforeEach(() => {
   memoryKeychain.reset();
   memoryKeychain.hold(EMAIL, SLOT);
   useStore.setState({
-    user: { id: 'u1', email: EMAIL, emailVerified: true, onBoarded: true },
+    user: { id: 'u1', email: EMAIL, isEmailVerified: true, isOnboarded: true },
     isOnline: true,
     apiReachable: true,
     biometricRetryAt: 0,
@@ -254,8 +254,8 @@ describe('a fingerprint sign-in', () => {
           __typename: 'User',
           id: 'u1',
           email: EMAIL,
-          emailVerified: true,
-          onBoarded: true,
+          isEmailVerified: true,
+          isOnboarded: true,
         },
       },
     });

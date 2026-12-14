@@ -4,13 +4,15 @@ fragment useCorrectPackageSize_pantryItem on PantryItem {
   id
   version
   updatedAt
-  remainingNetWeight
+  remaining {
+    value
+  }
   heldQuantity
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
+    value
     localizedSymbol
     fraction
     unit {
@@ -28,11 +30,13 @@ fragment useCorrectPackageSize_pantryItem on PantryItem {
   purchase {
     version
     id
-    purchaseDate
+    purchasedAt
     totalPrice {
       amount
       currencyCode
     }
-    quantity
+    quantity {
+      value
+    }
   }
 }

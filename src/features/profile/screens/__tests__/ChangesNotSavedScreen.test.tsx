@@ -83,7 +83,7 @@ describe('ChangesNotSavedScreen', () => {
     // Refused again, it is kept again.
     expect(screen.getByText('Boycott')).toBeTruthy();
     expect(server.requestsFor(UpdateBrandListDocument).at(-1)).toMatchObject({
-      input: { id: 'l-boycott', enabled: false },
+      input: { id: 'l-boycott', isEnabled: false },
     });
   });
 

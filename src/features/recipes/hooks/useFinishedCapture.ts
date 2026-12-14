@@ -21,16 +21,29 @@ export function useFinishedCapture(captureId: string | null | undefined) {
   useApolloErrorLogger(RecipeCaptureDocument, error);
   const units = useUnitIndex();
   const answer = data?.recipeCapture;
+  const draft = answer?.draft;
   const capture: FinishedCapture | null = answer
     ? {
-        ...answer,
-        draft: answer.draft && {
-          ...answer.draft,
-          lines: answer.draft.lines.map(line => ({
-            ...line,
-            unit: heldEntry(units, line.unit),
-          })),
-        },
+        warnings: answer.warnings,
+        measurementRegion: answer.measurementRegion,
+        draft: draft
+          ? {
+              name: draft.name,
+              description: draft.description,
+              imageUploadKey: draft.imageUploadKey,
+              servings: draft.servings,
+              prepTimeMinutes: draft.prepTimeMinutes,
+              cookTimeMinutes: draft.cookTimeMinutes,
+              authorName: draft.authorName,
+              sourceName: draft.sourceName,
+              lines: draft.lines.map(line => ({
+                ...line,
+                quantity: line.quantity?.value ?? null,
+                unit: heldEntry(units, line.quantity?.unit),
+              })),
+              steps: draft.steps,
+            }
+          : null,
       }
     : null;
   const state = useDataState({

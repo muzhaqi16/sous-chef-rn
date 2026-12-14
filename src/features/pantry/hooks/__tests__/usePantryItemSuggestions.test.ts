@@ -48,7 +48,7 @@ const MILK: Row = {
 
 const row = (over: Row) => ({
   itemId: `item-${over.id}`,
-  category: null,
+  categoryName: null,
   pantryItemId: null,
   defaultUnitId: null,
   ...over,
@@ -301,7 +301,7 @@ describe('usePantryItemSuggestions', () => {
     await server.answered(GetPantryItemSuggestionsDocument);
 
     expect(server.requestsFor(GetPantryItemSuggestionsDocument)).toEqual([
-      { pantryId: 'pantry-1', limit: 5, today: TODAY },
+      { pantryId: 'pantry-1', first: 5, today: TODAY },
     ]);
   });
 });

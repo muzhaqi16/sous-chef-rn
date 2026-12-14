@@ -27,7 +27,7 @@ jest.mock('#services/telemetry/reviewPrompt');
 type Line = {
   __typename: 'MovePurchasedLineOutcome';
   shoppingListItemId: string;
-  success: boolean;
+  didSucceed: boolean;
   itemName: string;
   failure: {
     __typename: 'BatchElementFailure';
@@ -39,7 +39,7 @@ type Line = {
 const stocked = (id: string): Line => ({
   __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: id,
-  success: true,
+  didSucceed: true,
   itemName: id,
   failure: null,
 });
@@ -50,7 +50,7 @@ const failedLine = (
 ): Line => ({
   __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: `failed-${itemName}`,
-  success: false,
+  didSucceed: false,
   itemName,
   failure: { __typename: 'BatchElementFailure', code, errorId },
 });
@@ -342,7 +342,7 @@ describe('the lines and the pantry, as the move shows them', () => {
             {
               __typename: 'MovePurchasedLineOutcome',
               shoppingListItemId: 'line-1',
-              success: true,
+              didSucceed: true,
               itemName: 'Milk',
               failure: null,
               pantryItem: {
@@ -350,7 +350,7 @@ describe('the lines and the pantry, as the move shows them', () => {
                 id: stackId ?? minted?.pantryItemId ?? '',
                 pantryId: 'pantry-1',
                 itemName: 'Milk',
-                quantity: 3,
+                quantity: { __typename: 'Quantity', value: 3 },
               },
               shoppingListItem: {
                 __typename: 'ShoppingListItem',

@@ -21,7 +21,7 @@ const WEEKLY_HEALTHY: MealTemplate = {
   id: 'tmpl-1',
   name: 'Weekly Healthy',
   description: 'A healthy weekly plan',
-  category: 'WEEKLY',
+  templateCategory: 'WEEKLY',
   durationDays: 7,
   servings: 4,
   homeId: 'home-1',

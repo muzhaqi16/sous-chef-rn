@@ -284,7 +284,7 @@ const meals = useConnectionData({
 `catalogRecipesByIngredients` and `randomCatalogRecipes` decline resync
 (`refetchOn: false`) and are kept in the cache instead. The field policy in
 `src/features/recipes/cache/typePolicies.ts` keeps a complete page over one the
-API answered with `catalogAvailable: false`, so a refresh during an outage keeps
+API answered with `isCatalogAvailable: false`, so a refresh during an outage keeps
 the list. `createAnswerNotesLink` records when each complete page arrived
 (`noteCatalogAnswer`, `features/recipes/store/catalogFetchTimes.ts`). A link and
 not `merge`, which also runs on an answer served from the device, so a week-old page read offline would count as fresh. A reader takes its

@@ -113,7 +113,10 @@ export function usePlannedMealCompletion() {
           version: meal.version,
           isCompleted: completed,
           completedAt,
-          ...(completed && deductFromPantry != null && { deductFromPantry }),
+          ...(completed &&
+            deductFromPantry != null && {
+              shouldDeductFromPantry: deductFromPantry,
+            }),
           ...(completed && servings != null && { servings }),
           ...(completed && notes != null && { notes }),
         },

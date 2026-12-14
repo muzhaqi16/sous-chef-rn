@@ -213,10 +213,9 @@ describe('RowStore', () => {
     expect(next.migrated).toBe(true);
   });
 
-  it('reports a store made new as made, not migrated', () => {
+  it('reports a store made new as not migrated', () => {
     const fresh = openStore();
 
-    expect(fresh.created).toBe(true);
     expect(fresh.migrated).toBe(false);
   });
 

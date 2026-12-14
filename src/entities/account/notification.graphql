@@ -133,7 +133,7 @@ fragment notification_row on Notification {
       wastedItemCount
     }
   }
-  category
+  notificationCategory
   sentAt
   expiresAt
   sourceId

@@ -23,16 +23,16 @@ export function ownPurchases(
   return connection.edges
     .map(({ node }) => node)
     .filter(purchase => {
-      const at = new Date(purchase.purchaseDate).getTime();
+      const at = new Date(purchase.purchasedAt).getTime();
       return purchase.purchasedBy?.id === userId && at >= start && at <= end;
     })
-    .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
+    .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))
     .map(purchase => ({
       id: purchase.id,
       seen: see(purchase),
-      amount: formatQuantityWithUnit(purchase.quantity, {
-        symbol: purchase.unitSymbol,
+      amount: formatQuantityWithUnit(purchase.quantity.value, {
+        symbol: purchase.unitText,
       }),
-      boughtOn: formatShortDate(new Date(purchase.purchaseDate)),
+      boughtOn: formatShortDate(new Date(purchase.purchasedAt)),
     }));
 }

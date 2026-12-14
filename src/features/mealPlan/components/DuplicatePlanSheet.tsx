@@ -28,19 +28,19 @@ import {
 } from './duplicatePlanFormConfig';
 
 /** What the sheet reads of the plan it copies. */
-type CopiedPlan = Pick<MealPlan, 'id' | 'name' | 'startDate' | 'endDate'>;
+type CopiedPlan = Pick<MealPlan, 'id' | 'name' | 'startsOn' | 'endsOn'>;
 
 /** The copy's first and last day: as many days as the plan, after it ends. */
 const copyRange = (mealPlan: CopiedPlan, offset: number) => {
   const duration =
-    !mealPlan.startDate || !mealPlan.endDate
+    !mealPlan.startsOn || !mealPlan.endsOn
       ? 7
       : differenceInDays(
-          parseISO(mealPlan.endDate),
-          parseISO(mealPlan.startDate),
+          parseISO(mealPlan.endsOn),
+          parseISO(mealPlan.startsOn),
         );
-  const start = mealPlan.endDate
-    ? addDays(parseISO(mealPlan.endDate), 1 + offset)
+  const start = mealPlan.endsOn
+    ? addDays(parseISO(mealPlan.endsOn), 1 + offset)
     : new Date();
   return { start, end: addDays(start, duration) };
 };
@@ -114,14 +114,14 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
         />
       </SheetHeaderSlot>
 
-      {!!mealPlan.startDate && !!mealPlan.endDate && (
+      {!!mealPlan.startsOn && !!mealPlan.endsOn && (
         <View style={styles.currentInfo}>
           <Text role="caption" tone="secondary" style={styles.currentLabel}>
             {t('duplicatePlan.currentPlanLabel')}
           </Text>
           <Text role="bodyStrong">
-            {formatMonthDay(parseISO(mealPlan.startDate))} -{' '}
-            {formatMonthDayYear(parseISO(mealPlan.endDate))}
+            {formatMonthDay(parseISO(mealPlan.startsOn))} -{' '}
+            {formatMonthDayYear(parseISO(mealPlan.endsOn))}
           </Text>
         </View>
       )}

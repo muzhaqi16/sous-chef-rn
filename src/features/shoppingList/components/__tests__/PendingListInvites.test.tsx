@@ -37,11 +37,11 @@ const twoInvites = () =>
     me: {
       __typename: 'User',
       id: 'user-1',
-      pendingCollaborationInvitesConnection: {
+      pendingShoppingListInvitesConnection: {
         edges: [
           {
             node: {
-              __typename: 'ShoppingListCollaborator',
+              __typename: 'ShoppingListInvite',
               id: 'inv-1',
               role: CollaboratorRole.Editor,
               inviterName: 'Alice',
@@ -50,7 +50,7 @@ const twoInvites = () =>
           },
           {
             node: {
-              __typename: 'ShoppingListCollaborator',
+              __typename: 'ShoppingListInvite',
               id: 'inv-2',
               role: CollaboratorRole.Viewer,
               inviterName: null,
@@ -80,8 +80,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'invitee@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
 });
@@ -114,7 +114,7 @@ describe('PendingListInvites', () => {
     const server = twoInvites().answers(AcceptShoppingListInviteDocument, {
       acceptShoppingListInvite: {
         __typename: 'AcceptShoppingListInvitePayload',
-        collaborator: { id: 'inv-1' },
+        shoppingListCollaborator: { id: 'inv-1' },
         shoppingList: { id: 'list-1' },
       },
     });
@@ -155,7 +155,7 @@ describe('PendingListInvites', () => {
       me: {
         __typename: 'User',
         id: 'user-1',
-        pendingCollaborationInvitesConnection: { edges: [] },
+        pendingShoppingListInvitesConnection: { edges: [] },
       },
     });
     renderInvites(server);

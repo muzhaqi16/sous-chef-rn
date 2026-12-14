@@ -3,7 +3,6 @@
     "name": "Recipe Name",
     "namePlaceholder": "e.g., Chicken Tikka Masala",
     "descriptionPlaceholder": "A brief description of the recipe...",
-    "imageUrl": "Image URL",
     "imageUrlPlaceholder": "https://...",
     "videoUrl": "Video URL",
     "caloriesPerServing": "Calories/Serving",

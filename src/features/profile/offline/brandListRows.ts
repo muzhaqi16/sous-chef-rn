@@ -9,7 +9,7 @@ import { UseBrandLists_HeldBrandFragmentDoc } from '#features/profile/hooks/useB
 export const newBrandListRow = (id: string, name: string): BrandListFields => ({
   id,
   name,
-  enabled: true,
+  isEnabled: true,
   version: 0,
 });
 

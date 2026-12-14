@@ -145,8 +145,8 @@ export function usePantryItemSubmission({
       tags: tagList ?? [],
     };
 
-    // A refusal naming a field (`netWeight` is reachable from this form) reads
-    // as its localized `errors.field.*` copy.
+    // A refusal naming a field (`packageSize` is reachable from this form)
+    // reads as its localized `errors.field.*` copy.
     const outcome = await addItem(itemName.trim(), input, {
       local,
       present: 'alert',

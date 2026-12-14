@@ -61,8 +61,8 @@ const linesOf = (
   lines: lines.map(line => ({
     id: line.id,
     name: line.name,
-    quantity: line.quantity,
-    unit: heldEntry(units, line.unit),
+    quantity: line.quantity?.value ?? null,
+    unit: heldEntry(units, line.quantity?.unit),
     isOptional: line.isOptional,
     item: line.item && { id: line.item.id },
   })),

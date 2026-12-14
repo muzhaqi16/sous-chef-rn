@@ -69,7 +69,7 @@ const storePriceOf = (seed: ShelfPriceSeed) => {
     store: seed.store,
     price: money(seed.price),
     regularPrice: money(seed.was ?? seed.price),
-    onPromotion: seed.was !== undefined,
+    isOnPromotion: seed.was !== undefined,
     typicalPrice: money(seed.usual ?? seed.price),
     lowestPrice: money(seed.lowest ?? seed.price),
     coveredDays: seed.days ?? 90,
@@ -89,8 +89,9 @@ const similarPriceOf = (seed: SimilarPriceSeed) => {
     product: seed.product,
     price: money(seed.price),
     unit: unitOf(seed.per ?? 'pc'),
-    packageNetWeight: seed.size?.value ?? null,
-    packageNetWeightUnit: seed.size ? unitOf(seed.size.unit) : null,
+    packageSize: seed.size
+      ? { value: seed.size.value, unit: unitOf(seed.size.unit) }
+      : null,
     normalizedPrice: money(seed.perBasis.price),
     basis: seed.perBasis.basis,
   };

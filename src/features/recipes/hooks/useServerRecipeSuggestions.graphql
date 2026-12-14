@@ -4,13 +4,13 @@ query RecipeSuggestions(
   $first: Int!
   $today: LocalDate!
   $homeId: ID
-  $excludeDietaryConflicts: Boolean
+  $shouldExcludeDietaryConflicts: Boolean
 ) {
   recipeSuggestions(
     first: $first
     today: $today
     homeId: $homeId
-    excludeDietaryConflicts: $excludeDietaryConflicts
+    shouldExcludeDietaryConflicts: $shouldExcludeDietaryConflicts
   ) {
     coverage
     # Pantry basics left out of both: what is held, and what is left to buy.

@@ -12,7 +12,7 @@ describe('useFormatCurrency', () => {
     const { result } = renderHookOnDevice(useFormatCurrency, {
       seed: [
         theReference({
-          currencies: [{ id: 'idr', code: 'IDR', decimalPlaces: 2 }],
+          currencies: [{ id: 'idr', currencyCode: 'IDR', decimalPlaces: 2 }],
         }),
       ],
     });
@@ -26,8 +26,18 @@ describe('useFormatCurrency', () => {
       seed: [
         theReference({
           currencies: [
-            { id: 'eur', code: 'EUR', decimalPlaces: 2, isActive: true },
-            { id: 'ltl', code: 'LTL', decimalPlaces: 0, isActive: false },
+            {
+              id: 'eur',
+              currencyCode: 'EUR',
+              decimalPlaces: 2,
+              isActive: true,
+            },
+            {
+              id: 'ltl',
+              currencyCode: 'LTL',
+              decimalPlaces: 0,
+              isActive: false,
+            },
           ],
         }),
       ],

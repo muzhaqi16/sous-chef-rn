@@ -81,15 +81,15 @@ function withScreenedAnswers() {
       first: 20,
       today: '2026-11-10',
       homeId: 'home-1',
-      excludeDietaryConflicts: true,
+      shouldExcludeDietaryConflicts: true,
     },
     data: { recipeSuggestions: [] },
   });
   seedQuery(cache, {
     query: CatalogRecipesByIngredientsDocument,
-    variables: { ingredients: ['milk'], first: 25 },
+    variables: { ingredientNames: ['milk'], first: 25 },
     data: {
-      catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
+      catalogRecipesByIngredients: { matches: [], isCatalogAvailable: true },
     },
   });
   return cache;
@@ -118,8 +118,8 @@ beforeEach(() => {
     user: {
       id: 'user-1',
       email: 'member@example.com',
-      emailVerified: true,
-      onBoarded: true,
+      isEmailVerified: true,
+      isOnboarded: true,
     },
   });
   seedAccount({ id: 'user-1', dietaryProfile: { religiousDiet: null } });
@@ -137,7 +137,7 @@ describe('what the server screened by the restrictions', () => {
     act(() => {
       begun(
         AddDietaryRestrictionDocument,
-        { id: 'minted', kind: { diet: Diet.Vegan } },
+        { id: 'minted', restrictionKind: { diet: Diet.Vegan } },
         { row: restriction('minted', Diet.Vegan) },
       );
     });
@@ -149,7 +149,7 @@ describe('what the server screened by the restrictions', () => {
     const cache = following();
     const write = begun(
       AddDietaryRestrictionDocument,
-      { id: 'minted', kind: { diet: Diet.Vegan } },
+      { id: 'minted', restrictionKind: { diet: Diet.Vegan } },
       { row: restriction('minted', Diet.Vegan) },
     );
 

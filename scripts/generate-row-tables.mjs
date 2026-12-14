@@ -131,6 +131,15 @@ function generateScope(scope) {
         );
       }
     }
+    // SQLite refuses an index on a missing column only when a device opens the table.
+    const columns = new Set([...keys, ...lifted.map(entry => entry.name)]);
+    for (const column of spec.indexes.flat()) {
+      if (!columns.has(column)) {
+        throw new Error(
+          `${spec.table} indexes ${column}, which it does not hold`,
+        );
+      }
+    }
     return { ...spec, fields, lifted, defaults };
   });
 

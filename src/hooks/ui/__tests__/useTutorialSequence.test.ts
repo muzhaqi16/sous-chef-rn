@@ -95,7 +95,7 @@ describe('useTutorialSequence — per-step completion', () => {
     });
 
     expect(hints()['feature_hint_shown_user-1_step_a']).toBe(true);
-    expect(useStore.getState().showTutorials).toBe(true);
+    expect(useStore.getState().isTutorialsEnabled).toBe(true);
 
     act(() => {
       result.current.advance(); // step B is the last step
@@ -104,7 +104,7 @@ describe('useTutorialSequence — per-step completion', () => {
     expect(hints()['feature_hint_shown_user-1_step_b']).toBe(true);
     // Finishing this sequence must not touch the global tutorials-enabled
     // flag — that flag is only set by the user via Settings.
-    expect(useStore.getState().showTutorials).toBe(true);
+    expect(useStore.getState().isTutorialsEnabled).toBe(true);
   });
 
   it('records every step when the user skips the whole sequence, without touching the global flag', () => {
@@ -116,7 +116,7 @@ describe('useTutorialSequence — per-step completion', () => {
 
     expect(hints()['feature_hint_shown_user-1_step_a']).toBe(true);
     expect(hints()['feature_hint_shown_user-1_step_b']).toBe(true);
-    expect(useStore.getState().showTutorials).toBe(true);
+    expect(useStore.getState().isTutorialsEnabled).toBe(true);
   });
 });
 

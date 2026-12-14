@@ -2,20 +2,27 @@ import {
   readStackUnit,
   useInTrackingUnit,
 } from '#entities/pantryItem/pantryItemData';
+import {
+  measurementProfileInputOf,
+  restockAmountInputOf,
+  unnamedUnit,
+} from '#features/pantry/offline/stackInputs';
 import type { AddStockInputs } from '#features/pantry/offline/localWrites';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
 import type { NewStackItem } from '#entities/pantryItem/domain/newPantryItem';
-import { flexibleQuantityValue } from '#domain/stockAmount';
+import {
+  flexibleQuantityValue,
+  type MeasurementProfile,
+  type PackageSize,
+  type StockAmount,
+} from '#domain/stockAmount';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
 import { todayKey } from '#utils/dateUtils';
 import { useTranslation } from '#i18n';
-import type {
-  PackageSizeInput,
-  RestockPantryItemInput,
-  StockAmountInput,
-} from '#graphql/generated/schemaTypes';
+import type { RestockPantryItemInput } from '#graphql/generated/schemaTypes';
+import type { Money } from '#domain/money';
 import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 
 /** A restock's variables. `input.today` dates its default expiry. */
@@ -28,23 +35,25 @@ export type PantryRestockOutcome =
   /** `sizeRefusal`: the copy when nothing sized the packages, for a form to ask. */
   | { status: 'rejected'; sizeRefusal: string | null };
 
-type RestockDetails = Pick<
-  RestockPantryItemInput,
-  | 'costPerUnit'
-  | 'totalCost'
-  | 'storeId'
-  | 'expiresOn'
-  | 'notes'
-  | 'measurementProfile'
-  | 'packagePortions'
->;
+/** What a restock states of the batch it makes, beside its amount. */
+interface RestockDetails {
+  costPerUnit?: Money;
+  totalCost?: Money;
+  storeId?: string;
+  /** The day it expires; null leaves it to the server's estimate. */
+  expiresOn?: string | null;
+  notes?: string;
+  /** What one package holds, in the portion unit the stack already uses. */
+  packagePortions?: number;
+  measurementProfile?: MeasurementProfile;
+}
 
 /** A count of the product bought, in the buyer's unit or else the stack's own. */
 interface Bought {
   count: number;
   /** The COUNT unit the buyer counted in, when they named one. */
   unitId?: string;
-  packageSize?: PackageSizeInput | null;
+  packageSize?: PackageSize | null;
   /**
    * The product, for an add when nothing sizes the packages. `itemId` is the
    * catalog item's, for the row shown meanwhile when `source` names a variation.
@@ -54,7 +63,7 @@ interface Bought {
 
 /** What went in: an amount as stated, or a count bought (`boughtAmountOf`). */
 type Stated =
-  | (RestockDetails & { amount: StockAmountInput; bought?: never })
+  | (RestockDetails & { amount: StockAmount; bought?: never })
   | { bought: Bought; amount?: never };
 
 type PantryRestockOptions = Stated & {
@@ -67,8 +76,9 @@ type PantryRestockOptions = Stated & {
 /**
  * The one restock of a held stack: an amount countable in its own unit moves
  * the row at once, offline too; packages wait for the server to size them, and
- * it refuses them when nothing does. A count in a unit the stack is not counted
- * in goes as a `forceAdd` add.
+ * it refuses them when nothing does. An amount naming no unit is in the
+ * stack's own. A count in a unit the stack is not counted in goes as a forced
+ * add.
  */
 export function usePantryRestock(pantryId: string | undefined) {
   const { t } = useTranslation();
@@ -109,8 +119,7 @@ export function usePantryRestock(pantryId: string | undefined) {
     // (always forced) takes it, but names no stack: the server joins it to one
     // its unit restates into, else makes a stack of its own.
     const { measured, packages } = amount;
-    const inOtherUnit =
-      packages?.unitId != null && packages.unitId !== heldUnit?.id;
+    const inOtherUnit = !!packages?.unitId && packages.unitId !== heldUnit?.id;
     if (bought && packages && inOtherUnit) {
       const { itemId } = bought.item;
       const outcome = await intake.addItem(
@@ -137,7 +146,17 @@ export function usePantryRestock(pantryId: string | undefined) {
         (!packages.unitId || packages.unitId === heldUnit.id)
       ? packages.count
       : null;
+    const quantity = restockAmountInputOf(pantryItemId, amount);
+    if (!quantity) {
+      await unnamedUnit({
+        fallback: refusal,
+        present,
+        document: restockPantryItemWrite.document,
+      });
+      return { status: 'rejected', sizeRefusal: null };
+    }
     const batch: Partial<RestockDetails> = details;
+    const { measurementProfile, ...rest } = batch;
     const inputs: AddStockInputs = {
       delta: added,
       now: new Date().toISOString(),
@@ -151,12 +170,19 @@ export function usePantryRestock(pantryId: string | undefined) {
     };
 
     const settled = await restockPantryItem.send(
-      restockVariables({ id: pantryItemId, amount, ...details }),
+      restockVariables({
+        id: pantryItemId,
+        quantity,
+        ...rest,
+        ...(measurementProfile && {
+          measurementProfile: measurementProfileInputOf(measurementProfile),
+        }),
+      }),
       inputs,
       { settle: { fallback: refusal, on, present } },
     );
     if (settled.status === 'failed') {
-      // `amount.packages.size` is the input's one field named `size`.
+      // `quantity.packages.size` is the input's one field named `size`.
       const { failure } = settled;
       return {
         status: 'rejected',

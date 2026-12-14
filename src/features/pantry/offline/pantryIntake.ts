@@ -5,29 +5,96 @@ import {
 import type {
   NewPantryItem,
   NewPantryItemPreview,
+  NewStackAmount,
   NewStackItem,
 } from '#entities/pantryItem/domain/newPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
+import { stockAmountInputOf } from '#entities/pantryItem/stockAmountInput';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
+import { firstNonBlank } from '#domain/firstNonBlank';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   CreatePantryItemInput,
   PantryItemSourceInput,
+  StockAmountInput,
 } from '#graphql/generated/schemaTypes';
 import { todayKey } from '#utils/dateUtils';
 import { generateEntityId } from '#utils/generateEntityId';
 import { createPantryItemWrite, type CreateItemInputs } from './localWrites';
+import { PIECE_REF } from '#entities/unit/domain/unit';
+import { measurementProfileInputOf, packageSizeInputOf } from './stackInputs';
 
 /**
  * A typed item goes under an id minted here, which the row names at once: the
  * server creates the item under it, or remembers it for the item it matched.
  */
-const withMintedItemId = (item: NewStackItem): PantryItemSourceInput =>
-  item.inline && !item.inline.id
-    ? { inline: { ...item.inline, id: generateEntityId() } }
-    : item;
+const sourceOf = (item: NewStackItem): PantryItemSourceInput => {
+  if (item.variation !== undefined) return { variationId: item.variation };
+  if (item.inline === undefined) return { id: item.id };
+  const { id, name, brand, category } = item.inline;
+  return {
+    inline: {
+      id: firstNonBlank(id) ?? generateEntityId(),
+      name,
+      brandName: brand,
+      category,
+    },
+  };
+};
 
-const copyOf = (tags: readonly string[] | null | undefined) =>
-  tags ? [...tags] : tags;
+/**
+ * What a create records, its unit stated. With none named, a whole count is
+ * that many packages, which the server counts in the unit the item's stack is
+ * counted in, as it did when the unit was optional; a fraction is pieces.
+ */
+function createAmountInputOf(amount: NewStackAmount): StockAmountInput {
+  if (amount.packages) return stockAmountInputOf(amount, PIECE_REF);
+  const { quantity } = amount.measured;
+  const named = 'unit' in amount.measured ? amount.measured.unit : null;
+  if (named) return { measured: { value: quantity, unit: named } };
+  const unitId = 'unitId' in amount.measured ? amount.measured.unitId : null;
+  if (unitId) return { measured: { value: quantity, unit: { id: unitId } } };
+  const count = flexibleQuantityValue(quantity);
+  return count !== null && Number.isInteger(count) && count > 0
+    ? { packages: { count } }
+    : { measured: { value: quantity, unit: PIECE_REF } };
+}
+
+/** The create a stack's add sends, forced: a held stack of the product joins it. */
+const createInputOf = ({
+  item,
+  amount,
+  storage,
+  purchase,
+  expiresOn,
+  tags,
+  thresholds,
+  netWeight,
+  measurementProfile,
+}: NewPantryItem): Omit<
+  CreatePantryItemInput,
+  'id' | 'pantryId' | 'today'
+> => ({
+  item: sourceOf(item),
+  quantity: createAmountInputOf(amount),
+  ...(storage && {
+    storage: {
+      storageState: storage.storageState,
+      condition: storage.condition,
+      storageLocation: storage.location,
+      storageNotes: storage.storageNotes,
+    },
+  }),
+  ...(purchase && { purchase: { ...purchase } }),
+  ...(expiresOn !== undefined && { expiresOn }),
+  ...(tags && { tags: [...tags] }),
+  ...(thresholds && { thresholds: { ...thresholds } }),
+  ...(netWeight && { packageSize: packageSizeInputOf(netWeight) }),
+  ...(measurementProfile && {
+    measurementProfile: measurementProfileInputOf(measurementProfile),
+  }),
+  shouldForceAdd: true,
+});
 
 /**
  * The pantry's one create, sent forced under a minted id: the server joins a
@@ -44,14 +111,9 @@ export function useSendPantryIntake(settle: WriteSettle) {
     settleNow: Partial<WriteSettle>,
   ) => {
     const id = generateEntityId();
-    const sent: Omit<CreatePantryItemInput, 'id' | 'pantryId' | 'today'> = {
-      ...stack,
-      tags: copyOf(stack.tags),
-      item: withMintedItemId(stack.item),
-      forceAdd: true,
-    };
+    const sent = createInputOf(stack);
     const local: Omit<LocalPantryItem, 'pantryId' | 'itemName'> | undefined =
-      preview && { ...preview, tags: copyOf(preview.tags) };
+      preview && { ...preview, tags: preview.tags && [...preview.tags] };
     const inputs: CreateItemInputs = {
       row: localIntakeRow(pantryId, itemName, sent, local),
       now: new Date().toISOString(),

@@ -53,7 +53,7 @@ export function usePendingListInvites({
   useApolloErrorLogger(GetPendingListInvitesDocument, error);
 
   const invites: PendingListInvite[] = extractNodes(
-    data?.me?.pendingCollaborationInvitesConnection,
+    data?.me?.pendingShoppingListInvitesConnection,
   ).map(invite => ({
     id: invite.id,
     listName: invite.shoppingList.name,

@@ -10,6 +10,7 @@ import {
   moveShoppingItemToPantryWrite,
   moveToPantryInputs,
 } from '#features/shoppingList/offline/localWrites';
+import { movedAmountInput } from '#features/shoppingList/offline/lineInputs';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
@@ -54,12 +55,12 @@ export function useMoveToPantry({
           id: item.id,
           pantryId: input.pantryId,
           pantryItemId,
-          amount: input.amount,
+          quantity: movedAmountInput(input),
           measurementProfile: input.measurementProfile,
           storageState: input.storageState,
           expiresOn: input.expiresOn,
           today,
-          removeFromList: input.removeFromList,
+          shouldRemoveFromList: input.removeFromList,
           totalCost,
           notes: input.notes,
         },

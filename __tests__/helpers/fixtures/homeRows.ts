@@ -43,7 +43,7 @@ export interface HeldHome {
       | 'canAddItems'
       | 'canRemoveItems'
       | 'canInviteOthers'
-      | 'sharesDietaryNeeds',
+      | 'isSharingDietaryNeeds',
       boolean
     >
   >;
@@ -103,7 +103,7 @@ const memberRow = (
     canAddItems: true,
     canRemoveItems: true,
     canInviteOthers: false,
-    sharesDietaryNeeds: true,
+    isSharingDietaryNeeds: true,
   },
 });
 
@@ -180,7 +180,7 @@ export function holdHomes(
               createdAt: SEEDED_AT,
               updatedAt: SEEDED_AT,
               dietaryNeeds: dietaryNeedsOf([
-                ...(rights?.sharesDietaryNeeds
+                ...(rights?.isSharingDietaryNeeds
                   ? [{ id: membershipId, restrictions }]
                   : []),
                 ...members,
@@ -198,7 +198,7 @@ export function holdHomes(
               canAddItems: grants,
               canRemoveItems: grants,
               canInviteOthers: owner,
-              sharesDietaryNeeds: false,
+              isSharingDietaryNeeds: false,
               ...rights,
             },
           },

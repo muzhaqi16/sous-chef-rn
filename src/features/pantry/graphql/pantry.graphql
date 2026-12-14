@@ -13,30 +13,25 @@
 # from the hook's direct reads (the rows render plain props, not useFragment).
 query GetPantryItemSuggestions(
   $pantryId: ID!
-  $limit: Int = 20
+  $first: Int = 20
   $today: LocalDate!
 ) {
   pantry(id: $pantryId) {
     version
     id
-    suggestions(limit: $limit, today: $today) {
+    suggestions(first: $first, today: $today) {
       lowStock {
         id
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
         currentQuantity
         defaultUnit {
           id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
         }
       }
       expiringSoon {
@@ -44,7 +39,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -55,7 +50,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -65,7 +60,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -75,7 +70,7 @@ query GetPantryItemSuggestions(
         itemId
         name
         source
-        category
+        categoryName
         imageUrl
         defaultUnitId
         pantryItemId
@@ -92,8 +87,8 @@ query GetPantryUsageAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
     usageAnalytics(filters: $filter) {
       totalUsageCount
       averageUsageCountPerDay
-      periodStart
-      periodEnd
+      periodStartsAt
+      periodEndsAt
       usageByPurpose {
         purpose
         count
@@ -109,10 +104,12 @@ query GetPantryUsageAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
         itemName
         imageUrl
         count
-        unitName
+        unit {
+          id
+        }
       }
       usageTrend {
-        date
+        periodStartsAt
         count
       }
     }
@@ -132,10 +129,10 @@ query GetPantryWasteAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
       wasteRate
       composted
       recycled
-      periodStart
-      periodEnd
+      periodStartsAt
+      periodEndsAt
       wasteByReason {
-        reason
+        wasteReason
         count
         percentage
       }
@@ -144,14 +141,16 @@ query GetPantryWasteAnalytics($pantryId: ID!, $filter: AnalyticsFilters) {
         itemName
         imageUrl
         count
-        unitName
+        unit {
+          id
+        }
         valueByCurrency {
           currencyCode
           amount
         }
       }
       wasteTrend {
-        date
+        periodStartsAt
         count
       }
     }
@@ -168,8 +167,8 @@ query GetPantryLedgerAnalytics(
     id
     ledgerAnalytics(filters: $filter, granularity: $granularity) {
       granularity
-      periodStart
-      periodEnd
+      periodStartsAt
+      periodEndsAt
       summary {
         totalAdded
         totalConsumed
@@ -178,11 +177,11 @@ query GetPantryLedgerAnalytics(
         additionCount
         consumptionCount
         wasteCount
-        unitName
+        unit {
+          id
+        }
         additionsByUnit {
           unitId
-          unitName
-          unitSymbol
           unit {
             id
           }
@@ -191,8 +190,6 @@ query GetPantryLedgerAnalytics(
         }
         consumptionByUnit {
           unitId
-          unitName
-          unitSymbol
           unit {
             id
           }
@@ -201,8 +198,8 @@ query GetPantryLedgerAnalytics(
         }
       }
       periodData {
-        periodStart
-        periodEnd
+        periodStartsAt
+        periodEndsAt
         periodLabel
         additionCount
         consumptionCount
@@ -214,7 +211,7 @@ query GetPantryLedgerAnalytics(
         }
       }
       costAnalytics {
-        totalSpent {
+        totalSpentByCurrency {
           amount
           currencyCode
         }
@@ -224,7 +221,6 @@ query GetPantryLedgerAnalytics(
             amount
             currencyCode
           }
-          unitSymbol
           unit {
             id
           }
@@ -232,7 +228,7 @@ query GetPantryLedgerAnalytics(
         costByStore {
           storeId
           storeName
-          totalSpent {
+          totalSpentByCurrency {
             amount
             currencyCode
           }
@@ -242,7 +238,6 @@ query GetPantryLedgerAnalytics(
               amount
               currencyCode
             }
-            unitSymbol
             unit {
               id
             }
@@ -253,7 +248,9 @@ query GetPantryLedgerAnalytics(
         itemId
         itemName
         imageUrl
-        unitName
+        unit {
+          id
+        }
         count
       }
     }
@@ -412,7 +409,10 @@ mutation CreatePantryItem($input: CreatePantryItemInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -464,7 +464,10 @@ mutation UpdatePantryItem(
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
     }
   }
 }
@@ -529,10 +532,12 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
         pantryItem {
           id
           ...PantryItemReaders
-          quantity
+          quantity {
+            value
+          }
           heldQuantity
           displayAmount {
-            quantity
+            value
             localizedSymbol
             fraction
             unit {
@@ -564,14 +569,25 @@ mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
     ... on InsufficientQuantityError {
-      field
-      available
-      availableUnitSymbol
+      issues {
+        path
+        message
+      }
+      available {
+        value
+        unit {
+          id
+          symbol
+        }
+      }
     }
   }
 }
@@ -622,7 +638,10 @@ mutation RestockPantryItem($input: RestockPantryItemInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -664,7 +683,10 @@ mutation UpdatePantryItemQuantity($input: UpdatePantryItemQuantityInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -706,7 +728,10 @@ mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
       }
     }
     ... on UnitEligibilityError {
-      field
+      issues {
+        path
+        message
+      }
       validUnits
       denial
     }
@@ -730,7 +755,7 @@ mutation CorrectPantryItemPackageSize(
         ...PantryItemReaders
         ...useCorrectPackageSize_pantryItem
       }
-      batch {
+      pantryItemBatch {
         id
         ...PantryItemBatchReaders
       }
@@ -756,13 +781,13 @@ mutation CorrectPantryItemPackageSize(
   }
 }
 
-mutation ConvertExpiredToWaste(
-  $input: ConvertExpiredToWasteInput!
+mutation ConvertExpiredPantryItemToWaste(
+  $input: ConvertExpiredPantryItemToWasteInput!
   $batchesFirst: Int = 100
 ) {
-  convertExpiredToWaste(input: $input) {
+  convertExpiredPantryItemToWaste(input: $input) {
     __typename
-    ... on ConvertExpiredToWastePayload {
+    ... on ConvertExpiredPantryItemToWastePayload {
       converged
       storageLocation {
         version
@@ -898,7 +923,7 @@ query GetPantryItemUsageHistory(
               unitId
               symbol
               localizedSymbol
-              displayAsFraction
+              isDisplayedAsFraction
               type
             }
             imperial {
@@ -906,7 +931,7 @@ query GetPantryItemUsageHistory(
               unitId
               symbol
               localizedSymbol
-              displayAsFraction
+              isDisplayedAsFraction
               type
             }
           }

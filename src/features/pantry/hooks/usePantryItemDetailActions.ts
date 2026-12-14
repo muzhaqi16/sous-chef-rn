@@ -47,7 +47,7 @@ type PantryItemForActions =
         id: string;
         name?: string | null;
         symbol?: string | null;
-        displayAsFraction?: boolean | null;
+        isDisplayedAsFraction?: boolean | null;
       } | null;
       /** The catalog item it is a stack of. */
       itemId?: string | null;
@@ -221,7 +221,7 @@ export function usePantryItemDetailActions({
         itemName,
         quantity,
         unitId: item?.unit?.id,
-        unitName: unitLabel(item?.unit, { quantity }),
+        unitLabel: unitLabel(item?.unit, { quantity }),
       },
       line: {
         item: catalogItemId
@@ -249,7 +249,7 @@ export function usePantryItemDetailActions({
     // A passed long-life estimate is due a check, never expired.
     const dueCheck =
       readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'check';
-    const notation = resolveQuantityNotation(item.unit?.displayAsFraction);
+    const notation = resolveQuantityNotation(item.unit?.isDisplayedAsFraction);
     const amount = {
       quantity: formatQuantityForDisplay(item.quantity, { notation }),
       unit: unitLabel(item.unit, { quantity: item.quantity, notation }),

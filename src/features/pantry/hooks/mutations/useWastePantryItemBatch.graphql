@@ -3,13 +3,15 @@
 fragment useWastePantryItemBatch_pantryItem on PantryItem {
   id
   version
-  quantity
+  quantity {
+    value
+  }
   heldQuantity
   stockBreakdown {
     fullPackages
   }
   displayAmount {
-    quantity
+    value
     localizedSymbol
     fraction
     unit {

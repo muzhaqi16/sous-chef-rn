@@ -14,19 +14,30 @@ jest.mock('#services/errorService');
 
 const CHOSEN = {
   id: 'prefs-1',
-  emailEnabled: true,
-  pushEnabled: true,
-  expirationNotifications: true,
+  isEmailEnabled: true,
+  isPushEnabled: true,
+  isExpirationNotificationsEnabled: true,
   expirationDaysThreshold: 5,
-  lowStockAlerts: true,
-  quietHoursEnabled: false,
+  isLowStockAlertsEnabled: true,
+  isQuietHoursEnabled: false,
 } satisfies NotificationPreferencesSeed;
 
+/** `CHOSEN` as the server states it. */
+const CHOSEN_ON_SERVER = {
+  id: 'prefs-1',
+  isEmailEnabled: true,
+  isPushEnabled: true,
+  isExpirationNotificationsEnabled: true,
+  expirationDaysThreshold: 5,
+  isLowStockAlertsEnabled: true,
+  isQuietHoursEnabled: false,
+};
+
 /** The server's answer to a change: the account's choices after it. */
-const savedAs = (choices: NotificationPreferencesSeed) => {
+const savedAs = (choices: Partial<typeof CHOSEN_ON_SERVER>) => {
   const notificationPreferences = {
     __typename: 'NotificationPreferences',
-    ...CHOSEN,
+    ...CHOSEN_ON_SERVER,
     ...choices,
   } as const;
   return {
@@ -62,8 +73,8 @@ describe('useNotificationSettings', () => {
     expect(result.current.hasPreferences).toBe(true);
     expect(result.current.settings).toMatchObject({
       expirationDaysThreshold: 5,
-      emailEnabled: true,
-      pushEnabled: true,
+      isEmailEnabled: true,
+      isPushEnabled: true,
     });
   });
 
@@ -73,27 +84,43 @@ describe('useNotificationSettings', () => {
     expect(result.current.hasPreferences).toBe(false);
     expect(result.current.loading).toBe(false);
     expect(result.current.settings).toMatchObject({
-      emailEnabled: true,
-      pushEnabled: false,
+      isEmailEnabled: true,
+      isPushEnabled: false,
       expirationDaysThreshold: 3,
     });
   });
 
   it.each([
-    ['pushEnabled', false, { channels: { pushEnabled: false } }],
-    ['lowStockAlerts', false, { features: { lowStockAlerts: false } }],
+    [
+      'isPushEnabled',
+      false,
+      { channels: { isPushEnabled: false } },
+      { isPushEnabled: false },
+    ],
+    [
+      'isLowStockAlertsEnabled',
+      false,
+      { features: { isLowStockAlertsEnabled: false } },
+      { isLowStockAlertsEnabled: false },
+    ],
     [
       'expirationDaysThreshold',
       7,
       { expiration: { expirationDaysThreshold: 7 } },
+      { expirationDaysThreshold: 7 },
     ],
-    ['quietHoursEnabled', true, { quietHours: { quietHoursEnabled: true } }],
+    [
+      'isQuietHoursEnabled',
+      true,
+      { quietHours: { isQuietHoursEnabled: true } },
+      { isQuietHoursEnabled: true },
+    ],
   ] as const)(
     'sends a change to %s under its group',
-    async (key, value, input) => {
+    async (key, value, input, answered) => {
       const server = new EdgeServer().answers(
         UpdateNotificationPreferencesDocument,
-        savedAs({ [key]: value }),
+        savedAs(answered),
       );
       const { result } = openSettings(server);
 
@@ -109,22 +136,22 @@ describe('useNotificationSettings', () => {
   it('writes push and expiry alerts together in one request', async () => {
     const server = new EdgeServer().answers(
       UpdateNotificationPreferencesDocument,
-      savedAs({ pushEnabled: true, expirationNotifications: true }),
+      savedAs({ isPushEnabled: true, isExpirationNotificationsEnabled: true }),
     );
     const { result } = openSettings(server);
 
     await act(() =>
       result.current.updateMultipleSettings({
-        pushEnabled: true,
-        expirationNotifications: true,
+        isPushEnabled: true,
+        isExpirationNotificationsEnabled: true,
       }),
     );
 
     expect(sent(server)).toEqual([
       {
         input: {
-          channels: { pushEnabled: true },
-          expiration: { expirationNotifications: true },
+          channels: { isPushEnabled: true },
+          expiration: { isExpirationNotificationsEnabled: true },
         },
       },
     ]);
@@ -134,20 +161,20 @@ describe('useNotificationSettings', () => {
     const server = new EdgeServer()
       .answers(
         UpdateNotificationPreferencesDocument,
-        savedAs({ pushEnabled: false }),
+        savedAs({ isPushEnabled: false }),
       )
       .holds(UpdateNotificationPreferencesDocument);
     const { result } = openSettings(server);
 
     let saving: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      saving = result.current.updateNotificationSetting('pushEnabled', false);
+      saving = result.current.updateNotificationSetting('isPushEnabled', false);
     });
-    expect(result.current.settings.pushEnabled).toBe(false);
+    expect(result.current.settings.isPushEnabled).toBe(false);
 
     await server.release();
     await act(() => saving);
-    expect(result.current.settings.pushEnabled).toBe(false);
+    expect(result.current.settings.isPushEnabled).toBe(false);
   });
 
   it('reports a refused change, and puts the choice back', async () => {
@@ -161,20 +188,23 @@ describe('useNotificationSettings', () => {
         },
       },
     );
-    const { result } = openSettings(server, { ...CHOSEN, pushEnabled: false });
+    const { result } = openSettings(server, {
+      ...CHOSEN,
+      isPushEnabled: false,
+    });
 
     const saved = await act(() =>
-      result.current.updateNotificationSetting('pushEnabled', true),
+      result.current.updateNotificationSetting('isPushEnabled', true),
     );
 
     expect(saved).toBe(false);
-    expect(result.current.settings.pushEnabled).toBe(false);
+    expect(result.current.settings.isPushEnabled).toBe(false);
   });
 
   it("resets to the API's new-account defaults", async () => {
     const server = new EdgeServer().answers(
       UpdateNotificationPreferencesDocument,
-      savedAs({ pushEnabled: false }),
+      savedAs({ isPushEnabled: false }),
     );
     const { result } = openSettings(server);
 
@@ -183,27 +213,27 @@ describe('useNotificationSettings', () => {
     expect(sent(server)).toEqual([
       {
         input: {
-          channels: { emailEnabled: false, pushEnabled: false },
+          channels: { isEmailEnabled: false, isPushEnabled: false },
           expiration: {
-            expirationNotifications: false,
+            isExpirationNotificationsEnabled: false,
             expirationNotificationFrequency: 'DAILY_MORNING',
             expirationDaysThreshold: 3,
           },
           features: {
-            lowStockAlerts: false,
-            pantryChanges: false,
-            shoppingListUpdates: false,
-            collaborationInvites: true,
-            homeInvites: true,
-            sharedListUpdates: false,
-            recipeRecommendations: false,
-            mealPlanReminders: false,
-            cookingReminders: false,
-            weeklyDigest: false,
-            monthlyReport: false,
+            isLowStockAlertsEnabled: false,
+            isPantryChangesEnabled: false,
+            isShoppingListUpdatesEnabled: false,
+            isCollaborationInvitesEnabled: true,
+            isHomeInvitesEnabled: true,
+            isSharedListUpdatesEnabled: false,
+            isRecipeRecommendationsEnabled: false,
+            isMealPlanRemindersEnabled: false,
+            isCookingRemindersEnabled: false,
+            isWeeklyDigestEnabled: false,
+            isMonthlyReportEnabled: false,
           },
           quietHours: {
-            quietHoursEnabled: false,
+            isQuietHoursEnabled: false,
             quietHoursStart: '22:00',
             quietHoursEnd: '08:00',
           },

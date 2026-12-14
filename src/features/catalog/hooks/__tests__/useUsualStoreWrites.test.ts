@@ -85,7 +85,7 @@ const pinsAnswering = (
   }));
 
 const pinnedIn = ({ input }: OperationVariables) =>
-  isRecord(input) && input.pinned === true;
+  isRecord(input) && input.isPinned === true;
 
 const names = (result: Result) =>
   result.current.read.stores?.map(row => storeChoiceName(row.choice, t));
@@ -104,7 +104,7 @@ describe('useUsualStoreWrites', () => {
   // "Could you save?" compares the list at these stores.
   it('sends a second tap only once the first has answered, so they land in order', async () => {
     const server = pinsAnswering(variables => [
-      { ...BANKSVILLE, pinned: pinnedIn(variables) },
+      { ...BANKSVILLE, isPinned: pinnedIn(variables) },
       MARKET_DISTRICT,
     ]).holds(UpdateUsualStoreDocument, { times: 1 });
     const result = renderWrites(server);
@@ -120,22 +120,22 @@ describe('useUsualStoreWrites', () => {
     await act(async () => undefined);
 
     expect(sent(server, UpdateUsualStoreDocument)).toEqual([
-      { homeId: 'home-1', target: { storeId: 's1' }, pinned: true },
+      { homeId: 'home-1', target: { storeId: 's1' }, isPinned: true },
     ]);
 
     await server.release(UpdateUsualStoreDocument);
     expect(await settledInAct(() => tapped)).toEqual([true, true]);
 
     expect(sent(server, UpdateUsualStoreDocument)).toEqual([
-      { homeId: 'home-1', target: { storeId: 's1' }, pinned: true },
-      { homeId: 'home-1', target: { storeId: 's1' }, pinned: false },
+      { homeId: 'home-1', target: { storeId: 's1' }, isPinned: true },
+      { homeId: 'home-1', target: { storeId: 's1' }, isPinned: false },
     ]);
-    expect(rowFor(result, 'store:s1')).toMatchObject({ pinned: false });
+    expect(rowFor(result, 'store:s1')).toMatchObject({ isPinned: false });
   });
 
   it('asks again what the list could save once a write is applied, not while it is queued', async () => {
     const server = pinsAnswering(() => [
-      { ...BANKSVILLE, pinned: true },
+      { ...BANKSVILLE, isPinned: true },
     ]).answers(ListSavingsDocument, {
       shoppingListStoreSavings: { candidates: [] },
     });
@@ -273,7 +273,7 @@ describe('useUsualStoreWrites', () => {
       'Too many stores',
       'You can keep up to 20 stores. Remove or unpin one, then try again.',
     );
-    expect(rowFor(result, 'store:s2')).toMatchObject({ pinned: false });
+    expect(rowFor(result, 'store:s2')).toMatchObject({ isPinned: false });
   });
 });
 
@@ -285,7 +285,7 @@ describe("a write's answered list", () => {
   };
 
   it("takes away the owner's rows it leaves out, as another member removed them", async () => {
-    const result = await pinBanksville([{ ...BANKSVILLE, pinned: true }]);
+    const result = await pinBanksville([{ ...BANKSVILLE, isPinned: true }]);
 
     expect(names(result)).toEqual(['Giant Eagle Banksville']);
   });

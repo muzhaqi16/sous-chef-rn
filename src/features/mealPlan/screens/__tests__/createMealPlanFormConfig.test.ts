@@ -67,8 +67,8 @@ describe('the plan the form states', () => {
     ).toEqual({
       name: 'Week one',
       planType: 'WEEKLY',
-      startDate: '2026-03-02',
-      endDate: '2026-03-08',
+      startsOn: '2026-03-02',
+      endsOn: '2026-03-08',
       servings: 2,
     });
   });
