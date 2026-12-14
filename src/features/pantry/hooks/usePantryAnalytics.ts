@@ -87,8 +87,8 @@ const unitCostOf =
 const usageOf = (answer: UsageAnswer, units: UnitIndex): UsageAnalytics => ({
   totalUsageCount: answer.totalUsageCount,
   averageUsageCountPerDay: answer.averageUsageCountPerDay,
-  periodStart: answer.periodStartsAt,
-  periodEnd: answer.periodEndsAt,
+  periodStartsAt: answer.periodStartsAt,
+  periodEndsAt: answer.periodEndsAt,
   usageByPurpose: answer.usageByPurpose,
   usageBySource: answer.usageBySource,
   topUsedItems: answer.topUsedItems.map(rankedFoodOf(units)),
@@ -100,8 +100,8 @@ const wasteOf = (answer: WasteAnswer, units: UnitIndex): WasteAnalytics => ({
   wasteRate: answer.wasteRate,
   composted: answer.compostedCount,
   recycled: answer.recycledCount,
-  periodStart: answer.periodStartsAt,
-  periodEnd: answer.periodEndsAt,
+  periodStartsAt: answer.periodStartsAt,
+  periodEndsAt: answer.periodEndsAt,
   valueByCurrency: answer.valueByCurrency,
   wasteByReason: answer.wasteByReason.map(
     ({ wasteReason, count, percentage }) => ({
@@ -128,8 +128,8 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
   )?.unitId;
   return {
     granularity: answer.granularity,
-    periodStart: answer.periodStartsAt,
-    periodEnd: answer.periodEndsAt,
+    periodStartsAt: answer.periodStartsAt,
+    periodEndsAt: answer.periodEndsAt,
     summary: {
       totalAdded: summary.totalAdded?.value ?? null,
       totalConsumed: summary.totalConsumed?.value ?? null,
@@ -143,8 +143,8 @@ const ledgerOf = (answer: LedgerAnswer, units: UnitIndex): LedgerAnalytics => {
       consumptionByUnit: summary.consumptionByUnit.map(unitTotalOf(units)),
     },
     periodData: answer.periodData.map(period => ({
-      periodStart: period.periodStartsAt,
-      periodEnd: period.periodEndsAt,
+      periodStartsAt: period.periodStartsAt,
+      periodEndsAt: period.periodEndsAt,
       periodLabel: period.periodLabel,
       additionCount: period.additionCount,
       consumptionCount: period.consumptionCount,

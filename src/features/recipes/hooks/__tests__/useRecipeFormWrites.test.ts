@@ -17,6 +17,7 @@ import type { Seed } from '#/test-utils/builders/seed';
 import type {
   RecipeContent,
   RecipeLineContent,
+  RecipePhoto,
 } from '#features/recipes/domain/recipeContent';
 import {
   useRecipeFormWrites,
@@ -64,6 +65,7 @@ const contentOf = (fields: Partial<RecipeContent> = {}): RecipeContent => ({
   name: 'Bread',
   description: null,
   status: 'DRAFT',
+  photo: null,
   videoUrl: null,
   servings: null,
   prepTimeMinutes: null,
@@ -85,6 +87,9 @@ const contentOf = (fields: Partial<RecipeContent> = {}): RecipeContent => ({
 });
 
 const ANA = anAccount({ id: 'author-1' });
+
+/** A photo the form uploaded: its file on the device, and its upload's key. */
+const PICKED = { uri: 'file:///picked.jpg', uploadKey: 'uploads/recipe-photo' };
 
 const goOffline = () =>
   useStore.setState({ isOnline: false, apiReachable: null });
@@ -190,6 +195,27 @@ describe('useRecipeFormWrites.createRecipe', () => {
     ]);
   });
 
+  it("sends a picked photo's upload, and shows the picked file until the stored one lands", async () => {
+    const server = new EdgeServer().holds(CreateRecipeDocument);
+    const writes = renderWrites(server, { seed: [ANA, noOtherRecipes()] });
+
+    void writes.current.createRecipe({
+      ...contentOf({ photo: PICKED }),
+      source: null,
+      sourceUrl: null,
+    });
+    await server.requested(CreateRecipeDocument);
+    act(() => writes.current.open(mintedId(server)));
+
+    expect(server.requestsFor(CreateRecipeDocument)).toMatchObject([
+      { input: { media: { imageUploadKey: PICKED.uploadKey } } },
+    ]);
+    expect(writes.current.editable?.photo).toEqual({
+      uri: PICKED.uri,
+      uploadKey: null,
+    });
+  });
+
   it('opens a line with the unit and catalog item it was given, offline', async () => {
     goOffline();
     const server = queueing();
@@ -234,6 +260,12 @@ describe('useRecipeFormWrites, an edit of a held recipe', () => {
     ],
   });
 
+  const BREAD_WITH_PHOTO = aRecipe({
+    id: RECIPE_ID,
+    name: 'Bread',
+    photo: 'https://img.example/bread.jpg',
+  });
+
   it('loads the form from the recipe the device holds, offline', () => {
     goOffline();
     const writes = renderWrites(new EdgeServer(), {
@@ -275,6 +307,53 @@ describe('useRecipeFormWrites, an edit of a held recipe', () => {
       'Rye flour',
       'Water',
     ]);
+  });
+
+  /** An edit of the bread with this photo, sent to a server that holds it. */
+  const editPhoto = async (photo: RecipePhoto | null) => {
+    const server = new EdgeServer().holds(UpdateRecipeDocument);
+    const writes = renderWrites(server, {
+      seed: [ANA, BREAD_WITH_PHOTO],
+      recipeId: RECIPE_ID,
+    });
+    void writes.current.updateRecipe(RECIPE_ID, {
+      content: contentOf({ photo }),
+      seen: writes.current.editable?.seen ?? null,
+      linesUnread: false,
+    });
+    await server.requested(UpdateRecipeDocument);
+    await act(async () => undefined);
+    const [request] = server.requestsFor(UpdateRecipeDocument);
+    return { writes, media: isRecord(request?.input) && request.input.media };
+  };
+
+  it('sends a newly picked photo, and shows its file before the server answers', async () => {
+    const { writes, media } = await editPhoto(PICKED);
+
+    expect(media).toMatchObject({ imageUploadKey: PICKED.uploadKey });
+    expect(writes.current.editable?.photo).toEqual({
+      uri: PICKED.uri,
+      uploadKey: null,
+    });
+  });
+
+  it('removes the photo, and shows none before the server answers', async () => {
+    const { writes, media } = await editPhoto(null);
+
+    expect(media).toMatchObject({ imageUploadKey: null });
+    expect(writes.current.editable?.photo).toBeNull();
+  });
+
+  it('keeps the photo it has, saying nothing of it', async () => {
+    const { writes, media } = await editPhoto({
+      uri: 'https://img.example/bread.jpg',
+      uploadKey: null,
+    });
+
+    expect(media).toMatchObject({ imageUploadKey: undefined });
+    expect(writes.current.editable?.photo?.uri).toBe(
+      'https://img.example/bread.jpg',
+    );
   });
 
   // The form reopens from what the edit left: a line without them would send
@@ -368,7 +447,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
             },
           ],
           instructions: [{ text: 'Knead' }],
-          media: { videoUrl: null },
+          media: { videoUrl: null, imageUploadKey: null },
           metadata: { servings: 2, cuisines: [] },
           timing: { prepTimeMinutes: null, cookTimeMinutes: null },
           nutrition: { caloriesPerServing: null },
@@ -406,7 +485,7 @@ describe('useRecipeFormWrites.updateRecipe', () => {
           attribution: { originalAuthor: null },
           ingredients: [],
           instructions: [],
-          media: { videoUrl: null },
+          media: { videoUrl: null, imageUploadKey: null },
           metadata: { cuisines: [] },
           timing: { prepTimeMinutes: null, cookTimeMinutes: null },
           nutrition: { caloriesPerServing: null },

@@ -116,38 +116,42 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
       {hasDetails ? (
         <View style={styles.details}>
           {canChooseStore ? (
-            <AppPressable
-              onPress={() => setChoosingStore(open => !open)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: choosingStore }}
-              testID={shoppingListTestIDs.storeModeChooseStore}
-            >
-              <DetailLine icon="storefront-outline" accent={!storeName}>
-                {storeLine}
-              </DetailLine>
-            </AppPressable>
+            // The field carries its own spacing: the column's gap would pop
+            // in as it opens.
+            <View>
+              <AppPressable
+                onPress={() => setChoosingStore(open => !open)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: choosingStore }}
+                testID={shoppingListTestIDs.storeModeChooseStore}
+              >
+                <DetailLine icon="storefront-outline" accent={!storeName}>
+                  {storeLine}
+                </DetailLine>
+              </AppPressable>
+              <Reveal open={choosingStore}>
+                <View style={styles.storeField}>
+                  <StoreAutocompleteField
+                    variant="modal"
+                    label={t('labels.store')}
+                    value={storeText ?? storeName ?? ''}
+                    onChangeText={setStoreText}
+                    // Kept by id, from the pick: typed text alone is no store.
+                    onStoreSelected={(id, name) => {
+                      if (!id || !name) return;
+                      onChooseStore({ id, name });
+                      setStoreText(null);
+                      setChoosingStore(false);
+                    }}
+                    placeholder={t('shoppingListScreens.storePlaceholder')}
+                    helperText={t('labels.storeSelectHint')}
+                    testID={shoppingListTestIDs.storeModeStoreField}
+                  />
+                </View>
+              </Reveal>
+            </View>
           ) : storeName ? (
             <DetailLine icon="storefront-outline">{storeLine}</DetailLine>
-          ) : null}
-          {canChooseStore ? (
-            <Reveal open={choosingStore}>
-              <StoreAutocompleteField
-                variant="modal"
-                label={t('labels.store')}
-                value={storeText ?? storeName ?? ''}
-                onChangeText={setStoreText}
-                // Kept by id, from the pick: typed text alone is no store.
-                onStoreSelected={(id, name) => {
-                  if (!id || !name) return;
-                  onChooseStore({ id, name });
-                  setStoreText(null);
-                  setChoosingStore(false);
-                }}
-                placeholder={t('shoppingListScreens.storePlaceholder')}
-                helperText={t('labels.storeSelectHint')}
-                testID={shoppingListTestIDs.storeModeStoreField}
-              />
-            </Reveal>
           ) : null}
           {estimateText ? (
             <DetailLine icon="pricetag-outline">{estimateText}</DetailLine>
@@ -202,6 +206,9 @@ const styles = StyleSheet.create(theme => ({
   },
   details: {
     gap: theme.spacing.xsPlus,
+  },
+  storeField: {
+    paddingTop: theme.spacing.xsPlus,
   },
   detailLine: {
     flexDirection: 'row',

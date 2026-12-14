@@ -61,7 +61,12 @@ import {
   registerSessionTeardown,
   runSessionTeardown,
 } from '#store/sessionTeardown';
-import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  ErrorDisposition,
+  type RegisterDeviceInput,
+  type UpdateDeviceInput,
+} from '#graphql/generated/schemaTypes';
 import {
   RegisterDeviceDocument,
   UpdateDeviceDocument,
@@ -127,7 +132,7 @@ const registered = () => says('info', 'Device registered successfully');
 /** The inputs of the requests for `document` that carry `key`. */
 const inputsWith = (
   document: typeof RegisterDeviceDocument | typeof UpdateDeviceDocument,
-  key: string,
+  key: keyof RegisterDeviceInput | keyof UpdateDeviceInput,
 ) =>
   server
     .requestsFor(document)
@@ -145,7 +150,8 @@ const registration = () => {
 };
 
 /** The device updates the server received that carry `key`. */
-const updatesWith = (key: string) => inputsWith(UpdateDeviceDocument, key);
+const updatesWith = (key: keyof UpdateDeviceInput) =>
+  inputsWith(UpdateDeviceDocument, key);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -575,7 +581,7 @@ describe('logout — push/notification teardown', () => {
 
     // No clear: the row carries the device credential biometric sign-in
     // exchanges after a deliberate sign-out.
-    expect(updatesWith('clearPushToken')).toEqual([]);
+    expect(updatesWith('shouldClearPushToken')).toEqual([]);
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(useStore.getState().user).toBeNull();
   });

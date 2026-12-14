@@ -22,6 +22,7 @@ interface LineRow {
 const LINE: RowTable<LineRow> = {
   name: 'line',
   typename: 'Line',
+  shape: 'line-1',
   columns: [
     { name: 'id', kind: 'text' },
     { name: 'version', kind: 'integer' },

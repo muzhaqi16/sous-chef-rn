@@ -136,8 +136,6 @@ describe('the region currency default', () => {
     expect(settingsWrites()).toEqual([
       { input: { regional: { preferredCurrency: 'EUR' } } },
     ]);
-    // The persisted record follows the mirror, so the next launch keeps it.
-    expect(useStore.getState().user?.preferredCurrency).toBe('EUR');
   });
 
   it("lands the answer's account row, so the settings read it", async () => {
@@ -176,7 +174,9 @@ describe('the region currency default', () => {
 
     expect(settingsWrites()).toHaveLength(1);
     expect(applied(useStore.getState())).toBe(false);
-    expect(useStore.getState().user?.preferredCurrency).not.toBe('EUR');
+    expect(heldAccountRow(USER_ID)?.settings?.preferredCurrency).not.toBe(
+      'EUR',
+    );
   });
 
   it('reverts and stays unapplied when the write cannot be sent', async () => {
@@ -196,7 +196,9 @@ describe('the region currency default', () => {
 
     expect(settingsWrites()).toHaveLength(1);
     expect(applied(useStore.getState())).toBe(false);
-    expect(useStore.getState().user?.preferredCurrency).not.toBe('EUR');
+    expect(heldAccountRow(USER_ID)?.settings?.preferredCurrency).not.toBe(
+      'EUR',
+    );
   });
 
   it('does not run again once it has been applied', async () => {

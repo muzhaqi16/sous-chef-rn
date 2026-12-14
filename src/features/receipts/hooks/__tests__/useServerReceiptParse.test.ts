@@ -377,7 +377,7 @@ describe('useServerReceiptParse', () => {
     seedMilkDraft({
       pages: [],
       photoKeys: ['receipt-photos/u1/p1.jpg'],
-      photosMasked: true,
+      hasMaskedPhotos: true,
     });
     created(ReceiptParseStatus.Pending);
     readReceipt();

@@ -64,7 +64,7 @@ export function useUpdateMealPlan() {
 
 /** What a cook states beside the meal it completes. */
 export interface CookedMeal {
-  readonly deductFromPantry?: boolean;
+  readonly shouldDeductFromPantry?: boolean;
   readonly servings?: number;
   readonly notes?: string;
 }
@@ -94,7 +94,7 @@ export function usePlannedMealCompletion() {
   /** Resolves to the completion that stands; null when it was refused. */
   const toggleCompletion = async (
     id: string,
-    { deductFromPantry, servings, notes }: CookedMeal = {},
+    { shouldDeductFromPantry, servings, notes }: CookedMeal = {},
   ): Promise<Completion | null> => {
     const meal = heldPlanMeal(id);
     if (!meal) {
@@ -114,8 +114,8 @@ export function usePlannedMealCompletion() {
           isCompleted: completed,
           completedAt,
           ...(completed &&
-            deductFromPantry != null && {
-              shouldDeductFromPantry: deductFromPantry,
+            shouldDeductFromPantry != null && {
+              shouldDeductFromPantry,
             }),
           ...(completed && servings != null && { servings }),
           ...(completed && notes != null && { notes }),
@@ -130,7 +130,7 @@ export function usePlannedMealCompletion() {
     return {
       completed,
       queued: settled.status === 'queued',
-      deducts: completed && !!meal.recipe && !!deductFromPantry,
+      deducts: completed && !!meal.recipe && !!shouldDeductFromPantry,
     };
   };
 

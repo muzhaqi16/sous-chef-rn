@@ -17,7 +17,9 @@ import {
 import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { Screen } from '#components/templates/Screen';
+import { CachedImage } from '#components/atoms/CachedImage';
 import { ProfilePhotoUploadScreen } from '../ProfilePhotoUploadScreen';
+import { ProfileScreen } from '../ProfileScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -49,6 +51,29 @@ function openUpload(server = new EdgeServer()) {
   });
   return server;
 }
+
+/** The photo screen over the profile it opened from, as the stack holds them. */
+async function openUploadOverProfile(server: EdgeServer) {
+  renderOnDevice(
+    <>
+      <ProfileScreen />
+      <ProfilePhotoUploadScreen />
+    </>,
+    {
+      seed: [anAccount({ id: 'user-1', profile: { avatar: null } })],
+      link: server.link,
+    },
+  );
+  // The device's biometrics answer a few promise turns after mount.
+  await act(async () => undefined);
+  return server;
+}
+
+/** The photo the profile's hero shows, or null when it shows none. */
+const heroPhoto = (): unknown =>
+  within(screen.getByLabelText(t('a11y.changePhoto')))
+    .UNSAFE_queryAllByType(CachedImage)
+    .at(0)?.props.uri ?? null;
 
 async function pick(user: ReturnType<typeof userEvent.setup>) {
   jest.mocked(launchImageLibrary).mockResolvedValue({ assets: [PICKED] });
@@ -210,6 +235,21 @@ describe('the profile photo screen', () => {
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
     expect(server.requestsFor(UpdateUserProfileDocument)).toEqual([]);
+  });
+
+  it('shows the new photo on the profile once the upload is confirmed, before any sync', async () => {
+    const storage = new ObjectStorage();
+    const server = await openUploadOverProfile(uploading());
+    const user = userEvent.setup();
+    expect(heroPhoto()).toBeNull();
+    await pick(user);
+
+    await user.press(screen.getByText(t('profile.uploadPhoto')));
+    await server.answered(ConfirmProfileImageUploadDocument);
+    await act(async () => undefined);
+    storage.restore();
+
+    expect(heroPhoto()).toBe('https://cdn.example/avatars/user-1.jpg');
   });
 
   it('says so when the upload fails, and stays', async () => {

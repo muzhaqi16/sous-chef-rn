@@ -93,7 +93,6 @@ export const unitsRule = array()
         .optional(),
       contentUnitId: string().optional(),
       contentUnitName: string().optional(),
-      retailUnit: boolean().optional(),
       packageDescription: string().optional(),
       conversionRatio: number()
         .typeError(msg('greaterThanZero'))

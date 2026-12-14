@@ -36,13 +36,11 @@ export function stockAmountInputOf(
 export const measurementProfileInputOf = ({
   portionUnitId,
   portionsPerTrackingUnit,
-  wholePortionsOnly,
+  isWholePortionsOnly,
 }: MeasurementProfile): MeasurementProfileInput => ({
   ...(portionUnitId !== undefined && {
     portionUnit: portionUnitId === null ? null : { id: portionUnitId },
   }),
   ...(portionsPerTrackingUnit !== undefined && { portionsPerTrackingUnit }),
-  ...(wholePortionsOnly !== undefined && {
-    isWholePortionsOnly: wholePortionsOnly,
-  }),
+  ...(isWholePortionsOnly !== undefined && { isWholePortionsOnly }),
 });

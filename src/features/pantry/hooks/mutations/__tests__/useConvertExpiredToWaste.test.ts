@@ -50,9 +50,12 @@ const convert = async (
 ) => {
   let stands: boolean | undefined;
   await act(async () => {
-    stands = await result.current.write.convertExpiredToWaste('item-1', {
-      hasBatches,
-    });
+    stands = await result.current.write.convertExpiredPantryItemToWaste(
+      'item-1',
+      {
+        hasBatches,
+      },
+    );
   });
   return stands;
 };

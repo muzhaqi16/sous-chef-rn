@@ -4,14 +4,14 @@ import { lazyMessage } from '#utils/validation/common';
 export interface PlanFromTemplateFormValues {
   /** Blank takes the template's name. */
   name: string;
-  startDate: Date | null;
+  startsOn: Date | null;
   servings: string;
 }
 
 export const planFromTemplateSchema: ObjectSchema<PlanFromTemplateFormValues> =
   object({
     name: string().trim().defined(),
-    startDate: date()
+    startsOn: date()
       .nullable()
       .required(lazyMessage('mealPlan.startDateRequiredMessage')),
     servings: string().defined(),

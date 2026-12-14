@@ -58,7 +58,7 @@ const press = (text: string) =>
 interface Visit {
   pantry?: Seed;
   /** The account's push choice; off unless said. */
-  pushEnabled?: boolean;
+  isPushEnabled?: boolean;
   /** Whether the device allows notifications; not yet unless said. */
   allowed?: boolean;
   more?: Seed[];
@@ -69,7 +69,7 @@ interface Visit {
 /** The ask on the Pantry tab, once the OS permission has been read. */
 async function openPantry({
   pantry = pantryHolding(MILK),
-  pushEnabled = false,
+  isPushEnabled = false,
   allowed = false,
   more = [],
   nameWanted = false,
@@ -80,7 +80,7 @@ async function openPantry({
     .mockResolvedValue(allowed ? 'granted' : 'denied');
   const notifications: NotificationPreferencesSeed = {
     id: 'prefs-1',
-    isPushEnabled: pushEnabled,
+    isPushEnabled,
   };
   const view = renderHookOnDevice(
     () =>
@@ -201,8 +201,8 @@ describe('useExpiryPushAsk', () => {
   it.each([
     ['allowed and on: no ask', true, true, 0],
     ['allowed by the device but off in the app: asks', true, false, 1],
-  ])('%s', async (_, allowed, pushEnabled, asks) => {
-    await openPantry({ allowed, pushEnabled });
+  ])('%s', async (_, allowed, isPushEnabled, asks) => {
+    await openPantry({ allowed, isPushEnabled });
 
     expect(asked()).toHaveLength(asks);
   });
@@ -217,7 +217,7 @@ describe('useExpiryPushAsk', () => {
   it('reads the dated food for a caller that wants its name, with push on', async () => {
     const { result } = await openPantry({
       allowed: true,
-      pushEnabled: true,
+      isPushEnabled: true,
       nameWanted: true,
     });
 

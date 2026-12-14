@@ -542,19 +542,23 @@ const searchNodeOf = (result: SearchResultSeed): SearchNode => {
 /**
  * One page of the server's answer to `SearchRecipes`, listing `results` in
  * order: the last unless `more`, `after` its end cursor, the catalog asked
- * unless `catalogAvailable` is false.
+ * unless `isCatalogAvailable` is false.
  */
 export const aSearchAnswer = (
   results: readonly SearchResultSeed[],
   {
     after = null,
     more = false,
-    catalogAvailable = true,
-  }: { after?: string | null; more?: boolean; catalogAvailable?: boolean } = {},
+    isCatalogAvailable = true,
+  }: {
+    after?: string | null;
+    more?: boolean;
+    isCatalogAvailable?: boolean;
+  } = {},
 ): SearchAnswer => ({
   searchRecipesConnection: {
     edges: results.map(result => ({ node: searchNodeOf(result) })),
     pageInfo: { endCursor: after, hasNextPage: more },
-    isCatalogAvailable: catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });

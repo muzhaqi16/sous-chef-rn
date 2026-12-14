@@ -243,14 +243,12 @@
   },
   "imagePicker": {
     "productImages": "Fotot e produktit",
-    "addPhoto": "Shto foto",
     "addPhotos": "Shto foto",
     "addMore": "Shto më shumë",
     "selectUpTo": "Zgjidh deri në {{max}} foto",
     "removeImage": "Hiq foton",
     "changePerspective": "Ndrysho këndin e fotos",
-    "selectPerspective": "Zgjidh këndin",
-    "chooseFromLibrary": "Zgjidh nga galeria"
+    "selectPerspective": "Zgjidh këndin"
   },
   "itemPhotos": {
     "pendingReview": "Në pritje të shqyrtimit",

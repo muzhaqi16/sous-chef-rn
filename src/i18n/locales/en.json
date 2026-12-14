@@ -1095,5 +1095,9 @@
     "ZM": "Zambia",
     "ZW": "Zimbabwe",
     "XK": "Kosovo"
+  },
+  "imagePicker": {
+    "addPhoto": "Add Photo",
+    "chooseFromLibrary": "Choose from Library"
   }
 }

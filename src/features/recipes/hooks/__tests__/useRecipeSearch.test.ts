@@ -42,7 +42,7 @@ const threePagesCutShort = (after: unknown) => {
     case 'cursor-2':
       return page([hit('3', 'Third')], {
         after: 'cursor-3',
-        catalogAvailable: false,
+        isCatalogAvailable: false,
       });
     case 'cursor-3':
       return page([hit('3', 'Third'), hit('4', 'Fourth')]);
@@ -191,7 +191,7 @@ describe('useRecipeSearch', () => {
   it('says a later page the catalog could not answer is partial', async () => {
     const server = network(after =>
       after === 'cursor-1'
-        ? page([held('r-2', 'Second')], { catalogAvailable: false })
+        ? page([held('r-2', 'Second')], { isCatalogAvailable: false })
         : page([held('r-1', 'First')], { after: 'cursor-1', more: true }),
     );
     const { result } = renderSearch(server);

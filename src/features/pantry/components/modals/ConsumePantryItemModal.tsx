@@ -232,6 +232,22 @@ const ConsumeFields: React.FC<{
           onChangeText={quantity.onChange}
           placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
           testID={pantryTestIDs.consumeQuantity}
+          accessory={
+            compact ? (
+              <Button
+                variant="outline"
+                size="small"
+                testID={pantryTestIDs.consumeUseAll}
+                title={t('consumeItem.useAll')}
+                disabled={useAll == null || useAll <= 0}
+                onPress={() => {
+                  if (useAll != null) {
+                    quantity.onChange(formatQuantityForInput(useAll));
+                  }
+                }}
+              />
+            ) : null
+          }
         />
         <QuantityInputFeedback
           // A message on the field says it; the line below would repeat it.
@@ -256,29 +272,15 @@ const ConsumeFields: React.FC<{
       </View>
 
       {!!compact && (
-        <>
-          <Button
-            variant="outline"
-            size="small"
-            testID={pantryTestIDs.consumeUseAll}
-            title={t('consumeItem.useAll')}
-            disabled={useAll == null || useAll <= 0}
-            onPress={() => {
-              if (useAll != null) {
-                quantity.onChange(formatQuantityForInput(useAll));
-              }
-            }}
-          />
-          <AppPressable
-            testID={pantryTestIDs.consumeDetails}
-            accessibilityRole="button"
-            accessibilityLabel={t('consumeItem.optionalDetails')}
-            accessibilityState={{ expanded: details }}
-            onPress={() => setDetails(shown => !shown)}
-          >
-            <Text role="body">{t('consumeItem.optionalDetails')}</Text>
-          </AppPressable>
-        </>
+        <AppPressable
+          testID={pantryTestIDs.consumeDetails}
+          accessibilityRole="button"
+          accessibilityLabel={t('consumeItem.optionalDetails')}
+          accessibilityState={{ expanded: details }}
+          onPress={() => setDetails(shown => !shown)}
+        >
+          <Text role="body">{t('consumeItem.optionalDetails')}</Text>
+        </AppPressable>
       )}
       {!!(!compact || details) && (
         <>

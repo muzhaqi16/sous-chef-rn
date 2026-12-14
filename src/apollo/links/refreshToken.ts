@@ -17,6 +17,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { deferTokenRefresh } from '#store/networkAccessors';
 import {
+  sessionAccessToken,
   sessionRefreshToken,
   storeSessionTokens,
   tokenRefreshFailed,
@@ -28,7 +29,7 @@ import {
 } from '#operations/auth/auth.generated';
 import {
   reconnectWebSocket,
-  registerRefreshInFlightCheck,
+  registerRotationGate,
   registerTokenRefresh,
 } from './wsLink';
 import { requireApolloClient } from '#apollo/clientRegistry';
@@ -90,10 +91,20 @@ const isAuthRejectionError = (error: unknown): boolean => {
   return false;
 };
 
-// Enhanced token refresh with mutex pattern and retry logic
+/** A socket handshake presenting the refresh token, until its ack or close. */
+interface HandshakeHold {
+  presented: string;
+  released: Promise<void>;
+  release: () => void;
+}
+
+// The one gate rotation passes, both ways: an HTTP refresh or a socket
+// handshake holds it, and the other waits. Rotation is single-use, and two
+// gates are what let the race in.
 interface RefreshState {
   isRefreshing: boolean;
   refreshPromise: Promise<string | null> | null;
+  handshake: HandshakeHold | null;
   retryCount: number;
   lastRefreshTime: number;
 }
@@ -101,6 +112,7 @@ interface RefreshState {
 let refreshState: RefreshState = {
   isRefreshing: false,
   refreshPromise: null,
+  handshake: null,
   retryCount: 0,
   lastRefreshTime: 0,
 };
@@ -146,11 +158,49 @@ const resetRefreshState = () => {
   refreshState = {
     isRefreshing: false,
     refreshPromise: null,
+    handshake: refreshState.handshake,
     retryCount: 0,
     // Preserve lastRefreshTime so MIN_REFRESH_INTERVAL throttles across refresh
     // cycles. Logout clears it via clearRefreshState().
     lastRefreshTime: refreshState.lastRefreshTime,
   };
+};
+
+/**
+ * Takes the gate for a socket handshake presenting `presented`; null while an
+ * HTTP refresh or another handshake holds it. The socket calls the release on
+ * the handshake's ack, once it stored any pair the ack rotated, or its close.
+ */
+const holdForHandshake = (presented: string): (() => void) | null => {
+  if (refreshState.isRefreshing || refreshState.handshake) return null;
+  let open = () => {};
+  const released = new Promise<void>(resolve => {
+    open = resolve;
+  });
+  const hold: HandshakeHold = {
+    presented,
+    released,
+    release: () => {
+      if (refreshState.handshake === hold) refreshState.handshake = null;
+      open();
+    },
+  };
+  refreshState.handshake = hold;
+  return hold.release;
+};
+
+/**
+ * Waits out each handshake holding the gate. Resolves to the access token one
+ * stored by rotating the pair it presented, or null once none holds the gate
+ * and HTTP must rotate.
+ */
+const waitOutHandshakes = async (): Promise<string | null> => {
+  for (let hold = refreshState.handshake; hold; hold = refreshState.handshake) {
+    await hold.released;
+    const stored = sessionRefreshToken();
+    if (stored && stored !== hold.presented) return sessionAccessToken();
+  }
+  return null;
 };
 
 const canAttemptRefresh = (): boolean => {
@@ -403,63 +453,79 @@ export const attemptTokenRefresh = (
   forward: ApolloLink.ForwardFunction,
 ): Observable<ApolloLink.Result> => {
   return new Observable<ApolloLink.Result>(observer => {
-    // If already refreshing, join the existing promise (don't throttle these)
-    if (refreshState.isRefreshing && refreshState.refreshPromise) {
-      refreshQueue.push((token: string | null, error?: unknown) => {
-        if (token) {
-          setBearerHeader(operation, token);
-          forward(operation).subscribe(observer);
-        } else {
-          observer.error(
-            error ??
-              new SessionError(
-                ErrorCode.AuthRefreshTokenInvalid,
-                'Token refresh failed',
-              ),
-          );
-        }
+    const resend = (token: string) => {
+      setBearerHeader(operation, token);
+      forward(operation).subscribe(observer);
+    };
+
+    const refresh = () => {
+      // If already refreshing, join the existing promise (don't throttle these)
+      if (refreshState.isRefreshing && refreshState.refreshPromise) {
+        refreshQueue.push((token: string | null, error?: unknown) => {
+          if (token) {
+            resend(token);
+          } else {
+            observer.error(
+              error ??
+                new SessionError(
+                  ErrorCode.AuthRefreshTokenInvalid,
+                  'Token refresh failed',
+                ),
+            );
+          }
+        });
+        return;
+      }
+
+      // Within MIN_REFRESH_INTERVAL or out of budget: one more pass with
+      // skipErrorLink instead of another refresh, so a repeat 401 surfaces
+      // rather than looping back into this link.
+      if (!canAttemptRefresh()) {
+        operation.setContext({ skipErrorLink: true });
+        forward(operation).subscribe(observer);
+        return;
+      }
+
+      // Start new refresh process
+      refreshState.isRefreshing = true;
+      refreshState.refreshPromise = performTokenRefresh();
+
+      // Reset and drain in one synchronous settle handler, so a concurrent 401
+      // either joins the queue before this runs or sees isRefreshing cleared and
+      // starts its own refresh, never hanging on a drained queue.
+      refreshState.refreshPromise.then(
+        newToken => {
+          resetRefreshState();
+          if (newToken) {
+            processQueue(newToken);
+            resend(newToken);
+          } else {
+            const noToken = new SessionError(
+              ErrorCode.AuthRefreshTokenInvalid,
+              'Token refresh returned no token',
+            );
+            processQueue(null, noToken);
+            observer.error(noToken);
+          }
+        },
+        error => {
+          resetRefreshState();
+          processQueue(null, error);
+          observer.error(error);
+        },
+      );
+    };
+
+    // A handshake presenting the refresh token holds the gate: send on the
+    // pair it rotated, or refresh once it rotated none.
+    if (refreshState.handshake) {
+      void waitOutHandshakes().then(rotated => {
+        if (rotated) resend(rotated);
+        else refresh();
       });
       return;
     }
-
-    // Within MIN_REFRESH_INTERVAL or out of budget: one more pass with
-    // skipErrorLink instead of another refresh, so a repeat 401 surfaces
-    // rather than looping back into this link.
-    if (!canAttemptRefresh()) {
-      operation.setContext({ skipErrorLink: true });
-      forward(operation).subscribe(observer);
-      return;
-    }
-
-    // Start new refresh process
-    refreshState.isRefreshing = true;
-    refreshState.refreshPromise = performTokenRefresh();
-
-    // Reset and drain in one synchronous settle handler, so a concurrent 401
-    // either joins the queue before this runs or sees isRefreshing cleared and
-    // starts its own refresh, never hanging on a drained queue.
-    refreshState.refreshPromise.then(
-      newToken => {
-        resetRefreshState();
-        if (newToken) {
-          processQueue(newToken);
-          setBearerHeader(operation, newToken);
-          forward(operation).subscribe(observer);
-        } else {
-          const noToken = new SessionError(
-            ErrorCode.AuthRefreshTokenInvalid,
-            'Token refresh returned no token',
-          );
-          processQueue(null, noToken);
-          observer.error(noToken);
-        }
-      },
-      error => {
-        resetRefreshState();
-        processQueue(null, error);
-        observer.error(error);
-      },
-    );
+    refresh();
   });
 };
 
@@ -467,11 +533,13 @@ export const attemptTokenRefresh = (
 export const getRefreshState = () => ({ ...refreshState });
 
 // Full reset for logout: zeroes lastRefreshTime so the next session can refresh
-// immediately, and drops any queued joiners.
+// immediately, drops any queued joiners and releases a handshake's hold.
 export const clearRefreshState = () => {
+  refreshState.handshake?.release();
   refreshState = {
     isRefreshing: false,
     refreshPromise: null,
+    handshake: null,
     retryCount: 0,
     lastRefreshTime: 0,
   };
@@ -506,6 +574,12 @@ export const proactiveTokenRefresh = async (
 
   if (isSessionEnding()) return null;
 
+  // A handshake presenting the refresh token holds the gate: its pair, or a
+  // rotation once it rotated none, which another caller may have opened since.
+  if (refreshState.handshake) {
+    return (await waitOutHandshakes()) ?? proactiveTokenRefresh(options);
+  }
+
   // Only a caller opening a NEW rotation is throttled. RECOVERY is exempt: the
   // socket's 4403 path cannot tell a throttled `null` from a failed one.
   if (options.reason !== 'recovery' && !canAttemptRefresh()) {
@@ -536,7 +610,9 @@ export const proactiveTokenRefresh = async (
 // so a failure here is survivable. Registered, as wsLink importing this cycles.
 registerTokenRefresh(() => proactiveTokenRefresh({ reason: 'recovery' }));
 
-// Rotation is single-use, so only one transport may present the refresh token
-// at a time. This lets `connectionParams` hold its copy back while an HTTP
-// exchange is in flight; the re-dial re-runs it once this reads false again.
-registerRefreshInFlightCheck(() => refreshState.isRefreshing);
+// The socket's side of the gate: a dial waits out an HTTP refresh in flight,
+// and its handshake holds the gate while it presents the refresh token.
+registerRotationGate({
+  settled: () => refreshState.refreshPromise?.catch(() => null),
+  holdForHandshake,
+});

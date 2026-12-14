@@ -152,7 +152,7 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
     const content = draft.photoKeys
       ? {
           photos: draft.photoKeys,
-          ...(draft.photosMasked ? { hasMaskedPhotos: true } : {}),
+          ...(draft.hasMaskedPhotos ? { hasMaskedPhotos: true } : {}),
         }
       : { pages: draft.pages };
     const send = async () => {

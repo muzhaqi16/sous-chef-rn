@@ -14,7 +14,7 @@ export interface MoveToPantryInput {
   readonly storageState?: StorageState;
   /** YYYY-MM-DD. */
   readonly expiresOn?: string;
-  readonly removeFromList: boolean;
+  readonly shouldRemoveFromList: boolean;
   /** The total paid; the server records it exactly and derives the unit price. */
   readonly totalCost?: number;
   readonly notes?: string;

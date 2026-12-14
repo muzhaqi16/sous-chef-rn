@@ -70,7 +70,7 @@ export interface PantryItemBatchSeed {
   isOpened?: boolean;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
-  expiresAtIsManual?: boolean;
+  isExpiryManual?: boolean;
   netWeight?: number | null;
   packageSize?: MeasureSeed | null;
   remaining?: MeasureSeed | null;
@@ -371,7 +371,7 @@ const shownNutrition = (
     iron: null,
     potassium: null,
     servingSize: null,
-    servingUnit: null,
+    servingUnitText: null,
   },
   typicalOf: typicalOf
     ? {
@@ -571,7 +571,7 @@ const batchRow = (
     storeName,
     purchasedOn,
     quantity,
-    expiresAtIsManual = false,
+    isExpiryManual = false,
     netWeight,
     packageSize,
     remaining,
@@ -595,7 +595,7 @@ const batchRow = (
   ...(quantity !== undefined && {
     quantity: { __typename: 'Quantity', value: quantity },
   }),
-  isExpiryManual: expiresAtIsManual,
+  isExpiryManual: isExpiryManual,
   unitCost: unitPriceRow(costPerUnit, trackingUnit.symbol),
   totalCost: moneyRow(totalCost),
   packageSize: packageSizeRow(packageSize, netWeight, netWeightUnit),

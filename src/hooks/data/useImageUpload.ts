@@ -104,6 +104,9 @@ function confirmRefusalError(data: unknown): ImageValidationError {
   );
 }
 
+/** An unconfirmed upload's answer is its key. */
+const keyAsIs = (key: string) => Promise.resolve(key);
+
 export interface PresignedUploadData {
   url: string;
   key: string;
@@ -137,7 +140,7 @@ export interface ItemImageUploadOptions extends ImageUploadOptions {
    * Honoured only once APPROVED and only if the caller may edit the item, so a
    * PENDING submission keeps the existing hero. A first photo is primary anyway.
    */
-  makePrimary?: boolean;
+  shouldMakePrimary?: boolean;
 }
 
 /** A photo that reached the item, and whether it was asked to be its main one. */
@@ -410,7 +413,7 @@ export const useImageUpload = () => {
     // The angle and the hero flag are both set on confirm, not on the presign:
     // until the object is confirmed there is no ItemImage row to tag.
     const perspective = toImagePerspective(options.perspective);
-    const { makePrimary } = options;
+    const { shouldMakePrimary } = options;
     let result;
     try {
       result = await uploadImage(
@@ -425,7 +428,7 @@ export const useImageUpload = () => {
                 itemId,
                 key,
                 perspective,
-                shouldMakePrimary: makePrimary,
+                shouldMakePrimary,
               },
             },
           });
@@ -471,7 +474,7 @@ export const useImageUpload = () => {
       const imageUrl = await uploadItemImage(file, itemId, {
         onProgress: p => options.onProgress?.((index + p) / files.length),
         perspective: file.perspective,
-        makePrimary: file.isPrimary,
+        shouldMakePrimary: file.isPrimary,
         suppressAlert: true,
         onError: error => {
           if (error instanceof UserFacingUploadError) stop.fatal = error;
@@ -512,31 +515,49 @@ export const useImageUpload = () => {
   };
 
   /**
-   * A photo a mutation takes by key (a receipt for `createReceiptParse`, a
-   * household photo for `updateHomeItemPhoto`): presigned and posted like any
-   * photo but never confirmed, since its consumer owns it from there. Null
-   * offline; a failure throws, unreported.
+   * Photos a mutation takes by key (a recipe's capture pages, a receipt's):
+   * presigned and posted like any photo but never confirmed, since their
+   * consumer owns them from there. Null offline; a failure throws, unreported,
+   * for the batch to report once.
    */
   const uploadUnconfirmed = (
     file: ImageFile,
     purpose: ImageUploadPurpose,
-    {
-      signal,
-      homeId,
-      itemId,
-    }: Pick<ImageUploadOptions, 'signal' | 'homeId'> & { itemId?: string } = {},
+    { signal }: Pick<ImageUploadOptions, 'signal'> = {},
   ): Promise<string | null> =>
-    uploadImage(file, purpose, false, itemId, key => Promise.resolve(key), {
+    uploadImage(file, purpose, false, undefined, keyAsIs, {
       suppressAlert: true,
       signal,
-      homeId,
     });
+
+  /**
+   * One photo a mutation takes by key, unconfirmed like `uploadUnconfirmed`'s.
+   * Null when it did not go up, which the person has been told: offline, or
+   * why it failed, under `failedTitle`.
+   */
+  const uploadOne = async (
+    file: ImageFile,
+    purpose: ImageUploadPurpose,
+    failedTitle: string,
+    options: { homeId?: string; itemId?: string } = {},
+  ): Promise<string | null> => {
+    const { homeId, itemId } = options;
+    try {
+      return await uploadImage(file, purpose, false, itemId, keyAsIs, {
+        homeId,
+      });
+    } catch (error) {
+      alertService.alert(failedTitle, imageErrorMessage(t, error, false));
+      return null;
+    }
+  };
 
   return {
     uploading,
     uploadProfileImage,
     uploadItemImages,
     uploadUnconfirmed,
+    uploadOne,
   };
 };
 

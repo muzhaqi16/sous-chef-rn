@@ -216,6 +216,12 @@ const tokenOf = ({ authorization }: Record<string, unknown>): string | null =>
     ? authorization.slice('Bearer '.length)
     : null;
 
+/** The access token a request presented in its `authorization` header. */
+const bearerOf = (operation: ApolloLink.Operation): string | null => {
+  const { headers } = operation.getContext();
+  return isRecord(headers) ? tokenOf(headers) : null;
+};
+
 const errorsOf = (
   { errors }: AnswerOptions,
   variables: OperationVariables,
@@ -245,10 +251,14 @@ type AnswerFrom<TData> = TData extends unknown
  * Subscriptions reach it over a socket the device dials with its `WebSocket`
  * (`deviceClient` passes it as the app's `webSocketImpl`): each is answered as
  * a request is, and a test pushes events to it (`pushes`), reads the sockets
- * the device opened (`sockets`) and closes them (`closesSockets`).
+ * the device opened (`sockets`), holds their handshakes (`holdsHandshakes`,
+ * `acknowledges`) and closes them (`closesSockets`).
  */
 export class EdgeServer {
   readonly received: Received[] = [];
+
+  /** The access token each request presented, or null. */
+  private readonly presented = new WeakMap<Received, string | null>();
 
   /** The requests it refused, oldest first. */
   readonly failed: Received[] = [];
@@ -274,6 +284,16 @@ export class EdgeServer {
   private readonly waiting: Array<{ name: string; send: () => void }> = [];
 
   private readonly dialled: EdgeSocket[] = [];
+
+  /** Handshakes left unacknowledged while `holdsHandshakes` is on. */
+  private handshakesHeld: EdgeSocket[] | null = null;
+
+  private handshakesHeard = 0;
+
+  private readonly handshakeWaiters: Array<{
+    nth: number;
+    heard: () => void;
+  }> = [];
 
   private down = false;
 
@@ -302,25 +322,23 @@ export class EdgeServer {
     new ApolloLink(
       operation =>
         new Observable(observer => {
-          this.serve(
-            {
-              operation: operation.operationName ?? '',
-              variables: operation.variables,
-              ...keyOf(operation),
+          const request: Received = {
+            operation: operation.operationName ?? '',
+            variables: operation.variables,
+            ...keyOf(operation),
+          };
+          this.presented.set(request, bearerOf(operation));
+          this.serve(request, operation.query, {
+            next: result => {
+              observer.next(result);
             },
-            operation.query,
-            {
-              next: result => {
-                observer.next(result);
-              },
-              fail: error => {
-                observer.error(error);
-              },
-              complete: () => {
-                observer.complete();
-              },
+            fail: error => {
+              observer.error(error);
             },
-          );
+            complete: () => {
+              observer.complete();
+            },
+          });
         }),
     ),
   ]);
@@ -533,6 +551,49 @@ export class EdgeServer {
   }
 
   /**
+   * Leaves each socket's handshake (`connection_init`) unacknowledged until
+   * `acknowledges`, as the API is while it checks a session or rotates its pair.
+   */
+  holdsHandshakes(): this {
+    this.handshakesHeld ??= [];
+    return this;
+  }
+
+  /** Waits until the device has sent its `nth` handshake. */
+  handshakeSent(nth = 1): Promise<void> {
+    return this.within(
+      () =>
+        new Promise(heard => {
+          if (this.handshakesHeard >= nth) heard();
+          else this.handshakeWaiters.push({ nth, heard });
+        }),
+    );
+  }
+
+  /**
+   * Acknowledges each held handshake and stops holding them: with `rotated`,
+   * the pair it rotated, which the API sends in the `connection_ack` of a
+   * handshake that presented a refresh token.
+   */
+  acknowledges(rotated?: {
+    accessToken: string;
+    refreshToken: string;
+  }): Promise<void> {
+    const held = this.handshakesHeld ?? [];
+    this.handshakesHeld = null;
+    return this.within(async () => {
+      for (const socket of held) {
+        socket.acknowledged = true;
+        socket.deliver({
+          type: 'connection_ack',
+          ...(rotated && { payload: { tokenRefreshed: true, ...rotated } }),
+        });
+      }
+      await Promise.resolve();
+    });
+  }
+
+  /**
    * Closes each open socket from the server's end, normally: the device's
    * live channel closes, and it dials again once its backoff allows.
    */
@@ -549,6 +610,14 @@ export class EdgeServer {
     return this.received
       .filter(request => request.operation === name)
       .map(request => request.variables);
+  }
+
+  /** The access token each request for `document` presented, oldest first. */
+  tokensFor(document: DocumentNode): (string | null)[] {
+    const name = operationNameOf(document);
+    return this.received
+      .filter(request => request.operation === name)
+      .map(request => this.presented.get(request) ?? null);
   }
 
   /** The `Idempotency-Key` of each request for `document`, oldest first. */
@@ -602,6 +671,16 @@ export class EdgeServer {
   private hears(socket: EdgeSocket, { type, id, payload }: SocketMessage) {
     if (type === 'connection_init') {
       socket.params = isRecord(payload) ? payload : {};
+      this.handshakesHeard += 1;
+      for (const waiter of [...this.handshakeWaiters]) {
+        if (waiter.nth > this.handshakesHeard) continue;
+        this.handshakeWaiters.splice(this.handshakeWaiters.indexOf(waiter), 1);
+        waiter.heard();
+      }
+      if (this.handshakesHeld) {
+        this.handshakesHeld.push(socket);
+        return;
+      }
       socket.acknowledged = true;
       socket.deliver({ type: 'connection_ack' });
     } else if (type === 'ping') {

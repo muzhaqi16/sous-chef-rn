@@ -40,7 +40,7 @@ export function useCreateHome() {
         description: home.description,
         type: home.type,
         isPublic: home.isPublic,
-        isJoinLinkEnabled: home.allowJoinCode,
+        isJoinLinkEnabled: home.isJoinLinkEnabled,
         tags: home.tags?.slice(),
         shouldCreateDefaultPantry: false,
       },

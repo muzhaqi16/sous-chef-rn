@@ -165,7 +165,7 @@ describe('which rows each view lists', () => {
     expect(screen.getByText(t('filteredPantry.lowStockTitle'))).toBeTruthy();
   });
 
-  // What the badge counts, not the `lowStockAlert` notification opt-in.
+  // What the badge counts, not the `isLowStockAlertEnabled` notification opt-in.
   it('lists low stock as the badge counts it', async () => {
     openScreen({ mode: 'lowStock' });
 

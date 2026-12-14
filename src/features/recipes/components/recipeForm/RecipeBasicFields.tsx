@@ -7,6 +7,7 @@ import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import type { RecipeFormState } from '#features/recipes/types';
+import { RecipePhotoField } from './RecipePhotoField';
 
 interface RecipeBasicFieldsProps {
   control: Control<RecipeFormState>;
@@ -47,6 +48,14 @@ export const RecipeBasicFields: React.FC<RecipeBasicFieldsProps> = ({
             onBlur={field.onBlur}
             placeholder={t('recipes.descriptionPlaceholder')}
           />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="photo"
+        render={({ field }) => (
+          <RecipePhotoField value={field.value} onChange={field.onChange} />
         )}
       />
 

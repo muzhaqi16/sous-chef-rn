@@ -18,13 +18,13 @@ interface StorageLocationAdvancedSectionProps {
   capacity: string;
   /** Why the capacity typed was refused, said on its field. */
   capacityError?: string;
-  capacityUnit: string;
+  capacityUnitText: string;
   isDefault: boolean;
   /** False for the current default, which only another location can take. */
   canChangeDefault: boolean;
   onToggleClimateControlled: () => void;
   onCapacityChange: (capacity: string) => void;
-  onCapacityUnitChange: (capacityUnit: string) => void;
+  onCapacityUnitChange: (capacityUnitText: string) => void;
   onToggleDefault: () => void;
 }
 
@@ -39,7 +39,7 @@ export const StorageLocationAdvancedSection: React.FC<
   isClimateControlled,
   capacity,
   capacityError,
-  capacityUnit,
+  capacityUnitText,
   isDefault,
   canChangeDefault,
   onToggleClimateControlled,
@@ -86,11 +86,11 @@ export const StorageLocationAdvancedSection: React.FC<
             />
             <FormSelect
               label={t('labels.unit')}
-              value={capacityUnit}
+              value={capacityUnitText}
               onValueChange={onCapacityUnitChange}
               options={buildCapacityUnitOptions(t)}
               placeholder={t('storageLocationForm.unitPlaceholder')}
-              containerStyle={styles.capacityUnit}
+              containerStyle={styles.capacityUnitText}
             />
           </View>
 
@@ -127,7 +127,7 @@ const styles = StyleSheet.create(theme => ({
   capacityInput: {
     flex: 1,
   },
-  capacityUnit: {
+  capacityUnitText: {
     flex: 1,
   },
 }));

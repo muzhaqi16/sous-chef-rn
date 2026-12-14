@@ -38,7 +38,7 @@ export interface TemplateToPlan {
 /** What a plan laid from a template states beside it. */
 export interface PlanLaying {
   /** The plan's first day, as a `LocalDate` key. */
-  readonly startDate: string;
+  readonly startsOn: string;
   readonly name?: string | null;
   readonly servings?: number | null;
   readonly budget?: Money | null;
@@ -66,8 +66,8 @@ export function planFromTemplate(
   const plan = {
     id: planId,
     name: firstNonBlank(options.name)?.trim() ?? template.name,
-    startsOn: options.startDate,
-    endsOn: addDaysToKey(options.startDate, span),
+    startsOn: options.startsOn,
+    endsOn: addDaysToKey(options.startsOn, span),
     planType: options.planType,
     // The server counts the template's use with the plan it was made into.
     templateId: template.id,
@@ -94,7 +94,7 @@ export function planFromTemplate(
     laid.push({
       id: mint(),
       mealPlanId: planId,
-      plannedOn: addDaysToKey(options.startDate, meal.dayOffset),
+      plannedOn: addDaysToKey(options.startsOn, meal.dayOffset),
       mealType: meal.mealType,
       meal: reference,
       ...(meal.servings != null && { servings: meal.servings }),

@@ -735,7 +735,7 @@ describe('ConvertExpiredToWaste', () => {
     rows.begin(write);
 
     rows.confirm(write.id, {
-      convertExpiredToWaste: {
+      convertExpiredPantryItemToWaste: {
         pantryItem: serverStack('s-1', {
           quantity: amount(0),
           heldQuantity: amount(0),

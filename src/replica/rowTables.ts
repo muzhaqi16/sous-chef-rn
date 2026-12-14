@@ -25,6 +25,11 @@ export interface LiftedColumn extends RowColumn {
 export interface RowTable<TRow, TFields = TRow> {
   name: string;
   typename: string;
+  /**
+   * A hash of what its rows hold, what a JSON column nests included: a store
+   * holding another shape starts the table empty.
+   */
+  shape: string;
   columns: readonly RowColumn[];
   lifted: readonly LiftedColumn[];
   indexes: readonly (readonly string[])[];
@@ -65,6 +70,7 @@ const SQL_TYPE: Record<ColumnKind, string> = {
 function tableSchemaOf<TRow>(table: RowTable<TRow, unknown>): TableSchema {
   return {
     name: table.name,
+    shape: table.shape,
     columns: [...table.columns, ...table.lifted]
       .filter(column => column.name !== 'id')
       .map(column => ({ name: column.name, type: SQL_TYPE[column.kind] })),

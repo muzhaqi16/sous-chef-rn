@@ -22,7 +22,7 @@ export function useConvertExpiredToWaste({
     fallback: t('errors.discardExpiredFailed'),
   });
 
-  const convertExpiredToWaste = async (
+  const convertExpiredPantryItemToWaste = async (
     pantryItemId: string,
     { hasBatches }: { hasBatches: boolean },
   ): Promise<boolean> => {
@@ -43,5 +43,5 @@ export function useConvertExpiredToWaste({
     return true;
   };
 
-  return { convertExpiredToWaste };
+  return { convertExpiredPantryItemToWaste };
 }

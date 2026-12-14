@@ -243,14 +243,12 @@
   },
   "imagePicker": {
     "productImages": "Product Images",
-    "addPhoto": "Add Photo",
     "addPhotos": "Add Photos",
     "addMore": "Add More",
     "selectUpTo": "Select up to {{max}} images",
     "removeImage": "Remove image",
     "changePerspective": "Change image perspective",
-    "selectPerspective": "Select Perspective",
-    "chooseFromLibrary": "Choose from Library"
+    "selectPerspective": "Select Perspective"
   },
   "itemPhotos": {
     "pendingReview": "Pending review",

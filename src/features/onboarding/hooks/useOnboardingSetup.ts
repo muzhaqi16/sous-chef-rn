@@ -85,7 +85,7 @@ async function performSetup(deps: SetupDeps): Promise<OnboardingSetupOutcome> {
         isPublic: false,
         // The server refuses a join code for an unverified email, which would
         // dead-end setup; it can be turned on later in the home's settings.
-        allowJoinCode: !deps.hasUnverifiedEmail,
+        isJoinLinkEnabled: !deps.hasUnverifiedEmail,
         tags: ['onboarding'],
       },
       deps.setupErrorMessage,

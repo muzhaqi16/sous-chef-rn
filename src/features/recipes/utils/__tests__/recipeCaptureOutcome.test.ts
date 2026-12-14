@@ -58,7 +58,7 @@ describe('captureOutcomeOf', () => {
         kind: 'saved',
         recipe: MISO_SALMON,
         draftName: 'Miso salmon',
-        alreadySaved: true,
+        wasAlreadySaved: true,
       },
     },
     {

@@ -109,8 +109,9 @@ export default StyleSheet.create(theme => ({
     },
   },
 
+  // Inside the Reveal, so the space slides with the message.
   errorText: {
-    marginTop: theme.spacing.xs,
+    paddingTop: theme.spacing.sm,
   },
 
   pressed: {

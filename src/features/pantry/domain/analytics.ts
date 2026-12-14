@@ -49,8 +49,8 @@ interface LabelledUnit {
 export interface UsageAnalytics {
   readonly totalUsageCount: number;
   readonly averageUsageCountPerDay: number;
-  readonly periodStart: string;
-  readonly periodEnd: string;
+  readonly periodStartsAt: string;
+  readonly periodEndsAt: string;
   readonly usageByPurpose: readonly (Share & { purpose: UsagePurpose })[];
   readonly usageBySource: readonly (Share & { source: UsageSource })[];
   readonly topUsedItems: readonly RankedFood[];
@@ -62,8 +62,8 @@ export interface WasteAnalytics {
   readonly wasteRate: number;
   readonly composted: number;
   readonly recycled: number;
-  readonly periodStart: string;
-  readonly periodEnd: string;
+  readonly periodStartsAt: string;
+  readonly periodEndsAt: string;
   readonly valueByCurrency: readonly Money[];
   readonly wasteByReason: readonly (Share & { wasteReason: WasteReason })[];
   readonly topWastedItems: readonly (RankedFood & {
@@ -92,8 +92,8 @@ export interface UnitCost {
 
 export interface LedgerAnalytics {
   readonly granularity: PeriodGranularity;
-  readonly periodStart: string;
-  readonly periodEnd: string;
+  readonly periodStartsAt: string;
+  readonly periodEndsAt: string;
   readonly summary: {
     readonly totalAdded: number | null;
     readonly totalConsumed: number | null;
@@ -107,8 +107,8 @@ export interface LedgerAnalytics {
     readonly consumptionByUnit: readonly UnitTotal[];
   };
   readonly periodData: readonly {
-    readonly periodStart: string;
-    readonly periodEnd: string;
+    readonly periodStartsAt: string;
+    readonly periodEndsAt: string;
     readonly periodLabel: string;
     readonly additionCount: number;
     readonly consumptionCount: number;

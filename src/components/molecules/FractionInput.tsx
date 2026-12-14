@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import { singleLineInputStyle } from '#components/atoms/singleLineInputStyle';
@@ -19,7 +20,18 @@ interface FractionInputProps {
   required?: boolean;
   /** The input, for a host that only focuses it (react-hook-form). */
   ref?: React.Ref<FocusableInputRef>;
+  /** One control drawn beside the input, under the label. */
+  accessory?: React.ReactNode;
 }
+
+// `,` as well as `.`: the keypad on a comma-locale device offers no `.` at all,
+// and `parseFractionalInput` accepts both.
+const QUANTITY = /^\d+(\s+\d+\/\d+)?$|^\d+\/\d+$|^\d+[.,]?\d*$/;
+// Every start of a QUANTITY: "1 1/" can still become one, "1a" cannot.
+const QUANTITY_START = /^(\d+([.,]\d*|\s+(\d+(\/\d*)?)?|\/\d*)?)?$/;
+
+const isValidFormat = (text: string): boolean =>
+  text.trim() === '' || QUANTITY.test(text.trim());
 
 /** Accepts decimals ("1.5"), simple fractions ("1/4") and mixed numbers ("1 1/4"). */
 export const FractionInput: React.FC<FractionInputProps> = ({
@@ -32,23 +44,16 @@ export const FractionInput: React.FC<FractionInputProps> = ({
   testID,
   required = false,
   ref,
+  accessory,
 }) => {
   const { t } = useTranslation();
   const [isFocused, setIsFocused] = useState(false);
 
-  // `,` as well as `.`: the keypad on a comma-locale device offers no `.` at
-  // all, and `parseFractionalInput` already accepts both — without it here the
-  // field rejects a value the parser handles.
-  const isValidFormat = (text: string): boolean => {
-    if (!text || text.trim() === '') return true; // Empty is valid
-
-    const pattern = /^\d+(\s+\d+\/\d+)?$|^\d+\/\d+$|^\d+[.,]?\d*$/;
-    return pattern.test(text.trim());
-  };
-
+  // Android has no keypad with "/" and a space, so the full keyboard opens
+  // there: a keystroke no quantity starts with is dropped, and TextInput puts
+  // its `value` back.
   const handleChangeText = (text: string) => {
-    // Typing an invalid value is allowed; validation happens on blur.
-    onChangeText(text);
+    if (QUANTITY_START.test(text.trim())) onChangeText(text);
   };
 
   const hasError = !!error || (!!value && !isValidFormat(value));
@@ -68,20 +73,23 @@ export const FractionInput: React.FC<FractionInputProps> = ({
       required={required}
       inputTestID={testID}
     >
-      <ThemedTextInput
-        ref={node => assignRef(ref, node)}
-        style={variantStyles.input}
-        value={value}
-        onChangeText={handleChangeText}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        placeholder={placeholder ?? formatsHint}
-        // The one keypad with "/" and a space: the value may be "1 1/2".
-        keyboardType="numbers-and-punctuation"
-        editable={!disabled}
-        selectTextOnFocus
-        testID={testID}
-      />
+      <View style={variantStyles.row}>
+        <ThemedTextInput
+          ref={node => assignRef(ref, node)}
+          style={variantStyles.input}
+          value={value}
+          onChangeText={handleChangeText}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          placeholder={placeholder ?? formatsHint}
+          // iOS's one keypad with "/" and a space: the value may be "1 1/2".
+          keyboardType="numbers-and-punctuation"
+          editable={!disabled}
+          selectTextOnFocus
+          testID={testID}
+        />
+        {accessory}
+      </View>
       {!hasError && !!value && !!isFocused && (
         <Text role="caption" tone="secondary" style={variantStyles.hintText}>
           {formatsHint}
@@ -92,8 +100,14 @@ export const FractionInput: React.FC<FractionInputProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
   input: {
     ...singleLineInputStyle(theme),
+    flex: 1,
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.controlBorder,
     borderRadius: theme.radii.md,

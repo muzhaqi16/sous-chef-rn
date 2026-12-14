@@ -4,6 +4,8 @@
     "namePlaceholder": "e.g., Chicken Tikka Masala",
     "descriptionPlaceholder": "A brief description of the recipe...",
     "imageUrlPlaceholder": "https://...",
+    "photo": "Photo",
+    "capturedPhotoKept": "The page's photo is saved with the recipe.",
     "videoUrl": "Video URL",
     "caloriesPerServing": "Calories/Serving",
     "prepTimeMin": "Prep Time (min)",

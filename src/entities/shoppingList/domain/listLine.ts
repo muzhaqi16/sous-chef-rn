@@ -197,9 +197,9 @@ export interface LineDetail {
   readonly purchaseInfo: LinePurchase;
   /** Its item's earlier purchases: how many, and the latest's date. */
   readonly purchaseHistory: {
-    readonly previouslyPurchased: boolean;
+    readonly wasPreviouslyPurchased: boolean;
     readonly purchaseCount: number;
-    readonly lastPurchaseDate: string | null;
+    readonly lastPurchasedAt: string | null;
   };
   readonly addedBy: LinePerson | null;
   readonly lastEditedBy: LinePerson | null;

@@ -10,6 +10,7 @@
  * Usage:  node scripts/generate-row-tables.mjs [--check]
  *   --check  fail when the file is stale, and write nothing.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
@@ -203,6 +204,12 @@ function generateScope(scope) {
           entry.ts
         };`,
     );
+    // Every column with its kind and its row type, so a JSON column whose
+    // nesting changed moves the shape though its name and SQL type do not.
+    const shape = createHash('sha256')
+      .update(JSON.stringify([answer, lifted, drizzleColumns]))
+      .digest('hex')
+      .slice(0, 16);
     return `/** A \`${table.typename}\` row as the ${
       scope.name
     } feed answers it, and as a write puts it. */
@@ -222,6 +229,7 @@ ${
 export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
   name: '${table.table}',
   typename: '${table.typename}',
+  shape: '${shape}',
   columns: [
 ${table.fields
   .map(

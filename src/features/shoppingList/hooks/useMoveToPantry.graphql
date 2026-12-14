@@ -1,7 +1,7 @@
 # Narrow fragment for MoveShoppingItemToPantry's response payload.
 # The returned PantryItem is either a freshly created entry OR — when the
 # item already exists in the destination pantry — the existing entry,
-# restocked (quantity combined, an extra batch added; item-level costPerUnit
+# restocked (quantity combined, an extra batch added; item-level unitCost
 # unchanged), matching the canonical restockPantryItem. Either way the entity
 # needs full display-cell hydration so subsequent reads (PantryItemCard,
 # PantryItemDetail) find the fields they expect, and the restock-mutated

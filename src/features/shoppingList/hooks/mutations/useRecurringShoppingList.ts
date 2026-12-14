@@ -1,7 +1,7 @@
 /**
- * All three are local-first. setRecurring / cancelRecurring are absolute sets
+ * All three are local-first. setRecurring / cancelShoppingListRecurrence are absolute sets
  * keyed by the list id. generateNext rolls the occurrence on the device: a copy
- * under minted ids, then the same `CreateRecurringShoppingList` that sets a
+ * under minted ids, then the same `UpdateShoppingListRecurrence` that sets a
  * schedule, carrying the advanced pointer.
  */
 
@@ -24,7 +24,7 @@ export function useRecurringShoppingList() {
   const setup = useListSchedule({
     fallback: t('shoppingListScreens.failedToSetRecurring'),
   });
-  const cancelRecurring = useCancelListSchedule({
+  const cancelShoppingListRecurrence = useCancelListSchedule({
     fallback: t('shoppingListScreens.failedToCancelRecurring'),
   });
   const {
@@ -112,7 +112,7 @@ export function useRecurringShoppingList() {
 
   return {
     setRecurring,
-    cancelRecurring,
+    cancelShoppingListRecurrence,
     generateNext,
     generating,
   };

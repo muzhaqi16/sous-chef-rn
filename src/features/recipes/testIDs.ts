@@ -33,6 +33,7 @@ export const recipesTestIDs = {
   captureReview: 'recipes-capture-review',
   captureReviewUnmatched: 'recipes-capture-review-unmatched',
   recipeFormScreen: 'recipe-form-screen',
+  recipeFormPhoto: 'recipe-form-photo',
   pasteIngredientsButton: 'recipe-form-paste-ingredients',
   pasteIngredientsInput: 'recipe-form-paste-ingredients-input',
   pasteIngredientsAdd: 'recipe-form-paste-ingredients-add',

@@ -89,7 +89,7 @@ export async function openTrackingHome(name: string): Promise<TrackingHome> {
     `mutation ($input: CreateHomeInput!) { createHome(input: $input) { __typename
       ... on CreateHomePayload { home { id pantriesConnection(first: 2) { edges { node { id isDefault } } } } }
       ${ERROR} } }`,
-    { input: { name, createDefaultPantry: true } },
+    { input: { name, shouldCreateDefaultPantry: true } },
   );
   const home = payloadOf(createHome, 'CreateHomePayload').home;
   const pantries = home?.pantriesConnection.edges.map(edge => edge.node) ?? [];
@@ -334,7 +334,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     packageSize: { value: number; unit: { symbol: string } } | null;
     remaining: { value: number } | null;
     amountLeft: { value: number; unit: { symbol: string } };
-    heldQuantity: number;
+    heldQuantity: { value: number };
     stockBreakdown: { fullPackages: number };
     activeBatchCount: number;
     purchase: { totalPrice: { amount: number } | null } | null;
@@ -346,7 +346,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
       id itemName quantity { value unit { symbol } }
       packageSize { value unit { symbol } } remaining { value }
       amountLeft { value unit { symbol } }
-      heldQuantity stockBreakdown { fullPackages } activeBatchCount
+      heldQuantity { value } stockBreakdown { fullPackages } activeBatchCount
       purchase { id totalPrice { amount currencyCode } }
     } } } } }`,
     { id: pantryId },
@@ -364,7 +364,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
       value: node.amountLeft.value,
       unit: node.amountLeft.unit.symbol,
     },
-    heldQuantity: node.heldQuantity,
+    heldQuantity: node.heldQuantity.value,
     fullPackages: node.stockBreakdown.fullPackages,
     activeBatchCount: node.activeBatchCount,
     totalPaid: node.purchase?.totalPrice?.amount ?? null,
@@ -376,15 +376,14 @@ export async function historyOnServer(
   stackId: string,
 ): Promise<{ quantityUsed: number; unit: string | null; usedAt: string }[]> {
   type Node = {
-    quantityUsed: number;
+    quantityUsed: { value: number; unit: { symbol: string } };
     usedAt: string;
-    usageUnit: { symbol: string } | null;
   };
   const { pantryItem } = await asTestUser<{
     pantryItem: { usageRecordsConnection: { edges: { node: Node }[] } } | null;
   }>(
     `query ($id: ID!) { pantryItem(id: $id) { id usageRecordsConnection(first: 20) { edges { node {
-      id quantityUsed usedAt usageUnit { id symbol }
+      id quantityUsed { value unit { id symbol } } usedAt
     } } } } }`,
     { id: stackId },
   );
@@ -393,8 +392,8 @@ export async function historyOnServer(
     .map(({ node }) => node)
     .sort((a, b) => a.usedAt.localeCompare(b.usedAt))
     .map(node => ({
-      quantityUsed: node.quantityUsed,
-      unit: node.usageUnit?.symbol ?? null,
+      quantityUsed: node.quantityUsed.value,
+      unit: node.quantityUsed.unit.symbol,
       usedAt: node.usedAt,
     }));
 }

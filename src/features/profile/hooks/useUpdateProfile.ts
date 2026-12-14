@@ -13,14 +13,14 @@ export function useUpdateProfile(profile: object | null) {
   });
 
   const updateProfile = async ({
-    bornOn: dateOfBirth,
+    bornOn,
     ...same
   }: ProfileChanges): Promise<void> => {
     if (!profile) return;
 
     const changes = {
       ...same,
-      ...(dateOfBirth === undefined ? {} : { bornOn: dateOfBirth }),
+      ...(bornOn === undefined ? {} : { bornOn }),
     };
     await updateProfileWrite.send(
       { input: changes },

@@ -72,7 +72,7 @@ const detailOf = (list: ShoppingListRow, chains: ChainIndex): ListDetail => ({
   isRecurring: list.isRecurring,
   recurringPattern: list.recurringPattern,
   nextRecurringDate: list.nextRecurrenceOn,
-  reminderEnabled: list.isReminderEnabled,
+  isReminderEnabled: list.isReminderEnabled,
   reminderDate: list.reminderOn,
   shareCode: list.shareCode,
   shareLink: list.shareLink?.universal ?? null,
@@ -94,7 +94,7 @@ const collaboratorOf = (
   canEditItems: row.canEditItems,
   canMarkPurchased: row.canMarkPurchased,
   canInviteOthers: row.canInviteOthers,
-  invitedAt: row.sentAt,
+  sentAt: row.sentAt,
   collaborator: row.collaborator,
 });
 

@@ -9,8 +9,8 @@ import { formatQuantityWithUnit } from '#utils/formatQuantity';
 export function formatServing(
   facts: Pick<NutritionFactsValues, 'servingSize' | 'servingUnitText'>,
 ): string | null {
-  const { servingSize, servingUnitText: servingUnit } = facts;
-  const unit = servingUnit?.trim();
+  const { servingSize, servingUnitText } = facts;
+  const unit = servingUnitText?.trim();
   if (servingSize === null || servingSize <= 0 || !unit) return null;
   return formatQuantityWithUnit(servingSize, { symbol: unit });
 }

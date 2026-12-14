@@ -71,7 +71,7 @@ export interface ComparedStoreSeed {
   /** $60 unless stated; null where too few lines are priced. */
   total?: Money | null;
   /** What it saves against the list's $60, over the lines it covers. */
-  saving?: { amount: number; coveredLines: number; aboutTheSame?: boolean };
+  saving?: { amount: number; coveredLines: number; isAboutTheSame?: boolean };
   prices?: readonly StorePriceSeed[];
 }
 
@@ -131,7 +131,7 @@ const candidateOf = ({
         savedAmount: moneyRow(usd(saving.amount)),
         targetAmount: moneyRow(usd(60)),
         coveredLines: saving.coveredLines,
-        isAboutTheSame: saving.aboutTheSame ?? false,
+        isAboutTheSame: saving.isAboutTheSame ?? false,
       }
     : null,
   lines: prices.map(cellOf),

@@ -28,6 +28,17 @@ export interface RecipeLineContent {
   readonly isOptional: boolean;
 }
 
+/** A recipe's photo as its form holds it. */
+export interface RecipePhoto {
+  /**
+   * What the device shows: the picked file, or the image the recipe has. Null
+   * for a capture's staged photo, which only the server can read.
+   */
+  readonly uri: string | null;
+  /** A new upload's key, which a save sends; null for the photo the recipe has. */
+  readonly uploadKey: string | null;
+}
+
 /**
  * A recipe's content as its author writes it, whole: what a create or an edit
  * sends. A blank field is null.
@@ -36,6 +47,8 @@ export interface RecipeContent {
   readonly name: string;
   readonly description: string | null;
   readonly status: RecipeStatus;
+  /** Null for none: an edit removes the photo the recipe has. */
+  readonly photo: RecipePhoto | null;
   readonly videoUrl: string | null;
   /** Null when blank: an edit then keeps the servings the recipe has. */
   readonly servings: number | null;

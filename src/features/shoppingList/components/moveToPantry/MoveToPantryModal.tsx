@@ -260,7 +260,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
           </View>
           <Controller
             control={control}
-            name="removeFromList"
+            name="shouldRemoveFromList"
             render={({ field }) => (
               <BaseSwitch
                 accessibilityLabel={t('moveToPantry.removeFromShopping')}

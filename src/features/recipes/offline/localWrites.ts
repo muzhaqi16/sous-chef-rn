@@ -306,9 +306,15 @@ function editedStatus(
 }
 
 /** The content an edit states: null clears a field that may be empty, and is refused on one that may not. */
-function statedContent(input: UpdateRecipeInput): StatedContent {
+function statedContent(
+  input: UpdateRecipeInput,
+  photoUri: string | undefined,
+): StatedContent {
   const { metadata, dietary, timing, nutrition } = input;
   const stated: StatedContent = {};
+  const imageKey = input.media?.imageUploadKey;
+  if (imageKey === null) stated.imageUrl = null;
+  else if (imageKey && photoUri) stated.imageUrl = photoUri;
   if (typeof input.name === 'string') stated.name = input.name;
   if (input.description !== undefined) stated.description = input.description;
   if (input.notes !== undefined) stated.notes = input.notes;
@@ -408,6 +414,8 @@ export type CreateRecipeInputs = {
   lineIds: readonly string[];
   /** The catalog items the lines link, as the device knew them when sent. */
   items?: readonly Item[];
+  /** The picked photo's file, shown until the answer brings the stored image. */
+  photoUri?: string;
 };
 
 /** The recipe a create makes, whole, by the account that made it. */
@@ -415,6 +423,7 @@ function createdRow(
   id: string,
   input: CreateRecipeInput,
   createdBy: RecipeFields['createdBy'],
+  photoUri: string | undefined,
 ): RecipeFields {
   const prep = input.timing?.prepTimeMinutes ?? null;
   const cook = input.timing?.cookTimeMinutes ?? null;
@@ -425,7 +434,7 @@ function createdRow(
     createdBy,
     name: input.name,
     description: input.description ?? null,
-    imageUrl: null,
+    imageUrl: input.media?.imageUploadKey ? photoUri ?? null : null,
     videoUrl: input.media?.videoUrl ?? null,
     servings: input.metadata?.servings ?? 4,
     prepTimeMinutes: prep,
@@ -463,11 +472,14 @@ const createRecipeRows: RowMutator<CreateRecipeInputs> = {
   }),
   apply: (
     edit,
-    { variables, inputs: { recipe, creatorId, lineIds, items } },
+    { variables, inputs: { recipe, creatorId, lineIds, items, photoUri } },
   ) => {
     const id = inputIdOf(variables);
     if (!id || !creatorId || edit.read(RECIPE_TABLE, id)) return;
-    edit.put(RECIPE_TABLE, createdRow(id, recipe, writerOf(edit, creatorId)));
+    edit.put(
+      RECIPE_TABLE,
+      createdRow(id, recipe, writerOf(edit, creatorId), photoUri),
+    );
     const links = linksOf([], items);
     recipe.ingredients.forEach((line, index) => {
       const lineId = lineIds[index];
@@ -572,6 +584,8 @@ export type UpdateRecipeInputs = {
   baseline?: Readonly<Record<string, unknown>>;
   /** The catalog items the sent lines link, as the device knew them when sent. */
   items?: readonly Item[];
+  /** The picked photo's file, shown until the answer brings the stored image. */
+  photoUri?: string;
 };
 
 /** The items a recipe's held lines and its pending revision link. */
@@ -589,6 +603,7 @@ function revisionOf(
   input: UpdateRecipeInput,
   links: LineLinks,
   writeId: string,
+  photoUri: string | undefined,
 ): Revision {
   const before = held.pendingRevision;
   const base = before?.proposed ?? contentOf(held, lines);
@@ -598,7 +613,7 @@ function revisionOf(
     version: before?.version ?? NEW_ROW_VERSION,
     proposed: {
       ...base,
-      ...statedContent(input),
+      ...statedContent(input, photoUri),
       ingredients: input.ingredients
         ? input.ingredients.map((line, index) => ({
             __typename: 'RecipeIngredientLine',
@@ -613,10 +628,11 @@ function revisionOf(
 function editPatch(
   held: RecipeFields,
   input: UpdateRecipeInput,
+  photoUri: string | undefined,
 ): Partial<RecipeFields> {
   const status = editedStatus(held.status, input.status);
   return {
-    ...livePatch(held, input, statedContent(input)),
+    ...livePatch(held, input, statedContent(input, photoUri)),
     ...(status && { status }),
   };
 }
@@ -631,10 +647,10 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
   // What the person saw and changed: a stale edit is compared with them (`conflictOutcome`).
   // A row past the version the form read is not what they saw, so it is no baseline,
   // and every field the server changed then clashes.
-  capture: (read, _variables, { given: { recipe }, cache }) => {
+  capture: (read, _variables, { given: { recipe, photoUri }, cache }) => {
     const held = recipe ? read.read(RECIPE_TABLE, recipe.id) : null;
     if (!held || !recipe) return {};
-    const patch = editPatch(held, recipe);
+    const patch = editPatch(held, recipe, photoUri);
     const items = linkedItems(
       cache,
       heldLinks(read, held),
@@ -644,7 +660,10 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
       ? { patch, items, baseline: { ...held } }
       : { patch, items };
   },
-  apply: (edit, { id: writeId, inputs: { recipe: input, items } }) => {
+  apply: (
+    edit,
+    { id: writeId, inputs: { recipe: input, items, photoUri } },
+  ) => {
     const held = input ? edit.read(RECIPE_TABLE, input.id) : null;
     if (!input || !held) return;
     const lines = linesOf(edit, held.id);
@@ -654,7 +673,14 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
     const takenDown = published && input.status === RecipeStatus.Draft;
     if (published && !takenDown) {
       edit.patch(RECIPE_TABLE, held.id, {
-        pendingRevision: revisionOf(held, lines, input, links, writeId),
+        pendingRevision: revisionOf(
+          held,
+          lines,
+          input,
+          links,
+          writeId,
+          photoUri,
+        ),
       });
       return;
     }
@@ -665,7 +691,10 @@ const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
     }
     const status = editedStatus(held.status, input.status);
     edit.patch(RECIPE_TABLE, held.id, {
-      ...livePatch(held, input, { ...folded, ...statedContent(input) }),
+      ...livePatch(held, input, {
+        ...folded,
+        ...statedContent(input, photoUri),
+      }),
       ...(status && { status }),
       ...(takenDown && { pendingRevision: null }),
     });

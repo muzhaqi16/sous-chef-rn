@@ -224,8 +224,8 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // In the revealed content, so the gap opens and closes with the field: the
-  // closed field keeps its zero-height container, which a gap would space.
+  // In the revealed content, so the gap opens and closes with the field: a
+  // gap outside it would pop in as it opens.
   revealedStore: {
     paddingBottom: theme.layout.stackGap,
   },

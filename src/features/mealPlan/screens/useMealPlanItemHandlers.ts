@@ -56,15 +56,15 @@ export function useMealPlanItemHandlers({
   };
 
   // Without the reviewed cook, completing the meal lets the API deduct its
-  // recipe's ingredients when deductFromPantry is set.
+  // recipe's ingredients when shouldDeductFromPantry is set.
   const markCooked = (input: {
     servings: number;
-    deductFromPantry: boolean;
+    shouldDeductFromPantry: boolean;
     notes?: string;
   }) => {
     if (!pendingCook) return;
     void toggleCompleted(pendingCook.id, {
-      deductFromPantry: input.deductFromPantry,
+      shouldDeductFromPantry: input.shouldDeductFromPantry,
       servings: input.servings,
       notes: input.notes,
     }).then(cooked => {

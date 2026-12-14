@@ -4,7 +4,7 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text } from '#components/atoms/Text';
-import { ImagePicker } from '#features/catalog/components/ImagePicker';
+import { ImagePicker } from '#components/organisms/ImagePicker/ImagePicker';
 import type { ImageFile } from '#types/media';
 import { t } from '#i18n';
 

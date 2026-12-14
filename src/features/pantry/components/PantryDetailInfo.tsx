@@ -88,7 +88,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const costPerUnit = pricing?.isRateDiluted ? null : item.costPerUnit;
   // `item.purchase` is the FIRST acquisition; a restock's is on its own batch.
   const fromBatch = pricing?.lastPurchase ?? null;
-  const purchaseDate = fromBatch?.date ?? item.purchase?.purchasedAt;
+  const purchasedAt = fromBatch?.date ?? item.purchase?.purchasedAt;
   const purchaseTotal = fromBatch
     ? fromBatch.totalCost
     : item.purchase?.totalPrice;
@@ -302,7 +302,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Purchase Date Row */}
-      {!!purchaseDate && (
+      {!!purchasedAt && (
         <InfoRow
           label={t(
             fromBatch
@@ -310,7 +310,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
               : 'labels.purchased',
           )}
           // The TOTAL, not the unit price the Cost/Unit row above already shows.
-          value={`${formatMonthDayYear(purchaseDay(purchaseDate))}${
+          value={`${formatMonthDayYear(purchaseDay(purchasedAt))}${
             purchaseTotalText ? ` · ${purchaseTotalText}` : ''
           }`}
           icon="receipt-outline"

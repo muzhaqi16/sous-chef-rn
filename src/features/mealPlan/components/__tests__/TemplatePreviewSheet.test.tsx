@@ -151,11 +151,11 @@ describe('TemplatePreviewSheet', () => {
       expect.objectContaining({
         templateId: 'tmpl-1',
         // The plan's first day is the local day picked, as a `LocalDate` key.
-        startDate: format(new Date(), 'yyyy-MM-dd'),
+        startsOn: format(new Date(), 'yyyy-MM-dd'),
       }),
     );
     const [[sent]] = onConfirm.mock.calls;
-    expect(sent.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(sent.startsOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('names the plan and sets its servings as entered', async () => {

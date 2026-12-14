@@ -21,14 +21,14 @@ describe('receiptDraftStore', () => {
       actions().recordPhotoKeys('2026-10-01T10:00:00.000Z', PHOTOS, false);
 
       expect(draft()?.photoKeys).toEqual(PHOTOS);
-      expect(draft()?.photosMasked).toBeUndefined();
+      expect(draft()?.hasMaskedPhotos).toBeUndefined();
     });
 
     it('records that the photos were masked', () => {
       seedDraft();
       actions().recordPhotoKeys('2026-10-01T10:00:00.000Z', PHOTOS, true);
 
-      expect(draft()?.photosMasked).toBe(true);
+      expect(draft()?.hasMaskedPhotos).toBe(true);
     });
 
     it('leaves a newer draft alone', () => {
@@ -50,12 +50,12 @@ describe('receiptDraftStore', () => {
     it.each(['failed', 'unavailable', 'unreadable', 'tooLong'] as const)(
       'drops the spent photos of a receipt with text, so the text is asked for next (%s)',
       state => {
-        seedDraft({ photoKeys: PHOTOS, photosMasked: true });
+        seedDraft({ photoKeys: PHOTOS, hasMaskedPhotos: true });
         actions().askServerParse('p1', 'photos');
         actions().settleServerParse('p1', state);
 
         expect(draft()?.photoKeys).toBeUndefined();
-        expect(draft()?.photosMasked).toBeUndefined();
+        expect(draft()?.hasMaskedPhotos).toBeUndefined();
         expect(draft()?.serverParse).toBeUndefined();
         expect(draft()?.pages).toEqual(['RECEIPT']);
       },

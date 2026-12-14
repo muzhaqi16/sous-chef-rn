@@ -54,7 +54,7 @@ const member = (id: string, userId: string, role: MembershipRole) => ({
     canAddItems: true,
     canRemoveItems: true,
     canInviteOthers: role === MembershipRole.Owner,
-    sharesDietaryNeeds: true,
+    isSharingDietaryNeeds: true,
     user: {
       __typename: 'User',
       id: userId,

@@ -53,7 +53,7 @@ describe('the stored queue', () => {
     }
 
     const blob = readBlob() as { v: number; entries: object[] };
-    expect(blob.v).toBe(6);
+    expect(blob.v).toBe(7);
     expect(blob.entries).toHaveLength(60);
     expect(blob.entries.every(entry => !('mutation' in entry))).toBe(true);
   });

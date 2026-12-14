@@ -76,13 +76,13 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
     ? TEMPERATURE_LABEL_KEYS[location.storageState]
     : null;
   const { capacity } = location;
-  const capacityUnit = firstNonBlank(location.capacityUnitText);
+  const capacityUnitText = firstNonBlank(location.capacityUnitText);
   let capacityText: string | null = null;
   if (capacity != null && capacity > 0) {
-    capacityText = capacityUnit
+    capacityText = capacityUnitText
       ? t('storageLocationCard.capacityWithUnit', {
           capacity,
-          unit: capacityUnit,
+          unit: capacityUnitText,
         })
       : t('storageLocationCard.capacity', { count: capacity });
   }

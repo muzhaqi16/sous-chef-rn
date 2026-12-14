@@ -71,7 +71,11 @@ describe('hasNutritionData', () => {
 
   it('returns false when only the serving is known', () => {
     expect(
-      hasNutritionData({ ...EMPTY_FACTS, servingSize: 30, servingUnit: 'g' }),
+      hasNutritionData({
+        ...EMPTY_FACTS,
+        servingSize: 30,
+        servingUnitText: 'g',
+      }),
     ).toBe(false);
   });
 });
@@ -212,7 +216,7 @@ describe('getNutrientEntries', () => {
     const keys = getNutrientEntries(facts, t).map(e => e.key);
     expect(keys).not.toContain('saturatedFat');
     expect(keys).not.toContain('servingSize');
-    expect(keys).not.toContain('servingUnit');
+    expect(keys).not.toContain('servingUnitText');
   });
 
   it('sorts macros, then vitamins, then minerals', () => {

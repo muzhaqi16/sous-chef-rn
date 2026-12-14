@@ -207,7 +207,7 @@ describe('MultiImagePicker', () => {
     expect(new Set(perspectives).size).toBe(perspectives.length);
   });
 
-  // The star reaches confirmItemImageUpload as `makePrimary`, so it repoints
+  // The star reaches confirmItemImageUpload as `shouldMakePrimary`, so it repoints
   // the item's hero for every viewer — not a local preview flag.
   describe('primary selection', () => {
     const twoImages: SelectedImage[] = [
@@ -227,7 +227,7 @@ describe('MultiImagePicker', () => {
     ];
 
     // The suggestion path lands photos PENDING and the server drops
-    // makePrimary, so the affordance must stay off unless a host opts in.
+    // shouldMakePrimary, so the affordance must stay off unless a host opts in.
     it('offers no star by default', () => {
       renderOnDevice(<MultiImagePicker {...defaultProps} images={twoImages} />);
       expect(screen.queryByLabelText('Set as main photo')).toBeNull();
@@ -264,7 +264,7 @@ describe('MultiImagePicker', () => {
       expect(updated.map(image => !!image.isPrimary)).toEqual([false, true]);
     });
 
-    // Without the re-seed the batch uploads with no makePrimary at all and the
+    // Without the re-seed the batch uploads with no shouldMakePrimary at all and the
     // item silently keeps whatever hero it already had.
     it('re-seeds the flag when the primary image is removed', () => {
       const onImagesChanged = jest.fn();

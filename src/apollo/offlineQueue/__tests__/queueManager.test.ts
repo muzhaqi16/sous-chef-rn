@@ -735,7 +735,7 @@ describe('QueueManager', () => {
       [
         'a cooked log',
         MarkRecipeAsCookedDocument,
-        { id: 'log-1', recipeId: 'recipe-new', deductFromPantry: false },
+        { id: 'log-1', recipeId: 'recipe-new', shouldDeductFromPantry: false },
       ],
       [
         'a favourite',
@@ -749,8 +749,8 @@ describe('QueueManager', () => {
           id: 'log-2',
           recipeId: 'recipe-new',
           pantryId: 'pan-1',
-          deductFromPantry: true,
-          exactStacks: true,
+          shouldDeductFromPantry: true,
+          shouldUseExactStacks: true,
           ingredientsUsed: [],
         },
       ],

@@ -17,7 +17,7 @@ const renderSettings = (overrides: Partial<Props> = {}) => {
     currency: 'USD',
     budgetAmount: null,
     store: STORE,
-    priceTracking: true,
+    isPriceTrackingEnabled: true,
     canEdit: true,
     onBudgetDone: jest.fn(),
     onPickStore: jest.fn(),
@@ -113,7 +113,7 @@ describe('ListPriceSettings', () => {
       canEdit: false,
       budgetAmount: 60,
       store: null,
-      priceTracking: false,
+      isPriceTrackingEnabled: false,
     });
 
     expect(screen.getByText(formatCurrency(60, 'USD', undefined))).toBeTruthy();

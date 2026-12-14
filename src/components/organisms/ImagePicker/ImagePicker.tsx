@@ -6,7 +6,7 @@ import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { usePhotoCapture } from '#hooks/device/usePhotoCapture';
-import { ImagePickerSheet } from '#features/catalog/components/ImagePickerSheet';
+import { ImagePickerSheet } from './ImagePickerSheet';
 import { Text } from '#components/atoms/Text';
 import type { ImageFile } from '#types/media';
 

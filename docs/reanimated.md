@@ -39,7 +39,8 @@ orchestrated together".
 ## Layout animations run on the new engine
 
 Reanimated's new layout-animation engine is the default, and the app runs on it. The app
-has 54 `entering`/`exiting`/`layout` props in 18 files. The ones that break visibly when the
+has 36 `entering`/`exiting`/`layout` props in 16 files, none of them an `exiting` on a view
+that stays in the flow (below). The ones that break visibly when the
 engine regresses are listed under [Device checks](#device-checks).
 
 ### `exiting` runs when an ancestor unmounts
@@ -48,9 +49,31 @@ Removing a subtree starts the `exiting` of every descendant that has one, and
 keeps the removed ancestors mounted as ghosts until those finish (Reanimated
 4.8, `LayoutAnimationsProxy`), so the content that replaces them lays out under
 them. A conditional swap whose outgoing side has rows with `exiting` wraps them
-in `<LayoutAnimationConfig skipExiting>` (`AddItemSheet`). The wrapped child must
-reach the native tree: a style-less `View` is flattened away and its mark never
-read, so give it `collapsable={false}`.
+in `<LayoutAnimationConfig skipExiting>`. The wrapped child must reach the
+native tree: a style-less `View` is flattened away and its mark never read, so
+give it `collapsable={false}`.
+
+### An `exiting` in the flow is drawn over what takes its place
+
+A view leaving with `exiting` leaves layout at once and is drawn as a ghost, and
+`entering`, `exiting` and `layout` all start on the same commit with no order. So
+the views after it move into its space while it fades, and are drawn over it: a
+form's next field over a fading error, a home card over a closing form, a new
+suggestion row fading in under one still sliding out. Two mechanisms replace it:
+
+- **A view that shows or hides in the flow is `Reveal`.** Its height is a CSS
+  transition, so what follows moves with it; it clips only while it moves, and
+  closed it renders nothing. Its spacing goes inside its content, and it sits
+  where its parent sets no gap, grouped with the sibling it opens from: a gap
+  outside it cannot slide, so it pops in as the Reveal mounts and out as it
+  unmounts.
+- **A row that leaves a list is `useRowPresence` over `useRowReflow`**, the order
+  Android's `DefaultItemAnimator` uses: the data changes at the tap, the tapped
+  row slides out in its place (`PresenceRow`), one drop takes every row that
+  left while the rows below glide up, and a row that arrived meanwhile fades in
+  after them. A scroll drops every sliding row at once. The add sheet runs on it
+  (`SuggestionList`); the pantry and shopping-list deletes still slide first and
+  save after (`useSlideAnimation` + `useRowReflow`).
 
 ### Fallback flag
 
@@ -108,15 +131,17 @@ switch tabs mid-fade.
 
 - `src/features/auth/components/AuthFormTemplate.tsx`: `LinearTransition` timed to the
   keyboard. Open and dismiss the keyboard, and drag-dismiss it, on login and register.
-- `src/features/home/screens/HomeManagement.tsx`: the create/join form (`FadeInDown` /
-  `FadeOutUp` / `LinearTransition`) and the staggered home rows
+- `src/features/home/screens/HomeManagement.tsx`: the staggered home rows on first paint
 - `src/features/profile/screens/DietaryProfileScreen.tsx`: staggered `FadeIn` sections
   with `LinearTransition`
 - `src/components/organisms/AnimatedItemSelector/`: `SelectorContent.tsx` and
   `ActionButtons.tsx`
 
 **Row reflow (CSS transitions).** Delete a row on the pantry and the shopping list, and
-watch the rows below slide up (`useRowReflow`).
+watch the rows below slide up (`useRowReflow`). In the add-items sheet, quick-add a
+suggestion in the overview and under "More": the row slides out in place, the rows below
+glide up after it, and the row that takes the freed fifth slot fades in last, never under
+a moving row (`useRowPresence`). Tap three rows quickly, and scroll mid-slide.
 
 **Inside bottom sheets**, where the engine runs inside gorhom's portal:
 
@@ -128,11 +153,13 @@ watch the rows below slide up (`useRowReflow`).
 card, and watch its image fly into the hero; go back and watch it return. Try it with the
 item screen scrolled, and with a back swipe cancelled halfway.
 
-**Small enter/exit toggles:**
+**Show/hide (`Reveal`):** open and close each, and watch what follows move with it, never
+drawn over the closing content and with no jump at either end: the `BaseInput` error (submit an invalid form, then fix
+it), `CollapsibleChipPicker` (Consume's Purpose), `UnitPicker`'s "More" units, the share
+code row (Share List, public sharing on and off), the Homes create/join form and Store
+mode's store field.
 
-- `BaseInput` error message: submit an invalid form, then fix it
-- `CollapsibleChipPicker`, `UnitPicker`, `StorageLocationAdvancedSection`,
-  `ShareCodeSection`, `EmptyState`, `HomeStats`
+**Small enter/exit toggles:** `StorageLocationAdvancedSection`, `EmptyState`, `HomeStats`
 
 ## The keyboard handler's `[]` stays
 

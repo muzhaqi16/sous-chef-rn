@@ -64,8 +64,8 @@ function onPlans(server: EdgeServer, seed: readonly Seed[] = []) {
         show,
         plan: plan && {
           name: plan.name,
-          startDate: plan.startsOn,
-          endDate: plan.endsOn,
+          startsOn: plan.startsOn,
+          endsOn: plan.endsOn,
         },
         meals: usePlannedMeals(shown).map(({ id, plannedOn: date }) => ({
           id,
@@ -155,8 +155,8 @@ describe('duplicating a meal plan', () => {
     // The copy is held under its minted id before any server round trip.
     expect(plans.current.plan).toEqual({
       name: 'Week Two',
-      startDate: '2026-01-12',
-      endDate: '2026-01-18',
+      startsOn: '2026-01-12',
+      endsOn: '2026-01-18',
     });
     expect(server.requestsFor(CreateMealPlanDocument)).toEqual([
       {

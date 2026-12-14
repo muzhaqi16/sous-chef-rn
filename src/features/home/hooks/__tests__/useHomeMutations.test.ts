@@ -71,7 +71,7 @@ describe('creating a home', () => {
     [
       'as asked',
       { isEmailVerified: true },
-      { name: 'Test', allowJoinCode: false },
+      { name: 'Test', isJoinLinkEnabled: false },
     ],
     ['for an unverified email', { isEmailVerified: false }, 'Test'],
   ])('opens no join code %s', async (_, account, home) => {

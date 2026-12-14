@@ -348,7 +348,7 @@ describe('a meal', () => {
     act(() => {
       screen.UNSAFE_getByType(MarkCookedModal).props.onConfirm({
         servings: 3,
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
       });
     });
     await server.requested(UpdateMealPlanItemDocument);
@@ -429,7 +429,7 @@ describe('a meal', () => {
     act(() => {
       cooked = sheet.props.onConfirm({
         servings: 4,
-        deductFromPantry: true,
+        shouldDeductFromPantry: true,
         useGranularDeduction: false,
       });
     });

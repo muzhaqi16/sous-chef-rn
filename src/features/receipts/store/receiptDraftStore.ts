@@ -116,7 +116,7 @@ export interface ReceiptDraft {
    */
   photoKeys?: string[];
   /** Every photo had the personal details the phone read painted over. */
-  photosMasked?: boolean;
+  hasMaskedPhotos?: boolean;
   scannedAt: string;
   /**
    * The day of the shop (YYYY-MM-DD): read from the receipt before redaction
@@ -349,7 +349,10 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
         recordPhotoKeys: (scannedAt, keys, masked) =>
           patchDraft(draft =>
             draft.scannedAt === scannedAt && !draft.parsed && !draft.serverParse
-              ? { photoKeys: keys, ...(masked ? { photosMasked: true } : {}) }
+              ? {
+                  photoKeys: keys,
+                  ...(masked ? { hasMaskedPhotos: true } : {}),
+                }
               : null,
           ),
         askServerParse: (id, via) =>
@@ -395,7 +398,7 @@ export const useReceiptDraftStore = create<ReceiptDraftState>()(
             if (via === 'photos' && draft.pages.length > 0) {
               const {
                 photoKeys: _spent,
-                photosMasked: _masked,
+                hasMaskedPhotos: _masked,
                 serverParse: _photoParse,
                 ...text
               } = draft;

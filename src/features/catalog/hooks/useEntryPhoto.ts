@@ -5,8 +5,7 @@ import { UpdateHomeItemPhotoDocument } from '#features/catalog/hooks/useEntryPho
 import { useClearHomeItemPhoto } from '#features/catalog/offline/entryPhotoData';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { imageErrorMessage, useImageUpload } from '#hooks/data/useImageUpload';
-import { alertService } from '#services/alertService';
+import { useImageUpload } from '#hooks/data/useImageUpload';
 import type { ImageFile } from '#types/media';
 
 /**
@@ -21,7 +20,7 @@ export function useEntryPhoto(
   itemId: string | null | undefined,
 ) {
   const { t } = useTranslation();
-  const { uploadUnconfirmed } = useImageUpload();
+  const { uploadOne } = useImageUpload();
   const [updatePhoto] = useMutation(UpdateHomeItemPhotoDocument);
   const [busy, setBusy] = useState(false);
 
@@ -58,29 +57,14 @@ export function useEntryPhoto(
     return settled.status === 'applied';
   };
 
-  const upload = async (home: string, item: string, file: ImageFile) => {
-    try {
-      return await uploadUnconfirmed(
-        file,
-        ImageUploadPurpose.HouseholdItemPhoto,
-        { homeId: home, itemId: item },
-      );
-    } catch (error) {
-      alertService.alert(failure.title, imageErrorMessage(t, error, false));
-      return undefined;
-    }
-  };
-
   const setOwnPhoto = (file: ImageFile) =>
     run(async (home, item) => {
-      const uploadKey = await upload(home, item, file);
-      // `null` is offline, which the upload leaves to its caller to say.
-      if (uploadKey === null) {
-        alertService.alert(
-          t('imageUpload.offlineTitle'),
-          t('imageUpload.offlineBody'),
-        );
-      }
+      const uploadKey = await uploadOne(
+        file,
+        ImageUploadPurpose.HouseholdItemPhoto,
+        failure.title,
+        { homeId: home, itemId: item },
+      );
       if (!uploadKey) return false;
       return setPhoto(home, item, { uploadKey });
     });

@@ -45,7 +45,7 @@ const preferencesSaved = (quietHoursTimezone: string) =>
       notificationPreferences: {
         __typename: 'NotificationPreferences',
         id: 'prefs-1',
-        quietHoursEnabled: true,
+        isQuietHoursEnabled: true,
         quietHoursTimezone,
       },
     },
@@ -127,13 +127,13 @@ describe('the quiet-hours zone', () => {
   it.each([
     ['rewrites the API default of UTC to the device zone', true],
     ['keeps the zone in step while quiet hours are off', false],
-  ])('%s', async (_name, quietHoursEnabled) => {
+  ])('%s', async (_name, isQuietHoursEnabled) => {
     const server = new EdgeServer().answers(
       UpdateNotificationPreferencesDocument,
       preferencesSaved(NEW_YORK),
     );
     const sync = syncing({
-      notifications: { isQuietHoursEnabled: quietHoursEnabled },
+      notifications: { isQuietHoursEnabled: isQuietHoursEnabled },
       server,
     });
 

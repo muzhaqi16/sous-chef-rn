@@ -43,8 +43,8 @@ interface UseMealPlanSelectorConfigOptions {
   listHeader?: React.ReactNode;
 }
 
-function formatPlanDateRange(startDate: string, endDate: string): string {
-  return formatDateRange(parseISO(startDate), parseISO(endDate));
+function formatPlanDateRange(startsOn: string, endsOn: string): string {
+  return formatDateRange(parseISO(startsOn), parseISO(endsOn));
 }
 
 export function useMealPlanSelectorConfig(

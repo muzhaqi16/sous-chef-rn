@@ -97,6 +97,7 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - The motion scale stops at 300 ms; a loop's longer period stays a literal. `choice`
 - Never branch an animation on reduce motion: Reanimated applies it; `useMotionEnabled()` is the one read, for what a zero duration can't stop. `fact` (react-native-reanimated 4.8.1; no probe)
 - State moving one node is a Reanimated CSS transition and a self-running loop a CSS animation, both gated by `useMotionEnabled()` (CSS ignores reduce motion); shared values are for gestures, scroll, live values and orchestrated motion. `choice`
+- A view that shows or hides in the flow is `Reveal`, its spacing inside it and never in its parent's `gap`; a row that leaves a list goes through `useRowPresence` over `useRowReflow`. An in-flow `exiting` leaves layout at once and is drawn over what moves into its place (`docs/reanimated.md`). `choice`
 
 ## Gestures (§ Pressable & gestures)
 
@@ -150,8 +151,8 @@ traps: `docs/ui-layer.md`. Skills: `react-native-unistyles-v3`,
 - A deduction that reads as the whole stock is the whole stock (`snapDeductionToCap`). `choice`
 - Render code formats money through `useMoney` or `useFormatCurrency`. `choice`
 
-## API facts the UI shows (`@muzhaqi16/api-schema` 4.10.9)
+## API facts the UI shows (`@muzhaqi16/api-schema` 5.0.0-beec473)
 
-- A shopping list is linked to a home only at creation (`UpdateShoppingListInput.homeId` is vestigial); a home-linked list takes no collaborators. `fact`
+- A shopping list is linked to a home only at creation (`UpdateShoppingListInput` takes no `homeId`); a home-linked list takes no collaborators. `fact`
 - An owner deletes a list and never leaves it: there is no transfer mutation. `fact`
 - A usage row is a correction when `adjustmentKind` is set, never by its `purpose` (a found-stock correction is `RESTOCK`). `fact`

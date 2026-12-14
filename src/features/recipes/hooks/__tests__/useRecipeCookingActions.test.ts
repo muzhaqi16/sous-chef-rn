@@ -246,7 +246,7 @@ const cook = (cooking: Cooking, entered: Partial<CookInput> = {}) =>
   act(() =>
     cooking.current.handleMarkAsCooked({
       servings: 4,
-      deductFromPantry: true,
+      shouldDeductFromPantry: true,
       useGranularDeduction: false,
       ...entered,
     }),
@@ -324,7 +324,7 @@ describe('a quick cook', () => {
     const server = taking(new EdgeServer());
     const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-    await cook(cooking, { deductFromPantry: false });
+    await cook(cooking, { shouldDeductFromPantry: false });
 
     expect(cooksSent(server)).toEqual([
       expect.objectContaining({ shouldDeductFromPantry: false }),
@@ -416,13 +416,13 @@ describe('a quick cook', () => {
     [false, "Cooked. It's saved when it syncs."],
   ])(
     'says a cook queued offline (deducting: %s) is saved, never done',
-    async (deductFromPantry, said) => {
+    async (shouldDeductFromPantry, said) => {
       const server = new EdgeServer().answers(MarkRecipeAsCookedDocument, {
         markRecipeAsCooked: null,
       });
       const cooking = cookingOn(server, [theRecipe(), thePantry()]);
 
-      await cook(cooking, { deductFromPantry });
+      await cook(cooking, { shouldDeductFromPantry });
 
       expect(info).toHaveBeenCalledWith(said);
       expect(success).not.toHaveBeenCalled();
@@ -1236,7 +1236,7 @@ describe('a planned meal', () => {
     const server = taking(new EdgeServer());
     const cooking = cookingOn(server, HELD, { plannedMeal: MEAL });
 
-    await cook(cooking, { deductFromPantry: false });
+    await cook(cooking, { shouldDeductFromPantry: false });
 
     expect(cooksSent(server)).toEqual([
       expect.objectContaining({
@@ -1253,7 +1253,9 @@ describe('a planned meal', () => {
     const server = taking(new EdgeServer());
     const cooking = cookingOn(server, EGGS, { plannedMeal: MEAL });
 
-    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
+    expect(await cook(cooking, { shouldDeductFromPantry: false })).toBe(
+      'retry',
+    );
 
     expect(cooksSent(server)).toEqual([]);
     expect(error).toHaveBeenCalledWith('Failed to mark recipe as cooked');
@@ -1320,10 +1322,12 @@ describe('a planned meal', () => {
       onMealChanged: jest.fn(),
     });
 
-    expect(await cook(cooking, { deductFromPantry: false })).toBe('retry');
+    expect(await cook(cooking, { shouldDeductFromPantry: false })).toBe(
+      'retry',
+    );
     // The plan, read again on the conflict, brings the meal at 3.
     act(() => PLAN.land());
-    expect(await cook(cooking, { deductFromPantry: false })).toBe('done');
+    expect(await cook(cooking, { shouldDeductFromPantry: false })).toBe('done');
 
     expect(
       cooksSent(server).map(({ mealPlanItemVersion }) => mealPlanItemVersion),

@@ -254,7 +254,7 @@ export function useReceiptScan({
     saveDraft({
       pages: [],
       photoKeys: keys,
-      ...(masked ? { photosMasked: true } : {}),
+      ...(masked ? { hasMaskedPhotos: true } : {}),
       scannedAt: new Date().toISOString(),
     });
     showSaved(library);

@@ -149,7 +149,7 @@ replaced on write. When one document selects part of it, that write strips
 the rest, and a strict reader of the whole value goes incomplete: the pantry
 item detail blanked this way under every list refresh. Each such field is
 selected in one shape everywhere, or its type policy states the merge
-(`purchaseInfo`, `Pantry.stats`). A merge suits fields that stay true
+(`purchaseInfo`, `PackageBreakdown`). A merge suits fields that stay true
 separately. It does not suit fields that describe one thing together: merging
 a new photo's `url` into the old `catalogImageId` would name two photos.
 An entity field selected in two shapes needs a merge: a review rule
@@ -394,7 +394,7 @@ Evicting the names instead would blank every screen offline, and
 
 **A transient query opts out** with `refetchOn: false`: searches,
 autocompletes, analytics, conversion and join-code previews, barcode lookups,
-`CanDeleteAccount`. The `transientQueryResync` entry of `no-restricted-syntax`
+`AccountDeletionEligibility`. The `transientQueryResync` entry of `no-restricted-syntax`
 reports a Search*, Autocomplete*, \*Analytics or named preview query that lacks
 it. A one-shot `client.query` needs no opt-out; nothing re-runs it.
 
@@ -539,8 +539,9 @@ beside a version key holding `CURRENT_CACHE_VERSION`. That version names the
 SHAPE of the blob, not the app that wrote it: bump it by hand for a `cache.ts`
 change that makes old data unsafe, or a server change that redefines what
 persisted data means. `__tests__/apollo/cacheSchemaVersion.test.ts` pins the
-constant and hashes every type-policy module, so a policy edit cannot land
-without the decision. `load()` clears and returns null on any other version, so
+constant, hashes every type-policy module and pins the API schema package it was
+reviewed against, so neither a policy edit nor a new contract lands without the
+decision. A new contract also decides `QUEUE_FORMAT`. `load()` clears and returns null on any other version, so
 a mismatch costs one cold network paint.
 
 Restore happens once, in `restorePersistedCache()` (`src/apollo/client.ts`),

@@ -5,7 +5,7 @@ import { lazyMessage } from '#utils/validation/common';
 
 export interface MarkCookedFormValues {
   servings: string;
-  deductFromPantry: boolean;
+  shouldDeductFromPantry: boolean;
   useGranularDeduction: boolean;
   notes: string;
 }
@@ -29,7 +29,7 @@ const cookedSchema = (
           (!wholeServings || Number.isInteger(parsed))
         );
       }),
-    deductFromPantry: boolean().defined(),
+    shouldDeductFromPantry: boolean().defined(),
     useGranularDeduction: boolean().defined(),
     notes: string().defined(),
   });

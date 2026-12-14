@@ -125,7 +125,7 @@ export function buildMoveToPantryInput(
       expiresOn: values.expirationDate
         ? toDateKey(values.expirationDate)
         : undefined,
-      removeFromList: values.removeFromList,
+      shouldRemoveFromList: values.shouldRemoveFromList,
       // The field asks for the TOTAL paid, as Mark Purchased does; the server
       // records it exactly and derives the unit price.
       totalCost: askPrice

@@ -83,9 +83,9 @@ const toLineDetail = (
   preferredStore: nameRef(row.storeInfo.preferredStore),
   purchaseInfo: linePurchaseOf(row.purchaseInfo),
   purchaseHistory: {
-    previouslyPurchased: row.purchaseHistory.wasPreviouslyPurchased,
+    wasPreviouslyPurchased: row.purchaseHistory.wasPreviouslyPurchased,
     purchaseCount: row.purchaseHistory.purchaseCount,
-    lastPurchaseDate: row.purchaseHistory.lastPurchasedAt,
+    lastPurchasedAt: row.purchaseHistory.lastPurchasedAt,
   },
   addedBy: row.addedBy,
   lastEditedBy: row.lastEditedBy,

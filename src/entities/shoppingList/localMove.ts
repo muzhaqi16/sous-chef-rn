@@ -28,7 +28,7 @@ export interface LocalMoveArgs {
   expiresOn?: string;
   /** The total paid, in the currency it was paid in. */
   totalCost?: Money;
-  removeFromList: boolean;
+  shouldRemoveFromList: boolean;
   currentListId: string | undefined;
 }
 

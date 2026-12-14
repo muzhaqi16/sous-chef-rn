@@ -22,7 +22,7 @@ export interface NewHome {
   readonly type?: HomeType;
   readonly isPublic?: boolean;
   /** Opens its join code at once, which needs a verified email. */
-  readonly allowJoinCode?: boolean;
+  readonly isJoinLinkEnabled?: boolean;
   readonly tags?: readonly string[];
 }
 

@@ -62,7 +62,7 @@ export type CaptureOutcome =
       recipe: { id: string } | null;
       /** The title as read; the recipe's row names it where the device holds it. */
       draftName: string | null;
-      alreadySaved: boolean;
+      wasAlreadySaved: boolean;
     }
   | { kind: 'incomplete' }
   | { kind: 'failed'; copy: TranslationKey };
@@ -100,7 +100,7 @@ export function captureOutcomeOf(
         kind: 'saved',
         recipe: capture.recipe,
         draftName: capture.draft?.name ?? null,
-        alreadySaved: capture.wasAlreadySaved,
+        wasAlreadySaved: capture.wasAlreadySaved,
       };
     case 'INCOMPLETE':
       return { kind: 'incomplete' };

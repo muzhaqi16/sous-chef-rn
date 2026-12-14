@@ -132,7 +132,7 @@ describe('laying a template onto dates', () => {
     await act(async () => {
       laid = await templates.current.createPlanFromTemplate({
         templateId: TEMPLATE_ID,
-        startDate: '2026-02-02',
+        startsOn: '2026-02-02',
       });
     });
 
@@ -153,7 +153,7 @@ describe('laying a template onto dates', () => {
       laid = await templates.current.createPlanFromTemplate({
         templateId: TEMPLATE_ID,
         // The last days of a month: the plan ends in the next one.
-        startDate: '2026-01-30',
+        startsOn: '2026-01-30',
         servings: 6,
       });
     });
@@ -187,7 +187,7 @@ describe('laying a template onto dates', () => {
     await act(async () => {
       await templates.current.createPlanFromTemplate({
         templateId: TEMPLATE_ID,
-        startDate: '2026-02-02',
+        startsOn: '2026-02-02',
       });
     });
     const planId = mintedId(server, CreateMealPlanDocument);

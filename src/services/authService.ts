@@ -31,7 +31,6 @@ import {
   signedInUser,
   startSession,
   storeSessionTokens,
-  updateSignedInUser,
 } from '#store/sessionAccessors';
 import { logger } from '#utils/environment';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
@@ -140,8 +139,6 @@ async function applyRegionCurrencyDefault(
       : null;
   if (landed) {
     recordAccountNavigationState(user.id, { currencyDefaultApplied: true });
-    // The persisted record follows, or the next launch restores the old one.
-    updateSignedInUser({ preferredCurrency: inferred });
     return;
   }
 

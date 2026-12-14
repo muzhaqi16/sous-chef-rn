@@ -60,7 +60,7 @@ export interface ListDetail extends ShoppingList {
   readonly recurringPattern: RepeatPattern | null;
   /** The day it next repeats on, as `YYYY-MM-DD`. */
   readonly nextRecurringDate: string | null;
-  readonly reminderEnabled: boolean;
+  readonly isReminderEnabled: boolean;
   /** The day it reminds on, as `YYYY-MM-DD`. */
   readonly reminderDate: string | null;
   readonly shareCode: string | null;

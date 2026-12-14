@@ -287,17 +287,6 @@ export type SubjectIdKey =
 
 /** `*Id` inputs naming rows no queued write creates, so nothing waits on them. */
 export type NeverQueuedReference =
-  // Unit vocabulary is server-owned.
-  | 'unitId'
-  | 'usageUnitId'
-  | 'actualUnitId'
-  | 'displayUnitId'
-  | 'netWeightUnitId'
-  | 'portionUnitId'
-  | 'newQuantityUnitId'
-  | 'remainingNetWeightUnitId'
-  | 'quantityUnitId'
-  | 'grossWeightUnitId'
   // Catalog rows are created online only.
   | 'brandId'
   | 'variationId'
@@ -305,11 +294,6 @@ export type NeverQueuedReference =
   | 'chainId'
   // One per user, minted by the server at sign-up.
   | 'dietaryProfileId'
-  // Minted by the server, never by a queued write.
-  | 'notificationId'
-  // External catalogue ids.
-  | 'externalSourceId'
-  | 'spoonacularIngredientId'
   // A receipt parse is created online only, never queued.
   | 'receiptParseId'
   // Curated substitutes are admin reference data.

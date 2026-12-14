@@ -26,6 +26,7 @@ import type {
   NewRecipe,
   RecipeContent,
   RecipeLineContent,
+  RecipePhoto,
 } from '#features/recipes/domain/recipeContent';
 import { UpdateRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import type {
@@ -86,6 +87,7 @@ function editableOf(
     name: content.name,
     description: content.description,
     status: recipe.status,
+    photo: content.imageUrl ? { uri: content.imageUrl, uploadKey: null } : null,
     videoUrl: content.videoUrl,
     servings: content.servings,
     prepTimeMinutes: content.prepTimeMinutes,
@@ -190,7 +192,10 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
         : undefined,
     ingredients: recipe.lines.map(lineInputOf),
     instructions: recipe.steps.map(text => ({ text })),
-    media: { videoUrl: recipe.videoUrl ?? undefined },
+    media: {
+      videoUrl: recipe.videoUrl ?? undefined,
+      imageUploadKey: recipe.photo?.uploadKey ?? undefined,
+    },
     metadata: {
       servings: recipe.servings ?? undefined,
       difficulty: recipe.difficulty ?? undefined,
@@ -210,6 +215,14 @@ function createInputOf(recipe: NewRecipe): Omit<CreateRecipeInput, 'id'> {
   };
 }
 
+/** An edit's image: a new upload's key, null to remove it, omitted to keep it. */
+const imageEditOf = (photo: RecipePhoto | null) =>
+  photo ? photo.uploadKey ?? undefined : null;
+
+/** The picked file a new photo shows from until the stored image lands. */
+const pickedUriOf = (photo: RecipePhoto | null) =>
+  photo?.uploadKey ? photo.uri ?? undefined : undefined;
+
 /**
  * An omitted field is left unchanged, so a blank one is sent as null or [] to
  * clear it; the API refuses null for `name` and `servings` (NOT NULL), so
@@ -228,7 +241,10 @@ function updateInputOf(
     tags: [...content.tags],
     attribution: { originalAuthor: content.originalAuthor },
     instructions: content.steps.map(text => ({ text })),
-    media: { videoUrl: content.videoUrl },
+    media: {
+      videoUrl: content.videoUrl,
+      imageUploadKey: imageEditOf(content.photo),
+    },
     metadata: {
       servings: content.servings ?? undefined,
       difficulty: content.difficulty ?? undefined,
@@ -268,9 +284,11 @@ export function useRecipeContentWrites() {
     recipe: NewRecipe,
   ): Promise<SettledFailure | undefined> => {
     const input = createInputOf(recipe);
+    const photoUri = pickedUriOf(recipe.photo);
     const inputs: CreateRecipeInputs = {
       recipe: input,
       ...(creatorId && { creatorId }),
+      ...(photoUri && { photoUri }),
       lineIds: input.ingredients.map(() => generateEntityId()),
     };
     const settled = await create.send(
@@ -299,9 +317,10 @@ export function useRecipeContentWrites() {
       return unread.failure;
     }
     const input = { ...updateInputOf(content), id, version: lock.version };
+    const photoUri = pickedUriOf(content.photo);
     const settled = await update.send(
       { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-      { recipe: input },
+      { recipe: input, ...(photoUri && { photoUri }) },
       { seen: lock },
     );
     return settled.failure;

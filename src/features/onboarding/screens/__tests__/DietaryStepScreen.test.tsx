@@ -127,7 +127,7 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
   it('names the homes that see the answers', async () => {
     await arrive({
       homes: [
-        aHome({ id: 'home-1', name: 'Maya Home', sharesDietaryNeeds: true }),
+        aHome({ id: 'home-1', name: 'Maya Home', isSharingDietaryNeeds: true }),
         aHome({ id: 'home-2', name: 'Beach House' }),
       ],
     });

@@ -111,7 +111,7 @@ export const NotificationSettingsScreen: React.FC = () => {
   useResyncPermissionOnReturn({
     checkPermissions,
     hasPermission,
-    pushEnabled: settings.isPushEnabled,
+    isPushEnabled: settings.isPushEnabled,
   });
 
   const handleSettingChange = (

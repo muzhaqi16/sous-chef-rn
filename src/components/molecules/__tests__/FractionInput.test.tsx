@@ -1,5 +1,6 @@
 'use no memo';
 import React from 'react';
+import { Text } from '#components/atoms/Text';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { FractionInput } from '../FractionInput';
 
@@ -55,5 +56,35 @@ describe('FractionInput', () => {
     const input = screen.getByTestId('fraction-input');
     fireEvent.changeText(input, '1/2');
     expect(defaultProps.onChangeText).toHaveBeenCalledWith('1/2');
+  });
+
+  it.each(['', '1', '12.', '1,2', '1 ', '1 1', '1 1/', '1 1/4', '3/', '3/4'])(
+    'takes %p, a quantity part-typed',
+    text => {
+      render(<FractionInput {...defaultProps} value="1" />);
+      fireEvent.changeText(screen.getByTestId('fraction-input'), text);
+      expect(defaultProps.onChangeText).toHaveBeenCalledWith(text);
+    },
+  );
+
+  // Android has no keypad with "/" and a space, so the field opens the full
+  // keyboard there: a letter must not reach the value.
+  it.each(['a', '1a', '1.2.3', '1//2', '-1', '1 1/2/', '1/2 3'])(
+    'drops %p, which no quantity starts with',
+    text => {
+      render(<FractionInput {...defaultProps} value="1" />);
+      fireEvent.changeText(screen.getByTestId('fraction-input'), text);
+      expect(defaultProps.onChangeText).not.toHaveBeenCalled();
+    },
+  );
+
+  it('draws its accessory beside the input', () => {
+    render(
+      <FractionInput
+        {...defaultProps}
+        accessory={<Text testID="beside">All</Text>}
+      />,
+    );
+    expect(screen.getByTestId('beside')).toBeTruthy();
   });
 });

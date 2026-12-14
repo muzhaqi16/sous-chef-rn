@@ -17,7 +17,7 @@ import {
 } from '#domain/serverSettings';
 import { useTranslation } from '#i18n';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { heldReplica } from '#replica/heldReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { heldIn } from '#replica/heldRows';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -106,6 +106,30 @@ export function useAccount() {
     account: row ? toAccount(row) : null,
     loading: !row && !offline && !stalled,
     refetch: readAgain,
+  };
+}
+
+/**
+ * Shows a confirmed profile photo as the account's avatar at once, landed as
+ * the server's: the confirm answers only its URL. `profile` is one column, so
+ * it lands over the server's copy, never one holding a pending edit.
+ */
+export function useLandConfirmedAvatar(): (url: string) => void {
+  const userId = useUserId();
+  return url => {
+    const store = heldReplica();
+    const writes = heldReplicaWrites();
+    const held =
+      store && userId ? serverRowOf(store, ACCOUNT_TABLE, userId) : null;
+    if (!writes || !held?.profile) return;
+    writes.applyServer({
+      rows: [
+        {
+          table: ACCOUNT_TABLE.name,
+          row: { id: held.id, profile: { ...held.profile, avatar: url } },
+        },
+      ],
+    });
   };
 }
 

@@ -1034,7 +1034,7 @@ describe('useReceiptScan', () => {
         );
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
-        expect(draft?.photosMasked).toBe(true);
+        expect(draft?.hasMaskedPhotos).toBe(true);
       });
 
       it('sends the photos as they are, unmarked, from a build that cannot mask', async () => {
@@ -1047,7 +1047,7 @@ describe('useReceiptScan', () => {
 
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
-        expect(draft?.photosMasked).toBeUndefined();
+        expect(draft?.hasMaskedPhotos).toBeUndefined();
       });
 
       it('sends the photos unmarked when masking fails', async () => {
@@ -1065,7 +1065,7 @@ describe('useReceiptScan', () => {
         });
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
-        expect(draft?.photosMasked).toBeUndefined();
+        expect(draft?.hasMaskedPhotos).toBeUndefined();
         reportError.mockRestore();
       });
 
@@ -1084,7 +1084,7 @@ describe('useReceiptScan', () => {
 
         expect(maskPhotos).not.toHaveBeenCalled();
         expect(
-          useReceiptDraftStore.getState().draft?.photosMasked,
+          useReceiptDraftStore.getState().draft?.hasMaskedPhotos,
         ).toBeUndefined();
       });
 
@@ -1100,7 +1100,7 @@ describe('useReceiptScan', () => {
         expect(maskPhotos).not.toHaveBeenCalled();
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
-        expect(draft?.photosMasked).toBeUndefined();
+        expect(draft?.hasMaskedPhotos).toBeUndefined();
       });
     });
 
@@ -1432,7 +1432,7 @@ describe('useReceiptScan', () => {
         expect(storage.posted).toHaveBeenCalledTimes(1);
         const draft = useReceiptDraftStore.getState().draft;
         expect(draft?.photoKeys).toEqual(['receipt-photos/u1/p-0.jpg']);
-        expect(draft?.photosMasked).toBe(true);
+        expect(draft?.hasMaskedPhotos).toBe(true);
         expect(draft?.parsed).toBeUndefined();
         expect(result.current.status).toBe('saved');
       });

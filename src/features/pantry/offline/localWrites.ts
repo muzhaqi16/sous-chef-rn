@@ -185,8 +185,8 @@ export type UnitChangeInputs = {
     fraction: string | null;
   } | null;
   batches: { batchId: string; quantity: number }[];
-  dropsNetWeight: boolean;
-  dropsPortions: boolean;
+  willDropNetWeight: boolean;
+  willDropPortions: boolean;
 };
 
 /** A stack moved onto another catalog item: the item it shows until answered. */
@@ -343,8 +343,8 @@ const unitChangeRows: RowMutator<UnitChangeInputs> = {
       ...(display && {
         displayAmount: { __typename: 'DisplayAmount', ...display, unit },
       }),
-      ...(inputs.dropsNetWeight && { packageSize: null, remaining: null }),
-      ...(inputs.dropsPortions && {
+      ...(inputs.willDropNetWeight && { packageSize: null, remaining: null }),
+      ...(inputs.willDropPortions && {
         portionUnitId: null,
         portionUnit: null,
         portionsPerTrackingUnit: null,

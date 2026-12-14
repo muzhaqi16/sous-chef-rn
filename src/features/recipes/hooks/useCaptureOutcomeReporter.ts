@@ -22,7 +22,7 @@ export function useCaptureOutcomeReporter() {
         const { recipe } = outcome;
         settle(captureId, recipe?.id);
         // A recipe the server made: the feed reads the scope it adds.
-        if (!outcome.alreadySaved) feedEngine.catchUp();
+        if (!outcome.wasAlreadySaved) feedEngine.catchUp();
         if (!recipe) return;
         const named = readSummary(recipe.id);
         const name = named.recipe?.name ?? outcome.draftName;
@@ -30,7 +30,7 @@ export function useCaptureOutcomeReporter() {
         if (named.gone || !name) return;
         toastService.success(
           t(
-            outcome.alreadySaved
+            outcome.wasAlreadySaved
               ? 'recipes.captureAlreadySaved'
               : 'recipes.captureSaved',
             { name },

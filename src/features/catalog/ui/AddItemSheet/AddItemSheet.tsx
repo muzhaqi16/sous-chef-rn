@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { Sheet } from '#components/templates/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -11,13 +10,12 @@ import type { ItemSuggestion } from '#domain/items/itemSuggestion';
 import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
 import { ReportItemForm } from '#features/catalog/ui/ReportItemForm/ReportItemForm';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
-import { SuggestionListItem } from '#features/catalog/components/SuggestionListItem';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
-import type { AddItemSheetProps, SuggestionGroupConfig } from './types';
+import type { AddItemSheetProps } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
+import { SuggestionList, type SuggestionEntry } from './SuggestionList';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { Text } from '#components/atoms/Text';
-import { TextLink } from '#components/atoms/TextLink';
-import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { BaseSuggestionItem } from '#features/catalog/types';
@@ -149,54 +147,59 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
     resetAutocomplete();
   };
 
-  // A suggestion row; it leaves with the data and animates out as it unmounts.
-  // `dismissible` adds the ✕ control for sources the API can suppress.
-  const renderSuggestionItem = (item: T, dismissible = false) => (
-    <SuggestionListItem
-      key={item.id}
-      imageUrl={item.imageUrl}
-      title={item.name}
-      subtitle={item.subtitle ?? item.category}
-      onQuickAdd={() => onQuickAddSuggestion(item)}
-      onDismiss={
-        dismissible && onDismissSuggestion
-          ? () => onDismissSuggestion(item)
-          : undefined
-      }
-      showImage={showImages}
-    />
-  );
+  // The overview: each source's heading, then its first rows, with a "More"
+  // that drills into the source's whole list.
+  const overviewEntries = [...config.suggestionGroups]
+    .sort((a, b) => a.priority - b.priority)
+    .flatMap((group): SuggestionEntry<T>[] => {
+      const items = group.accessor(suggestions.grouped);
+      if (items.length === 0) return [];
+      return [
+        {
+          kind: 'header',
+          key: `header:${group.key}`,
+          title: t(group.titleKey),
+          onMore:
+            items.length > PREVIEW_COUNT
+              ? () => setActiveSourceKey(group.key)
+              : undefined,
+        },
+        ...items.slice(0, PREVIEW_COUNT).map(
+          (item): SuggestionEntry<T> => ({
+            kind: 'row',
+            key: `${group.key}:${item.id}`,
+            item,
+            dismissible: !!group.dismissible,
+          }),
+        ),
+      ];
+    });
 
-  // Render a section of suggestions — capped to a preview, with a "More"
-  // affordance that drills into the source's full list.
-  const renderSuggestionSection = (groupConfig: SuggestionGroupConfig<T>) => {
-    const items = groupConfig.accessor(suggestions.grouped);
-    if (items.length === 0) return null;
-
-    const preview = items.slice(0, PREVIEW_COUNT);
-    const hasMore = items.length > PREVIEW_COUNT;
-    const sectionTitle = t(groupConfig.titleKey);
-
-    // Never flattened: `skipExiting` marks this view's tag, and Reanimated
-    // reads the mark only off a view that reaches the native tree.
-    return (
-      <View key={groupConfig.key} collapsable={false}>
-        <View style={styles.sectionHeader}>
-          <SectionHeader variant="overline">{sectionTitle}</SectionHeader>
-          {!!hasMore && (
-            <TextLink
-              label={t('labels.more')}
-              onPress={() => setActiveSourceKey(groupConfig.key)}
-              accessibilityLabel={`${t('labels.more')} ${sectionTitle}`}
-            />
-          )}
-        </View>
-        {preview.map(item =>
-          renderSuggestionItem(item, !!groupConfig.dismissible),
-        )}
+  const suggestionsView =
+    suggestions.state === 'loading' ? (
+      <View style={styles.centeredSpinner}>
+        <PrimaryActivityIndicator size="small" />
       </View>
+    ) : suggestions.state === 'error' || suggestions.state === 'offline' ? (
+      <DataStateView state={suggestions.state} onRetry={suggestions.refetch} />
+    ) : suggestions.state === 'empty' ? (
+      <View style={styles.emptyInset}>
+        <Text role="bodyStrong" tone="secondary" style={styles.emptyMessage}>
+          {t(config.emptyStateMessageKey)}
+        </Text>
+        <Text role="caption" tone="tertiary" align="center">
+          {t(config.emptyStateSubtextKey)}
+        </Text>
+      </View>
+    ) : (
+      <SuggestionList
+        entries={overviewEntries}
+        onQuickAdd={onQuickAddSuggestion}
+        onDismiss={onDismissSuggestion}
+        showImages={showImages}
+        contentContainerStyle={styles.listContent(insets.bottom)}
+      />
     );
-  };
 
   return (
     <View
@@ -222,105 +225,75 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
       ) : inDrilldown ? (
         <SuggestionDrilldown
           title={t(activeGroup.titleKey)}
-          items={activeItems}
-          renderItem={item =>
-            renderSuggestionItem(item, !!activeGroup.dismissible)
-          }
+          entries={activeItems.map(
+            (item): SuggestionEntry<T> => ({
+              kind: 'row',
+              key: item.id,
+              item,
+              dismissible: !!activeGroup.dismissible,
+            }),
+          )}
+          onQuickAdd={onQuickAddSuggestion}
+          onDismiss={onDismissSuggestion}
+          showImages={showImages}
           onBack={() => setActiveSourceKey(null)}
           emptyLabel={t('addItemSheet.allAdded')}
         />
       ) : (
-        <BottomSheetScrollView
-          style={styles.scrollView}
-          contentContainerStyle={[
-            styles.contentContainer,
-            { paddingBottom: insets.bottom + 16 },
-          ]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Header */}
-          <Text role="subheading" accessibilityRole="header">
-            {t(config.titleKey)}
-          </Text>
-
-          {/* Search Input */}
-          <SearchBar
-            ref={searchBarRef}
-            testID={catalogTestIDs.addItemSheetSearchInput(config.testIDPrefix)}
-            placeholder={t(config.searchPlaceholderKey)}
-            onChangeText={handleSearchChange}
-            onClear={() => setSearchQuery('')}
-            // Remounted on the way back from a step, it shows the search the
-            // results below still answer.
-            value={searchQuery}
-            debounceMs={250}
-            autoCapitalize="words"
-            returnKeyType="search"
-            isLoading={!!autocomplete.isLoading && hasSearchQuery}
-          />
-
-          {/* Search Results */}
-          {!!showSearchResults && (
-            <ItemSuggestionsList
-              searchQuery={searchQuery}
-              suggestions={autocomplete.displayItems}
-              addManuallyPosition={config.addManuallyPosition}
-              testIDPrefix={config.testIDPrefix}
-              onAddManually={handleAddManually}
-              onSelectSuggestion={handleSelectSearchSuggestion}
-              showBrands={false}
-              showImages={showImages}
-              onReportItem={() => setStep('report')}
-            />
-          )}
-
-          {/* Tutorial hint (e.g. "Tap + next to an item to add it") */}
-          {!!tutorialHint && !showSearchResults && tutorialHint}
-
-          {/* Suggestions Sections - shown when search is empty, deferred until after animation */}
-          {!!showSuggestions && !!shouldRenderSuggestions && (
+        <ListWithControls
+          controls={
             <>
-              {suggestions.state === 'loading' ? (
-                <View style={styles.centeredSpinner}>
-                  <PrimaryActivityIndicator size="small" />
-                </View>
-              ) : suggestions.state === 'error' ||
-                suggestions.state === 'offline' ? (
-                <DataStateView
-                  state={suggestions.state}
-                  onRetry={suggestions.refetch}
-                />
-              ) : suggestions.state === 'empty' ? (
-                <View style={styles.emptyInset}>
-                  <Text
-                    role="bodyStrong"
-                    tone="secondary"
-                    style={styles.emptyMessage}
-                  >
-                    {t(config.emptyStateMessageKey)}
-                  </Text>
-                  <Text role="caption" tone="tertiary" align="center">
-                    {t(config.emptyStateSubtextKey)}
-                  </Text>
-                </View>
-              ) : (
-                // The rows painted with the sheet do not fade in, and the
-                // overview leaving takes them with no slide: an exiting row is
-                // drawn outside layout, over the results that take its place.
-                // One row that arrives or leaves later still animates.
-                <LayoutAnimationConfig skipEntering skipExiting>
-                  {/* Render suggestion sections in priority order. Copy
-                        before sorting — `.sort()` mutates in place, and the
-                        array belongs to the caller's `config` prop. */}
-                  {[...config.suggestionGroups]
-                    .sort((a, b) => a.priority - b.priority)
-                    .map(renderSuggestionSection)}
-                </LayoutAnimationConfig>
-              )}
+              <Text
+                role="subheading"
+                accessibilityRole="header"
+                style={styles.title}
+              >
+                {t(config.titleKey)}
+              </Text>
+              <SearchBar
+                ref={searchBarRef}
+                testID={catalogTestIDs.addItemSheetSearchInput(
+                  config.testIDPrefix,
+                )}
+                placeholder={t(config.searchPlaceholderKey)}
+                onChangeText={handleSearchChange}
+                onClear={() => setSearchQuery('')}
+                // Remounted on the way back from a step, it shows the search
+                // the results below still answer.
+                value={searchQuery}
+                debounceMs={250}
+                autoCapitalize="words"
+                returnKeyType="search"
+                isLoading={!!autocomplete.isLoading && hasSearchQuery}
+              />
+              {/* The guide's hint, e.g. "Tap + next to an item to add it" */}
+              {!!tutorialHint && !showSearchResults && tutorialHint}
             </>
-          )}
-        </BottomSheetScrollView>
+          }
+        >
+          {showSearchResults ? (
+            <BottomSheetScrollView
+              style={styles.scrollView}
+              contentContainerStyle={styles.listContent(insets.bottom)}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <ItemSuggestionsList
+                searchQuery={searchQuery}
+                suggestions={autocomplete.displayItems}
+                addManuallyPosition={config.addManuallyPosition}
+                testIDPrefix={config.testIDPrefix}
+                onAddManually={handleAddManually}
+                onSelectSuggestion={handleSelectSearchSuggestion}
+                showBrands={false}
+                showImages={showImages}
+                onReportItem={() => setStep('report')}
+              />
+            </BottomSheetScrollView>
+          ) : shouldRenderSuggestions ? (
+            suggestionsView
+          ) : null}
+        </ListWithControls>
       )}
     </View>
   );
@@ -357,21 +330,14 @@ const styles = StyleSheet.create(theme => ({
   scrollView: {
     flex: 1,
   },
-  // Titled suggestion sections under the search: spaced as a page's sections.
-  contentContainer: {
-    paddingHorizontal: theme.layout.pageGutter,
+  // The sheet's top, above the title the controls start with.
+  title: {
     paddingTop: theme.spacing.md,
-    gap: theme.layout.sectionGap,
   },
-  // Every header is as tall as the "More" target some hold, so all sections
-  // keep one rhythm.
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: theme.sizes.touchTarget.min,
-    marginBottom: theme.spacing.xs,
-  },
+  listContent: (bottomInset: number) => ({
+    paddingHorizontal: theme.layout.pageGutter,
+    paddingBottom: bottomInset + theme.spacing.md,
+  }),
   centeredSpinner: {
     padding: theme.spacing.xl,
     alignItems: 'center',

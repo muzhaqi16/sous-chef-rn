@@ -11,8 +11,8 @@ const TOMORROW = '2026-03-11';
 
 const signedIn = anAccount({ id: 'user-1' });
 
-const plan = (id: string, startDate: string, endDate: string) =>
-  aMealPlan({ id, startsOn: startDate, endsOn: endDate });
+const plan = (id: string, startsOn: string, endsOn: string) =>
+  aMealPlan({ id, startsOn: startsOn, endsOn: endsOn });
 
 const renderPlans = (...seed: Seed[]) =>
   renderHookOnDevice(() => useMealPlans(), { seed });

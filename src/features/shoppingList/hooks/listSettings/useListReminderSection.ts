@@ -9,7 +9,7 @@ export function useListReminderSection(
 ) {
   const { setReminder, clearReminder } = useShoppingListReminder();
   return {
-    reminderEnabled: shoppingList?.reminderEnabled ?? false,
+    isReminderEnabled: shoppingList?.isReminderEnabled ?? false,
     reminderDate: shoppingList?.reminderDate ?? null,
     handleSetReminderDate: (date: Date | null) => {
       if (listId && date) void setReminder(listId, toDateKey(date), true);

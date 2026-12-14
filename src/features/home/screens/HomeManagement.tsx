@@ -3,11 +3,8 @@ import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
-import Animated, {
-  LinearTransition,
-  FadeInDown,
-  FadeOutUp,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Reveal } from '#components/atoms/Reveal';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -29,7 +26,6 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import { motion } from '#theme/motion';
 import { SubScreen } from '#components/templates/SubScreen';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
@@ -213,127 +209,112 @@ const HomeManagementContent: React.FC = () => {
             : { value: dataState, onRetry: handleRefresh }
         }
       >
-        {/* Stats Section */}
-        <HomeStats
-          totalHomes={stats.totalHomes}
-          totalMembers={stats.totalMembers}
-          totalPantries={stats.totalPantries}
-        />
+        {/* The form grows under the stats, the homes moving with it. It
+            carries its own section gap: the page's would pop in as it opens. */}
+        <View>
+          <HomeStats
+            totalHomes={stats.totalHomes}
+            totalMembers={stats.totalMembers}
+            totalPantries={stats.totalPantries}
+          />
+          <Reveal open={showCreateForm}>
+            <View style={styles.formSection}>
+              <View style={[commonStyles.cardWithShadow, styles.formContainer]}>
+                {/* Mode Switcher */}
+                <View style={styles.modeSwitcher}>
+                  <AppPressable
+                    style={[
+                      styles.modeButton,
+                      mode === 'create' && styles.modeButtonActive,
+                    ]}
+                    onPress={() => setMode('create')}
+                  >
+                    <Text
+                      role="label"
+                      style={[
+                        styles.modeButtonText,
+                        mode === 'create' && styles.modeButtonTextActive,
+                      ]}
+                    >
+                      {t('homeManagement.modeCreate')}
+                    </Text>
+                  </AppPressable>
+                  <AppPressable
+                    style={[
+                      styles.modeButton,
+                      mode === 'join' && styles.modeButtonActive,
+                    ]}
+                    onPress={() => setMode('join')}
+                  >
+                    <Text
+                      role="label"
+                      style={[
+                        styles.modeButtonText,
+                        mode === 'join' && styles.modeButtonTextActive,
+                      ]}
+                    >
+                      {t('homeManagement.modeJoin')}
+                    </Text>
+                  </AppPressable>
+                </View>
 
-        {/* Create/Join Home Form - slides down inline */}
-        {!!showCreateForm && (
-          <Animated.View
-            entering={FadeInDown.duration(motion.timing.SLOW).springify()}
-            exiting={FadeOutUp.duration(motion.timing.STANDARD)}
-            layout={LinearTransition.duration(motion.timing.SLOW)}
-            style={[commonStyles.cardWithShadow, styles.formContainer]}
-          >
-            {/* Mode Switcher */}
-            <View style={styles.modeSwitcher}>
-              <AppPressable
-                style={[
-                  styles.modeButton,
-                  mode === 'create' && styles.modeButtonActive,
-                ]}
-                onPress={() => setMode('create')}
-              >
-                <Text
-                  role="label"
-                  style={[
-                    styles.modeButtonText,
-                    mode === 'create' && styles.modeButtonTextActive,
-                  ]}
-                >
-                  {t('homeManagement.modeCreate')}
-                </Text>
-              </AppPressable>
-              <AppPressable
-                style={[
-                  styles.modeButton,
-                  mode === 'join' && styles.modeButtonActive,
-                ]}
-                onPress={() => setMode('join')}
-              >
-                <Text
-                  role="label"
-                  style={[
-                    styles.modeButtonText,
-                    mode === 'join' && styles.modeButtonTextActive,
-                  ]}
-                >
-                  {t('homeManagement.modeJoin')}
-                </Text>
-              </AppPressable>
-            </View>
-
-            {mode === 'create' ? (
-              <CreateHomeForm
-                // Requesting a join code makes the server refuse `createHome`
-                // while the address is unverified, so the gate sits on the box.
-                joinCodeAvailable={!hasUnverifiedEmail}
-                requireVerifiedEmail={requireVerifiedEmail}
-                onSubmit={handleCreateHome}
-                onCancel={handleCancelCreate}
-                isCreating={creating}
-              />
-            ) : (
-              <JoinHomeForm
-                onSubmit={handleJoinHome}
-                onPreview={code => {
-                  void previewHomeByCode(code);
-                }}
-                onCancel={handleCancelCreate}
-                isJoining={joiningByCode}
-                loadingPreview={loadingPreview}
-                preview={previewHome}
-              />
-            )}
-          </Animated.View>
-        )}
-
-        {/* Homes List — the page scrolls as one; the stats and the form above
-            are small enough that pinning them only shortens the list. */}
-        <Animated.View layout={LinearTransition.duration(motion.timing.SLOW)}>
-          {/* NOTE: Per-item entering + LinearTransition layout animations on
-                a `.map()`-rendered list are acceptable here because the home
-                list is bounded (typically <10 items). For longer lists, prefer
-                a single FlashList `itemLayoutAnimation` or stagger-gate the
-                entering animations after the first render — see
-                js-animations-reanimated.md for the long-list pattern. */}
-          <RowGroup>
-            {sortedHomes.map((home, index) => {
-              const userCanInvite = home.myMembership
-                ? canInviteToHome(
-                    home.myMembership.role,
-                    home.myMembership.canInviteOthers,
-                  )
-                : false;
-
-              return (
-                <Animated.View
-                  key={home.id}
-                  entering={FadeInDown.delay(index * 50).springify()}
-                  layout={LinearTransition.duration(600)
-                    .springify()
-                    .damping(30)
-                    .stiffness(180)
-                    .mass(1.5)}
-                >
-                  <HomeCard
-                    homeId={home.id}
-                    isDefault={home.id === remoteDefaultHomeId}
-                    isCurrent={home.id === selectedHomeId}
-                    isHighlighted={home.id === highlightedHomeId}
-                    canInvite={userCanInvite}
-                    onPress={handleViewHomeDetail}
-                    onSetDefault={handleSetDefault}
-                    onInvite={inviteUserPrompt}
+                {mode === 'create' ? (
+                  <CreateHomeForm
+                    // Requesting a join code makes the server refuse `createHome`
+                    // while the address is unverified, so the gate sits on the box.
+                    joinCodeAvailable={!hasUnverifiedEmail}
+                    requireVerifiedEmail={requireVerifiedEmail}
+                    onSubmit={handleCreateHome}
+                    onCancel={handleCancelCreate}
+                    isCreating={creating}
                   />
-                </Animated.View>
-              );
-            })}
-          </RowGroup>
-        </Animated.View>
+                ) : (
+                  <JoinHomeForm
+                    onSubmit={handleJoinHome}
+                    onPreview={code => {
+                      void previewHomeByCode(code);
+                    }}
+                    onCancel={handleCancelCreate}
+                    isJoining={joiningByCode}
+                    loadingPreview={loadingPreview}
+                    preview={previewHome}
+                  />
+                )}
+              </View>
+            </View>
+          </Reveal>
+        </View>
+
+        {/* Homes List — the page scrolls as one. The form's Reveal moves the
+            homes; a layout transition of their own would glide them over it. */}
+        <RowGroup>
+          {sortedHomes.map((home, index) => {
+            const userCanInvite = home.myMembership
+              ? canInviteToHome(
+                  home.myMembership.role,
+                  home.myMembership.canInviteOthers,
+                )
+              : false;
+
+            return (
+              <Animated.View
+                key={home.id}
+                entering={FadeInDown.delay(index * 50).springify()}
+              >
+                <HomeCard
+                  homeId={home.id}
+                  isDefault={home.id === remoteDefaultHomeId}
+                  isCurrent={home.id === selectedHomeId}
+                  isHighlighted={home.id === highlightedHomeId}
+                  canInvite={userCanInvite}
+                  onPress={handleViewHomeDetail}
+                  onSetDefault={handleSetDefault}
+                  onInvite={inviteUserPrompt}
+                />
+              </Animated.View>
+            );
+          })}
+        </RowGroup>
       </SubScreen>
       {InviteModalComponent}
     </>
@@ -351,6 +332,9 @@ export const HomeManagement: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
+  formSection: {
+    paddingTop: theme.layout.sectionGap,
+  },
   // The mode switch over the form it switches.
   formContainer: {
     gap: theme.layout.stackGap,

@@ -61,7 +61,7 @@ function openHistory(
       purchasesConnection: {
         edges: purchases.map(
           ({
-            purchasedAt: purchaseDate,
+            purchasedAt,
             quantity,
             unitText: unitSymbol,
             unitPrice,
@@ -69,7 +69,7 @@ function openHistory(
           }) => ({
             node: {
               ...node,
-              purchasedAt: purchaseDate,
+              purchasedAt,
               quantity: { value: quantity },
               unitPrice: unitPrice && { money: unitPrice },
               unitText: unitSymbol,
@@ -319,7 +319,7 @@ describe('PurchaseHistoryScreen', () => {
     const server = new EdgeServer().fails(GetItemPurchaseHistoryDocument, [
       {
         message:
-          'Cannot return null for non-nullable field Purchase.purchaseDate.',
+          'Cannot return null for non-nullable field Purchase.purchasedAt.',
       },
     ]);
     renderOnDevice(<PurchaseHistoryScreen route={route} />, {

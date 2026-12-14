@@ -82,7 +82,7 @@ type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
  * The stored format, bumped with each breaking API contract: a queue an
  * earlier build wrote holds that contract's writes, so it is cleared unsent.
  */
-const QUEUE_FORMAT = 6;
+const QUEUE_FORMAT = 7;
 
 /** Entries without their documents: each is sent as this build's document. */
 interface QueueBlob {

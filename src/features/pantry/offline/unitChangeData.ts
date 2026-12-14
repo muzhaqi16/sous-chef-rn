@@ -128,8 +128,8 @@ const shownAsPreviewed = (preview: UnitChangePreview): UnitChangeInputs => ({
   batches: preview.batches.flatMap(({ batchId, quantityAfter }) =>
     batchId ? [{ batchId, quantity: quantityAfter }] : [],
   ),
-  dropsNetWeight: preview.willDropNetWeight,
-  dropsPortions: preview.willDropPortions,
+  willDropNetWeight: preview.willDropNetWeight,
+  willDropPortions: preview.willDropPortions,
 });
 
 export function usePantryUnitChange() {

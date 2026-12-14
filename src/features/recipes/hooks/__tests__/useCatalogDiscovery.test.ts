@@ -35,21 +35,21 @@ const hit = (id: number) => ({
 const ids = (count: number) =>
   Array.from({ length: count }, (_, index) => index + 1);
 
-const draw = (count: number, catalogAvailable = true, from = 1) => ({
+const draw = (count: number, isCatalogAvailable = true, from = 1) => ({
   randomCatalogRecipes: {
     recipes: ids(count).map(id => hit(from + id - 1)),
-    isCatalogAvailable: catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });
 
-const matches = (count: number, catalogAvailable = true) => ({
+const matches = (count: number, isCatalogAvailable = true) => ({
   catalogRecipesByIngredients: {
     matches: ids(count).map(id => ({
       usedIngredientCount: 2,
       missedIngredientCount: 1,
       recipe: hit(id),
     })),
-    isCatalogAvailable: catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });
 

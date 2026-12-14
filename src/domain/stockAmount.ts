@@ -11,7 +11,7 @@ export interface PackageSize {
 export interface MeasurementProfile {
   readonly portionUnitId?: string | null;
   readonly portionsPerTrackingUnit?: number | null;
-  readonly wholePortionsOnly?: boolean | null;
+  readonly isWholePortionsOnly?: boolean | null;
 }
 
 /**

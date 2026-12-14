@@ -151,7 +151,7 @@ export function usePantryItemDetailActions({
 
   const { addRow } = useAddShoppingRows();
 
-  const { convertExpiredToWaste } = useConvertExpiredToWaste({
+  const { convertExpiredPantryItemToWaste } = useConvertExpiredToWaste({
     onSuccess: ({ hasBatches }) => {
       toastService.success(
         hasBatches
@@ -282,7 +282,7 @@ export function usePantryItemDetailActions({
       title,
       body,
       destructiveConfirm(t('labels.discard'), () => {
-        void convertExpiredToWaste(item.id, { hasBatches });
+        void convertExpiredPantryItemToWaste(item.id, { hasBatches });
       }),
     );
   };

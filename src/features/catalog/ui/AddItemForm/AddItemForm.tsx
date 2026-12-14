@@ -471,7 +471,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
               }}
               disabled={loading}
               /* Every mode but `edit` writes as the owner: photos land APPROVED
-                 and `makePrimary` holds. On a suggestion they land PENDING and
+                 and `shouldMakePrimary` holds. On a suggestion they land PENDING and
                  the server ignores it; a star would promise an ungranted hero. */
               allowPrimarySelection={!requiresEditNote(mode)}
             />

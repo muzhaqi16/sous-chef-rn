@@ -63,7 +63,7 @@ export function useMoveToPantry({
           storageState: input.storageState,
           expiresOn: input.expiresOn,
           today,
-          shouldRemoveFromList: input.removeFromList,
+          shouldRemoveFromList: input.shouldRemoveFromList,
           totalCost,
           notes: input.notes,
         },
@@ -77,7 +77,7 @@ export function useMoveToPantry({
     Telemetry.trackEvent('shopping_item_moved_to_pantry', {
       shopping_list_id: currentListId,
       pantry_id: input.pantryId,
-      remove_from_list: input.removeFromList,
+      remove_from_list: input.shouldRemoveFromList,
     });
     emitTutorialEvent('list.movedToPantry');
 

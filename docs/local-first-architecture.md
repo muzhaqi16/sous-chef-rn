@@ -329,7 +329,7 @@ answer replaces the pending write's row, so a mutation that moves stock returns 
 - `quantity` is the physical count, a part-used package counted whole (the API's `countOf`).
 - `heldQuantity` is the exact fraction held, each batch by its own size (the API's `packagesHeld`).
 - `stockBreakdown.fullPackages` is the unopened count.
-- `remainingNetWeight` and `remainingPortions` are what is inside.
+- `remaining` (the net weight) and `remainingPortions` are what is inside.
 
 A use stated in what is inside moves all four before the answer on a stack of one batch: one batch is
 one package size, so its packages scale with its contents (`heldAfterDraw`). A 64 fl oz carton less
@@ -878,7 +878,7 @@ Worth knowing beyond the pattern:
   puts back exactly that entry, never a refetch. Undo is sent only after the dismissal settles, so a
   queued pair replays in order.
 - **Pantry granular deltas** (`AdjustPantryItemQuantity`, `RestockPantryItem`, `CreatePantryItemUsage`,
-  `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredToWaste`) are relative, so entity-id
+  `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredPantryItemToWaste`) are relative, so entity-id
   idempotency can't dedupe them: the server records each write's `Idempotency-Key`
   in the delta's transaction, and a replay answers the row with `converged: true`.
 - **A move to the pantry** mints its stack's id as a hint, honoured only where the move creates a

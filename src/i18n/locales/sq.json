@@ -1095,5 +1095,9 @@
     "ZM": "Zambi",
     "ZW": "Zimbabve",
     "XK": "Kosovë"
+  },
+  "imagePicker": {
+    "addPhoto": "Shto foto",
+    "chooseFromLibrary": "Zgjidh nga galeria"
   }
 }

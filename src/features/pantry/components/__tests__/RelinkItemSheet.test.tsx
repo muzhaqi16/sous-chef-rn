@@ -117,22 +117,22 @@ describe('RelinkItemSheet', () => {
 
   it.each([
     {
-      receiptCorrectionRecorded: false,
+      wasReceiptCorrectionRecorded: false,
       said: () => t('relinkItem.moved', { name: 'Bananas' }),
     },
     {
       // The household's next receipts will read the lines as the produce.
-      receiptCorrectionRecorded: true,
+      wasReceiptCorrectionRecorded: true,
       said: () => t('relinkItem.movedLearned', { name: 'Bananas' }),
     },
   ])(
-    'moves the entry to the picked item, closes and says so (receipts learn it: $receiptCorrectionRecorded)',
-    async ({ receiptCorrectionRecorded, said }) => {
+    'moves the entry to the picked item, closes and says so (receipts learn it: $wasReceiptCorrectionRecorded)',
+    async ({ wasReceiptCorrectionRecorded, said }) => {
       const server = await openSheet(
         new EdgeServer().answers(ChangePantryItemItemDocument, {
           changePantryItemItem: {
             __typename: 'ChangePantryItemItemPayload',
-            wasReceiptCorrectionRecorded: receiptCorrectionRecorded,
+            wasReceiptCorrectionRecorded: wasReceiptCorrectionRecorded,
           },
         }),
       );

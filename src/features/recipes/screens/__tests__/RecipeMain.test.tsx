@@ -266,8 +266,8 @@ const searchAnswer = (
   names: string[],
   {
     hasNextPage = false,
-    catalogAvailable = true,
-  }: { hasNextPage?: boolean; catalogAvailable?: boolean } = {},
+    isCatalogAvailable = true,
+  }: { hasNextPage?: boolean; isCatalogAvailable?: boolean } = {},
 ): AnswerOf<typeof SearchRecipesConnectionDocument> => ({
   searchRecipesConnection: {
     edges: names.map((name, index) => ({
@@ -283,7 +283,7 @@ const searchAnswer = (
       hasNextPage,
       endCursor: hasNextPage ? `c-${names.length - 1}` : null,
     },
-    isCatalogAvailable: catalogAvailable,
+    isCatalogAvailable: isCatalogAvailable,
   },
 });
 
@@ -427,6 +427,41 @@ describe('a search by name', () => {
       recipeId: 'recipe-0',
       row: { name: 'Lasagna', imageUrl: undefined },
     });
+  });
+
+  it('lists a hit whose image is not stored without one, like a recipe with none', async () => {
+    const { server } = await openRecipes();
+    server.answers(SearchRecipesConnectionDocument, {
+      searchRecipesConnection: {
+        edges: [
+          {
+            cursor: 'c-0',
+            node: {
+              __typename: 'CatalogRecipeHit',
+              ...hit('7', 'Pho'),
+              imageUrl: null,
+            },
+          },
+          {
+            cursor: 'c-1',
+            node: { __typename: 'CatalogRecipeHit', ...hit('8', 'Ramen') },
+          },
+        ],
+        pageInfo: { hasNextPage: false, endCursor: null },
+        isCatalogAvailable: true,
+      },
+    });
+
+    searchFor('noodle');
+    await server.answered(SearchRecipesConnectionDocument);
+
+    expect(screen.getByText('Pho')).toBeTruthy();
+    // The image component and the host node it draws both carry the source.
+    const drawn = screen
+      .UNSAFE_queryAllByProps({ resizeMode: 'cover' })
+      .map(node => node.props.source?.uri)
+      .filter(uri => typeof uri === 'string');
+    expect([...new Set(drawn)]).toEqual(['https://img.example.com/8.jpg']);
   });
 
   it('shows neither the ideas nor the last search while one is out', async () => {
@@ -740,7 +775,7 @@ describe('what a search says', () => {
     const { server } = await openRecipes();
     server.answers(
       SearchRecipesConnectionDocument,
-      searchAnswer(['Lasagna'], { catalogAvailable: false }),
+      searchAnswer(['Lasagna'], { isCatalogAvailable: false }),
     );
 
     await searched(server, 'lasagna');

@@ -53,6 +53,7 @@ const contentOf = (state: RecipeFormState): RecipeContent => ({
   name: state.name.trim(),
   description: state.description.trim() || null,
   status: state.status,
+  photo: state.photo,
   videoUrl: state.videoUrl.trim() || null,
   servings: parseInt(state.servings) || null,
   prepTimeMinutes: parseInt(state.prepTimeMinutes) || null,
@@ -220,6 +221,7 @@ export function useRecipeForm() {
     const formState: RecipeFormState = {
       name: recipe.name,
       description: recipe.description ?? '',
+      photo: recipe.photo,
       videoUrl: recipe.videoUrl ?? '',
       servings: String(recipe.servings),
       prepTimeMinutes: minutesText(recipe.prepTimeMinutes),
@@ -282,6 +284,9 @@ export function useRecipeForm() {
       prepTimeMinutes: minutesText(draft.prepTimeMinutes),
       cookTimeMinutes: minutesText(draft.cookTimeMinutes),
       originalAuthor: draft.authorName ?? '',
+      photo: draft.imageUploadKey
+        ? { uri: null, uploadKey: draft.imageUploadKey }
+        : null,
       capturedFrom: { source: draft.sourceName, sourceUrl },
       // A line is linked only where the server was confident; the rest keep
       // their line as written for the user to match.

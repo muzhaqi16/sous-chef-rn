@@ -297,6 +297,11 @@ describe('useCurrencyPreference', () => {
     expect(sent()).toEqual([]);
     expect(result.current.onRow).toBe('USD');
     expect(mirror()).toBe('USD');
+    // The prompt, then why nothing was saved.
     expect(alertService.alert).toHaveBeenCalledTimes(2);
+    expect(alertService.alert).toHaveBeenLastCalledWith(
+      t('labels.error'),
+      t('errors.codes.needsConnection'),
+    );
   });
 });

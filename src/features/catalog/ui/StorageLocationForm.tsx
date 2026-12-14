@@ -79,7 +79,7 @@ const seedFields = (
   color: firstNonBlank(initialData?.color) ?? null,
   isClimateControlled: initialData?.isClimateControlled ?? false,
   capacity: formatNumberForInput(initialData?.capacity),
-  capacityUnit: initialData?.capacityUnitText ?? '',
+  capacityUnitText: initialData?.capacityUnitText ?? '',
   isDefault: initialData?.isDefault ?? false,
 });
 
@@ -114,7 +114,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
     name: 'isClimateControlled',
   });
   const capacity = useWatch({ control, name: 'capacity' });
-  const capacityUnit = useWatch({ control, name: 'capacityUnit' });
+  const capacityUnitText = useWatch({ control, name: 'capacityUnitText' });
   const isDefault = useWatch({ control, name: 'isDefault' });
 
   // A location can't be its own parent.
@@ -134,7 +134,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       // `null` reads as "unchanged" to the API, so an unticked box sends false.
       isClimateControlled: fields.isClimateControlled,
       capacity: capacityValue > 0 ? capacityValue : null,
-      capacityUnitText: fields.capacityUnit || null,
+      capacityUnitText: fields.capacityUnitText || null,
       // The API refuses unsetting the current default: it moves only by
       // another location taking it, so the current default states nothing.
       ...(initialData?.isDefault ? {} : { isDefault: fields.isDefault }),
@@ -411,7 +411,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         isClimateControlled={isClimateControlled}
         capacity={capacity}
         capacityError={errors.capacity?.message}
-        capacityUnit={capacityUnit}
+        capacityUnitText={capacityUnitText}
         isDefault={isDefault}
         canChangeDefault={!initialData?.isDefault}
         onToggleClimateControlled={() =>
@@ -427,7 +427,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
           })
         }
         onCapacityUnitChange={next =>
-          setValue('capacityUnit', next, { shouldDirty: true })
+          setValue('capacityUnitText', next, { shouldDirty: true })
         }
         onToggleDefault={() =>
           setValue('isDefault', !isDefault, { shouldDirty: true })

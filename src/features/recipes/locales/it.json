@@ -4,6 +4,8 @@
     "namePlaceholder": "es. pollo Tikka Masala",
     "descriptionPlaceholder": "Una breve descrizione della ricetta...",
     "imageUrlPlaceholder": "https://...",
+    "photo": "Foto",
+    "capturedPhotoKept": "La foto della pagina viene salvata con la ricetta.",
     "videoUrl": "URL del video",
     "caloriesPerServing": "Calorie/porzione",
     "prepTimeMin": "Tempo di prep. (min)",

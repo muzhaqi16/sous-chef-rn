@@ -45,7 +45,7 @@ const SAM = `member-${HOME_ID}-user-2`;
 interface HomeShape {
   role?: MembershipRole;
   members?: 1 | 2;
-  allowJoinCode?: boolean;
+  isJoinLinkEnabled?: boolean;
 }
 
 /** The home as read, the person its owner unless `role` says otherwise. */
@@ -91,7 +91,7 @@ async function openHome({
     server.answers(HomeInviteSurfaceDocument, {
       home: {
         id: HOME_ID,
-        isJoinLinkEnabled: home?.allowJoinCode ?? true,
+        isJoinLinkEnabled: home?.isJoinLinkEnabled ?? true,
         joinCode: 'ABC123',
         joinLink: { universal: LINK },
         invitesConnection: { totalCount: 0, edges: [] },
@@ -278,7 +278,7 @@ describe('a housemate', () => {
 describe('joining by link', () => {
   it('is opened by minting a link', async () => {
     const server = new EdgeServer().holds(EnableHomeJoinLinkDocument);
-    await openHome({ home: homeOf({ allowJoinCode: false }), server });
+    await openHome({ home: homeOf({ isJoinLinkEnabled: false }), server });
 
     handOn(() => joinSwitch().props.onValueChange(true));
     await server.receives(EnableHomeJoinLinkDocument);
@@ -291,7 +291,7 @@ describe('joining by link', () => {
   it('asks for a verified email before opening', async () => {
     const server = new EdgeServer().holds(EnableHomeJoinLinkDocument);
     await openHome({
-      home: homeOf({ allowJoinCode: false }),
+      home: homeOf({ isJoinLinkEnabled: false }),
       server,
       isEmailVerified: false,
     });
@@ -358,7 +358,7 @@ describe('its join code', () => {
   });
 
   it('is not shown while joining is off', async () => {
-    await openHome({ home: homeOf({ allowJoinCode: false }) });
+    await openHome({ home: homeOf({ isJoinLinkEnabled: false }) });
 
     expect(screen.queryByText('ABC123')).not.toBeOnTheScreen();
   });

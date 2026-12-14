@@ -41,4 +41,6 @@ export interface UseSlideAnimationReturn {
   animatedSlideStyle: ReturnType<typeof useAnimatedStyle>;
   /** Trigger the slide animation. direction: 1 = right, -1 = left. onComplete called after animation finishes. */
   triggerSlide: (direction: SlideDirection, onComplete?: () => void) => void;
+  /** Slides the row back to rest, dropping the action a slide out carried. */
+  resetSlide: () => void;
 }

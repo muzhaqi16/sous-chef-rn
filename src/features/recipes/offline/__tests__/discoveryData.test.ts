@@ -186,22 +186,22 @@ describe('useCatalogIdeas: the page the cache holds', () => {
     },
   });
 
-  const holding = (count: number, catalogAvailable = true) => {
+  const holding = (count: number, isCatalogAvailable = true) => {
     const cache = makeCache();
     seedQuery(cache, {
       query: CatalogRecipesByIngredientsDocument,
       variables: VARIABLES,
-      data: page(count, catalogAvailable),
+      data: page(count, isCatalogAvailable),
     });
     return cache;
   };
 
   const answering = (
     count: number,
-    { catalogAvailable = true, held = false, maxUsageCount = 1 } = {},
+    { isCatalogAvailable = true, held = false, maxUsageCount = 1 } = {},
   ) =>
     recordMock(CatalogRecipesByIngredientsDocument, {
-      data: page(count, catalogAvailable),
+      data: page(count, isCatalogAvailable),
       held,
       maxUsageCount,
     });
@@ -266,7 +266,7 @@ describe('useCatalogIdeas: the page the cache holds', () => {
       useTomatoIdeas,
       [
         answering(3).mock,
-        answering(0, { catalogAvailable: false, maxUsageCount: 1 }).mock,
+        answering(0, { isCatalogAvailable: false, maxUsageCount: 1 }).mock,
       ],
       cache,
     );

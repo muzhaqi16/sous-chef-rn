@@ -28,7 +28,7 @@ export interface ProfileSeed {
   bio?: string | null;
   avatar?: string | null;
   phone?: string | null;
-  dateOfBirth?: string | null;
+  bornOn?: string | null;
   gender?: string | null;
   /** PRIVATE unless stated, as the server makes a profile. */
   profileVisibility?: ProfileVisibility;
@@ -161,7 +161,7 @@ const profileRow = (profile: ProfileSeed): ProfileRowSeed => ({
   bio: null,
   avatar: null,
   phone: null,
-  dateOfBirth: null,
+  bornOn: null,
   gender: null,
   profileVisibility: 'PRIVATE',
   ...profile,

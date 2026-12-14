@@ -201,7 +201,7 @@ const ShoppingListItemDetailContent: React.FC<
     });
   };
 
-  const purchaseHistoryItems = purchaseHistory.previouslyPurchased
+  const purchaseHistoryItems = purchaseHistory.wasPreviouslyPurchased
     ? [
         {
           label: t('shoppingListScreens.timesPurchased'),
@@ -209,8 +209,8 @@ const ShoppingListItemDetailContent: React.FC<
         },
         {
           label: t('shoppingListScreens.mostRecentPurchase'),
-          value: purchaseHistory.lastPurchaseDate
-            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchaseDate))
+          value: purchaseHistory.lastPurchasedAt
+            ? formatMonthDayYear(purchaseDay(purchaseHistory.lastPurchasedAt))
             : 'N/A',
         },
       ]

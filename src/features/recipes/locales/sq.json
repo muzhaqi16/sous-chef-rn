@@ -4,6 +4,8 @@
     "namePlaceholder": "p.sh. pulë Tikka Masala",
     "descriptionPlaceholder": "Një përshkrim i shkurtër i recetës...",
     "imageUrlPlaceholder": "https://...",
+    "photo": "Foto",
+    "capturedPhotoKept": "Fotoja e faqes ruhet bashkë me recetën.",
     "videoUrl": "URL e videos",
     "caloriesPerServing": "Kalori/Pjesë",
     "prepTimeMin": "Koha e përgatitjes (min)",

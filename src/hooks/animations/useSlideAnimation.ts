@@ -105,8 +105,19 @@ export function useSlideAnimation({
     );
   };
 
+  // Back from wherever the slide got to; the action it carried never runs.
+  const resetSlide = () => {
+    onCompleteRef.current = null;
+    if (!isAnimatingShared.get() && translateX.get() === 0) return;
+    isAnimatingShared.set(false);
+    const timingConfig = { duration, easing: easing ?? defaultEasing };
+    if (withOpacity) opacity.set(withTiming(1, timingConfig));
+    translateX.set(withTiming(0, timingConfig));
+  };
+
   return {
     animatedSlideStyle,
     triggerSlide,
+    resetSlide,
   };
 }

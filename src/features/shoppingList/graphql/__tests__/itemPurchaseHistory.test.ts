@@ -8,7 +8,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 
-// Every hop from `Purchase.purchaseDate` up through `purchasesConnection!` is
+// Every hop from `Purchase.purchasedAt` up through `purchasesConnection!` is
 // non-null, so one field error nulls `shoppingListItem`.
 const failingMock: MockFor<typeof GetItemPurchaseHistoryDocument> = {
   request: { query: GetItemPurchaseHistoryDocument, variables: () => true },
@@ -16,7 +16,7 @@ const failingMock: MockFor<typeof GetItemPurchaseHistoryDocument> = {
     data: { shoppingListItem: null },
     errors: [
       new GraphQLError(
-        'Cannot return null for non-nullable field Purchase.purchaseDate.',
+        'Cannot return null for non-nullable field Purchase.purchasedAt.',
       ),
     ],
   },

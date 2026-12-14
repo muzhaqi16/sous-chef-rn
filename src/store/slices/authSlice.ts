@@ -69,8 +69,6 @@ export interface User {
    * can withhold. `name` above is the profile one, flattened for the greeting.
    */
   displayName?: string | null;
-  /** ISO code; null until the person states one. See `src/domain/money.ts`. */
-  preferredCurrency?: string | null;
   /**
    * When the account was made, from the sign-in payload; absent on a user
    * persisted before it was kept, an account older than anything reading it.
@@ -242,8 +240,7 @@ export const createAuthSlice: StateCreator<
         // Flatten profile fields from the login/register GraphQL response so the
         // greeting can render the user's name immediately without a separate query.
         const profile = user.profile;
-        const currency =
-          user.settings?.preferredCurrency ?? user.preferredCurrency;
+        const currency = user.settings?.preferredCurrency;
 
         // Normalize email to prevent validation issues (trim whitespace, lowercase)
         state.user = {
@@ -253,7 +250,6 @@ export const createAuthSlice: StateCreator<
           lastName: profile?.lastName ?? user.lastName,
           name: profile?.displayName ?? user.name,
           profilePicture: profile?.avatar ?? user.profilePicture,
-          preferredCurrency: currency,
         };
         adoptPair(state, { accessToken, refreshToken });
         // Mirrored out of the auth payload so every money surface can read it

@@ -251,13 +251,13 @@ describe('toggleCompleted', () => {
     [
       'a recipe meal cooked from the pantry',
       completing,
-      { deductFromPantry: true },
+      { shouldDeductFromPantry: true },
       t('toasts.mealCompletedDeducted'),
     ],
     [
       'a pantry that updates once it syncs',
       queueing,
-      { deductFromPantry: true },
+      { shouldDeductFromPantry: true },
       t('toasts.mealCompletedQueued'),
     ],
   ])('says so for %s', async (_label, answering, cooked, copy) => {

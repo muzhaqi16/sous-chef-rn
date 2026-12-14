@@ -523,7 +523,7 @@ export function useUpdatePantryItemQuantity() {
 }
 
 /**
- * `receiptCorrectionRecorded`: the household's next receipt reads the stack's
+ * `wasReceiptCorrectionRecorded`: the household's next receipt reads the stack's
  * lines as the new item. `duplicate`: the pantry already holds the new item in
  * this unit, so nothing moved; that stack is named. Any other failure is
  * already reported.

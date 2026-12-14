@@ -799,7 +799,7 @@ describe('a refused write', () => {
         __typename: 'ValidationError',
         code: 'UNIT_INVALID',
         message: "Cannot use in 'jar'",
-        issues: [{ path: 'usageUnitId' }],
+        issues: [],
       },
     });
 

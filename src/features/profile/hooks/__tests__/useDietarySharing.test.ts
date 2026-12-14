@@ -54,7 +54,7 @@ async function renderSharing(server = new EdgeServer()) {
     seed: [
       anAccount({ id: 'user-1' }),
       aHome({ id: 'home-1', name: 'Test Home' }),
-      aHome({ id: 'home-2', name: 'Beach House', sharesDietaryNeeds: true }),
+      aHome({ id: 'home-2', name: 'Beach House', isSharingDietaryNeeds: true }),
     ],
     link: server.link,
   });

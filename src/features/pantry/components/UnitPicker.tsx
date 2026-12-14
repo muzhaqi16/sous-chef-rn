@@ -2,14 +2,13 @@ import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { unitLabel } from '#utils/formatQuantity';
 import { View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { Reveal } from '#components/atoms/Reveal';
 import { StyleSheet } from 'react-native-unistyles';
 import { commonStyles } from '#styles/commonStyles';
 
 import { Text } from '#components/atoms/Text';
 import type { UnitType } from '#domain/measure';
 import { MutedActivityIndicator } from '#components/atoms/themedComponents';
-import { motion } from '#theme/motion';
 import type { PickableUnit } from '#features/pantry/types';
 import { Chip } from '#components/molecules/Chip';
 
@@ -113,24 +112,8 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
       <Text role="label" style={commonStyles.bottomSheetSectionLabel}>
         {label}
       </Text>
-      {showingAll ? (
-        <Animated.View
-          entering={FadeIn.duration(motion.timing.STANDARD)}
-          exiting={FadeOut.duration(motion.timing.FAST)}
-          style={styles.units}
-        >
-          {groups.map(group => (
-            <View key={group.type} style={styles.groupContainer}>
-              {groups.length > 1 && (
-                <Text role="caption" tone="secondary" style={styles.groupLabel}>
-                  {group.label}
-                </Text>
-              )}
-              <View style={commonStyles.chipGrid}>{group.units.map(chip)}</View>
-            </View>
-          ))}
-        </Animated.View>
-      ) : (
+      {/* One list grows as the other shrinks, so what follows moves with them. */}
+      <Reveal open={!showingAll}>
         <View style={[commonStyles.chipGrid, styles.units]}>
           {leadingUnits(ranked, selectedUnitId).map(chip)}
           {ranked.length > LEADING_UNITS ? (
@@ -142,7 +125,21 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
             />
           ) : null}
         </View>
-      )}
+      </Reveal>
+      <Reveal open={showingAll}>
+        <View style={styles.units}>
+          {groups.map(group => (
+            <View key={group.type} style={styles.groupContainer}>
+              {groups.length > 1 && (
+                <Text role="caption" tone="secondary" style={styles.groupLabel}>
+                  {group.label}
+                </Text>
+              )}
+              <View style={commonStyles.chipGrid}>{group.units.map(chip)}</View>
+            </View>
+          ))}
+        </View>
+      </Reveal>
     </View>
   );
 };
@@ -154,8 +151,9 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
   },
+  // Inside each Reveal, so the space slides with its chips.
   units: {
-    marginTop: theme.spacing.sm,
+    paddingTop: theme.spacing.sm,
   },
   groupContainer: {
     marginBottom: theme.spacing.xs,

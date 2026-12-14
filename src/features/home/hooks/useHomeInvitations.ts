@@ -77,7 +77,7 @@ export function useHomeInvitations({
   );
 
   // Preview home by join code query
-  const [resolveShareLink, { loading: loadingPreview, data: previewData }] =
+  const [readShareLinkPreview, { loading: loadingPreview, data: previewData }] =
     useLazyQuery(ShareLinkPreviewDocument, {
       // Every lookup asks the server; without `nextFetchPolicy` a repeat
       // lookup of the same code is answered from the cache.
@@ -162,7 +162,7 @@ export function useHomeInvitations({
     }
 
     // Under `errorPolicy: 'all'` a failed read resolves with its error.
-    const result = await resolveShareLink({
+    const result = await readShareLinkPreview({
       variables: { code: joinCode.trim() },
     }).catch((error: unknown) => ({ data: undefined, error }));
     if (result.error) {

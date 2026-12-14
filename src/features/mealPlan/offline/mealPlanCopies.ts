@@ -117,7 +117,7 @@ export function useMealPlanCopies() {
     return sendPlan(derived);
   };
 
-  /** A week's plan with the template's meals from `startDate`. */
+  /** A week's plan with the template's meals from `startsOn`. */
   const layTemplate = async (
     templateId: string,
     laying: PlanLaying,

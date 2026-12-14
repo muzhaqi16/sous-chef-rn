@@ -22,7 +22,7 @@ export interface MoveToPantryFormValues {
   unitType: UnitType | null;
   storageState: StorageState;
   expirationDate?: Date;
-  removeFromList: boolean;
+  shouldRemoveFromList: boolean;
   actualPriceInput: string;
   notes: string;
   /** This package's own size, when it differs from the usual. Optional. */
@@ -78,7 +78,7 @@ export const moveToPantrySchema: ObjectSchema<MoveToPantryFormValues> = object({
   unitType: mixed<UnitType>().oneOf(UNIT_TYPES).nullable().defined(),
   storageState: mixed<StorageState>().oneOf(STORAGE_STATES).required(),
   expirationDate: date().optional(),
-  removeFromList: boolean().defined(),
+  shouldRemoveFromList: boolean().defined(),
   actualPriceInput: optionalMoneyRule('errors.invalidAmountPaid'),
   notes: string().defined(),
   // Both or neither: a size needs the unit it is measured in.
@@ -137,7 +137,7 @@ export const moveToPantryDefaults = (
   unitType: null,
   storageState,
   expirationDate: undefined,
-  removeFromList: true,
+  shouldRemoveFromList: true,
   actualPriceInput: '',
   notes: '',
   packageSizeInput: '',

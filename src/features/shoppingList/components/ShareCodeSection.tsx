@@ -11,7 +11,7 @@ import { Icon } from '#components/atoms/Icon';
 import { useShareShoppingList } from '#features/shoppingList/hooks/useShareShoppingList';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
-import { getFormAnimationPreset } from '#constants/animations';
+import { Reveal } from '#components/atoms/Reveal';
 import { buildJoinListUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
 import { trackInviteShared } from '#services/telemetry/growthEvents';
@@ -56,6 +56,9 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
     setPrevShareCode(shareCode);
     setCopied(false);
   }
+  // The last code stays through the close, so the row shrinks away with it.
+  const [shownCode, setShownCode] = useState(shareCode);
+  if (shareCode && shareCode !== shownCode) setShownCode(shareCode);
 
   const handleToggleShareCode = () => {
     // Only opening the list up is gated — turning sharing back off is always
@@ -140,39 +143,38 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
           )}
         </View>
       </AppPressable>
-      {isPublic && shareCode ? (
-        <Animated.View
-          {...getFormAnimationPreset()}
-          style={styles.shareActionsRow}
-        >
-          <AppPressable
-            style={styles.shareCodeDisplay}
-            onPress={handleCopyShareCode}
-          >
-            <Text
-              role="bodyStrong"
-              style={styles.shareCodeValue}
-              numberOfLines={1}
+      <Reveal open={!!isPublic && !!shareCode}>
+        {shownCode ? (
+          <View style={styles.shareActionsRow}>
+            <AppPressable
+              style={styles.shareCodeDisplay}
+              onPress={handleCopyShareCode}
             >
-              {shareCode}
-            </Text>
-            <Icon
-              name={copied ? 'checkmark' : 'copy-outline'}
-              size="xsPlus"
-              tone={copied ? 'success' : 'primary'}
-            />
-          </AppPressable>
-          <AppPressable
-            style={styles.shareLinkButton}
-            onPress={handleShareLink}
-          >
-            <Icon name="share-outline" size="xsPlus" tone="primary" />
-            <Text role="bodyStrong" style={styles.shareLinkText}>
-              {t('labels.shareLink')}
-            </Text>
-          </AppPressable>
-        </Animated.View>
-      ) : null}
+              <Text
+                role="bodyStrong"
+                style={styles.shareCodeValue}
+                numberOfLines={1}
+              >
+                {shownCode}
+              </Text>
+              <Icon
+                name={copied ? 'checkmark' : 'copy-outline'}
+                size="xsPlus"
+                tone={copied ? 'success' : 'primary'}
+              />
+            </AppPressable>
+            <AppPressable
+              style={styles.shareLinkButton}
+              onPress={handleShareLink}
+            >
+              <Icon name="share-outline" size="xsPlus" tone="primary" />
+              <Text role="bodyStrong" style={styles.shareLinkText}>
+                {t('labels.shareLink')}
+              </Text>
+            </AppPressable>
+          </View>
+        ) : null}
+      </Reveal>
     </View>
   );
 };
@@ -229,7 +231,8 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: theme.spacing.sm,
-    marginTop: theme.spacing.md,
+    // Inside the Reveal, so the space slides with the row.
+    paddingTop: theme.spacing.md,
   },
   shareCodeDisplay: {
     flex: 1,

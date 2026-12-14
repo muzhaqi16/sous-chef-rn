@@ -243,14 +243,12 @@
   },
   "imagePicker": {
     "productImages": "Immagini del prodotto",
-    "addPhoto": "Aggiungi foto",
     "addPhotos": "Aggiungi foto",
     "addMore": "Aggiungi altre",
     "selectUpTo": "Seleziona fino a {{max}} immagini",
     "removeImage": "Rimuovi immagine",
     "changePerspective": "Cambia la prospettiva dell'immagine",
-    "selectPerspective": "Seleziona prospettiva",
-    "chooseFromLibrary": "Scegli dalla galleria"
+    "selectPerspective": "Seleziona prospettiva"
   },
   "itemPhotos": {
     "pendingReview": "In attesa di revisione",

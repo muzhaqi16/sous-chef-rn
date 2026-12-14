@@ -70,7 +70,7 @@ export function useMoveToPantryForm({
   const seedQuantity = purchasedQuantity ?? shoppingListItem.quantity;
 
   // ONE source decides both halves. Separate fallback chains let a line with
-  // free-text `unitName` show "bag" while submitting the purchase's unit id.
+  // free-text `unitLabel` show "bag" while submitting the purchase's unit id.
   const resolvedUnit = shoppingListItem.unit
     ? {
         label: unitLabel(shoppingListItem.unit),

@@ -32,7 +32,7 @@ interface MarkCookedModalProps {
   /** Closes the sheet unless the cook answers that it stays open. */
   onConfirm: (input: {
     servings: number;
-    deductFromPantry: boolean;
+    shouldDeductFromPantry: boolean;
     useGranularDeduction: boolean;
     notes?: string;
   }) => void | Promise<CookConfirmOutcome>;
@@ -65,25 +65,27 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
     ),
     defaultValues: {
       servings: String(defaultServings),
-      deductFromPantry: true,
+      shouldDeductFromPantry: true,
       useGranularDeduction: true,
       notes: '',
     },
     mode: 'onTouched',
   });
   useSheetUnsavedInput(isDirty);
-  const [deductFromPantry, useGranularDeduction] = useWatch({
+  const [shouldDeductFromPantry, useGranularDeduction] = useWatch({
     control,
-    name: ['deductFromPantry', 'useGranularDeduction'],
+    name: ['shouldDeductFromPantry', 'useGranularDeduction'],
   });
   const [reviewUnavailable, setReviewUnavailable] = useState(false);
 
   const onValid = async (values: MarkCookedFormValues) => {
     const outcome = await onConfirm({
       servings: cookedServings(values, defaultServings),
-      deductFromPantry: values.deductFromPantry,
+      shouldDeductFromPantry: values.shouldDeductFromPantry,
       useGranularDeduction:
-        values.deductFromPantry && hasPantry && values.useGranularDeduction,
+        values.shouldDeductFromPantry &&
+        hasPantry &&
+        values.useGranularDeduction,
       notes: values.notes || undefined,
     });
     if (outcome === 'retry') return;
@@ -156,7 +158,7 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         </View>
         <Controller
           control={control}
-          name="deductFromPantry"
+          name="shouldDeductFromPantry"
           render={({ field }) => (
             <BaseSwitch
               accessibilityLabel={t('markCookedModal.deductFromPantry')}
@@ -167,8 +169,8 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
         />
       </View>
 
-      {/* Deduction Mode - only shown when deductFromPantry is ON and user has a pantry */}
-      {!!deductFromPantry && !!hasPantry && (
+      {/* Deduction Mode - only shown when shouldDeductFromPantry is ON and user has a pantry */}
+      {!!shouldDeductFromPantry && !!hasPantry && (
         <View style={styles.toggleSection}>
           <View style={styles.toggleInfo}>
             <Text role="bodyStrong">{t('markCookedModal.smartDeduction')}</Text>
@@ -193,7 +195,7 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
           />
         </View>
       )}
-      {reviewUnavailable && deductFromPantry && !useGranularDeduction ? (
+      {reviewUnavailable && shouldDeductFromPantry && !useGranularDeduction ? (
         <Text
           role="caption"
           tone="warning"

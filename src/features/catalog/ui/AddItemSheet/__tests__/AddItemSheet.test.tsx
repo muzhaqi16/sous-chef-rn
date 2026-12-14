@@ -23,7 +23,6 @@ import type {
 } from '#features/catalog/types';
 import type { AddItemSheetConfig } from '../types';
 import { AddItemSheet } from '../AddItemSheet';
-import { SuggestionDrilldown } from '../SuggestionDrilldown';
 
 const PREFIX = pantrySheetConfig.testIDPrefix;
 
@@ -158,12 +157,7 @@ describe('the add-item sheet', () => {
           `${t('labels.more')} ${t('addItemSheet.sections.lowStock')}`,
         ),
       );
-    // The stand-in's sheet list paints no rows, so the list it is handed tells.
-    expect(
-      screen
-        .UNSAFE_getByType(SuggestionDrilldown)
-        .props.items.map((each: BaseSuggestionItem) => each.name),
-    ).toContain('Kefir');
+    expect(screen.getByText('Kefir')).toBeOnTheScreen();
   });
 
   it('shows no heading for a source with nothing in it', async () => {

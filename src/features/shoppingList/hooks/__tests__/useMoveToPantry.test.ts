@@ -42,7 +42,7 @@ const MOVE: MoveToPantryInput = {
   pantryId: 'pantry-1',
   amount: { measured: { quantity: 2 } },
   landsIn: { id: 'unit-L' },
-  removeFromList: true,
+  shouldRemoveFromList: true,
 };
 
 /** list-1 holding Milk, bought unless stated, and the pantry it goes to. */
@@ -176,11 +176,11 @@ describe('moving a line to the pantry', () => {
         measurementProfile: {
           portionUnitId: 'unit-can',
           portionsPerTrackingUnit: 10,
-          wholePortionsOnly: true,
+          isWholePortionsOnly: true,
         },
         storageState: StorageState.Frozen,
         expiresOn: '2024-12-31',
-        removeFromList: false,
+        shouldRemoveFromList: false,
         totalCost: 5.99,
         notes: 'Keep frozen',
       },
@@ -361,7 +361,7 @@ describe('the pantry, as the move shows it', () => {
   it("shows the server's default expiry once the answer lands", async () => {
     const server = echoes(new EdgeServer(), { expiresOn: '2026-10-12' });
     const { result, openMinted } = await moveLine(server, {
-      input: { removeFromList: false },
+      input: { shouldRemoveFromList: false },
     });
     openMinted();
 
@@ -421,7 +421,7 @@ describe('the list, as the move shows it', () => {
 
       const { result } = await moveLine(answer(new EdgeServer()), {
         seed: held(bought),
-        input: { removeFromList: false },
+        input: { shouldRemoveFromList: false },
       });
 
       const { lines } = result.current;

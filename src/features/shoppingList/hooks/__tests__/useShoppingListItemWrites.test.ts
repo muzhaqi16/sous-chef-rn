@@ -233,7 +233,7 @@ const sentLineId = (variables: Record<string, unknown>) => {
 /** Adds each line under its minted id, naming `servedItemId`. */
 const adds = (
   server: EdgeServer,
-  { servedItemId = 'item-sauce', packageSizeCleared = false } = {},
+  { servedItemId = 'item-sauce', wasPackageSizeCleared = false } = {},
 ) =>
   server.answersFrom(AddItemToShoppingListDocument, variables => ({
     addItemsToShoppingList: {
@@ -242,7 +242,7 @@ const adds = (
         {
           index: 0,
           didSucceed: true,
-          wasPackageSizeCleared: packageSizeCleared,
+          wasPackageSizeCleared: wasPackageSizeCleared,
           item: {
             id: sentLineId(variables),
             version: 1,
@@ -274,7 +274,7 @@ describe('useShoppingListItemWrites.createItem', () => {
   };
 
   it('says so when an add leaves the line it joined with no package size', async () => {
-    const add = adding(adds(new EdgeServer(), { packageSizeCleared: true }));
+    const add = adding(adds(new EdgeServer(), { wasPackageSizeCleared: true }));
 
     await drained(() =>
       add.current.writes.createItem(
