@@ -271,6 +271,59 @@ describe('what the stack is', () => {
   });
 });
 
+/** Fakes the clock alone, at `now`: the screen's own waits run as they do. */
+const clockAt = (now: Date) =>
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
+
+describe('how long it has been in the pantry', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('counts calendar days, so a stack added late yesterday is a day old', async () => {
+    clockAt(new Date(2026, 2, 8, 9, 0));
+
+    await openDetail({
+      stack: { ...MILK, createdAt: new Date(2026, 2, 7, 23, 0).toISOString() },
+    });
+
+    expect(shown(t('labels.durationDays', { count: 1 }))).toBe(true);
+  });
+
+  it('reads a stack added ahead of the device clock as added today', async () => {
+    const now = new Date(2026, 2, 8, 23, 59, 45);
+    clockAt(now);
+
+    await openDetail({
+      stack: {
+        ...MILK,
+        createdAt: new Date(now.getTime() + 30_000).toISOString(),
+      },
+    });
+
+    expect(shown(t('labels.today'))).toBe(true);
+    expect(shown(t('labels.durationDays', { count: -1 }))).toBe(false);
+  });
+});
+
 describe('the states it can be in', () => {
   it('shows the screen, not the stack, while it is read', async () => {
     const server = renderDetail({

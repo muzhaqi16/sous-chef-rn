@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { zonedModules } from '#/test-utils/inZone';
 import {
   extractDateString,
   keepDayInsidePlan,
@@ -94,44 +94,12 @@ describe('safeParseDate', () => {
   });
 });
 
-const zoneCases: { timeZone: string; body: string }[] = [];
-let zoneResults: unknown[] = [];
+const { inZone, run } = zonedModules([
+  require.resolve('../dateUtils.ts'),
+  require.resolve('../../domain/dateKey.ts'),
+]);
 
-/**
- * Jest's sandboxed `process.env` never reaches the zone the runtime reads, so
- * the real modules run in a Node process, which follows `process.env.TZ` as it
- * changes; one process serves every zone. `body` is the source of a function
- * taking the module's exports. Called while the suite is collected, this returns
- * a reader of that function's JSON-able result, for use inside a test.
- */
-function inZone<T>(timeZone: string, body: string): () => T {
-  const index = zoneCases.push({ timeZone, body }) - 1;
-  return () => zoneResults[index] as T;
-}
-
-beforeAll(() => {
-  const cases = zoneCases.map(
-    ({ timeZone, body }) => `[${JSON.stringify(timeZone)}, ${body}]`,
-  );
-  const script = `
-    const dateUtils = {
-      ...(await import(${JSON.stringify(require.resolve('../dateUtils.ts'))})),
-      ...(await import(${JSON.stringify(
-        require.resolve('../../domain/dateKey.ts'),
-      )})),
-    };
-    const results = [${cases.join(',')}].map(([timeZone, read]) => {
-      process.env.TZ = timeZone;
-      return read(dateUtils);
-    });
-    console.log(JSON.stringify(results));`;
-  const run = spawnSync(
-    process.execPath,
-    ['--no-warnings', '--input-type=module', '-e', script],
-    { encoding: 'utf8' },
-  );
-  zoneResults = JSON.parse(run.stdout) as unknown[];
-});
+beforeAll(run);
 
 describe('toDateKey', () => {
   // A plan's first and last local day, as the calendar strip hands them over.

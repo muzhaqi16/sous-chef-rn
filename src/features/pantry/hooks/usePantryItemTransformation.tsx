@@ -156,16 +156,6 @@ export const formatDate = (dateString: string | null | undefined) => {
   return formatMonthDayYear(date);
 };
 
-// Calculate days in pantry
-export const getDaysInPantry = (createdAt: string | null | undefined) => {
-  if (!createdAt) return null;
-  const created = new Date(createdAt);
-  const now = new Date();
-  return Math.floor(
-    (now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24),
-  );
-};
-
 export const formatDaysInPantry = (
   days: number | null,
   t: Translate,
